@@ -25,6 +25,7 @@ self.PLAYDECK_GAMES = [
   'draw-guess',
   'word-spies',
   'quiz',
+  'who-am-i',
   'snake',
   'tower-stack',
   'sky-hopper',
