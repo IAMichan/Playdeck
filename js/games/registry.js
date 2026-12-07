@@ -26,6 +26,7 @@ self.PLAYDECK_GAMES = [
   'sequence',
   'reflex',
   'reaction-duel',
+  'schwazi',
   'tic-tac-toe',
   'four-in-a-row',
   'reversi',
