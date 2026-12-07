@@ -27,7 +27,7 @@ writeFileSync(file, `/* ${name}. See README.md for the contract and all ctx func
     desc: T('Short one-sentence description.', 'Korte omschrijving van één zin.'),
     icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
     help: T('<p>Explain in a few sentences how the game works.</p>', '<p>Leg hier in een paar zinnen uit hoe het spel werkt.</p>'),
-    score: { better: 'max', label: T('points', 'punten') }, // omit if there is no score
+    score: { unit: 'points', better: 'max' }, // omit if there is no score
     daily: true,                                // part of the daily challenge (requires score + ctx.rng)
     css: \`.${id}-btn { font-size: 32px; padding: 24px 32px; }\`,
 

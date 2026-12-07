@@ -1,0 +1,544 @@
+/* Word Spies: a team word game for one device. Two teams, each with a handler who knows
+   the secret key. The handler says one hint word and a number out loud; the team taps words
+   on a 5×5 grid. Find all your agents first, and never touch the traitor.
+
+   The board and the key both follow from the seed (App.makeRng), so a handler can open the key
+   on their own phone: a QR code links to #/word-spies/key/<seed base36>.<lang>. The shell's router
+   mounts the game for any #/word-spies/... route, and mount() reads that marker from location.hash,
+   so no shell changes are needed. */
+(function (App) {
+  'use strict';
+  const T = App.T;
+  const RED = 'r', BLUE = 'b', NEUTRAL = 'n', TRAITOR = 'x';
+  const COUNTS = [[RED, 9], [BLUE, 8], [NEUTRAL, 7], [TRAITOR, 1]];
+  const TEAM = {
+    r: { name: T('Red', 'Rood'), team: T('Team Red', 'Team Rood'), color: '#D6453D' },
+    b: { name: T('Blue', 'Blauw'), team: T('Team Blue', 'Team Blauw'), color: '#3A78C9' },
+  };
+  const other = (t) => (t === RED ? BLUE : RED);
+
+  /* Concrete nouns, many with more than one meaning. Real content per language. */
+  const WORDS = {
+    en: `apple bank bark bat bear bell belt berry bill board bolt bond boot bottle bow box bridge brush buck bug button cap card carrot cast castle cell chair change chest chip circle clip club coach code cold comb copper cotton court crane crown cycle date deck diamond dice disc dog door draft dragon dress drill drop drum duck egg engine eye face fair fan field file fire fish flag flute fly fork fountain frog game gas ghost giant glass glove gold grass ground hammer hand head heart hole honey hook horn horse house ice iron jack jam jet joint key king kite knife knight lab lace ladder lamp lead leaf letter light lime line lion lock log mail march mark mask match mine mint mirror model moon mouse mouth nail needle net night note nut oil olive orange organ palm pan paper park pass pen pepper piano pig pin pipe pitch plane plate plot point pole pool port post pound press pupil queen rabbit racket ray ring robot rock roll root rose round ruler saddle salt scale school screen seal server shadow shark sheet shell ship shoe shop shot sink skate slip snake snow sock soldier soup space spell spider spike spine spot spring square stable staff stamp star stick stock storm straw stream string suit sun swing table tablet tag tail tank tap teacher tent thread tick tie time tooth torch tower track train trip trunk tube turkey van watch water wave web whale whip wind window wing witch wolf yard nurse pilot pirate ninja chef doctor judge agent bomb cloud comet planet rocket volcano island desert jungle river ocean beach bean cake candy cheese cookie lemon melon pie pizza tea coffee milk bread butter anchor arrow axe ball balloon band bar bed bird blade block bomb bowl brick bubble cable camp canal cannon chain cherry clock coat compass cook cross crow cup dart dart dog eagle fence flash frame fuel gate gear globe guitar hat helmet hood jar jewel kiwi lamb lap lens magnet maple medal mill moth needle nest oak opera owl paint parrot pearl penguin pilot plug pocket pump rail rain rope sail shield silk sky slide smoke spoon stage steam stone sugar sword tiger tire toast trap tree violin wall wheel wire`,
+    nl: `appel bank bal bed beer bel berg bes blad blik bloem bok boom boor boot bord bout brief bril brug bus cel dak das deeg dek dijk dok dop doos draak draad duif duim ei eend ezel fles fluit fiets gans gat geest geit gras haak haan hak hamer hand hart haven heks hek hoed hond hoorn horloge huis ijs inkt jas jurk kaars kaart kam kameel kanon kap kasteel kat ketting kers kever kist klok knoop koe koffer kok kom koning kop kraan krant kreeft kroon kruis kurk kus lamp lat leeuw lepel letter lijm lijn lint lucht maan mand mast mes molen mond mug munt muis muur naald nagel net neus noot olie oog oor paal pad pak palm pan papier park pen peper piano pijl pijp piraat pit plaat plank pop post pot raam raket rat riem ring rok roos rots schaal schaap schip schoen schop sleutel slang sneeuw sok spin spiegel spijker staart stam ster stoel stok storm straal stroom tafel tak tand tank tas taart tent toren trein trap tuin uil vat veer vel vis vlag vleugel vlieg vonk vork vos vulkaan wagen wal want water web wiel wolf wolk worm zaag zak zand zee zegel zeil zon zout zwaan zwaard bloed cirkel dief dokter fee jager kapper leraar ninja piloot reus robot ridder spion soldaat agent bom komeet planeet eiland woestijn jungle rivier oceaan strand boon cake snoep kaas koek citroen meloen pizza thee koffie melk brood boter ui wortel tomaat banaan druif peer bijl bezem emmer gitaar trommel trompet viool ballon vlieger schommel glijbaan ladder kompas anker haai walvis dolfijn kikker slak egel konijn paard varken olifant giraf zebra tijger aap pinguin arend krab mossel schelp parel diamant goud zilver koper ijzer bal band beker blok bord bubbel dam deur doek drop duin gong hamer hek helm hok jacht kabel kamer kegel kist klap kolom kraag kuil lens magneet medaille nest orgel pauw pomp punt regen ruit schild schoot slot spoor stempel stof suiker teen tol tong trui veld vuur wacht wereld zaal`,
+  };
+  const listCache = {};
+  const wordList = (lang) => listCache[lang] || (listCache[lang] = Array.from(new Set(WORDS[lang === 'nl' ? 'nl' : 'en'].split(/\s+/).filter(Boolean))));
+
+  /** Board and key from a seed: the same seed and language give the same board everywhere. */
+  function makeBoard(seed, lang) {
+    const rng = App.makeRng(seed >>> 0);
+    const words = rng.shuffle(wordList(lang).slice()).slice(0, 25);
+    const key = [];
+    COUNTS.forEach(([k, n]) => { for (let i = 0; i < n; i++) key.push(k); });
+    return { words, key: rng.shuffle(key) };
+  }
+  /** Duo: one board and two keys. Per key 8 agents (3 shared) and 2 traitors (1 shared);
+      a key's own traitor is a bystander on the other key. 13 agents to find in total. */
+  const TURNS = 9;
+  function makeDuo(seed, lang) {
+    const rng = App.makeRng((seed ^ 0x5bd1e995) >>> 0);
+    const words = rng.shuffle(wordList(lang).slice()).slice(0, 25);
+    const idx = rng.shuffle(Array.from({ length: 25 }, (_, i) => i));
+    const A = Array(25).fill(NEUTRAL), B = Array(25).fill(NEUTRAL);
+    let p = 0;
+    const take = (n, fn) => idx.slice(p, (p += n)).forEach(fn);
+    take(3, (i) => { A[i] = 'a'; B[i] = 'a'; });
+    take(5, (i) => { A[i] = 'a'; });
+    take(5, (i) => { B[i] = 'a'; });
+    take(1, (i) => { A[i] = TRAITOR; B[i] = TRAITOR; });
+    take(1, (i) => { A[i] = TRAITOR; });
+    take(1, (i) => { B[i] = TRAITOR; });
+    return { words, keys: [A, B] };
+  }
+  const keyCode = (seed, lang) => (seed >>> 0).toString(36) + '.' + lang;
+  const keyUrl = (seed, lang) => location.origin + location.pathname + '#/word-spies/key/' + keyCode(seed, lang);
+
+  const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const MASK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c3-1.5 6-1.5 9 0 3-1.5 6-1.5 9 0-.3 4.6-2.7 7-5 7-1.8 0-3-1.3-4-3-1 1.7-2.2 3-4 3-2.3 0-4.7-2.4-5-7z"/><path d="M7 11.5h2M15 11.5h2"/></svg>';
+
+  const css = `
+  .ws, .ws-key { --ws-red: #D6453D; --ws-blue: #3A78C9; --ws-neutral: #E9DFC7; --ws-traitor: #231F2A; }
+  .ws { width: 100%; max-width: 620px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  [data-theme="dark"] .ws, [data-theme="dark"] .ws-key { --ws-neutral: #6E6656; }
+  .ws-teams { display: flex; gap: 8px; width: 100%; }
+  .ws-team { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
+  .ws-team.on { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
+  .ws-team .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; background: var(--tc); border: 1.5px solid var(--ill-ink); }
+  .ws-team div { min-width: 0; }
+  .ws-team b { display: block; font-size: 14px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-team small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-team .left { margin-left: auto; font-weight: 760; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .ws-panel { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .ws-panel p { margin: 0; font-size: 14px; color: var(--muted); }
+  .ws-panel p b { color: var(--ink); }
+  .ws-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; max-width: 360px; }
+  .ws-nums button { min-height: 40px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }
+  .ws-nums button:hover { border-color: var(--ink); }
+  .ws-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .ws-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1.4vw, 8px); width: 100%; }
+  .ws-card { position: relative; aspect-ratio: 5 / 3.4; min-width: 0; padding: 2px; border-radius: 9px; border: 2px solid var(--ill-ink); background: var(--p-paper); color: var(--ill-ink); box-shadow: 0 3px 0 var(--ill-ink); font: inherit; font-weight: 720; font-size: clamp(9px, 2.6vw, 15px); line-height: 1.1; letter-spacing: -.01em; text-transform: uppercase; display: grid; place-items: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; cursor: pointer; transition: transform .12s, box-shadow .12s, background .25s; -webkit-tap-highlight-color: transparent; }
+  .ws-card span { max-width: 100%; }
+  .ws-card:disabled { cursor: default; }
+  .ws.guess .ws-card:not(.rev):not(:disabled):hover { transform: translateY(-1px); }
+  .ws-card.sel { transform: translateY(-2px); box-shadow: 0 0 0 3px var(--accent), 0 5px 0 var(--ill-ink); }
+  .ws-card.sel::after { content: ""; position: absolute; inset: 3px; border-radius: 6px; border: 2px dashed var(--accent); pointer-events: none; }
+  .ws-card.rev { box-shadow: 0 1px 0 var(--ill-ink); transform: translateY(2px); color: #fff; animation: ws-flip .35s; }
+  .ws-card.rev span { opacity: .75; text-decoration: line-through; text-decoration-thickness: 2px; }
+  .ws-card.k-r { --kc: var(--ws-red); } .ws-card.k-b { --kc: var(--ws-blue); } .ws-card.k-n { --kc: var(--ws-neutral); } .ws-card.k-x { --kc: var(--ws-traitor); }
+  .ws-card.rev, .ws-key .ws-card { background: var(--kc); }
+  .ws-card.rev.k-n, .ws-key .ws-card.k-n { color: var(--ill-ink); }
+  .ws-card.rev.k-x, .ws-key .ws-card.k-x { color: #fff; }
+  .ws-card svg { position: absolute; width: 42%; height: 42%; left: 29%; top: 8%; opacity: .35; }
+  .ws.over .ws-card:not(.rev) { background: color-mix(in srgb, var(--kc) 38%, var(--p-paper)); }
+  .ws-key { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .ws-key .ws-card { cursor: default; box-shadow: 0 2px 0 var(--ill-ink); color: #fff; }
+  .ws-key .ws-grid { gap: 5px; }
+  .ws-key .ws-card { font-size: clamp(8px, 2.3vw, 13px); }
+  .ws-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 12px; font-size: 12.5px; color: var(--muted); }
+  .ws-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--ill-ink); margin-right: 5px; vertical-align: -1px; }
+  .ws-qr { display: flex; align-items: center; gap: 12px; text-align: left; font-size: 13px; color: var(--muted); }
+  .ws-qr .qr-box { width: 112px; flex: none; background: #fff; border-radius: 10px; padding: 4px; }
+  .ws-qr .qr-box svg { width: 100%; height: auto; display: block; }
+  .modal .ws-key { margin-top: 4px; }
+  .ws-setup { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .ws-setup > div { padding: 10px; border-radius: 14px; border: 2px solid var(--tc); background: var(--surface); text-align: left; min-width: 0; }
+  .ws-setup h4 { margin: 0 0 6px; font-size: 14px; color: var(--tc); }
+  .ws-setup li { font-size: 14px; list-style: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-setup ul { margin: 0; padding: 0; }
+  .ws-setup small { color: var(--muted); }
+  .ws, .ws-key { --ws-green: #4E9F5E; }
+  .ws-input { width: 100%; max-width: 360px; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 16px; text-align: center; }
+  .ws-input:focus { outline: none; border-color: var(--ink); }
+  .duo .ws-card.mk-a { border-color: var(--ws-green); border-width: 3px; }
+  .duo .ws-card.mk-x { border-color: var(--ws-traitor); border-width: 3px; border-style: dashed; }
+  [data-theme="dark"] .duo .ws-card.mk-x { border-color: #000; }
+  .duo .ws-card.found { background: var(--ws-green); color: #fff; box-shadow: 0 1px 0 var(--ill-ink); transform: translateY(2px); }
+  .duo .ws-card.found span { opacity: .8; }
+  .duo .ws-card.by0::before, .duo .ws-card.by1::after { content: ""; position: absolute; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--ill-ink); opacity: .45; }
+  .duo .ws-card.by0::before { left: 4px; } .duo .ws-card.by1::after { right: 4px; }
+  .duo .ws-card.by0.by1 { opacity: .5; }
+  .duo .ws-card.boom { background: var(--ws-traitor); color: #fff; }
+  .duo.halted .ws-grid { opacity: .5; }
+  @keyframes ws-flip { 0% { transform: rotateX(80deg); } 100% { transform: translateY(2px); } }
+  @media (prefers-reduced-motion: reduce) { .ws-card.rev { animation: none; } }
+  `;
+
+  /* Tile in the gameart style: a 3×3 grid of cards, two team colours, one traitor. */
+  const ART = (function () {
+    const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+    const cols = ['#FBF6EA', '#D6453D', '#FBF6EA', '#3A78C9', '#FBF6EA', '#D6453D', '#FBF6EA', '#231F2A', '#3A78C9'];
+    let s = `<rect x="1" y="1" width="46" height="46" rx="11" fill="#4E9F5E" ${O}/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>` +
+      `<ellipse cx="24" cy="41" rx="16" ry="2.6" fill="rgba(35,31,42,.24)"/>`;
+    cols.forEach((c, i) => {
+      const x = 8 + (i % 3) * 11, y = 8 + Math.floor(i / 3) * 10.5;
+      s += `<rect x="${x}" y="${y}" width="10" height="8.5" rx="2" fill="${c}" ${O}/>`;
+      if (c === '#FBF6EA') s += `<path d="M${x + 2.5} ${y + 4.3}h5" stroke="${K}" stroke-width="1.4" stroke-linecap="round"/>`;
+    });
+    return s;
+  })();
+
+  App.register({
+    id: 'word-spies',
+    name: T('Word Spies', 'Woordspionnen'),
+    cat: 'words',
+    desc: T('Two teams, one hint word at a time. Find your agents, avoid the traitor.', 'Twee teams, steeds één hintwoord. Vind je agenten, ontloop de verrader.'),
+    tags: 'team party hint clue woord word association raden guess handler spion agent verrader traitor groep group',
+    badge: T('New', 'Nieuw'),
+    icon: '<rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><path d="M5 19h14"/>',
+    art: ART,
+    players: { min: 2, max: 8 },
+    setup: true,
+    async: false,
+    duel: false,
+    bestLabel: (rec) => { const v = rec.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game' : ' games'), v + (v === 1 ? ' potje' : ' potjes')) : null; },
+    achievements: [
+      { id: 'ws-big', name: T('Mind reader', 'Gedachtelezer'), desc: T('Find 4 agents on one hint', 'Vind 4 agenten op één hint'), icon: 'bolt', test: (ev) => !!(ev.data && ev.data.bestRun >= 4) },
+    ],
+    help: T(`<p>A team game for 4 or more people on one device. Split into <b>Red</b> and <b>Blue</b>; each team picks a <b>handler</b>.</p>
+      <ul><li>The grid has 25 words: 9 red agents, 8 blue agents, 7 bystanders and 1 <b>traitor</b>. Only the handlers know which is which: they look at the <b>key</b> (button on the screen, or scan the QR code with their own phone).</li>
+      <li>On your turn, your handler says <b>one word and a number</b> out loud, for example "Ocean 3". Then tap the number on the screen.</li>
+      <li>Your team taps words (tap twice to reveal). Your own agent: guess again. A bystander or the other team's agent: your turn ends. You get at most the number plus one guess, and you can stop earlier.</li>
+      <li>Reveal the traitor and your team loses at once. The first team to find all its agents wins.</li></ul>
+      <p>Handlers may only say the hint: no pointing, no faces.</p>
+      <h3>Duo on two devices</h3>
+      <p>Play Nearby or Online as a pair, working together. You share one grid, but each of you has your own key with <b>8 agents</b> (3 of them are agents on both keys) and <b>2 traitors</b> (1 of them is a traitor on both keys). That makes 13 agents to find together. You only see your own key: a green edge marks your agents, a dark edge your traitors.</p>
+      <ul><li>Take turns giving a hint: type one word and pick a number. The other player guesses on their own screen, against the <b>hint giver's</b> key.</li>
+      <li>An agent: guess on. A bystander: the turn ends and the word gets a mark. A traitor: you both lose.</li>
+      <li>Find all 13 agents within <b>9 hints</b> to win. Once all your own agents are found, your partner gives the hints.</li></ul>`,
+    `<p>Een teamspel voor 4 of meer mensen op één toestel. Verdeel je in <b>Rood</b> en <b>Blauw</b>; elk team kiest een <b>contactpersoon</b>.</p>
+      <ul><li>Het raster heeft 25 woorden: 9 rode agenten, 8 blauwe agenten, 7 omstanders en 1 <b>verrader</b>. Alleen de contactpersonen weten wat wat is: zij kijken op de <b>sleutel</b> (knop op het scherm, of scan de QR-code met je eigen telefoon).</li>
+      <li>Is je team aan de beurt, dan zegt je contactpersoon hardop <b>één woord en een getal</b>, bijvoorbeeld "Oceaan 3". Tik dan het getal aan op het scherm.</li>
+      <li>Je team tikt woorden aan (twee keer tikken om om te draaien). Eigen agent: raad verder. Een omstander of een agent van het andere team: je beurt is voorbij. Je krijgt maximaal het getal plus één poging en je mag eerder stoppen.</li>
+      <li>Draai je de verrader om, dan verliest je team meteen. Het team dat als eerste al zijn agenten vindt, wint.</li></ul>
+      <p>Contactpersonen zeggen alleen de hint: niet wijzen, geen gezichten trekken.</p>
+      <h3>Duo op twee toestellen</h3>
+      <p>Speel Dichtbij of Online met z'n tweeën, samen tegen het spel. Jullie delen één raster, maar ieder heeft een eigen sleutel met <b>8 agenten</b> (3 daarvan zijn op beide sleutels agent) en <b>2 verraders</b> (1 daarvan is op beide sleutels verrader). Samen zoeken jullie dus 13 agenten. Je ziet alleen je eigen sleutel: een groene rand voor jouw agenten, een donkere rand voor jouw verraders.</p>
+      <ul><li>Om de beurt geef je een hint: typ één woord en kies een getal. De ander raadt op het eigen scherm, tegen de sleutel van de <b>hintgever</b>.</li>
+      <li>Een agent: raad verder. Een omstander: de beurt is voorbij en het woord krijgt een streepje. Een verrader: jullie verliezen allebei.</li>
+      <li>Vind alle 13 agenten binnen <b>9 hints</b> en jullie winnen. Zijn al je eigen agenten gevonden, dan geeft je partner de hints.</li></ul>`),
+    css,
+
+    mount(root, ctx) {
+      const { h } = ctx;
+      const S = App.shell;
+
+      /* ---------- the key on a handler's own phone ---------- */
+
+      function keyGrid(board, revealed) {
+        return h('div', { class: 'ws-grid' }, board.words.map((w, i) => h('div', { class: 'ws-card k-' + board.key[i] + (revealed && revealed[i] ? ' rev' : ''), html: (board.key[i] === TRAITOR ? MASK : '') }, h('span', null, w))));
+      }
+      const legend = () => h('div', { class: 'ws-legend' },
+        h('span', null, h('i', { style: { background: TEAM.r.color } }), T('Red agent', 'Rode agent')),
+        h('span', null, h('i', { style: { background: TEAM.b.color } }), T('Blue agent', 'Blauwe agent')),
+        h('span', null, h('i', { style: { background: 'var(--ws-neutral)' } }), T('Bystander', 'Omstander')),
+        h('span', null, h('i', { style: { background: 'var(--ws-traitor)' } }), T('Traitor', 'Verrader')));
+
+      function keyPage(seed, lang) {
+        const board = makeBoard(seed, lang);
+        root.append(h('div', { class: 'ws' },
+          h('div', { class: 'ws-panel' },
+            h('p', null, h('b', null, T('Handler key', 'Sleutel voor de contactpersoon'))),
+            h('p', null, T('Keep this screen to yourself. ', 'Houd dit scherm voor jezelf. ') + TEAM.r.team + T(' starts and has 9 agents; ', ' begint en heeft 9 agenten; ') + TEAM.b.team + T(' has 8.', ' heeft er 8.'))),
+          h('div', { class: 'ws-key' }, keyGrid(board), legend()),
+          h('div', { class: 'ws-row' }, ctx.btn(T('Start a game here', 'Hier een spel beginnen'), () => S.go('#/word-spies'), 'primary'))));
+      }
+
+      /* ---------- teams ---------- */
+      const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
+      let teams = null; // { r: [playerIndex], b: [playerIndex] }, first is the handler
+      function splitTeams(order) {
+        const t = { r: [], b: [] };
+        order.forEach((p, i) => t[i % 2 ? BLUE : RED].push(p));
+        return t;
+      }
+      const handlerName = (t) => (teams && teams[t].length ? ctx.players[teams[t][0]].name : null);
+
+      /* ---------- state ---------- */
+      let st = null, board = null, sel = -1, cards = [], ui = {};
+      const lang = App.lang === 'nl' ? 'nl' : 'en';
+
+      function fresh() {
+        return { seed: ctx.seed >>> 0, lang, rev: Array(25).fill(false), turn: RED, phase: 'clue', num: 0, left: 0, got: 0, run: 0, bestRun: 0, turns: 1, teams: teams };
+      }
+      function setup() {
+        teams = splitTeams(ctx.players.map((_, i) => i));
+        const box = h('div', { class: 'ws' });
+        const lists = h('div', { class: 'ws-setup' });
+        const draw = () => {
+          lists.replaceChildren(...[RED, BLUE].map((t) => h('div', { style: { '--tc': TEAM[t].color } },
+            h('h4', null, TEAM[t].team),
+            h('ul', null, teams[t].map((p, k) => h('li', null, (ctx.players[p].avatar || '') + ' ' + ctx.players[p].name, k === 0 ? h('small', null, T(' · handler', ' · contact')) : null))))));
+        };
+        draw();
+        box.append(h('div', { class: 'ws-panel' },
+          h('p', null, h('b', null, T('Teams', 'Teams')), T(': the first name in each team is the handler and gives the hints.', ': de eerste naam in elk team is de contactpersoon en geeft de hints.')),
+          lists,
+          h('div', { class: 'ws-row' },
+            ctx.btn(T('Shuffle', 'Husselen'), () => { teams = splitTeams(ctx.shuffle(ctx.players.map((_, i) => i))); draw(); ctx.sfx.tap(); }, ''),
+            ctx.btn('Start', () => { box.remove(); st = fresh(); start(); }, 'primary'))));
+        root.append(box);
+      }
+
+      function start() {
+        teams = st.teams || teams;
+        board = makeBoard(st.seed, st.lang);
+        const wrap = h('div', { class: 'ws' });
+        ui.wrap = wrap;
+        ui.teams = h('div', { class: 'ws-teams' });
+        ui.panel = h('div', { class: 'ws-panel', 'aria-live': 'polite' });
+        ui.grid = h('div', { class: 'ws-grid' });
+        cards = board.words.map((w, i) => {
+          const b = h('button', { class: 'ws-card', type: 'button', onclick: () => tap(i) }, h('span', null, w));
+          ui.grid.appendChild(b);
+          return b;
+        });
+        wrap.append(ui.teams, ui.panel, ui.grid,
+          h('div', { class: 'ws-row' }, ctx.btn(T('Key for handlers', 'Sleutel voor contactpersonen'), showKey, '', 'lock')));
+        root.append(wrap);
+        ctx.keys((e) => { if (e.key === 'Escape' && sel >= 0) { cards[sel].classList.remove('sel'); sel = -1; } });
+        render();
+      }
+
+      const leftOf = (t) => board.key.filter((k, i) => k === t && !st.rev[i]).length;
+
+      function render() {
+        ui.wrap.classList.toggle('guess', st.phase === 'guess');
+        ui.wrap.classList.toggle('over', st.phase === 'over');
+        ui.teams.replaceChildren(...[RED, BLUE].map((t) => h('div', { class: 'ws-team' + (st.turn === t && st.phase !== 'over' ? ' on' : ''), style: { '--tc': TEAM[t].color } },
+          h('span', { class: 'sw' }),
+          h('div', null, h('b', null, TEAM[t].team), h('small', null, handlerName(t) ? T('Handler: ', 'Contact: ') + handlerName(t) : T('agents left', 'agenten over'))),
+          h('span', { class: 'left', 'aria-label': T('agents left', 'agenten over') }, leftOf(t)))));
+        cards.forEach((c, i) => {
+          c.className = 'ws-card' + (st.rev[i] || st.phase === 'over' ? ' k-' + board.key[i] : '') + (st.rev[i] ? ' rev' : '') + (i === sel ? ' sel' : '');
+          if (st.rev[i] && board.key[i] === TRAITOR && !c.querySelector('svg')) c.insertAdjacentHTML('afterbegin', MASK);
+          c.disabled = st.rev[i] || st.phase !== 'guess';
+          c.setAttribute('aria-label', board.words[i] + (st.rev[i] ? ', ' + kindName(board.key[i]) : ''));
+        });
+        const team = TEAM[st.turn];
+        const who = handlerName(st.turn);
+        if (st.phase === 'clue') {
+          ui.panel.replaceChildren(
+            h('p', null, h('b', { style: { color: team.color } }, team.team), T(': ', ': ') + (who ? who : T('the handler', 'de contactpersoon')) + T(' looks at the key and says one hint word and a number.', ' kijkt op de sleutel en zegt één hintwoord en een getal.')),
+            h('div', { class: 'ws-nums' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => h('button', { type: 'button', 'aria-label': n ? T('Hint for ' + n, 'Hint voor ' + n) : T('No limit', 'Geen limiet'), onclick: () => clue(n) }, n ? String(n) : '∞'))));
+        } else if (st.phase === 'guess') {
+          const tries = st.num ? T(st.left + (st.left === 1 ? ' guess left' : ' guesses left'), 'nog ' + st.left + (st.left === 1 ? ' poging' : ' pogingen')) : T('no limit', 'geen limiet');
+          ui.panel.replaceChildren(
+            h('p', null, h('b', { style: { color: team.color } }, team.team), T(' guesses · hint for ', ' raadt · hint voor ') + (st.num || '∞') + ' · ' + tries),
+            h('p', null, sel >= 0 ? T('Tap "' + board.words[sel] + '" again to reveal it.', 'Tik nog eens op "' + board.words[sel] + '" om het om te draaien.') : T('Tap a word, then tap it again to reveal it.', 'Tik op een woord en dan nog eens om het om te draaien.')),
+            h('div', { class: 'ws-row' }, ctx.btn(T('End turn', 'Beurt klaar'), () => endTurn(), '')));
+        } else ui.panel.replaceChildren(h('p', null, h('b', null, ui.overText || '')));
+      }
+      const kindName = (k) => (k === RED ? T('red agent', 'rode agent') : k === BLUE ? T('blue agent', 'blauwe agent') : k === NEUTRAL ? T('bystander', 'omstander') : T('traitor', 'verrader'));
+
+      function clue(n) {
+        st.phase = 'guess'; st.num = n; st.left = n ? n + 1 : 25; st.run = 0; sel = -1;
+        ctx.sfx.tap(); save(); render();
+      }
+      function tap(i) {
+        if (st.phase !== 'guess' || st.rev[i]) return;
+        if (sel !== i) { if (sel >= 0) cards[sel].classList.remove('sel'); sel = i; ctx.sfx.tap(); render(); return; }
+        reveal(i);
+      }
+      function reveal(i) {
+        sel = -1;
+        st.rev[i] = true;
+        const k = board.key[i], me = st.turn;
+        if (k === TRAITOR) { ctx.sfx.bad(); ctx.vibrate(60); return end(other(me), T(TEAM[me].team + ' found the traitor.', TEAM[me].team + ' vond de verrader.')); }
+        if (leftOf(RED) === 0) return end(RED, T('All red agents found.', 'Alle rode agenten gevonden.'));
+        if (leftOf(BLUE) === 0) return end(BLUE, T('All blue agents found.', 'Alle blauwe agenten gevonden.'));
+        if (k === me) {
+          st.got++; st.run++; st.bestRun = Math.max(st.bestRun, st.run); st.left--;
+          ctx.sfx.good();
+          if (st.left <= 0) return endTurn(T('Out of guesses.', 'Pogingen op.'));
+          save(); return render();
+        }
+        ctx.sfx.bad(); ctx.vibrate(20);
+        endTurn(k === NEUTRAL ? T('A bystander.', 'Een omstander.') : T('That was the other team.', 'Dat was het andere team.'));
+      }
+      function endTurn(why) {
+        st.turn = other(st.turn); st.phase = 'clue'; st.num = 0; st.left = 0; st.turns++; sel = -1;
+        ctx.toast((why ? why + ' ' : '') + T(TEAM[st.turn].team + "'s turn.", TEAM[st.turn].team + ' is aan de beurt.'));
+        save(); render();
+      }
+      function save() { if (!local) ctx.save(st); }
+
+      function end(win, why) {
+        st.phase = 'over';
+        ui.overText = TEAM[win].team + T(' wins. ', ' wint. ') + why;
+        ctx.clearSave();
+        render();
+        ctx.setStat('games', ctx.stat('games', 0) + 1);
+        const data = { bestRun: st.bestRun, turns: st.turns, traitor: board.key.some((k, i) => k === TRAITOR && st.rev[i]) };
+        const stats = [[TEAM.r.team, (9 - leftOf(RED)) + ' / 9'], [TEAM.b.team, (8 - leftOf(BLUE)) + ' / 8'], [T('Turns', 'Beurten'), st.turns]];
+        const o = { title: TEAM[win].team + T(' wins', ' wint'), text: why, data, stats };
+        ctx.timeout(() => {
+          if (local) {
+            const winners = teams[win], losers = teams[other(win)];
+            const points = ctx.players.map((_, p) => (winners.includes(p) ? 1 : 0));
+            ctx.finish(Object.assign(o, { win: true, winner: winners[0], ranking: winners.concat(losers), points,
+              text: why + ' ' + winners.map((p) => ctx.players[p].name).join(', ') }));
+          } else ctx.finish(o);
+        }, 1400);
+      }
+
+      /* ---------- the key: only for handlers ---------- */
+      function showKey() {
+        App.modal((close) => {
+          const body = h('div', { class: 'ws-key' });
+          const reveal = () => {
+            const qr = App.qr && App.qr.svg ? App.qr.svg(keyUrl(st.seed, st.lang), 3) : null;
+            body.replaceChildren(
+              keyGrid(board, st.rev), legend(),
+              qr ? h('div', { class: 'ws-qr' }, h('div', { class: 'qr-box', html: qr }), h('span', null, T('Handlers can scan this to keep the key on their own phone for this round.', 'Contactpersonen kunnen dit scannen om de sleutel deze ronde op hun eigen telefoon te hebben.'))) : null,
+              h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Hide key', 'Sleutel verbergen'))));
+          };
+          body.append(
+            h('div', { html: EYE, style: { width: '44px', height: '44px', color: 'var(--ink)' } }),
+            h('h2', null, T('Handlers only', 'Alleen contactpersonen')),
+            h('p', { class: 'sub' }, T('Guessers look away. The key shows which word belongs to which team.', 'Raders kijken weg. De sleutel laat zien welk woord bij welk team hoort.')),
+            h('div', { class: 'actions' },
+              h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleer')),
+              h('button', { class: 'btn primary', onclick: reveal }, T('Show key', 'Sleutel tonen'))));
+          return body;
+        }, { wide: true });
+      }
+
+      /* ---------- duo on two devices (Nearby / Online), co-op ----------
+         The host is in charge of the state; the guest sends intents (clue, tap, stop) and
+         gets the whole (small) state back after every change. Both build the board and both keys
+         from the seed and the round number; the host's language picks the words. */
+      function duo(net) {
+        const host = !!ctx.session.host, me = host ? 0 : 1;
+        const opp = ctx.session.opponent || T('Partner', 'Partner');
+        let round = 0, s = null, dboard = null, dsel = -1, dcards = [], stopped = false, pending = null;
+        const wrap = h('div', { class: 'ws duo' });
+        const top = h('div', { class: 'ws-teams' });
+        const panel = h('div', { class: 'ws-panel', 'aria-live': 'polite' });
+        const grid = h('div', { class: 'ws-grid' });
+        wrap.append(top, panel, grid, h('p', { class: 'g-msg' }, T('Green edge: your agent · dark edge: your traitor', 'Groene rand: jouw agent · donkere rand: jouw verrader')));
+        root.append(wrap);
+        const bit = (m, i) => (m >>> i) & 1;
+        const left = (st, k) => dboard.keys[k].filter((c, i) => c === 'a' && !bit(st.f, i)).length;
+        const total = () => dboard.keys[0].filter((c, i) => c === 'a' || dboard.keys[1][i] === 'a').length;
+        const roundSeed = (r) => (ctx.seed + Math.imul(r, 0x9E3779B1)) >>> 0;
+
+        function newState() {
+          // g: hint giver (0 host, 1 guest) · p: phase · w/n: hint · l: guesses left · k: hints given
+          // f: found agents (bitmask) · b: bystander marks per giver · e: end ('win' | 'traitor' | 'turns') · x: last tap
+          return { L: lang, g: 0, p: 'clue', w: '', n: 0, l: 0, k: 0, f: 0, b: [0, 0], e: null, x: -1, run: 0, best: 0 };
+        }
+        function build(L) {
+          if (dboard && dboard.L === L && dboard.r === round) return;
+          dboard = makeDuo(roundSeed(round), L); dboard.L = L; dboard.r = round;
+          grid.replaceChildren();
+          dcards = dboard.words.map((w, i) => { const b = h('button', { class: 'ws-card', type: 'button', onclick: () => tapD(i) }, h('span', null, w)); grid.appendChild(b); return b; });
+        }
+
+        /* host: apply an intent from player `who` */
+        function apply(who, m) {
+          if (!s || s.p === 'over') return;
+          if (m.t === 'clue' && s.p === 'clue' && who === s.g) {
+            const w = String(m.w || '').trim().slice(0, 24), n = Math.max(0, Math.min(9, m.n | 0));
+            if (!w || /\s/.test(w)) return;
+            Object.assign(s, { p: 'guess', w, n, l: n ? n + 1 : 25, k: s.k + 1, x: -1, run: 0 });
+          } else if (m.t === 'tap' && s.p === 'guess' && who !== s.g) {
+            const i = m.i | 0, key = dboard.keys[s.g];
+            if (i < 0 || i > 24 || bit(s.f, i) || bit(s.b[s.g], i)) return;
+            s.x = i;
+            if (key[i] === 'x') { s.e = 'traitor'; s.p = 'over'; }
+            else if (key[i] === 'a') {
+              s.f |= 1 << i; s.l--; s.run++; s.best = Math.max(s.best, s.run);
+              if (!left(s, 0) && !left(s, 1)) { s.e = 'win'; s.p = 'over'; }
+              else if (s.l <= 0 || !left(s, s.g)) nextTurn();
+            } else { s.b[s.g] |= 1 << i; nextTurn(); }
+          } else if (m.t === 'stop' && s.p === 'guess' && who !== s.g) nextTurn();
+          else return;
+          publish();
+        }
+        function nextTurn() {
+          if (s.k >= TURNS) { s.e = 'turns'; s.p = 'over'; return; }
+          const n = 1 - s.g;
+          s.g = left(s, n) ? n : s.g;
+          Object.assign(s, { p: 'clue', w: '', n: 0, l: 0 });
+        }
+        function publish() { net.send({ t: 'st', r: round, s }); show(); }
+
+        /* my own actions */
+        function act(m) { if (host) apply(me, m); else net.send(Object.assign({ r: round }, m)); }
+        function tapD(i) {
+          if (!s || s.p !== 'guess' || s.g === me || stopped) return;
+          if (dsel !== i) { dsel = i; ctx.sfx.tap(); show(); return; }
+          dsel = -1; act({ t: 'tap', i });
+        }
+
+        let lastX = -1, lastK = -1;
+        function show() {
+          if (!s) return;
+          build(s.L);
+          const giving = s.g === me, mine = dboard.keys[me];
+          const isOver = s.p === 'over';
+          // feedback for the latest tap
+          if (s.x >= 0 && (s.x !== lastX || s.k !== lastK)) {
+            const k = dboard.keys[s.g][s.x];
+            if (k === 'a') ctx.sfx.good(); else { ctx.sfx.bad(); ctx.vibrate(k === 'x' ? 60 : 20); }
+          }
+          lastX = s.x; lastK = s.k;
+          top.replaceChildren(
+            h('div', { class: 'ws-team on', style: { '--tc': 'var(--ws-green)' } }, h('span', { class: 'sw' }), h('div', null, h('b', null, T('Agents left', 'Agenten over')), h('small', null, T('together', 'samen'))), h('span', { class: 'left' }, String(total() - popcount(s.f)))),
+            h('div', { class: 'ws-team', style: { '--tc': 'var(--ink)' } }, h('span', { class: 'sw' }), h('div', null, h('b', null, T('Hints left', 'Hints over')), h('small', null, T('of ', 'van ') + TURNS)), h('span', { class: 'left' }, String(TURNS - s.k))));
+          dcards.forEach((c, i) => {
+            const f = bit(s.f, i);
+            c.className = 'ws-card' + (mine[i] === 'a' ? ' mk-a' : mine[i] === 'x' ? ' mk-x' : '') + (f ? ' found' : '') +
+              (bit(s.b[0], i) ? ' by0' : '') + (bit(s.b[1], i) ? ' by1' : '') + (isOver && s.e === 'traitor' && i === s.x ? ' boom' : '') + (i === dsel ? ' sel' : '');
+            c.disabled = isOver || stopped || s.p !== 'guess' || giving || !!f || !!bit(s.b[s.g], i);
+            c.setAttribute('aria-label', dboard.words[i] + (mine[i] === 'a' ? T(', your agent', ', jouw agent') : mine[i] === 'x' ? T(', your traitor', ', jouw verrader') : '') + (f ? T(', found', ', gevonden') : ''));
+          });
+          if (stopped) return;
+          if (isOver) {
+            panel.replaceChildren(h('p', null, h('b', null, s.e === 'win' ? T('All agents found!', 'Alle agenten gevonden!') : s.e === 'traitor' ? T('A traitor was revealed.', 'Er is een verrader onthuld.') : T('Out of hints.', 'De hints zijn op.'))));
+            return finishD();
+          }
+          const hintTxt = h('b', null, '"' + s.w + '" ' + (s.n || '∞'));
+          if (s.p === 'clue' && giving) {
+            const inp = h('input', { class: 'ws-input', type: 'text', maxlength: '24', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: T('One hint word', 'Eén hintwoord'), 'aria-label': T('Hint word', 'Hintwoord') });
+            const send = (n) => {
+              const w = inp.value.trim();
+              if (!w || /\s/.test(w)) { App.toast(T('Type one word', 'Typ één woord')); return inp.focus(); }
+              if (dboard.words.some((x, i) => !bit(s.f, i) && x.toLowerCase() === w.toLowerCase())) { App.toast(T('That word is on the board', 'Dat woord ligt op het bord')); return inp.focus(); }
+              ctx.sfx.tap(); act({ t: 'clue', w, n });
+            };
+            panel.replaceChildren(h('p', null, h('b', null, T('Your hint', 'Jouw hint')), T(': look at your green edges, type one word and pick how many words it fits.', ': kijk naar je groene randen, typ één woord en kies op hoeveel woorden het past.')), inp,
+              h('div', { class: 'ws-nums' }, [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => h('button', { type: 'button', 'aria-label': n ? T('Hint for ' + n, 'Hint voor ' + n) : T('No limit', 'Geen limiet'), onclick: () => send(n) }, n ? String(n) : '∞'))));
+          } else if (s.p === 'clue') panel.replaceChildren(h('p', null, T('Waiting for the hint from ' + opp + '…', 'Wachten op de hint van ' + opp + '…')));
+          else if (giving) panel.replaceChildren(h('p', null, T('Your hint ', 'Jouw hint ')), h('p', null, hintTxt), h('p', null, opp + T(' is guessing.', ' raadt nu.')));
+          else panel.replaceChildren(h('p', null, T('Hint from ', 'Hint van ') + opp + ': ', hintTxt, ' · ' + (s.n ? T(s.l + ' left', 'nog ' + s.l) : T('no limit', 'geen limiet'))),
+            h('p', null, dsel >= 0 ? T('Tap "' + dboard.words[dsel] + '" again to reveal it.', 'Tik nog eens op "' + dboard.words[dsel] + '" om het om te draaien.') : T('Tap a word twice to reveal it.', 'Tik twee keer op een woord om het om te draaien.')),
+            h('div', { class: 'ws-row' }, ctx.btn(T('Stop guessing', 'Stoppen met raden'), () => act({ t: 'stop' }), '')));
+        }
+        const popcount = (m) => { let c = 0; for (let i = 0; i < 25; i++) c += bit(m, i); return c; };
+
+        function finishD() {
+          if (pending || ctx.finished) return;
+          const win = s.e === 'win';
+          if (win) ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+          ctx.setStat('games', ctx.stat('games', 0) + 1);
+          const o = {
+            win, data: { bestRun: s.best, hints: s.k, duo: true },
+            title: win ? T('You found them all', 'Allemaal gevonden') : T('Mission failed', 'Missie mislukt'),
+            text: win ? T('In ' + s.k + ' of ' + TURNS + ' hints, together with ' + opp + '.', 'In ' + s.k + ' van de ' + TURNS + ' hints, samen met ' + opp + '.') : s.e === 'traitor' ? T('Someone tapped a traitor.', 'Er is op een verrader getikt.') : T('The hints ran out.', 'De hints zijn op.'),
+            stats: [[T('Found', 'Gevonden'), popcount(s.f) + ' / ' + total()], [T('Hints', 'Hints'), s.k]],
+            onAgain: () => { const r = round + 1; net.send({ t: 'again', r }); rematch(r); }, again: T('Another round', 'Nog een potje'),
+          };
+          pending = ctx.timeout(() => { pending = null; ctx.finish(o); }, 1300);
+        }
+        function rematch(r) {
+          if (pending) { clearTimeout(pending); pending = null; }
+          document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
+          ctx.finishedReset && ctx.finishedReset();
+          round = r; dsel = -1; lastX = -1; lastK = -1;
+          if (host) { s = newState(); publish(); } else { s = null; panel.replaceChildren(h('p', null, T('Waiting for ', 'Wachten op ') + opp + '…')); net.send({ t: 'hi', r }); }
+        }
+        function halt(title, text) {
+          if (stopped) return;
+          stopped = true;
+          if (pending) { clearTimeout(pending); pending = null; }
+          App.toast(title);
+          wrap.classList.add('halted');
+          panel.replaceChildren(h('p', null, h('b', null, title)), h('p', null, text));
+          dcards.forEach((c) => (c.disabled = true));
+        }
+
+        net._ws = {
+          msg(m) {
+            if (m.t === 'again') { if (m.r > round) rematch(m.r); return; }
+            if (m.t === 'bye') return halt(opp + T(' has left the game', ' heeft het spel verlaten'), T('The game has stopped.', 'Het spel is gestopt.'));
+            if (m.r !== round) return; // from an older round
+            if (host) { if (m.t === 'hi') net.send({ t: 'st', r: round, s }); else apply(1, m); }
+            else if (m.t === 'st' && m.s) { s = m.s; if (s.p !== 'guess' || s.g === me) dsel = -1; show(); }
+          },
+          close() { if (!s || s.p !== 'over') halt(T('Connection lost', 'Verbinding verbroken'), T('The game has stopped.', 'Het spel is gestopt.')); },
+        };
+        if (!net._wsBound) {
+          net._wsBound = true;
+          net.onMessage((m) => net._ws && net._ws.msg(m));
+          net.onClose && net.onClose(() => net._ws && net._ws.close());
+        }
+        ctx.cleanup(() => { try { net.send({ t: 'bye' }); } catch {} net._ws = null; });
+        // test hook (read only)
+        wrap.ws = { get state() { return s; }, get board() { return dboard; }, get round() { return round; }, me };
+        if (host) { s = newState(); publish(); } else { panel.replaceChildren(h('p', null, T('Waiting for ', 'Wachten op ') + opp + '…')); net.send({ t: 'hi', r: 0 }); }
+      }
+
+      /* ---------- go: resume a saved round (solo), pick teams (together) or start ---------- */
+      const km = /^#\/word-spies\/key\/([0-9a-z]{1,7})\.(en|nl)$/.exec(location.hash);
+      if (km) return keyPage(parseInt(km[1], 36), km[2]);
+      const net = ctx.net && (ctx.mode === 'nearby' || ctx.mode === 'online') ? ctx.net : null;
+      if (net) return duo(net);
+      const saved = !local && ctx.load();
+      if (saved && saved.phase !== 'over' && Array.isArray(saved.rev)) { st = saved; start(); }
+      else if (local) setup();
+      else { st = fresh(); start(); }
+    },
+  });
+})(window.App);
