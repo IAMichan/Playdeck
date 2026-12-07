@@ -35,7 +35,8 @@ test('Tower Stack and Sky Hopper have a difficulty, but not in the daily challen
   for (const id of ['tower-stack', 'sky-hopper']) {
     await page.goto('./#/' + id);
     await expect(page.locator('.stage .choice')).toHaveCount(1);
-    await page.goto('./#/daily/' + id);
+    // the daily challenge picks a few games per day, so mount it directly instead of via #/daily/<id>
+    await page.evaluate((id) => { const g = App.byId[id]; App.shell.mount(g, document.getElementById('app'), { mode: 'daily', date: App.today(), seed: App.dailySeed(g.id), options: App.progress.dailyOptions(g) }); }, id);
     await expect(page.locator('.stage canvas')).toBeVisible();
     await expect(page.locator('.stage .choice')).toHaveCount(0);
   }
