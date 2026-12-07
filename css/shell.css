@@ -134,6 +134,17 @@
 .streak-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; color: var(--warn); font-weight: 620; }
 .streak-note svg { width: 18px; height: 18px; }
 .actions.col { flex-direction: column; margin-top: 8px; }
+.modal .actions.col .btn { flex: none; }
+.modal .actions.col { margin-top: 10px; gap: 10px; }
+/* challenge: a big two-line call to action with the illustrated swords */
+.btn.challenge-btn { height: auto; min-height: 68px; padding: 10px 16px 10px 12px; gap: 12px; justify-content: flex-start; text-align: left; white-space: normal; border-radius: 16px; }
+.btn.challenge-btn .ui-art { width: 46px; height: 46px; }
+.btn.challenge-btn .ui-art svg { width: 100%; height: 100%; }
+.challenge-btn .cb-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.challenge-btn .cb-text b { font-size: 17px; font-weight: 800; line-height: 1.2; }
+.btn.challenge-btn .cb-text small { font-family: var(--font); font-size: 13.5px; font-weight: 500; letter-spacing: 0; line-height: 1.3; opacity: .78; }
+.btn.challenge-btn svg.cb-arrow { width: 20px; height: 20px; flex: none; transition: transform .15s; }
+.btn.challenge-btn:hover svg.cb-arrow { transform: translateX(3px); }
 .qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 12px auto; }
 .qr-box svg { width: 100%; max-width: 220px; height: auto; border-radius: 10px; border: 1px solid var(--line); }
 .qr-box.big svg { max-width: 300px; }

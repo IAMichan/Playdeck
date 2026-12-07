@@ -80,9 +80,15 @@
     `<rect x="18" y="28.4" width="12" height="3.2" rx="1.6" fill="${C.navy}" ${N}/>` + glint('M15 17.5a3 3 0 0 1 2.5-2');
   A.computer = A.robot;
 
-  A.swords = tile(C.red) + shadow(24, 41, 12) +
-    dbl('M33 32L14.5 13.5', C.steel, 3.2) + dbl('M28.5 33.5l5-5', C.yellow, 2.4) + dbl('M35.5 35.5l-2.6-2.6', C.woodD, 3) +
-    dbl('M15 32L33.5 13.5', C.steel, 3.2) + dbl('M14.5 28.5l5 5', C.yellow, 2.4) + dbl('M12.5 35.5l2.6-2.6', C.woodD, 3);
+  /* two crossed swords: pointed steel blades, a gold guard, a wooden grip and a gold pommel */
+  const blade = (d, fuller) => `<path d="${d}" fill="${C.steel}" ${O}/>` + line(fuller, 'rgba(35,31,42,.22)', 1.2);
+  A.swords = tile(C.red) + shadow(24, 41, 14) +
+    blade('M38 9.5l-1.4 6.3-15.8 15.8-4.4-4.4L32.2 11.4z', 'M35.2 13.3L20 28.5') +
+    blade('M10 9.5l1.4 6.3 15.8 15.8 4.4-4.4L15.8 11.4z', 'M12.8 13.3L28 28.5') +
+    glint('M14 13.6l5 5') +
+    dbl('M18.6 29.4l-4.8 4.8', C.woodD, 3.2) + dbl('M29.4 29.4l4.8 4.8', C.woodD, 3.2) +
+    dbl('M16.2 27l4.8 4.8', C.yellow, 2.2) + dbl('M31.8 27L27 31.8', C.yellow, 2.2) +
+    `<circle cx="13" cy="35" r="2" fill="${C.yellow}" ${T}/><circle cx="35" cy="35" r="2" fill="${C.yellow}" ${T}/>`;
 
   A.clock = tile(C.orange) + shadow(24, 41, 11) +
     `<circle cx="24" cy="23.5" r="13" fill="${C.paper}" ${O}/>` +

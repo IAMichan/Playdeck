@@ -88,6 +88,9 @@
     const stats = (o.stats || []).slice();
     if (hasScore && prevBest != null && !stats.some((s) => s[0] === 'Record' || s[0] === T('Best', 'Record'))) stats.push([T('Best', 'Record'), PR.formatScore(game, record ? o.score : prevBest), record]);
 
+    /** Big two-line call to action with the illustrated swords. */
+    const challengeBtn = (title, sub, onclick) => h('button', { class: 'btn accent block challenge-btn', onclick },
+      S.art('swords'), h('span', { class: 'cb-text' }, h('b', null, title), h('small', null, sub)), icon('arrowR', 'cb-arrow'));
     const me = App.profile.active();
     App.modal((close) => {
       const title = duelResult != null ? (duelResult > 0 ? T('Duel won', 'Duel gewonnen') : duelResult < 0 ? T('Duel lost', 'Duel verloren') : T('Draw', 'Gelijkspel')) : o.title || (res.win ? T('You won!', 'Gewonnen!') : o.win === false ? T('Too bad', 'Helaas') : T('Done', 'Klaar'));
@@ -96,13 +99,13 @@
       else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? T('Play solo', 'Speel solo') : o.again || T('Play again', 'Nog een keer')));
       const extra = [];
       if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
-        extra.push(h('button', { class: 'btn accent block', onclick: () => S.challenge(game, ctx.seed, o.options, res) }, icon('swords'), T('Challenge someone with this puzzle', 'Daag iemand uit met deze puzzel')));
+        extra.push(challengeBtn(T('Challenge someone', 'Daag iemand uit'), T('Same ' + (game.cat === 'arcade' ? 'game' : 'puzzle') + ', who does better?', (game.cat === 'arcade' ? 'Hetzelfde spel' : 'Dezelfde puzzel') + ', wie doet het beter?'), () => S.challenge(game, ctx.seed, o.options, res)));
       if (mode === 'daily') {
         const r = PR.dailyResult(game.id);
         extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
       }
       if (mode === 'duel' && session.duel)
-        extra.push(h('button', { class: 'btn accent block', onclick: () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); } }, icon('swords'), T(`Rematch: challenge ${session.duel.name} back`, 'Revanche: daag ' + session.duel.name + ' terug uit')));
+        extra.push(challengeBtn(T('Rematch', 'Revanche'), T(`Challenge ${session.duel.name} back`, 'Daag ' + session.duel.name + ' terug uit'), () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); }));
 
       return [
         S.art(won ? 'trophy' : lost ? 'x' : 'check', 'ico-art'),
