@@ -115,8 +115,42 @@ test.describe('Letter Lock', () => {
       expect(x.bad, x.l).toEqual([]);
       expect(x.missing, x.l).toEqual([]);
       expect(x.answers, x.l).toBeGreaterThanOrEqual(500);
-      expect(x.valid, x.l).toBeGreaterThanOrEqual(1500);
+      expect(x.valid, x.l).toBeGreaterThanOrEqual(x.l === 'nl' ? 2600 : 3500);
     }
+  });
+
+  test('raw lists have no duplicates and answers and extras do not overlap', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => {
+      const { WORDS } = App.byId['letter-lock']._ll;
+      return Object.entries(WORDS).map(([l, w]) => {
+        const a = w.answers.split(' '), e = w.extra.split(' '), all = a.concat(e);
+        return { l, dupes: all.filter((x, i) => all.indexOf(x) !== i), five: all.every((x) => /^[a-z]{5}$/.test(x)) };
+      });
+    });
+    expect(r.map((x) => x.l).sort()).toEqual(['en', 'nl']);
+    for (const x of r) {
+      expect(x.dupes, x.l).toEqual([]);
+      expect(x.five, x.l).toBe(true);
+    }
+  });
+
+  test('proofread lists accept real words and refuse the removed ones', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate(() => {
+      const { lists } = App.byId['letter-lock']._ll;
+      const has = (l, ws) => ws.split(' ').filter((w) => lists(l).valid.has(w));
+      return {
+        nlOk: has('nl', 'laten vloot boten loopt sliep grote kocht zesde'),
+        nlGone: has('nl', 'fotos alpen anden scene crepe'),
+        enGone: has('en', 'wanna kinda dafts mecca jello'),
+        nlAnswerGone: lists('nl').answers.filter((w) => ['alpen', 'opium', 'slaaf', 'moord'].includes(w)),
+      };
+    });
+    expect(r.nlOk).toEqual('laten vloot boten loopt sliep grote kocht zesde'.split(' '));
+    expect(r.nlGone).toEqual([]);
+    expect(r.enGone).toEqual([]);
+    expect(r.nlAnswerGone).toEqual([]);
   });
 
   for (const lang of ['en', 'nl']) {
