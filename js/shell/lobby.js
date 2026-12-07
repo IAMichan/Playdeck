@@ -204,8 +204,9 @@
 
   async function joinNearby(root) {
     S.lobbyCleanup();
+    App.net.webrtc.warm(); // gather addresses while the camera is scanning
     const code = await App.qr.scan({ title: T("Scan the host's code", 'Scan de code van de gastheer') });
-    if (!code) return;
+    if (!code) return App.net.webrtc.cool();
     let j;
     try { j = await App.net.webrtc.join(code, meMeta()); } catch (e) { return err(e); }
     active = { cancel: j.cancel };
