@@ -576,8 +576,8 @@
             h('button', { class: 'btn lg', disabled: !online, title: online ? null : T('Not connected', 'Niet verbonden'), onclick: () => hostLobby('online') }, App.icon('globe'), 'Online')),
           h('p', { class: 'er-note' }, T('Nearby works without internet: every player scans a QR code. Online: everyone enters a room code.', 'Dichtbij werkt zonder internet: elke speler scant een QR-code. Online: iedereen vult een kamercode in.'))),
         h('div', { class: 'er-sec' }, h('h3', null, T('Join a game', 'Doe mee')),
-          h('div', { class: 'er-two' },
-            h('button', { class: 'btn lg', onclick: joinNearby }, App.icon('scan'), T('Scan code', 'Scan code')),
+          h('div', { class: 'er-joinrow' },
+            h('button', { class: 'btn', onclick: joinNearby }, App.icon('scan'), T('Scan code', 'Scan code')),
             online ? joinOnlineRow() : null)),
       );
     }
@@ -1342,7 +1342,9 @@
 .er-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .er-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .er-two .btn { justify-content: center; }
-.er-join { display: flex; gap: 6px; min-width: 0; }
+.er-joinrow { display: flex; align-items: center; gap: 8px; }
+.er-joinrow .btn, .er-joinrow .input { height: 44px; margin: 0; }
+.er-join { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
 .er-join .input { min-width: 0; flex: 1; }
 .er-crew { display: flex; flex-direction: column; gap: 6px; }
 .er-pl { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--surface-2); }
