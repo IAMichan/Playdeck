@@ -1,0 +1,431 @@
+/* Hoops: flick the ball into the basket. 60 seconds, streaks for extra points.
+   The shooting spots come from ctx.rng, so daily challenges and duels are the same for everyone. */
+(function (App) {
+  'use strict';
+  const T = App.T;
+  const W = 360, H = 480, R = 11, FLOOR = 440, G = 900, ROUND = 60;
+  const BOARD_X = 318, BOARD_W = 7, RIM_BACK = 312, RIM_R = 3;
+  const MAX_V = 1050, POW = 5.5;
+  const WAIT_MAX = 8000; // ms to wait for the opponent's 'ready' in a race
+  /* Offline opponent: a shot every few seconds with a hit rate per level. */
+  const AI = {
+    easy: { every: 3.4, hit: 0.4, three: 0.15, swish: 0.2 },
+    normal: { every: 2.9, hit: 0.55, three: 0.25, swish: 0.3 },
+    hard: { every: 2.5, hit: 0.7, three: 0.35, swish: 0.4 },
+  };
+  const LEVELS = {
+    easy: { front: 258, move: 0, preview: 0.55 },
+    normal: { front: 266, move: 0, preview: 0.3 },
+    hard: { front: 266, move: 55, preview: 0.22 },
+  };
+
+  const css = `
+  .hoops-wrap { max-width: 420px; border: 2px solid var(--ill-ink); border-radius: 10px; box-shadow: 0 5px 0 var(--ill-shadow); touch-action: none; }
+  .hoops-wrap canvas { touch-action: none; cursor: crosshair; }
+  .hoops-wrap .overlay { background: rgba(20, 24, 40, .3); backdrop-filter: none; }
+  .hoops-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
+  .hoops-wrap .overlay p { color: #5b5560; }
+  .hoops-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .hoops-hint { font-size: 13px; color: var(--muted); text-align: center; }
+  `;
+
+  const ART = '<rect x="1" y="1" width="46" height="46" rx="11" fill="#D6453D" stroke="#231F2A" stroke-width="2"/>' +
+    '<path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>' +
+    '<ellipse cx="18" cy="41" rx="9" ry="2.6" fill="rgba(35,31,42,.24)"/>' +
+    '<rect x="25" y="7" width="17" height="13" rx="2" fill="#FBF6EA" stroke="#231F2A" stroke-width="2"/>' +
+    '<rect x="30" y="11" width="7" height="6" fill="none" stroke="#D6453D" stroke-width="1.6"/>' +
+    '<path d="M27 21l2.5 7h7l2.5-7" fill="none" stroke="#FBF6EA" stroke-width="1.4" stroke-linejoin="round"/>' +
+    '<path d="M25 20h16" stroke="#231F2A" stroke-width="4.2" stroke-linecap="round"/><path d="M25 20h16" stroke="#EE8E33" stroke-width="2" stroke-linecap="round"/>' +
+    '<circle cx="17" cy="30" r="9" fill="#EE8E33" stroke="#231F2A" stroke-width="2"/>' +
+    '<path d="M8.5 28.5c5 1.5 12 1.5 17 0M17 21c-3 4-3 14 0 18M11 23.5c3 3 3 10 0 13" fill="none" stroke="#231F2A" stroke-width="1.5" stroke-linecap="round"/>' +
+    '<circle cx="13.5" cy="25.5" r="1.6" fill="rgba(255,255,255,.6)"/>';
+
+  App.register({
+    id: 'hoops',
+    name: T('Hoops', 'Basketbal'),
+    cat: 'arcade',
+    desc: T('Flick the ball into the basket. As many points as you can in 60 seconds.', 'Flick de bal in de basket. Zoveel mogelijk punten in 60 seconden.'),
+    tags: 'basketball basket shoot throw basketbal gooien',
+    icon: '<circle cx="9" cy="15" r="5"/><path d="M4.5 13.5c3 1 6 1 9 0M9 10c-1.5 2-1.5 8 0 10"/><path d="M14 6h7M15 6l1 4h3l1-4M21 3v8"/>',
+    art: ART,
+    help: T(`<p>Score as many points as you can in <b>60 seconds</b>.</p>
+      <ul><li><b>Flick</b>: drag from the ball up towards the basket and let go. The longer and steeper the drag, the harder the throw.</li>
+      <li><b>Keyboard</b>: left/right arrows to aim, hold <b>space</b> to charge and let go to throw.</li>
+      <li>A basket is worth 2 points, 3 from behind the line. A clean <b>swish</b> (no rim, no board) is worth 1 extra.</li>
+      <li>Score in a row for a <b>streak</b>: from the 2nd basket in a row you get +1, up to +3.</li>
+      <li>After every basket you shoot from a new spot. A shot in the air when time runs out still counts.</li></ul>
+      <p><b>Hard</b>: the basket moves up and down.</p>
+      <p><b>Against the computer</b>: pick an opponent and score more than it in the same 60 seconds. In a <b>race</b> (Nearby or Online) you see your opponent's score live; the clock starts when you are both ready.</p>`, `<p>Scoor zoveel mogelijk punten in <b>60 seconden</b>.</p>
+      <ul><li><b>Flicken</b>: sleep vanaf de bal omhoog richting de basket en laat los. Hoe langer en steiler je sleept, hoe harder de worp.</li>
+      <li><b>Toetsenbord</b>: pijltjes links/rechts om te richten, houd <b>spatie</b> ingedrukt om kracht op te bouwen en laat los om te gooien.</li>
+      <li>Een basket is 2 punten waard, 3 van achter de lijn. Een zuivere <b>swish</b> (geen ring, geen bord) levert 1 extra op.</li>
+      <li>Scoor achter elkaar voor een <b>reeks</b>: vanaf de 2e basket op rij krijg je +1, tot +3.</li>
+      <li>Na elke basket gooi je vanaf een nieuwe plek. Een worp die in de lucht is als de tijd op is, telt nog mee.</li></ul>
+      <p><b>Moeilijk</b>: de basket beweegt op en neer.</p>
+      <p><b>Tegen de computer</b>: kies een tegenstander en scoor in dezelfde 60 seconden meer dan hij. In een <b>race</b> (Dichtbij of Online) zie je de score van je tegenstander live; de klok start zodra jullie allebei klaar zijn.</p>`),
+    score: { unit: 'points', better: 'max' },
+    daily: true,
+    css,
+    achievements: [
+      { id: 'swish5', name: T('Nothing but Net', 'Alleen net'), desc: T('Make 5 swishes in one round.', 'Maak 5 swishes in één ronde.'), icon: 'starFill', test: (e) => e.data && e.data.swishes >= 5 },
+      { id: 'streak10', name: T('On Fire', 'In vuur en vlam'), desc: T('Score 10 baskets in a row.', 'Scoor 10 baskets op rij.'), icon: 'flame', test: (e) => e.data && e.data.bestStreak >= 10 },
+      { id: 'p60', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Score 60 points in one round.', 'Scoor 60 punten in één ronde.'), icon: 'trophy', test: (e) => e.score >= 60 },
+      { id: 'aihard', name: T('Beat the Machine', 'Sterker dan de machine'), desc: T('Beat the computer on Hard.', 'Versla de computer op Moeilijk.'), icon: 'crown', test: (e) => e.win && e.data && e.data.ai === 'hard' },
+      { id: 'hard30', name: T('Moving Target', 'Bewegend doel'), desc: T('Score 30 points on Hard.', 'Scoor 30 punten op Moeilijk.'), icon: 'medal', test: (e) => e.score >= 30 && e.options && e.options.level === 'hard' },
+    ],
+
+    mount(root, ctx) {
+      const { h } = ctx;
+      const level = ctx.option('level', 'normal');
+      const L = LEVELS[level] || LEVELS.normal;
+
+      // race (Nearby/Online): same seed on both devices, the opponent's score live in the bar
+      const net = (ctx.mode === 'nearby' || ctx.mode === 'online') && ctx.net ? ctx.net : null;
+      // offline opponent: only in free play, never in daily, duel or level (they must stay the same for everyone)
+      const aiLevel = ctx.mode === 'solo' ? ctx.option('ai', 'off') : 'off';
+      const AIP = AI[aiLevel] || null;
+      const rival = net ? { name: ctx.session.opponent || T('Opponent', 'Tegenstander'), avatar: ctx.session.opponentAvatar || '🙂' } : AIP ? { name: T('Computer', 'Computer'), avatar: '🤖' } : null;
+
+      const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: ROUND },
+        rival ? { key: 'o', label: rival.avatar + ' ' + rival.name, value: 0 } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
+      root.appendChild(bar);
+      const opts = [ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')];
+      if (ctx.mode === 'solo') opts.push(ctx.optionSeg('ai', [['off', T('Alone', 'Alleen')], ['easy', T('vs computer: easy', 'Tegen computer: makkelijk')], ['normal', T('vs computer: normal', 'Tegen computer: normaal')], ['hard', T('vs computer: hard', 'Tegen computer: moeilijk')]], 'off'));
+      root.appendChild(h('div', { class: 'g-row hoops-opts' }, opts));
+      const { wrap, cv, g, pt } = ctx.canvas(W, H);
+      wrap.classList.add('hoops-wrap');
+      const touch = matchMedia('(pointer: coarse)').matches;
+      root.appendChild(h('div', { class: 'hoops-hint' }, touch ? T('Drag up towards the basket and let go', 'Sleep omhoog richting de basket en laat los') : T('Drag with the mouse, or arrows + hold space', 'Sleep met de muis, of pijltjes + spatie vasthouden')));
+
+      let pal = null, palTheme = null;
+      const colors = () => {
+        const t = document.documentElement.dataset.theme;
+        if (t !== palTheme) {
+          palTheme = t;
+          pal = { ink: ctx.css('--ill-ink'), red: ctx.css('--p-red'), orange: ctx.css('--p-orange'), yellow: ctx.css('--p-yellow'), navy: ctx.css('--p-navy'), wood: ctx.css('--p-wood'), woodD: ctx.css('--p-wood-d'), paper: ctx.css('--p-paper'), cream: ctx.css('--p-cream'), font: ctx.css('--font') };
+        }
+        return pal;
+      };
+
+      /* ---------- state ---------- */
+      let points = 0, streak = 0, bestStreak = 0, swishes = 0, made = 0, shots = 0;
+      let left = ROUND, clock = 0, state = 'ready';
+      let spotX = 150; // first spot is fixed, later ones come from ctx.rng
+      let ball = null, resetT = 0;
+      let drag = null; // { sx, sy, x, y, id }
+      let aim = 62, charging = false, charge = 0, chargeT = 0;
+      let popups = [];
+      let oppPoints = 0, t0 = 0;
+      // the computer gets its own rng derived from the seed, so ctx.rng (shooting spots) stays the same
+      const aiRng = App.makeRng((ctx.seed ^ 0x5bd1e995) >>> 0);
+      let aiNext = AIP ? AIP.every * (0.6 + 0.4 * aiRng.next()) : Infinity, aiStreak = 0;
+
+      const hoopY = () => 170 + (L.move ? Math.sin(clock * 1.6) * L.move : 0);
+      const restBall = () => ({ x: spotX, y: FLOOR - 62, vx: 0, vy: 0, live: false, touched: false, scored: false, bounces: 0, t: 0, spin: 0 });
+      ball = restBall();
+      const three = () => spotX < 110;
+
+      /* ---------- overlay ---------- */
+      const ov = h('div', { class: 'overlay' });
+      const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
+      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in 60 seconds.', 'Scoor in 60 seconden meer dan de computer.') : T('60 seconds. Every basket counts.', '60 seconden. Elke basket telt.'));
+      ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
+      function go() { if (state === 'play') return; state = 'play'; t0 = performance.now(); ov.remove(); }
+      function start() {
+        if (state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); return; }
+        if (state !== 'ready') return;
+        ctx.sfx.tap();
+        if (!net) return go();
+        state = 'wait';
+        showOverlay(T('Waiting for ' + rival.name, 'Wachten op ' + rival.name), T('The clock starts as soon as you are both ready.', 'De klok start zodra jullie allebei klaar zijn.'));
+        sendReady();
+        if (peerReady) return go();
+        ctx.interval(() => { if (state === 'wait') sendReady(); }, 1000);
+        // fallback: an opponent on an older version never says ready; play anyway after a while
+        ctx.timeout(() => { if (state === 'wait' && !peerKnown) { go(); ctx.toast(T('Playing without the live score of ' + rival.name, 'Je speelt zonder de live score van ' + rival.name)); } }, WAIT_MAX);
+      }
+      // in a race the clock keeps running (both devices play at the same time), so no pause
+      function pause() { if (state === 'play' && !net) { state = 'paused'; drag = null; charging = false; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } }
+
+      /* ---------- race messages: only our own types, the shell handles done/again/bye ---------- */
+      let peerReady = false, peerKnown = false, alive = true;
+      const key = ctx.seed; // a rematch gets a new seed, so old messages are ignored
+      const sendReady = () => { try { net.send({ t: 'hoops-ready', k: key }); } catch (_) {} };
+      const sendScore = () => { if (net) try { net.send({ t: 'hoops', k: key, s: points }); } catch (_) {} };
+      ctx.cleanup(() => { alive = false; });
+      // hello: tells the other device this version knows the ready handshake (an older one never answers)
+      if (net) try { net.send({ t: 'hoops-hi', k: key }); } catch (_) {}
+      if (net) net.onMessage((m) => {
+        if (!alive || !m || m.k !== key) return;
+        if (m.t === 'hoops-hi') { if (!peerKnown) { peerKnown = true; try { net.send({ t: 'hoops-hi', k: key }); } catch (_) {} } return; }
+        if (m.t === 'hoops-ready' || m.t === 'hoops') peerKnown = true;
+        if (m.t === 'hoops-ready') {
+          if (!peerReady) { peerReady = true; if (state === 'wait') { sendReady(); go(); } }
+        } else if (m.t === 'hoops' && typeof m.s === 'number') {
+          peerReady = true;
+          if (state === 'wait') go();
+          if (m.s > oppPoints) { oppPoints = m.s; bar.set('o', oppPoints); }
+        }
+      });
+      ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
+      ctx.on(window, 'blur', pause);
+
+      /* ---------- throwing ---------- */
+      const canShoot = () => state === 'play' && left > 0 && !ball.live && resetT <= 0;
+      function shoot(vx, vy) {
+        const s = Math.hypot(vx, vy);
+        if (s > MAX_V) { vx *= MAX_V / s; vy *= MAX_V / s; }
+        ball.vx = vx; ball.vy = vy; ball.live = true; ball.spin = -vx / 60;
+        shots++;
+        ctx.sfx.tap();
+      }
+      const dragVel = (d) => ({ vx: (d.x - d.sx) * POW, vy: (d.y - d.sy) * POW });
+
+      ctx.on(cv, 'pointerdown', (e) => {
+        if (state === 'ready' || state === 'paused') return start();
+        if (!canShoot()) return;
+        const p = pt(e);
+        drag = { sx: p.x, sy: p.y, x: p.x, y: p.y, id: e.pointerId };
+        try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      ctx.on(cv, 'pointermove', (e) => { if (drag && e.pointerId === drag.id) { const p = pt(e); drag.x = p.x; drag.y = p.y; } });
+      ctx.on(cv, 'pointerup', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag; drag = null;
+        const v = dragVel(d);
+        if (Math.hypot(d.x - d.sx, d.y - d.sy) < 14 || v.vy >= 0 || !canShoot()) return;
+        shoot(v.vx, v.vy);
+      });
+      ctx.on(cv, 'pointercancel', () => { drag = null; });
+
+      const keyVel = () => { const s = 450 + charge * 600, a = (aim * Math.PI) / 180; return { vx: Math.cos(a) * s, vy: -Math.sin(a) * s }; };
+      ctx.keys((e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          aim = Math.max(25, Math.min(88, aim + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 2 : -2)));
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          if (state === 'ready' || state === 'paused') return start();
+          if (!charging && canShoot() && !e.repeat) { charging = true; chargeT = 0; charge = 0; }
+        }
+      });
+      ctx.on(window, 'keyup', (e) => {
+        if ((e.key === ' ' || e.key === 'Enter') && charging) {
+          charging = false;
+          if (canShoot()) { const v = keyVel(); shoot(v.vx, v.vy); }
+        }
+      });
+
+      /* ---------- physics ---------- */
+      function bouncePoint(px, py, r, e) {
+        const dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy), min = R + r;
+        if (d >= min || d === 0) return false;
+        const nx = dx / d, ny = dy / d;
+        ball.x = px + nx * min; ball.y = py + ny * min;
+        const vn = ball.vx * nx + ball.vy * ny;
+        if (vn < 0) { ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny; ball.vx *= 0.92; ball.vy *= 0.92; }
+        return true;
+      }
+      function physics(dt) {
+        const hy = hoopY();
+        const n = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * dt) / 4)), sdt = dt / n;
+        for (let k = 0; k < n; k++) {
+          const py = ball.y;
+          ball.vy += G * sdt;
+          ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+          // backboard
+          const top = hy - 78, bot = hy + 24;
+          if (ball.x + R > BOARD_X && ball.x - R < BOARD_X + BOARD_W && ball.y + R > top && ball.y - R < bot) {
+            if (ball.y < top && ball.vy > 0) { ball.y = top - R; ball.vy = -Math.abs(ball.vy) * 0.5; }
+            else if (ball.x < BOARD_X + BOARD_W / 2) { ball.x = BOARD_X - R; ball.vx = -Math.abs(ball.vx) * 0.6; }
+            else { ball.x = BOARD_X + BOARD_W + R; ball.vx = Math.abs(ball.vx) * 0.6; }
+            ball.touched = true;
+          }
+          // rim: front and back point
+          const hitFront = bouncePoint(L.front, hy, RIM_R, 0.55), hitBack = bouncePoint(RIM_BACK, hy, RIM_R, 0.55);
+          if (hitFront || hitBack) ball.touched = true;
+          // through the rim from above
+          if (!ball.scored && ball.vy > 0 && py < hy && ball.y >= hy && ball.x > L.front + RIM_R && ball.x < RIM_BACK - RIM_R) basket();
+          // floor and walls
+          if (ball.y > FLOOR - R) {
+            ball.y = FLOOR - R;
+            ball.vy = -Math.abs(ball.vy) * 0.5; ball.vx *= 0.8;
+            ball.bounces++;
+          }
+          if (ball.x < -R * 3 || ball.x > W + R * 3) ball.bounces = 9;
+        }
+        ball.t += dt;
+        if (ball.bounces >= 2 || ball.t > 4.5 || (ball.bounces >= 1 && Math.abs(ball.vy) < 60)) settle();
+      }
+      function basket() {
+        ball.scored = true;
+        made++; streak++; bestStreak = Math.max(bestStreak, streak);
+        const swish = !ball.touched;
+        if (swish) swishes++;
+        const base = three() ? 3 : 2, bonus = Math.min(3, streak - 1), add = base + (swish ? 1 : 0) + bonus;
+        points += add;
+        bar.set('p', points); bar.set('s', streak);
+        sendScore();
+        const label = '+' + add + (swish ? ' ' + T('Swish!', 'Swish!') : '') + (streak >= 3 ? ' 🔥' : '');
+        popups.push({ x: (L.front + RIM_BACK) / 2, y: hoopY() - 30, text: label, t: 1.1 });
+        ctx.sfx.good();
+        ctx.vibrate && ctx.vibrate(15);
+      }
+      function settle() {
+        ball.live = false;
+        if (ball.scored) {
+          // new spot from the seeded rng: the same series for everyone
+          let x = spotX;
+          while (Math.abs(x - spotX) < 30) x = 40 + ctx.rand(171);
+          spotX = x;
+        } else {
+          if (streak > 0) ctx.sfx.bad();
+          streak = 0; bar.set('s', 0);
+        }
+        resetT = 0.25;
+        if (left <= 0) end();
+      }
+      function end() {
+        if (state === 'over') return;
+        state = 'over';
+        drag = null; charging = false;
+        const acc = shots ? Math.round((made / shots) * 100) : 0;
+        sendScore();
+        const vsAi = !!AIP, won = !vsAi || points > oppPoints;
+        if (vsAi && won) ctx.setStat('aiwins', ctx.stat('aiwins', 0) + 1);
+        ctx.timeout(() => ctx.finish({
+          win: won, score: points,
+          title: vsAi ? (points > oppPoints ? T('You beat the computer', 'Je wint van de computer') : points === oppPoints ? T('A draw', 'Gelijkspel') : T('The computer wins', 'De computer wint')) : points ? T(points + ' points', points + ' punten') : T('Time is up', 'De tijd is op'),
+          text: T(made + ' of ' + shots + ' shots in (' + acc + '%), ' + swishes + ' swishes, best streak ' + bestStreak + '.', made + ' van de ' + shots + ' worpen raak (' + acc + '%), ' + swishes + ' swishes, langste reeks ' + bestStreak + '.'),
+          data: { swishes, bestStreak, made, shots, ai: vsAi ? aiLevel : null, opp: rival ? oppPoints : null },
+        }), 500);
+      }
+
+      function aiShot() {
+        aiNext = AIP.every * (0.75 + 0.5 * aiRng.next());
+        if (!aiRng.chance(AIP.hit)) { aiStreak = 0; return; }
+        aiStreak++;
+        oppPoints += (aiRng.chance(AIP.three) ? 3 : 2) + (aiRng.chance(AIP.swish) ? 1 : 0) + Math.min(3, aiStreak - 1);
+        bar.set('o', oppPoints);
+      }
+      // race: the clock runs on wall time, also when the tab is in the background (no animation frames then)
+      if (net) ctx.interval(() => {
+        if (state !== 'play' || left <= 0) return;
+        left = Math.max(0, ROUND - (performance.now() - t0) / 1000);
+        bar.set('t', Math.ceil(left));
+        if (left <= 0) { drag = null; charging = false; if (!ball.live) end(); }
+      }, 500);
+
+      function update(dt) {
+        clock += dt;
+        if (left > 0) {
+          left = net ? Math.max(0, ROUND - (performance.now() - t0) / 1000) : Math.max(0, left - dt);
+          bar.set('t', Math.ceil(left));
+          if (left <= 0) { drag = null; charging = false; if (!ball.live) end(); }
+        }
+        if (AIP && left > 0 && (aiNext -= dt) <= 0) aiShot();
+        if (charging) { chargeT += dt; charge = 0.5 - 0.5 * Math.cos(chargeT * Math.PI * 1.25); }
+        if (ball.live) { physics(dt); ball.rot = (ball.rot || 0) + ball.spin * dt; }
+        else if (resetT > 0) { resetT -= dt; if (resetT <= 0) ball = restBall(); }
+        popups = popups.filter((p) => (p.t -= dt) > 0);
+      }
+
+      ctx.loop((dt) => {
+        if (state === 'play') update(dt);
+        draw();
+      });
+
+      /* ---------- drawing ---------- */
+      const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
+      function preview(vx, vy, P, len) {
+        g.fillStyle = 'rgba(255, 255, 255, .85)';
+        let x = ball.x, y = ball.y;
+        const steps = Math.round(len / 0.04);
+        for (let i = 1; i <= steps; i++) {
+          const t = i * 0.04;
+          x = ball.x + vx * t; y = ball.y + vy * t + 0.5 * G * t * t;
+          g.globalAlpha = 1 - i / (steps + 1);
+          g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+        }
+        g.globalAlpha = 1;
+        g.strokeStyle = P.ink;
+      }
+      function drawBall(P) {
+        const b = ball;
+        if (b.y > FLOOR - 60) { g.fillStyle = 'rgba(0, 0, 0, .25)'; g.beginPath(); g.ellipse(b.x, FLOOR + 2, R * (1.2 - (FLOOR - b.y) / 200), 3.5, 0, 0, Math.PI * 2); g.fill(); }
+        g.save(); g.translate(b.x, b.y); g.rotate(b.rot || 0);
+        g.fillStyle = P.orange; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = P.ink; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-R, 0); g.lineTo(R, 0); g.moveTo(0, -R); g.lineTo(0, R); g.stroke();
+        g.beginPath(); g.arc(-R * 1.25, 0, R * 0.85, -0.85, 0.85); g.stroke();
+        g.beginPath(); g.arc(R * 1.25, 0, R * 0.85, Math.PI - 0.85, Math.PI + 0.85); g.stroke();
+        g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R, 0, Math.PI * 2); g.stroke();
+        g.restore();
+        g.fillStyle = 'rgba(255, 255, 255, .55)'; g.beginPath(); g.arc(b.x - 4, b.y - 4, 2.4, 0, Math.PI * 2); g.fill();
+      }
+      function draw() {
+        const P = colors();
+        const hy = hoopY();
+        // wall
+        g.fillStyle = P.navy; g.fillRect(0, 0, W, FLOOR);
+        g.fillStyle = 'rgba(255, 255, 255, .05)';
+        for (let y = 20; y < FLOOR; y += 44) g.fillRect(0, y, W, 22);
+        g.fillStyle = 'rgba(255, 255, 255, .12)'; g.font = '800 92px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(Math.ceil(left)), 130, 150);
+        // floor
+        g.fillStyle = P.wood; g.fillRect(0, FLOOR, W, H - FLOOR);
+        g.fillStyle = P.woodD; for (let x = 0; x < W; x += 48) g.fillRect(x, FLOOR, 2, H - FLOOR);
+        g.strokeStyle = P.ink; g.lineWidth = 2; g.beginPath(); g.moveTo(0, FLOOR); g.lineTo(W, FLOOR); g.stroke();
+        // three-point line and the current spot
+        g.strokeStyle = P.paper; g.lineWidth = 3; g.beginPath(); g.moveTo(110, FLOOR + 3); g.lineTo(110, H); g.stroke();
+        g.fillStyle = three() ? P.yellow : P.paper; g.beginPath(); g.ellipse(spotX, FLOOR + 12, 18, 5, 0, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = P.ink; g.lineWidth = 1.5; g.stroke();
+        if (three() && !ball.live) { g.fillStyle = P.yellow; g.font = '800 14px ' + P.font; g.fillText(T('3 POINTS', '3 PUNTEN'), spotX, FLOOR - 92); }
+        // pole and backboard
+        g.fillStyle = '#8b8f99'; g.fillRect(BOARD_X + 10, hy - 40, 8, FLOOR - hy + 40);
+        g.strokeStyle = P.ink; g.lineWidth = 1.8; g.strokeRect(BOARD_X + 10, hy - 40, 8, FLOOR - hy + 40);
+        g.fillStyle = P.paper; rr(BOARD_X, hy - 78, BOARD_W, 102, 2); g.fill(); g.lineWidth = 2; g.stroke();
+        // net (behind the front of the rim)
+        const fx = L.front, bx = RIM_BACK, ny = hy + 34;
+        g.strokeStyle = 'rgba(255, 255, 255, .85)'; g.lineWidth = 1.4; g.beginPath();
+        for (let i = 0; i <= 4; i++) { const x0 = fx + ((bx - fx) * i) / 4, x1 = fx + 7 + ((bx - fx - 14) * i) / 4; g.moveTo(x0, hy); g.lineTo(x1, ny); }
+        g.moveTo(fx + 3, hy + 12); g.lineTo(bx - 3, hy + 12); g.moveTo(fx + 6, hy + 24); g.lineTo(bx - 6, hy + 24); g.stroke();
+        // ball behind the rim when coming down through it
+        const behind = ball.live && ball.y > hy - 4 && ball.x > fx && ball.x < bx;
+        if (behind) drawBall(P);
+        // rim
+        g.strokeStyle = P.ink; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(fx, hy); g.lineTo(bx, hy); g.stroke();
+        g.strokeStyle = P.red; g.lineWidth = 4; g.beginPath(); g.moveTo(fx, hy); g.lineTo(bx, hy); g.stroke();
+        g.lineCap = 'butt';
+        if (!behind) drawBall(P);
+        // aiming
+        if (drag && canShoot()) {
+          const v = dragVel(drag);
+          if (v.vy < 0) {
+            const s = Math.hypot(v.vx, v.vy), k = s > MAX_V ? MAX_V / s : 1;
+            preview(v.vx * k, v.vy * k, P, L.preview);
+          }
+          g.strokeStyle = 'rgba(255, 255, 255, .35)'; g.lineWidth = 2; g.setLineDash([4, 5]);
+          g.beginPath(); g.moveTo(drag.sx, drag.sy); g.lineTo(drag.x, drag.y); g.stroke(); g.setLineDash([]);
+        } else if (canShoot() && !touch) {
+          const v = keyVel();
+          preview(v.vx, v.vy, P, charging ? L.preview : 0.12);
+          if (charging) {
+            g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(ball.x - 24, ball.y + 20, 48, 7, 3); g.fill();
+            g.fillStyle = P.yellow; rr(ball.x - 24, ball.y + 20, 48 * charge, 7, 3); g.fill();
+          }
+        }
+        // popups
+        g.textAlign = 'center'; g.font = '800 20px ' + P.font;
+        for (const p of popups) {
+          g.globalAlpha = Math.min(1, p.t * 2);
+          g.fillStyle = P.yellow; g.strokeStyle = P.ink; g.lineWidth = 4;
+          const y = p.y - (1.1 - p.t) * 30;
+          g.strokeText(p.text, Math.min(W - 60, p.x - 20), y); g.fillText(p.text, Math.min(W - 60, p.x - 20), y);
+        }
+        g.globalAlpha = 1;
+        if (streak >= (rival ? 2 : 3) && state === 'play') { g.fillStyle = P.orange; g.font = '800 14px ' + P.font; g.textAlign = 'left'; g.fillText('🔥 ' + T('Streak ', 'Reeks ') + streak, 12, 22); }
+      }
+    },
+  });
+})(window.App);

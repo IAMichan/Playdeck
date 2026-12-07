@@ -33,9 +33,9 @@ The idea in one sentence: *"Wordle feeling × game night × rivalry with your fr
 
 **Logic**: Murderdoku ★, Sudoku, Binairo, Nonogram, Codebreaker, Lights Out, *Transit* (new: draw metro lines, get every passenger home)
 **Puzzle**: Double Up, Block Fit, Gem Swap, Minesweeper, Sliding Puzzle, Memory
-**Word**: Word Hunt, Hangman, Word Search, *Word Duel* (new: the same letters, who makes the most words in 60 seconds)
-**Arcade**: Snake, Tower Stack, Sky Hopper, Brick Breaker, Table Tennis (1 or 2 players), Sequence, Reflex, *Reaction Duel* (new: 2 to 4 players on one screen), *Scrap Climb* (new: climb a junk tower with a plunger on a stick)
-**Board**: Tic-Tac-Toe, Four in a Row, Reversi, Dots and Boxes, *Sea Battle* (new, ideal for Nearby)
+**Word**: Word Hunt, Hangman, Word Search, *Word Duel* (new: the same letters, who makes the most words in 60 seconds), *Draw & Guess* (one draws, the others guess), *Word Spies* (team word game with one-word hints)
+**Arcade**: Snake, Tower Stack, Sky Hopper, Brick Breaker, Table Tennis (1 or 2 players), Sequence, Reflex, *Reaction Duel* (new: 2 to 4 players on one screen), *Hoops*, *Darts*, *Blaster Duel* (shots fly from one phone to the other), *Scrap Climb* (new: climb a junk tower with a plunger on a stick)
+**Board**: Tic-Tac-Toe, Four in a Row, Reversi, Dots and Boxes, *Sea Battle* (new, ideal for Nearby), *Pool*
 **Card**: Solitaire, *Crazy Eights* (new, 2 to 4 players, ideal for Nearby)
 **Party** (new): *Murderdoku race* (same case, who solves it first), *Quiz* (offline question bank), *Who am I?*
 

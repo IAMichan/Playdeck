@@ -1,0 +1,549 @@
+/* Draw & Guess: one player draws a word, the others guess it.
+   - Together on one device (2 to 8 players): pass the device around, guess out loud, tap who got it.
+   - Nearby/Online (2 players): the drawing goes over ctx.net in small batches, the other types guesses.
+     The drawer's device is in charge: it keeps the word, the clock and the score.
+   - Solo: a choice between playing together and a free sketchpad. */
+(function () {
+  'use strict';
+  const T = App.T;
+  const NL = App.lang === 'nl';
+
+  /* ---------- words: real content per language ---------- */
+  const W = NL ? {
+    easy: 'appel,banaan,kat,hond,huis,boom,zon,maan,ster,auto,fiets,boot,vis,vogel,bloem,bal,hoed,schoen,kopje,stoel,tafel,bed,deur,sleutel,klok,boek,taart,pizza,ei,kaas,brood,ijsje,sneeuwpop,regen,wolk,regenboog,hart,spook,robot,raket,trein,vliegtuig,bus,paraplu,bril,telefoon,lamp,kaars,vlieger,ballon,kroon,zwaard,kasteel,brug,berg,eiland,vulkaan,slang,spin,kikker,eend,varken,koe,paard,schaap,konijn,muis,leeuw,olifant,giraf,aap,beer,uil,walvis,haai,octopus,schildpad,slak,bij,vlinder,ladder,hamer,schaar,gitaar,trommel,bel,tent,vuur,blad,paddenstoel,wortel,kers,druiven,citroen,peer,sok,trui,handschoen,ring,fles,lepel,vork,raam,schoorsteen,hek,tandenborstel,potlood,envelop,cadeau,anker,vlag,tand,oog,hand,voet,neus,oor,helikopter,tractor,bot,worm,nest,molen,klomp,tulp,ooievaar,koffer,kussen,emmer,schep,muts,sjaal,kam,zeep,pan'.split(','),
+    hard: 'vuurtoren,waterval,astronaut,dinosaurus,zeemeermin,vampier,piraat,tovenaar,draak,eenhoorn,schatkist,parachute,duikboot,iglo,cactus,palmboom,zandkasteel,vogelverschrikker,telescoop,microscoop,magneet,kompas,zandloper,kampvuur,luchtballon,achtbaan,reuzenrad,stoplicht,brandweerauto,ambulance,rolstoel,winkelwagen,stofzuiger,wasmachine,broodrooster,popcorn,hamburger,spaghetti,verjaardag,bruiloft,kapper,sneeuwbal,aardbeving,tornado,onweer,schaduw,spiegel,jongleur,goochelaar,skelet,mummie,koning,koningin,ridder,kok,dokter,pinguïn,kangoeroe,flamingo,pauw,egel,kwal,krab,vleermuis,schommel,glijbaan,trampoline,hengel,rugzak,paspoort,batterij,stekker,stroopwafel,kaasschaaf,dijk,fietspomp,skateboard,sneeuwvlok,spinnenweb'.split(','),
+  } : {
+    easy: 'apple,banana,cat,dog,house,tree,sun,moon,star,car,bike,boat,fish,bird,flower,ball,hat,shoe,cup,chair,table,bed,door,key,clock,book,cake,pizza,egg,cheese,bread,ice cream,snowman,rain,cloud,rainbow,heart,ghost,robot,rocket,train,plane,bus,umbrella,glasses,phone,lamp,candle,kite,balloon,crown,sword,castle,bridge,mountain,island,volcano,snake,spider,frog,duck,pig,cow,horse,sheep,rabbit,mouse,lion,elephant,giraffe,monkey,bear,owl,whale,shark,octopus,turtle,snail,bee,butterfly,ladder,hammer,scissors,guitar,drum,bell,tent,fire,leaf,mushroom,carrot,cherry,grapes,lemon,pear,sock,shirt,glove,ring,bottle,spoon,fork,window,chimney,fence,toothbrush,pencil,envelope,present,anchor,flag,tooth,eye,hand,foot,nose,ear,helicopter,tractor,bone,worm,nest,windmill,suitcase,pillow,bucket,spade,scarf,comb,soap,pan,tie,boot'.split(','),
+    hard: 'lighthouse,waterfall,astronaut,dinosaur,mermaid,vampire,pirate,wizard,dragon,unicorn,treasure chest,parachute,submarine,igloo,cactus,palm tree,sandcastle,scarecrow,telescope,microscope,magnet,compass,hourglass,campfire,hot air balloon,roller coaster,ferris wheel,traffic light,fire engine,ambulance,wheelchair,shopping trolley,vacuum cleaner,washing machine,toaster,popcorn,hamburger,spaghetti,birthday,wedding,haircut,snowball,earthquake,tornado,thunderstorm,shadow,mirror,juggler,magician,skeleton,mummy,king,queen,knight,chef,doctor,penguin,kangaroo,flamingo,peacock,hedgehog,jellyfish,crab,bat,swing,slide,trampoline,fishing rod,backpack,passport,battery,plug,skateboard,snowflake,spider web,pancake,sunflower'.split(','),
+  };
+  const pool = (lvl) => (lvl === 'easy' ? W.easy : lvl === 'hard' ? W.hard : W.easy.concat(W.hard));
+
+  /* ---------- drawing ---------- */
+  const CW = 1000, CH = 750;
+  const PAPER = '#FFFDF7';
+  const COLORS = ['#231F2A', '#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#3A78C9', '#7B5CC8', '#8B5A2B'];
+  const CNAMES = [T('Black', 'Zwart'), T('Red', 'Rood'), T('Orange', 'Oranje'), T('Yellow', 'Geel'), T('Green', 'Groen'), T('Blue', 'Blauw'), T('Purple', 'Paars'), T('Brown', 'Bruin')];
+  const SIZES = [5, 12, 28];
+
+  /** Lowercase, without accents, spaces or punctuation: 'Pinguïn ' → 'pinguin'. */
+  const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /** Exactly one letter off (changed, missing or extra). */
+  function oneOff(a, b) {
+    if (a === b || Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 3) return false;
+    let i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return diff + (a.length - i) + (b.length - j) === 1;
+  }
+  const mask = (w) => w.replace(/[^\s-]/g, '_');
+
+  const css = `
+  .dg { width: 100%; max-width: 640px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .dg-board { width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .dg-board .canvas-wrap { max-width: 640px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow); background: ${PAPER}; }
+  [data-theme="dark"] .dg-board .canvas-wrap { box-shadow: 0 4px 0 rgba(0, 0, 0, .6); }
+  .dg-board canvas { touch-action: none; cursor: crosshair; }
+  .dg-board.ro canvas { cursor: default; }
+  .dg-tools { display: flex; flex-direction: column; gap: 8px; justify-content: center; align-items: center; width: 100%; }
+  .dg-board.ro .dg-tools { display: none; }
+  .dg-sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-2); padding: 0; cursor: pointer; flex: none; }
+  .dg-sw.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+  .dg-tool { min-width: 36px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: inline-grid; place-items: center; cursor: pointer; padding: 0 8px; font: inherit; font-size: 13px; }
+  .dg-tool.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .dg-tool svg { width: 18px; height: 18px; }
+  .dg-dot { border-radius: 50%; background: var(--ink); display: block; }
+  .dg-sep { width: 1px; height: 24px; background: var(--line); }
+  .dg-scores { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; }
+  .dg-sc { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); font-size: 13px; max-width: 100%; }
+  .dg-sc b { font-variant-numeric: tabular-nums; }
+  .dg-sc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px; }
+  .dg-sc.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .dg-sc svg { width: 15px; height: 15px; flex: none; }
+  .dg-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
+  .dg-card { width: 100%; max-width: 440px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); text-align: center; }
+  .dg-card h3 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+  .dg-card p { margin: 0; color: var(--muted); font-size: 14px; }
+  .dg-card .av { font-size: 40px; line-height: 1; }
+  .dg-words { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  .dg-words .btn { justify-content: center; font-size: 17px; }
+  .dg-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .dg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+  .dg-word { font-weight: 700; font-size: 18px; letter-spacing: .02em; min-width: 0; overflow-wrap: anywhere; }
+  .dg-word.mask { letter-spacing: .28em; font-variant-numeric: tabular-nums; }
+  .dg-secret { border: 1px dashed var(--line-2); border-radius: 10px; padding: 6px 12px; background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .dg-secret.show { color: var(--ink); font-weight: 700; border-style: solid; }
+  .dg-time { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 18px; flex: none; }
+  .dg-time.low { color: var(--accent); }
+  .dg-bar { width: 100%; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+  .dg-bar i { display: block; height: 100%; background: var(--ink); width: 100%; transition: width .25s linear; }
+  .dg-guess { display: flex; gap: 8px; width: 100%; }
+  .dg-guess input { flex: 1; min-width: 0; }
+  .dg-log { width: 100%; max-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+  .dg-log div { padding: 2px 8px; border-radius: 8px; }
+  .dg-log .near { background: var(--surface-3); font-weight: 600; }
+  .dg-log .ok { font-weight: 700; color: var(--ink); background: var(--surface-3); }
+  .dg-modes { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; }
+  .dg-mode { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
+  .dg-mode b { display: block; font-size: 15px; }
+  .dg-mode small { color: var(--muted); font-size: 13px; }
+  .dg-mode svg { width: 28px; height: 28px; flex: none; }
+  `;
+
+  const ART = '<rect x="1" y="1" width="46" height="46" rx="11" fill="#4E9F5E" stroke="#231F2A" stroke-width="2"/>' +
+    '<path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)" stroke="none"/>' +
+    '<ellipse cx="24" cy="40" rx="15" ry="2.6" fill="rgba(35,31,42,.24)" stroke="none"/>' +
+    '<rect x="8" y="9" width="30" height="27" rx="3" fill="#FBF6EA" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M13 28c3-7 6-9 8-5s4 3 6-3" fill="none" stroke="#D6453D" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<circle cx="30" cy="15" r="3" fill="#F2C641" stroke="#231F2A" stroke-width="1.5"/>' +
+    '<g transform="rotate(40 34 30)"><rect x="31" y="17" width="6" height="20" rx="1.5" fill="#3A78C9" stroke="#231F2A" stroke-width="2"/><path d="M31 37l3 5 3-5z" fill="#F6EBD3" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/></g>';
+
+  const ICON = {
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    eraser: '<path d="M7 20h13M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19H8.5l-4-4a2 2 0 0 1 0-.5z"/>',
+    pen: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .7 3.2 2.6 3.5 6"/>',
+  };
+  const ico = (k) => App.svg ? App.svg(ICON[k]) : null;
+
+  /* ---------- the drawing board ---------- */
+  function makeBoard(ctx, parent, opt) {
+    const { h } = ctx;
+    const wrap = h('div', { class: 'dg-board' });
+    parent.appendChild(wrap);
+    const cv = ctx.canvas(CW, CH, wrap);
+    const g = cv.g;
+    let strokes = [], drawing = false, col = 0, size = 1, erase = false, editable = false;
+    let out = [], flushT = null;
+    function flush() { flushT = null; if (!out.length) return; const ops = out; out = []; opt.onOps(ops); }
+    function emit(op) {
+      if (!opt.onOps) return;
+      const last = out[out.length - 1];
+      if (op[0] === 1 && last && last[0] === 1) last.push(op[1], op[2]); else out.push(op);
+      if (!flushT) flushT = setTimeout(flush, 50);
+    }
+    ctx.cleanup(() => clearTimeout(flushT));
+    const styleOf = (s) => ({ c: s.c < 0 ? PAPER : COLORS[s.c] || COLORS[0], w: (SIZES[s.s] || SIZES[1]) * (s.c < 0 ? 2 : 1) });
+    function paint(s, from) {
+      const st = styleOf(s), p = s.p;
+      if (p.length === 2) { g.fillStyle = st.c; g.beginPath(); g.arc(p[0], p[1], st.w / 2, 0, Math.PI * 2); g.fill(); return; }
+      g.strokeStyle = st.c; g.lineWidth = st.w; g.lineCap = 'round'; g.lineJoin = 'round';
+      const i0 = Math.max(0, from - 2);
+      g.beginPath(); g.moveTo(p[i0], p[i0 + 1]);
+      for (let i = i0 + 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]);
+      g.stroke();
+    }
+    function redraw() { g.fillStyle = PAPER; g.fillRect(0, 0, CW, CH); strokes.forEach((s) => paint(s, 0)); }
+    const clampI = (v, max) => Math.max(0, Math.min(max, Math.round(+v || 0)));
+    /** Applies drawing operations: [0, colour, size, x, y] start, [1, x, y, …] continue, [2] undo, [3] clear. */
+    function apply(ops) {
+      for (const op of ops || []) {
+        if (!Array.isArray(op)) continue;
+        if (op[0] === 0) {
+          const s = { c: op[1] === -1 ? -1 : clampI(op[1], COLORS.length - 1), s: clampI(op[2], SIZES.length - 1), p: [clampI(op[3], CW), clampI(op[4], CH)] };
+          strokes.push(s); paint(s, 0);
+        } else if (op[0] === 1) {
+          const s = strokes[strokes.length - 1];
+          if (!s) continue;
+          const from = s.p.length;
+          for (let i = 1; i + 1 < op.length; i += 2) s.p.push(clampI(op[i], CW), clampI(op[i + 1], CH));
+          paint(s, from);
+        } else if (op[0] === 2) { strokes.pop(); redraw(); } else if (op[0] === 3) { strokes = []; redraw(); }
+      }
+    }
+    const local = (op) => { apply([op]); emit(op); };
+    const pos = (e) => { const p = cv.pt(e); return [clampI(p.x, CW), clampI(p.y, CH)]; };
+    let lx = 0, ly = 0;
+    ctx.on(cv.cv, 'pointerdown', (e) => {
+      if (!editable) return;
+      e.preventDefault();
+      try { cv.cv.setPointerCapture(e.pointerId); } catch {}
+      drawing = true;
+      const [x, y] = pos(e); lx = x; ly = y;
+      local([0, erase ? -1 : col, size, x, y]);
+    });
+    ctx.on(cv.cv, 'pointermove', (e) => {
+      if (!drawing || !editable) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+      for (const ev of evs.length ? evs : [e]) {
+        const [x, y] = pos(ev);
+        if (Math.abs(x - lx) + Math.abs(y - ly) < 4) continue;
+        lx = x; ly = y;
+        local([1, x, y]);
+      }
+    });
+    const up = () => { drawing = false; };
+    ctx.on(cv.cv, 'pointerup', up);
+    ctx.on(cv.cv, 'pointercancel', up);
+
+    // tools
+    const tools = h('div', { class: 'dg-tools' });
+    const sws = COLORS.map((c, i) => h('button', { class: 'dg-sw' + (i === col ? ' on' : ''), type: 'button', 'aria-label': CNAMES[i], style: { background: c }, onclick: () => { col = i; erase = false; mark(); } }));
+    const sz = SIZES.map((s, i) => h('button', { class: 'dg-tool' + (i === size ? ' on' : ''), type: 'button', 'aria-label': [T('Thin', 'Dun'), T('Medium', 'Middel'), T('Thick', 'Dik')][i], onclick: () => { size = i; mark(); } },
+      h('i', { class: 'dg-dot', style: { width: [5, 9, 15][i] + 'px', height: [5, 9, 15][i] + 'px' } })));
+    const er = h('button', { class: 'dg-tool', type: 'button', 'aria-label': T('Eraser', 'Gum'), onclick: () => { erase = !erase; mark(); } }, ico('eraser'));
+    const undo = h('button', { class: 'dg-tool', type: 'button', 'aria-label': T('Undo', 'Ongedaan maken'), onclick: () => { if (strokes.length) local([2]); } }, ico('undo'));
+    const clr = h('button', { class: 'dg-tool', type: 'button', 'aria-label': T('Clear', 'Wissen'), onclick: () => { if (strokes.length) local([3]); } }, ico('trash'));
+    function mark() {
+      sws.forEach((b, i) => b.classList.toggle('on', !erase && i === col));
+      sz.forEach((b, i) => b.classList.toggle('on', i === size));
+      er.classList.toggle('on', erase);
+    }
+    tools.append(h('div', { class: 'dg-row' }, ...sws), h('div', { class: 'dg-row' }, ...sz, h('span', { class: 'dg-sep' }), er, undo, clr));
+    wrap.appendChild(tools);
+    redraw();
+    const board = {
+      el: wrap,
+      apply,
+      reset() { strokes = []; drawing = false; redraw(); },
+      setEditable(b) { editable = !!b; if (!b) drawing = false; wrap.classList.toggle('ro', !editable); },
+      get ink() { return strokes.length; },
+    };
+    board.setEditable(!!opt.editable);
+    return board;
+  }
+
+  /** Clock for a drawing turn: onTick(left, frac), onEnd(). Can be paused. */
+  function clock(ctx, total, onTick, onEnd) {
+    let left = total * 1000, last = performance.now(), running = true, done = false;
+    const id = ctx.interval(() => {
+      if (done) return;
+      const now = performance.now();
+      if (running) left -= now - last;
+      last = now;
+      if (left <= 0) { left = 0; done = true; clearInterval(id); onTick(0, 0); onEnd(); return; }
+      onTick(Math.ceil(left / 1000), left / (total * 1000));
+    }, 200);
+    onTick(total, 1);
+    return {
+      pause() { running = false; },
+      resume() { last = performance.now(); running = true; },
+      stop() { done = true; clearInterval(id); },
+      get left() { return Math.max(0, left / 1000); },
+    };
+  }
+  /** Points for the guesser: 30 to 100, more when it's quicker. Drawer: 40 when someone gets it. */
+  const guessPts = (left, total) => 30 + Math.round((70 * left) / total / 5) * 5;
+  const DRAWER_PTS = 40;
+
+  App.register({
+    id: 'draw-guess',
+    name: T('Draw & Guess', 'Teken & Raad'),
+    cat: 'words',
+    desc: T('One draws, the others guess. Around one device or on two.', 'Eén tekent, de rest raadt. Rond één toestel of op twee.'),
+    icon: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
+    art: ART,
+    tags: 'draw drawing guess pictionary party sketch tekenen raden',
+    badge: T('New', 'Nieuw'),
+    players: { min: 2, max: 8 },
+    setup: true,
+    async: false,
+    help: T(`<p>One player draws a word, the others try to guess it.</p>
+      <ul><li><b>On one device</b> (2 to 8 players): pass the device to the drawer, who picks one of three words and draws it. Everyone else guesses out loud. Tap who got it first.</li>
+      <li><b>On two devices</b> (Nearby or Online): you take turns drawing; the other types guesses. One letter off? You'll see you're close.</li>
+      <li>A quick guess earns up to 100 points, the drawer gets ${DRAWER_PTS} when the word is guessed. Most points after all rounds wins.</li>
+      <li>No letters or numbers in your drawing!</li></ul>`,
+    `<p>Eén speler tekent een woord, de anderen proberen het te raden.</p>
+      <ul><li><b>Op één toestel</b> (2 tot 8 spelers): geef het toestel aan de tekenaar, die één van drie woorden kiest en tekent. De rest raadt hardop. Tik aan wie het als eerste had.</li>
+      <li><b>Op twee toestellen</b> (Dichtbij of Online): jullie tekenen om de beurt; de ander typt wat het is. Eén letter fout? Dan zie je dat je dichtbij bent.</li>
+      <li>Snel geraden levert tot 100 punten op, de tekenaar krijgt er ${DRAWER_PTS} als het woord geraden wordt. Wie na alle rondes de meeste punten heeft, wint.</li>
+      <li>Geen letters of cijfers tekenen!</li></ul>`),
+    css,
+
+    mount(root, ctx) {
+      const { h } = ctx;
+      const app = h('div', { class: 'dg' });
+      root.appendChild(app);
+      const ROUNDS = [[1, T('1 round', '1 ronde')], [2, T('2 rounds', '2 rondes')], [3, T('3 rounds', '3 rondes')]];
+      const TIMES = [[60, '60 s'], [80, '80 s'], [120, '120 s']];
+      const LEVELS = [['easy', T('Easy words', 'Makkelijke woorden')], ['mixed', T('Mixed words', 'Gemengde woorden')], ['hard', T('Hard words', 'Moeilijke woorden')]];
+      const optRow = () => h('div', { class: 'g-row' }, ctx.optionSeg('rounds', ROUNDS, 2), ctx.optionSeg('time', TIMES, 80), ctx.optionSeg('level', LEVELS, 'mixed'));
+      const clear = () => { app.textContent = ''; };
+
+      if (ctx.net) return network();
+      if (ctx.mode === 'local' && ctx.players && ctx.players.length >= 2) return party(ctx.players);
+      return start();
+
+      /* ---------- solo: choose ---------- */
+      function start() {
+        clear();
+        app.append(
+          h('div', { class: 'dg-modes' },
+            h('button', { class: 'dg-mode', type: 'button', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => party(pl)) },
+              ico('users'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players, pass one device around', '2 tot 8 spelers, geef één toestel door')))),
+            h('button', { class: 'dg-mode', type: 'button', onclick: sketchpad },
+              ico('pen'), h('div', null, h('b', null, T('Sketchpad', 'Tekenblok')), h('small', null, T('Just draw, to practise', 'Gewoon tekenen, om te oefenen'))))),
+          h('p', { class: 'g-msg' }, T('Two devices? Open Draw & Guess via Nearby or Online.', 'Twee toestellen? Open Teken & Raad via Dichtbij of Online.')));
+      }
+
+      function sketchpad() {
+        clear();
+        let word = null;
+        const wEl = h('div', { class: 'dg-word' });
+        const next = () => { word = ctx.pick(pool('mixed')); wEl.textContent = T('Try: ', 'Probeer: ') + word; };
+        app.append(h('div', { class: 'dg-head' }, wEl, ctx.btn(T('Other word', 'Ander woord'), next)));
+        const b = makeBoard(ctx, app, { editable: true });
+        next();
+        app.append(h('div', { class: 'g-row' }, ctx.btn(T('Back', 'Terug'), start), ctx.btn(T('New sheet', 'Nieuw vel'), () => b.reset())));
+      }
+
+      /* ---------- one device: pass it around ---------- */
+      function party(players) {
+        players = players.map((p) => ({ name: p.name, avatar: p.avatar || '🙂' }));
+        const N = players.length;
+        const R = +ctx.option('rounds', 2), TIME = +ctx.option('time', 80), LVL = ctx.option('level', 'mixed');
+        const total = N * R;
+        const pts = players.map(() => 0), drew = players.map(() => 0), got = players.map(() => 0);
+        const used = new Set();
+        let turn = 0;
+        const scores = h('div', { class: 'dg-scores' });
+        const stage = h('div', { class: 'dg', style: { gap: '10px' } });
+        clear();
+        const opts = optRow();
+        app.append(opts, scores, stage);
+        const drawer = () => turn % N;
+        function renderScores() {
+          scores.textContent = '';
+          players.forEach((p, i) => scores.appendChild(h('div', { class: 'dg-sc' + (i === drawer() ? ' on' : '') }, i === drawer() ? ico('pen') : null, h('span', null, p.avatar + ' ' + p.name), h('b', null, pts[i]))));
+        }
+        function handoff() {
+          renderScores();
+          stage.textContent = '';
+          const p = players[drawer()];
+          stage.appendChild(h('div', { class: 'dg-card' },
+            h('p', null, T('Round ', 'Ronde ') + (Math.floor(turn / N) + 1) + T(' of ', ' van ') + R),
+            h('div', { class: 'av' }, p.avatar),
+            h('h3', null, T('Pass the device to ', 'Geef het toestel aan ') + p.name),
+            h('p', null, T("The rest: don't peek at the screen yet.", 'De rest: nog niet op het scherm kijken.')),
+            h('button', { class: 'btn primary block', onclick: choose }, T("I'm " + p.name + ', show my words', 'Ik ben ' + p.name + ', toon mijn woorden'))));
+        }
+        function choose() {
+          if (opts.parentNode) opts.remove();
+          const list = pool(LVL).filter((w) => !used.has(w));
+          const choices = [];
+          while (choices.length < 3 && list.length) choices.push(list.splice(ctx.rand(list.length), 1)[0]);
+          stage.textContent = '';
+          stage.appendChild(h('div', { class: 'dg-card' },
+            h('h3', null, T('Pick a word to draw', 'Kies een woord om te tekenen')),
+            h('div', { class: 'dg-words' }, choices.map((w) => h('button', { class: 'btn', onclick: () => { used.add(w); draw(w); } }, w)))));
+        }
+        function draw(word) {
+          stage.textContent = '';
+          const secret = h('button', { class: 'dg-secret', type: 'button' }, T('Hold to see the word', 'Houd vast voor het woord'));
+          const show = (on) => { secret.classList.toggle('show', on); secret.textContent = on ? word : T('Hold to see the word', 'Houd vast voor het woord'); };
+          secret.addEventListener('pointerdown', (e) => { e.preventDefault(); show(true); });
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => secret.addEventListener(ev, () => show(false)));
+          const time = h('div', { class: 'dg-time' });
+          const fill = h('i');
+          stage.append(h('div', { class: 'dg-head' }, secret, time), h('div', { class: 'dg-bar' }, fill));
+          const board = makeBoard(ctx, stage, { editable: true });
+          const guessed = h('button', { class: 'btn primary', onclick: () => { clk.pause(); board.setEditable(false); who(false); } }, T('Someone guessed it!', 'Iemand heeft het!'));
+          const actions = h('div', { class: 'g-row' }, guessed);
+          stage.appendChild(actions);
+          const clk = clock(ctx, TIME, (left, frac) => { time.textContent = left + ' s'; time.classList.toggle('low', left <= 10); fill.style.width = frac * 100 + '%'; }, () => { board.setEditable(false); ctx.sfx.bad(); who(true); });
+          function who(timeUp) {
+            actions.textContent = '';
+            const panel = h('div', { class: 'dg-card' },
+              h('h3', null, timeUp ? T("Time's up!", 'De tijd is om!') : T('Who guessed it?', 'Wie had het?')),
+              h('p', null, T('The word was ', 'Het woord was ') + '«' + word + '»'),
+              h('div', { class: 'dg-pick' }, players.map((p, i) => (i === drawer() ? null : h('button', { class: 'btn', onclick: () => award(i) }, p.avatar + ' ' + p.name)))),
+              h('div', { class: 'g-row' },
+                h('button', { class: 'btn ghost', onclick: () => award(-1) }, T('Nobody', 'Niemand')),
+                timeUp ? null : h('button', { class: 'btn ghost', onclick: () => { panel.remove(); actions.appendChild(guessed); board.setEditable(true); clk.resume(); } }, T('Keep drawing', 'Verder tekenen'))));
+            actions.appendChild(panel);
+          }
+          function award(i) {
+            clk.stop();
+            const d = drawer();
+            drew[d]++;
+            if (i >= 0) {
+              const g = guessPts(clk.left, TIME);
+              pts[i] += g; pts[d] += DRAWER_PTS; got[i]++;
+              ctx.sfx.good();
+              ctx.toast(players[i].name + ' +' + g + ' · ' + players[d].name + ' +' + DRAWER_PTS);
+            } else ctx.sfx.tap();
+            turn++;
+            if (turn >= total) return end();
+            handoff();
+          }
+        }
+        function end() {
+          renderScores();
+          const order = players.map((_, i) => i).sort((a, b) => pts[b] - pts[a] || a - b);
+          const w = order[0];
+          const tie = N > 1 && pts[order[1]] === pts[w];
+          ctx.finish({
+            win: true, winner: tie && pts[w] === 0 ? -1 : w, ranking: order, points: pts.slice(),
+            data: { n: N, rounds: R },
+            title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(players[w].name + ' wins', players[w].name + ' wint'),
+            text: T(R + (R === 1 ? ' round' : ' rounds') + ' with ' + N + ' players.', R + (R === 1 ? ' ronde' : ' rondes') + ' met ' + N + ' spelers.'),
+            stats: order.map((i) => [players[i].avatar + ' ' + players[i].name, pts[i] + T(' points', ' punten')]),
+          });
+        }
+        handoff();
+      }
+
+      /* ---------- two devices over ctx.net ---------- */
+      function network() {
+        const net = ctx.net, host = !!ctx.session.host;
+        const me = host ? 0 : 1;
+        const prof = App.profile.active();
+        const names = [];
+        names[me] = (prof.avatar || '') + ' ' + prof.name;
+        names[1 - me] = (ctx.session.opponentAvatar || '') + ' ' + (ctx.session.opponent || T('Opponent', 'Tegenstander'));
+        let alive = true, phase = 'wait', o = null, seed = 0, turn = 0, total = 0;
+        const sc = [0, 0];
+        let word = null, clk = null, board = null, hinted = [];
+        ctx.cleanup(() => { alive = false; if (clk) clk.stop(); try { net.send({ t: 'bye' }); } catch {} });
+        const send = (m) => { try { net.send(m); } catch {} };
+
+        const scores = h('div', { class: 'dg-scores' });
+        const head = h('div', { class: 'dg-head' });
+        const fill = h('i');
+        const bar = h('div', { class: 'dg-bar' }, fill);
+        const status = h('p', { class: 'g-msg' });
+        const boardBox = h('div', { style: { width: '100%' } });
+        const log = h('div', { class: 'dg-log', 'aria-live': 'polite' });
+        const input = h('input', { class: 'input', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 40, placeholder: T('Type your guess', 'Typ je gok'), 'aria-label': T('Your guess', 'Jouw gok') });
+        const form = h('form', { class: 'dg-guess', onsubmit: (e) => { e.preventDefault(); const w = input.value.trim(); if (!w || phase !== 'guess') return; input.value = ''; send({ t: 'g', w: w.slice(0, 40) }); } }, input, h('button', { class: 'btn primary', type: 'submit' }, T('Guess', 'Raad')));
+        const extra = h('div', { class: 'dg', style: { gap: '8px' } });
+        clear();
+        app.append(scores, head, bar, status, boardBox, extra);
+        board = makeBoard(ctx, boardBox, { editable: false, onOps: (ops) => send({ t: 'd', o: ops }) });
+        bar.style.visibility = 'hidden';
+
+        const drawerIdx = () => turn % 2;
+        function renderScores() {
+          scores.textContent = '';
+          [0, 1].forEach((i) => scores.appendChild(h('div', { class: 'dg-sc' + (phase !== 'wait' && i === drawerIdx() ? ' on' : '') }, phase !== 'wait' && i === drawerIdx() ? ico('pen') : null, h('span', null, names[i]), h('b', null, sc[i]))));
+        }
+        const addLog = (text, cls) => { log.appendChild(h('div', { class: cls || '' }, text)); log.scrollTop = log.scrollHeight; };
+        const setHead = (...kids) => { head.textContent = ''; head.append(...kids); };
+        const tick = (timeEl) => (left, frac) => { timeEl.textContent = left + ' s'; timeEl.classList.toggle('low', left <= 10); fill.style.width = frac * 100 + '%'; };
+
+        status.textContent = T('Connecting…', 'Verbinden…');
+        renderScores();
+
+        net.onMessage((m) => {
+          if (!alive || !m || typeof m !== 'object') return;
+          if (m.t === 'bye') return App.toast(names[1 - me] + T(' has left the game', ' heeft het spel verlaten'));
+          if (m.t === 'hi') {
+            if (phase !== 'wait') return;
+            if (host) { seed = App.randomSeed(); o = { r: +ctx.option('rounds', 2), s: +ctx.option('time', 80), l: ctx.option('level', 'mixed') }; send({ t: 'go', seed, o }); return begin(); }
+            if (m.ask) send({ t: 'hi', ask: false });
+            return;
+          }
+          if (m.t === 'go' && !host && phase === 'wait') { seed = m.seed >>> 0; o = m.o || {}; return begin(); }
+          if (phase === 'wait') return;
+          const iDraw = drawerIdx() === me;
+          if (m.t === 'ch' && !iDraw) { status.textContent = names[1 - me] + T(' is picking a word…', ' kiest een woord…'); return; }
+          if (m.t === 'st' && !iDraw) return guessTurn(String(m.m || '').slice(0, 40));
+          if (m.t === 'd' && !iDraw) return board.apply(m.o);
+          if (m.t === 'h' && !iDraw && phase === 'guess') { hinted[m.i] = String(m.c || '').slice(0, 1); return showMask(); }
+          if (m.t === 'g' && iDraw && phase === 'draw') return judge(String(m.w || '').slice(0, 40));
+          if (m.t === 'gr' && !iDraw) return addLog(m.w + (m.r ? T(' · close!', ' · bijna!') : ''), m.r ? 'near' : '');
+          if (m.t === 'end' && !iDraw && (phase === 'guess' || phase === 'pick')) { if (Array.isArray(m.sc)) { sc[0] = +m.sc[0] || 0; sc[1] = +m.sc[1] || 0; } return turnOver(String(m.w || ''), !!m.ok, m.p | 0); }
+        });
+        send({ t: 'hi', ask: true });
+
+        function begin() {
+          total = Math.max(1, Math.min(3, +o.r || 2)) * 2;
+          o.s = [60, 80, 120].includes(+o.s) ? +o.s : 80;
+          turn = 0;
+          nextTurn();
+        }
+        function nextTurn() {
+          if (turn >= total) return end();
+          word = null; hinted = []; log.textContent = ''; extra.textContent = '';
+          board.reset(); board.setEditable(false); bar.style.visibility = 'hidden';
+          phase = 'pick';
+          renderScores();
+          setHead(h('div', { class: 'g-msg' }, T('Turn ', 'Beurt ') + (turn + 1) + T(' of ', ' van ') + total));
+          if (drawerIdx() !== me) { status.textContent = names[1 - me] + T(' is picking a word…', ' kiest een woord…'); return; }
+          send({ t: 'ch' });
+          status.textContent = T('Your turn to draw. Pick a word:', 'Jij tekent. Kies een woord:');
+          const rng = App.makeRng((seed + turn * 7919) >>> 0);
+          const list = rng.shuffle(pool(o.l).slice()).slice(0, 3);
+          extra.appendChild(h('div', { class: 'dg-words' }, list.map((w) => h('button', { class: 'btn', onclick: () => drawTurn(w) }, w))));
+        }
+        function drawTurn(w) {
+          word = w; phase = 'draw'; extra.textContent = '';
+          send({ t: 'st', m: mask(w) });
+          const time = h('div', { class: 'dg-time' });
+          setHead(h('div', { class: 'dg-word' }, T('Draw: ', 'Teken: ') + w), time);
+          status.textContent = T('Draw it! ', 'Teken maar! ') + names[1 - me] + T(' is guessing.', ' raadt mee.');
+          bar.style.visibility = '';
+          board.setEditable(true);
+          extra.appendChild(log);
+          const letters = [...w].map((c, i) => (/[\s-]/.test(c) ? -1 : i)).filter((i) => i >= 0);
+          const order = App.makeRng((seed ^ (turn * 104729)) >>> 0).shuffle(letters.slice());
+          let hints = 0;
+          clk = clock(ctx, o.s, (left, frac) => {
+            tick(time)(left, frac);
+            // up to two letters as a hint, at half and at a quarter of the time (never the whole word)
+            const want = (frac <= 0.5 ? 1 : 0) + (frac <= 0.25 ? 1 : 0);
+            while (hints < want && hints < order.length - 1) { const i = order[hints++]; send({ t: 'h', i, c: w[i] }); }
+          }, () => finishTurn(false, 0));
+        }
+        function judge(g) {
+          const a = norm(g), b = norm(word);
+          if (a && a === b) {
+            const p = guessPts(clk.left, o.s);
+            sc[1 - me] += p; sc[me] += DRAWER_PTS;
+            return finishTurn(true, p);
+          }
+          const close = oneOff(a, b);
+          addLog(names[1 - me] + ': ' + g + (close ? T(' · close!', ' · bijna!') : ''), close ? 'near' : '');
+          send({ t: 'gr', w: g, r: close ? 1 : 0 });
+        }
+        function finishTurn(ok, p) {
+          if (clk) clk.stop();
+          board.setEditable(false);
+          send({ t: 'end', w: word, ok, p, sc });
+          turnOver(word, ok, p);
+        }
+        function guessTurn(m) {
+          phase = 'guess'; hinted = []; extra.textContent = '';
+          word = m;
+          const time = h('div', { class: 'dg-time' });
+          setHead(h('div', { class: 'dg-word mask' }), time);
+          showMask();
+          status.textContent = T('What is ', 'Wat tekent ') + names[1 - me] + T(' drawing?', '?');
+          bar.style.visibility = '';
+          extra.append(form, log);
+          clk = clock(ctx, o.s + 2, tick(time), () => {});
+          if (!matchMedia('(pointer: coarse)').matches) input.focus();
+        }
+        function showMask() {
+          const el = head.querySelector('.dg-word');
+          if (el) el.textContent = [...word].map((c, i) => (hinted[i] ? hinted[i] : c)).join('');
+        }
+        function turnOver(w, ok, p) {
+          if (clk) clk.stop();
+          phase = 'over';
+          const iDrew = drawerIdx() === me;
+          extra.textContent = '';
+          setHead(h('div', { class: 'dg-word' }, '«' + w + '»'));
+          bar.style.visibility = 'hidden';
+          if (ok) { ctx.sfx.good(); status.textContent = iDrew ? T(names[1 - me] + ' guessed it: +' + DRAWER_PTS + ' for you', names[1 - me] + ' heeft het: +' + DRAWER_PTS + ' voor jou') : T('Correct! +' + p, 'Goed! +' + p); } else { ctx.sfx.bad(); status.textContent = T("Time's up, nobody got it", 'Tijd is om, niet geraden'); }
+          if (ok && !iDrew) addLog(w, 'ok');
+          renderScores();
+          ctx.timeout(() => { if (!alive) return; turn++; nextTurn(); }, 2600);
+        }
+        function end() {
+          phase = 'over';
+          const mine = sc[me], theirs = sc[1 - me];
+          ctx.finish({
+            win: mine > theirs,
+            title: mine > theirs ? T('You win!', 'Je wint!') : mine < theirs ? names[1 - me] + T(' wins', ' wint') : T('Draw', 'Gelijkspel'),
+            text: T('Draw & Guess on two devices.', 'Teken & Raad op twee toestellen.'),
+            stats: [[names[me], mine + T(' points', ' punten')], [names[1 - me], theirs + T(' points', ' punten')]],
+          });
+        }
+      }
+    },
+  });
+})();
