@@ -50,7 +50,7 @@
     }));
     S.page(root, 'Dagelijkse uitdaging', '#' + App.dayNumber() + ' · ' + new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' }), [
       h('div', { class: 'daily-hero' },
-        h('div', { class: 'dh-streak' + (streak ? ' on' : '') }, icon('flame'), h('b', null, streak), h('span', null, streak === 1 ? 'dag reeks' : 'dagen reeks')),
+        h('div', { class: 'dh-streak' + (streak ? ' on' : '') }, S.art('flame'), h('b', null, streak), h('span', null, streak === 1 ? 'dag reeks' : 'dagen reeks')),
         h('div', { class: 'dh-main' },
           h('b', null, done + ' van ' + games.length + ' voltooid'),
           h('div', { class: 'progress' }, h('i', { style: { width: (done / Math.max(1, games.length)) * 100 + '%' } })),
@@ -136,7 +136,7 @@
   };
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
   const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
-    h('span', { class: 'ach-ic' }, icon(a.icon || 'medal')), h('div', null, h('b', null, a.name), h('small', null, a.desc)))));
+    S.medal(a.icon || 'medal', !!got[a.id]), h('div', null, h('b', null, a.name), h('small', null, a.desc)))));
 
   function profilesSection(root) {
     const list = App.profile.list(), act = App.profile.active();

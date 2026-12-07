@@ -601,7 +601,7 @@
         const n = +ctx.setting('cpus', 2) === 3 ? 3 : 2;
         const pick = ctx.seg([[2, '2 computers'], [3, '3 computers']], n, (v) => { ctx.setSetting('cpus', v); ctx.restart(); });
         const btn = h('button', { class: 'tb-mode', onclick: () => { root.replaceChildren(); crowd(root, c, ctx, n, +ctx.option('ai', '1')); } },
-          h('div', { class: 'gi', style: { '--c': 'var(--c-kaart)' } }, icon('users')),
+          App.shell.art ? App.shell.art('robot', 'tb-art') : h('div', { class: 'gi', style: { '--c': 'var(--c-kaart)' } }, icon('users')),
           h('div', null, h('b', null, 'Tegen meer computers'), h('small', null, 'Jij en ' + n + ' computers aan tafel')), icon('arrowR', 'chev'));
         first.after(h('div', { class: 'tb-opts' }, h('label', null, 'Aan tafel'), pick), btn);
       }
