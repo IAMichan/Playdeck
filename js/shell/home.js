@@ -30,7 +30,7 @@
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
   const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : App.catLabel(c));
-  const catTag = (cat) => h('span', { class: 'cat-tag', style: { '--c': App.CATS[cat].color } }, h('i', { class: 'sw' }), App.catLabel(cat));
+  const catTag = S.catTag;
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
