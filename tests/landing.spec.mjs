@@ -92,10 +92,10 @@ test.describe('ideas and bugs', () => {
   // without the service worker: otherwise WebKit fetches past the mocks below and reaches the real form
   test.use({ serviceWorkers: 'block' });
 
-  test('"Share an idea" and "Report a bug" send the form on Hosting', async ({ page, context }) => {
+  test('"Share an idea" and "Report a bug" send the form to the feedback function', async ({ page, context }) => {
     const errors = watchErrors(page);
     const sent = [];
-    await context.route('https://hosting-api.infaris.com/hooks/forms/**', async (route) => {
+    await context.route('https://fn-feedback-9e2d01.infaris.app/**', async (route) => {
       sent.push(Object.fromEntries(new URLSearchParams(route.request().postData())));
       await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
     });
@@ -124,7 +124,7 @@ test.describe('ideas and bugs', () => {
   });
 
   test('a refused message stays in the form with the reason', async ({ page, context }) => {
-      await context.route('https://hosting-api.infaris.com/hooks/forms/**', (route) =>
+    await context.route('https://fn-feedback-9e2d01.infaris.app/**', (route) =>
       route.fulfill({ status: 429, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"rate_limited"}' }));
     await page.goto('./');
     await page.locator('#welcome [data-feedback="bug"]').click();

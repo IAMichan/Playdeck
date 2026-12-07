@@ -1,4 +1,4 @@
-# Playdeck on Infaris Hosting: only the push service for turn notifications (At your pace).
+# Playdeck on Infaris Hosting: the push service for turn notifications (At your pace) and the ideas-and-bugs mail.
 # The database schema is in schema.sql (apply with `infaris-guard hosting db change`);
 # this file deploys the edge function and its schedule: `infaris-guard hosting dev push --file server/infaris.toml`.
 project = "playdeck"
@@ -14,6 +14,18 @@ memory = 128
 # public, same as js/config.js; the secrets PUSH_TOKEN and VAPID_PRIVATE_JWK live only on Hosting
 DATA_URL = "https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1"
 DATA_KEY = "ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P"
+
+[functions.feedback]
+path = "functions/feedback"
+entrypoint = "index.js"
+# public: the app posts 'Share an idea' and 'Report a bug' here (js/config.js feedback.form)
+access = "public"
+memory = 128
+
+[functions.feedback.env]
+# public; the secrets INFARIS_MAIL_KEY (app mail) and FEEDBACK_TO (the team's address) live only on Hosting
+INFARIS_API_URL = "https://hosting-api.infaris.com"
+ALLOWED_ORIGINS = "https://playdeck.infaris.app,http://localhost:3000,http://localhost:4173"
 
 # send the queue every minute: so a notification arrives within a minute of the move
 [[crons]]
