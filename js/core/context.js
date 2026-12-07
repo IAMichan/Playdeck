@@ -8,6 +8,8 @@
 (function (App) {
   'use strict';
   const { h, append } = App;
+  /* Namen van instellingen, voor het instellingenvenster. */
+  const OPT_LABEL = { size: 'Formaat', level: 'Niveau', lvl: 'Niveau', var: 'Variant', mode: 'Variant', theme: 'Thema', shape: 'Vorm', len: 'Woordlengte', kind: 'Spel', draw: 'Trekken', walls: 'Speelveld', ai: 'Tegenstander', set: 'Opdrachten', goal: 'Spelen tot' };
   /* ---------- game context ---------- */
   App.makeContext = function (game, root, hooks) {
     const cleanups = [];
@@ -48,14 +50,14 @@
         usedOptions[k] = v;
         return v;
       },
-      /** Segmented control voor een optie. Vergrendeld: een vast label. Wijzigen herstart het spel. */
+      /** Keuzeknop voor een optie. Vergrendeld: een vast label. Wijzigen herstart het spel. */
       optionSeg(k, options, d) {
         const v = ctx.option(k, d);
         if (locked) {
           const o = options.find((x) => (Array.isArray(x) ? x[0] : x) === v);
-          return h('div', { class: 'seg locked' }, h('button', { class: 'active', disabled: true }, App.icon('lock'), Array.isArray(o) ? o[1] : String(v)));
+          return h('div', { class: 'choice locked', dataset: { label: OPT_LABEL[k] || '' } }, h('span', { class: 'choice-btn' }, App.icon('lock'), h('span', null, Array.isArray(o) ? o[1] : String(v))));
         }
-        return ctx.seg(options, v, (nv) => { App.store.set(key('set:' + k), nv); ctx.clearSave(); ctx.restart(); });
+        return ctx.choice(options, v, (nv) => { App.store.set(key('set:' + k), nv); ctx.clearSave(); ctx.restart(); }, k);
       },
       get options() { return Object.assign({}, usedOptions); },
       save(state) { if (saveKey) App.store.set(key(saveKey), state); },
@@ -97,6 +99,66 @@
         });
         el.value = value;
         append(el, btns);
+        return el;
+      },
+      /** Compacte keuzeknop met uitklapmenu, voor instellingen zoals formaat, niveau en variant.
+          label: naam of sleutel van de instelling (bijv. 'size'), getoond in het instellingenvenster. */
+      choice(options, value, onChange, label) {
+        const opts = options.map((o) => (Array.isArray(o) ? o : [o, o]));
+        const labelOf = (v) => { const o = opts.find((x) => x[0] === v); return o ? String(o[1]) : String(v); };
+        const text = h('span', null, labelOf(value));
+        const btn = h('button', { class: 'choice-btn', type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false' }, text, App.icon('chevD', 'choice-chev'));
+        const el = h('div', { class: 'choice', dataset: { label: OPT_LABEL[label] || label || '' } }, btn);
+        el.value = value;
+        let menu = null;
+        const close = (focus) => {
+          if (!menu) return;
+          menu.remove(); menu = null;
+          btn.setAttribute('aria-expanded', 'false');
+          document.removeEventListener('pointerdown', outside, true);
+          document.removeEventListener('keydown', onKey, true);
+          window.removeEventListener('resize', closeNow);
+          window.removeEventListener('scroll', closeNow, true);
+          if (focus) btn.focus();
+        };
+        const closeNow = () => close(false);
+        const outside = (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) close(false); };
+        const items = () => Array.from(menu.querySelectorAll('[role=option]'));
+        const onKey = (e) => {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); return; }
+          if (e.key === 'Tab') { close(false); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const list = items(), i = list.indexOf(document.activeElement);
+            list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
+          }
+        };
+        /** Kies een waarde, ook van buitenaf (het instellingenvenster van de shell). */
+        el.options = opts;
+        el.choose = (v) => {
+          if (v === el.value) return;
+          el.value = v; text.textContent = labelOf(v);
+          onChange(v);
+        };
+        const pick = (v) => { close(true); el.choose(v); };
+        const open = () => {
+          menu = h('div', { class: 'choice-menu', role: 'listbox' }, opts.map(([v, label]) =>
+            h('button', { type: 'button', role: 'option', 'aria-selected': String(v === el.value), class: v === el.value ? 'on' : '', onclick: () => pick(v) },
+              h('span', null, label), v === el.value ? App.icon('check') : null)));
+          document.body.appendChild(menu);
+          const r = btn.getBoundingClientRect(), mw = Math.max(menu.offsetWidth, r.width), mh = menu.offsetHeight;
+          const left = Math.max(8, Math.min(r.left, innerWidth - mw - 8));
+          const below = r.bottom + 6 + mh <= innerHeight - 8 || r.top < mh + 14;
+          Object.assign(menu.style, { minWidth: r.width + 'px', left: left + 'px', top: (below ? r.bottom + 6 : r.top - 6 - mh) + 'px' });
+          btn.setAttribute('aria-expanded', 'true');
+          document.addEventListener('pointerdown', outside, true);
+          document.addEventListener('keydown', onKey, true);
+          window.addEventListener('resize', closeNow);
+          window.addEventListener('scroll', closeNow, true);
+          (menu.querySelector('.on') || menu.firstChild).focus({ preventScroll: true });
+        };
+        btn.addEventListener('click', () => (menu ? close(true) : open()));
+        cleanups.push(closeNow);
         return el;
       },
       toggle(label, checked, onChange) {

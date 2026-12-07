@@ -17,7 +17,7 @@
     const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
       : best ? [h('span', null, 'Beste'), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, 'keer gespeeld')]
-      : h('span', null, g.cat);
+      : catTag(g.cat);
     return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },
       onclick: () => S.go('#/' + g.id), onkeydown: (e) => { if (e.key === 'Enter') S.go('#/' + g.id); } },
       favBtn,
@@ -26,6 +26,7 @@
       h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
+  const catTag = (cat) => h('span', { class: 'cat-tag', style: { '--c': App.CATS[cat].color } }, h('i', { class: 'sw' }), cat);
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
@@ -38,7 +39,9 @@
   function featuredCard(g) {
     return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
       h('div', { class: 'f-body' },
-        h('span', { class: 'f-tag', style: { color: App.CATS[g.cat].color } }, App.svg(g.icon), g.cat + (g.badge ? ' · ' + g.badge : '')),
+        h('div', { class: 'f-tags' },
+          catTag(g.cat),
+          g.badge ? h('span', { class: 'badge' }, g.badge) : null),
         h('h3', null, g.name),
         h('p', null, g.desc),
         h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, 'Speel nu', icon('arrowR')))),
@@ -50,8 +53,9 @@
     const p = App.profile.active(), PR = App.progress;
     const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();
     const daily = PR.dailyGames(), done = PR.dailyDoneCount();
-    const tile = (ic, title, sub, hash, color) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
-      S.art(ic, 'mt-art'), h('b', null, title), h('small', null, sub));
+    const tile = (ic, title, sub, hash, color, n) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
+      S.art(ic, 'mt-art'), n ? h('span', { class: 'mt-badge', 'aria-label': n + ' keer aan zet' }, n) : null, h('b', null, title), h('small', null, sub));
+    const turns = S.turns ? S.turns.count() : 0;
     return h('div', { class: 'play-strip' },
       h('div', { class: 'ps-top' },
         h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
@@ -64,10 +68,13 @@
           S.art('calendar', 'mt-art'),
           h('div', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? 'Alles voltooid. Morgen weer!' : done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels')),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
+      turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/beurten') }, S.art('bell', 'mt-art', '#F2C641'),
+        h('div', null, h('b', null, 'Jij bent aan zet'), h('small', null, turns === 1 ? 'In 1 potje Op je gemak' : 'In ' + turns + ' potjes Op je gemak')), icon('arrowR', 'chev')) : null,
       h('div', { class: 'mode-tiles' },
         tile('trophy', 'Spelavond', '2 tot 8 spelers', '#/party', 'var(--c-kaart)'),
         tile('nearby', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
         tile('online', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
+        tile('clock', 'Op je gemak', turns ? 'Jij bent aan zet' : 'Om de beurt, wanneer het uitkomt', '#/beurten', 'var(--c-bord)', turns),
         tile('friends', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
   }
 
@@ -86,7 +93,7 @@
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
-      h('button', { class: 'chip' + (filter === c ? ' active' : ''), onclick: () => { filter = c; store.set('filter', c); S.render(); } },
+      h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => { filter = c; store.set('filter', c); S.render(); } },
         App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c, h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);

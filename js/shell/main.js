@@ -15,8 +15,9 @@
 
   /* ---------- router ----------
      #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
-     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/welkom (welkomstpagina, zie welkom.js) */
-  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online' };
+     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id>
+     #/welkom (welkomstpagina, zie welkom.js) */
+  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online', beurten: 'Op je gemak', beurt: 'Op je gemak' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     const path = location.hash.replace(/^#\/?/, '');
@@ -24,6 +25,7 @@
     const param = rest.join('/') || null;
     S.unmount();
     S.lobbyCleanup && S.lobbyCleanup();
+    S.turnsCleanup && S.turnsCleanup();
     if (head === 'welkom') { S.welkom.show(); root.replaceChildren(S.topbar(null), S.renderHome()); return; }
     // de welkomstpagina blijft staan bij het openen zonder hash; elke andere route gaat naar de app
     if (!(S.welkom.active() && path === '')) S.welkom.hide();

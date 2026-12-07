@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![Licentie: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Spellen](https://img.shields.io/badge/spellen-28-E5382B)](js/games/registry.js)
+[![Spellen](https://img.shields.io/badge/spellen-30-E5382B)](js/games/registry.js)
 [![PWA](https://img.shields.io/badge/PWA-werkt_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![Geen dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Getest met Playwright](https://img.shields.io/badge/getest_met-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PR's welkom](https://img.shields.io/badge/PR's-welkom-brightgreen)](CONTRIBUTING.md)
 
-Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
+Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij), online tegen vrienden of Op je gemak: om de beurt, elk wanneer het uitkomt, met een melding als je aan zet bent. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
 Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
@@ -49,6 +49,7 @@ js/core/                 geen UI-schermen, alleen bouwstenen
 js/games/registry.js     DE lijst met spellen (één regel per spel)
 js/games/<id>.js         één bestand per spel
 js/shell/                schermen: home, spel, resultaten, dagelijks, duel, profiel, spelavond, lobby
+  turns.js               Op je gemak: potjes, uitnodigingen en beurtmeldingen
 sw.js                    service worker; leest js/games/registry.js voor de offline-cache
 server/                  databaseschema en functies voor het online deel
 tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie), seo.mjs (spellen in de welkomstpagina, robots.txt, sitemap.xml), og.mjs (deelafbeelding)
@@ -103,10 +104,10 @@ zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels
 | Onderdeel | Wat |
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online` |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (Op je gemak) |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat) als compacte keuzeknop. Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
-| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |
+| `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl. `choice` voor instellingen (uitklapmenu, zet ze samen in één `g-row`), `seg` voor knoppen tijdens het spelen (bijv. Kleuren/Kruisje) |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | Voor arcadespellen |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Worden automatisch opgeruimd bij verlaten of herstarten |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Spel hervatten (per modus gescheiden) |
@@ -115,7 +116,9 @@ zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels
 
 ### Bordspellen
 
-Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een weergave aan. Daarmee krijgen ze vanzelf: tegen de computer (minimax op basis van `evaluate`), samen op één toestel, Dichtbij en Online. Zie `js/core/turnbased.js` voor het contract en `js/games/bke.js` voor een compleet voorbeeld van 80 regels.
+Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een weergave aan. Daarmee krijgen ze vanzelf: tegen de computer (minimax op basis van `evaluate`), samen op één toestel, Dichtbij, Online en Op je gemak.
+
+Op je gemak speelt een potje opnieuw af vanaf de seed met de zettenlijst van de server. Daarom moeten `setup` en `apply` deterministisch zijn en zetten klein en JSON-serialiseerbaar (maximaal 2 kB per zet). Spellen met te veel mogelijke zetten om op te sommen (zoals Woordbord) leveren `rules.valid(state, move)`. Wil een spel niet Op je gemak, geef dan `async: false` mee. Zie `js/core/turnbased.js` voor het contract en `js/games/bke.js` voor een compleet voorbeeld van 80 regels.
 
 ## Regels voor kwaliteit
 
@@ -132,6 +135,8 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 - Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
 - Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
+- Op je gemak gebruikt de tabel `sk_async` en de functies `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` en `_inbox` (in de Data API zetten); `sk_async_row` blijft dicht. De server bewaakt wie aan zet is en de volgorde van de zetten; de spelregels draaien in de app.
+- Beurtmeldingen: in de app (startscherm, toast, app-badge), als systeemmelding zolang Playdeck op de achtergrond open is, en via periodieke achtergrondsynchronisatie in `sw.js` waar de browser dat kan (geïnstalleerde app in Chrome of Edge). Echte pushmeldingen als de app helemaal dicht is (ook op iPhone) vragen een kleine pushdienst met VAPID-sleutels; die is er nog niet.
 
 ## Welkomstpagina en SEO
 

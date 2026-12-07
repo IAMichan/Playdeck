@@ -21,7 +21,7 @@ const read = (f) => readFileSync(join(root, f), 'utf8');
 /** Naam, categorie, beschrijving en tegel van elk spel, zonder de spellen te starten. */
 export function games() {
   const meta = [];
-  const grab = (g) => { if (g && g.id && !meta.some((m) => m.id === g.id)) meta.push(g); return true; };
+  const grab = (g) => { if (g && g.id && !meta.some((m) => m.id === g.id)) meta.push(g); return g; }; // zoals de echte motor: spellen passen het teruggegeven object soms nog aan
   const App = { register: grab, registerBoardGame: grab };
   const ctx = vm.createContext({ window: { App }, self: {}, App, console, crypto: globalThis.crypto });
   for (const f of ['js/core/rng.js', 'js/shell/gameart.js', 'js/games/registry.js']) vm.runInContext(read(f), ctx, { filename: f });

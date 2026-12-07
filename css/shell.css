@@ -50,7 +50,14 @@
 .ps-dots i.lose { background: var(--bad); }
 .mt-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent); }
 .mt-ic svg { width: 20px; height: 20px; }
-.mode-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mode-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.mode-tile { position: relative; }
+.mt-badge { position: absolute; top: 8px; right: 8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.turn-alert { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 2px solid var(--accent); background: var(--accent-soft); cursor: pointer; text-align: left; color: var(--ink); }
+.turn-alert .ui-art { width: 40px; height: 40px; flex: none; }
+.turn-alert > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.turn-alert small { color: var(--ink-2); font-size: 13px; }
+.turn-alert .chev { width: 18px; height: 18px; color: var(--muted); }
 .mode-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; transition: border-color .15s, transform .1s; box-shadow: var(--shadow-sm); }
 .mode-tile:hover { border-color: var(--line-2); }
 .mode-tile .mt-ic { margin-bottom: 8px; }
@@ -59,6 +66,7 @@
 @media (max-width: 720px) {
   .ps-top { grid-template-columns: 1fr; }
   .mode-tiles { grid-template-columns: repeat(2, 1fr); }
+  .mode-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* dagelijkse uitdaging */
@@ -264,7 +272,7 @@
 .scan-video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scan-corners { position: absolute; inset: 18%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .25); }
 .scan-paste { width: 100%; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 12px var(--mono); resize: vertical; }
-.mode-banner.together span { flex: 1; }
+.mode-banner.together > span:not(.ui-art) { flex: 1; min-width: 0; }
 .mode-banner.together svg { color: var(--c-bord); }
 
 /* Geïllustreerde spelicons: de tegel tekent zijn eigen achtergrond en omlijning */
@@ -276,6 +284,16 @@
 /* ---------- Levels ---------- */
 .mode-banner.level > span:not(.ui-art) { flex: 1; min-width: 0; }
 .mode-banner.level .btn.sm { flex: none; }
+.mode-banner.level .lb-gear { width: 34px; padding: 0; justify-content: center; }
+.mode-banner.level .lb-gear svg { width: 17px; height: 17px; color: var(--ink); }
+.stage:not(.has-opts) .lb-gear { display: none; }
+.stage.opts-in-menu .opt-row { display: none; }
+.opt-list { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
+.opt-group { display: flex; flex-direction: column; gap: 8px; }
+.opt-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.opt-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt-pills button { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.opt-pills button.on { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
 .lv-stars { display: inline-flex; gap: 1px; color: var(--line-2); }
 .lv-stars svg { width: 12px; height: 12px; }
 .lv-stars .on { color: var(--p-yellow); filter: drop-shadow(0 1px 0 rgba(35, 31, 42, .35)); }
@@ -317,3 +335,22 @@
 .ach-game > summary b { font-size: 14px; font-weight: 600; }
 .ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .ach-game .ach-grid { padding: 0 14px 14px; }
+
+/* Op je gemak */
+.tn-rows { display: flex; flex-direction: column; gap: 8px; }
+.tn-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; color: var(--ink); }
+.tn-row:hover { border-color: var(--line-2); }
+.tn-row.mine { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tn-row.done { opacity: .75; }
+.tn-row .gi.sm { width: 34px; height: 34px; border-radius: 10px; flex: none; }
+.tn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tn-main b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-main small { color: var(--muted); font-size: 12.5px; }
+.tn-row .chev { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.tn-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; }
+.tn-list { display: flex; flex-direction: column; gap: 4px; }
+.tn-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.tn-card .ui-art { width: 40px; height: 40px; flex: none; }
+.tn-card > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tn-card small { color: var(--muted); font-size: 13px; }
+.mode-banner.async .btn { margin-left: auto; flex: none; }

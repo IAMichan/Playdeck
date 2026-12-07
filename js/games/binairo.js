@@ -177,7 +177,7 @@
         if (s >= limit && !done) timeUp();
       });
       const seg = isLevel ? null : ctx.optionSeg('size', [[4, '4×4'], [6, '6×6'], [8, '8×8'], [10, '10×10']], 6);
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'bn board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '5px' } });
       const cells = range(n * n).map((i) => { const b = h('button', { onclick: () => tap(i), 'aria-label': 'vak' }); board.appendChild(b); return b; });
       let showErr = !blind && ctx.setting('err', true);

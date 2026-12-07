@@ -262,7 +262,7 @@
         if (s >= limit && !done) timeUp();
       });
       const seg = isLevel ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['fill', 'Kleuren'], ['cross', 'Kruisje']], mode, (v) => (mode = v));
       const maxR = Math.max(...pz.rows.map((r) => r.length)), maxC = Math.max(...pz.cols.map((c) => c.length));
       const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
