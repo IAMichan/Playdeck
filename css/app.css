@@ -197,8 +197,9 @@ svg { display: block; }
 }
 .feature:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .feature .f-body { padding: 26px 26px 24px; display: flex; flex-direction: column; gap: 10px; }
-.feature .f-tag { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--c-logica); letter-spacing: .02em; text-transform: uppercase; }
-.feature .f-tag svg { width: 14px; height: 14px; flex: none; }
+.feature .f-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cat-tag { display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px 0 7px; border-radius: 99px; font-size: 12px; font-weight: 650; color: var(--ink); background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
+.cat-tag .sw { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .feature h3 { font-size: 28px; letter-spacing: -.03em; margin: 0; font-weight: 680; }
 .feature p { margin: 0; color: var(--muted); max-width: 36ch; }
 .feature .f-cta { margin-top: auto; padding-top: 10px; display: flex; gap: 8px; align-items: center; }
