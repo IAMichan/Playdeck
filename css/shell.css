@@ -267,54 +267,6 @@
 .mode-banner.together span { flex: 1; }
 .mode-banner.together svg { color: var(--c-bord); }
 
-/* ---------- Strak: monochroom, haarlijnen, geen kleurvlakken ----------
-   Kleur alleen waar het iets betekent: goed/fout, de spelerskleur, en de accentkleur voor focus en voortgang. */
-.gi, .mt-ic, .ph-ic, .ach-ic { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); }
-.gi svg, .mt-ic svg, .ph-ic svg { stroke-width: 1.7; }
-.chip .sw { display: none; }
-.chip { border-radius: 8px; }
-.feature { border-radius: var(--r); box-shadow: none; }
-.feature:hover, .card:hover { transform: none; box-shadow: none; border-color: var(--ink-2); }
-.feature .f-tag { color: var(--muted); }
-.feature .f-art { background: var(--surface-2); }
-.card { box-shadow: none; transition: border-color .15s; }
-.card:active, .mode-tile:active, .ps-profile:active, .ps-daily:active { transform: scale(.99); }
-.badge { background: transparent; color: var(--ink); border: 1px solid var(--line-2); border-radius: 5px; }
-.btn { border-radius: 9px; }
-.btn.lg { border-radius: 10px; }
-.btn.accent { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.btn.sm { border-radius: 8px; }
-.seg { border-radius: 9px; }
-.seg button { border-radius: 7px; }
-.modal { border-radius: 16px; }
-.toast { border-radius: 10px; }
-.hero .pill { border-radius: 6px; }
-.progress, .xp-bar { height: 4px; }
-.progress i, .xp-bar i { background: var(--ink); }
-.xp-top b { color: var(--ink); }
-.mode-banner { border-radius: var(--r-sm); }
-.mode-banner svg, .mode-banner.daily svg, .mode-banner.duel svg, .mode-banner.net svg, .mode-banner.party svg, .mode-banner.together svg { color: var(--ink); }
-.ps-streak.on, .dh-streak.on, .streak-note { color: var(--ink); }
-.dh-streak.on { background: var(--surface-2); }
-.ps-daily.done { border-color: var(--ink-2); }
-.pf-chip { border-radius: 8px; }
-.pf-chip.active { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.party-g.on { background: var(--surface); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.party-g.on .party-tick { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-.party-tick { border-radius: 5px; }
-.pb-row.up { background: var(--surface-2); }
-.pb-plus { color: var(--ink); }
-.pd-block { border-radius: 8px 8px 0 0; }
-.pd-1 .pd-block { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.ach-chip { background: var(--surface-2); }
-.ach-chip svg, .ach.got .ach-ic { color: var(--ink); }
-.ach.got .ach-ic { background: var(--surface-2); }
-.lb-row.me, .friend.me { background: var(--surface-2); box-shadow: inset 2px 0 0 var(--ink); }
-.vs-side.win { border-color: var(--ink); background: var(--surface-2); }
-.lb-n { border-radius: 6px; }
-.av-opt, .col-opt { border-radius: 8px; }
-.room-code b { letter-spacing: .3em; }
-
 /* Geïllustreerde spelicons: de tegel tekent zijn eigen achtergrond en omlijning */
 .gi.art { padding: 0; background: none; border: 0; border-radius: 10px; overflow: visible; }
 .gi.art svg { width: 100%; height: 100%; stroke-width: initial; filter: drop-shadow(0 2px 0 var(--ill-shadow)); }
@@ -322,7 +274,7 @@
 .feature .f-art .gi.art { width: 120px; height: 120px; }
 
 /* ---------- Levels ---------- */
-.mode-banner.level span:first-of-type { flex: 1; min-width: 0; }
+.mode-banner.level > span:not(.ui-art) { flex: 1; min-width: 0; }
 .mode-banner.level .btn.sm { flex: none; }
 .lv-stars { display: inline-flex; gap: 1px; color: var(--line-2); }
 .lv-stars svg { width: 12px; height: 12px; }
