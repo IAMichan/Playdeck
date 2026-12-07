@@ -115,7 +115,8 @@
       h('div', { class: 'pf-head' },
         h('button', { class: 'pf-av', onclick: () => editProfile(p, () => S.screens.profile(root)), 'aria-label': T('Edit profile', 'Profiel bewerken') }, App.profile.avatar(p, 72)),
         h('div', { class: 'pf-main' },
-          h('h1', null, p.name),
+          h('div', { class: 'pf-name' }, h('h1', null, p.name),
+            h('button', { class: 'btn sm pf-edit', onclick: () => editProfile(p, () => S.screens.profile(root)), 'aria-label': T('Edit name and avatar', 'Naam en avatar bewerken') }, icon('pencil'), T('Edit', 'Bewerken'))),
           h('div', { class: 'pf-lv' }, h('b', null, T('Level ', 'Niveau ') + lv.level), h('span', null, lv.title)),
           h('div', { class: 'progress' }, h('i', { style: { width: lv.pct * 100 + '%' } })),
           h('small', null, lv.into + ' / ' + lv.need + T(' XP to level ', ' XP naar niveau ') + (lv.level + 1)))),
@@ -152,24 +153,34 @@
   function editProfile(p, done) {
     const isNew = !p;
     let avatar = p ? p.avatar : App.pick(App.profile.AVATARS), color = p ? p.color : App.pick(App.profile.COLORS);
-    const name = h('input', { class: 'input', value: p ? p.name : '', placeholder: T('Name', 'Naam'), maxlength: 20 });
+    const name = h('input', { class: 'input', id: 'pf-name', value: p ? p.name : '', placeholder: T('Name', 'Naam'), maxlength: 20, autocomplete: 'nickname', enterkeyhint: 'done' });
     const preview = h('div', { class: 'pf-preview' });
     const upd = () => preview.replaceChildren(App.profile.avatar({ avatar, color }, 64));
-    const avGrid = h('div', { class: 'av-grid' }, App.profile.AVATARS.map((a) => h('button', { class: 'av-opt', onclick: () => { avatar = a; upd(); } }, a)));
-    const colGrid = h('div', { class: 'col-grid' }, App.profile.COLORS.map((c) => h('button', { class: 'col-opt', style: { background: c }, onclick: () => { color = c; upd(); }, 'aria-label': T('colour', 'kleur') })));
+    const avGrid = h('div', { class: 'av-grid' }, App.profile.AVATARS.map((a) => h('button', { type: 'button', class: 'av-opt', onclick: () => { avatar = a; upd(); } }, a)));
+    const colGrid = h('div', { class: 'col-grid' }, App.profile.COLORS.map((c) => h('button', { type: 'button', class: 'col-opt', style: { background: c }, onclick: () => { color = c; upd(); }, 'aria-label': T('colour', 'kleur') })));
+    const synced = App.cloud && App.cloud.available() && App.cloud.signedIn();
     upd();
-    App.modal((close) => [
-      h('h2', null, isNew ? T('New player', 'Nieuwe speler') : T('Edit profile', 'Profiel bewerken')),
-      preview, name, avGrid, colGrid,
-      h('div', { class: 'actions' },
-        !isNew && App.profile.list().length > 1 ? h('button', { class: 'btn', style: { color: 'var(--bad)' }, onclick: () => { if (confirm(T(`Delete player ${p.name} and all their progress?`, 'Speler ' + p.name + ' en alle voortgang verwijderen?'))) { App.profile.remove(p.id); close(); done(); } } }, T('Delete', 'Verwijder')) : null,
-        h('button', { class: 'btn primary', onclick: () => {
-          const n = name.value.trim() || T('Player', 'Speler');
-          if (isNew) { const np = App.profile.add(n, avatar, color); App.profile.setActive(np.id); } else App.profile.update(p.id, { name: n, avatar, color });
-          App.online.enabled() && App.online.syncProfile().catch(() => {});
-          close(); done();
-        } }, T('Save', 'Opslaan'))),
-    ]);
+    App.modal((close) => {
+      const save = (e) => {
+        e.preventDefault();
+        const n = name.value.trim().slice(0, 20) || T('Player', 'Speler');
+        if (isNew) { const np = App.profile.add(n, avatar, color); App.profile.setActive(np.id); } else App.profile.update(p.id, { name: n, avatar, color });
+        App.online.enabled() && App.online.syncProfile().catch(() => {});
+        if (synced) App.cloud.sync().catch(() => {}); // straight to your other devices, not after the usual pause
+        close(); done();
+      };
+      return [
+        h('h2', null, isNew ? T('New player', 'Nieuwe speler') : T('Edit profile', 'Profiel bewerken')),
+        synced ? h('p', { class: 'sub' }, T('Changes sync to all your devices.', 'Wijzigingen gaan mee naar al je apparaten.')) : null,
+        h('form', { class: 'pf-form', novalidate: true, onsubmit: save },
+          preview,
+          h('label', { class: 'login-label', for: 'pf-name' }, T('Name', 'Naam')), name,
+          avGrid, colGrid,
+          h('div', { class: 'actions' },
+            !isNew && App.profile.list().length > 1 ? h('button', { type: 'button', class: 'btn', style: { color: 'var(--bad)' }, onclick: () => { if (confirm(T(`Delete player ${p.name} and all their progress?`, 'Speler ' + p.name + ' en alle voortgang verwijderen?'))) { App.profile.remove(p.id); close(); done(); } } }, T('Delete', 'Verwijder')) : null,
+            h('button', { type: 'submit', class: 'btn primary' }, T('Save', 'Opslaan')))),
+      ];
+    });
     setTimeout(() => name.focus(), 80);
   }
   S.editProfile = editProfile;

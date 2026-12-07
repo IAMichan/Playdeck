@@ -156,7 +156,9 @@
 .pf-head { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .pf-av { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
 .pf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pf-main h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.pf-main h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; min-width: 0; overflow-wrap: anywhere; }
+.pf-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-edit svg { width: 14px; height: 14px; }
 .pf-main small { color: var(--muted); font-size: 12px; }
 .pf-lv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .pf-lv span { color: var(--muted); }
@@ -174,7 +176,7 @@
 .pf-chip svg { width: 16px; height: 16px; }
 .pf-chip .pp-x { width: 14px; height: 14px; opacity: .5; }
 .pf-preview { display: flex; justify-content: center; margin: 4px 0 14px; }
-.av-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 12px 0; }
+.av-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
 .av-opt { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 20px; cursor: pointer; }
 .av-opt:hover { background: var(--surface-2); }
 .col-grid { display: flex; gap: 8px; justify-content: center; }
