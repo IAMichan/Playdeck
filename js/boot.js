@@ -1,7 +1,8 @@
 /* Runs in <head> before the first paint (a plain script, no defer): theme and start view.
    Not inline in index.html, so the Content-Security-Policy can forbid inline scripts. */
 // Plain http (an old link or a typed address) goes to https; the host doesn't redirect itself. Local stays http.
-if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
+// Only the protocol changes (a fixed value): same host, path and hash, so no URL from outside is followed.
+if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.protocol = 'https:';
 (function () {
   try {
     var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
