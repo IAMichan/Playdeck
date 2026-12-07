@@ -53,5 +53,6 @@
     const m = /^#\/(nearby|online|join)/.exec(hs);
     return m ? '#/' + (m[1] === 'join' ? 'online' : m[1]) : '#/';
   }
-  const noRestart = (s) => !!(s && /^(nearby|online|race|party|async)$/.test(s.mode));
+  // ranked (first daily attempt, a duel): restarting would give a second try at a counted result
+  const noRestart = (s) => !!(s && (s.ranked || /^(nearby|online|race|party|async)$/.test(s.mode)));
 })(window.App);

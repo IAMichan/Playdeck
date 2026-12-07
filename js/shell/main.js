@@ -15,10 +15,10 @@
   window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
+     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/achievements[/games|/<id>] · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/turns[/new[/<id>]|/join/<code>] · #/turn/<id>
      #/welcome (welcome page, see welcome.js) */
-  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak') };
+  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak') };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     const old = App.legacy.route(location.hash); // links with old Dutch ids keep working
@@ -56,6 +56,12 @@
     root.replaceChildren(S.topbar(null), S.renderHome());
     window.scrollTo(0, y);
   };
+  /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */
+  S.refresh = function () {
+    if (S.current() || document.querySelector('.modal-bg')) return;
+    if (/^#\/?profile$/.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); return; }
+    S.render();
+  };
   App.go = S.go;
 
   window.addEventListener('hashchange', route);
@@ -74,15 +80,85 @@
   S.theme.apply();
   App.ready.then(route);
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').then((reg) => {
-        reg.addEventListener('updatefound', () => {
-          const nw = reg.installing;
-          nw && nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Reload to update.', 'Nieuwe versie geladen. Herlaad om bij te werken.'), Infinity, { label: T('Reload', 'Herladen'), run: () => location.reload() });
-          });
+  /* ---------- offline: is everything on this device? ----------
+     ask('status') or ask('repair') (fetches what is missing) → Promise<{ total, missing: [urls] }>,
+     or null without a service worker. Every start quietly fills any gaps while there is a connection,
+     and asks the browser to keep the files (otherwise it may clear them when space runs low). */
+  App.offline = {
+    supported: () => 'serviceWorker' in navigator && location.protocol !== 'file:',
+    async ask(kind) {
+      if (!App.offline.supported()) return null;
+      const reg = await navigator.serviceWorker.ready;
+      const sw = reg.active;
+      if (!sw) return null;
+      return await new Promise((resolve) => {
+        const ch = new MessageChannel();
+        const t = setTimeout(() => resolve(null), kind === 'repair' ? 120000 : 10000);
+        ch.port1.onmessage = (e) => { clearTimeout(t); resolve(e.data); };
+        sw.postMessage({ offline: kind || 'status' }, [ch.port2]);
+      });
+    },
+  };
+
+  if (App.offline.supported()) {
+    navigator.serviceWorker.ready.then(() => {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      if (navigator.onLine) setTimeout(() => App.offline.ask('repair').catch(() => {}), 4000);
+    });
+  }
+
+  /* ---------- updates ----------
+     sw.js installs a new version itself (skipWaiting); the page keeps running the old code until a reload.
+     S.update: the version this page runs, and a manual check for Settings. */
+  let reg = null, pending = false, version = null;
+  const swOk = 'serviceWorker' in navigator && location.protocol !== 'file:';
+  const askVersion = (sw) => new Promise((resolve) => {
+    if (!sw) return resolve(null);
+    const ch = new MessageChannel();
+    const t = setTimeout(() => resolve(null), 1500);
+    ch.port1.onmessage = (e) => { clearTimeout(t); resolve(e.data && e.data.version); };
+    sw.postMessage({ type: 'version' }, [ch.port2]);
+  });
+  const announce = () => {
+    if (pending) return;
+    pending = true;
+    App.toast(T('A new version is ready.', 'Er staat een nieuwe versie klaar.'), Infinity, { label: T('Update', 'Bijwerken'), run: () => location.reload() });
+    S.render();
+  };
+  const watch = (r) => r.addEventListener('updatefound', () => {
+    const nw = r.installing;
+    nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) announce(); });
+  });
+  S.update = {
+    available: () => swOk,
+    pending: () => pending,
+    /** Version of the code in this page ('pd-…', 'dev' locally, or null without service worker). */
+    version: () => version,
+    /** Looks for a new version; resolves to 'new' or 'current'. */
+    async check() {
+      if (!reg) throw new Error('no service worker');
+      if (pending) return 'new';
+      await reg.update();
+      const nw = reg.installing || reg.waiting;
+      if (!nw) return pending ? 'new' : 'current';
+      if (nw.state !== 'installed' && nw.state !== 'activated') {
+        await new Promise((resolve) => {
+          const done = () => { if (nw.state !== 'installing') { nw.removeEventListener('statechange', done); resolve(); } };
+          nw.addEventListener('statechange', done);
         });
+      }
+      return nw.state === 'redundant' ? 'current' : 'new';
+    },
+  };
+
+  if (swOk) {
+    // the controller at startup served this page: that is the version this page runs
+    askVersion(navigator.serviceWorker.controller).then((v) => { version = v; });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((r) => {
+        reg = r;
+        watch(r);
+        if (!navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((ready) => askVersion(ready.active)).then((v) => { version = version || v; });
       }).catch((e) => console.warn('[Playdeck] service worker not registered', e));
     });
   }

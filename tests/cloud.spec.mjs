@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block' });
 function fakeCloud() {
   const rows = new Map(); // key -> { value, rev }
   let rev = 0;
-  const pushed = [];
+  const pushed = [], online = [];
   const session = () => ({ access_token: 'at-' + Math.random(), refresh_token: 'rt', token_type: 'bearer', expires_in: 900, expires_at: Math.floor(Date.now() / 1000) + 900, user: { id: '00000000-0000-4000-8000-000000000001', email: 'speler@example.nl' } });
   // like the real server: CORS for the app (WebKit enforces it for simulated responses too)
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
@@ -60,8 +60,14 @@ function fakeCloud() {
       if (fn === 'sk_cloud_reset') { rows.clear(); return fulfill(route, { status: 204 }); }
       return fulfill(route, { status: 404, json: { message: 'unknown' } });
     });
+    // online play (not the cloud): signing in alone must not create a player on the server
+    await context.route(/\/rest\/v1\/rpc\/(?!sk_cloud_)/, async (route) => {
+      if (preflight(route)) return;
+      online.push(new URL(route.request().url()).pathname.split('/').pop());
+      return fulfill(route, { status: 404, json: { message: 'unknown' } });
+    });
   }
-  return { rows, pushed, attach };
+  return { rows, pushed, online, attach };
 }
 
 /** Sign in within the app: email address, then the code from the email (which submits itself once complete). */
@@ -128,10 +134,68 @@ test('signing in is optional and syncs progress to a second device', async ({ br
   await expect(pa.getByRole('button', { name: 'Sign in' })).toBeVisible();
   expect(await pa.evaluate(() => localStorage.getItem('playdeck:p:p1:g:sudoku:best:easy'))).toBe('71');
 
+  expect(cloud.online).toEqual([]);
   expect(errA).toEqual([]);
   expect(errB).toEqual([]);
   await a.close();
   await b.close();
+});
+
+test('renaming your player goes to your other devices and merges with changes made there', async ({ browser }) => {
+  const cloud = fakeCloud();
+  const device = async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'block' });
+    await cloud.attach(ctx);
+    const page = await ctx.newPage();
+    const errors = watchErrors(page);
+    await skipIntros(page);
+    return { ctx, page, errors };
+  };
+  const names = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:profiles')).map((p) => p.name));
+
+  const a = await device();
+  await a.page.addInitScript(() => {
+    if (localStorage.getItem('playdeck:profiles')) return;
+    localStorage.setItem('playdeck:profiles', JSON.stringify([{ id: 'p1', name: 'Sanne', avatar: '🦊', color: '#2B59FF', created: 1 }]));
+    localStorage.setItem('playdeck:activeProfile', '"p1"');
+  });
+  await a.page.goto('./');
+  await signIn(a.page);
+  const b = await device();
+  await b.page.goto('./');
+  await signIn(b.page);
+  await expect.poll(() => names(b.page)).toEqual(['Sanne']);
+
+  // A renames via the visible Edit button on the profile screen
+  await a.page.goto('./#/profile');
+  await a.page.getByRole('button', { name: 'Edit name and avatar' }).click();
+  const dialog = a.page.getByRole('dialog');
+  await expect(dialog).toContainText('Changes sync to all your devices.');
+  await dialog.getByLabel('Name').fill('Sanne de Vries');
+  await dialog.getByLabel('Name').press('Enter');
+  await expect(a.page.locator('.pf-name h1')).toHaveText('Sanne de Vries');
+  await expect.poll(() => cloud.rows.get('profiles').value[0].name).toBe('Sanne de Vries');
+
+  // meanwhile B adds a player without having pulled yet: both changes survive
+  await b.page.evaluate(() => App.profile.add('Daan', '🐼', '#0E9F6E'));
+  await b.page.evaluate(() => App.cloud.sync());
+  await expect.poll(() => names(b.page)).toEqual(['Sanne de Vries', 'Daan']);
+  await a.page.evaluate(() => App.cloud.sync());
+  await expect.poll(() => names(a.page)).toEqual(['Sanne de Vries', 'Daan']);
+  // the open profile screen on A shows the new player without a reload
+  await expect(a.page.locator('.pf-chip', { hasText: 'Daan' })).toBeVisible();
+
+  // a player removed on B is removed on A too
+  const daan = await b.page.evaluate(() => App.profile.list().find((p) => p.name === 'Daan').id);
+  await b.page.evaluate((id) => App.profile.remove(id), daan);
+  await b.page.evaluate(() => App.cloud.sync());
+  await a.page.evaluate(() => App.cloud.sync());
+  await expect.poll(() => names(a.page)).toEqual(['Sanne de Vries']);
+
+  expect(a.errors).toEqual([]);
+  expect(b.errors).toEqual([]);
+  await a.ctx.close();
+  await b.ctx.close();
 });
 
 test('with progress on both sides you choose which one to keep', async ({ browser }) => {

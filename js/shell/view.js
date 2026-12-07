@@ -11,7 +11,10 @@
 
   /** session: { mode, seed?, options?, date?, duel?, players?, net? } (solo by default) */
   S.mount = function (game, root, session) {
-    session = session || { mode: 'solo' };
+    // 'Surprise me' on the home screen picks the game and then routes here: that round earns a bonus
+    session = session || (S.pendingSurprise === game.id ? { mode: 'solo', surprise: true } : { mode: 'solo' });
+    S.pendingSurprise = null;
+    session = rankedAttempt(game, session);
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
     root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
@@ -21,11 +24,16 @@
       home: () => S.go('#/'),
       played: (win) => S.meta.played(game.id, win),
       finish: (o) => S.finish(game, ctx, o, hooks),
+      // daily: remember the clock of the attempt, so leaving and resuming never gives back time
+      onTime: session.ranked && session.mode === 'daily' ? trackTime(game, session) : null,
     };
     const ctx = App.makeContext(game, stage, hooks);
     current = { game, ctx, root, session };
+    if (session.surprise) stage.appendChild(h('div', { class: 'mode-banner surprise' }, S.art('dice'), h('span', null, h('b', null, T('Surprise!', 'Verrassing!')), T(` · +${App.progress.SURPRISE_XP} XP bonus when you finish this round`, ` · +${App.progress.SURPRISE_XP} XP bonus als je dit potje uitspeelt`)),
+      h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
+    if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
     else if (App.levels.has(game)) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
@@ -43,6 +51,44 @@
       setTimeout(() => S.openHelp(game), 250);
     }
   };
+
+  /** Daily and duel results go on leaderboards and the head-to-head score, so only the first attempt
+      counts. Opening the puzzle is that attempt: quit it and come back without a saved position (or
+      restart it) and it counts as not completed; whatever you play after that is practice. Games that
+      save their progress continue the same attempt, with the clock where you left it.
+      Solo, levels and records are for yourself: there you can retry as often as you like. */
+  function rankedAttempt(game, session) {
+    const s = Object.assign({}, session);
+    delete s.ranked; delete s.timeFloor;
+    if (s.probe) return s;
+    if (s.mode === 'duel') { s.ranked = true; return s; } // the duel screen marks it played on start
+    if (s.mode !== 'daily') return s;
+    const PR = App.progress, date = s.date;
+    if (PR.dailyResult(game.id, date)) return s; // already counted: this is practice
+    const att = PR.dailyAttempt(game.id, date);
+    if (!att) {
+      PR.setDailyAttempt(game.id, { at: Date.now(), time: 0 }, date);
+      s.ranked = true;
+      return s;
+    }
+    if (store.get(App.profile.key('g:' + game.id + ':save:daily:' + date), null) != null) {
+      s.ranked = true;
+      s.timeFloor = att.time || 0;
+      return s;
+    }
+    PR.forfeitDaily(game, date);
+    setTimeout(() => App.toast(T('You had already started this challenge. It counts as not completed; this round is practice.', 'Je was al aan deze uitdaging begonnen. Die telt als niet gehaald; dit potje is oefenen.')), 400);
+    return s;
+  }
+  function trackTime(game, session) {
+    let last = -1;
+    return (sec) => {
+      if (sec === last) return;
+      last = sec;
+      const PR = App.progress, att = PR.dailyAttempt(game.id, session.date);
+      if (att && !PR.dailyResult(game.id, session.date)) PR.setDailyAttempt(game.id, Object.assign({}, att, { time: sec }), session.date);
+    };
+  }
 
   S.unmount = function () {
     if (current) { current.ctx._cleanup(); current = null; }
@@ -96,7 +142,8 @@
   /** Bar above the game showing which mode you are playing in. */
   S.modeBanner = function (game, s) {
     const lv = Object.values(s.options || {}).join(' · ');
-    if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), T(' · everyone plays this puzzle today', ' · iedereen speelt vandaag deze puzzel')));
+    if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()),
+      s.ranked ? T(' · everyone plays this puzzle today; only your first attempt counts', ' · iedereen speelt vandaag deze puzzel; alleen je eerste poging telt') : T(' · practice, your first attempt already counts', ' · oefenen, je eerste poging telt al')));
     if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
     if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))));
     if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander'))),
@@ -106,6 +153,50 @@
     if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
+  };
+
+  /** Ghost duel: while you play, your challenger's round runs alongside. Points games with a ghost in the duel code
+      show their score at the same moment; points games without one show the score to beat; time games show their
+      finishing time against your clock. The clock starts at your first tap or key, like it did for the challenger. */
+  S.ghostHud = function (game, d, ctx) {
+    const unit = game.score && game.score.unit, PR = App.progress;
+    if (!d.win || (unit !== 'points' && unit !== 'time') || game.score.better !== (unit === 'time' ? 'min' : 'max')) return null;
+    const ghost = unit === 'points' ? d.ghost : null, target = d.score;
+    const meBar = h('i', { class: 'gh-me' }), themBar = h('i', { class: 'gh-them' });
+    const line = h('span', { class: 'gh-line' });
+    const el = h('div', { class: 'ghost-hud', role: 'status', 'aria-live': 'off' },
+      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, d.avatar), line),
+      h('div', { class: 'gh-track' }, themBar, meBar));
+    const fmt = (v) => PR.formatScore(game, v);
+    const draw = () => {
+      if (ctx.finished) return;
+      const t = ctx.elapsed(), me = ctx.liveScore || 0;
+      let them, max, state, text;
+      if (unit === 'time') {
+        max = target; them = target; const mine = Math.min(t, target);
+        meBar.style.width = (100 * mine) / Math.max(1, max) + '%'; themBar.style.width = '100%';
+        state = t > target ? 'behind' : 'even';
+        text = t > target ? T(`${d.name} finished in ${fmt(target)}: you are past that time`, `${d.name} was klaar in ${fmt(target)}: die tijd ben je voorbij`)
+          : T(`${d.name}: ${fmt(target)} · ${fmt(Math.ceil(target - t))} left to beat it`, `${d.name}: ${fmt(target)} · nog ${fmt(Math.ceil(target - t))} om dat te verslaan`);
+      } else if (ghost) {
+        const end = ghost[ghost.length - 1][0];
+        them = App.duel.ghostAt(ghost, t); max = Math.max(target, me, 1);
+        state = me > them ? 'ahead' : me < them ? 'behind' : 'even';
+        const diff = me - them, sign = diff > 0 ? '+' : diff < 0 ? '−' : '±';
+        text = t >= end ? T(`${d.name} ended with ${fmt(target)} · you ${fmt(me)}`, `${d.name} eindigde op ${fmt(target)} · jij ${fmt(me)}`)
+          : T(`${d.name} ${fmt(them)} · you ${fmt(me)} (${sign}${fmt(Math.abs(diff))})`, `${d.name} ${fmt(them)} · jij ${fmt(me)} (${sign}${fmt(Math.abs(diff))})`);
+      } else {
+        them = target; max = Math.max(target, me, 1);
+        state = me > target ? 'ahead' : 'even';
+        text = me > target ? T(`You beat ${d.name}'s ${fmt(target)}!`, `Je bent ${d.name} voorbij (${fmt(target)})!`) : T(`To beat: ${fmt(target)} · you ${fmt(me)}`, `Te verslaan: ${fmt(target)} · jij ${fmt(me)}`);
+      }
+      if (unit !== 'time') { meBar.style.width = (100 * me) / max + '%'; themBar.style.width = (100 * them) / max + '%'; }
+      el.dataset.state = state;
+      if (line.textContent !== text) line.textContent = text;
+    };
+    draw();
+    ctx.interval(draw, 200);
+    return el;
   };
 
   S.openHelp = function (game) {

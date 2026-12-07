@@ -232,6 +232,10 @@
     });
   }
 
+  /** Number of network addresses in an SDP. 0 means this device has no network at all
+      (airplane mode with Wi-Fi off): then no other device can reach it. */
+  const candidates = (sdp) => (String(sdp).match(/^a=candidate:/gm) || []).length;
+
   function rtcConfig() {
     // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
     // The candidate pool starts gathering addresses as soon as the connection object exists.
@@ -258,7 +262,7 @@
   const opened = (ch, ms) => new Promise((res, rej) => {
     if (ch.readyState === 'open') return res();
     ch.addEventListener('open', () => res(), { once: true });
-    setTimeout(() => rej(new Error(T('Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'))), ms || 30000);
+    setTimeout(() => { const e = new Error(T('Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?')); e.timeout = true; rej(e); }, ms || 30000);
   });
 
   App.net = {
@@ -279,6 +283,7 @@
         const code = await packSignal('offer', pc.localDescription.sdp, meta);
         return {
           code,
+          noNetwork: candidates(pc.localDescription.sdp) === 0,
           async accept(answerCode) {
             const sig = await unpackSignal(answerCode);
             if (sig.type !== 'answer') throw new Error(T("Scan the other device's code (the answer), not your own code", 'Scan de code van het andere toestel (het antwoord), niet je eigen code'));
@@ -302,7 +307,7 @@
         await waitIce(pc);
         const code = await packSignal('answer', pc.localDescription.sdp, meta);
         const ready = chP.then(async (ch) => { await opened(ch); const t = wireChannel(pc, ch); t.peer = sig.meta; return t; });
-        return { code, meta: sig.meta, ready, cancel() { try { pc.close(); } catch (e) {} } };
+        return { code, meta: sig.meta, ready, noNetwork: candidates(pc.localDescription.sdp) === 0, cancel() { try { pc.close(); } catch (e) {} } };
       },
       /** Guest: start preparing a connection now (call when the scanner opens); join() uses it. */
       warm() {
@@ -311,7 +316,7 @@
       },
       /** Drops a prepared connection that won't be used (scanning was cancelled). */
       cool() { if (warmPc) { try { warmPc.close(); } catch (e) {} warmPc = null; } },
-      _pack: packSignal, _unpack: unpackSignal,
+      _pack: packSignal, _unpack: unpackSignal, _candidates: candidates,
     },
     makeTransport,
   };

@@ -89,6 +89,7 @@ App.register({
   duel: false,                  // turn duels off (on whenever there is a score)
   players: { min: 2, max: 4 },  // players on one device; they are then in ctx.players
   setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
+  surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
@@ -119,6 +120,7 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
+| `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
 | `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
 
@@ -179,6 +181,9 @@ which is loaded before everything else:
 - At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
 - Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and as a real push notification when the app is closed, also on iPhone (Playdeck on the Home Screen, iOS 16.4 or newer).
 - Push service: a trigger on `sk_async` puts messages in `sk_push_queue`; the private edge function `server/functions/turn-push` (Deno, no dependencies) sends them every minute as Web Push with VAPID. Configuration in `server/infaris.toml`, deploy with `infaris-guard hosting dev push --file server/infaris.toml`. In the Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` and `sk_push_forget` (the last two only with the function's token). Secrets only on Hosting: `infaris-guard hosting functions secrets set turn-push PUSH_TOKEN --value-stdin` and likewise `VAPID_PRIVATE_JWK`; the hash of the token is in `sk_push_config`. The public VAPID key is in `js/config.js`.
+
+- Daily challenge among friends: the daily screen and the end screen rank your friends with `sk_friends` (no extra server function).
+- Streak reminder (Settings, optional): the app keeps its streak on the server with `sk_reminder_set` (expose it in the Data API for `authenticated`). The `turn-push` function calls `sk_push_remind` every minute (only with its token, like `sk_push_take`), which queues one reminder per day for players who played yesterday but not yet today, after the hour they chose. The reminder uses the same push subscription as the turn notifications.
 
 ### Account and cloud (optional)
 

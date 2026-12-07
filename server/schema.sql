@@ -92,6 +92,26 @@ alter table sk_players add column if not exists owner_id uuid;;
 alter table sk_players alter column secret_hash drop not null;;
 create index if not exists sk_players_owner on sk_players (owner_id);;
 
+-- ---------- leaderboards: only signed-in players ----------
+-- Without signing in you play with an anonymous Infaris account: you can play online and read leaderboards,
+-- but you are not on them. "registered" follows the token of whoever last wrote the player (sk_me runs on
+-- every call, so it is current); a trigger sets it, the client cannot. Signed in means: the token is not
+-- marked anonymous, and it carries an email address or the user keeps progress in the cloud (sk_cloud, only
+-- for signed-in users). So it holds whether or not the token carries is_anonymous.
+-- Without JWT claims (the owner running a migration or backfill) the statement decides.
+alter table sk_players add column if not exists registered boolean not null default false;;
+create or replace function sk_players_registered() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare c jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+begin
+  if c is null then return new; end if;
+  new.registered := not coalesce((c ->> 'is_anonymous')::boolean, false)
+    and (coalesce(c ->> 'email', '') <> '' or exists (select 1 from sk_cloud where user_id = new.owner_id and new.owner_id = (select auth.uid())));
+  return new;
+end $$;;
+drop trigger if exists sk_players_registered on sk_players;;
+create trigger sk_players_registered before insert or update on sk_players for each row execute function sk_players_registered();;
+
 -- the old SECURITY DEFINER functions with (id, secret) are dropped
 drop function if exists sk_register(text, text);;
 drop function if exists sk_update_profile(uuid, text, text, text, integer, integer);;
@@ -118,8 +138,8 @@ create policy sk_players_update on sk_players for update to authenticated
   using (owner_id = (select auth.uid()) or secret_hash = encode(digest(coalesce(nullif(current_setting('sk.claim', true), ''), gen_random_uuid()::text), 'sha256'), 'hex'))
   with check (owner_id = (select auth.uid()));;
 revoke all on sk_players from anon, authenticated;;
-grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen) on sk_players to anon;;
-grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, owner_id) on sk_players to authenticated;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, registered) on sk_players to anon;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, owner_id, registered) on sk_players to authenticated;;
 grant insert (id, secret_hash, name, avatar, friend_code, owner_id) on sk_players to authenticated;;
 grant update (name, avatar, xp, level, last_seen, owner_id) on sk_players to authenticated;;
 
@@ -256,6 +276,11 @@ create or replace function sk_submit_daily(p_id uuid, p_game text, p_day date, p
 language plpgsql security invoker set search_path = public as $$
 begin
   perform sk_me(p_id);
+  -- leaderboards are for signed-in players only (an anonymous account sees them, but is not on them);
+  -- sk_me just updated the player, so the trigger has set registered from this caller's token
+  if not (select registered from sk_players where id = p_id) then
+    raise exception 'sign in required' using errcode = '28000';
+  end if;
   if p_day < current_date - 1 or p_day > current_date + 1 then raise exception 'invalid day'; end if;
   insert into sk_daily (player_id, game, day, win, score, hints)
   values (p_id, p_game, p_day, p_win, p_score, greatest(coalesce(p_hints, 0), 0))
@@ -270,7 +295,7 @@ language sql security invoker set search_path = public stable as $$
   select row_number() over (order by case when p_better = 'min' then d.score end asc, case when p_better = 'max' then d.score end desc, d.hints, d.created_at),
          pl.name, pl.avatar, d.score, d.hints, pl.friend_code
   from sk_daily d join sk_players pl on pl.id = d.player_id
-  where d.game = p_game and d.day = p_day and d.win
+  where d.game = p_game and d.day = p_day and d.win and pl.registered
   order by 1 limit least(coalesce(p_limit, 50), 200)
 $$;;
 
@@ -312,7 +337,7 @@ create or replace function sk_top_players(p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, level integer, xp integer)
 language sql security invoker set search_path = public stable as $$
   select row_number() over (order by xp desc, created_at), name, avatar, level, xp
-  from sk_players where last_seen > now() - interval '30 days'
+  from sk_players where last_seen > now() - interval '30 days' and registered
   order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
 $$;;
 
@@ -756,6 +781,10 @@ create policy sk_cloud_own on sk_cloud for all to authenticated
 grant select, insert, update, delete on sk_cloud to authenticated;;
 grant usage on sequence sk_cloud_rev to authenticated;;
 
+-- leaderboards (see sk_players.registered): players of users who keep progress in the cloud are signed in.
+-- Run as the owner (no JWT claims), so the trigger leaves this value alone. Safe to run again.
+update sk_players set registered = true where not registered and owner_id in (select user_id from sk_cloud);;
+
 -- (no internal helper function: the platform revokes privileges on functions that are not in the API)
 drop function if exists sk_cloud_user();;
 
@@ -886,7 +915,7 @@ begin
   delete from sk_push_queue where created_at < now() - interval '1 day';
   select array_agg(id) into ids from (select id from sk_push_queue order by id limit least(coalesce(p_limit, 200), 500) for update skip locked) q;
   if ids is null then return '[]'::json; end if;
-  select coalesce(json_agg(json_build_object('id', q.id, 'game_id', q.game_id, 'game', q.game, 'kind', q.kind, 'from', q.from_name, 'result', q.result,
+  select coalesce(json_agg(json_build_object('id', q.id, 'game_id', q.game_id, 'game', q.game, 'kind', q.kind, 'from', q.from_name, 'result', q.result, 'streak', q.streak,
     'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth) order by q.id), '[]'::json)
     into v from sk_push_queue q join sk_push_subs s on s.player_id = q.player_id where q.id = any(ids);
   delete from sk_push_queue where id = any(ids);
@@ -938,3 +967,75 @@ revoke all on function sk_push_enqueue() from public;;
 
 drop trigger if exists sk_async_push on sk_async;;
 create trigger sk_async_push after insert or update on sk_async for each row execute function sk_push_enqueue();;
+
+-- ---------- Streak reminder: a push notification in the evening when your streak is at risk ----------
+-- Optional per player (Settings). The app sends its streak, the day of its last daily challenge, the hour of the reminder
+-- and its offset from UTC (sk_reminder_set) after every daily challenge and when the app opens. The edge function
+-- turn-push calls sk_push_remind every minute: whoever played yesterday but not yet today, after the chosen local hour,
+-- gets at most one reminder per day in sk_push_queue (kind 'streak'), on the devices that registered for push.
+alter table sk_push_queue alter column game_id drop not null;;
+alter table sk_push_queue add column if not exists streak integer;;
+alter table sk_push_queue drop constraint if exists sk_push_queue_kind_check;;
+alter table sk_push_queue add constraint sk_push_queue_kind_check check (kind in ('challenge', 'join', 'turn', 'resign', 'end', 'streak'));;
+
+create table if not exists sk_reminders (
+  player_id uuid primary key references sk_players(id) on delete cascade,
+  hour smallint not null default 19 check (hour between 0 and 23),
+  tz_min smallint not null default 0 check (tz_min between -840 and 840),
+  streak integer not null default 0 check (streak between 0 and 100000),
+  last_daily date,
+  sent_on date,
+  updated_at timestamptz not null default now()
+);;
+alter table sk_reminders enable row level security;;
+drop policy if exists sk_reminders_own on sk_reminders;;
+create policy sk_reminders_own on sk_reminders for all to authenticated
+  using (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())))
+  with check (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
+revoke all on sk_reminders from anon, authenticated;;
+grant select, insert, update, delete on sk_reminders to authenticated;;
+
+-- turn the reminder on (with the latest streak) or off
+create or replace function sk_reminder_set(p_id uuid, p_on boolean, p_hour integer, p_tz integer, p_streak integer, p_last date) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_id uuid := sk_me(p_id);
+begin
+  if not coalesce(p_on, false) then
+    delete from sk_reminders where player_id = v_id;
+    return json_build_object('on', false);
+  end if;
+  insert into sk_reminders (player_id, hour, tz_min, streak, last_daily, updated_at)
+  values (v_id, least(greatest(coalesce(p_hour, 19), 0), 23), least(greatest(coalesce(p_tz, 0), -840), 840), least(greatest(coalesce(p_streak, 0), 0), 100000), p_last, now())
+  on conflict (player_id) do update set hour = excluded.hour, tz_min = excluded.tz_min, streak = excluded.streak, last_daily = excluded.last_daily, updated_at = now();
+  return json_build_object('on', true);
+end $$;;
+revoke all on function sk_reminder_set(uuid, boolean, integer, integer, integer, date) from public, anon;;
+grant execute on function sk_reminder_set(uuid, boolean, integer, integer, integer, date) to authenticated;;
+
+-- Only for the edge function (with its token, like sk_push_take): queue today's reminders. Returns how many.
+create or replace function sk_push_remind(p_token text) returns integer
+language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if p_token is null or not exists (select 1 from sk_push_config c where c.k = 'token_sha256' and c.v = encode(digest(p_token, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  with due as (
+    select r.player_id, r.streak, (timezone('UTC', now()) + make_interval(mins => r.tz_min)) as lt
+    from sk_reminders r
+    where r.streak > 0 and r.last_daily is not null
+  ), pick as (
+    update sk_reminders r set sent_on = d.lt::date
+    from due d
+    where r.player_id = d.player_id
+      and extract(hour from d.lt) >= r.hour
+      and (r.sent_on is null or r.sent_on < d.lt::date)
+      and r.last_daily = d.lt::date - 1
+      and not exists (select 1 from sk_daily x where x.player_id = r.player_id and x.day = d.lt::date)
+      and exists (select 1 from sk_push_subs s where s.player_id = r.player_id)
+    returning r.player_id, d.streak
+  )
+  insert into sk_push_queue (player_id, game, kind, streak) select player_id, 'daily', 'streak', streak from pick;
+  get diagnostics n = row_count;
+  return n;
+end $$;;

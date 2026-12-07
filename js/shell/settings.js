@@ -5,7 +5,7 @@
   const S = App.shell;
   const C = App.cloud;
 
-  const row = (title, sub, ctrl) => h('div', { class: 'settings-row' }, h('div', null, h('b', null, title), h('small', null, sub)), ctrl);
+  const row = (title, sub, ctrl) => h('div', { class: 'settings-row' }, h('div', null, h('b', null, title), sub instanceof Node ? sub : h('small', null, sub)), ctrl);
   const toggle = (k, d) => { const i = h('input', { type: 'checkbox', checked: store.get(k, d), onchange: () => store.set(k, i.checked) }); return h('label', { class: 'toggle' }, i, h('i')); };
   const seg = (opts, current, pick) => h('div', { class: 'seg' }, opts.map(([v, l]) =>
     h('button', { class: current === v ? 'active' : '', onclick: (e) => {
@@ -145,6 +145,92 @@
     }, { wide: true });
   };
 
+  /** Row that shows whether the whole app is on this device, so you can check before a flight. */
+  function offlineRow() {
+    if (!App.offline || !App.offline.supported()) return null;
+    const sub = h('small', { class: 'off-line' }, T('Checking…', 'Controleren…'));
+    const btn = h('button', { class: 'btn sm', disabled: true, onclick: () => run('repair') }, T('Download', 'Downloaden'));
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+    async function run(kind) {
+      btn.disabled = true;
+      if (kind === 'repair') sub.textContent = T('Downloading…', 'Downloaden…');
+      const r = await App.offline.ask(kind).catch(() => null);
+      if (!sub.isConnected) return;
+      const games = App.games.length;
+      if (!r) { sub.textContent = T('Reload the page once to make Playdeck available offline.', 'Herlaad de pagina één keer om Playdeck offline beschikbaar te maken.'); btn.disabled = false; return; }
+      const ok = !r.missing.length;
+      sub.textContent = ok
+        ? T(`Ready: the app and all ${games} games are on this device. Nearby and game night work without internet too.`, `Klaar: de app en alle ${games} spellen staan op dit toestel. Dichtbij en spelavond werken ook zonder internet.`)
+          + (ios ? T(' Tip: add Playdeck to your Home Screen, otherwise Safari may clear these files after a while.', ' Tip: zet Playdeck op je beginscherm, anders kan Safari deze bestanden na een tijdje wissen.') : '')
+        : (navigator.onLine
+          ? T(`${r.missing.length} of ${r.total} files are not on this device yet. Tap Download.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Tik op Downloaden.`)
+          : T(`${r.missing.length} of ${r.total} files are not on this device yet. Download them once you are online.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Download ze zodra je online bent.`));
+      sub.classList.toggle('ok', ok);
+      btn.hidden = ok;
+      btn.disabled = !navigator.onLine;
+    }
+    run('status');
+    return row(T('Offline', 'Offline'), sub, btn);
+  }
+
+  /** App version and a button to check for (and load) an update. */
+  const updateRow = function () {
+    const U = S.update;
+    const label = h('small', { class: 'version' });
+    const btn = h('button', { class: 'btn sm' });
+    const paint = (state) => {
+      const v = U.version();
+      const ver = v ? T('Version ', 'Versie ') + v.replace(/^pd-/, '') : T('Version unknown', 'Versie onbekend');
+      label.textContent = state === 'new' ? ver + T(' · new version ready', ' · nieuwe versie klaar')
+        : state === 'current' ? ver + T(' · up to date', ' · bijgewerkt')
+          : state === 'busy' ? ver + T(' · checking…', ' · controleren…') : ver;
+      btn.disabled = state === 'busy';
+      btn.textContent = state === 'new' ? T('Update', 'Bijwerken') : T('Check', 'Controleren');
+      btn.classList.toggle('accent', state === 'new');
+    };
+    let state = U.pending() ? 'new' : 'idle';
+    btn.onclick = () => {
+      if (state === 'new') { location.reload(); return; }
+      if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      paint(state = 'busy');
+      U.check().then((r) => {
+        paint(state = r);
+        if (r === 'current') App.toast(T('You have the latest version', 'Je hebt de nieuwste versie'));
+      }).catch(() => { paint(state = 'idle'); App.toast(T('Checking failed, please try again', 'Controleren lukte niet, probeer het opnieuw')); });
+    };
+    paint(state);
+    // the version arrives just after startup; fill it in when it is there
+    if (!U.version()) setTimeout(() => { if (state === 'idle') paint(state); }, 800);
+    return h('div', { class: 'settings-row' }, h('div', null, h('b', null, T('App update', 'App-update')), label), btn);
+  };
+
+  /** Streak reminder: push notification in the evening while the streak is at risk (js/core/online.js reminder). */
+  S.reminderRow = function () {
+    const R = App.online.reminder;
+    const cur = R.get();
+    const hours = [17, 18, 19, 20, 21];
+    const pickHour = h('select', { class: 'remind-hour', 'aria-label': T('Time of the reminder', 'Tijdstip van de herinnering'), hidden: !cur,
+      onchange: () => R.set(true, +pickHour.value).catch(() => App.toast(T('Saving failed, please try again', 'Opslaan lukte niet, probeer het opnieuw'))) },
+      hours.map((x) => h('option', { value: x, selected: (cur ? cur.hour : 19) === x }, String(x).padStart(2, '0') + ':00')));
+    const input = h('input', { type: 'checkbox', checked: !!cur, onchange: async () => {
+      const on = input.checked;
+      input.disabled = true;
+      try {
+        await R.set(on, +pickHour.value);
+        pickHour.hidden = !on;
+        if (on) App.toast(T('We will remind you when your streak is at risk', 'We herinneren je als je reeks in gevaar is'));
+      } catch (e) {
+        input.checked = !on;
+        App.toast(e.message === 'denied' ? T('Notifications are off for Playdeck. Turn them on in your browser settings.', 'Meldingen staan uit voor Playdeck. Zet ze aan in de instellingen van je browser.')
+          : e.message === 'unsupported' ? (S.turns && S.turns.iosBrowser() ? T('On iPhone: add Playdeck to your Home Screen first.', 'Op iPhone: zet Playdeck eerst op je beginscherm.') : T('This browser does not support notifications.', 'Deze browser ondersteunt geen meldingen.'))
+            : T('No connection to the server.', 'Geen verbinding met de server.'));
+      }
+      input.disabled = false;
+    } });
+    return row(T('Streak reminder', 'Reeksherinnering'), T('A notification in the evening if you have not played the daily challenge yet', "'s Avonds een melding als je de dagelijkse uitdaging nog niet gespeeld hebt"),
+      h('div', { class: 'remind-ctrl' }, pickHour, h('label', { class: 'toggle' }, input, h('i'))));
+  };
+
   S.openSettings = function () {
     const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
@@ -158,7 +244,10 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        App.online.enabled() || App.online.reminder.get() ? S.reminderRow() : null,
+        offlineRow(),
         row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
+        S.update && S.update.available() ? updateRow() : null,
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;

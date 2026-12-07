@@ -4,6 +4,8 @@
   'use strict';
   const T = App.T;
   const P = App.profile;
+  const DAILY_COUNT = 3; // games in the daily challenge
+  const SURPRISE_XP = 20; // bonus for a finished round picked by 'Surprise me'
 
   /* ---------- levels ---------- */
   const TITLES = T(
@@ -115,6 +117,7 @@
     if (ev.mode === 'duel') xp += ev.duelResult > 0 ? 30 : 10;
     if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
     if (ev.record) xp += 10;
+    if (ev.surprise) xp += SURPRISE_XP;
     if (ev.win && ev.hints === 0 && game && game.cat === 'logic') xp += 10;
     const lv = ev.options && (ev.options.level || ev.options.lvl);
     if (ev.win && (lv === 'hard' || lv === 'expert' || lv === 2)) xp += 15;
@@ -202,7 +205,7 @@
   }
 
   App.progress = {
-    TITLES, levelInfo, formatScore, compare, allAchievements, stats,
+    TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP,
     weekKey, weekNumber, weeklyQuests, weekState, familyBoard,
     unlocked: () => P.get('ach', {}),
     /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week }. */
@@ -255,7 +258,25 @@
     },
 
     /* ---------- daily challenge ---------- */
-    dailyGames: () => App.games.filter((g) => g.daily),
+    /** Every game that can take part in the daily challenge. */
+    dailyPool: () => App.games.filter((g) => g.daily),
+    /** Today's selection: DAILY_COUNT games, the same for everyone on a given date. Each comes from a
+        different category (logic, puzzle, arcade, words; which ones rotates daily), so the day stays
+        varied and short. The pick has its own seed, so the puzzles themselves (App.dailySeed) do not change. */
+    dailyGames(date) {
+      const pool = App.progress.dailyPool();
+      if (pool.length <= DAILY_COUNT) return pool;
+      const r = App.makeRng(App.hash('playdeck:daily-pick:' + (date || App.today())));
+      const picked = [];
+      for (const cat of r.shuffle(['logic', 'puzzle', 'arcade', 'words'])) {
+        const inCat = pool.filter((g) => g.cat === cat);
+        if (inCat.length && picked.length < DAILY_COUNT) picked.push(r.pick(inCat));
+      }
+      const rest = r.shuffle(pool.filter((g) => !picked.includes(g)));
+      while (picked.length < DAILY_COUNT && rest.length) picked.push(rest.shift());
+      return pool.filter((g) => picked.includes(g));
+    },
+    isDaily: (game, date) => App.progress.dailyGames(date).includes(game),
     /** Fixed options per game for the day (the same for everyone). */
     dailyOptions(game, date) {
       const r = App.makeRng(App.dailySeed(game.id + ':opts', date));
@@ -272,7 +293,18 @@
     },
     dailyResult: (gameId, date) => P.get('daily:' + (date || App.today()) + ':' + gameId, null),
     setDailyResult(gameId, res, date) { P.set('daily:' + (date || App.today()) + ':' + gameId, res); },
-    dailyDoneCount: (date) => App.progress.dailyGames().filter((g) => App.progress.dailyResult(g.id, date)).length,
+    /** A started daily attempt ({ at, time }): opening a daily puzzle is your one attempt. */
+    dailyAttempt: (gameId, date) => P.get('dailytry:' + (date || App.today()) + ':' + gameId, null),
+    setDailyAttempt(gameId, v, date) { P.set('dailytry:' + (date || App.today()) + ':' + gameId, v); },
+    /** An attempt that was left or restarted without a saved position counts as not completed,
+        so you cannot look at the puzzle, quit and start again with a fresh clock. */
+    forfeitDaily(game, date) {
+      const res = { at: Date.now(), win: false, score: null, hints: 0, abandoned: true };
+      App.progress.setDailyResult(game.id, res, date);
+      if (App.online && (!date || date === App.today())) App.online.submitDaily(game, res).catch(() => {});
+      return res;
+    },
+    dailyDoneCount: (date) => App.progress.dailyGames(date).filter((g) => App.progress.dailyResult(g.id, date)).length,
 
     /* ---------- rivals ---------- */
     rivals: () => P.get('rivals', {}),

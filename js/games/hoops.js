@@ -5,7 +5,7 @@
   const T = App.T;
   const W = 360, H = 480, R = 11, FLOOR = 440, G = 900, ROUND = 60;
   const BOARD_X = 318, BOARD_W = 7, RIM_BACK = 312, RIM_R = 3;
-  const MAX_V = 1050, POW = 5.5;
+  const MAX_V = 1050, POW = 7.5; // full power at a pull of 140 px
   const WAIT_MAX = 8000; // ms to wait for the opponent's 'ready' in a race
   /* Offline opponent: a shot every few seconds with a hit rate per level. */
   const AI = {
@@ -49,14 +49,14 @@
     icon: '<circle cx="9" cy="15" r="5"/><path d="M4.5 13.5c3 1 6 1 9 0M9 10c-1.5 2-1.5 8 0 10"/><path d="M14 6h7M15 6l1 4h3l1-4M21 3v8"/>',
     art: ART,
     help: T(`<p>Score as many points as you can in <b>60 seconds</b>.</p>
-      <ul><li><b>Flick</b>: drag from the ball up towards the basket and let go. The longer and steeper the drag, the harder the throw.</li>
+      <ul><li><b>Slingshot</b>: put your finger down anywhere (best: high up on the court) and pull down and away from the basket, like a slingshot. Let go to throw. The further you pull, the harder the throw.</li>
       <li><b>Keyboard</b>: left/right arrows to aim, hold <b>space</b> to charge and let go to throw.</li>
       <li>A basket is worth 2 points, 3 from behind the line. A clean <b>swish</b> (no rim, no board) is worth 1 extra.</li>
       <li>Score in a row for a <b>streak</b>: from the 2nd basket in a row you get +1, up to +3.</li>
       <li>After every basket you shoot from a new spot. A shot in the air when time runs out still counts.</li></ul>
       <p><b>Hard</b>: the basket moves up and down.</p>
       <p><b>Against the computer</b>: pick an opponent and score more than it in the same 60 seconds. In a <b>race</b> (Nearby or Online) you see your opponent's score live; the clock starts when you are both ready.</p>`, `<p>Scoor zoveel mogelijk punten in <b>60 seconden</b>.</p>
-      <ul><li><b>Flicken</b>: sleep vanaf de bal omhoog richting de basket en laat los. Hoe langer en steiler je sleept, hoe harder de worp.</li>
+      <ul><li><b>Katapult</b>: zet je vinger ergens neer (het liefst hoog in het veld) en trek naar beneden, weg van de basket, alsof je een katapult aanspant. Laat los om te gooien. Hoe verder je trekt, hoe harder de worp.</li>
       <li><b>Toetsenbord</b>: pijltjes links/rechts om te richten, houd <b>spatie</b> ingedrukt om kracht op te bouwen en laat los om te gooien.</li>
       <li>Een basket is 2 punten waard, 3 van achter de lijn. Een zuivere <b>swish</b> (geen ring, geen bord) levert 1 extra op.</li>
       <li>Scoor achter elkaar voor een <b>reeks</b>: vanaf de 2e basket op rij krijg je +1, tot +3.</li>
@@ -95,7 +95,7 @@
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('hoops-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'hoops-hint' }, touch ? T('Drag up towards the basket and let go', 'Sleep omhoog richting de basket en laat los') : T('Drag with the mouse, or arrows + hold space', 'Sleep met de muis, of pijltjes + spatie vasthouden')));
+      root.appendChild(h('div', { class: 'hoops-hint' }, touch ? T('Touch anywhere, pull down to aim, let go to throw', 'Druk ergens in het veld, trek naar beneden om te richten en laat los') : T('Drag with the mouse, or arrows + hold space', 'Sleep met de muis, of pijltjes + spatie vasthouden')));
 
       let pal = null, palTheme = null;
       const colors = () => {
@@ -179,7 +179,7 @@
         shots++;
         ctx.sfx.tap();
       }
-      const dragVel = (d) => ({ vx: (d.x - d.sx) * POW, vy: (d.y - d.sy) * POW });
+      const dragVel = (d) => ({ vx: (d.sx - d.x) * POW, vy: (d.sy - d.y) * POW }); // slingshot: pull back (down) to throw up
 
       ctx.on(cv, 'pointerdown', (e) => {
         if (state === 'ready' || state === 'paused') return start();
@@ -405,8 +405,12 @@
             const s = Math.hypot(v.vx, v.vy), k = s > MAX_V ? MAX_V / s : 1;
             preview(v.vx * k, v.vy * k, P, L.preview);
           }
-          g.strokeStyle = 'rgba(255, 255, 255, .35)'; g.lineWidth = 2; g.setLineDash([4, 5]);
-          g.beginPath(); g.moveTo(drag.sx, drag.sy); g.lineTo(drag.x, drag.y); g.stroke(); g.setLineDash([]);
+          // the pull is drawn at the ball, wherever the finger went down, so you can pull back from anywhere
+          const dx = drag.x - drag.sx, dy = drag.y - drag.sy, dl = Math.hypot(dx, dy), m = 0.5 * Math.min(1, (MAX_V / POW) / (dl || 1)); // band at half length so it stays on screen
+          g.strokeStyle = 'rgba(255, 255, 255, .45)'; g.lineWidth = 2; g.setLineDash([4, 5]);
+          g.beginPath(); g.moveTo(ball.x, ball.y); g.lineTo(ball.x + dx * m, ball.y + dy * m); g.stroke(); g.setLineDash([]);
+          g.fillStyle = 'rgba(255, 255, 255, .45)'; g.beginPath(); g.arc(ball.x + dx * m, ball.y + dy * m, 4, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = 'rgba(255, 255, 255, .2)'; g.beginPath(); g.arc(drag.sx, drag.sy, 14, 0, Math.PI * 2); g.stroke();
         } else if (canShoot() && !touch) {
           const v = keyVel();
           preview(v.vx, v.vy, P, charging ? L.preview : 0.12);

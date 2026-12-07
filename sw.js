@@ -23,11 +23,54 @@ const SHELL = [
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
+const ALL = SHELL.concat(GAMES);
+const OWN = (k) => k !== META && k !== VERSION;
+// Plane Wi-Fi or a hotel network without internet can let a request hang for minutes: give up in time.
+function timed(req, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  return fetch(req, { signal: ctl.signal }).finally(() => clearTimeout(t));
+}
+/** The same file from an older version's cache (only while an update is waiting). */
+async function older(u) {
+  for (const k of (await caches.keys()).filter(OWN)) {
+    const res = await (await caches.open(k)).match(u, { ignoreSearch: true });
+    if (res) return res;
+  }
+  return null;
+}
+/** Puts every file of the app in the cache; returns the files that are still missing. */
+async function fill(cache, list) {
+  const missing = [];
+  await Promise.all(list.map(async (u) => {
+    try {
+      const res = await timed(new Request(u, { cache: 'reload' }), 30000);
+      if (!res.ok || res.redirected) throw new Error(res.status);
+      await cache.put(u, res);
+    } catch (_err) {
+      missing.push(u);
+    }
+  }));
+  return missing;
+}
+/** Which files of the app are not in the cache (yet). */
+async function missingFiles() {
+  const cache = await caches.open(VERSION);
+  const out = [];
+  for (const u of ALL) if (!(await cache.match(u, { ignoreSearch: true }))) out.push(u);
+  return out;
+}
+
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // per file, so one missing game does not break the install
-    await Promise.all(SHELL.concat(GAMES).map((u) => cache.add(new Request(u, { cache: 'reload' })).catch((err) => console.warn('[sw] not cached:', u, err))));
+    const missing = await fill(cache, ALL);
+    // An update with a file missing (a bad connection) waits: the previous, complete version keeps
+    // working offline and the browser tries the update again later. Old and new files are never mixed.
+    // A first install carries on with what it has; the app fills the gaps later (message 'repair').
+    const hadOld = (await caches.keys()).some(OWN);
+    if (hadOld && missing.length) { await caches.delete(VERSION); throw new Error('[sw] update incomplete, keeping the previous version: ' + missing.join(', ')); }
+    if (missing.length) console.warn('[sw] not cached:', missing.join(', '));
     self.skipWaiting();
   })());
 });
@@ -38,6 +81,22 @@ self.addEventListener('activate', (e) => {
     for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
     await self.clients.claim();
   })());
+});
+
+/* Messages from the app, answered over the MessageChannel port:
+   - { type: 'version' } → { version } (Settings > App update)
+   - { offline: 'status' } → { total, missing: [...] }: is everything on the device?
+   - { offline: 'repair' } → the same, after fetching what is missing */
+self.addEventListener('message', (e) => {
+  if (!e.ports || !e.ports[0]) return;
+  if (e.data && e.data.type === 'version') { e.ports[0].postMessage({ version: VERSION }); return; }
+  const kind = e.data && e.data.offline;
+  if (!kind) return;
+  e.waitUntil((async () => {
+    let missing = await missingFiles();
+    if (kind === 'repair' && missing.length) missing = await fill(await caches.open(VERSION), missing);
+    e.ports[0].postMessage({ total: ALL.length, missing, version: VERSION });
+  })().catch((err) => e.ports[0].postMessage({ total: ALL.length, missing: ALL, error: String(err) })));
 });
 
 /** Rebuild a redirected response from an older cache, so the browser accepts it as a page. */
@@ -61,12 +120,13 @@ self.addEventListener('fetch', (e) => {
     const nav = req.mode === 'navigate';
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));
-    const fresh = fetch(req).then((res) => {
+    const fresh = timed(req, hit ? 30000 : 8000).then((res) => {
       if (res && res.ok && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
       return res;
     }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
-    return (await fresh) || (nav ? clean(await cache.match('./')) : null) || Response.error();
+    // not in this version's cache: the network, else whatever an older version still has
+    return (await fresh) || clean(await older(key)) || (nav ? clean(await cache.match('./')) : null) || Response.error();
   })());
 });
 

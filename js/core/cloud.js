@@ -202,15 +202,33 @@
     if (session && state.linked) timer = setTimeout(() => cloud.sync().catch(() => {}), ms);
   }
   const rawValue = (k) => { try { const v = localStorage.getItem(store.PREFIX + k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } };
+  /** Keys that are merged instead of skipped when this device changed them too: the player list (names, avatars)
+      and its tombstones. They stay dirty, so the merged version goes back up with the next push. */
+  const MERGE = {
+    profilesRemoved: (mine, theirs) => Object.assign({}, theirs || {}, mine || {}),
+    profiles: (mine, theirs) => App.profile.merge(mine, theirs, store.get('profilesRemoved', {})),
+  };
+  const ORDER = (k) => (k === 'profilesRemoved' ? 0 : k === 'profiles' ? 1 : -1);
   function applyRemote(rows) {
     applying = true;
+    let profilesChanged = false;
     try {
-      rows.map((r) => { const c = App.legacy.convertKey(r.key, r.value); return c && { key: c[0], value: c[1] }; }).filter(Boolean).forEach((r) => {
+      rows.map((r) => { const c = App.legacy.convertKey(r.key, r.value); return c && { key: c[0], value: c[1] }; }).filter(Boolean)
         // rows from devices that haven't updated yet may use the old Dutch names
-        if (!syncable(r.key) || (state.dirty && state.dirty[r.key])) return;
-        if (r.value == null) store.del(r.key); else store.set(r.key, r.value);
-      });
+        .sort((a, b) => ORDER(a.key) - ORDER(b.key))
+        .forEach((r) => {
+          if (!syncable(r.key)) return;
+          if (state.dirty && state.dirty[r.key]) {
+            if (!MERGE[r.key] || r.value == null) return;
+            const merged = MERGE[r.key](store.get(r.key, null), r.value);
+            if (JSON.stringify(merged) !== JSON.stringify(store.get(r.key, null))) { store.set(r.key, merged); profilesChanged = true; }
+            return;
+          }
+          if (r.key === 'profiles' || r.key === 'profilesRemoved') profilesChanged = true;
+          if (r.value == null) store.del(r.key); else store.set(r.key, r.value);
+        });
     } finally { applying = false; }
+    return profilesChanged;
   }
   async function pull() {
     let changed = false;
@@ -313,7 +331,8 @@
           state.last = Date.now();
           state.error = null;
           saveState();
-          if (changed) App.shell && App.shell.render && App.shell.render();
+          if (changed && App.shell) (App.shell.refresh || App.shell.render || (() => {}))();
+          if (changed && App.online) App.online.catchUp();
         } catch (e) {
           state.error = e.message;
           saveState();

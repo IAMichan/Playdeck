@@ -22,6 +22,13 @@
     const usedOptions = {};
     const saveKey = session.probe ? null : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
+    let timeFloor = session.timeFloor || 0; // daily: clock of the attempt you are resuming
+    // Live score for ghost duels: the clock starts at the first tap or key (or the first score), pauses while the app
+    // is hidden, and every score change is a sample [seconds, score]. See js/shell/ghost.js.
+    const live = { t0: null, acc: 0, hidden: false, score: null, samples: [] };
+    const elapsed = () => (live.t0 == null ? live.acc : live.acc + (live.hidden ? 0 : (performance.now() - live.t0) / 1000));
+    const startClock = () => { if (live.t0 == null && !finished) live.t0 = performance.now(); };
+    const pointsGame = !!(game.score && game.score.unit === 'points');
     const ctx = {
       game, root, h, svg: App.svg, icon: App.icon,
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked,
@@ -77,14 +84,42 @@
       setStat(k, v) { App.store.set(key('stat:' + k), v); },
       restart() { hooks.restart(); },
       onRestart: null,
+      /** Seconds of play so far (from the first tap or key, without time the app was hidden). */
+      elapsed,
+      /** Report the current score during play, for ghost duels. Games with a points score whose highlighted bar item
+          (ctx.bar hl: true) shows the score do not need this: that item reports itself. */
+      live(v) {
+        v = Number(v);
+        if (!Number.isFinite(v) || v === live.score || finished) return;
+        startClock();
+        live.score = v;
+        const t = Math.round(elapsed() * 10) / 10, sm = live.samples, last = sm[sm.length - 1];
+        if (last && t - last[0] < 0.3) last[1] = v; else sm.push([t, v]);
+        if (sm.length > 600) live.samples = sm.filter((x, i) => i % 2 === 0 || i === sm.length - 1);
+      },
+      get liveScore() { return live.score; },
+      /** The score over time [[seconds, score], ...] up to the end, or null if it does not match the final score. */
+      timeline(score) {
+        const sm = live.samples.slice();
+        if (!pointsGame || !sm.length || score == null || live.score !== score || sm.some((x) => x[1] > score)) return null;
+        sm.push([Math.round(elapsed() * 10) / 10, score]);
+        return sm;
+      },
       bar(items) {
         const els = {};
+        let scoreKey = null;
         const el = h('div', { class: 'g-bar' }, items.map((it) => {
+          if (!it) return null;
           const b = h('b', null, it.value == null ? '–' : it.value);
           els[it.key] = b;
+          if (it.hl && pointsGame && scoreKey == null) scoreKey = it.key;
           return h('div', { class: 'stat' + (it.hl ? ' hl' : '') }, h('span', null, it.label), b);
         }));
-        el.set = (k, v) => { if (els[k]) els[k].textContent = v; };
+        el.set = (k, v) => {
+          if (els[k]) els[k].textContent = v;
+          // '1.240', '1,240' and '12/40' (score/target) all read as the score
+          if (k === scoreKey && v != null) { const n = String(v).split('/')[0].replace(/[^\d]/g, ''); if (n) ctx.live(+n); }
+        };
         el.label = (k, v) => { if (els[k]) els[k].previousSibling.textContent = v; };
         return el;
       },
@@ -173,11 +208,17 @@
       },
       timer(onTick) {
         let start = 0, acc = 0, running = false, id = null;
+        const tick = () => { const s = t.get(); if (onTick) onTick(s); if (hooks.onTime) hooks.onTime(s); };
         const t = {
           get() { return Math.floor((acc + (running ? performance.now() - start : 0)) / 1000); },
-          start() { if (running) return; running = true; start = performance.now(); id = setInterval(() => onTick && onTick(t.get()), 250); onTick && onTick(t.get()); },
+          start() { if (running) return; running = true; start = performance.now(); id = setInterval(tick, 250); tick(); },
           stop() { if (!running) return; acc += performance.now() - start; running = false; clearInterval(id); },
-          reset(sec) { t.stop(); acc = (sec || 0) * 1000; onTick && onTick(t.get()); },
+          reset(sec) {
+            t.stop();
+            // resuming a daily attempt: the clock never goes back to before you left
+            if (timeFloor) { sec = Math.max(sec || 0, timeFloor); timeFloor = 0; }
+            acc = (sec || 0) * 1000; onTick && onTick(t.get());
+          },
           get running() { return running; },
         };
         cleanups.push(() => t.stop());
@@ -192,6 +233,7 @@
         finished = true;
         o = Object.assign({}, o || {});
         o.options = Object.assign({}, usedOptions, o.options);
+        if (o.ghost === undefined) o.ghost = ctx.timeline(o.score);
         return hooks.finish(o);
       },
       /** @deprecated use finish(); keeps working for older games. */
@@ -228,6 +270,14 @@
         ctx.on(el, 'pointercancel', () => (active = false));
       },
     };
+    const first = () => startClock();
+    ctx.on(root, 'pointerdown', first, true);
+    ctx.on(window, 'keydown', first, true);
+    ctx.on(document, 'visibilitychange', () => {
+      if (live.t0 == null) return;
+      if (document.hidden && !live.hidden) { live.acc += (performance.now() - live.t0) / 1000; live.hidden = true; }
+      else if (!document.hidden && live.hidden) { live.t0 = performance.now(); live.hidden = false; }
+    });
     ctx._cleanup = () => { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.error(e); } } };
     return ctx;
   };

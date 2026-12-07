@@ -10,9 +10,13 @@
   const PR = App.progress;
   const T = App.T;
   let active = null; // { net, cancel }
+  let awake = null; // releases the screen wake lock while a code is shown
+  const sleep = () => { if (awake) awake(); awake = null; };
+  const stayAwake = () => { sleep(); awake = App.qr.keepAwake(); };
 
   /** Closes an open connection (called by the router on every screen change). */
   S.lobbyCleanup = function () {
+    sleep();
     if (!active) return;
     try { active.cancel && active.cancel(); } catch (e) {}
     try { active.net && active.net.close(); } catch (e) {}
@@ -82,6 +86,7 @@
 
   /* ---------- start the game as soon as there is a connection ---------- */
   function launch(root, game, net, o) {
+    sleep();
     active = { net };
     const base = { net, host: o.host, seed: o.seed, options: o.options && Object.keys(o.options).length ? o.options : null, opponent: o.opponent, opponentAvatar: o.opponentAvatar };
     if (versus(game)) {
@@ -150,6 +155,27 @@
   const step = (n, title, ...kids) => h('div', { class: 'lb-step' }, h('span', { class: 'lb-n' }, n), h('div', null, h('b', null, title), ...kids));
   const err = (e) => App.toast(e && e.message ? e.message : T('Something went wrong', 'Er ging iets mis'));
 
+  /** Without internet, on a plane for instance: how two devices still find each other, and the fallback on one device. */
+  function airplaneHelp(game, open) {
+    const local = game && versus(game)
+      ? h('button', { class: 'btn', onclick: () => { S.lobbyCleanup(); S.go('#/' + game.id); } }, icon('users'), T('Play together on this device', 'Samen op dit toestel'))
+      : null;
+    return h('details', { class: 'pg-sec lb-help', open: open || null },
+      h('summary', null, h('b', null, T('No internet, on a plane?', 'Geen internet, in het vliegtuig?'))),
+      h('ol', { class: 'lb-steps' },
+        h('li', null, T('Leave airplane mode on and switch Wi-Fi back on, on both devices. Nearby needs no internet, but it does need a network between the two devices.', 'Laat de vliegtuigmodus aan en zet wifi weer aan, op beide toestellen. Dichtbij heeft geen internet nodig, wel een netwerk tussen de twee toestellen.')),
+        h('li', null, T("Put both devices on the same network: the plane's Wi-Fi (you don't need to buy internet; some planes do block devices from seeing each other), or a hotspot from one of the devices. Many Android phones can start a hotspot in airplane mode; an iPhone needs a mobile network for its hotspot. A laptop hotspot works too.", 'Zet beide toestellen op hetzelfde netwerk: de wifi van het vliegtuig (je hoeft geen internet te kopen; sommige vliegtuigen laten toestellen elkaar wel niet zien), of een hotspot van één van de toestellen. Veel Android-telefoons kunnen in vliegtuigmodus een hotspot maken; een iPhone heeft voor zijn hotspot een mobiel netwerk nodig. Een hotspot van een laptop werkt ook.')),
+        h('li', null, T("Scan each other's QR code. After that the game runs directly between the devices.", 'Scan elkaars QR-code. Daarna loopt het spel rechtstreeks tussen de toestellen.'))),
+      h('p', { class: 'pg-note' }, T('No network at all? Then play together on one device: take turns, split screen or a whole game night.', 'Helemaal geen netwerk? Speel dan samen op één toestel: om de beurt, met een gedeeld scherm of een hele spelavond.')),
+      h('div', { class: 'lb-help-actions' }, local,
+        h('button', { class: 'btn', onclick: () => { S.lobbyCleanup(); S.go('#/party'); } }, icon('trophy'), T('Game night on one device', 'Spelavond op één toestel'))));
+  }
+  /** Shown when this device has no network at all: nothing can connect, so say so straight away. */
+  const noNetwork = (game) => h('div', { class: 'lb-warn', role: 'alert' },
+    h('b', null, T('This device has no network', 'Dit toestel heeft geen netwerk')),
+    h('small', null, T("Airplane mode with Wi-Fi off? Switch Wi-Fi on (airplane mode can stay on) and join the same Wi-Fi or hotspot as the other device, then try again.", 'Vliegtuigmodus met wifi uit? Zet wifi aan (de vliegtuigmodus mag aan blijven) en kies hetzelfde wifi-netwerk of dezelfde hotspot als het andere toestel. Probeer het daarna opnieuw.')),
+    airplaneHelp(game, false));
+
   /* ---------- Nearby ---------- */
   S.screens.nearby = function (root, id) {
     const game = id && App.byId[id];
@@ -161,6 +187,7 @@
         h('div', { class: 'party-hero' }, S.art('nearby', 'ph-art'),
           h('div', null, h('b', null, T('Play against someone next to you', 'Speel tegen iemand naast je')), h('small', null, T("Put both devices on the same Wi-Fi network, or let one of them start a hotspot. You connect by scanning each other's QR code. After that everything goes directly, without internet.", 'Zet beide toestellen op hetzelfde wifi-netwerk, of laat er één een hotspot maken. Je verbindt door elkaars QR-code te scannen. Daarna gaat alles rechtstreeks, zonder internet.')))),
         h('button', { class: 'btn accent block lg', onclick: () => joinNearby(root) }, icon('scan'), T("Join: scan the other player's code", 'Doe mee: scan de code van de ander')),
+        airplaneHelp(null, !navigator.onLine),
         h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Or pick a game and start it yourself', 'Of kies een spel en start zelf')), gamePicker((g) => S.go('#/nearby/' + g.id))),
       ]);
     }
@@ -169,7 +196,8 @@
       optionsPicker(game),
       h('button', { class: 'btn primary block lg', onclick: () => hostNearby(root, game) }, icon('qr'), T("I'll host: show my code", 'Ik start: toon mijn code')),
       h('button', { class: 'btn block lg', onclick: () => joinNearby(root) }, icon('scan'), T("I'll join: scan the code", 'Ik doe mee: scan de code')),
-      h('p', { class: 'pg-note' }, T("Tip: not working? Check that both devices are on the same network. A hotspot from one of the phones always works, even without mobile data.", 'Tip: werkt het niet? Controleer of beide toestellen op hetzelfde netwerk zitten. Een hotspot van één van de telefoons werkt altijd, ook zonder mobiele data.')),
+      h('p', { class: 'pg-note' }, T('Tip: not working? Check that both devices are on the same network. A hotspot from one of the devices works too, also without mobile data or internet.', 'Tip: werkt het niet? Controleer of beide toestellen op hetzelfde netwerk zitten. Een hotspot van één van de toestellen werkt ook, zonder mobiele data of internet.')),
+      airplaneHelp(game, !navigator.onLine),
     ], { back: () => S.go('#/nearby') });
   };
 
@@ -188,6 +216,8 @@
       host = await App.net.webrtc.host(Object.assign(meMeta(), { g: game.id, s: seed, o: options }));
     } catch (e) { return err(e); }
     active = { cancel: host.cancel };
+    stayAwake();
+    if (host.noNetwork) status.replaceWith(noNetwork(game));
     box.innerHTML = App.qr.svg(host.code, 4) || '';
     box.append(h('button', { class: 'btn sm', onclick: () => App.share({ text: host.code }) }, icon('copy'), T('Copy code', 'Kopieer code')));
     root.querySelector('#lb-scan').disabled = false;
@@ -199,7 +229,7 @@
         const net = await host.accept(code);
         App.sfx.good();
         launch(root, game, net, { mode: 'nearby', host: true, seed, options, opponent: net.peer.n, opponentAvatar: net.peer.a });
-      } catch (e) { status.textContent = e.message; err(e); }
+      } catch (e) { status.textContent = e.message; err(e); if (e.timeout && status.isConnected) status.after(airplaneHelp(game, true)); }
     }
   }
 
@@ -211,19 +241,21 @@
     let j;
     try { j = await App.net.webrtc.join(code, meMeta()); } catch (e) { return err(e); }
     active = { cancel: j.cancel };
+    stayAwake();
     // an escape room host (several players): the escape room takes over the connection
     if (j.meta && j.meta.er && App.byId['escape-room']) { active = null; App.escapeJoin = { nearby: j }; return S.go('#/escape-room'); }
     const game = App.byId[j.meta.g];
     if (!game) { j.cancel(); return App.toast(T("This game isn't on this device. Update the app.", 'Dit spel staat niet op dit toestel. Werk de app bij.')); }
+    const status = h('p', { class: 'sub lb-status' }, T('Waiting for ', 'Wachten op ') + j.meta.a + ' ' + j.meta.n + '…');
     S.page(root, T('Nearby', 'Dichtbij'), game.name, [
       step(2, T(`Let ${j.meta.n} scan this code`, 'Laat ' + j.meta.n + ' deze code scannen'), h('div', { class: 'qr-box big', html: App.qr.svg(j.code, 4) || '' })),
-      h('p', { class: 'sub lb-status' }, T('Waiting for ', 'Wachten op ') + j.meta.a + ' ' + j.meta.n + '…'),
+      j.noNetwork ? noNetwork(game) : status,
     ], { back: () => { S.lobbyCleanup(); S.go('#/nearby'); } });
     try {
       const net = await j.ready;
       App.sfx.good();
       launch(root, game, net, { mode: 'nearby', host: false, seed: j.meta.s, options: j.meta.o, opponent: j.meta.n, opponentAvatar: j.meta.a });
-    } catch (e) { err(e); }
+    } catch (e) { err(e); if (status.isConnected) { status.textContent = e.message; if (e.timeout) status.after(airplaneHelp(game, true)); } }
   }
 
   /* ---------- Online ---------- */

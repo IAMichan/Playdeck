@@ -97,6 +97,10 @@
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
 .lb-row:first-child { border-top: 0; }
 .lb-row.me { background: var(--accent-soft); }
+.lb-row.local b { font-style: italic; }
+.lb-note { display: flex; align-items: center; gap: 10px; padding: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.lb-note span { flex: 1; }
+.lb > .lb-note:first-child { border-top: 0; }
 .lb-row b { flex: 1; min-width: 0; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-rank { width: 22px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 620; font-variant-numeric: tabular-nums; }
 .lb-av { font-size: 20px; width: 28px; text-align: center; }
@@ -156,7 +160,9 @@
 .pf-head { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .pf-av { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
 .pf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pf-main h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.pf-main h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; min-width: 0; overflow-wrap: anywhere; }
+.pf-name { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-edit svg { width: 14px; height: 14px; }
 .pf-main small { color: var(--muted); font-size: 12px; }
 .pf-lv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .pf-lv span { color: var(--muted); }
@@ -174,7 +180,7 @@
 .pf-chip svg { width: 16px; height: 16px; }
 .pf-chip .pp-x { width: 14px; height: 14px; opacity: .5; }
 .pf-preview { display: flex; justify-content: center; margin: 4px 0 14px; }
-.av-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 12px 0; }
+.av-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; margin: 12px 0; }
 .av-opt { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: 20px; cursor: pointer; }
 .av-opt:hover { background: var(--surface-2); }
 .col-grid { display: flex; gap: 8px; justify-content: center; }
@@ -278,6 +284,14 @@
 .lb-step > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .lb-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
 .lb-status { text-align: center; color: var(--muted); margin: 0; }
+.lb-help { padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.lb-help summary { cursor: pointer; }
+.lb-steps { margin: 10px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.45; }
+.lb-help-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lb-warn { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--bad); background: var(--bad-soft); }
+.lb-warn > small { color: var(--ink); font-size: 13px; line-height: 1.45; }
+.lb-warn .lb-help { margin-top: 4px; }
+.settings-row small.off-line.ok { color: var(--ink); }
 .room-code { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
 .room-code:empty { display: none; }
 .room-code small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
@@ -340,16 +354,35 @@
 .lv-big span:nth-child(2) svg { width: 54px; height: 54px; }
 @keyframes lv-star { from { opacity: 0; scale: .3; } 70% { scale: 1.15; } to { opacity: 1; scale: 1; } }
 
-/* Achievements per game */
-.ach-games { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-.ach-game { border-bottom: 1px solid var(--line); }
-.ach-game:last-child { border-bottom: 0; }
-.ach-game > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; cursor: pointer; }
-.ach-game > summary::-webkit-details-marker { display: none; }
-.ach-game > summary .gi { width: 34px; height: 34px; }
-.ach-game > summary b { font-size: 14px; font-weight: 600; }
-.ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
-.ach-game .ach-grid { padding: 0 14px 14px; }
+/* Achievements: summary on the profile and the #/achievements screen */
+.ach-sum { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ach-sum-head { display: flex; flex-direction: column; gap: 10px; padding: 14px; text-align: left; cursor: pointer; background: none; border: 0; color: inherit; font: inherit; }
+.ach-sum-n { display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.ach-sum-n b { font-size: 26px; line-height: 1; }
+.ach-sum-n span { color: var(--muted); font-weight: 600; }
+.ach-sum-n small { margin-left: 6px; color: var(--muted); font-size: 13px; }
+.ach-recent { display: flex; gap: 6px; flex-wrap: wrap; }
+.ach-recent .ui-medal { width: 36px; height: 36px; }
+.ach-links { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.ach-link { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 10px 14px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ach-link + .ach-link { border-left: 1px solid var(--line); }
+.ach-link b { font-size: 14px; font-weight: 600; }
+.ach-link small { grid-row: 2; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ach-link svg { grid-column: 2; grid-row: 1 / 3; width: 16px; height: 16px; color: var(--muted); }
+.ach-link:hover, .ach-sum-head:hover, .ach-row:hover { background: var(--surface-2); }
+.ach-head { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.ach-group { display: flex; flex-direction: column; gap: 8px; }
+.ach-gh { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ach-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ach-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.ach-row:last-child { border-bottom: 0; }
+.ach-row .gi { width: 34px; height: 34px; }
+.ach-row-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ach-row-main b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ach-row-main .progress { height: 5px; }
+.ach-row > small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.ach-row > svg { width: 16px; height: 16px; color: var(--muted); }
+.ach-row.done .progress i { background: var(--ok); }
 
 /* Account and cloud (settings and profile) */
 .cloud-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
@@ -484,3 +517,33 @@ button.wk-q:hover { border-color: var(--line-2); }
 .fam-main small { color: var(--muted); font-size: 12px; }
 .fam-xp { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
 .fam .pg-note { margin: 4px 0 0; }
+
+/* ---------- Daily: friends ---------- */
+.friends-note { color: var(--ink-2); cursor: pointer; background: none; border: 0; font: inherit; font-weight: 620; width: 100%; padding: 0; }
+.friends-note[hidden] { display: none; }
+.lb-waiting { border-top: 1px solid var(--line); }
+.lb > .btn { margin: 0 14px 14px; align-self: flex-start; }
+
+/* ---------- Surprise me ---------- */
+.surprise-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); cursor: pointer; text-align: left; color: var(--ink); transition: border-color .15s, transform .1s; }
+.surprise-btn:hover { border-color: var(--line-2); }
+.surprise-btn:active { transform: scale(.985); }
+.surprise-btn .ui-art { width: 40px; height: 40px; flex: none; }
+.surprise-btn > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.surprise-btn b { font-weight: 620; }
+.surprise-btn small { color: var(--muted); font-size: 13px; }
+.surprise-btn .chev { width: 18px; height: 18px; color: var(--muted); }
+.mode-banner.surprise .btn { margin-left: auto; }
+.surprise-note { text-align: center; margin-top: 6px; }
+
+/* ---------- Ghost duel ---------- */
+.ghost-hud { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.gh-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gh-av { font-size: 18px; line-height: 1; flex: none; }
+.gh-line { min-width: 0; font-variant-numeric: tabular-nums; }
+.gh-track { position: relative; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.gh-track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 99px; transition: width .2s linear; }
+.gh-them { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.gh-me { background: var(--accent); top: 2px !important; bottom: 2px !important; }
+.ghost-hud[data-state="ahead"] .gh-line { color: var(--ok); }
+.ghost-hud[data-state="behind"] .gh-line { color: var(--bad); }

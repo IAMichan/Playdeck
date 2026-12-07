@@ -11,6 +11,16 @@ async function open(page, lang) {
   await page.waitForFunction(() => window.App && App.byId && App.byId.kakuro && App.byId['letter-lock']);
 }
 
+
+/** Opens a game as today's daily puzzle, also on days it is not in the daily selection. */
+async function openDaily(page, id) {
+  await page.goto('./');
+  await page.evaluate((id) => {
+    const g = App.byId[id];
+    App.shell.mount(g, document.getElementById('app'), { mode: 'daily', date: App.today(), seed: App.dailySeed(id), options: App.progress.dailyOptions(g) });
+  }, id);
+}
+
 test.describe('Kakuro', () => {
   test('generated puzzles have exactly one solution and are generated quickly', async ({ page }) => {
     await open(page);
@@ -47,7 +57,7 @@ test.describe('Kakuro', () => {
   test('solving the daily puzzle with the number pad finishes the game', async ({ page }) => {
     const errors = watchErrors(page);
     await open(page);
-    await page.goto('./#/daily/kakuro');
+    await openDaily(page, 'kakuro');
     await expect(page.locator('.kakuro')).toBeVisible();
     const sol = await page.evaluate(() => {
       const game = App.byId.kakuro, o = App.progress.dailyOptions(game);
@@ -158,7 +168,7 @@ test.describe('Letter Lock', () => {
       const errors = watchErrors(page);
       await page.setViewportSize({ width: 360, height: 780 });
       await open(page, lang);
-      await page.goto('./#/daily/letter-lock');
+      await openDaily(page, 'letter-lock');
       await expect(page.locator('.letter-lock-plate')).toBeVisible();
       const { answer, other } = await page.evaluate((l) => {
         const L = App.byId['letter-lock']._ll.lists(l);

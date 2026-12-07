@@ -105,6 +105,9 @@
     `<circle cx="36" cy="14.5" r="5.6" fill="${C.red}" ${O}/>` + glint('M12.5 18.5l3 2.2');
   A.check = tile(C.green) + dbl('M14 25l7 7 13-14', C.paper, 4);
   A.x = tile(C.red) + dbl('M16.5 16.5l15 15M31.5 16.5l-15 15', C.paper, 4);
+  A.dice = tile(C.purple) + shadow(24, 39, 12) +
+    `<rect x="12" y="11" width="24" height="24" rx="6" fill="${C.paper}" ${O} transform="rotate(-8 24 23)"/>` +
+    [[18.5, 17.5], [24, 23], [29.5, 28.5], [29.5, 17.5], [18.5, 28.5]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="${K}" ${N} transform="rotate(-8 24 23)"/>`).join('');
   A.star = tile(C.blue) + shadow(24, 41, 10) + `<path d="${star(24, 23.5, 14, 6.2)}" fill="${C.yellow}" ${O}/>` + glint('M21 15.5l-1.4 3.4');
 
   /** Standalone shapes without a tile, for small spots next to text. */

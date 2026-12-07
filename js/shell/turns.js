@@ -86,7 +86,7 @@
       App.profile.set('turns:inbox', box);
       const fresh = (box.games || []).filter((g) => known[g.id] !== g.updated_at && !(live && live.id === g.id));
       if (before && fresh.length) fresh.forEach((g) => notify(g));
-      if ((before && before.my_turn) !== box.my_turn) { S.render(); badge(box.my_turn); }
+      if ((before && before.my_turn) !== box.my_turn) { if (S.render) S.render(); badge(box.my_turn); } // the inbox can answer before main.js has loaded
       return box;
     },
   };
