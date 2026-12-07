@@ -280,6 +280,14 @@
 .lb-step > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .lb-n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 700; }
 .lb-status { text-align: center; color: var(--muted); margin: 0; }
+.lb-help { padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.lb-help summary { cursor: pointer; }
+.lb-steps { margin: 10px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.45; }
+.lb-help-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.lb-warn { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--bad); background: var(--bad-soft); }
+.lb-warn > small { color: var(--ink); font-size: 13px; line-height: 1.45; }
+.lb-warn .lb-help { margin-top: 4px; }
+.settings-row small.off-line.ok { color: var(--ink); }
 .room-code { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
 .room-code:empty { display: none; }
 .room-code small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }

@@ -122,5 +122,13 @@
       });
     },
   };
+  /** Keeps the screen on while a code is shown (so it doesn't dim while the other player aims). Returns release(). */
+  App.qr.keepAwake = function () {
+    let lock = null, done = false;
+    const get = () => { if (!done && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (done) l.release(); else lock = l; }).catch(() => {}); };
+    get();
+    document.addEventListener('visibilitychange', get);
+    return () => { done = true; document.removeEventListener('visibilitychange', get); if (lock) lock.release().catch(() => {}); lock = null; };
+  };
   App.qr.icon = icon;
 })(window.App);

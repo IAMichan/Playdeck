@@ -70,3 +70,35 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
     await A.context.close(); await B.context.close();
   });
 });
+
+/* Pairing must be quick: the Nearby code is small (alphanumeric QR, at most 57 modules instead of about 95)
+   and a camera still reads it when the picture is a bit blurry. */
+test('Nearby codes are small and read well by a camera @chromium-only', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebRTC codes are only tested in Chromium');
+  await skipIntros(page);
+  await page.goto('./');
+  await page.addScriptTag({ url: 'js/vendor/jsqr.js' });
+  const r = await page.evaluate(async () => {
+    const h = await App.net.webrtc.host({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
+    const j = await App.net.webrtc.join(h.code, { n: 'Zuid', a: '🐼' });
+    const modules = (t) => { const svg = App.qr.svg(t, 1); return +/viewBox="0 0 (\d+)/.exec(svg)[1] - 8; };
+    const read = async (text) => {
+      const img = new Image();
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(App.qr.svg(text, 4));
+      await img.decode();
+      const c = document.createElement('canvas'); c.width = c.height = 320;
+      const g = c.getContext('2d');
+      g.filter = 'blur(2px)'; g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.drawImage(img, 0, 0, 320, 320);
+      const q = window.jsQR(g.getImageData(0, 0, 320, 320).data, 320, 320);
+      return q && q.data;
+    };
+    const back = await App.net.webrtc._unpack(await read(h.code));
+    const out = { offer: modules(h.code), answer: modules(j.code), offerRead: (await read(h.code)) === h.code, answerRead: (await read(j.code)) === j.code, meta: back.meta };
+    h.cancel(); j.cancel();
+    return out;
+  });
+  expect(r.offer).toBeLessThanOrEqual(57);
+  expect(r.answer).toBeLessThanOrEqual(53);
+  expect(r.offerRead && r.answerRead).toBe(true);
+  expect(r.meta).toMatchObject({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
+});
