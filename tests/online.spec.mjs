@@ -88,3 +88,33 @@ test('friends list keeps names readable on a narrow phone', async ({ page, conte
   expect(box.height).toBeLessThan(30);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('a name changed offline reaches the people you play with once you are back online', async ({ page, context }) => {
+  await fakeServer(context);
+  const sent = [];
+  // registered later, so it takes precedence: remember which name the server got
+  await context.route(/\/rest\/v1\/rpc\/sk_update_profile/, (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    sent.push(route.request().postDataJSON().p_name);
+    return route.fulfill({ headers: cors, json: { friend_code: 'NIEUW1' } });
+  });
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/friends');
+  await expect(page.getByText('NIEUW1')).toBeVisible();
+  await expect.poll(() => sent.at(-1)).toBe('Player');
+
+  await context.setOffline(true);
+  await page.evaluate(() => { location.hash = '#/profile'; });
+  await page.getByRole('button', { name: 'Edit name and avatar' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Noor');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('.pf-name h1')).toHaveText('Noor');
+  expect(sent).not.toContain('Noor');
+  expect(await page.evaluate(() => App.online.nameOutdated())).toBe(true);
+
+  await context.setOffline(false);
+  await expect.poll(() => sent.at(-1)).toBe('Noor');
+  await expect.poll(() => page.evaluate(() => App.online.nameOutdated())).toBe(false);
+  expect(errors).toEqual([]);
+});

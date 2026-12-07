@@ -56,6 +56,12 @@
     root.replaceChildren(S.topbar(null), S.renderHome());
     window.scrollTo(0, y);
   };
+  /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */
+  S.refresh = function () {
+    if (S.current() || document.querySelector('.modal-bg')) return;
+    if (/^#\/?profile$/.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); return; }
+    S.render();
+  };
   App.go = S.go;
 
   window.addEventListener('hashchange', route);

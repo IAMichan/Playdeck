@@ -67,6 +67,8 @@
     }
   }
 
+  let catching = null;
+
   /** Transport via the server (polling), same interface as App.net. */
   function roomTransport(room) {
     // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
@@ -149,10 +151,26 @@
     rpc, account, call,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 
+    /** Name, avatar and level of the active player to the server, where everyone you play with reads them. */
     async syncProfile() {
       if (!App.online.enabled()) return;
       const p = P.active(), lv = App.progress.levelInfo(App.progress.stats().xp);
-      return call('sk_update_profile', { p_name: p.name, p_avatar: p.avatar, p_xp: lv.xp, p_level: lv.level });
+      const res = await call('sk_update_profile', { p_name: p.name, p_avatar: p.avatar, p_xp: lv.xp, p_level: lv.level });
+      // remember what the others see now (this record syncs with your account, so your other devices know too)
+      const a = P.get('online', null);
+      if (a && a.id && P.active().id === p.id) P.set('online', Object.assign({}, a, { shown: { name: p.name, avatar: p.avatar } }));
+      return res;
+    },
+    /** Did the name or avatar change since the server last got it (offline, or on another device)? Then send it now.
+        Only for a player that is already online: no account is created for this. */
+    nameOutdated() {
+      const a = P.get('online', null), p = P.active();
+      return !!(a && a.id && (!a.shown || a.shown.name !== p.name || a.shown.avatar !== p.avatar));
+    },
+    catchUp() {
+      if (!App.online.enabled() || !App.online.nameOutdated()) return Promise.resolve();
+      if (!catching) catching = App.online.syncProfile().catch(() => {}).finally(() => { catching = null; });
+      return catching;
     },
     async submitDaily(game, res) {
       if (!App.online.enabled()) return;
@@ -204,4 +222,11 @@
       async inbox() { const a = await account(); return rpc('sk_async_inbox', { p_id: a.id, p_secret: a.secret }); },
     },
   };
+
+  // a new name reaches the people you play with, also when you changed it offline or on another device
+  const catchUp = () => App.online.catchUp();
+  (App.ready ? App.ready : Promise.resolve()).then(() => setTimeout(catchUp, 1500));
+  window.addEventListener('online', catchUp);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
+  setInterval(() => { if (!document.hidden) catchUp(); }, 60000);
 })(window.App);
