@@ -74,7 +74,7 @@ test('inloggen is optioneel en synchroniseert voortgang naar een tweede apparaat
     localStorage.setItem('speelkamer:theme', '"dark"');
   });
   await pa.goto('./');
-  await expect(pa.locator('.topbar')).toBeVisible();
+  await expect(pa.locator('#app .topbar')).toBeVisible();
   await signIn(pa);
   expect(cloud.rows.get('profiles').value[0].name).toBe('Sanne');
   expect(cloud.rows.get('p:p1:g:sudoku:best:easy').value).toBe(93);
@@ -87,7 +87,7 @@ test('inloggen is optioneel en synchroniseert voortgang naar een tweede apparaat
   const errB = watchErrors(pb);
   await skipIntros(pb);
   await pb.goto('./');
-  await expect(pb.locator('.topbar')).toBeVisible();
+  await expect(pb.locator('#app .topbar')).toBeVisible();
   await signIn(pb);
   await expect.poll(() => pb.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:profiles'))[0].name)).toBe('Sanne');
   expect(await pb.evaluate(() => localStorage.getItem('speelkamer:p:p1:g:sudoku:best:easy'))).toBe('93');
