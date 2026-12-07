@@ -1,3 +1,5 @@
+<img src="icons/icon.svg" alt="Playdeck-logo" width="96" align="right">
+
 # Playdeck
 
 [![CI](https://github.com/IAMichan/playdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/IAMichan/playdeck/actions/workflows/ci.yml)
@@ -149,7 +151,7 @@ URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen 
 | Workflow | Wanneer | Wat |
 | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
-| Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` automatisch live; elke pull request krijgt een preview-link |
+| Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` live zodra CI groen is (controle, Chromium en WebKit); elke pull request krijgt een preview-link |
 | [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |
 | [Scorecard](.github/workflows/scorecard.yml) | push naar `main`, wekelijks | OpenSSF-beveiligingsscore van het project |

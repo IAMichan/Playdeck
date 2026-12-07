@@ -16,6 +16,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "build": "node tools/build.mjs",
+    "icons": "node tools/icons.mjs",
     "check": "node tools/check.mjs",
     "lint": "biome lint .",
     "test": "playwright test",
