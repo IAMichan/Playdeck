@@ -20,6 +20,7 @@
         row('Thema', 'Volgt standaard je systeem', themeSeg),
         row('Geluid', 'Korte, subtiele effecten', toggle('sound', true)),
         row('Trillen', 'Haptische feedback op mobiel', toggle('haptics', true)),
+        row('Over Playdeck', 'Open source: speel mee of bouw mee', h('a', { class: 'btn sm', href: 'over/', style: { textDecoration: 'none' } }, 'Bekijk')),
         row('Voortgang wissen', 'Scores, statistieken en opgeslagen spellen', h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm('Weet je zeker dat je alle voortgang wilt wissen?')) return;
           const t = store.get('theme', 'auto');

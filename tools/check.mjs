@@ -16,7 +16,8 @@ const errors = [], warn = [];
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = ['js', 'css', 'icons'].flatMap((d) => walk(join(root, d))).concat(['index.html', 'manifest.webmanifest', 'sw.js'].map((f) => join(root, f)));
 
-for (const f of files.filter((f) => f.endsWith('.js'))) {
+// over/ (de landingspagina) telt niet mee voor de cacheversie: de service worker cachet die niet
+for (const f of files.concat(walk(join(root, 'over'))).filter((f) => f.endsWith('.js'))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }

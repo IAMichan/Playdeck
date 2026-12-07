@@ -3,7 +3,7 @@
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
    VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-5e18bf0994';
+const VERSION = 'sk-a12e86f8c3';
 importScripts('js/games/registry.js');
 
 const SHELL = [
@@ -48,6 +48,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // De landingspagina (over/) is een gewone webpagina, geen onderdeel van de app: altijd live ophalen.
+  if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
