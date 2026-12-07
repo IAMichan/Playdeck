@@ -202,8 +202,7 @@
   function newScreen(root, game) {
     if (!game || !game.async) {
       return S.page(root, T('New game', 'Nieuw potje'), T('Choose a game', 'Kies een spel'), [
-        h('div', { class: 'party-games' }, asyncGames().map((g) => h('button', { class: 'party-g', onclick: () => S.go('#/turns/new/' + g.id) },
-          S.gameIcon(g, 'sm'), h('div', null, h('b', null, g.name), h('small', null, g.desc)), icon('arrowR', 'chev')))),
+        h('div', { class: 'grid' }, asyncGames().map((g, i) => S.gameCard(g, g.desc, () => S.go('#/turns/new/' + g.id), i))),
       ], { back: () => S.go('#/turns') });
     }
     const friends = h('div', { class: 'tn-rows' }, h('p', { class: 'pg-note' }, T('Loading friends…', 'Vrienden laden…')));

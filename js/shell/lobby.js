@@ -101,8 +101,7 @@
 
   /* ---------- shared bits ---------- */
   function gamePicker(onPick) {
-    return h('div', { class: 'party-games' }, netGames().map((g) => h('button', { class: 'party-g', onclick: () => onPick(g) },
-      S.gameIcon(g, 'sm'), h('div', null, h('b', null, g.name), h('small', null, versus(g) ? T('Head to head', 'Tegen elkaar') : T("Race: who's best", 'Race: wie is het beste'))), icon('arrowR', 'chev'))));
+    return h('div', { class: 'grid' }, netGames().map((g, i) => S.gameCard(g, g.desc, () => onPick(g), i)));
   }
   const step = (n, title, ...kids) => h('div', { class: 'lb-step' }, h('span', { class: 'lb-n' }, n), h('div', null, h('b', null, title), ...kids));
   const err = (e) => App.toast(e && e.message ? e.message : T('Something went wrong', 'Er ging iets mis'));

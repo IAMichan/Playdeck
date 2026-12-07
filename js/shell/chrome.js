@@ -15,6 +15,17 @@
     return h('div', { class: 'gi ' + (cls || ''), style: { '--c': App.CATS[g.cat].color } }, App.svg(g.icon));
   };
 
+  /** Category label with its colour swatch, as used on the game cards. */
+  S.catTag = (cat) => h('span', { class: 'cat-tag', style: { '--c': App.CATS[cat].color } }, h('i', { class: 'sw' }), App.catLabel(cat));
+
+  /** Game card in the look of the home grid, for screens where you pick a game.
+      The name is the button; its ::after stretches over the whole card (css/app.css .card-link). */
+  S.gameCard = (g, sub, onPick, i) => h('div', { class: 'card', style: { animationDelay: Math.min((i || 0) * 18, 300) + 'ms' } },
+    g.badge ? h('span', { class: 'badge', style: { right: '14px' } }, g.badge) : null,
+    S.gameIcon(g),
+    h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: onPick }, g.name)), h('p', null, sub)),
+    h('div', { class: 'meta' }, S.catTag(g.cat)));
+
   S.topbar = function (game, session) {
     if (!game) {
       return h('header', { class: 'topbar' }, h('div', { class: 'wrap' },
