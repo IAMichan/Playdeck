@@ -1,8 +1,10 @@
 /* Cloud: optioneel inloggen met een Infaris-account (Infaris Auth via Guard Hosting) en je voortgang
    synchroniseren tussen apparaten. Zonder inloggen blijft alles zoals het was: alleen lokaal.
 
-   Inloggen: de gehoste loginpagina van Infaris Auth (code per e-mail of passkey, ook voor een nieuw account)
-   met PKCE; terug op de app met ?code=, die we inwisselen voor een sessie. Het access token (15 min) wordt
+   Inloggen: ons eigen scherm (js/shell/login.js) vraagt via Infaris Auth een code per e-mail aan (/otp) en
+   wisselt die in voor een sessie (/verify); een nieuw adres krijgt daarbij meteen een account. Lukt dat zo niet
+   (bijvoorbeeld een tweede stap met een authenticator-app), dan de gehoste loginpagina van Infaris Auth met
+   PKCE; terug op de app met ?code=, die we inwisselen voor een sessie. Het access token (15 min) wordt
    ververst met het refresh token. De sessie staat in localStorage onder SESSION, buiten "speelkamer:", zodat
    hij niet zelf gesynchroniseerd of gewist wordt.
 
@@ -41,7 +43,7 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     const res = await fetch(cfg().auth.replace(/\/$/, '') + path, { method: method || 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
-    if (!res.ok) { const e = new Error((data && data.error && data.error.message) || res.statusText); e.status = res.status; e.code = data && data.error && data.error.code; throw e; }
+    if (!res.ok) { const e = new Error((data && data.error && data.error.message) || res.statusText); e.status = res.status; e.code = data && data.error && data.error.code; e.retryAfter = Number(res.headers.get('retry-after')) || 0; throw e; }
     return data;
   }
   function setSession(s) {
@@ -109,6 +111,37 @@
     if (!anonBusy) anonBusy = anonToken().finally(() => { anonBusy = null; });
     const t = await anonBusy;
     return { token: t, user: anon.user.id };
+  }
+
+  /* ---------- inloggen met een code per e-mail, in de app zelf ---------- */
+  let pending = null; // { email, verifier, codeLength }
+  let powNext = null;
+  /** De botcontrole alvast oplossen terwijl je je adres typt; null als het project hem niet vraagt. */
+  function prepareBotCheck() {
+    if (!powNext) {
+      powNext = authRequest('/challenge', undefined, null, 'GET').then(solvePow)
+        .catch((e) => { if (e.status === 404) return null; powNext = null; throw e; });
+    }
+    return powNext;
+  }
+  /** Een code naar dit adres sturen. Geeft { codeLength, expiresIn }. Altijd hetzelfde antwoord, ook voor een onbekend adres. */
+  async function requestCode(email) {
+    const altcha = await prepareBotCheck();
+    powNext = null; // een oplossing werkt één keer
+    const v = verifier();
+    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: 'nl', ...(altcha ? { altcha } : {}) });
+    pending = { email, verifier: v, codeLength: (res && res.code_length) || 6 };
+    return { codeLength: pending.codeLength, expiresIn: (res && res.expires_in) || 600 };
+  }
+  /** De code uit de mail inwisselen voor een sessie. Gooit een fout met code 'mfa_required' als er een tweede stap nodig is. */
+  async function verifyCode(code) {
+    if (!pending) throw Object.assign(new Error('Vraag eerst een code aan'), { code: 'no_code' });
+    const res = await authRequest('/verify', { email: pending.email, code, flow_verifier: pending.verifier });
+    if (!res || res.mfa_required || !res.access_token) throw Object.assign(new Error('Tweede stap nodig'), { code: 'mfa_required' });
+    pending = null;
+    setSession(res);
+    cloud.sync().catch(() => {});
+    return res.user;
   }
 
   /** Terug van de loginpagina: ?code= inwisselen voor een sessie. */
@@ -234,8 +267,13 @@
     status: () => ({ last: state.last || null, busy: !!running, error: state.error || null, pending: Object.keys(state.dirty || {}).length }),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
-    /** Naar de loginpagina van Infaris (daar kun je ook een account aanmaken). */
-    async signIn() {
+    /** Inloggen: ons eigen scherm als de schil dat levert (cloud.login), anders de gehoste loginpagina. */
+    signIn() { return cloud.login ? cloud.login() : cloud.signInHosted(); },
+    prepareBotCheck,
+    requestCode,
+    verifyCode,
+    /** Naar de gehoste loginpagina van Infaris Auth (ook voor een nieuw account of een tweede stap). */
+    async signInHosted() {
       if (!navigator.onLine) { App.toast('Je bent offline'); return; }
       const v = verifier();
       sessionStorage.setItem(PKCE, v);

@@ -24,6 +24,20 @@ function fakeCloud() {
         const back = JSON.stringify(url.searchParams.get('redirect_to') + '?code=test-code');
         return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${back})</script>` });
       }
+      // inloggen in de app: botcontrole uit (404), dan een code per mail en die inwisselen
+      if (url.pathname.endsWith('/challenge')) return fulfill(route, { status: 404, json: { error: { code: 'not_found' } } });
+      if (url.pathname.endsWith('/otp')) {
+        const body = route.request().postDataJSON();
+        expect(body.email).toBe('speler@example.nl');
+        expect(body.flow_challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        return fulfill(route, { json: { sent: true, code_length: 6, expires_in: 600 } });
+      }
+      if (url.pathname.endsWith('/verify')) {
+        const body = route.request().postDataJSON();
+        expect(body.flow_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        if (body.code !== '123456') return fulfill(route, { status: 400, json: { error: { code: 'invalid_code', message: 'Ongeldige code' } } });
+        return fulfill(route, { json: session() });
+      }
       if (url.pathname.endsWith('/token')) {
         const body = route.request().postDataJSON();
         if (url.searchParams.get('grant_type') === 'pkce') expect(body).toMatchObject({ auth_code: 'test-code' });
@@ -50,9 +64,19 @@ function fakeCloud() {
   return { rows, pushed, attach };
 }
 
+/** Inloggen in de app: e-mailadres, dan de code uit de mail (die zichzelf verstuurt als hij compleet is). */
+async function enterCode(page) {
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Nieuw hier?');
+  await dialog.getByLabel('E-mailadres').fill('speler@example.nl');
+  await dialog.getByRole('button', { name: 'Stuur me een code' }).click();
+  await expect(dialog).toContainText('Check je mail');
+  await dialog.getByLabel(/Code uit de mail/).fill('123456');
+}
 async function signIn(page) {
   await page.goto('./#/profile');
-  await page.getByRole('button', { name: 'Inloggen' }).click();
+  await enterCode(page);
   await expect(page.locator('.cloud-card')).toContainText('speler@example.nl');
   await expect(page.locator('.cloud-card')).toContainText('Gesynchroniseerd op');
 }
@@ -122,7 +146,7 @@ test('bij eigen voortgang op beide kanten kies je welke blijft', async ({ browse
     if (!localStorage.getItem('speelkamer:p:p1:g:memory:best:normal')) localStorage.setItem('speelkamer:p:p1:g:memory:best:normal', '12');
   });
   await page.goto('./#/profile');
-  await page.getByRole('button', { name: 'Inloggen' }).click();
+  await enterCode(page);
   await expect(page.getByRole('dialog')).toContainText('Er staat al voortgang in je account');
   await page.getByRole('button', { name: 'Voortgang uit de cloud gebruiken' }).click();
   await expect(page.locator('.cloud-card')).toContainText('Gesynchroniseerd op');
@@ -140,4 +164,27 @@ test('zonder inloggen gaat er niets naar de cloud', async ({ page, context }) =>
   await page.evaluate(() => App.store.set('p:p1:g:sudoku:best:easy', 40));
   await page.waitForTimeout(500);
   expect(calls).toBe(0);
+});
+
+test('een verkeerde code geeft een melding en je kunt het opnieuw proberen', async ({ browser }) => {
+  const cloud = fakeCloud();
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  await cloud.attach(ctx);
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/profile');
+  await page.getByRole('button', { name: 'Inloggen' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Stuur me een code' }).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Vul een geldig e-mailadres in.');
+  await dialog.getByLabel('E-mailadres').fill('speler@example.nl');
+  await dialog.getByRole('button', { name: 'Stuur me een code' }).click();
+  await dialog.getByLabel(/Code uit de mail/).fill('000000');
+  await expect(dialog.getByRole('alert')).toHaveText('De code klopt niet of is verlopen.');
+  await expect(dialog.getByLabel(/Code uit de mail/)).toHaveValue('');
+  await dialog.getByLabel(/Code uit de mail/).fill('123456');
+  await expect(page.locator('.cloud-card')).toContainText('speler@example.nl');
+  expect(errors).toEqual([]);
+  await ctx.close();
 });

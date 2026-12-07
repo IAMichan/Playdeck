@@ -92,6 +92,11 @@
   A.bolt = tile(C.purple) + shadow(24, 42, 8) + `<path d="M27.5 6.5L14 27h9.5l-3 14L35 20h-9.5z" fill="${C.yellow}" ${O}/>` + glint('M24.5 11.5l-5.5 9');
   A.flag = tile(C.green) + shadow(19, 41, 8) + dbl('M15.5 9.5v30', C.woodD, 2.4) +
     `<path d="M17 10.5c5-2 8 2 13 0 2.4-1 4.2-1 6 0v12c-1.8-1-3.6-1-6 0-5 2-8-2-13 0z" fill="${C.red}" ${O}/>` + glint('M20 13.5c2-.6 3.6-.2 5 .4');
+  A.mail = tile(C.yellow) + shadow(24, 40.5, 14) +
+    `<rect x="9" y="14" width="30" height="22" rx="3.4" fill="${C.paper}" ${O}/>` +
+    `<path d="M10.5 16.5l13.5 10 13.5-10" fill="none" ${O}/>` +
+    `<path d="M10.5 34.5l10-8.6M37.5 34.5l-10-8.6" fill="none" ${T}/>` +
+    `<circle cx="36" cy="14.5" r="5.6" fill="${C.red}" ${O}/>` + glint('M12.5 18.5l3 2.2');
   A.check = tile(C.green) + dbl('M14 25l7 7 13-14', C.paper, 4);
   A.x = tile(C.red) + dbl('M16.5 16.5l15 15M31.5 16.5l-15 15', C.paper, 4);
   A.star = tile(C.blue) + shadow(24, 41, 10) + `<path d="${star(24, 23.5, 14, 6.2)}" fill="${C.yellow}" ${O}/>` + glint('M21 15.5l-1.4 3.4');
