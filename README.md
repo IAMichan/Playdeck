@@ -9,7 +9,7 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-30-E5382B)](js/games/registry.js)
+[![Games](https://img.shields.io/badge/games-31-E5382B)](js/games/registry.js)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
@@ -126,6 +126,15 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby, Online and At your pace.
 
 At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
+
+## Escape room (2 to 6 devices)
+
+`js/games/escape-room.js` is the only game for more than two devices. One player hosts, the others join with Nearby
+(the host adds players one by one by scanning QR codes, a star of WebRTC connections) or Online (a room code,
+party rooms: `sk_party_*` in `server/schema.sql`). The host's device runs the game and sends a state snapshot on every
+change; every device builds the same house from the seed and shows only its own player's room, gear and role.
+The online party rooms need the schema applied on the server (`hosting db change`); until then the app says
+Online escape rooms aren't available and Nearby keeps working.
 
 ## Languages
 

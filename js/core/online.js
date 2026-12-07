@@ -101,6 +101,49 @@
     return t;
   }
 
+  /** Party room transport (2 to 8 players, Escape room): like roomTransport, but every message has a sender and
+      an optional recipient. send(obj, to) with to = player id, or null for everyone. onMessage(fn(body, from)).
+      Sends go one after another, so a quick series of moves arrives in order. */
+  function partyTransport(room, after) {
+    let alive = true, timer = null, fails = 0, busy = false, chain = Promise.resolve();
+    const handlers = [], closers = [], queue = [];
+    const deliver = (m, from) => { if (!handlers.length) queue.push([m, from]); else handlers.slice().forEach((fn) => fn(m, from)); };
+    const closed = () => { if (!alive) return; alive = false; clearTimeout(timer); closers.forEach((fn) => fn()); };
+    async function poll() {
+      if (!alive || busy) return;
+      busy = true; clearTimeout(timer);
+      try {
+        const rows = await call('sk_party_poll', { p_room: room, p_after: after });
+        fails = 0;
+        (rows || []).forEach((r) => {
+          if (r.id > after) after = r.id;
+          if (r.body && alive) deliver(r.body, r.sender);
+          if (r.status === 'closed') closed();
+        });
+      } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
+      busy = false;
+      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : 250);
+    }
+    const wake = () => { if (!document.hidden) poll(); };
+    document.addEventListener('visibilitychange', wake);
+    poll();
+    return {
+      send(obj, to) {
+        // also after close(): a goodbye sent just before closing still goes out
+        chain = chain.then(() => call('sk_party_send', { p_room: room, p_body: obj, p_to: to || null }))
+          .catch(() => App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')));
+        return chain;
+      },
+      onMessage(fn) { handlers.push(fn); queue.splice(0).forEach(([m, f]) => fn(m, f)); },
+      onClose(fn) { closers.push(fn); },
+      close() {
+        if (!alive) return;
+        alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake);
+        chain.then(() => call('sk_party_leave', { p_room: room })).catch(() => {});
+      },
+    };
+  }
+
   App.online = {
     enabled: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()) && navigator.onLine,
     rpc, account, call,
@@ -134,6 +177,18 @@
     async quickmatch(game, options) {
       const info = await call('sk_quickmatch', { p_game: game.id, p_options: options || {} });
       return { info, transport: roomTransport(info.room) };
+    },
+
+    /** Party rooms (2 to 8 players). info = { room, code, seed, host, me, hostId?, hostName?, hostAvatar? } */
+    party: {
+      async create(game, options) {
+        const info = await call('sk_party_create', { p_game: game.id, p_options: options || {} });
+        return { info, transport: partyTransport(info.room, info.after || 0) };
+      },
+      async join(code) {
+        const info = await call('sk_party_join', { p_code: String(code).trim() });
+        return { info, transport: partyTransport(info.room, info.after || 0) };
+      },
     },
 
     /** At your pace: turn-based games each player plays whenever it suits them. The server stores the moves. */
