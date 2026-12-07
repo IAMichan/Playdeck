@@ -18,7 +18,7 @@
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
-Live: **https://playdeck.infaris.app** · Over Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
 Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
@@ -32,8 +32,7 @@ node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ## Mappen
 
 ```
-index.html               laadt core → games/registry.js → loader → shell
-over/                    landingspagina (leest de spellen live uit de registry; niet in de offline-cache)
+index.html               welkomstpagina (gewone HTML voor nieuwe bezoekers en zoekmachines) en laadt core → games/registry.js → loader → shell
 css/app.css              design tokens (licht/donker) en gedeelde componenten
 css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
 js/core/                 geen UI-schermen, alleen bouwstenen
@@ -52,7 +51,7 @@ js/games/<id>.js         één bestand per spel
 js/shell/                schermen: home, spel, resultaten, dagelijks, duel, profiel, spelavond, lobby
 sw.js                    service worker; leest js/games/registry.js voor de offline-cache
 server/                  databaseschema en functies voor het online deel
-tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie)
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie), seo.mjs (spellen in de welkomstpagina, robots.txt, sitemap.xml), og.mjs (deelafbeelding)
 ```
 
 ## Een spel toevoegen
@@ -133,6 +132,17 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 - Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
 - Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
+
+## Welkomstpagina en SEO
+
+Nieuwe bezoekers zien op `/` eerst de welkomstpagina (`#welkom` in `index.html`, `js/shell/welkom.js`, `css/welkom.css`);
+wie al gespeeld heeft of de app geïnstalleerd heeft, gaat direct naar het startscherm. `#/welkom` opent hem altijd, ook via
+Instellingen en de voet van het startscherm.
+
+- De inhoud staat als gewone HTML in `index.html`, met meta-tags, Open Graph, structured data (WebApplication, FAQ) en `icons/og.png`.
+- `tools/seo.mjs` zet bij de build (en in `npm start`) de spelkaarten en een ItemList van alle spellen in de pagina en maakt
+  `robots.txt` en `sitemap.xml`. In de repository blijven die markeringen leeg, zodat een nieuw spel geen conflicten geeft.
+- `npm run og` maakt de deelafbeelding opnieuw. `/over/` stuurt door naar de welkomstpagina.
 
 ## Publiceren
 

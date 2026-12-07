@@ -1,12 +1,17 @@
-/* Landingspagina (over/). De basis komt uit css/app.css, shell.css en toy.css, net als in de app;
-   hier staat alleen wat de app zelf niet heeft, in dezelfde speelgoedstijl (--edge, --toy, --hi, --round). */
-.lp { overscroll-behavior: auto; }
+/* Welkomstpagina (#welkom in index.html, zie js/shell/welkom.js). De basis komt uit app.css, shell.css en
+   toy.css; hier staat alleen wat de app zelf niet heeft, in dezelfde speelgoedstijl (--edge, --toy, --hi, --round). */
+
+/* welkomstpagina of app: het inlinescript in index.html zet <html data-view> */
+[data-view="welkom"] #app, [data-view="app"] #welkom { display: none; }
+#welkom { min-height: 100%; overflow-x: clip; }
+#wk-inhoud:focus { outline: none; }
 .lp a { color: inherit; }
 .lp code { font-family: var(--mono); font-size: .92em; background: var(--surface-2); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 0 5px; }
 .lp :focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; border-radius: 10px; }
 .lp-skip { position: absolute; left: -9999px; top: 8px; z-index: 50; }
 .lp-skip:focus { left: 8px; background: var(--hi); color: var(--hi-ink); border: 2px solid var(--edge); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
 .lp-sec { scroll-margin-top: 72px; }
+.lp .grid { margin-top: 12px; }
 
 /* ---------- topbalk ---------- */
 .lp .topbar .wrap { gap: 10px; }
@@ -22,7 +27,7 @@
 @media (max-width: 380px) { .lp-play { display: none; } }
 
 /* ---------- hero ---------- */
-.lp-hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding: 40px 0 28px; }
+.lp-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 40px 0 28px; }
 .lp-hero .pill { text-decoration: none; }
 .lp-hero h1 { font-size: clamp(36px, 5.6vw, 60px); margin: 16px 0 14px; }
 .lp-hero p { font-size: 17px; color: var(--ink-2); max-width: 34em; }
@@ -37,7 +42,7 @@
   background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4.5 8.3l2.3 2.3 4.7-5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
 }
 
-.lp-hero-art { position: relative; padding: 18px; }
+.lp-hero-art { position: relative; padding: 18px; margin: 0 10px; min-width: 0; }
 .lp-hero-art::before {
   content: ""; position: absolute; inset: 0; border-radius: 28px; transform: rotate(-3deg);
   background: var(--hi) var(--dots); background-size: 18px 18px; border: 2px solid var(--edge); box-shadow: var(--toy-up);
@@ -58,6 +63,8 @@
 .lp-ways { grid-template-columns: repeat(4, 1fr); }
 .lp .mode-tile { text-decoration: none; color: var(--ink); }
 .lp .mode-tile small { font-size: 13px; line-height: 1.35; }
+.lp .mode-tile h3 { margin: 0; font: 800 15px/1.3 var(--round); }
+.lp-faq summary h3 { display: inline; margin: 0; font: inherit; }
 @media (max-width: 860px) { .lp-modes, .lp-ways { grid-template-columns: 1fr 1fr; } }
 
 .lp-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; counter-reset: s; }
@@ -122,4 +129,4 @@
 .lp .foot a { color: var(--muted); text-underline-offset: 3px; }
 .lp .foot a:hover { color: var(--ink); }
 .lp-foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
-.lp-hero h1 .lp-n { color: inherit !important; }
+#welkom .hero h1 .lp-n, #welkom .hero h1 .lp-n span { color: inherit !important; }

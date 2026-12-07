@@ -9,7 +9,7 @@ importScripts('js/games/registry.js');
 
 const SHELL = [
   './', 'manifest.webmanifest',
-  'css/app.css', 'css/shell.css', 'css/toy.css',
+  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welkom.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
   'js/config.js',
   'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
@@ -18,7 +18,7 @@ const SHELL = [
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/settings.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/settings.js', 'js/shell/welkom.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
@@ -49,7 +49,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // De landingspagina (over/) is een gewone webpagina, geen onderdeel van de app: altijd live ophalen.
+  // over/ stuurt alleen door naar de welkomstpagina; altijd live ophalen, niet als app tonen.
   if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
