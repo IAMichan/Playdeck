@@ -130,7 +130,8 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 
 - Guard Hosting, persoonlijke werkruimte: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, interne naam) met Data API.
 - Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
-- Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
+- Elke speler heeft een Infaris Auth-identiteit: het account waarmee hij inlogt, of anders een anoniem account van het toestel (aangemaakt bij de eerste online actie). Alle `sk_*`-functies zijn SECURITY INVOKER; RLS-regels op de tabellen bepalen wat een gebruiker mag (`auth.uid()` = `owner_id` van een speler). Alleen ranglijsten en tellingen werken ook zonder token (rol anon).
+- Een speler verhuist naar een andere gebruiker (inloggen, nieuw toestel) met zijn geheim via `sk_claim`; het geheim staat gehasht in de database.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
 
 ### Account en cloud (optioneel)
@@ -154,8 +155,8 @@ daar niet op botsen.
 
 Playdeck werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
 Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQL met een PostgREST-achtige Data API:
-pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
-URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
+pas `server/schema.sql` toe, zet de `sk_*`-functies in de API (`sk_me` niet) en zorg voor inloggen met JWT's waarvan `sub`
+in `auth.uid()` terechtkomt, met anonieme accounts aan (zoals Infaris Auth). Zet je eigen URL's en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
 
 ## CI/CD
 

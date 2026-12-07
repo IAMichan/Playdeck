@@ -13,6 +13,7 @@
   'use strict';
   const { store } = App;
   const SESSION = 'speelkamer-cloud:session', STATE = 'speelkamer-cloud:state', PKCE = 'speelkamer-cloud:pkce', BACK = 'speelkamer-cloud:back';
+  const ANON = 'speelkamer-cloud:anon'; // anoniem Infaris-account van dit toestel, alleen voor online spelen
   /** Blijft per toestel: thema, geluid, trillen, actieve speler, filter op het startscherm. */
   const LOCAL = /^(theme|sound|haptics|activeProfile|filter)$/;
   const cfg = () => (App.config && App.config.cloud) || {};
@@ -34,11 +35,11 @@
   const challenge = async (v) => b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   const returnUrl = () => location.origin + location.pathname;
 
-  async function authRequest(path, body, token) {
+  async function authRequest(path, body, token, method) {
     const headers = { apikey: key() };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = 'Bearer ' + token;
-    const res = await fetch(cfg().auth.replace(/\/$/, '') + path, { method: 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
+    const res = await fetch(cfg().auth.replace(/\/$/, '') + path, { method: method || 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
     if (!res.ok) { const e = new Error((data && data.error && data.error.message) || res.statusText); e.status = res.status; e.code = data && data.error && data.error.code; throw e; }
     return data;
@@ -68,6 +69,46 @@
     state = {};
     saveState();
     emit();
+  }
+
+  /* ---------- anonieme identiteit voor online spelen ----------
+     Online spelen (vrienden, kamers, dagelijkse ranglijst) gaat met een Infaris Auth-token. Wie niet is ingelogd
+     krijgt bij de eerste online actie een anoniem account voor dit toestel: geen e-mail, alleen een id. */
+  let anon = read(ANON, null), anonBusy = null;
+  const live = (s) => s && s.expires_at - 60 > Date.now() / 1000;
+  const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+  /** Botbescherming (ALTCHA): het getal n met sha256(salt + n) == challenge, in porties zodat de app blijft reageren. */
+  async function solvePow(c) {
+    const enc = new TextEncoder();
+    for (let start = 0; start <= c.maxnumber; start += 500) {
+      const end = Math.min(start + 499, c.maxnumber), tries = [];
+      for (let n = start; n <= end; n++) tries.push(crypto.subtle.digest('SHA-256', enc.encode(c.salt + n)));
+      const found = (await Promise.all(tries)).findIndex((h) => hex(h) === c.challenge);
+      if (found >= 0) return btoa(JSON.stringify({ algorithm: c.algorithm, challenge: c.challenge, number: start + found, salt: c.salt, signature: c.signature }));
+    }
+    throw new Error('Geen oplossing voor de botcontrole');
+  }
+  function setAnon(s) { anon = s; write(ANON, s); }
+  async function anonToken() {
+    const stored = read(ANON, null); // een ander tabblad kan al ververst of aangemaakt hebben
+    if (live(stored)) { anon = stored; return anon.access_token; }
+    if (stored) {
+      try { setAnon(await authRequest('/token?grant_type=refresh_token', { refresh_token: stored.refresh_token })); return anon.access_token; }
+      catch (e) { if (e.status !== 400 && e.status !== 401) throw e; setAnon(null); }
+    }
+    let altcha = null;
+    try { altcha = await solvePow(await authRequest('/challenge', undefined, null, 'GET')); } catch (e) { if (e.status) throw e; }
+    setAnon(await authRequest('/signup/anonymous', altcha ? { altcha } : {}));
+    return anon.access_token;
+  }
+  /** Token en gebruiker voor online spelen: je eigen account als je bent ingelogd, anders het anonieme van dit toestel. */
+  async function onlineAuth() {
+    if (session) {
+      try { const t = await token(); if (t) return { token: t, user: session.user.id }; } catch (e) { if (session) throw e; }
+    }
+    if (!anonBusy) anonBusy = anonToken().finally(() => { anonBusy = null; });
+    const t = await anonBusy;
+    return { token: t, user: anon.user.id };
   }
 
   /** Terug van de loginpagina: ?code= inwisselen voor een sessie. */
@@ -187,6 +228,8 @@
     /** Ingesteld (en er is een sleutel)? Zonder configuratie verschijnt er niets van de cloud in de app. */
     available: () => !!(cfg().auth && key() && App.config.online && App.config.online.url),
     user: () => (session && session.user) || null,
+    /** { token, user } voor de Data API van online spelen; maakt zo nodig een anoniem account aan. */
+    onlineAuth,
     signedIn: () => !!session,
     status: () => ({ last: state.last || null, busy: !!running, error: state.error || null, pending: Object.keys(state.dirty || {}).length }),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
