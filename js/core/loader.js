@@ -2,7 +2,7 @@
    Een spel dat niet laadt of het contract breekt, wordt overgeslagen: de rest blijft werken. */
 (function (App) {
   'use strict';
-  const list = self.SPEELKAMER_GAMES || [];
+  const list = self.PLAYDECK_GAMES || [];
 
   function load(id) {
     return new Promise((resolve) => {
@@ -10,7 +10,7 @@
       s.src = 'js/games/' + id + '.js';
       s.async = false; // behoudt de volgorde uit registry.js
       s.onload = () => resolve({ id, ok: true });
-      s.onerror = () => { console.error('[Speelkamer] kon js/games/' + id + '.js niet laden'); resolve({ id, ok: false }); };
+      s.onerror = () => { console.error('[Playdeck] kon js/games/' + id + '.js niet laden'); resolve({ id, ok: false }); };
       document.head.appendChild(s);
     });
   }
@@ -20,7 +20,7 @@
     const rank = Object.fromEntries(list.map((id, i) => [id, i]));
     App.games.sort((a, b) => (a.order ?? rank[a.id] ?? 999) - (b.order ?? rank[b.id] ?? 999));
     const missing = list.filter((id) => !App.byId[id]);
-    if (missing.length) console.warn('[Speelkamer] niet geregistreerd:', missing.join(', '));
+    if (missing.length) console.warn('[Playdeck] niet geregistreerd:', missing.join(', '));
     return results;
   });
 })(window.App);

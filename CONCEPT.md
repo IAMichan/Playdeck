@@ -1,4 +1,4 @@
-# Speelkamer: concept
+# Playdeck: concept
 
 **Eén app met tientallen spellen die je alleen, samen op één toestel, met mensen in de buurt (zonder internet) of online tegen vrienden speelt. Elk potje telt mee voor je niveau, je reeks en je rivaliteit met vrienden.**
 

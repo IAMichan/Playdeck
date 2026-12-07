@@ -283,7 +283,7 @@
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Menu'),
         h('button', { class: 'btn primary', onclick: () => S.screens.party(root) }, 'Nieuwe spelavond')),
-      h('button', { class: 'btn block', onclick: () => App.share({ text: '🏆 Spelavond in Speelkamer\n' + st.map((r, k) => (k + 1) + '. ' + r.p.avatar + ' ' + r.p.name + ' · ' + r.pts + ' pt').join('\n'), url: location.origin + location.pathname }) }, icon('share'), 'Deel de uitslag'),
+      h('button', { class: 'btn block', onclick: () => App.share({ text: '🏆 Spelavond in Playdeck\n' + st.map((r, k) => (k + 1) + '. ' + r.p.avatar + ' ' + r.p.name + ' · ' + r.pts + ' pt').join('\n'), url: location.origin + location.pathname }) }, icon('share'), 'Deel de uitslag'),
     ]);
   }
 })(window.App);

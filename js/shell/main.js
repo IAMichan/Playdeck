@@ -11,7 +11,7 @@
     async install() { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; S.render(); },
   };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; S.render(); });
-  window.addEventListener('appinstalled', () => { deferred = null; App.toast('Speelkamer is geïnstalleerd'); S.render(); });
+  window.addEventListener('appinstalled', () => { deferred = null; App.toast('Playdeck is geïnstalleerd'); S.render(); });
 
   /* ---------- router ----------
      #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
@@ -26,7 +26,7 @@
     S.lobbyCleanup && S.lobbyCleanup();
     const game = App.byId[head];
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
-    document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Speelkamer';
+    document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Playdeck';
     try {
       if (game && rest[0] === 'levels' && App.levels.has(game)) S.screens.levels(root, game);
       else if (game && rest[0] === 'level' && App.levels.has(game)) {
@@ -37,7 +37,7 @@
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {
-      console.error('[Speelkamer] scherm ' + head + ' faalde', e);
+      console.error('[Playdeck] scherm ' + head + ' faalde', e);
       root.replaceChildren(S.topbar(null), S.renderHome());
     }
   }
@@ -75,7 +75,7 @@
             if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast('Nieuwe versie geladen. Herstart de app om bij te werken.', 4000);
           });
         });
-      }).catch((e) => console.warn('[Speelkamer] service worker niet geregistreerd', e));
+      }).catch((e) => console.warn('[Playdeck] service worker niet geregistreerd', e));
     });
   }
 })(window.App);

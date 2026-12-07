@@ -1,4 +1,4 @@
--- Speelkamer online: schema voor Guard Hosting (managed PostgreSQL + Data API).
+-- Playdeck online: schema voor Guard Hosting (managed PostgreSQL + Data API).
 -- Principe: tabellen hebben RLS aan en GEEN policies, dus anon kan er nooit direct bij.
 -- Alle toegang loopt via de sk_*-functies hieronder (SECURITY DEFINER), die elk de
 -- speler controleren met (id, geheim). Het geheim staat alleen gehasht in de database.

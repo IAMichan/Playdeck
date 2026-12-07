@@ -1,9 +1,9 @@
-/* Service worker: maakt Speelkamer volledig offline.
+/* Service worker: maakt Playdeck volledig offline.
    - Bij installatie: de shell en elk spel uit js/games/registry.js in de cache.
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
    VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-7bf19fd1d9';
+const VERSION = 'sk-c09f86ff2b';
 importScripts('js/games/registry.js');
 
 const SHELL = [
@@ -19,7 +19,7 @@ const SHELL = [
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
   'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/settings.js', 'js/shell/main.js',
 ];
-const GAMES = (self.SPEELKAMER_GAMES || []).map((id) => 'js/games/' + id + '.js');
+const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

@@ -17,7 +17,7 @@
   S.topbar = function (game, session) {
     if (!game) {
       return h('header', { class: 'topbar' }, h('div', { class: 'wrap' },
-        h('a', { class: 'brand', href: '#/' }, S.brandMark(), 'Speelkamer'),
+        h('a', { class: 'brand', href: '#/' }, S.brandMark(), 'Playdeck'),
         h('div', { class: 'spacer' }),
         S.pwa.canInstall() ? h('button', { class: 'btn sm', onclick: S.pwa.install }, icon('download'), 'Installeer') : null,
         h('button', { class: 'icon-btn', title: 'Thema', 'aria-label': 'Thema wisselen', onclick: () => { S.theme.toggle(); S.render(); } }, icon(S.theme.current() === 'dark' ? 'sun' : 'moon')),
