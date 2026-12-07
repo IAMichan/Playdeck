@@ -2,8 +2,9 @@
    - Bij installatie: de shell en elk spel uit js/games/registry.js in de cache.
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
-   VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-c1f9e40da1';
+   VERSION blijft in de repository 'dev': tools/build.mjs en tools/serve.mjs vullen hier een hash
+   van alle sitebestanden in (tools/version.mjs). Pas deze regel niet met de hand aan. */
+const VERSION = 'dev';
 importScripts('js/games/registry.js');
 
 const SHELL = [
