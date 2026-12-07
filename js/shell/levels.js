@@ -265,6 +265,7 @@
         g.pass && g.stars < 3 ? h('p', { class: 'pg-note', style: { textAlign: 'center' } }, starHint(game, ctx.session.level)) : null,
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0]), h('b', null, s[1])))) : null,
         S.xpBar(prog),
+        S.weekNote(prog),
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
         h('div', { class: 'actions' }, actions),
       ];

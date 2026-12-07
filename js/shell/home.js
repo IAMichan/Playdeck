@@ -52,6 +52,16 @@
       h('div', { class: 'f-art' }, g.preview ? safe(g.preview) : S.gameIcon(g)));
   }
 
+  /** One line with this week's tasks; opens the daily screen, where the full card is. */
+  function weekRow() {
+    const w = App.progress.weekState();
+    const next = w.quests.find((q) => !q.done);
+    return h('button', { class: 'ps-daily ps-week' + (w.allDone ? ' done' : ''), onclick: () => S.go('#/daily') },
+      S.art('star', 'mt-art'),
+      h('div', null, h('b', null, T('Week ', 'Week ') + w.number + T(' · tasks', ' · weektaken')), h('small', null, next ? next.label + ' · ' + next.count + '/' + next.n : T('All three done. New tasks on Monday!', 'Alle drie voltooid. Maandag nieuwe taken!'))),
+      h('div', { class: 'ps-dots' }, w.quests.map((q) => h('i', { class: q.done ? 'win' : '' }))));
+  }
+
   /** Profile, daily challenge and play modes at the top of the home screen. */
   function playStrip() {
     const p = App.profile.active(), PR = App.progress;
@@ -72,6 +82,7 @@
           S.art('calendar', 'mt-art'),
           h('div', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? T('All done. See you tomorrow!', 'Alles voltooid. Morgen weer!') : T(`${done} of ${daily.length} done · same puzzles for everyone`, done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels'))),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
+      weekRow(),
       turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
         h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
       h('div', { class: 'mode-tiles' },

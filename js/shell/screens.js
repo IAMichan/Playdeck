@@ -56,8 +56,11 @@
           h('b', null, T(`${done} of ${games.length} done`, done + ' van ' + games.length + ' voltooid')),
           h('div', { class: 'progress' }, h('i', { style: { width: (done / Math.max(1, games.length)) * 100 + '%' } })),
           h('small', null, T(`New puzzles in ${Math.floor(left / 60)} h ${left % 60} min. Everyone plays the same puzzles; only your first attempt counts.`, 'Nieuwe puzzels over ' + Math.floor(left / 60) + ' u ' + (left % 60) + ' min. Iedereen speelt dezelfde puzzels; alleen je eerste poging telt.')))),
+      S.weeklyCard(),
       list,
-      done ? h('button', { class: 'btn block', onclick: () => App.share({ text: dailySummary(), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your day', 'Deel je dag')) : null,
+      done ? h('div', { class: 'actions daily-share' },
+        h('button', { class: 'btn', onclick: () => App.share({ text: dailySummary(), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your day', 'Deel je dag')),
+        h('button', { class: 'btn', onclick: () => App.shareCard.share(dailyCard()) }, icon('image'), T('As image', 'Als plaatje'))) : null,
       App.online.enabled() ? section(T("Today's leaderboards", 'Ranglijsten van vandaag'), boardTabs(games)) : h('p', { class: 'pg-note' }, T("Go online to see today's world leaderboard.", 'Ga online om de wereldranglijst van vandaag te zien.')),
     ]);
   };
@@ -67,6 +70,36 @@
     const games = PR.dailyGames();
     return 'Playdeck #' + App.dayNumber() + '\n' + games.map((g) => { const r = PR.dailyResult(g.id); return (r ? (r.win ? '🟩' : '🟥') : '⬜') + ' ' + g.name + (r && r.win ? ' ' + PR.formatScore(g, r.score) : ''); }).join('\n') + '\n🔥 ' + PR.currentStreak();
   }
+  function dailyCard() {
+    const games = PR.dailyGames(), streak = PR.currentStreak();
+    return {
+      kicker: T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber(),
+      title: new Date().toLocaleDateString(App.locale, { weekday: 'long', day: 'numeric', month: 'long' }),
+      big: T(`${PR.dailyDoneCount()} of ${games.length}`, `${PR.dailyDoneCount()} van ${games.length}`),
+      sub: streak ? T(`${streak} day streak`, `Reeks van ${streak} ${streak === 1 ? 'dag' : 'dagen'}`) : '',
+      lines: games.filter((g) => PR.dailyResult(g.id)).map((g) => { const r = PR.dailyResult(g.id); return [(r.win ? '🟩 ' : '🟥 ') + g.name, r.win ? PR.formatScore(g, r.score) : '–']; }),
+      text: dailySummary(),
+    };
+  }
+
+  /* ---------- weekly theme ---------- */
+  /** Card with this week's three tasks (daily screen and home screen). */
+  S.weeklyCard = function (opts) {
+    opts = opts || {};
+    const w = PR.weekState();
+    const days = Math.max(0, Math.floor(w.msLeft / 864e5)), hours = Math.max(0, Math.floor((w.msLeft % 864e5) / 36e5));
+    const left = days ? T(`${days} ${days === 1 ? 'day' : 'days'} left`, `nog ${days} ${days === 1 ? 'dag' : 'dagen'}`) : T(`${hours} h left`, `nog ${hours} u`);
+    const done = w.quests.filter((q) => q.done).length;
+    return h('section', { class: 'week-card' + (w.allDone ? ' all' : '') + (opts.compact ? ' compact' : '') },
+      h('div', { class: 'wk-head' }, S.art('calendar'),
+        h('div', null, h('b', null, T('Week ', 'Week ') + w.number + T(' · tasks', ' · weektaken')), h('small', null, (w.allDone ? T('All done! ', 'Alles voltooid! ') : done + T(' of 3 done · ', ' van 3 voltooid · ')) + left))),
+      h('div', { class: 'wk-list' }, w.quests.map((q) => h(q.link && !q.done ? 'button' : 'div', { class: 'wk-q' + (q.done ? ' done' : ''), onclick: q.link && !q.done ? () => S.go(q.link) : null },
+        h('span', { class: 'wk-ic' }, icon(q.done ? 'check' : 'star')),
+        h('div', { class: 'wk-main' }, h('span', null, q.label), h('div', { class: 'progress' }, h('i', { style: { width: (q.count / q.n) * 100 + '%' } }))),
+        h('small', { class: 'wk-n' }, q.count + '/' + q.n)))),
+      opts.compact ? null : h('p', { class: 'pg-note' }, T(`Every task gives +${w.xp} XP, all three another +${w.bonus} XP. Everyone gets the same tasks; new ones every Monday.`, `Elke taak geeft +${w.xp} XP, alle drie samen nog eens +${w.bonus} XP. Iedereen krijgt dezelfde taken; elke maandag nieuwe.`)));
+  };
+
   function boardTabs(games) {
     const wrap = h('div', { class: 'board-wrap' });
     const body = h('div', { class: 'lb' });
@@ -123,6 +156,7 @@
         stat(T('Games', 'Potjes'), st.played), stat(T('Won', 'Gewonnen'), st.wins), stat(T('Streak', 'Reeks'), PR.currentStreak() + ' 🔥'), stat(T('Best streak', 'Beste reeks'), st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat(T('Achievements', 'Prestaties'), Object.keys(got).length + '/' + all.length), stat('Levels', App.levels.totalsAll().passed), stat(T('Stars', 'Sterren'), App.levels.totalsAll().stars + ' ★')),
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
       profilesSection(root),
+      App.profile.list().length > 1 ? section(T('Family leaderboard', 'Familieranglijst'), S.familyBoard(root)) : null,
       section(T('Achievements', 'Prestaties'), achGrid(all.filter((a) => !a.game), got)),
       section(T('Achievements per game', 'Prestaties per spel'), h('div', { class: 'ach-games' }, App.games.map((g) => {
         const list = all.filter((a) => a.game === g.id);
@@ -140,6 +174,19 @@
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
   const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
     S.medal(a.icon || 'medal', !!got[a.id]), h('div', null, h('b', null, a.name), h('small', null, a.desc)))));
+
+  /** All players on this device, ranked by XP. Tap a player to switch to them. */
+  S.familyBoard = function (root) {
+    const rows = PR.familyBoard();
+    const medal = ['🥇', '🥈', '🥉'];
+    return h('div', { class: 'fam' },
+      rows.map((r, i) => h('button', { class: 'fam-row' + (r.me ? ' me' : ''), onclick: () => { if (r.me) return; App.profile.setActive(r.profile.id); App.toast(T('Switched to ', 'Gewisseld naar ') + r.profile.name); S.screens.profile(root); } },
+        h('span', { class: 'fam-rank' }, medal[i] || String(i + 1)),
+        App.profile.avatar(r.profile, 34),
+        h('div', { class: 'fam-main' }, h('b', null, r.profile.name), h('small', null, T('Level ', 'Niveau ') + r.level + ' · ' + r.wins + T(' won', ' gewonnen') + ' · 🔥 ' + r.streak + ' · ' + T('week ', 'week ') + r.week + '/3')),
+        h('span', { class: 'fam-xp' }, App.fmtNum(r.xp) + ' XP'))),
+      h('p', { class: 'pg-note' }, T('Everyone who plays on this device. Tap a player to switch.', 'Iedereen die op dit toestel speelt. Tik op een speler om te wisselen.')));
+  };
 
   function profilesSection(root) {
     const list = App.profile.list(), act = App.profile.active();

@@ -14,8 +14,35 @@
   function dailyText(game, res) {
     const num = App.dayNumber();
     const sq = res.win ? '🟩' : '🟥';
-    return `Playdeck ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}`;
+    const grid = res.grid && res.grid.length ? '\n' + res.grid.join('\n') : '';
+    return `Playdeck ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}${grid}`;
   }
+
+  /** The result as a share image (js/core/sharecard.js). */
+  S.shareResultCard = function (game, res, o) {
+    o = o || {};
+    const kicker = o.mode === 'daily' ? T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber() : o.mode === 'duel' ? 'Duel' : optLabel(o.options || {}) || App.catLabel(game.cat);
+    const big = game.score && res.score != null && res.win ? PR.formatScore(game, res.score) : res.win ? T('Won', 'Gewonnen') : T('Not completed', 'Niet gehaald');
+    const sub = [res.win && game.score ? T('Solved', 'Opgelost') : null, res.hints ? res.hints + ' hint' + (res.hints > 1 ? 's' : '') : null, o.record ? T('New record', 'Nieuw record') : null].filter(Boolean).join(' · ');
+    const lines = (o.stats || []).filter((x) => x && typeof x[1] !== 'object').map((x) => [String(x[0]), String(x[1])]);
+    return App.shareCard.share({ game, kicker, title: game.name, big, sub, grid: res.grid, lines, text: o.mode === 'daily' ? dailyText(game, res) : '' });
+  };
+
+  /** Short toast for screens without an end screen of their own (game night, races). */
+  S.weekToast = function (prog) {
+    const w = prog && prog.week;
+    if (w && w.done.length) setTimeout(() => App.toast(T('Weekly task done: ', 'Weektaak voltooid: ') + w.done.map((q) => q.label).join(', ') + ' · +' + w.xp + ' XP'), 1200);
+  };
+
+  /** Note about weekly tasks completed in this round. */
+  S.weekNote = function (prog) {
+    const w = prog && prog.week;
+    if (!w || !w.done.length) return null;
+    return h('div', { class: 'week-note' }, S.art('calendar'),
+      h('div', null,
+        w.done.map((q) => h('b', null, T('Weekly task done: ', 'Weektaak voltooid: ') + q.label)),
+        h('small', null, w.all ? T(`All three done! +${w.xp} XP bonus`, `Alle drie voltooid! +${w.xp} XP bonus`) : '+' + w.xp + T(' XP bonus', ' XP bonus'))));
+  };
 
   S.challenge = function (game, seed, options, res) {
     const p = App.profile.active();
@@ -51,6 +78,7 @@
     const hasScore = game.score && o.score != null;
     // win omitted in a game with a score (like Verdubbel without 2048) = completed, not lost
     const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
+    if (Array.isArray(o.shareGrid) && o.shareGrid.length) res.grid = o.shareGrid.map(String).slice(0, 12);
 
     // record per option combination (only when won, for games with a score)
     let record = false, prevBest = null;
@@ -104,6 +132,8 @@
         const r = PR.dailyResult(game.id);
         extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
       }
+      if (mode === 'daily' || mode === 'duel' || (mode === 'solo' && (res.win || hasScore)))
+        extra.push(h('button', { class: 'btn block', onclick: () => S.shareResultCard(game, mode === 'daily' ? Object.assign({}, res, PR.dailyResult(game.id) || {}) : res, { mode, options: o.options, stats, record }) }, icon('image'), T('Share as image', 'Deel als plaatje')));
       if (mode === 'duel' && session.duel)
         extra.push(challengeBtn(T('Rematch', 'Revanche'), T(`Challenge ${session.duel.name} back`, 'Daag ' + session.duel.name + ' terug uit'), () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); }));
 
@@ -120,6 +150,7 @@
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? T(' · new', ' · nieuw') : '')), h('b', null, s[1])))) : null,
         xpBar(prog),
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+        S.weekNote(prog),
         mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), T(`Streak: ${prog.streak} ${prog.streak === 1 ? 'day' : 'days'}`, `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`)) : null,
         h('div', { class: 'actions' }, actions),
         extra.length ? h('div', { class: 'actions col' }, extra) : null,

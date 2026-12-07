@@ -122,6 +122,7 @@
       const res = PR.compare(game, mine, theirs);
       const rival = PR.recordRival(s.opponent, res, game.id);
       const prog = PR.record({ game: game.id, mode: s.mode, win: res > 0, score: mine.score, options: s.options, duelResult: res });
+      S.weekToast(prog);
       S.meta.played(game.id, res > 0);
       if (res > 0) { App.sfx.win(); App.confetti(); } else if (res < 0) App.sfx.lose(); else App.sfx.good();
       const me = App.profile.active();

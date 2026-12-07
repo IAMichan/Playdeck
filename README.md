@@ -43,8 +43,9 @@ js/core/                 no UI screens, only building blocks
   registry.js            App.register(), the game contract and its validation
   store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
   profile.js             profiles; all progress belongs to the active profile
-  progress.js            XP, levels, streaks, achievements, rivals, daily challenge
+  progress.js            XP, levels, streaks, achievements, rivals, daily challenge, weekly tasks, family leaderboard
   duel.js                duel codes and sharing
+  sharecard.js           a result as a share image (canvas → PNG), shared via the share sheet or saved
   context.js             ctx: the only API a game uses
   turnbased.js           board game engine (AI, together, Nearby, Online)
   net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
@@ -113,7 +114,7 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace) |
 | `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size) as a compact choice button. Fixed in daily/duel; changing one restarts the game. |
-| `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily and the end screen. |
+| `ctx.finish({ win, score, hints?, title?, text?, stats?, shareGrid? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily, weekly tasks and the end screen. `shareGrid` (an array of emoji rows) goes into the share text and the share image. |
 | `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
@@ -126,6 +127,16 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby, Online and At your pace.
 
 At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
+
+## Weekly tasks, family leaderboard and share images
+
+- **Weekly tasks** (`App.progress.weeklyQuests`, `weekState`): every Monday three tasks, picked from a seed per week, so
+  everyone gets the same ones without a server (for example "Play Sudoku 3 times", "Win 2 games on Hard", "Play 3 games with others").
+  Every finished round counts automatically via `App.progress.record`; a task gives +60 XP, all three another +100 XP.
+  Progress is stored per profile under `week:<monday>`. Shown on the home screen, the daily challenge screen and the end screen.
+- **Family leaderboard** (`App.progress.familyBoard`): all profiles on this device ranked by XP, on the profile screen.
+- **Share image** (`js/core/sharecard.js`): the end screen and the daily challenge screen can share a result as a PNG card with the
+  game's art, score and (with `shareGrid`) an emoji grid. Without file sharing the image is shown to save or copy.
 
 ## Escape room (2 to 6 devices)
 

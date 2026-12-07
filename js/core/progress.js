@@ -71,6 +71,9 @@
     { id: 'st100', name: T('Stargazer', 'Sterrenkijker'), desc: T('Collect 100 stars.', 'Verzamel 100 sterren.'), icon: 'starFill', test: () => App.levels.totalsAll().stars >= 100 },
     { id: 'st500', name: T('Milky Way', 'Melkweg'), desc: T('Collect 500 stars.', 'Verzamel 500 sterren.'), icon: 'starFill', test: () => App.levels.totalsAll().stars >= 500 },
     { id: 'gam10', name: T('Tasting menu', 'Proeverij'), desc: T('Clear a level in 10 different games.', 'Haal een level in 10 verschillende spellen.'), icon: 'star', test: () => App.games.filter((g) => App.levels.has(g) && App.levels.totals(g).passed > 0).length >= 10 },
+    { id: 'week1', name: T('Weekly winner', 'Weekwinnaar'), desc: T('Complete all three weekly tasks.', 'Voltooi alle drie de weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 1 },
+    { id: 'week4', name: T('Month of missions', 'Maand vol missies'), desc: T('Complete all weekly tasks in 4 different weeks.', 'Voltooi in 4 verschillende weken alle weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 4 },
+    { id: 'family', name: T('Family feud', 'Familieduel'), desc: T('Top the family leaderboard with 3 or more players.', 'Sta bovenaan de familieranglijst met 3 of meer spelers.'), icon: 'users', test: () => { const b = App.progress.familyBoard(); return b.length >= 3 && b[0].me && b[0].xp > b[1].xp; } },
     { id: 'p1000', name: T('Playdeck legend', 'Playdeck-legende'), desc: T('Play 1000 games.', 'Speel 1000 potjes.'), icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
   /** Achievements every game gets automatically: playing, winning and (with levels) levels and stars. */
@@ -101,7 +104,7 @@
   }
 
   /* ---------- stats ---------- */
-  const blank = () => ({ played: 0, wins: 0, xp: 0, perGame: {}, cats: {}, modes: {}, daily: 0, duelWins: 0, duelLosses: 0, parties: 0, streak: 0, bestStreak: 0, lastDaily: null });
+  const blank = () => ({ played: 0, wins: 0, xp: 0, perGame: {}, cats: {}, modes: {}, daily: 0, duelWins: 0, duelLosses: 0, parties: 0, streak: 0, bestStreak: 0, lastDaily: null, weeksDone: 0 });
   const stats = () => Object.assign(blank(), P.get('stats', {}));
 
   function xpFor(ev, game) {
@@ -118,10 +121,91 @@
     return xp;
   }
 
+
+  /* ---------- weekly theme ---------- */
+  // Every week three bonus tasks, the same for everyone (seed per week, no server).
+  // Progress is stored per profile under 'week:<monday>'.
+  const DAY = 864e5;
+  /** Monday of the week as YYYY-MM-DD (local time). */
+  const weekKey = (d) => { d = new Date(d || Date.now()); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return App.today(d); };
+  /** Week number since Playdeck launched (week 1 starts on Monday 30 November 2026). */
+  const weekNumber = (d) => Math.floor((Date.parse(weekKey(d)) - Date.parse('2026-11-30')) / (7 * DAY)) + 1;
+  const QUEST_XP = 60, WEEK_BONUS = 100;
+  const isTogether = (m) => ['local', 'nearby', 'online', 'async', 'party-end'].includes(m);
+  const hardOpt = (o) => { const lv = o && (o.level || o.lvl); return lv === 'hard' || lv === 'expert' || lv === 2 || lv === 3; };
+  // kind → { make(r): quest params, label(q), counts(ev, q, w): increment }
+  const KINDS = {
+    play: { make: (r) => ({ n: r.pick([8, 10, 12, 15]) }), label: (q) => T(`Play ${q.n} games`, `Speel ${q.n} potjes`), inc: () => 1 },
+    win: { make: (r) => ({ n: r.pick([4, 5, 6, 8]) }), label: (q) => T(`Win ${q.n} games`, `Win ${q.n} potjes`), inc: (ev) => (ev.win ? 1 : 0) },
+    cat: {
+      make: (r) => ({ cat: r.pick(Object.keys(App.CATS)), n: r.pick([3, 4, 5]) }),
+      label: (q) => T(`Play ${q.n} games in ${App.catLabel(q.cat)}`, `Speel ${q.n} potjes ${App.catLabel(q.cat)}`),
+      inc: (ev, q) => (App.byId[ev.game] && App.byId[ev.game].cat === q.cat ? 1 : 0),
+    },
+    game: {
+      make: (r) => ({ game: r.pick(App.games.filter((g) => g.score || g.async).map((g) => g.id).sort()), n: r.pick([2, 3, 3, 4]) }),
+      label: (q) => T(`Play ${(App.byId[q.game] || {}).name} ${q.n} times`, `Speel ${q.n} keer ${(App.byId[q.game] || {}).name}`),
+      inc: (ev, q) => (ev.game === q.game ? 1 : 0),
+      link: (q) => '#/' + q.game,
+    },
+    daily: { make: (r) => ({ n: r.pick([4, 6, 8]) }), label: (q) => T(`Complete ${q.n} daily challenges`, `Voltooi ${q.n} dagelijkse uitdagingen`), inc: (ev) => (ev.mode === 'daily' ? 1 : 0), link: () => '#/daily' },
+    variety: {
+      make: (r) => ({ n: r.pick([4, 5, 6]) }),
+      label: (q) => T(`Play ${q.n} different games`, `Speel ${q.n} verschillende spellen`),
+      inc: (ev, q, w) => { w.seen = w.seen || {}; if (!App.byId[ev.game] || w.seen[ev.game]) return 0; w.seen[ev.game] = 1; return 1; },
+    },
+    hard: { make: (r) => ({ n: r.pick([2, 3]) }), label: (q) => T(`Win ${q.n} games on Hard`, `Win ${q.n} potjes op Moeilijk`), inc: (ev) => (ev.win && hardOpt(ev.options) ? 1 : 0) },
+    levels: { make: (r) => ({ n: r.pick([3, 5, 8]) }), label: (q) => T(`Clear ${q.n} levels`, `Haal ${q.n} levels`), inc: (ev) => (ev.mode === 'level' && ev.win ? 1 : 0) },
+    together: { make: (r) => ({ n: r.pick([2, 3]) }), label: (q) => T(`Play ${q.n} games with others`, `Speel ${q.n} potjes samen met anderen`), inc: (ev) => (isTogether(ev.mode) ? 1 : 0), link: () => '#/party' },
+    duel: { make: () => ({ n: 1 }), label: () => T('Play a duel', 'Speel een duel'), inc: (ev) => (ev.mode === 'duel' ? 1 : 0) },
+  };
+  /** The three tasks of a week (the same on every device). */
+  function weeklyQuests(d) {
+    const key = weekKey(d), r = App.makeRng(App.hash('playdeck:week:' + key));
+    const kinds = r.shuffle(Object.keys(KINDS).sort()).slice(0, 3);
+    return kinds.map((kind, i) => Object.assign({ id: kind + i, kind }, KINDS[kind].make(r)));
+  }
+  function weekState(d) {
+    const key = weekKey(d), w = P.get('week:' + key, null) || { counts: {}, done: {} };
+    const quests = weeklyQuests(d).map((q) => Object.assign({}, q, { label: KINDS[q.kind].label(q), link: KINDS[q.kind].link ? KINDS[q.kind].link(q) : null, count: Math.min(q.n, w.counts[q.id] || 0), done: !!w.done[q.id] }));
+    const end = new Date(Date.parse(key) + 7 * DAY); end.setHours(0, 0, 0, 0);
+    return { key, number: weekNumber(d), quests, allDone: quests.every((q) => q.done), msLeft: end - Date.now(), xp: QUEST_XP, bonus: WEEK_BONUS };
+  }
+  /** Counts a finished round for this week's tasks. Returns { done: [quest], xp, all }. */
+  function weeklyRecord(ev) {
+    const key = weekKey(), store = 'week:' + key;
+    const w = P.get(store, null) || { counts: {}, done: {} };
+    const out = { done: [], xp: 0, all: false };
+    const before = weeklyQuests().every((q) => w.done[q.id]);
+    weeklyQuests().forEach((q) => {
+      if (w.done[q.id]) return;
+      const add = KINDS[q.kind].inc(ev, q, w) || 0;
+      if (!add) return;
+      w.counts[q.id] = (w.counts[q.id] || 0) + add;
+      if (w.counts[q.id] >= q.n) { w.done[q.id] = Date.now(); out.done.push(Object.assign({ label: KINDS[q.kind].label(q) }, q)); out.xp += QUEST_XP; }
+    });
+    if (!before && weeklyQuests().every((q) => w.done[q.id])) { out.all = true; out.xp += WEEK_BONUS; }
+    P.set(store, w);
+    return out;
+  }
+
+  /* ---------- family leaderboard ---------- */
+  /** All profiles on this device, best first: XP, level, wins, streak and this week's tasks. */
+  function familyBoard() {
+    const act = App.profile.active().id, wk = 'week:' + weekKey(), qs = weeklyQuests(), y = new Date(); y.setDate(y.getDate() - 1);
+    return App.profile.list().map((p) => {
+      const s = Object.assign(blank(), App.profile.getFor(p.id, 'stats', {}));
+      const w = App.profile.getFor(p.id, wk, null) || { done: {} };
+      const streak = s.lastDaily === App.today() || s.lastDaily === App.today(y) ? s.streak : 0;
+      return { profile: p, me: p.id === act, xp: s.xp, level: levelInfo(s.xp).level, wins: s.wins, played: s.played, streak, week: qs.filter((q) => w.done && w.done[q.id]).length };
+    }).sort((a, b) => b.xp - a.xp || b.wins - a.wins);
+  }
+
   App.progress = {
     TITLES, levelInfo, formatScore, compare, allAchievements, stats,
+    weekKey, weekNumber, weeklyQuests, weekState, familyBoard,
     unlocked: () => P.get('ach', {}),
-    /** Processes a finished round. Returns { xp, before, after, newAch, streak }. */
+    /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week }. */
     record(ev) {
       const game = App.byId[ev.game];
       const s = stats();
@@ -147,7 +231,9 @@
         }
       }
       if (ev.mode === 'party-end') s.parties++;
-      const xp = ev.mode === 'party-end' ? 40 : xpFor(ev, game);
+      const week = weeklyRecord(ev);
+      if (week.all) s.weeksDone++;
+      const xp = (ev.mode === 'party-end' ? 40 : xpFor(ev, game)) + week.xp;
       s.xp += xp;
       P.set('stats', s);
       // achievements
@@ -160,7 +246,7 @@
         if (ok) { got[a.id] = Date.now(); newAch.push(a); }
       });
       P.set('ach', got);
-      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp };
+      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week };
     },
     /** Current streak; 0 if no daily challenge was played yesterday or today. */
     currentStreak() {
