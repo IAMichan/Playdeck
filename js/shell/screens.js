@@ -74,13 +74,39 @@
     const load = (g) => {
       body.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
       App.online.dailyBoard(g).then((rows) => {
-        const me = App.online.friendCode();
-        body.replaceChildren(...(rows && rows.length ? rows.map((r) => h('div', { class: 'lb-row' + (r.friend_code === me ? ' me' : '') }, h('span', { class: 'lb-rank' }, r.rank), h('span', { class: 'lb-av' }, r.avatar), h('b', null, r.name), h('span', { class: 'lb-sc' }, PR.formatScore(g, r.score)))) : [h('p', { class: 'pg-note' }, T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]));
+        rows = rows || [];
+        const r = PR.dailyResult(g.id), min = (g.score || {}).better !== 'max';
+        // not signed in: you are not on the list, but you see where your first attempt would stand
+        const mine = !App.online.canRank() && r && r.win && r.score != null ? {
+          above: (x) => (min ? x.score < r.score : x.score > r.score) || (x.score === r.score && x.hints <= (r.hints || 0)),
+          score: PR.formatScore(g, r.score),
+        } : null;
+        const list = lbRows(rows, (x) => PR.formatScore(g, x.score), mine, 50);
+        body.replaceChildren(...(list.length ? list : [h('p', { class: 'pg-note' }, T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
       }).catch(() => body.replaceChildren(h('p', { class: 'pg-note' }, T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))));
     };
     wrap.append(S.seg(games.map((g) => [g.id, g.name]), games[0] && games[0].id, (id) => load(App.byId[id])), body);
     if (games[0]) load(games[0]);
     return wrap;
+  }
+
+  /** Rows of a leaderboard. mine = { above(row), score }: you, added on this device only (not signed in),
+      at the place your result would have; the ranks of the others stay as they are. */
+  function lbRows(rows, scoreOf, mine, cap) {
+    const code = App.online.friendCode();
+    const els = rows.map((x) => h('div', { class: 'lb-row' + (x.friend_code && x.friend_code === code ? ' me' : '') }, h('span', { class: 'lb-rank' }, x.rank), h('span', { class: 'lb-av' }, x.avatar), h('b', null, x.name), h('span', { class: 'lb-sc' }, scoreOf(x))));
+    if (mine) {
+      const p = App.profile.active(), pos = rows.filter(mine.above).length;
+      els.splice(pos, 0, h('div', { class: 'lb-row me local', title: T('Only you see this. Sign in to appear on the leaderboard.', 'Alleen jij ziet dit. Log in om op de ranglijst te komen.') },
+        h('span', { class: 'lb-rank' }, '(' + (pos >= cap ? cap + '+' : pos + 1) + ')'), h('span', { class: 'lb-av' }, p.avatar), h('b', null, p.name + T(' (you)', ' (jij)')), h('span', { class: 'lb-sc' }, mine.score)));
+    }
+    return els;
+  }
+  /** Under a leaderboard when you are not signed in: why you are not on it, and how to get on it. */
+  function rankNote() {
+    if (App.online.canRank() || !App.cloud || !App.cloud.available()) return [];
+    return [h('div', { class: 'lb-note' }, h('span', null, T('Only signed-in players appear on leaderboards; your own row is only visible to you. Sign in to add your score.', 'Alleen ingelogde spelers staan op de ranglijsten; je eigen regel zie alleen jij. Log in om je score toe te voegen.')),
+      h('button', { class: 'btn sm accent', disabled: !navigator.onLine, onclick: () => App.cloud.signIn() }, T('Sign in', 'Inloggen')))];
   }
 
   /* ---------- receiving a duel ---------- */
@@ -292,7 +318,12 @@
       }).catch((e) => list.replaceChildren(h('p', { class: 'pg-note' }, T('Could not load friends: ', 'Kon vrienden niet laden: ') + e.message)));
     }
     App.online.account().then((a) => { codeEl.textContent = a.friend_code; App.online.syncProfile().catch(() => {}); loadFriends(); }).catch((e) => list.replaceChildren(h('p', { class: 'pg-note' }, T('No connection to the server.', 'Geen verbinding met de server.'))));
-    App.online.topPlayers().then((rows) => top.replaceChildren(...rows.slice(0, 20).map((r) => h('div', { class: 'lb-row' }, h('span', { class: 'lb-rank' }, r.rank), h('span', { class: 'lb-av' }, r.avatar), h('b', null, r.name), h('span', { class: 'lb-sc' }, T('Lvl ', 'Niv. ') + r.level))))).catch(() => {});
+    App.online.topPlayers().then((rows) => {
+      rows = (rows || []).slice(0, 20);
+      const lv = PR.levelInfo(PR.stats().xp);
+      const mine = App.online.canRank() || !lv.xp ? null : { above: (x) => x.xp >= lv.xp, score: T('Lvl ', 'Niv. ') + lv.level };
+      top.replaceChildren(...lbRows(rows, (x) => T('Lvl ', 'Niv. ') + x.level, mine, 20), ...rankNote());
+    }).catch(() => {});
     S.page(root, T('Friends', 'Vrienden'), 'Online', [
       h('div', { class: 'fc-card' }, h('div', null, h('small', null, T('Your friend code', 'Jouw vriendcode')), codeEl),
         h('button', { class: 'btn sm', onclick: () => App.share({ text: T('Play with me on Playdeck! My friend code: ', 'Speel mee in Playdeck! Mijn vriendcode: ') + codeEl.textContent, url: location.origin + location.pathname + '#/friends/' + codeEl.textContent }) }, icon('share'), T('Share', 'Deel'))),

@@ -67,7 +67,7 @@
     }
   }
 
-  let catching = null;
+  let catching = null, flushing = null;
 
   /** Transport via the server (polling), same interface as App.net. */
   function roomTransport(room) {
@@ -172,10 +172,25 @@
       if (!catching) catching = App.online.syncProfile().catch(() => {}).finally(() => { catching = null; });
       return catching;
     },
-    async submitDaily(game, res) {
-      if (!App.online.enabled()) return;
-      await call('sk_submit_daily', { p_game: game.id, p_day: App.today(), p_win: !!res.win, p_score: res.score == null ? null : Math.round(res.score), p_hints: res.hints || 0 });
+    /** Only signed-in players appear on leaderboards. Without an account you can still read them and
+        see where you would stand (computed on this device), but nobody else sees you. */
+    canRank: () => App.online.enabled() && !!(App.cloud && App.cloud.signedIn()),
+    async submitDaily(game, res, date) {
+      if (!App.online.canRank()) return;
+      const day = date || App.today();
+      await call('sk_submit_daily', { p_game: game.id, p_day: day, p_win: !!res.win, p_score: res.score == null ? null : Math.round(res.score), p_hints: res.hints || 0 });
+      const r = App.progress.dailyResult(game.id, day);
+      if (r && !r.sent) App.progress.setDailyResult(game.id, Object.assign({}, r, { sent: true }), day);
       App.online.syncProfile().catch(() => {});
+    },
+    /** After signing in: send today's first attempts that were played without an account (once; the server
+        keeps the first result per player and day anyway). */
+    flushDaily() {
+      if (flushing || !App.online.canRank()) return flushing || Promise.resolve();
+      const todo = App.progress.dailyGames().filter((g) => { const r = App.progress.dailyResult(g.id); return r && !r.sent; });
+      if (!todo.length) return Promise.resolve();
+      flushing = todo.reduce((p, g) => p.then(() => App.online.submitDaily(g, App.progress.dailyResult(g.id)).catch(() => {})), Promise.resolve()).finally(() => { flushing = null; });
+      return flushing;
     },
     dailyBoard: (game, day) => rpc('sk_daily_board', { p_game: game.id, p_day: day || App.today(), p_better: (game.score || {}).better || 'min', p_limit: 50 }),
     dailyCount: (game, day) => rpc('sk_daily_count', { p_game: game.id, p_day: day || App.today() }),
@@ -224,8 +239,11 @@
   };
 
   // a new name reaches the people you play with, also when you changed it offline or on another device
-  const catchUp = () => App.online.catchUp();
-  (App.ready ? App.ready : Promise.resolve()).then(() => setTimeout(catchUp, 1500));
+  const catchUp = () => { App.online.catchUp(); App.online.flushDaily(); };
+  (App.ready ? App.ready : Promise.resolve()).then(() => {
+    setTimeout(catchUp, 1500);
+    if (App.cloud) App.cloud.on(() => App.online.flushDaily()); // just signed in: your results of today go up
+  });
   window.addEventListener('online', catchUp);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
   setInterval(() => { if (!document.hidden) catchUp(); }, 60000);

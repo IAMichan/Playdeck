@@ -92,6 +92,26 @@ alter table sk_players add column if not exists owner_id uuid;;
 alter table sk_players alter column secret_hash drop not null;;
 create index if not exists sk_players_owner on sk_players (owner_id);;
 
+-- ---------- leaderboards: only signed-in players ----------
+-- Without signing in you play with an anonymous Infaris account: you can play online and read leaderboards,
+-- but you are not on them. "registered" follows the token of whoever last wrote the player (sk_me runs on
+-- every call, so it is current); a trigger sets it, the client cannot. Without JWT claims (the owner running
+-- a migration) it stays as it was.
+alter table sk_players add column if not exists registered boolean not null default false;;
+create or replace function sk_players_registered() returns trigger
+language plpgsql security invoker set search_path = public as $$
+declare c jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
+begin
+  if c is null then
+    new.registered := case when tg_op = 'UPDATE' then old.registered else false end;
+  else
+    new.registered := not coalesce((c ->> 'is_anonymous')::boolean, false);
+  end if;
+  return new;
+end $$;;
+drop trigger if exists sk_players_registered on sk_players;;
+create trigger sk_players_registered before insert or update on sk_players for each row execute function sk_players_registered();;
+
 -- the old SECURITY DEFINER functions with (id, secret) are dropped
 drop function if exists sk_register(text, text);;
 drop function if exists sk_update_profile(uuid, text, text, text, integer, integer);;
@@ -118,8 +138,8 @@ create policy sk_players_update on sk_players for update to authenticated
   using (owner_id = (select auth.uid()) or secret_hash = encode(digest(coalesce(nullif(current_setting('sk.claim', true), ''), gen_random_uuid()::text), 'sha256'), 'hex'))
   with check (owner_id = (select auth.uid()));;
 revoke all on sk_players from anon, authenticated;;
-grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen) on sk_players to anon;;
-grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, owner_id) on sk_players to authenticated;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, registered) on sk_players to anon;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, owner_id, registered) on sk_players to authenticated;;
 grant insert (id, secret_hash, name, avatar, friend_code, owner_id) on sk_players to authenticated;;
 grant update (name, avatar, xp, level, last_seen, owner_id) on sk_players to authenticated;;
 
@@ -256,6 +276,10 @@ create or replace function sk_submit_daily(p_id uuid, p_game text, p_day date, p
 language plpgsql security invoker set search_path = public as $$
 begin
   perform sk_me(p_id);
+  -- leaderboards are for signed-in players only (an anonymous account sees them, but is not on them)
+  if coalesce((nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'is_anonymous')::boolean, false) then
+    raise exception 'sign in required' using errcode = '28000';
+  end if;
   if p_day < current_date - 1 or p_day > current_date + 1 then raise exception 'invalid day'; end if;
   insert into sk_daily (player_id, game, day, win, score, hints)
   values (p_id, p_game, p_day, p_win, p_score, greatest(coalesce(p_hints, 0), 0))
@@ -270,7 +294,7 @@ language sql security invoker set search_path = public stable as $$
   select row_number() over (order by case when p_better = 'min' then d.score end asc, case when p_better = 'max' then d.score end desc, d.hints, d.created_at),
          pl.name, pl.avatar, d.score, d.hints, pl.friend_code
   from sk_daily d join sk_players pl on pl.id = d.player_id
-  where d.game = p_game and d.day = p_day and d.win
+  where d.game = p_game and d.day = p_day and d.win and pl.registered
   order by 1 limit least(coalesce(p_limit, 50), 200)
 $$;;
 
@@ -312,7 +336,7 @@ create or replace function sk_top_players(p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, level integer, xp integer)
 language sql security invoker set search_path = public stable as $$
   select row_number() over (order by xp desc, created_at), name, avatar, level, xp
-  from sk_players where last_seen > now() - interval '30 days'
+  from sk_players where last_seen > now() - interval '30 days' and registered
   order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
 $$;;
 

@@ -97,6 +97,10 @@
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
 .lb-row:first-child { border-top: 0; }
 .lb-row.me { background: var(--accent-soft); }
+.lb-row.local b { font-style: italic; }
+.lb-note { display: flex; align-items: center; gap: 10px; padding: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.lb-note span { flex: 1; }
+.lb > .lb-note:first-child { border-top: 0; }
 .lb-row b { flex: 1; min-width: 0; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lb-rank { width: 22px; text-align: center; color: var(--muted); font-size: 13px; font-weight: 620; font-variant-numeric: tabular-nums; }
 .lb-av { font-size: 20px; width: 28px; text-align: center; }

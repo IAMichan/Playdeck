@@ -118,3 +118,50 @@ test('a name changed offline reaches the people you play with once you are back 
   await expect.poll(() => page.evaluate(() => App.online.nameOutdated())).toBe(false);
   expect(errors).toEqual([]);
 });
+
+/** Board of today's first daily game with two signed-in players, and the calls the app makes. */
+async function dailyBoardServer(context) {
+  const calls = await fakeServer(context);
+  await context.route(/\/rest\/v1\/rpc\/sk_daily_board/, (route) => route.request().method() === 'OPTIONS'
+    ? route.fulfill({ status: 204, headers: cors })
+    : route.fulfill({ headers: cors, json: [{ rank: 1, name: 'Sanne', avatar: '🦊', score: 1, hints: 0, friend_code: 'AAAAAA' }, { rank: 2, name: 'Bram', avatar: '🐻', score: 1000000, hints: 0, friend_code: 'BBBBBB' }] }));
+  return calls;
+}
+/** A first attempt at today's first daily game, won with a middle score. */
+const playedDaily = () => {
+  const g = App.progress.dailyGames()[0];
+  App.progress.setDailyResult(g.id, { at: Date.now(), win: true, score: 500, hints: 0 });
+  return g.id;
+};
+
+test('without signing in you see the leaderboard and your place, but your score is not sent', async ({ page, context }) => {
+  const calls = await dailyBoardServer(context);
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/');
+  await page.evaluate(playedDaily);
+  await page.goto('./#/daily');
+  const board = page.locator('.board-wrap .lb');
+  await expect(board.locator('.lb-row')).toHaveCount(3);
+  // between the two others, at rank 2, marked as only visible to you
+  await expect(board.locator('.lb-row').nth(1)).toHaveClass(/local/);
+  await expect(board.locator('.lb-row').nth(1)).toContainText('(you)');
+  await expect(board.locator('.lb-row').nth(1).locator('.lb-rank')).toHaveText('(2)');
+  await expect(board.locator('.lb-note')).toContainText('Only signed-in players');
+  await page.waitForTimeout(2000); // catch-up runs after 1.5 s: it must not send anything either
+  expect(calls.filter((c) => c.startsWith('sk_submit_daily'))).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('once signed in, the first attempt goes to the leaderboard', async ({ page, context }) => {
+  const calls = await dailyBoardServer(context);
+  await skipIntros(page);
+  await page.addInitScript(() => localStorage.setItem('playdeck-cloud:session', JSON.stringify({ access_token: 'user-token', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 900, user: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'test@example.com' } })));
+  await page.goto('./#/');
+  const id = await page.evaluate(playedDaily);
+  await page.goto('./#/daily');
+  await expect.poll(() => calls.filter((c) => c.startsWith('sk_submit_daily')).length).toBe(1);
+  await expect.poll(() => page.evaluate((g) => App.progress.dailyResult(g).sent, id)).toBe(true);
+  await expect(page.locator('.board-wrap .lb-row.local')).toHaveCount(0);
+  await expect(page.locator('.board-wrap .lb-note')).toHaveCount(0);
+});
