@@ -332,6 +332,7 @@
           state.error = null;
           saveState();
           if (changed && App.shell) (App.shell.refresh || App.shell.render || (() => {}))();
+          if (changed && App.online) App.online.catchUp();
         } catch (e) {
           state.error = e.message;
           saveState();

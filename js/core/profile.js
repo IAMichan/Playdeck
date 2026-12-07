@@ -42,7 +42,7 @@
     COLORS, AVATARS,
     list,
     active() { const l = list(), id = store.get('activeProfile', l[0].id); return l.find((x) => x.id === id) || l[0]; },
-    setActive(id) { store.set('activeProfile', id); },
+    setActive(id) { store.set('activeProfile', id); if (App.online) App.online.catchUp(); },
     /** Key within the active profile. */
     key(k) { return 'p:' + App.profile.active().id + ':' + k; },
     get(k, d) { return store.get(App.profile.key(k), d); },
