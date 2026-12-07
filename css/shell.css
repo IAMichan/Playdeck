@@ -354,7 +354,11 @@
 .cc-main b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .cc-main small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .cc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.modal .actions.stack { flex-direction: column; }
+.modal .actions.stack { flex-direction: column; gap: 10px; margin-top: 24px; }
+.modal .actions.stack .btn { flex: none; width: 100%; height: auto; min-height: 46px; padding-block: 8px; white-space: normal; text-align: center; }
+.modal .actions.stack .btn.lg { min-height: 52px; font-size: 15px; padding-inline: 12px; }
+@media (max-width: 380px) { .modal .actions.stack .btn.lg { font-size: 14px; gap: 6px; } }
+.modal .actions.stack .btn.danger { margin-top: 6px; }
 
 /* At your pace */
 .tn-rows { display: flex; flex-direction: column; gap: 8px; }

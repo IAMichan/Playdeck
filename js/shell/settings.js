@@ -45,7 +45,7 @@
         h('div', { class: 'cc-main' }, h('b', null, u.email || T('Signed in', 'Ingelogd')), h('small', { class: 'cc-line ' + mode }, line)),
         h('div', { class: 'cc-actions' },
           h('button', { class: 'btn sm', disabled: st.busy || !navigator.onLine, onclick: () => C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet'))) }, T('Sync now', 'Nu synchroniseren')),
-          h('button', { class: 'btn sm ghost', onclick: () => { C.signOut(); App.toast(T('Signed out. Your progress stays on this device.', 'Uitgelogd. Je voortgang blijft op dit toestel.')); } }, T('Sign out', 'Uitloggen'))));
+          h('button', { class: 'btn sm danger', onclick: () => { C.signOut(); App.toast(T('Signed out. Your progress stays on this device.', 'Uitgelogd. Je voortgang blijft op dit toestel.')); } }, T('Sign out', 'Uitloggen'))));
     };
     const off = C.on(draw);
     draw();
@@ -61,9 +61,9 @@
       h('p', { class: 'sub' }, T('This device has its own progress too. Choose which one to keep; the other will be replaced.', 'Dit toestel heeft ook eigen voortgang. Kies welke je wilt houden; de andere wordt vervangen.')
         + (info && info.updated_at ? T(' The cloud was last updated on ', ' De cloud is bijgewerkt op ') + time(info.updated_at) + '.' : '')),
       h('div', { class: 'actions stack' },
-        h('button', { class: 'btn primary', onclick: () => pick('download', close) }, T('Use the progress from the cloud', 'Voortgang uit de cloud gebruiken')),
-        h('button', { class: 'btn', onclick: () => pick('upload', close) }, T('Use the progress from this device', 'Voortgang van dit toestel gebruiken')),
-        h('button', { class: 'btn ghost', onclick: () => pick(null, close) }, T('Cancel and sign out', 'Annuleren en uitloggen'))),
+        h('button', { class: 'btn lg primary', onclick: () => pick('download', close) }, icon('cloud'), T('Use the progress from the cloud', 'Voortgang uit de cloud gebruiken')),
+        h('button', { class: 'btn lg', onclick: () => pick('upload', close) }, icon('phone'), T('Use the progress from this device', 'Voortgang van dit toestel gebruiken')),
+        h('button', { class: 'btn danger', onclick: () => pick(null, close) }, icon('logout'), T('Cancel and sign out', 'Annuleren en uitloggen'))),
     ], { dismiss: false, onClose: () => { if (!done) resolve(null); } });
   });
 
