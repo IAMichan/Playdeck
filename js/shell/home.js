@@ -19,12 +19,13 @@
       : best ? [h('span', null, T('Best', 'Beste')), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, T(m.plays === 1 ? 'play' : 'plays', 'keer gespeeld'))]
       : catTag(g.cat);
-    return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },
-      onclick: () => S.go('#/' + g.id), onkeydown: (e) => { if (e.key === 'Enter') S.go('#/' + g.id); } },
+    // The card itself is no button: the favourite button may not sit inside another control.
+    // The game name is the button; its ::after stretches over the whole card (css/app.css .card-link).
+    return h('div', { class: 'card', style: { animationDelay: Math.min(i * 18, 300) + 'ms' } },
       favBtn,
       g.badge ? h('span', { class: 'badge' }, g.badge) : null,
       S.gameIcon(g),
-      h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
+      h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
