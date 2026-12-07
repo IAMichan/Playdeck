@@ -1,8 +1,8 @@
-/* Storage: everything in localStorage under the prefix "speelkamer:" (the old name; do not change it, or existing progress is lost). */
+/* Storage: everything in localStorage under the prefix "playdeck:" (data under the old prefix is migrated by js/core/legacy.js). */
 (function (App) {
   'use strict';
   /* ---------- storage ---------- */
-  const P = 'speelkamer:'; // old name, on purpose: existing progress stays readable
+  const P = App.legacy.PREFIX;
   App.store = {
     get(k, d) {
       try {

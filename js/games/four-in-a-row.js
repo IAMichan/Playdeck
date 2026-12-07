@@ -107,7 +107,7 @@
     worlds: [[T('First discs', 'Eerste schijven'), 1], [T('Rack work', 'Rekwerk'), 9], [T('Five in a row', 'Vijf op een rij'), 17], [T('Tempo and tactics', 'Tempo en tactiek'), 27], [T('Master of the rack', 'Meester van het rek'), 35]],
     get(n) {
       const [board, k, ai, extra] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const opts = { board, rij: k, ai };
+      const opts = { board, line: k, ai };
       const where = ' (' + BNAME[board] + (k === '5' ? T(', five in a row', ', vijf op een rij') : '') + ')';
       if (extra && extra.moves) {
         return {
@@ -141,7 +141,7 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'vieropeenrij', name: T('Four in a Row', 'Vier op een rij'), cat: 'Bord',
+    id: 'four-in-a-row', name: T('Four in a Row', 'Vier op een rij'), cat: 'board',
     desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
     tags: 'connect four 4 in a row op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
@@ -157,23 +157,23 @@
     players: { min: 2, max: 2 },
     options: [
       { key: 'board', label: T('Rack', 'Rek'), choices: [['76', '7×6'], ['87', '8×7'], ['97', '9×7'], ['55', '5×5']], def: '76' },
-      { key: 'rij', label: T('In a row', 'Op een rij'), choices: [['4', T('Four', 'Vier')], ['5', T('Five', 'Vijf')]], def: '4' },
+      { key: 'line', label: T('In a row', 'Op een rij'), choices: [['4', T('Four', 'Vier')], ['5', T('Five', 'Vijf')]], def: '4' },
     ],
     levels,
     achievements: [
-      { id: 'schuin', name: T('Slant shot', 'Scheve schaats'), desc: T('Beat the computer with a diagonal row.', 'Win van de computer met een schuine rij.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
-      { id: 'snel', name: T('Rocket start', 'Raketstart'), desc: T('Beat the computer within 7 moves.', 'Win van de computer binnen 7 zetten.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
-      { id: 'vijf', name: T('Handful', 'Handvol'), desc: T('Beat the computer in a game of five in a row.', 'Win een potje vijf op een rij van de computer.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.k === 5) },
-      { id: 'groot', name: T('Big racks', 'Grote rekken'), desc: T('Beat the computer on the 9×7 rack.', 'Win op het rek van 9×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 9) },
-      { id: 'klein', name: T('Tight squeeze', 'Krap behuisd'), desc: T('Beat the normal or hard computer on the 5×5 rack.', 'Win op het rek van 5×5 van de normale of moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
-      { id: 'meester', name: T('Rack master', 'Rekmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'reeks', name: T('Unstoppable', 'Niet te stoppen'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'flag', test: () => App.records('vieropeenrij').get('stat:streak', 0) >= 5 },
-      { id: 'vol', name: T('To the brim', 'Tot de rand'), desc: T('Play a game until the rack is completely full.', 'Speel een potje tot het rek helemaal vol is.'), icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
+      { id: 'diagonal', name: T('Slant shot', 'Scheve schaats'), desc: T('Beat the computer with a diagonal row.', 'Win van de computer met een schuine rij.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
+      { id: 'fast', name: T('Rocket start', 'Raketstart'), desc: T('Beat the computer within 7 moves.', 'Win van de computer binnen 7 zetten.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
+      { id: 'five', name: T('Handful', 'Handvol'), desc: T('Beat the computer in a game of five in a row.', 'Win een potje vijf op een rij van de computer.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.k === 5) },
+      { id: 'big', name: T('Big racks', 'Grote rekken'), desc: T('Beat the computer on the 9×7 rack.', 'Win op het rek van 9×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 9) },
+      { id: 'small', name: T('Tight squeeze', 'Krap behuisd'), desc: T('Beat the normal or hard computer on the 5×5 rack.', 'Win op het rek van 5×5 van de normale of moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'master', name: T('Rack master', 'Rekmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'streak', name: T('Unstoppable', 'Niet te stoppen'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'flag', test: () => App.records('four-in-a-row').get('stat:streak', 0) >= 5 },
+      { id: 'full', name: T('To the brim', 'Tot de rand'), desc: T('Play a game until the rack is completely full.', 'Speel een potje tot het rek helemaal vol is.'), icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
     ],
     rules: {
       setup(rng, o) {
         const bd = BOARDS[o && o.board] || BOARDS['76'];
-        const k = String(o && o.rij) === '5' ? 5 : 4;
+        const k = String(o && o.line) === '5' ? 5 : 4;
         return { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0 };
       },
       moves: (s) => { const g = G(s); return winLine(g, s.b) ? [] : g.ORDER.filter((c) => s.b[c] == null); },

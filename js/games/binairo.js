@@ -114,7 +114,7 @@
   })();
 
   App.register({
-    id: 'binairo', name: 'Binairo', cat: 'Logica',
+    id: 'binairo', name: 'Binairo', cat: 'logic',
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,
@@ -154,9 +154,9 @@
       worlds: [[T('First circles', 'Eerste rondjes'), 1], [T('Six by six', 'Zes bij zes'), 11], [T('Eight by eight', 'Acht bij acht'), 21], [T('Under pressure', 'Onder druk'), 31], [T('Ten by ten', 'Tien bij tien'), 41], [T('Master', 'Meester'), 51]],
     },
     achievements: [
-      { id: 'snel6', name: T('Lightning fast', 'Bliksemsnel'), desc: T('Solve a 6×6 within 45 seconds.', 'Los een 6×6 op binnen 45 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 6 && !e.data.extra && e.score <= 45 },
-      { id: 'vlot8', name: T('Quick thinker', 'Vlotte denker'), desc: T('Solve an 8×8 within 3 minutes.', 'Los een 8×8 op binnen 3 minuten.'), icon: 'clock', test: (e) => e.win && e.data && e.data.n === 8 && !e.data.extra && e.score <= 180 },
-      { id: 'tien', name: T('On your own', 'Eigen kracht'), desc: T('Solve a 10×10 without hints.', 'Los een 10×10 op zonder hints.'), icon: 'bulb', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 10 },
+      { id: 'fast6', name: T('Lightning fast', 'Bliksemsnel'), desc: T('Solve a 6×6 within 45 seconds.', 'Los een 6×6 op binnen 45 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 6 && !e.data.extra && e.score <= 45 },
+      { id: 'quick8', name: T('Quick thinker', 'Vlotte denker'), desc: T('Solve an 8×8 within 3 minutes.', 'Los een 8×8 op binnen 3 minuten.'), icon: 'clock', test: (e) => e.win && e.data && e.data.n === 8 && !e.data.extra && e.score <= 180 },
+      { id: 'ten', name: T('On your own', 'Eigen kracht'), desc: T('Solve a 10×10 without hints.', 'Los een 10×10 op zonder hints.'), icon: 'bulb', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 10 },
       { id: 'race', name: T('Beat the clock', 'Klokvast'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'flame', test: (e) => e.win && e.data && e.data.limit > 0 },
       { id: 'blind', name: T('No safety net', 'Zonder vangnet'), desc: T('Solve an 8×8 or larger without mistake marking.', 'Los een 8×8 of groter op zonder foutmarkering.'), icon: 'flag', test: (e) => e.win && e.data && e.data.blind && e.data.n >= 8 },
       { id: 'race10', name: T('Sprint', 'Spurt'), desc: T('Win a time race on 10×10.', 'Win een tijdrace op 10×10.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.limit > 0 && e.data.n === 10 },

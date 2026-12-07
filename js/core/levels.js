@@ -60,7 +60,7 @@
     /** Session to play level n (fixed seed and options). */
     session(game, n) {
       const c = cfg(game, n);
-      return { mode: 'level', level: n, seed: App.hash('speelkamer:level:' + game.id + ':' + n), options: c.options || {}, goal: c.goal || '' };
+      return { mode: 'level', level: n, seed: App.hash('speelkamer:level:' + App.legacy.seedId(game.id) + ':' + n) /* old id and salt: same puzzles as before */, options: c.options || {}, goal: c.goal || '' };
     },
     /** Grades a finished level and stores the best score. Returns { stars, prev, newStars, pass, next }. */
     grade(game, n, res) {

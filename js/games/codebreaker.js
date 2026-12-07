@@ -29,15 +29,15 @@
   .ck-info { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
   /* Variants (solo): classic, no duplicate colours, tight turns and more colours. */
-  const VARS = [['std', T('Classic', 'Klassiek')], ['uniek', T('No repeats', 'Geen dubbele')], ['krap', T('Fewer turns', 'Minder beurten')], ['rijk', T('More colours', 'Meer kleuren')]];
+  const VARS = [['std', T('Classic', 'Klassiek')], ['unique', T('No repeats', 'Geen dubbele')], ['tight', T('Fewer turns', 'Minder beurten')], ['colours', T('More colours', 'Meer kleuren')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   /** Settings for a variant: pegs, colours, turns and whether colours may repeat. */
   function setupOf(len, v) {
     const base = len === 4 ? 6 : 8;
-    if (v === 'uniek') return { len, nc: base, tries: 10, uniq: true };
-    if (v === 'krap') return { len, nc: base, tries: len === 4 ? 7 : 8, uniq: false };
-    if (v === 'rijk') return { len, nc: base + 2, tries: 12, uniq: false };
+    if (v === 'unique') return { len, nc: base, tries: 10, uniq: true };
+    if (v === 'tight') return { len, nc: base, tries: len === 4 ? 7 : 8, uniq: false };
+    if (v === 'colours') return { len, nc: base + 2, tries: 12, uniq: false };
     return { len, nc: base, tries: 10, uniq: false };
   }
   const three = (L) => Math.round(L.len + L.nc / 4 - 1 + (L.uniq ? -0.5 : 0));
@@ -60,7 +60,7 @@
   })();
 
   App.register({
-    id: 'codekraker', name: T('Codebreaker', 'Codekraker'), cat: 'Logica',
+    id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
     daily: true,
@@ -96,13 +96,13 @@
       worlds: [[T('Lockbox', 'Kluisje'), 1], [T('Safe', 'Brandkast'), 11], [T('Bank vault', 'Bankkluis'), 21], [T('Treasure room', 'Schatkamer'), 31], [T('Colour vault', 'Kleurenkluis'), 41], [T('Master cracker', 'Meesterkraker'), 51]],
     },
     achievements: [
-      { id: 'twee', name: T('Clairvoyant', 'Helderziende'), desc: T('Crack a code of 4 or more pegs in 2 guesses.', 'Kraak een code van 4 pinnen of meer in 2 pogingen.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.len >= 4 && e.data.used <= 2 },
-      { id: 'scherp', name: T('Sharp eye', 'Scherpe blik'), desc: T('Crack 4 pegs with repeated colours in 4 guesses or fewer.', 'Kraak 4 pinnen met dubbele kleuren in 4 pogingen of minder.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.len === 4 && !e.data.uniq && e.data.used <= 4 },
-      { id: 'nippertje', name: T('Just in time', 'Op het nippertje'), desc: T('Crack a code with your very last guess.', 'Kraak een code met je allerlaatste poging.'), icon: 'flame', test: (e) => e.win && e.data && e.data.used === e.data.tries },
-      { id: 'krap', name: T('Tight vault', 'Krappe kluis'), desc: T('Win the Fewer turns variant.', 'Win de variant met minder beurten.'), icon: 'lock', test: (e) => e.win && e.data && e.data.var === 'krap' },
-      { id: 'regenboog', name: T('Rainbow', 'Regenboog'), desc: T('Crack a code with 10 colours.', 'Kraak een code met 10 kleuren.'), icon: 'star', test: (e) => e.win && e.data && e.data.nc >= 10 },
-      { id: 'zes', name: T('Six-pegger', 'Zespinner'), desc: T('Crack a code of 6 pegs.', 'Kraak een code van 6 pinnen.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
-      { id: 'w50', name: T('Burglar', 'Inbreker'), desc: T('Crack 50 codes.', 'Kraak 50 codes.'), icon: 'crown', test: () => App.records('codekraker').get('stat:cracked', 0) >= 50 },
+      { id: 'two', name: T('Clairvoyant', 'Helderziende'), desc: T('Crack a code of 4 or more pegs in 2 guesses.', 'Kraak een code van 4 pinnen of meer in 2 pogingen.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.len >= 4 && e.data.used <= 2 },
+      { id: 'sharp', name: T('Sharp eye', 'Scherpe blik'), desc: T('Crack 4 pegs with repeated colours in 4 guesses or fewer.', 'Kraak 4 pinnen met dubbele kleuren in 4 pogingen of minder.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.len === 4 && !e.data.uniq && e.data.used <= 4 },
+      { id: 'lastgasp', name: T('Just in time', 'Op het nippertje'), desc: T('Crack a code with your very last guess.', 'Kraak een code met je allerlaatste poging.'), icon: 'flame', test: (e) => e.win && e.data && e.data.used === e.data.tries },
+      { id: 'tight', name: T('Tight vault', 'Krappe kluis'), desc: T('Win the Fewer turns variant.', 'Win de variant met minder beurten.'), icon: 'lock', test: (e) => e.win && e.data && e.data.var === 'tight' },
+      { id: 'rainbow', name: T('Rainbow', 'Regenboog'), desc: T('Crack a code with 10 colours.', 'Kraak een code met 10 kleuren.'), icon: 'star', test: (e) => e.win && e.data && e.data.nc >= 10 },
+      { id: 'six', name: T('Six-pegger', 'Zespinner'), desc: T('Crack a code of 6 pegs.', 'Kraak een code van 6 pinnen.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
+      { id: 'w50', name: T('Burglar', 'Inbreker'), desc: T('Crack 50 codes.', 'Kraak 50 codes.'), icon: 'crown', test: () => App.records('codebreaker').get('stat:cracked', 0) >= 50 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

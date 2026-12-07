@@ -1,35 +1,35 @@
 (function () {
   const T = App.T;
   const css = `
-  .sf { --sf-sh: var(--ill-shadow); --g: clamp(4px, 1.3vw, 6px); --sf-grain: repeating-linear-gradient(97deg, transparent 0 6px, rgba(110, 62, 20, .1) 6px 7.5px, transparent 7.5px 15px, rgba(255, 240, 210, .18) 15px 16px);
+  .sp { --sp-sh: var(--ill-shadow); --g: clamp(4px, 1.3vw, 6px); --sp-grain: repeating-linear-gradient(97deg, transparent 0 6px, rgba(110, 62, 20, .1) 6px 7.5px, transparent 7.5px 15px, rgba(255, 240, 210, .18) 15px 16px);
     position: relative; width: min(100%, 440px); aspect-ratio: 1; padding: clamp(14px, 4.2vw, 20px); box-sizing: border-box; border-radius: 14px; touch-action: none; container-type: inline-size;
-    border: 2px solid var(--ill-ink); background: var(--sf-grain), var(--p-wood-d); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 4px 0 var(--sf-sh); }
-  [data-theme="dark"] .sf { --sf-sh: rgba(0, 0, 0, .55); }
-  .sf::before { content: ""; position: absolute; inset: clamp(9px, 2.8vw, 14px); border-radius: 8px; border: 2px solid var(--ill-ink); background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); box-shadow: inset 0 4px 0 rgba(0, 0, 0, .3); }
-  .sf-in { position: absolute; inset: clamp(14px, 4.2vw, 20px); }
-  .sf-t { all: unset; box-sizing: border-box; position: absolute; left: 0; top: 0; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--g)) / var(--n));
+    border: 2px solid var(--ill-ink); background: var(--sp-grain), var(--p-wood-d); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 4px 0 var(--sp-sh); }
+  [data-theme="dark"] .sp { --sp-sh: rgba(0, 0, 0, .55); }
+  .sp::before { content: ""; position: absolute; inset: clamp(9px, 2.8vw, 14px); border-radius: 8px; border: 2px solid var(--ill-ink); background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); box-shadow: inset 0 4px 0 rgba(0, 0, 0, .3); }
+  .sp-in { position: absolute; inset: clamp(14px, 4.2vw, 20px); }
+  .sp-t { all: unset; box-sizing: border-box; position: absolute; left: 0; top: 0; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--g)) / var(--n));
     transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform .14s var(--ease), background .3s, color .3s; cursor: pointer;
-    display: grid; place-items: center; border-radius: 7px; border: 2px solid var(--ill-ink); background: var(--sf-grain), var(--p-wood);
+    display: grid; place-items: center; border-radius: 7px; border: 2px solid var(--ill-ink); background: var(--sp-grain), var(--p-wood);
     box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--p-wood-d) 80%, transparent), inset 0 2px 0 rgba(255, 240, 210, .45);
     font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ill-ink); font-size: calc(36cqw / var(--n)); text-shadow: 0 1.5px 0 rgba(255, 240, 210, .55); }
-  .sf-t.ok { color: var(--p-blue); }
-  .sf-t.ok::after { content: ""; position: absolute; bottom: 13%; width: 16%; height: 4px; border-radius: 2px; background: currentColor; }
-  .sf-t:focus-visible { outline: 3px solid var(--p-yellow); outline-offset: 1px; }
-  .sf.done .sf-t { background: var(--sf-grain), var(--p-yellow); color: var(--ill-ink); box-shadow: inset 0 -4px 0 var(--p-orange), inset 0 2px 0 rgba(255, 255, 255, .5); }
-  .sf.done .sf-t::after { display: none; }
-  .sf-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
-  .sf-t.pic { color: transparent; text-shadow: none; background-repeat: no-repeat; }
-  .sf-t.pic i { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 0 rgba(0, 0, 0, .55); }
-  .sf-t.pic.ok::after { display: none; }
-  .sf.done .sf-t.pic { background-color: transparent; box-shadow: none; border-color: transparent; border-radius: 0; }
-  .sf.done .sf-t.pic i { display: none; }
-  .sf-t.col { color: transparent; text-shadow: none; background: var(--sf-grain), var(--tc); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18), inset 0 2px 0 rgba(255, 255, 255, .35); }
-  .sf-t.col.ok::after { background: rgba(255, 255, 255, .8); }
-  .sf.done .sf-t.col { background: var(--sf-grain), var(--tc); }
-  .sf-goal { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
-  .sf-goal .mini { display: grid; width: 54px; height: 54px; gap: 2px; padding: 3px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 6px; background: var(--p-wood-d); }
-  .sf-goal .mini i { border-radius: 2px; }
-  .sf-goal .pic { width: 54px; height: 54px; border: 2px solid var(--ill-ink); border-radius: 6px; background-size: cover; }
+  .sp-t.ok { color: var(--p-blue); }
+  .sp-t.ok::after { content: ""; position: absolute; bottom: 13%; width: 16%; height: 4px; border-radius: 2px; background: currentColor; }
+  .sp-t:focus-visible { outline: 3px solid var(--p-yellow); outline-offset: 1px; }
+  .sp.done .sp-t { background: var(--sp-grain), var(--p-yellow); color: var(--ill-ink); box-shadow: inset 0 -4px 0 var(--p-orange), inset 0 2px 0 rgba(255, 255, 255, .5); }
+  .sp.done .sp-t::after { display: none; }
+  .sp-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .sp-t.pic { color: transparent; text-shadow: none; background-repeat: no-repeat; }
+  .sp-t.pic i { position: absolute; left: 5px; top: 3px; font-style: normal; font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, .92); text-shadow: 0 1px 0 rgba(0, 0, 0, .55); }
+  .sp-t.pic.ok::after { display: none; }
+  .sp.done .sp-t.pic { background-color: transparent; box-shadow: none; border-color: transparent; border-radius: 0; }
+  .sp.done .sp-t.pic i { display: none; }
+  .sp-t.col { color: transparent; text-shadow: none; background: var(--sp-grain), var(--tc); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .18), inset 0 2px 0 rgba(255, 255, 255, .35); }
+  .sp-t.col.ok::after { background: rgba(255, 255, 255, .8); }
+  .sp.done .sp-t.col { background: var(--sp-grain), var(--tc); }
+  .sp-goal { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+  .sp-goal .mini { display: grid; width: 54px; height: 54px; gap: 2px; padding: 3px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 6px; background: var(--p-wood-d); }
+  .sp-goal .mini i { border-radius: 2px; }
+  .sp-goal .pic { width: 54px; height: 54px; border: 2px solid var(--ill-ink); border-radius: 6px; background-size: cover; }
   `;
 
   /* Pictures for the Picture variant: hand-drawn scenes (viewBox 0 0 100 100). */
@@ -72,7 +72,7 @@
   })();
 
   App.register({
-    id: 'schuif', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'Puzzel',
+    id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,
@@ -117,13 +117,13 @@
       worlds: [[T('First slides', 'Eerste schuifjes'), 1], [T('Colourful', 'Kleurrijk'), 11], [T('Pictures', 'Plaatjes'), 21], [T('Thrifty sliding', 'Zuinig schuiven'), 31], [T('Patterns', 'Patronen'), 41], [T('Master slider', 'Meesterschuiver'), 51]],
     },
     achievements: [
-      { id: 'zuinig3', name: T('Thrifty slider', 'Zuinige schuiver'), desc: T('Solve a fully shuffled 3×3 in at most 40 moves.', 'Los een volledig geschudde 3×3 op in hoogstens 40 zetten.'), icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.n === 3 && e.score <= 40 },
-      { id: 'vlot4', name: T('Nimble fingers', 'Vlotte vingers'), desc: T('Solve a 4×4 within 2 minutes.', 'Los een 4×4 op binnen 2 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 4 && e.data.steps >= 300 && e.data.time <= 120 },
-      { id: 'groot', name: T('Grandmaster', 'Grootmeester'), desc: T('Solve a fully shuffled 5×5.', 'Los een volledig geschudde 5×5 op.'), icon: 'crown', test: (e) => e.win && e.data && e.data.n === 5 && e.data.steps >= 800 },
-      { id: 'kunst', name: T('Art lover', 'Kunstkenner'), desc: T('Put a picture back together.', 'Maak een plaatje weer heel.'), icon: 'camera', test: (e) => e.win && e.data && e.data.kind === 'pic' },
-      { id: 'kleur', name: T('Colour splendour', 'Kleurenpracht'), desc: T('Recreate a colour pattern.', 'Leg een kleurpatroon na.'), icon: 'star', test: (e) => e.win && e.data && e.data.kind === 'col' },
-      { id: 'limiet', name: T('Inside the lines', 'Binnen de lijntjes'), desc: T('Win the Move limit variant.', 'Win de variant met zettenlimiet.'), icon: 'flag', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.limit > 0 },
-      { id: 'w50', name: T('Sliding champion', 'Schuifkampioen'), desc: T('Solve 50 sliding puzzles.', 'Los 50 schuifpuzzels op.'), icon: 'trophy', test: () => App.records('schuif').get('stat:solved', 0) >= 50 },
+      { id: 'thrifty3', name: T('Thrifty slider', 'Zuinige schuiver'), desc: T('Solve a fully shuffled 3×3 in at most 40 moves.', 'Los een volledig geschudde 3×3 op in hoogstens 40 zetten.'), icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.n === 3 && e.score <= 40 },
+      { id: 'nimble4', name: T('Nimble fingers', 'Vlotte vingers'), desc: T('Solve a 4×4 within 2 minutes.', 'Los een 4×4 op binnen 2 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 4 && e.data.steps >= 300 && e.data.time <= 120 },
+      { id: 'grandmaster', name: T('Grandmaster', 'Grootmeester'), desc: T('Solve a fully shuffled 5×5.', 'Los een volledig geschudde 5×5 op.'), icon: 'crown', test: (e) => e.win && e.data && e.data.n === 5 && e.data.steps >= 800 },
+      { id: 'art', name: T('Art lover', 'Kunstkenner'), desc: T('Put a picture back together.', 'Maak een plaatje weer heel.'), icon: 'camera', test: (e) => e.win && e.data && e.data.kind === 'pic' },
+      { id: 'colour', name: T('Colour splendour', 'Kleurenpracht'), desc: T('Recreate a colour pattern.', 'Leg een kleurpatroon na.'), icon: 'star', test: (e) => e.win && e.data && e.data.kind === 'col' },
+      { id: 'limit', name: T('Inside the lines', 'Binnen de lijntjes'), desc: T('Win the Move limit variant.', 'Win de variant met zettenlimiet.'), icon: 'flag', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.limit > 0 },
+      { id: 'w50', name: T('Sliding champion', 'Schuifkampioen'), desc: T('Solve 50 sliding puzzles.', 'Los 50 schuifpuzzels op.'), icon: 'trophy', test: () => App.records('sliding-puzzle').get('stat:solved', 0) >= 50 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -163,19 +163,19 @@
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
       const seg = isLevel ? null : ctx.optionSeg('size', [[3, '3×3'], [4, '4×4'], [5, '5×5']], 4);
       const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
-      const inner = h('div', { class: 'sf-in' });
-      const board = h('div', { class: 'sf board', style: { '--n': n } }, inner);
+      const inner = h('div', { class: 'sp-in' });
+      const board = h('div', { class: 'sp board', style: { '--n': n } }, inner);
       const tiles = [];
       for (let t = 1; t < total; t++) {
         const tc = t - 1, x = tc % n, y = (tc / n) | 0;
-        const el = h('button', { class: 'sf-t' + (kind === 'pic' ? ' pic' : kind === 'col' ? ' col' : ''), 'aria-label': T('Tile ', 'Tegel ') + t, onpointerdown: (e) => { e.preventDefault(); tap(t); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(t); } } }, kind === 'pic' ? h('i', null, String(t)) : String(t));
+        const el = h('button', { class: 'sp-t' + (kind === 'pic' ? ' pic' : kind === 'col' ? ' col' : ''), 'aria-label': T('Tile ', 'Tegel ') + t, onpointerdown: (e) => { e.preventDefault(); tap(t); }, onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(t); } } }, kind === 'pic' ? h('i', null, String(t)) : String(t));
         if (kind === 'pic') { el.style.backgroundImage = picUrl(pic); el.style.backgroundSize = n * 100 + '% ' + n * 100 + '%'; el.style.backgroundPosition = (x / (n - 1)) * 100 + '% ' + (y / (n - 1)) * 100 + '%'; }
         if (kind === 'col') el.style.setProperty('--tc', COLORS[colorOf(t)]);
         tiles[t] = el; inner.appendChild(el);
       }
       let goalEl = null;
-      if (kind === 'pic') goalEl = h('div', { class: 'sf-goal' }, h('div', { class: 'pic', style: { backgroundImage: picUrl(pic) } }), h('span', null, T('Put the ', 'Maak '), h('b', null, App.lang === 'nl' ? PICS[pic][0] : PICS[pic][0].toLowerCase()), T(' back together', ' weer heel')));
-      else if (kind === 'col') goalEl = h('div', { class: 'sf-goal' }, h('div', { class: 'mini', style: { gridTemplateColumns: `repeat(${n}, 1fr)` } }, ctx.range(total).map((c) => h('i', { style: { background: c === total - 1 ? 'transparent' : COLORS[colorOfCell(c)] } }))), h('span', null, T('Recreate this pattern, with the gap at the bottom right', 'Leg dit patroon, met het gat rechtsonder')));
+      if (kind === 'pic') goalEl = h('div', { class: 'sp-goal' }, h('div', { class: 'pic', style: { backgroundImage: picUrl(pic) } }), h('span', null, T('Put the ', 'Maak '), h('b', null, App.lang === 'nl' ? PICS[pic][0] : PICS[pic][0].toLowerCase()), T(' back together', ' weer heel')));
+      else if (kind === 'col') goalEl = h('div', { class: 'sp-goal' }, h('div', { class: 'mini', style: { gridTemplateColumns: `repeat(${n}, 1fr)` } }, ctx.range(total).map((c) => h('i', { style: { background: c === total - 1 ? 'transparent' : COLORS[colorOfCell(c)] } }))), h('span', null, T('Recreate this pattern, with the gap at the bottom right', 'Leg dit patroon, met het gat rechtsonder')));
 
       function render() {
         let ok = 0;
@@ -231,7 +231,7 @@
         if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) slideFrom(map[e.key]); }
       });
 
-      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sf-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sp-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
       render();
     },
   });

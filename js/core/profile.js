@@ -37,7 +37,7 @@
       const l = list().filter((x) => x.id !== id);
       if (!l.length) return;
       store.set('profiles', l);
-      Object.keys(localStorage).filter((k) => k.startsWith('speelkamer:p:' + id + ':')).forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).filter((k) => k.startsWith(App.legacy.PREFIX + 'p:' + id + ':')).forEach((k) => localStorage.removeItem(k));
       if (store.get('activeProfile') === id) store.set('activeProfile', l[0].id);
     },
     /** Avatar element (emoji in a coloured circle). */

@@ -1,12 +1,12 @@
 (function () {
   const T = App.T;
   const css = `
-  .sb-wrap { max-width: 440px; cursor: none; border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 4px 0 var(--sb-sh); background: var(--p-navy); --sb-sh: var(--ill-shadow); }
-  [data-theme="dark"] .sb-wrap { --sb-sh: rgba(0, 0, 0, .6); }
-  .sb-wrap .overlay { cursor: pointer; background: rgba(20, 24, 40, .35); backdrop-filter: none; }
-  .sb-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
-  .sb-wrap .overlay p { color: #5b5560; }
-  .sb-hint { font-size: 13px; color: var(--muted); text-align: center; }
+  .bb-wrap { max-width: 440px; cursor: none; border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 4px 0 var(--bb-sh); background: var(--p-navy); --bb-sh: var(--ill-shadow); }
+  [data-theme="dark"] .bb-wrap { --bb-sh: rgba(0, 0, 0, .6); }
+  .bb-wrap .overlay { cursor: pointer; background: rgba(20, 24, 40, .35); backdrop-filter: none; }
+  .bb-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
+  .bb-wrap .overlay p { color: #5b5560; }
+  .bb-hint { font-size: 13px; color: var(--muted); text-align: center; }
   `;
   const W = 400, H = 500, COLS = 10, GAP = 4, SIDE = 14, TOP = 58, BH = 15;
   const BW = (W - SIDE * 2 - GAP * (COLS - 1)) / COLS;
@@ -81,7 +81,7 @@
   }
 
   App.register({
-    id: 'steenbreker', name: T('Brick Breaker', 'Steenbreker'), cat: 'Arcade',
+    id: 'brick-breaker', name: T('Brick Breaker', 'Steenbreker'), cat: 'arcade',
     desc: T('Bounce the ball off the bricks and clear every level.', 'Kaats de bal tegen de stenen en ruim elk level op.'),
     tags: 'breakout arkanoid bricks',
     daily: true,
@@ -104,11 +104,11 @@
     achievements: [
       { id: 'p5000', name: T('Wrecking Ball', 'Sloopkogel'), desc: T('Score 5,000 points in one game.', 'Haal 5.000 punten in één potje.'), icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 5000 },
       { id: 'lv8', name: T('Stayer', 'Volhouder'), desc: T('Reach level 8 in one game.', 'Haal level 8 in één potje.'), icon: 'flag', test: (e) => e.mode !== 'level' && e.data && e.data.stage >= 8 },
-      { id: 'vuur', name: T('Fire Breather', 'Vuurspuwer'), desc: T('Break 15 bricks with one fireball.', 'Breek 15 stenen met één vuurbal.'), icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
-      { id: 'ballen5', name: T('Ball Pit', 'Ballenbak'), desc: T('Have 5 balls in play at once.', 'Heb 5 ballen tegelijk in het spel.'), icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
-      { id: 'eenleven', name: T('On the Edge', 'Op het randje'), desc: T('Clear a field in One life.', 'Ruim een veld op bij Eén leven.'), icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
-      { id: 'snel3', name: T('Supersonic', 'Supersonisch'), desc: T('Clear 3 fields in Fast.', 'Ruim 3 velden op bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
-      { id: 'stenen5000', name: T('Stonemason', 'Steenhouwer'), desc: T('Break 5,000 bricks in total.', 'Breek in totaal 5.000 stenen.'), icon: 'crown', test: () => App.records('steenbreker').get('stat:bricks', 0) >= 5000 },
+      { id: 'fire', name: T('Fire Breather', 'Vuurspuwer'), desc: T('Break 15 bricks with one fireball.', 'Breek 15 stenen met één vuurbal.'), icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
+      { id: 'balls5', name: T('Ball Pit', 'Ballenbak'), desc: T('Have 5 balls in play at once.', 'Heb 5 ballen tegelijk in het spel.'), icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
+      { id: 'onelife', name: T('On the Edge', 'Op het randje'), desc: T('Clear a field in One life.', 'Ruim een veld op bij Eén leven.'), icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
+      { id: 'fast3', name: T('Supersonic', 'Supersonisch'), desc: T('Clear 3 fields in Fast.', 'Ruim 3 velden op bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
+      { id: 'bricks5000', name: T('Stonemason', 'Steenhouwer'), desc: T('Break 5,000 bricks in total.', 'Breek in totaal 5.000 stenen.'), icon: 'crown', test: () => App.records('brick-breaker').get('stat:bricks', 0) >= 5000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -126,9 +126,9 @@
       root.appendChild(bar);
       if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['one', T('One life', 'Eén leven')], ['fast', T('Fast', 'Snel')], ['design', T('Designs', 'Ontwerpen')]], 'classic')));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
-      wrap.classList.add('sb-wrap');
+      wrap.classList.add('bb-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'sb-hint' }, touch ? T('Drag to move · tap to launch', 'Sleep om te bewegen · tik om te lanceren') : T('Mouse or arrow keys · space launches · P pauses', 'Muis of pijltjes · spatie lanceert · P pauzeert')));
+      root.appendChild(h('div', { class: 'bb-hint' }, touch ? T('Drag to move · tap to launch', 'Sleep om te bewegen · tik om te lanceren') : T('Mouse or arrow keys · space launches · P pauses', 'Muis of pijltjes · spatie lanceert · P pauzeert')));
 
       let pal = null, palTheme = null;
       const colors = () => {

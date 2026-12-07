@@ -20,13 +20,13 @@
   --bad: #D6453D;
   --bad-soft: rgba(214, 69, 61, .12);
   --warn: #E07A1F;
-  --c-logica: #7B5CC8;
-  --c-puzzel: #3A78C9;
-  --c-woord: #4E9F5E;
+  --c-logic: #7B5CC8;
+  --c-puzzle: #3A78C9;
+  --c-words: #4E9F5E;
   --c-arcade: #D6453D;
-  --c-bord: #EE8E33;
-  --c-kaart: #2E9C9A;
-  --c-kennis: #E0679A;
+  --c-board: #EE8E33;
+  --c-cards: #2E9C9A;
+  --c-trivia: #E0679A;
   --hi: #F2C641;
   --hi-ink: #231F2A;
   --toy: 0 3px 0 var(--edge);
@@ -117,7 +117,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 
 /* home screen */
 .hero h1 { font-weight: 850; letter-spacing: -.03em; }
-.hero h1 span { color: var(--c-logica) !important; }
+.hero h1 span { color: var(--c-logic) !important; }
 [data-theme="dark"] .hero h1 span { color: #A78BF0 !important; }
 .hero .pill { border: 2px solid var(--edge); border-radius: 99px; background: var(--surface); color: var(--ink-2); font-weight: 600; box-shadow: var(--toy-sm); }
 .dot-live { background: var(--p-green); box-shadow: 0 0 0 2px var(--edge); }
@@ -153,7 +153,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .chip.active .n { background: color-mix(in srgb, var(--edge) 16%, transparent); }
 
 /* featured and game cards */
-.feature .f-art { background: color-mix(in srgb, var(--c-logica) 16%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
+.feature .f-art { background: color-mix(in srgb, var(--c-logic) 16%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
 @media (max-width: 640px) { .feature .f-art { border-left: 0; border-top: 0; border-bottom: 2px solid var(--edge); } }
 .cat-tag { border: 2px solid var(--edge); font-family: var(--round); font-weight: 800; box-shadow: var(--toy-sm); }
 .cat-tag .sw { width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--edge); }

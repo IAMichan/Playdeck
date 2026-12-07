@@ -60,7 +60,7 @@
     { id: 'nearby', name: T('Off the grid', 'Zonder internet'), desc: T('Play a game via Nearby.', 'Speel een potje via Dichtbij.'), icon: 'wifi', test: (e, s) => s.modes.nearby >= 1 },
     { id: 'online1', name: T('Globetrotter', 'Wereldburger'), desc: T('Play an online game.', 'Speel een online potje.'), icon: 'globe', test: (e, s) => s.modes.online >= 1 },
     { id: 'night', name: T('Night owl', 'Nachtuil'), desc: T('Win a game between 0:00 and 5:00.', 'Win een potje tussen 0:00 en 5:00.'), icon: 'moon', test: (e) => e.win && new Date().getHours() < 5 },
-    { id: 'nohint', name: T('No help needed', 'Zonder hulp'), desc: T('Win a puzzle without hints.', 'Win een puzzel zonder hints.'), icon: 'bulb', test: (e) => e.win && e.hints === 0 && App.byId[e.game] && App.byId[e.game].cat === 'Logica' },
+    { id: 'nohint', name: T('No help needed', 'Zonder hulp'), desc: T('Win a puzzle without hints.', 'Win een puzzel zonder hints.'), icon: 'bulb', test: (e) => e.win && e.hints === 0 && App.byId[e.game] && App.byId[e.game].cat === 'logic' },
     { id: 'lvl10', name: T('Level 10', 'Niveau 10'), desc: T('Reach level 10.', 'Bereik niveau 10.'), icon: 'medal', test: (e, s) => levelInfo(s.xp).level >= 10 },
     { id: 'lvl25', name: T('Level 25', 'Niveau 25'), desc: T('Reach level 25.', 'Bereik niveau 25.'), icon: 'crown', test: (e, s) => levelInfo(s.xp).level >= 25 },
     { id: 'lvl50', name: T('Level 50', 'Niveau 50'), desc: T('Reach level 50.', 'Bereik niveau 50.'), icon: 'crown', test: (e, s) => levelInfo(s.xp).level >= 50 },
@@ -112,7 +112,7 @@
     if (ev.mode === 'duel') xp += ev.duelResult > 0 ? 30 : 10;
     if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
     if (ev.record) xp += 10;
-    if (ev.win && ev.hints === 0 && game && game.cat === 'Logica') xp += 10;
+    if (ev.win && ev.hints === 0 && game && game.cat === 'logic') xp += 10;
     const lv = ev.options && (ev.options.level || ev.options.lvl);
     if (ev.win && (lv === 'hard' || lv === 'expert' || lv === 2)) xp += 15;
     return xp;
@@ -174,12 +174,12 @@
     dailyOptions(game, date) {
       const r = App.makeRng(App.dailySeed(game.id + ':opts', date));
       const presets = {
-        moorddoku: () => ({ level: r.pick(['easy', 'normal', 'normal', 'hard']) }),
+        murderdoku: () => ({ level: r.pick(['easy', 'normal', 'normal', 'hard']) }),
         sudoku: () => ({ level: r.pick(['easy', 'medium', 'medium', 'hard']) }),
         binairo: () => ({ size: r.pick([6, 8, 8]) }),
         nonogram: () => ({ size: 10 }),
-        codekraker: () => ({ len: 4 }),
-        lichtjes: () => ({ lvl: r.pick([1, 2]) }),
+        codebreaker: () => ({ len: 4 }),
+        'lights-out': () => ({ lvl: r.pick([1, 2]) }),
       };
       return (presets[game.id] || (() => ({})))();
     },

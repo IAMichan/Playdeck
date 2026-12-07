@@ -8,45 +8,45 @@
   const TUFT = "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 17l-1.4-4M11 17l.2-5M14 17l1.6-4" stroke="#2F7140" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>') + "\")";
 
   const css = `
-  .mv-wrap { width: min(100%, var(--mv-max)); display: flex; flex-direction: column; gap: 14px; align-items: center; }
-  .mv-frame { width: 100%; padding: var(--mv-pad); border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
+  .ms-wrap { width: min(100%, var(--ms-max)); display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .ms-frame { width: 100%; padding: var(--ms-pad); border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
     background-color: var(--p-wood-d);
     background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, transparent 3px 11px, rgba(0,0,0,.07) 11px 13px, transparent 13px 22px); }
-  .mv { display: grid; width: 100%; aspect-ratio: var(--mv-ar); gap: 0; border-radius: 6px; overflow: hidden; border: 2px solid var(--ill-ink); background: #6E4A2C; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
-  .mv > button { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; font-weight: 800; font-size: var(--mv-fs); line-height: 1; font-variant-numeric: tabular-nums; position: relative; min-width: 0; min-height: 0;
+  .ms { display: grid; width: 100%; aspect-ratio: var(--ms-ar); gap: 0; border-radius: 6px; overflow: hidden; border: 2px solid var(--ill-ink); background: #6E4A2C; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
+  .ms > button { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; font-weight: 800; font-size: var(--ms-fs); line-height: 1; font-variant-numeric: tabular-nums; position: relative; min-width: 0; min-height: 0;
     background: #6DB255; box-shadow: inset 0 2px 0 rgba(255,255,255,.22), inset 0 -3px 0 rgba(20,60,30,.22); transition: background-color .12s, filter .12s; }
-  .mv > button[data-k="1"] { background-color: #5FA34B; }
-  .mv > button[data-g]:not(.open):not(.flag):not(.mine):not(.boom) { background-image: ${TUFT}; background-size: 70% 70%; background-repeat: no-repeat; background-position: var(--mv-gp, 50% 60%); }
-  .mv:not(.lost):not(.won) > button:not(.open):hover { filter: brightness(1.1); }
-  .mv > button:not(.open):active { filter: brightness(.95); }
-  .mv > button:focus-visible, .mv > button.cur { outline: 2.5px solid var(--p-yellow); outline-offset: -3px; z-index: 1; }
-  .mv > button.open, .mv > button.mine, .mv > button.wrong.open { background: #EBCF9C; box-shadow: inset 0 2px 0 rgba(110,74,44,.18); cursor: default; }
-  .mv > button.open[data-k="1"], .mv > button.mine[data-k="1"] { background-color: #E2C38C; }
-  .mv > button.open { animation: mvOpen .2s var(--ease) both; }
-  .mv > button svg { width: 74%; height: 74%; overflow: visible; }
-  .mv > button.flag svg { animation: pop .2s var(--ease); }
-  .mv > button.open.shake { animation: shake .35s; }
-  .mv > button.boom, .mv > button.boom:hover { background: #D6453D; box-shadow: inset 0 0 0 2px var(--ill-ink); filter: none; }
-  .mv > button.boom svg { animation: mvBoom .45s var(--ease); }
-  .mv > button.boom::before { content: ""; position: absolute; inset: 6%; background: #F2C641; clip-path: polygon(50% 0, 61% 30%, 95% 18%, 72% 45%, 100% 62%, 66% 66%, 72% 100%, 50% 76%, 26% 100%, 32% 68%, 0 64%, 28% 46%, 6% 16%, 39% 31%); }
-  .mv > button.boom svg { position: relative; }
-  .mv > button.wrong::after { content: ""; position: absolute; inset: 18%; background: linear-gradient(45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%); }
-  .mv > button.n1 { color: #2F64B4; } .mv > button.n2 { color: #2E7D43; } .mv > button.n3 { color: #C2342C; }
-  .mv > button.n4 { color: #5B3FA6; } .mv > button.n5 { color: #A8521A; } .mv > button.n6 { color: #1F7F7D; }
-  .mv > button.n7 { color: #231F2A; } .mv > button.n8 { color: #6B6372; }
-  .mv.lost > button:not(.open):not(.mine):not(.boom):not(.flag) { filter: saturate(.45) brightness(.92); }
-  .mv.won > button.flag { animation: mvWave .5s var(--ease) both; }
+  .ms > button[data-k="1"] { background-color: #5FA34B; }
+  .ms > button[data-g]:not(.open):not(.flag):not(.mine):not(.boom) { background-image: ${TUFT}; background-size: 70% 70%; background-repeat: no-repeat; background-position: var(--ms-gp, 50% 60%); }
+  .ms:not(.lost):not(.won) > button:not(.open):hover { filter: brightness(1.1); }
+  .ms > button:not(.open):active { filter: brightness(.95); }
+  .ms > button:focus-visible, .ms > button.cur { outline: 2.5px solid var(--p-yellow); outline-offset: -3px; z-index: 1; }
+  .ms > button.open, .ms > button.mine, .ms > button.wrong.open { background: #EBCF9C; box-shadow: inset 0 2px 0 rgba(110,74,44,.18); cursor: default; }
+  .ms > button.open[data-k="1"], .ms > button.mine[data-k="1"] { background-color: #E2C38C; }
+  .ms > button.open { animation: mvOpen .2s var(--ease) both; }
+  .ms > button svg { width: 74%; height: 74%; overflow: visible; }
+  .ms > button.flag svg { animation: pop .2s var(--ease); }
+  .ms > button.open.shake { animation: shake .35s; }
+  .ms > button.boom, .ms > button.boom:hover { background: #D6453D; box-shadow: inset 0 0 0 2px var(--ill-ink); filter: none; }
+  .ms > button.boom svg { animation: mvBoom .45s var(--ease); }
+  .ms > button.boom::before { content: ""; position: absolute; inset: 6%; background: #F2C641; clip-path: polygon(50% 0, 61% 30%, 95% 18%, 72% 45%, 100% 62%, 66% 66%, 72% 100%, 50% 76%, 26% 100%, 32% 68%, 0 64%, 28% 46%, 6% 16%, 39% 31%); }
+  .ms > button.boom svg { position: relative; }
+  .ms > button.wrong::after { content: ""; position: absolute; inset: 18%; background: linear-gradient(45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%); }
+  .ms > button.n1 { color: #2F64B4; } .ms > button.n2 { color: #2E7D43; } .ms > button.n3 { color: #C2342C; }
+  .ms > button.n4 { color: #5B3FA6; } .ms > button.n5 { color: #A8521A; } .ms > button.n6 { color: #1F7F7D; }
+  .ms > button.n7 { color: #231F2A; } .ms > button.n8 { color: #6B6372; }
+  .ms.lost > button:not(.open):not(.mine):not(.boom):not(.flag) { filter: saturate(.45) brightness(.92); }
+  .ms.won > button.flag { animation: mvWave .5s var(--ease) both; }
   @keyframes mvOpen { from { transform: scale(.7); opacity: .3; } to { transform: none; opacity: 1; } }
   @keyframes mvBoom { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
   @keyframes mvWave { 0%, 100% { transform: none; } 50% { transform: translateY(-12%); } }
-  .mv-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
-  .mv-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
-  .mv > button.void, .mv > button.void:hover { background: transparent; box-shadow: none; cursor: default; pointer-events: none; filter: none;
+  .ms-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
+  .ms-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .ms > button.void, .ms > button.void:hover { background: transparent; box-shadow: none; cursor: default; pointer-events: none; filter: none;
     background-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,.16) 0 18%, transparent 19%); }
-  .mv-race { width: 100%; height: 12px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
-  .mv-race i { display: block; height: 100%; background: var(--p-green); border-right: 2px solid var(--ill-ink); transition: width .25s linear;
+  .ms-race { width: 100%; height: 12px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
+  .ms-race i { display: block; height: 100%; background: var(--p-green); border-right: 2px solid var(--ill-ink); transition: width .25s linear;
     background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
-  .mv-race.low i { background-color: var(--p-red); }
+  .ms-race.low i { background-color: var(--p-red); }
   `;
 
   // Variants selectable in solo. The default is not part of the record key, so old records stay valid.
@@ -59,17 +59,17 @@
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
-  const SHAPES = { rect: T('Rectangle', 'Rechthoek'), ruit: T('Diamond', 'Ruit'), kruis: T('Cross', 'Kruis'), donut: 'Donut', rooster: T('Grid', 'Rooster') };
+  const SHAPES = { rect: T('Rectangle', 'Rechthoek'), diamond: T('Diamond', 'Ruit'), cross: T('Cross', 'Kruis'), donut: 'Donut', grid: T('Grid', 'Rooster') };
   /** Cells that do not exist (1) for a shape. */
   function shapeMask(shape, W, H) {
     const m = new Uint8Array(W * H);
     const cr = (H - 1) / 2, cc = (W - 1) / 2;
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
       const i = r * W + c, dr = Math.abs(r - cr) / (H / 2), dc = Math.abs(c - cc) / (W / 2);
-      if (shape === 'ruit' && dr + dc > 1.08) m[i] = 1;
-      if (shape === 'kruis' && dr > 0.36 && dc > 0.36) m[i] = 1;
+      if (shape === 'diamond' && dr + dc > 1.08) m[i] = 1;
+      if (shape === 'cross' && dr > 0.36 && dc > 0.36) m[i] = 1;
       if (shape === 'donut' && dr < 0.3 && dc < 0.3) m[i] = 1;
-      if (shape === 'rooster' && r % 4 === 2 && c % 4 === 2 && r < H - 1 && c < W - 1) m[i] = 1;
+      if (shape === 'grid' && r % 4 === 2 && c % 4 === 2 && r < H - 1 && c < W - 1) m[i] = 1;
     }
     return m;
   }
@@ -81,8 +81,8 @@
     const t = (n - 1) / 59;
     const size = Math.min(16, 8 + Math.round(t * 8 + (n % 3 === 0 ? 1 : 0)));
     const W = size, H = n % 4 === 2 && size > 9 ? size - 2 : size;
-    const shapes = ['rect', 'rect', 'ruit', 'rect', 'kruis', 'rect', 'donut', 'rect', 'rooster'];
-    const shape = n <= 12 ? 'rect' : n <= 24 ? ['rect', 'ruit', 'kruis'][n % 3] : shapes[n % shapes.length];
+    const shapes = ['rect', 'rect', 'diamond', 'rect', 'cross', 'rect', 'donut', 'rect', 'grid'];
+    const shape = n <= 12 ? 'rect' : n <= 24 ? ['rect', 'diamond', 'cross'][n % 3] : shapes[n % shapes.length];
     const mask = shapeMask(shape, W, H);
     const cells = W * H - mask.reduce((a, b) => a + b, 0);
     const dens = 0.11 + t * 0.095 + (n % 5 === 0 ? 0.01 : 0);
@@ -93,14 +93,14 @@
     const t3 = Math.ceil(safe * 0.45), t2 = Math.ceil(safe * 0.9);
     const word = shape === 'rect' ? T('the field', 'het veld') : T('the ' + SHAPES[shape].toLowerCase() + ' field', 'het ' + SHAPES[shape].toLowerCase() + 'veld');
     return {
-      options: { level: 'custom', w: W, h: H, mines, shape, mode: race ? 'race' : 'nogok', limit },
+      options: { level: 'custom', w: W, h: H, mines, shape, mode: race ? 'race' : 'noguess', limit },
       goal: race ? T('Clear ' + word + ' within ' + App.fmtTime(limit), 'Ruim ' + word + ' binnen ' + App.fmtTime(limit)) : T('Clear ' + word + ' (' + mines + ' mines)', 'Ruim ' + word + ' (' + mines + ' mijnen)'),
       stars: [99999, t2, t3],
     };
   }
 
   App.register({
-    id: 'mijnenveger', name: T('Minesweeper', 'Mijnenveger'), cat: 'Logica',
+    id: 'minesweeper', name: T('Minesweeper', 'Mijnenveger'), cat: 'logic',
     desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,
@@ -131,13 +131,13 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'snel', name: T('Lightning sweeper', 'Bliksemveger'), desc: T('Clear an easy field within 20 seconds.', 'Ruim een makkelijk veld binnen 20 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
+      { id: 'fast', name: T('Lightning sweeper', 'Bliksemveger'), desc: T('Clear an easy field within 20 seconds.', 'Ruim een makkelijk veld binnen 20 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
       { id: 'hard', name: T('Mine master', 'Mijnenmeester'), desc: T('Clear a hard 16 by 16 field.', 'Ruim een moeilijk veld van 16 bij 16.'), icon: 'crown', test: (e) => e.win && e.options && e.options.level === 'hard' },
-      { id: 'novlag', name: T('No flags', 'Zonder vlaggen'), desc: T('Clear a field with at least 20 mines without a single flag.', 'Ruim een veld met minstens 20 mijnen zonder één vlag.'), icon: 'flag', test: (e) => e.win && e.data && e.data.flags === 0 && e.data.mines >= 20 },
+      { id: 'noflags', name: T('No flags', 'Zonder vlaggen'), desc: T('Clear a field with at least 20 mines without a single flag.', 'Ruim een veld met minstens 20 mijnen zonder één vlag.'), icon: 'flag', test: (e) => e.win && e.data && e.data.flags === 0 && e.data.mines >= 20 },
       { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.mode === 'race' },
-      { id: 'vormen', name: T('Shape shifter', 'Vormvast'), desc: T('Clear a field in all four shapes.', 'Ruim een veld in alle vier de vormen.'), icon: 'star', test: () => App.records('mijnenveger').get('stat:shapes', []).length >= 4 },
-      { id: 'logica', name: T('No gambler', 'Geen gokker'), desc: T('Clear 10 fields without guessing.', 'Ruim 10 velden zonder gokken.'), icon: 'bulb', test: () => App.records('mijnenveger').get('stat:nogok', 0) >= 10 },
-      { id: 'duizend', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Open 5,000 safe squares in total.', 'Open in totaal 5000 veilige vakjes.'), icon: 'medal', test: () => App.records('mijnenveger').get('stat:opened', 0) >= 5000 },
+      { id: 'shapes', name: T('Shape shifter', 'Vormvast'), desc: T('Clear a field in all four shapes.', 'Ruim een veld in alle vier de vormen.'), icon: 'star', test: () => App.records('minesweeper').get('stat:shapes', []).length >= 4 },
+      { id: 'logic', name: T('No gambler', 'Geen gokker'), desc: T('Clear 10 fields without guessing.', 'Ruim 10 velden zonder gokken.'), icon: 'bulb', test: () => App.records('minesweeper').get('stat:noguess', 0) >= 10 },
+      { id: 'springclean', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Open 5,000 safe squares in total.', 'Open in totaal 5000 veilige vakjes.'), icon: 'medal', test: () => App.records('minesweeper').get('stat:opened', 0) >= 5000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -145,7 +145,7 @@
       const custom = lvOpt === 'custom' && ctx.mode === 'level';
       const level = custom ? 'custom' : LV[lvOpt] ? lvOpt : 'easy';
       const shape = custom ? ctx.option('shape', 'rect') : variant(ctx, 'shape', 'rect', Object.keys(SHAPES));
-      const mode = custom ? ctx.option('mode', 'nogok') : variant(ctx, 'mode', 'classic', ['classic', 'nogok', 'race']);
+      const mode = custom ? ctx.option('mode', 'noguess') : variant(ctx, 'mode', 'classic', ['classic', 'noguess', 'race']);
       const W = custom ? ctx.option('w', 9) : LV[level][0], H = custom ? ctx.option('h', 9) : LV[level][1];
       const total = W * H;
       const hole = shapeMask(shape, W, H);
@@ -153,7 +153,7 @@
       const M = custom ? ctx.option('mines', 10) : Math.max(4, Math.round(LV[level][2] * (total - holes) / total));
       const label = custom ? 'level ' + ctx.session.level : LV[level][3];
       const safeTotal = total - holes - M;
-      const fair = mode === 'nogok' || custom;
+      const fair = mode === 'noguess' || custom;
       const limit = mode === 'race' ? (custom ? ctx.option('limit', 120) : RACE[level]) : 0;
       const mine = new Uint8Array(total), open = new Uint8Array(total), flag = new Uint8Array(total), num = new Uint8Array(total);
       let placed = false, over = false, flagMode = false, opened = 0, flags = 0, cur = -1;
@@ -169,7 +169,7 @@
       };
 
       const bar = ctx.bar([{ key: 'm', label: T('Mines', 'Mijnen'), value: M, hl: true }, { key: 't', label: limit ? T('Left', 'Over') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'lv', label: T('Field', 'Veld'), value: W + '×' + H }]);
-      const raceEl = limit ? h('div', { class: 'mv-race' }, h('i', { style: { width: '100%' } })) : null;
+      const raceEl = limit ? h('div', { class: 'ms-race' }, h('i', { style: { width: '100%' } })) : null;
       const timer = ctx.timer((s) => {
         if (!limit) return bar.set('t', ctx.fmtTime(s));
         const left = Math.max(0, limit - s);
@@ -179,24 +179,24 @@
         if (left <= 0 && !over) timeUp();
       });
       const seg = custom ? null : ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'easy');
-      const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['nogok', T('No guessing', 'Geen gok')], ['race', T('Time race', 'Tijdrace')]], 'classic');
+      const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['noguess', T('No guessing', 'Geen gok')], ['race', T('Time race', 'Tijdrace')]], 'classic');
       const shapeSeg = variantSeg(ctx, 'shape', Object.entries(SHAPES), 'rect');
-            const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
+            const board = h('div', { class: 'ms board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
       const cells = ctx.range(total).map((i) => {
         const r = (i / W) | 0, c = i % W, ds = { i, k: (r + c) % 2 };
         if ((r * r * 5 + c * c * 3 + r * c * 7 + c) % 7 === 0) ds.g = 1;
         if (hole[i]) { const v = h('button', { class: 'void', tabindex: '-1', 'aria-hidden': 'true', dataset: { i } }); board.appendChild(v); return v; }
         const b = h('button', { 'aria-label': T('Closed', 'Dicht'), dataset: ds });
-        if (ds.g) b.style.setProperty('--mv-gp', (30 + (r * 17 + c * 29) % 40) + '% ' + (40 + (r * 11 + c * 5) % 30) + '%');
+        if (ds.g) b.style.setProperty('--ms-gp', (30 + (r * 17 + c * 29) % 40) + '% ' + (40 + (r * 11 + c * 5) % 30) + '%');
         board.appendChild(b); return b;
       });
       const flagBtn = ctx.btn(T('Flag', 'Vlag'), () => setFlagMode(!flagMode), '', 'flag');
       flagBtn.setAttribute('aria-pressed', 'false');
-      const wrap = h('div', { class: 'mv-wrap', style: { '--mv-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--mv-pad': (W > 12 ? 7 : 10) + 'px' } },
+      const wrap = h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } },
         raceEl,
-        h('div', { class: 'mv-frame' }, board),
-        h('div', { class: 'mv-tools' }, ctx.btn(T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
-        h('div', { class: 'mv-hint' }, T('Long press or right-click to place a flag', 'Lang drukken of rechtsklik zet een vlag')));
+        h('div', { class: 'ms-frame' }, board),
+        h('div', { class: 'ms-tools' }, ctx.btn(T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
+        h('div', { class: 'ms-hint' }, T('Long press or right-click to place a flag', 'Lang drukken of rechtsklik zet een vlag')));
 
       function setFlagMode(v) { flagMode = v; flagBtn.classList.toggle('on', v); flagBtn.setAttribute('aria-pressed', String(v)); }
 
@@ -324,7 +324,7 @@
         countOpened();
         const sh = ctx.stat('shapes', []);
         if (shape !== 'rect' && !sh.includes(shape)) ctx.setStat('shapes', sh.concat(shape));
-        if (fair) ctx.setStat('nogok', ctx.stat('nogok', 0) + 1);
+        if (fair) ctx.setStat('noguess', ctx.stat('noguess', 0) + 1);
         const where = custom ? label : T(label, 'niveau ' + label.toLowerCase());
         ctx.timeout(() => ctx.finish({ win: true, score: t, title: T('Field cleared', 'Veld geruimd'), text: T('All mines avoided on ' + where + (shape !== 'rect' ? ', on a ' + SHAPES[shape].toLowerCase() : '') + '.', 'Alle mijnen ontweken in ' + where + (shape !== 'rect' ? ', op een ' + SHAPES[shape].toLowerCase() : '') + '.'), data: { flags: flagsUsed, mines: M, mode, shape }, stats: [[T('Time', 'Tijd'), ctx.fmtTime(t)], [T('Field', 'Veld'), W + '×' + H], [T('Mines', 'Mijnen'), M]] }), 350);
       }
@@ -358,7 +358,7 @@
 
       // pointer: tap = open (or flag in flag mode), long press = flag
       let press = null, lastLong = 0;
-      const idx = (e) => { const b = e.target.closest('.mv > button'); return b ? +b.dataset.i : -1; };
+      const idx = (e) => { const b = e.target.closest('.ms > button'); return b ? +b.dataset.i : -1; };
       ctx.on(board, 'pointerdown', (e) => {
         if (e.button !== 0 || over) return;
         const i = idx(e); if (i < 0) return;

@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   const App = (window.App = window.App || {});
-  const KEY = 'speelkamer:lang'; // same prefix as App.store
+  const KEY = App.legacy.PREFIX + 'lang'; // same prefix as App.store
   const LANGS = { en: 'English', nl: 'Nederlands' };
   let lang = 'en';
   try {

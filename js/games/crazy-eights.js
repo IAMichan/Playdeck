@@ -9,7 +9,7 @@
   const SUIT_SYM = { h: '♥', r: '♦', s: '♠', k: '♣' };
   const SUIT_NAME = { h: T('hearts', 'harten'), r: T('diamonds', 'ruiten'), s: T('spades', 'schoppen'), k: T('clubs', 'klaveren') };
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H', 'A'];
-  const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'heer'), A: T('ace', 'aas') };
+  const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'king'), A: T('ace', 'aas') };
   /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
   const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
   const showRank = (r) => RANK_SHOW[r] || r;
@@ -66,7 +66,7 @@
 
   function canPlay(s, c) {
     // Strict: you may not go out on an action card
-    if (s.rule === 'streng' && s.hands[s.turn].length === 1 && SPECIAL.has(rank(c))) return false;
+    if (s.rule === 'strict' && s.hands[s.turn].length === 1 && SPECIAL.has(rank(c))) return false;
     if (s.pending > 0) return rank(c) === '2' || isJoker(c);
     if (isJoker(c) || rank(c) === 'B') return true;
     if (s.free) return true;
@@ -103,7 +103,7 @@
     setup(rng, options, n) {
       n = Math.max(2, Math.min(4, n || 2));
       const per = +(options && options.hand) === 5 ? 5 : 7;
-      const rule = ['streng', 'heer'].includes(options && options.rule) ? options.rule : 'klassiek';
+      const rule = ['strict', 'king'].includes(options && options.rule) ? options.rule : 'classic';
       const deck = [];
       for (const su of SUITS) for (const r of RANKS) deck.push(r + su);
       deck.push('X1', 'X2');
@@ -157,7 +157,7 @@
       const r = rank(c);
       if (r === '2') { s.pending += 2; s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
       else if (r === 'X') { s.pending += 5; s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
-      else if (r === '7' || (r === 'H' && s.rule === 'heer')) { s.turn = p; log.again = true; }
+      else if (r === '7' || (r === 'H' && s.rule === 'king')) { s.turn = p; log.again = true; }
       else if (r === '8') { log.skip = nextSeat(s, p); s.turn = nextSeat(s, p, 2); }
       else if (r === 'B') { s.suit = m.suit; log.suit = m.suit; s.turn = nextSeat(s, p); }
       else if (r === 'A') { s.dir = -s.dir; log.rev = true; if (s.n === 2) { s.turn = p; log.again = true; } else s.turn = nextSeat(s, p); }
@@ -207,9 +207,9 @@
         if (r === '2') v += danger ? 6 : 2;
         if (r === '8') v += danger ? 5 : 1.5;
         if (r === 'B') v += rest.length <= 1 ? 4 : -5;
-        if (s.rule === 'streng' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // don't play your last action card as your final card
-        if (s.rule === 'streng' && SPECIAL.has(r) && rest.length <= 2) v += 2;
-        if (r === '7' || (r === 'H' && s.rule === 'heer') || (r === 'A' && s.n === 2)) v += rest.some((x) => x !== c && (suit(x) === suit(c) || rank(x) === r || isJoker(x) || rank(x) === 'B')) ? 4 : -1;
+        if (s.rule === 'strict' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // don't play your last action card as your final card
+        if (s.rule === 'strict' && SPECIAL.has(r) && rest.length <= 2) v += 2;
+        if (r === '7' || (r === 'H' && s.rule === 'king') || (r === 'A' && s.n === 2)) v += rest.some((x) => x !== c && (suit(x) === suit(c) || rank(x) === r || isJoker(x) || rank(x) === 'B')) ? 4 : -1;
         if (r === 'A' && s.n > 2) v += danger ? 3 : 0.5;
         // a suit you hold many of: then you can play again later
         if (!isJoker(c)) v += rest.filter((x) => suit(x) === suit(c)).length * 0.8;
@@ -233,12 +233,12 @@
   // [computers, level, hand size, rules, goal] with goal 'win' or 'top2' (win or finish second)
   const LV = [];
   const add = (n, cpus, ai, hand, rule, need) => { for (let i = 0; i < n; i++) LV.push([cpus, ai, hand, rule, need || 'win']); };
-  add(4, 1, '0', 7, 'klassiek'); add(2, 1, '0', 5, 'klassiek'); add(4, 1, '1', 7, 'klassiek'); add(2, 1, '1', 7, 'streng');
-  add(3, 2, '0', 7, 'klassiek'); add(2, 2, '1', 7, 'klassiek', 'top2'); add(2, 2, '1', 7, 'klassiek'); add(2, 2, '1', 7, 'heer'); add(2, 2, '1', 5, 'streng'); add(1, 2, '2', 7, 'klassiek');
-  add(3, 3, '0', 7, 'klassiek', 'top2'); add(3, 3, '1', 7, 'klassiek', 'top2'); add(2, 3, '1', 7, 'klassiek'); add(2, 3, '1', 7, 'heer'); add(2, 3, '2', 7, 'klassiek', 'top2');
-  add(2, 1, '2', 7, 'klassiek'); add(2, 2, '2', 7, 'klassiek'); add(1, 2, '2', 7, 'streng'); add(2, 3, '2', 7, 'klassiek'); add(1, 3, '2', 5, 'klassiek'); add(1, 3, '2', 7, 'heer');
+  add(4, 1, '0', 7, 'classic'); add(2, 1, '0', 5, 'classic'); add(4, 1, '1', 7, 'classic'); add(2, 1, '1', 7, 'strict');
+  add(3, 2, '0', 7, 'classic'); add(2, 2, '1', 7, 'classic', 'top2'); add(2, 2, '1', 7, 'classic'); add(2, 2, '1', 7, 'king'); add(2, 2, '1', 5, 'strict'); add(1, 2, '2', 7, 'classic');
+  add(3, 3, '0', 7, 'classic', 'top2'); add(3, 3, '1', 7, 'classic', 'top2'); add(2, 3, '1', 7, 'classic'); add(2, 3, '1', 7, 'king'); add(2, 3, '2', 7, 'classic', 'top2');
+  add(2, 1, '2', 7, 'classic'); add(2, 2, '2', 7, 'classic'); add(1, 2, '2', 7, 'strict'); add(2, 3, '2', 7, 'classic'); add(1, 3, '2', 5, 'classic'); add(1, 3, '2', 7, 'king');
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
-  const RULE_TXT = { klassiek: '', streng: T(', strict', ', streng'), heer: T(', king again', ', heer nog eens') };
+  const RULE_TXT = { classic: '', strict: T(', strict', ', streng'), king: T(', king again', ', heer nog eens') };
   const levels = {
     count: LV.length,
     worlds: [[T('One on one', 'Eén tegen één'), 1], [T('Three at the table', 'Drie aan tafel'), 13], [T('Full table', 'Volle tafel'), 25], [T('Card shark', 'Kaarthaai'), 37]],
@@ -277,7 +277,7 @@
     const vsAI = info.players.some((p) => p.ai);
     if (me == null) return { vsAI, players: s.n };
     const mine = s.hands[me].length;
-    const d = { vsAI, players: s.n, rule: s.rule || 'klassiek', won: r.winner === me, rank: 1 + s.hands.filter((h, i) => i !== me && h.length < mine).length,
+    const d = { vsAI, players: s.n, rule: s.rule || 'classic', won: r.winner === me, rank: 1 + s.hands.filter((h, i) => i !== me && h.length < mine).length,
       drawn: track ? track.drawn : 0, maxHand: track ? track.maxHand : 0, stack: track ? track.stack : 0, last: track && track.last ? rank(track.last) : null };
     if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
     return d;
@@ -286,7 +286,7 @@
 
   const game = App.registerBoardGame({
     undo: false,
-    id: 'pesten', name: T('Crazy Eights', 'Pesten'), cat: 'Kaart',
+    id: 'crazy-eights', name: T('Crazy Eights', 'Pesten'), cat: 'cards',
     desc: T('The classic card game: who gets rid of their cards first?', 'Het klassieke kaartspel: wie is als eerste door zijn kaarten heen?'),
     tags: 'kaarten pestkaarten uno eenentwintigen cards crazy eights pesten',
     icon: '<rect x="3.5" y="5" width="10" height="14" rx="1.8" transform="rotate(-10 8.5 12)"/><rect x="10" y="4.5" width="10" height="14" rx="1.8" transform="rotate(8 15 11.5)"/><path d="M15.2 9.3c-.6-.8-2-.4-1.7.7.2.8 1.7 1.8 1.7 1.8s1.5-1 1.7-1.8c.3-1.1-1.1-1.5-1.7-.7z"/>',
@@ -308,113 +308,113 @@
     players: { min: 2, max: 4 },
     options: [
       { key: 'hand', label: T('Cards', 'Kaarten'), choices: [[7, T('7 cards', '7 kaarten')], [5, T('5 cards', '5 kaarten')]], def: 7 },
-      { key: 'rule', label: T('Rules', 'Regels'), choices: [['klassiek', T('Classic', 'Klassiek')], ['streng', T('Strict', 'Streng')], ['heer', T('King again', 'Heer nog eens')]], def: 'klassiek' },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['classic', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')], ['king', T('King again', 'Heer nog eens')]], def: 'classic' },
     ],
     levels,
     achievements: [
-      { id: 'tafel', name: T('King of the table', 'Tafelkoning'), desc: T('Beat three computers at once.', 'Win van drie computers tegelijk.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.players === 4) },
-      { id: 'schoon', name: T('Clean hands', 'Schone handen'), desc: T('Win without drawing a single card.', 'Win zonder één kaart te pakken.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.drawn === 0) },
-      { id: 'stapel', name: T('Stacker', 'Stapelaar'), desc: T('Make the next player draw or pass on 7 or more cards.', 'Laat de volgende 7 of meer kaarten pakken of doorgeven.'), icon: 'flame', test: (e) => !!(e.data && e.data.stack >= 7) },
-      { id: 'boer', name: T('Last jack', 'Laatste boer'), desc: T('Go out with a jack.', 'Ga uit met een boer.'), icon: 'medal', test: (e) => !!(e.data && e.data.won && e.data.last === 'B') },
+      { id: 'table', name: T('King of the table', 'Tafelkoning'), desc: T('Beat three computers at once.', 'Win van drie computers tegelijk.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.players === 4) },
+      { id: 'clean', name: T('Clean hands', 'Schone handen'), desc: T('Win without drawing a single card.', 'Win zonder één kaart te pakken.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.drawn === 0) },
+      { id: 'stacker', name: T('Stacker', 'Stapelaar'), desc: T('Make the next player draw or pass on 7 or more cards.', 'Laat de volgende 7 of meer kaarten pakken of doorgeven.'), icon: 'flame', test: (e) => !!(e.data && e.data.stack >= 7) },
+      { id: 'lastjack', name: T('Last jack', 'Laatste boer'), desc: T('Go out with a jack.', 'Ga uit met een boer.'), icon: 'medal', test: (e) => !!(e.data && e.data.won && e.data.last === 'B') },
       { id: 'comeback', name: T('Comeback', 'Wederopstanding'), desc: T('Win after having 12 or more cards in your hand.', 'Win nadat je 12 of meer kaarten in je hand had.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.maxHand >= 12) },
-      { id: 'streng', name: T('Strict but fair', 'Streng maar eerlijk'), desc: T('Beat the computer in a Strict game.', 'Win een strenge pot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'streng') },
-      { id: 'reeks', name: T('Troublemaker', 'Pestkop'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'trophy', test: () => App.records('pesten').get('stat:streak', 0) >= 3 },
+      { id: 'strict', name: T('Strict but fair', 'Streng maar eerlijk'), desc: T('Beat the computer in a Strict game.', 'Win een strenge pot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'strict') },
+      { id: 'streak', name: T('Troublemaker', 'Pestkop'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'trophy', test: () => App.records('crazy-eights').get('stat:streak', 0) >= 3 },
     ],
     rules,
     css: `
-    .pe { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; }
-    .pe-table { max-width: 560px; display: flex; align-items: center; justify-content: center; gap: 22px; padding: 22px 16px; width: 100%; border-radius: 22px; position: relative;
+    .ce { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; }
+    .ce-table { max-width: 560px; display: flex; align-items: center; justify-content: center; gap: 22px; padding: 22px 16px; width: 100%; border-radius: 22px; position: relative;
       background: radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.08), transparent 70%), radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-felt);
       border: 9px solid var(--p-wood-d); box-shadow: 0 0 0 2px var(--ill-ink), inset 0 0 0 2px var(--ill-ink), inset 0 4px 0 2px rgba(0,0,0,.18), 0 6px 0 2px var(--ill-shadow); outline: 2px solid var(--ill-ink); outline-offset: -2px; }
-    .pe-pile { position: relative; width: 72px; height: 104px; flex: none; }
-    .pe-pile > .pe-card { position: absolute; inset: 0; }
-    .pe-stock { border: 0; padding: 0; background: none; cursor: default; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #E8F2EA; }
-    .pe-stock .pe-pile::before, .pe-stock .pe-pile::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: #B83A33; border: 2px solid var(--ill-ink); }
-    .pe-stock .pe-pile::before { transform: translate(4px, 4px); } .pe-stock .pe-pile::after { transform: translate(2px, 2px); }
-    .pe-stock .pe-pile:has(.empty)::before, .pe-stock .pe-pile:has(.empty)::after { display: none; }
-    .pe-stock .pe-pile > .pe-card { z-index: 1; }
-    .pe-stock.can { cursor: pointer; }
-    .pe-stock.can .pe-pile { animation: pe-nudge 1.8s ease-in-out infinite; }
-    .pe-stock small { font-variant-numeric: tabular-nums; font-weight: 600; background: rgba(0,0,0,.22); padding: 1px 8px; border-radius: 99px; }
-    .pe-status:empty { display: none; }
-    .pe-status { display: flex; flex-direction: column; gap: 6px; min-width: 92px; }
-    .pe-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 rgba(0,0,0,.25); font-size: 12.5px; font-weight: 650; color: var(--ill-ink); white-space: nowrap; animation: pop .25s var(--ease); }
-    .pe-chip.bad { background: var(--p-yellow); color: var(--ill-ink); }
-    .pe-chip .sy { display: inline-flex; color: var(--ill-ink); } .pe-chip .sy svg { width: 14px; height: 14px; }
-    .pe-chip .sy.red { color: var(--p-red); }
-    .pe-card { width: 72px; height: 104px; border-radius: 9px; background: #FFFCF3; border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.28); color: var(--ill-ink); position: relative; user-select: none; flex: none; font-family: var(--font); }
-    .pe-card.red { color: var(--p-red); }
-    .pe-card .tl, .pe-card .br { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 800; font-size: 16px; letter-spacing: -.05em; }
-    .pe-card .tl { top: 5px; left: 5px; } .pe-card .br { bottom: 5px; right: 5px; transform: rotate(180deg); }
-    .pe-card .su { width: 12px; height: 12px; margin-top: 2px; }
-    .pe-card .pip { position: absolute; inset: 0; display: grid; place-items: center; }
-    .pe-card .pip .big { width: 40%; height: auto; filter: drop-shadow(0 1.5px 0 rgba(35,31,42,.25)); }
-    .pe-card .pip .fig { width: 58%; height: auto; }
-    .pe-card.joker { color: var(--p-purple); }
-    .pe-card.joker .tl, .pe-card.joker .br { font-size: 13px; }
-    .pe-card.back { background: #B83A33; border-color: var(--ill-ink);
+    .ce-pile { position: relative; width: 72px; height: 104px; flex: none; }
+    .ce-pile > .ce-card { position: absolute; inset: 0; }
+    .ce-stock { border: 0; padding: 0; background: none; cursor: default; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #E8F2EA; }
+    .ce-stock .ce-pile::before, .ce-stock .ce-pile::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: #B83A33; border: 2px solid var(--ill-ink); }
+    .ce-stock .ce-pile::before { transform: translate(4px, 4px); } .ce-stock .ce-pile::after { transform: translate(2px, 2px); }
+    .ce-stock .ce-pile:has(.empty)::before, .ce-stock .ce-pile:has(.empty)::after { display: none; }
+    .ce-stock .ce-pile > .ce-card { z-index: 1; }
+    .ce-stock.can { cursor: pointer; }
+    .ce-stock.can .ce-pile { animation: ce-nudge 1.8s ease-in-out infinite; }
+    .ce-stock small { font-variant-numeric: tabular-nums; font-weight: 600; background: rgba(0,0,0,.22); padding: 1px 8px; border-radius: 99px; }
+    .ce-status:empty { display: none; }
+    .ce-status { display: flex; flex-direction: column; gap: 6px; min-width: 92px; }
+    .ce-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 rgba(0,0,0,.25); font-size: 12.5px; font-weight: 650; color: var(--ill-ink); white-space: nowrap; animation: pop .25s var(--ease); }
+    .ce-chip.bad { background: var(--p-yellow); color: var(--ill-ink); }
+    .ce-chip .sy { display: inline-flex; color: var(--ill-ink); } .ce-chip .sy svg { width: 14px; height: 14px; }
+    .ce-chip .sy.red { color: var(--p-red); }
+    .ce-card { width: 72px; height: 104px; border-radius: 9px; background: #FFFCF3; border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.28); color: var(--ill-ink); position: relative; user-select: none; flex: none; font-family: var(--font); }
+    .ce-card.red { color: var(--p-red); }
+    .ce-card .tl, .ce-card .br { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 800; font-size: 16px; letter-spacing: -.05em; }
+    .ce-card .tl { top: 5px; left: 5px; } .ce-card .br { bottom: 5px; right: 5px; transform: rotate(180deg); }
+    .ce-card .su { width: 12px; height: 12px; margin-top: 2px; }
+    .ce-card .pip { position: absolute; inset: 0; display: grid; place-items: center; }
+    .ce-card .pip .big { width: 40%; height: auto; filter: drop-shadow(0 1.5px 0 rgba(35,31,42,.25)); }
+    .ce-card .pip .fig { width: 58%; height: auto; }
+    .ce-card.joker { color: var(--p-purple); }
+    .ce-card.joker .tl, .ce-card.joker .br { font-size: 13px; }
+    .ce-card.back { background: #B83A33; border-color: var(--ill-ink);
       background-image: radial-gradient(circle at 50% 50%, #F2C641 0 7px, var(--ill-ink) 7.5px 9px, transparent 9.5px),
         repeating-linear-gradient(45deg, rgba(246,235,211,.35) 0 1.5px, transparent 1.5px 8px), repeating-linear-gradient(-45deg, rgba(246,235,211,.35) 0 1.5px, transparent 1.5px 8px);
       box-shadow: inset 0 0 0 4px #FFFCF3, inset 0 0 0 5.5px var(--ill-ink), 0 3px 0 rgba(35,31,42,.28); }
-    .pe-card.empty { background: transparent; border: 2px dashed rgba(255,255,255,.35); box-shadow: none; }
-    .pe-discard .pe-card { transform: rotate(var(--rot)); }
-    .pe-discard .pe-card.in { animation: pe-in .38s var(--ease); }
-    .pe-hand { display: flex; justify-content: center; width: 100%; padding: 14px 8px 4px; min-height: 126px; }
-    .pe-slot { flex: 0 1 76px; min-width: 0; display: flex; }
-    .pe-slot:last-child { flex: none; }
-    .pe-hand .pe-card { cursor: default; transition: transform .18s var(--ease), box-shadow .18s, filter .18s; }
-    .pe-hand .pe-card.ok { cursor: pointer; transform: translateY(-12px); box-shadow: 0 0 0 3px var(--p-yellow), 0 0 0 5px var(--ill-ink), 0 6px 0 3px rgba(35,31,42,.22); }
-    .pe-hand .pe-card.ok:hover { transform: translateY(-18px) rotate(-1.5deg); }
-    .pe-hand.mine .pe-card:not(.ok) { filter: brightness(.9) saturate(.75); }
-    .pe-hand .pe-card.new { animation: pe-deal .4s var(--ease) both; }
-    .pe-hand.backs .pe-slot { flex-basis: 26px; }
-    .pe-actions { display: flex; gap: 8px; justify-content: center; min-height: 34px; }
-    .pe-note { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; max-width: 520px; }
-    .pe-note b { color: var(--ink); }
-    .pe-suits { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); border-radius: 20px; z-index: 5; animation: fade .15s; }
-    .pe-suits > div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; animation: sheet .25s var(--ease); }
-    .pe-suits b { font-size: 15px; }
-    .pe-suits .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .pe-suits .row button svg { width: 30px; height: 30px; }
-    .pe-suits .row button { width: 64px; height: 72px; border-radius: 12px; border: 2px solid var(--ill-ink); background: #FFFCF3; box-shadow: 0 3px 0 rgba(35,31,42,.28); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 28px; line-height: 1; color: var(--ink); transition: border-color .15s, transform .1s; }
-    .pe-suits .row button small { font-size: 11px; color: #5B5560; }
-    .pe-suits .row button { color: var(--ill-ink); }
-    .pe-suits .row button.red { color: var(--p-red); }
-    .pe-suits .row button:hover { transform: translateY(-2px); }
-    .pe-suits .row button:active { transform: scale(.95); }
-    .pe-cover { width: 100%; max-width: 420px; padding: 22px; border-radius: 18px; border: 1px dashed var(--line-2); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; animation: fade .25s; }
-    .pe-cover .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
-    .pe-cover h3 { margin: 4px 0 0; font-size: 18px; letter-spacing: -.02em; }
-    .pe-cover p { margin: 0; color: var(--muted); font-size: 13.5px; }
-    .tb-players:has(+ .board-stage .pe) .tb-player b { display: block; }
+    .ce-card.empty { background: transparent; border: 2px dashed rgba(255,255,255,.35); box-shadow: none; }
+    .ce-discard .ce-card { transform: rotate(var(--rot)); }
+    .ce-discard .ce-card.in { animation: ce-in .38s var(--ease); }
+    .ce-hand { display: flex; justify-content: center; width: 100%; padding: 14px 8px 4px; min-height: 126px; }
+    .ce-slot { flex: 0 1 76px; min-width: 0; display: flex; }
+    .ce-slot:last-child { flex: none; }
+    .ce-hand .ce-card { cursor: default; transition: transform .18s var(--ease), box-shadow .18s, filter .18s; }
+    .ce-hand .ce-card.ok { cursor: pointer; transform: translateY(-12px); box-shadow: 0 0 0 3px var(--p-yellow), 0 0 0 5px var(--ill-ink), 0 6px 0 3px rgba(35,31,42,.22); }
+    .ce-hand .ce-card.ok:hover { transform: translateY(-18px) rotate(-1.5deg); }
+    .ce-hand.mine .ce-card:not(.ok) { filter: brightness(.9) saturate(.75); }
+    .ce-hand .ce-card.new { animation: ce-deal .4s var(--ease) both; }
+    .ce-hand.backs .ce-slot { flex-basis: 26px; }
+    .ce-actions { display: flex; gap: 8px; justify-content: center; min-height: 34px; }
+    .ce-note { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; max-width: 520px; }
+    .ce-note b { color: var(--ink); }
+    .ce-suits { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); backdrop-filter: blur(3px); border-radius: 20px; z-index: 5; animation: fade .15s; }
+    .ce-suits > div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; animation: sheet .25s var(--ease); }
+    .ce-suits b { font-size: 15px; }
+    .ce-suits .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .ce-suits .row button svg { width: 30px; height: 30px; }
+    .ce-suits .row button { width: 64px; height: 72px; border-radius: 12px; border: 2px solid var(--ill-ink); background: #FFFCF3; box-shadow: 0 3px 0 rgba(35,31,42,.28); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 28px; line-height: 1; color: var(--ink); transition: border-color .15s, transform .1s; }
+    .ce-suits .row button small { font-size: 11px; color: #5B5560; }
+    .ce-suits .row button { color: var(--ill-ink); }
+    .ce-suits .row button.red { color: var(--p-red); }
+    .ce-suits .row button:hover { transform: translateY(-2px); }
+    .ce-suits .row button:active { transform: scale(.95); }
+    .ce-cover { width: 100%; max-width: 420px; padding: 22px; border-radius: 18px; border: 1px dashed var(--line-2); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; animation: fade .25s; }
+    .ce-cover .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
+    .ce-cover h3 { margin: 4px 0 0; font-size: 18px; letter-spacing: -.02em; }
+    .ce-cover p { margin: 0; color: var(--muted); font-size: 13.5px; }
+    .tb-players:has(+ .board-stage .ce) .tb-player b { display: block; }
     @media (max-width: 520px) {
-      .tb-players:has(+ .board-stage .pe):has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
-      .tb-players:has(+ .board-stage .pe):has(> :nth-child(3)) .tb-player { padding: 8px 10px; gap: 7px; }
+      .tb-players:has(+ .board-stage .ce):has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+      .tb-players:has(+ .board-stage .ce):has(> :nth-child(3)) .tb-player { padding: 8px 10px; gap: 7px; }
     }
-    @keyframes pe-in { from { transform: translateY(40px) rotate(0) scale(.9); opacity: 0; } to { transform: rotate(var(--rot)); opacity: 1; } }
-    @keyframes pe-deal { from { transform: translateY(-30px) scale(.9); opacity: 0; } }
-    @keyframes pe-nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+    @keyframes ce-in { from { transform: translateY(40px) rotate(0) scale(.9); opacity: 0; } to { transform: rotate(var(--rot)); opacity: 1; } }
+    @keyframes ce-deal { from { transform: translateY(-30px) scale(.9); opacity: 0; } }
+    @keyframes ce-nudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
     @media (max-width: 420px) {
-      .pe-table { gap: 14px; padding: 14px 10px; }
-      .pe-card, .pe-pile { width: 62px; height: 90px; }
-      .pe-slot { flex-basis: 66px; }
-      .pe-card .tl, .pe-card .br { font-size: 14px; }
-      .pe-card .su { width: 10px; height: 10px; }
-      .pe-status { min-width: 0; }
+      .ce-table { gap: 14px; padding: 14px 10px; }
+      .ce-card, .ce-pile { width: 62px; height: 90px; }
+      .ce-slot { flex-basis: 66px; }
+      .ce-card .tl, .ce-card .br { font-size: 14px; }
+      .ce-card .su { width: 10px; height: 10px; }
+      .ce-status { min-width: 0; }
     }
     `,
     view: {
       mount(el, api) {
         const { h, toast } = api.ctx;
         track = null; final = null;
-        const wrap = h('div', { class: 'pe' + (api.players.length > 2 ? ' crowd' : '') });
-        const stockBtn = h('button', { class: 'pe-stock', 'aria-label': T('Draw a card', 'Pak een kaart'), onclick: () => doMove({ draw: true }) });
-        const discardEl = h('div', { class: 'pe-pile pe-discard', 'aria-label': T('Discard pile', 'Aflegstapel') });
-        const status = h('div', { class: 'pe-status' });
-        const table = h('div', { class: 'pe-table' }, stockBtn, discardEl, status);
-        const note = h('div', { class: 'pe-note', 'aria-live': 'polite' });
-        const handEl = h('div', { class: 'pe-hand' });
-        const actions = h('div', { class: 'pe-actions' });
+        const wrap = h('div', { class: 'ce' + (api.players.length > 2 ? ' crowd' : '') });
+        const stockBtn = h('button', { class: 'ce-stock', 'aria-label': T('Draw a card', 'Pak een kaart'), onclick: () => doMove({ draw: true }) });
+        const discardEl = h('div', { class: 'ce-pile ce-discard', 'aria-label': T('Discard pile', 'Aflegstapel') });
+        const status = h('div', { class: 'ce-status' });
+        const table = h('div', { class: 'ce-table' }, stockBtn, discardEl, status);
+        const note = h('div', { class: 'ce-note', 'aria-live': 'polite' });
+        const handEl = h('div', { class: 'ce-hand' });
+        const actions = h('div', { class: 'ce-actions' });
         wrap.append(table, note, handEl, actions);
         el.appendChild(wrap);
 
@@ -422,14 +422,14 @@
         const rot = (c, i) => { let x = 0; for (const ch of c) x = (x * 31 + ch.charCodeAt(0)) % 997; return ((x % 13) - 6) * 1.1 + (i % 2 ? 2 : -2) + 'deg'; };
 
         function cardEl(c) {
-          if (isJoker(c)) return h('div', { class: 'pe-card joker', 'aria-label': 'Joker' }, h('span', { class: 'tl' }, '★'), h('span', { class: 'pip', html: faceSvg('X') }), h('span', { class: 'br' }, '★'));
+          if (isJoker(c)) return h('div', { class: 'ce-card joker', 'aria-label': 'Joker' }, h('span', { class: 'tl' }, '★'), h('span', { class: 'pip', html: faceSvg('X') }), h('span', { class: 'br' }, '★'));
           const r = rank(c), su = suit(c), face = 'BVH'.includes(r);
-          return h('div', { class: 'pe-card' + (red(c) ? ' red' : '') + (face ? ' face' : ''), 'aria-label': cardName(c) },
+          return h('div', { class: 'ce-card' + (red(c) ? ' red' : '') + (face ? ' face' : ''), 'aria-label': cardName(c) },
             h('span', { class: 'tl', html: showRank(r) + suitSvg(su) }),
             h('span', { class: 'pip', html: face ? faceSvg(r, su) : suitSvg(su, 'big') }),
             h('span', { class: 'br', html: showRank(r) + suitSvg(su) }));
         }
-        const back = () => h('div', { class: 'pe-card back' });
+        const back = () => h('div', { class: 'ce-card back' });
         const order = (c) => (isJoker(c) ? 100 : SUITS.indexOf(suit(c)) * 20 + RANKS.indexOf(rank(c)));
         const seatFixed = (info) => {
           if (info.localSeat != null) return info.localSeat;
@@ -448,7 +448,7 @@
         const canAct = () => canActNow && api.myTurn();
 
         function pickSuit(c) {
-          const box = h('div', { class: 'pe-suits', onclick: (e) => { if (e.target === box) box.remove(); } },
+          const box = h('div', { class: 'ce-suits', onclick: (e) => { if (e.target === box) box.remove(); } },
             h('div', null, h('b', null, T('Which suit will it be?', 'Welke kleur wordt het?')),
               h('div', { class: 'row' }, SUITS.map((su) => h('button', { class: su === 'h' || su === 'r' ? 'red' : '', 'aria-label': SUIT_NAME[su], onclick: () => { box.remove(); doMove({ card: c, suit: su }); }, html: suitSvg(su) + '<small>' + SUIT_NAME[su] + '</small>' }))),
               h('button', { class: 'btn sm ghost', onclick: () => box.remove() }, T('Cancel', 'Annuleren'))));
@@ -473,8 +473,8 @@
 
         function cover(s, info) {
           const p = info.players[s.turn];
-          handEl.className = 'pe-hand';
-          handEl.replaceChildren(h('div', { class: 'pe-cover', style: { '--pc': p.color } },
+          handEl.className = 'ce-hand';
+          handEl.replaceChildren(h('div', { class: 'ce-cover', style: { '--pc': p.color } },
             h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
             h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, T('Only ' + p.name + ' may look now.', 'Alleen ' + p.name + ' mag nu kijken.')),
@@ -487,18 +487,18 @@
           const s = api.state, info = lastInfo;
           if (!info) return;
           const over = !!info.result;
-          wrap.querySelectorAll('.pe-suits').forEach((x) => x.remove());
+          wrap.querySelectorAll('.ce-suits').forEach((x) => x.remove());
           // table
-          stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card empty' })), h('small', null, s.stock.length + T(' left', ' over')));
+          stockBtn.replaceChildren(h('div', { class: 'ce-pile' }, s.stock.length ? back() : h('div', { class: 'ce-card empty' })), h('small', null, s.stock.length + T(' left', ' over')));
           const shown = s.discard.slice(-3);
           const topChanged = !prevS || top(prevS) !== top(s) || prevS.discard.length !== s.discard.length;
           discardEl.replaceChildren(...shown.map((c, i) => { const e = cardEl(c); e.style.setProperty('--rot', rot(c, s.discard.length - shown.length + i)); if (i === shown.length - 1 && topChanged && prevS && s.log && s.log.a === 'play') e.classList.add('in'); return e; }));
           const chips = [];
-          if (s.pending) chips.push(h('span', { class: 'pe-chip bad' }, T('Draw: ', 'Pakken: ') + s.pending));
-          if (s.suit) chips.push(h('span', { class: 'pe-chip' }, T('Suit ', 'Kleur '), h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : ''), html: suitSvg(s.suit), 'aria-label': SUIT_NAME[s.suit] })));
-          if (s.free && !s.pending) chips.push(h('span', { class: 'pe-chip' }, T('Anything goes', 'Alles mag')));
-          if (s.n > 2) chips.push(h('span', { class: 'pe-chip' }, s.dir > 0 ? T('Direction →', 'Richting →') : T('Direction ←', 'Richting ←')));
-          s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'pe-chip bad' }, info.players[i].name + T(': last card', ': laatste kaart'))); });
+          if (s.pending) chips.push(h('span', { class: 'ce-chip bad' }, T('Draw: ', 'Pakken: ') + s.pending));
+          if (s.suit) chips.push(h('span', { class: 'ce-chip' }, T('Suit ', 'Kleur '), h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : ''), html: suitSvg(s.suit), 'aria-label': SUIT_NAME[s.suit] })));
+          if (s.free && !s.pending) chips.push(h('span', { class: 'ce-chip' }, T('Anything goes', 'Alles mag')));
+          if (s.n > 2) chips.push(h('span', { class: 'ce-chip' }, s.dir > 0 ? T('Direction →', 'Richting →') : T('Direction ←', 'Richting ←')));
+          s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'ce-chip bad' }, info.players[i].name + T(': last card', ': laatste kaart'))); });
           status.replaceChildren(...chips);
 
           // who may look?
@@ -523,7 +523,7 @@
           // hand
           const hand = s.hands[seat].slice().sort((a, b) => order(a) - order(b));
           const fresh = new Set(shownSeat === seat && shownHand ? hand.filter((c) => !shownHand.includes(c)) : []);
-          handEl.className = 'pe-hand' + (canActNow ? ' mine' : '');
+          handEl.className = 'ce-hand' + (canActNow ? ' mine' : '');
           handEl.style.setProperty('--c', info.players[seat].color);
           handEl.replaceChildren(...hand.map((c, i) => {
             const e = cardEl(c);
@@ -532,7 +532,7 @@
             const act = () => { if (!playable.has(c)) return; if (rank(c) === 'B' && !s.pending) pickSuit(c); else doMove({ card: c }); };
             e.onclick = act;
             e.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); act(); } };
-            return h('div', { class: 'pe-slot' }, e);
+            return h('div', { class: 'ce-slot' }, e);
           }));
           shownHand = hand; shownSeat = seat;
 
@@ -613,7 +613,7 @@
         const n = +ctx.setting('cpus', 2) === 3 ? 3 : 2;
         const pick = ctx.seg([[2, '2 computers'], [3, '3 computers']], n, (v) => { ctx.setSetting('cpus', v); ctx.restart(); });
         const btn = h('button', { class: 'tb-mode', onclick: () => { root.replaceChildren(); crowd(root, c, ctx, n, +ctx.option('ai', '1')); } },
-          App.shell.art ? App.shell.art('robot', 'tb-art') : h('div', { class: 'gi', style: { '--c': 'var(--c-kaart)' } }, icon('users')),
+          App.shell.art ? App.shell.art('robot', 'tb-art') : h('div', { class: 'gi', style: { '--c': 'var(--c-cards)' } }, icon('users')),
           h('div', null, h('b', null, T('Against more computers', 'Tegen meer computers')), h('small', null, T('You and ' + n + ' computers at the table', 'Jij en ' + n + ' computers aan tafel'))), icon('arrowR', 'chev'));
         first.after(h('div', { class: 'tb-opts' }, h('label', null, T('At the table', 'Aan tafel')), pick), btn);
       }

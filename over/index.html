@@ -23,7 +23,7 @@
   <script>
     (function () {
       try {
-        var t = JSON.parse(localStorage.getItem('speelkamer:theme') || '"auto"');
+        var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
         if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
@@ -118,7 +118,7 @@ git clone https://github.com/IAMichan/playdeck.git
 cd playdeck &amp;&amp; npm start
 
 <span class="c" data-i18n="term.2"># 2. Create your own game</span>
-node tools/new-game.mjs spaceship "Spaceship" Arcade
+node tools/new-game.mjs spaceship "Spaceship" arcade
 
 <span class="c" data-i18n="term.3"># 3. Check and done</span>
 node tools/check.mjs
@@ -201,6 +201,7 @@ node tools/check.mjs
   </main>
 
   <!-- Building blocks and games of the app itself: new games show up here automatically -->
+  <script src="../js/core/legacy.js"></script>
   <script src="../js/core/i18n.js"></script>
   <script src="../js/core/registry.js"></script>
   <script src="../js/core/dom.js"></script>

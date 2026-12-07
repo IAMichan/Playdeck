@@ -28,7 +28,7 @@ No bundler, no dependencies: plain JavaScript files, served directly from any st
 npm start                   # run locally on http://localhost:3000 (or: npx serve .)
 node tools/check.mjs        # syntax, registry and offline cache
 npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
-node tools/new-game.mjs spaceship "Spaceship" Arcade   # create a new game
+node tools/new-game.mjs spaceship "Spaceship" arcade   # create a new game
 ```
 
 ## Folders
@@ -39,7 +39,8 @@ over/                    landing page (reads the games live from the registry; n
 css/app.css              design tokens (light/dark) and shared components
 css/shell.css            screens outside a game (profile, game night, lobby)
 js/core/                 no UI screens, only building blocks
-  i18n.js                App.T(), App.lang, App.locale: English by default, Dutch optional (loaded first)
+  legacy.js              migrates data from the old Dutch internal names (game ids, storage prefix); loaded first
+  i18n.js                App.T(), App.lang, App.locale: English by default, Dutch optional
   registry.js            App.register(), the game contract and its validation
   store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
   profile.js             profiles; all progress belongs to the active profile
@@ -72,8 +73,8 @@ const T = App.T;                // every user-visible string: T('English', 'Nede
 App.register({
   id: 'mygame',                 // required: lowercase letters, digits, -
   name: T('My game', 'Mijn spel'),  // required
-  cat: 'Puzzel',                // required: Logica | Puzzel | Woord | Arcade | Bord | Kaart | Kennis
-                                //   (internal keys, stay Dutch; display with App.catLabel(cat))
+  cat: 'puzzle',                // required: logic | puzzle | words | arcade | board | cards | trivia
+                                //   (internal keys; display with App.catLabel(cat))
   desc: T('One sentence.', 'Eén zin.'),  // required
   icon: '<path d="…"/>',        // required: SVG content, viewBox 0 0 24 24, stroke 1.8
   mount(root, ctx) {},          // required: build the game in root
@@ -135,7 +136,7 @@ which is loaded before everything else:
 - `App.T('English', 'Nederlands')` returns the text for the active language. Every user-visible string in the
   app and in the games is written this way, so each text sits right next to its translation.
 - `App.lang` is `'en'` or `'nl'`; `App.locale` (`'en-GB'` or `'nl-NL'`) is for numbers and dates.
-- Category keys (`Logica`, `Puzzel`, …) are internal and stay Dutch; show them with `App.catLabel(cat)`.
+- Category keys (`logic`, `puzzle`, …) are internal; show them with `App.catLabel(cat)`.
 - Games with word lists or questions carry real content for both languages and pick it by `App.lang`.
 
 ## Quality rules

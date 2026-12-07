@@ -24,7 +24,7 @@
       if (/unauthorized/.test(msg)) P.set('online', null); // account no longer exists: sign up again
       throw err;
     }
-    return data;
+    return App.legacy.fromServer(data); // server data from before the rename may carry Dutch ids
   }
 
   async function account() {

@@ -76,7 +76,7 @@
   });
 
   /* ---------- theme: same setting as in the app ---------- */
-  const KEY = 'speelkamer:theme';
+  const KEY = App.legacy.PREFIX + 'theme';
   const themeBtn = document.getElementById('theme');
   const paintTheme = () => themeBtn.replaceChildren(icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon'));
   themeBtn.addEventListener('click', () => {
@@ -97,7 +97,7 @@
   const grid = document.getElementById('games');
   const chips = document.getElementById('cats');
   const hero = document.getElementById('hero-tiles');
-  const ALL = 'Alles'; // internal filter value, like in the app
+  const ALL = 'all'; // internal filter value, like in the app
   let filter = ALL;
 
   const card = (g, i) => h('a', { class: 'card', href: '../#/' + g.id, style: { animationDelay: Math.min(i * 18, 300) + 'ms' } },
@@ -121,7 +121,7 @@
 
   function renderHero() {
     // a fixed selection from as many categories as possible, topped up to 12 tiles
-    const want = ['moorddoku', 'sudoku', 'woordjacht', 'slang', 'vieropeenrij', 'solitaire', 'quiz', 'memory', 'zeeslag', 'pesten', 'nonogram', 'reversi'];
+    const want = ['murderdoku', 'sudoku', 'word-hunt', 'snake', 'four-in-a-row', 'solitaire', 'quiz', 'memory', 'sea-battle', 'crazy-eights', 'nonogram', 'reversi'];
     const pick = want.map((id) => meta.find((m) => m.id === id)).filter(Boolean);
     for (const g of meta) { if (pick.length >= 12) break; if (!pick.includes(g)) pick.push(g); }
     hero.replaceChildren(...pick.slice(0, 12).map((g, i) => {

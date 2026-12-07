@@ -107,7 +107,7 @@
   App.registerBoardGame = function (def) {
     const { rules, view } = def;
     const game = {
-      id: def.id, name: def.name, cat: def.cat || 'Bord', desc: def.desc, icon: def.icon,
+      id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, setup: true,
       async: def.async !== false && def.online !== false,
@@ -152,10 +152,10 @@
           const lv = +level;
           startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }, 'var(--c-arcade)'),
-        modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
-        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
-        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null,
-        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/beurten/nieuw/' + game.id), 'var(--c-logica)') : null));
+        modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-board)'),
+        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-words)') : null,
+        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-cards)') : null,
+        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/turns/new/' + game.id), 'var(--c-logic)') : null));
     }
 
     /* ---------- a round ---------- */

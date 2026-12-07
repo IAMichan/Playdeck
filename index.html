@@ -20,7 +20,7 @@
   <script>
     (function () {
       try {
-        var t = JSON.parse(localStorage.getItem('speelkamer:theme') || '"auto"');
+        var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
         if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
@@ -32,6 +32,7 @@
   <div id="toasts" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
+  <script src="js/core/legacy.js"></script>
   <script src="js/core/i18n.js"></script>
   <!-- core: building blocks -->
   <script src="js/core/registry.js"></script>

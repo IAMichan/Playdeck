@@ -21,24 +21,24 @@
     return (GEO[key] = out);
   }
   const winLen = (n) => (n <= 3 ? 3 : 4);
-  const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'klassiek' });
+  const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'classic' });
   const lineOf = (s) => { const g = geo(s); return linesFor(g.n, g.k).find((l) => s.b[l[0]] != null && l.every((i) => s.b[i] === s.b[l[0]])); };
   const CAP = 40; // Vanishing: after this many moves it's a draw
 
   const rules = {
     setup(rng, o) {
       const n = [3, 4, 5].includes(+(o && o.size)) ? +o.size : 3;
-      const rule = ['klassiek', 'omgekeerd', 'verdwijn'].includes(o && o.rule) ? o.rule : 'klassiek';
+      const rule = ['classic', 'reverse', 'vanish'].includes(o && o.rule) ? o.rule : 'classic';
       return { n, k: winLen(n), rule, b: Array(n * n).fill(null), turn: 0, q: [[], []], ply: 0 };
     },
     moves(s) {
       if (lineOf(s)) return [];
-      if (s.rule === 'verdwijn' && s.ply >= CAP) return [];
+      if (s.rule === 'vanish' && s.ply >= CAP) return [];
       return s.b.map((v, i) => (v == null ? i : -1)).filter((i) => i >= 0);
     },
     apply(s, m) {
       const b = s.b.slice(), q = [(s.q || [[], []])[0].slice(), (s.q || [[], []])[1].slice()];
-      if (s.rule === 'verdwijn') {
+      if (s.rule === 'vanish') {
         if (q[s.turn].length >= (s.k || 3)) b[q[s.turn].shift()] = null;
         q[s.turn].push(m);
       }
@@ -47,8 +47,8 @@
     },
     result(s) {
       const l = lineOf(s);
-      if (l) { const who = s.b[l[0]]; return { winner: s.rule === 'omgekeerd' ? 1 - who : who, line: l }; }
-      if (s.rule === 'verdwijn') return s.ply >= CAP ? { winner: -1 } : null;
+      if (l) { const who = s.b[l[0]]; return { winner: s.rule === 'reverse' ? 1 - who : who, line: l }; }
+      if (s.rule === 'vanish') return s.ply >= CAP ? { winner: -1 } : null;
       return s.b.every((v) => v != null) ? { winner: -1 } : null;
     },
     evaluate(s, p) {
@@ -64,7 +64,7 @@
       // the centre is worth more
       const mid = (g.n - 1) / 2;
       s.b.forEach((x, i) => { if (x == null) return; const d = Math.abs(Math.floor(i / g.n) - mid) + Math.abs((i % g.n) - mid); v += (x === p ? 1 : -1) * (g.n - d) * 0.15; });
-      return g.rule === 'omgekeerd' ? -v : v;
+      return g.rule === 'reverse' ? -v : v;
     },
     ai(s, level, rng) {
       const ms = rules.moves(s);
@@ -116,12 +116,12 @@
   // [board, rule, computer, goal] with goal 'win' or 'hold' (win or draw)
   const LV = [];
   const add = (n, size, rule, ai, need) => { for (let i = 0; i < n; i++) LV.push([size, rule, ai, need]); };
-  add(4, 3, 'klassiek', '0', 'win'); add(3, 3, 'klassiek', '1', 'win'); add(3, 3, 'klassiek', '2', 'hold');
-  add(3, 3, 'omgekeerd', '0', 'win'); add(3, 3, 'omgekeerd', '1', 'hold'); add(2, 3, 'omgekeerd', '2', 'hold');
-  add(3, 3, 'verdwijn', '0', 'win'); add(2, 3, 'verdwijn', '1', 'win'); add(3, 3, 'verdwijn', '2', 'hold');
-  add(3, 4, 'klassiek', '0', 'win'); add(3, 4, 'klassiek', '1', 'hold'); add(1, 4, 'omgekeerd', '1', 'hold'); add(1, 4, 'verdwijn', '1', 'win'); add(2, 4, 'klassiek', '2', 'hold');
-  add(2, 5, 'klassiek', '0', 'win'); add(2, 5, 'klassiek', '1', 'win'); add(1, 5, 'verdwijn', '1', 'win'); add(1, 5, 'omgekeerd', '1', 'hold'); add(1, 5, 'verdwijn', '2', 'hold'); add(2, 5, 'klassiek', '2', 'hold');
-  const RULE_TXT = { klassiek: '', omgekeerd: T(', reversed', ', omgekeerd'), verdwijn: T(', vanishing', ', verdwijnen') };
+  add(4, 3, 'classic', '0', 'win'); add(3, 3, 'classic', '1', 'win'); add(3, 3, 'classic', '2', 'hold');
+  add(3, 3, 'reverse', '0', 'win'); add(3, 3, 'reverse', '1', 'hold'); add(2, 3, 'reverse', '2', 'hold');
+  add(3, 3, 'vanish', '0', 'win'); add(2, 3, 'vanish', '1', 'win'); add(3, 3, 'vanish', '2', 'hold');
+  add(3, 4, 'classic', '0', 'win'); add(3, 4, 'classic', '1', 'hold'); add(1, 4, 'reverse', '1', 'hold'); add(1, 4, 'vanish', '1', 'win'); add(2, 4, 'classic', '2', 'hold');
+  add(2, 5, 'classic', '0', 'win'); add(2, 5, 'classic', '1', 'win'); add(1, 5, 'vanish', '1', 'win'); add(1, 5, 'reverse', '1', 'hold'); add(1, 5, 'vanish', '2', 'hold'); add(2, 5, 'classic', '2', 'hold');
+  const RULE_TXT = { classic: '', reverse: T(', reversed', ', omgekeerd'), vanish: T(', vanishing', ', verdwijnen') };
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const levels = {
     count: LV.length,
@@ -153,7 +153,7 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'bke', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'Bord',
+    id: 'tic-tac-toe', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'board',
     desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
     tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
@@ -171,43 +171,43 @@
     players: { min: 2, max: 2 },
     options: [
       { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
-      { key: 'rule', label: T('Rules', 'Regels'), choices: [['klassiek', T('Classic', 'Klassiek')], ['omgekeerd', T('Reversed', 'Omgekeerd')], ['verdwijn', T('Vanishing', 'Verdwijnen')]], def: 'klassiek' },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['classic', T('Classic', 'Klassiek')], ['reverse', T('Reversed', 'Omgekeerd')], ['vanish', T('Vanishing', 'Verdwijnen')]], def: 'classic' },
     ],
     levels,
     achievements: [
-      { id: 'muur', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
-      { id: 'groot', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
-      { id: 'veld', name: T('Field marshal', 'Veldheer'), desc: T('Beat the normal or hard computer on 5×5.', 'Win op 5×5 van de normale of moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 5 && String(e.options && e.options.ai) !== '0') },
-      { id: 'omgekeerd', name: T('Topsy-turvy', 'Andersom'), desc: T('Beat the computer in a game of Reversed.', 'Win een potje Omgekeerd van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'omgekeerd') },
-      { id: 'verdwijn', name: T('Magician', 'Goochelaar'), desc: T('Beat the computer in a game of Vanishing.', 'Win een potje Verdwijnen van de computer.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'verdwijn') },
-      { id: 'bliksem', name: T('Lightning', 'Bliksem'), desc: T('Beat the computer on your third move.', 'Win van de computer met je derde zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'klassiek') },
-      { id: 'reeks', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'starFill', test: () => App.records('bke').get('stat:streak', 0) >= 5 },
+      { id: 'rock', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
+      { id: 'big', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
+      { id: 'field', name: T('Field marshal', 'Veldheer'), desc: T('Beat the normal or hard computer on 5×5.', 'Win op 5×5 van de normale of moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'reversed', name: T('Topsy-turvy', 'Andersom'), desc: T('Beat the computer in a game of Reversed.', 'Win een potje Omgekeerd van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'reverse') },
+      { id: 'vanishing', name: T('Magician', 'Goochelaar'), desc: T('Beat the computer in a game of Vanishing.', 'Win een potje Verdwijnen van de computer.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'vanish') },
+      { id: 'lightning', name: T('Lightning', 'Bliksem'), desc: T('Beat the computer on your third move.', 'Win van de computer met je derde zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'classic') },
+      { id: 'streak', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'starFill', test: () => App.records('tic-tac-toe').get('stat:streak', 0) >= 5 },
     ],
     rules,
     css: `
-    .bke { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: min(100%, 360px); aspect-ratio: 1; padding: 12px; border-radius: 18px;
+    .ttt { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: min(100%, 360px); aspect-ratio: 1; padding: 12px; border-radius: 18px;
       background: repeating-linear-gradient(97deg, transparent 0 11px, rgba(120, 70, 20, .09) 11px 13px, transparent 13px 23px, rgba(255, 230, 190, .12) 23px 25px), var(--p-wood);
       border: 2px solid var(--ill-ink); box-shadow: 0 5px 0 var(--p-wood-d), 0 5px 0 2px var(--ill-ink), 0 12px 0 2px var(--ill-shadow); margin-bottom: 12px; }
-    .bke::before { content: ""; position: absolute; top: 6px; left: 14px; right: 40%; height: 3px; border-radius: 3px; background: rgba(255, 244, 222, .45); pointer-events: none; }
-    .bke button { position: relative; border: 2px solid rgba(35, 31, 42, .55); border-radius: 12px; cursor: pointer; display: grid; place-items: center; padding: 0; min-width: 0;
+    .ttt::before { content: ""; position: absolute; top: 6px; left: 14px; right: 40%; height: 3px; border-radius: 3px; background: rgba(255, 244, 222, .45); pointer-events: none; }
+    .ttt button { position: relative; border: 2px solid rgba(35, 31, 42, .55); border-radius: 12px; cursor: pointer; display: grid; place-items: center; padding: 0; min-width: 0;
       background: repeating-linear-gradient(93deg, transparent 0 9px, rgba(120, 70, 20, .08) 9px 11px, transparent 11px 19px), #C99358;
       box-shadow: inset 0 3px 0 rgba(35, 31, 42, .22), inset 0 -2px 0 rgba(255, 235, 200, .25); transition: background-color .15s, transform .12s; }
-    .bke button:hover:not(:disabled) { background-color: #D6A266; background-image: repeating-linear-gradient(93deg, transparent 0 9px, rgba(120, 70, 20, .08) 9px 11px, transparent 11px 19px), linear-gradient(#D6A266, #D6A266); }
-    .bke button:active:not(:disabled) { transform: translateY(1px); }
-    .bke button:disabled { cursor: default; }
-    .bke svg { width: 70%; height: 70%; overflow: visible; animation: bke-place .28s var(--ease); }
-    .bke .win { background: repeating-linear-gradient(93deg, transparent 0 9px, rgba(120, 70, 20, .06) 9px 11px, transparent 11px 19px), var(--p-yellow); }
-    .bke .win svg { animation: bke-hop .9s ease-in-out infinite; }
-    .bke.done button:not(.win) svg { opacity: .45; transition: opacity .4s; }
-    @keyframes bke-place { 0% { transform: translateY(-14%) scale(1.25); opacity: 0; } 60% { transform: translateY(2%) scale(.94); opacity: 1; } 100% { transform: none; } }
-    @keyframes bke-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-6%) rotate(-4deg); } 70% { transform: translateY(0) rotate(3deg); } }
-    .bke.n4 { gap: 7px; width: min(100%, 400px); padding: 10px; }
-    .bke.n5 { gap: 6px; width: min(100%, 430px); padding: 10px; }
-    .bke.n5 button { border-radius: 10px; }
-    .bke .old svg { opacity: .42; animation: bke-fade 1.4s ease-in-out infinite; }
-    .bke-rule { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: -4px 0 4px; }
-    @keyframes bke-fade { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
-    @media (prefers-reduced-motion: reduce) { .bke .win svg, .bke .old svg { animation: none; } }
+    .ttt button:hover:not(:disabled) { background-color: #D6A266; background-image: repeating-linear-gradient(93deg, transparent 0 9px, rgba(120, 70, 20, .08) 9px 11px, transparent 11px 19px), linear-gradient(#D6A266, #D6A266); }
+    .ttt button:active:not(:disabled) { transform: translateY(1px); }
+    .ttt button:disabled { cursor: default; }
+    .ttt svg { width: 70%; height: 70%; overflow: visible; animation: ttt-place .28s var(--ease); }
+    .ttt .win { background: repeating-linear-gradient(93deg, transparent 0 9px, rgba(120, 70, 20, .06) 9px 11px, transparent 11px 19px), var(--p-yellow); }
+    .ttt .win svg { animation: ttt-hop .9s ease-in-out infinite; }
+    .ttt.done button:not(.win) svg { opacity: .45; transition: opacity .4s; }
+    @keyframes ttt-place { 0% { transform: translateY(-14%) scale(1.25); opacity: 0; } 60% { transform: translateY(2%) scale(.94); opacity: 1; } 100% { transform: none; } }
+    @keyframes ttt-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-6%) rotate(-4deg); } 70% { transform: translateY(0) rotate(3deg); } }
+    .ttt.n4 { gap: 7px; width: min(100%, 400px); padding: 10px; }
+    .ttt.n5 { gap: 6px; width: min(100%, 430px); padding: 10px; }
+    .ttt.n5 button { border-radius: 10px; }
+    .ttt .old svg { opacity: .42; animation: ttt-fade 1.4s ease-in-out infinite; }
+    .ttt-rule { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: -4px 0 4px; }
+    @keyframes ttt-fade { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .ttt .win svg, .ttt .old svg { animation: none; } }
     `,
     view: {
       mount(el, api) {
@@ -223,17 +223,17 @@
         const piece = (v) => { const s = api.ctx.svg(v === 0 ? X : O); s.setAttribute('stroke-width', '0'); return s; };
         final = null;
         const s0 = api.state, n = s0.n || 3;
-        const board = h('div', { class: 'bke board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
+        const board = h('div', { class: 'ttt board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
         const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': T('square ', 'vak ') + (i + 1) }); board.appendChild(b); return b; });
-        const sub = { klassiek: n > 3 ? T('Four in a row wins.', 'Vier op een rij wint.') : '', omgekeerd: T('Reversed: whoever makes ' + (n > 3 ? 'four' : 'three') + ' in a row loses.', 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.'), verdwijn: T('Vanishing: when you place your ' + ((s0.k || 3) + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.') + (n > 3 ? T(' Four in a row wins.', ' Vier op een rij wint.') : '') }[s0.rule || 'klassiek'];
-        if (sub) el.appendChild(h('p', { class: 'bke-rule' }, sub));
+        const sub = { classic: n > 3 ? T('Four in a row wins.', 'Vier op een rij wint.') : '', reverse: T('Reversed: whoever makes ' + (n > 3 ? 'four' : 'three') + ' in a row loses.', 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.'), vanish: T('Vanishing: when you place your ' + ((s0.k || 3) + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.') + (n > 3 ? T(' Four in a row wins.', ' Vier op een rij wint.') : '') }[s0.rule || 'classic'];
+        if (sub) el.appendChild(h('p', { class: 'ttt-rule' }, sub));
         el.appendChild(board);
         return {
           render(s, info) {
             const line = info.result && info.result.line;
             if (info.over) final = { s, info };
             board.classList.toggle('done', !!line);
-            const q = s.q && s.rule === 'verdwijn' && !info.over ? s.q[s.turn] : null;
+            const q = s.q && s.rule === 'vanish' && !info.over ? s.q[s.turn] : null;
             const old = q && q.length >= (s.k || 3) ? q[0] : -1;
             cells.forEach((c, i) => {
               const v = s.b[i];

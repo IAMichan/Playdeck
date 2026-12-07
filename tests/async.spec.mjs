@@ -67,7 +67,7 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
       const page = await context.newPage();
       const errors = watchErrors(page);
       await skipIntros(page);
-      await page.addInitScript(() => localStorage.setItem('speelkamer:turns:asked', 'true'));
+      await page.addInitScript(() => localStorage.setItem('playdeck:turns:asked', 'true'));
       await page.goto('./');
       await page.evaluate((n) => App.profile.update(App.profile.active().id, { name: n }), name);
       return { page, context, errors };
@@ -77,12 +77,12 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
     const code = await B.page.evaluate(() => App.online.account().then((a) => a.friend_code));
 
     // Anna picks Tic-Tac-Toe and challenges Bram with his friend code
-    await A.page.goto('./#/beurten/nieuw/bke');
+    await A.page.goto('./#/turns/new/tic-tac-toe');
     await A.page.locator('input.input').fill(code);
     await A.page.getByRole('button', { name: 'Challenge' }).click();
-    await expect(A.page).toHaveURL(/#\/beurt\/g\d+/);
+    await expect(A.page).toHaveURL(/#\/turn\/g\d+/);
     await expect(A.page.locator('.mode-banner.async')).toContainText('At your pace');
-    const cell = (p, i) => p.locator('.bke.board button').nth(i);
+    const cell = (p, i) => p.locator('.ttt.board button').nth(i);
     await expect(cell(A.page, 0)).toBeEnabled();
     await cell(A.page, 0).click();
     await expect(A.page.locator('.toast', { hasText: 'gets a notification' })).toBeVisible();
@@ -110,7 +110,7 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
 
     // reopening gives no second result (and no double XP)
     await B.page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
-    await B.page.goto('./#/beurten');
+    await B.page.goto('./#/turns');
     await expect(B.page.locator('.tn-row.done')).toContainText('Lost');
     await B.page.locator('.tn-row.done').click();
     await expect(B.page.locator('.g-msg')).toContainText('Anna wins');
@@ -131,21 +131,21 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
       const page = await context.newPage();
       const errors = watchErrors(page);
       await skipIntros(page);
-      await page.addInitScript(() => localStorage.setItem('speelkamer:turns:asked', 'true'));
+      await page.addInitScript(() => localStorage.setItem('playdeck:turns:asked', 'true'));
       await page.goto('./');
       await page.evaluate((n) => App.profile.update(App.profile.active().id, { name: n }), name);
       return { page, errors };
     }
     const A = await player('Anna'), B = await player('Bram');
     await A.page.evaluate(() => { App.share = (o) => { window.__shared = o; return Promise.resolve(); }; });
-    await A.page.goto('./#/beurten/nieuw/vieropeenrij');
+    await A.page.goto('./#/turns/new/four-in-a-row');
     await A.page.getByRole('button', { name: 'Create an invite link' }).click();
     await A.page.getByRole('button', { name: 'Share link' }).click();
     const url = await A.page.evaluate(() => window.__shared.url);
-    expect(url).toMatch(/#\/beurten\/doe-mee\/INV\d+$/);
+    expect(url).toMatch(/#\/turns\/join\/INV\d+$/);
 
     await B.page.goto('./' + url.slice(url.indexOf('#')));
-    await expect(B.page).toHaveURL(/#\/beurt\/g\d+/);
+    await expect(B.page).toHaveURL(/#\/turn\/g\d+/);
     await expect(B.page.locator('.v4-grid')).toBeVisible();
     await expect(B.page.locator('.tb-player.turn')).toContainText('Anna');
     const overflow = await B.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -157,7 +157,7 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
 
     await A.page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     await A.page.goto('./#/');
-    await A.page.goto('./#/beurten');
+    await A.page.goto('./#/turns');
     await expect(A.page.locator('.tn-row.done')).toContainText('Won, Bram resigned');
     expect(A.errors.concat(B.errors)).toEqual([]);
     for (const c of ctxs) await c.close();

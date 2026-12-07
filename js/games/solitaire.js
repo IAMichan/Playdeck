@@ -70,59 +70,59 @@
   .sl-tools .g-row { width: auto; }
   .sl-slot.stock.nopass { color: rgba(246, 235, 211, .3); cursor: default; }
   .sl .cnt { position: absolute; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--p-yellow); color: var(--ill-ink); border: 1.5px solid var(--ill-ink); font-size: 11.5px; font-weight: 800; display: grid; place-items: center; z-index: 400; }
-  .sl.spin .sl-card .c { font-size: calc(var(--cw) * .34); }
-  .sl.spin .sl-card .b { display: none; }
+  .sl.spider .sl-card .c { font-size: calc(var(--cw) * .34); }
+  .sl.spider .sl-card .b { display: none; }
   .sl-kind { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   @media (max-width: 520px) { .sl-felt { padding: 7px; border-width: 6px; border-radius: 14px; } .sl-card { border-width: 1.2px; } }
   `;
 
   /* ---------- variants ---------- */
-  const KINDS = [['klondike', 'Klondike'], ['vegas', 'Vegas'], ['spin1', T('Spider 1 suit', 'Spin 1 kleur')], ['spin2', T('Spider 2 suits', 'Spin 2 kleuren')]];
+  const KINDS = [['klondike', 'Klondike'], ['vegas', 'Vegas'], ['spider1', T('Spider 1 suit', 'Spin 1 kleur')], ['spider2', T('Spider 2 suits', 'Spin 2 kleuren')]];
 
   /* ---------- levels ---------- */
   // [kind, draw, goal, n, limit in seconds, fixed deal (seed), max moves]
   // The fixed deals were checked beforehand with a solver: the goal is achievable in that deal.
   const LV = [
-    ['klondike', 1, 'af', 8, 0, 1006], ['klondike', 1, 'af', 12, 0, 1008], ['klondike', 1, 'af', 16, 0, 1011], ['klondike', 1, 'af', 20, 0, 1012],
-    ['klondike', 1, 'los', 0, 0, 1013], ['klondike', 1, 'af', 26, 0, 1015], ['klondike', 1, 'los', 0, 0, 1016], ['klondike', 1, 'los', 0, 0, 1017],
-    ['klondike', 1, 'af', 30, 300, 1018], ['klondike', 1, 'los', 0, 600, 1019],
-    ['spin1', 1, 'reeks', 1], ['spin1', 1, 'reeks', 2], ['spin1', 1, 'reeks', 3], ['spin1', 1, 'reeks', 4], ['spin1', 1, 'reeks', 5],
-    ['spin1', 1, 'reeks', 6], ['spin1', 1, 'reeks', 8], ['spin1', 1, 'reeks', 8], ['spin1', 1, 'reeks', 4, 420], ['spin1', 1, 'reeks', 8, 1200],
-    ['klondike', 3, 'af', 10, 0, 2002], ['klondike', 3, 'af', 16, 0, 2009], ['klondike', 3, 'los', 0, 0, 2011], ['klondike', 3, 'af', 24, 0, 2029],
-    ['klondike', 3, 'los', 0, 0, 2032], ['klondike', 3, 'los', 0, 0, 2036], ['klondike', 3, 'los', 0, 0, 2000], ['klondike', 3, 'af', 30, 360, 2042],
-    ['klondike', 3, 'los', 0, 600, 2044], ['klondike', 3, 'los', 0, 0, 2004],
+    ['klondike', 1, 'foundation', 8, 0, 1006], ['klondike', 1, 'foundation', 12, 0, 1008], ['klondike', 1, 'foundation', 16, 0, 1011], ['klondike', 1, 'foundation', 20, 0, 1012],
+    ['klondike', 1, 'solve', 0, 0, 1013], ['klondike', 1, 'foundation', 26, 0, 1015], ['klondike', 1, 'solve', 0, 0, 1016], ['klondike', 1, 'solve', 0, 0, 1017],
+    ['klondike', 1, 'foundation', 30, 300, 1018], ['klondike', 1, 'solve', 0, 600, 1019],
+    ['spider1', 1, 'runs', 1], ['spider1', 1, 'runs', 2], ['spider1', 1, 'runs', 3], ['spider1', 1, 'runs', 4], ['spider1', 1, 'runs', 5],
+    ['spider1', 1, 'runs', 6], ['spider1', 1, 'runs', 8], ['spider1', 1, 'runs', 8], ['spider1', 1, 'runs', 4, 420], ['spider1', 1, 'runs', 8, 1200],
+    ['klondike', 3, 'foundation', 10, 0, 2002], ['klondike', 3, 'foundation', 16, 0, 2009], ['klondike', 3, 'solve', 0, 0, 2011], ['klondike', 3, 'foundation', 24, 0, 2029],
+    ['klondike', 3, 'solve', 0, 0, 2032], ['klondike', 3, 'solve', 0, 0, 2036], ['klondike', 3, 'solve', 0, 0, 2000], ['klondike', 3, 'foundation', 30, 360, 2042],
+    ['klondike', 3, 'solve', 0, 600, 2044], ['klondike', 3, 'solve', 0, 0, 2004],
     ['vegas', 1, 'vegas', 0, 0, 3001], ['vegas', 1, 'vegas', 0, 0, 3002], ['vegas', 1, 'vegas', 20, 0, 3008], ['vegas', 3, 'vegas', 20, 0, 4023],
     ['vegas', 1, 'vegas', 40, 0, 3017], ['vegas', 1, 'vegas', 50, 0, 3027], ['vegas', 3, 'vegas', 50, 0, 4041], ['vegas', 1, 'vegas', 70, 0, 3028],
-    ['vegas', 1, 'vegas', 100, 0, 3029], ['vegas', 1, 'los', 0, 0, 5054],
-    ['klondike', 1, 'los', 0, 0, 1076, 150], ['klondike', 1, 'los', 0, 0, 1035, 145], ['klondike', 1, 'los', 0, 480, 1020], ['klondike', 1, 'los', 0, 0, 1140, 145],
-    ['klondike', 1, 'los', 0, 0, 1023, 140], ['klondike', 1, 'los', 0, 420, 1009], ['klondike', 1, 'los', 0, 0, 1030, 135], ['klondike', 3, 'los', 0, 0, 2050, 130],
-    ['klondike', 1, 'los', 0, 0, 1081, 130], ['klondike', 1, 'los', 0, 600, 1014],
-    ['spin2', 1, 'reeks', 1], ['spin2', 1, 'reeks', 2], ['spin1', 1, 'reeks', 8, 900], ['spin2', 1, 'reeks', 3], ['klondike', 3, 'los', 0, 0, 2010],
-    ['spin2', 1, 'reeks', 4], ['klondike', 1, 'los', 0, 0, 1024, 165], ['spin1', 1, 'reeks', 8, 720], ['spin2', 1, 'reeks', 5], ['klondike', 3, 'los', 0, 480, 2014],
+    ['vegas', 1, 'vegas', 100, 0, 3029], ['vegas', 1, 'solve', 0, 0, 5054],
+    ['klondike', 1, 'solve', 0, 0, 1076, 150], ['klondike', 1, 'solve', 0, 0, 1035, 145], ['klondike', 1, 'solve', 0, 480, 1020], ['klondike', 1, 'solve', 0, 0, 1140, 145],
+    ['klondike', 1, 'solve', 0, 0, 1023, 140], ['klondike', 1, 'solve', 0, 420, 1009], ['klondike', 1, 'solve', 0, 0, 1030, 135], ['klondike', 3, 'solve', 0, 0, 2050, 130],
+    ['klondike', 1, 'solve', 0, 0, 1081, 130], ['klondike', 1, 'solve', 0, 600, 1014],
+    ['spider2', 1, 'runs', 1], ['spider2', 1, 'runs', 2], ['spider1', 1, 'runs', 8, 900], ['spider2', 1, 'runs', 3], ['klondike', 3, 'solve', 0, 0, 2010],
+    ['spider2', 1, 'runs', 4], ['klondike', 1, 'solve', 0, 0, 1024, 165], ['spider1', 1, 'runs', 8, 720], ['spider2', 1, 'runs', 5], ['klondike', 3, 'solve', 0, 480, 2014],
   ];
   const mmss = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   const levels = {
     count: LV.length,
     worlds: [[T('First cards', 'Eerste kaarten'), 1], [T('Spider', 'Spin'), 11], [T('Draw three', 'Trek drie'), 21], ['Vegas', 31], [T('Move master', 'Zettenmeester'), 41], [T('Spider\'s web', 'Spinnenweb'), 51]],
     get(n) {
-      const [kind, draw, doel, num, limit, deal, maxMoves] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const spin = kind.startsWith('spin'), two = kind === 'spin2';
-      const options = { kind, doel, n: num, limit: limit || 0, deal: deal || 0, zetten: maxMoves || 0 };
-      if (!spin) options.draw = draw;
+      const [kind, draw, target, num, limit, deal, maxMoves] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const spider = kind.startsWith('spider'), two = kind === 'spider2';
+      const options = { kind, goal: target, n: num, limit: limit || 0, deal: deal || 0, maxMoves: maxMoves || 0 };
+      if (!spider) options.draw = draw;
       let goal;
-      if (doel === 'af') goal = T('Move ' + num + ' cards to the foundations', 'Leg ' + num + ' kaarten af');
-      else if (doel === 'vegas') goal = T('Score ' + num + ' Vegas points', 'Haal ' + num + ' Vegas-punten');
-      else if (doel === 'reeks') goal = num >= 8 ? T('Solve Spider', 'Los Spin op') : T('Complete ' + num + (num === 1 ? ' run' : ' runs'), 'Maak ' + num + (num === 1 ? ' complete reeks' : ' complete reeksen'));
+      if (target === 'foundation') goal = T('Move ' + num + ' cards to the foundations', 'Leg ' + num + ' kaarten af');
+      else if (target === 'vegas') goal = T('Score ' + num + ' Vegas points', 'Haal ' + num + ' Vegas-punten');
+      else if (target === 'runs') goal = num >= 8 ? T('Solve Spider', 'Los Spin op') : T('Complete ' + num + (num === 1 ? ' run' : ' runs'), 'Maak ' + num + (num === 1 ? ' complete reeks' : ' complete reeksen'));
       else goal = kind === 'vegas' ? T('Solve it in one round', 'Los op in één ronde') : T('Solve the game', 'Los het spel op');
       if (maxMoves) goal += T(' in at most ' + maxMoves + ' moves', ' in hoogstens ' + maxMoves + ' zetten');
       if (limit) goal += T(' within ', ' binnen ') + mmss(limit);
-      goal += spin ? (two ? T(' (2 suits)', ' (2 kleuren)') : T(' (1 suit)', ' (1 kleur)')) : T(' (draw ', ' (trek ') + draw + ')';
+      goal += spider ? (two ? T(' (2 suits)', ' (2 kleuren)') : T(' (1 suit)', ' (1 kleur)')) : T(' (draw ', ' (trek ') + draw + ')';
       // stars by time (or by moves for a move goal)
       let t2, t3;
       if (limit) { t2 = Math.round(limit * 0.8); t3 = Math.round(limit * 0.55); }
-      else if (doel === 'af') { t2 = num * 12; t3 = Math.max(60, num * 7); }
-      else if (doel === 'reeks') { t2 = num * (two ? 150 : 90); t3 = num * (two ? 90 : 50); }
-      else if (doel === 'vegas') { t2 = 420; t3 = 240; }
+      else if (target === 'foundation') { t2 = num * 12; t3 = Math.max(60, num * 7); }
+      else if (target === 'runs') { t2 = num * (two ? 150 : 90); t3 = num * (two ? 90 : 50); }
+      else if (target === 'vegas') { t2 = 420; t3 = 240; }
       else { t2 = draw === 3 ? 480 : 420; t3 = draw === 3 ? 300 : 240; }
       if (maxMoves) {
         return {
@@ -141,7 +141,7 @@
   };
 
   App.register({
-    id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'Kaart',
+    id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     desc: T('Classic Klondike: build up every suit in order.', 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.'),
     tags: 'solitaire klondike kaarten patience spider spin vegas',
     daily: true,
@@ -180,13 +180,13 @@
     css,
     levels,
     achievements: [
-      { id: 'snel', name: T('Lightning hands', 'Bliksemleggen'), desc: T('Solve Klondike within 3 minutes.', 'Los Klondike op binnen 3 minuten.'), icon: 'bolt', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.score <= 180) },
-      { id: 'trek3', name: T('Three at a time', 'Drie tegelijk'), desc: T('Solve Klondike with Draw 3.', 'Los Klondike op met Trek 3.'), icon: 'starFill', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind !== 'spin1' && e.data.kind !== 'spin2' && e.data.draw === 3) },
-      { id: 'zuinig', name: T('Thrifty', 'Zuinig'), desc: T('Solve Klondike in at most 115 moves.', 'Los Klondike op in hoogstens 115 zetten.'), icon: 'medal', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.data.moves <= 115) },
-      { id: 'puur', name: T('No peeking', 'Zonder spieken'), desc: T('Solve a game without Undo.', 'Los een spel op zonder Ongedaan.'), icon: 'bulb', test: (e) => !!(e.win && e.data && e.data.full && !e.data.undos) },
+      { id: 'fast', name: T('Lightning hands', 'Bliksemleggen'), desc: T('Solve Klondike within 3 minutes.', 'Los Klondike op binnen 3 minuten.'), icon: 'bolt', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.score <= 180) },
+      { id: 'draw3', name: T('Three at a time', 'Drie tegelijk'), desc: T('Solve Klondike with Draw 3.', 'Los Klondike op met Trek 3.'), icon: 'starFill', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind !== 'spider1' && e.data.kind !== 'spider2' && e.data.draw === 3) },
+      { id: 'thrifty', name: T('Thrifty', 'Zuinig'), desc: T('Solve Klondike in at most 115 moves.', 'Los Klondike op in hoogstens 115 zetten.'), icon: 'medal', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.data.moves <= 115) },
+      { id: 'nopeek', name: T('No peeking', 'Zonder spieken'), desc: T('Solve a game without Undo.', 'Los een spel op zonder Ongedaan.'), icon: 'bulb', test: (e) => !!(e.win && e.data && e.data.full && !e.data.undos) },
       { id: 'vegas', name: T('Vegas winnings', 'Winst in Vegas'), desc: T('Finish a Vegas game with more than 0 points.', 'Eindig een Vegas-spel met meer dan 0 punten.'), icon: 'trophy', test: (e) => !!(e.data && e.data.kind === 'vegas' && e.data.vegas > 0) },
-      { id: 'spin1', name: T('Spider catcher', 'Spinnenvanger'), desc: T('Solve Spider with 1 suit.', 'Los Spin met 1 kleur op.'), icon: 'flag', test: (e) => !!(e.win && e.data && e.data.kind === 'spin1' && e.data.runs >= 8) },
-      { id: 'spin2', name: T('Two-tone spider', 'Tweekleurige spin'), desc: T('Solve Spider with 2 suits.', 'Los Spin met 2 kleuren op.'), icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spin2' && e.data.runs >= 8) },
+      { id: 'spider1', name: T('Spider catcher', 'Spinnenvanger'), desc: T('Solve Spider with 1 suit.', 'Los Spin met 1 kleur op.'), icon: 'flag', test: (e) => !!(e.win && e.data && e.data.kind === 'spider1' && e.data.runs >= 8) },
+      { id: 'spider2', name: T('Two-tone spider', 'Tweekleurige spin'), desc: T('Solve Spider with 2 suits.', 'Los Spin met 2 kleuren op.'), icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spider2' && e.data.runs >= 8) },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -196,21 +196,21 @@
       let kind = ctx.mode === 'daily' ? 'klondike' : lockedKind ? ctx.option('kind', 'klondike') : ctx.setting('kind', 'klondike');
       if (!KINDS.some((k) => k[0] === kind)) kind = 'klondike';
       if (kind !== 'klondike' && !lockedKind) ctx.option('kind', kind);
-      const spin = kind === 'spin1' || kind === 'spin2', vegas = kind === 'vegas';
-      let draw = spin ? 1 : +ctx.option('draw', 1);
+      const spider = kind === 'spider1' || kind === 'spider2', vegas = kind === 'vegas';
+      let draw = spider ? 1 : +ctx.option('draw', 1);
       if (draw !== 1 && draw !== 3) draw = 1;
       // level goals
-      const L = level ? { doel: ctx.option('doel', 'los'), n: +ctx.option('n', 0), limit: +ctx.option('limit', 0), deal: +ctx.option('deal', 0), zetten: +ctx.option('zetten', 0) } : null;
+      const L = level ? { goal: ctx.option('goal', 'solve'), n: +ctx.option('n', 0), limit: +ctx.option('limit', 0), deal: +ctx.option('deal', 0), maxMoves: +ctx.option('maxMoves', 0) } : null;
 
-      const NC = spin ? 10 : 7, NF = spin ? 8 : 4, NCARD = spin ? 104 : 52;
-      const suitOf = spin ? (kind === 'spin1' ? () => 0 : (id) => (((id / 13) | 0) % 2 ? 1 : 0)) : (id) => (id / 13) | 0;
+      const NC = spider ? 10 : 7, NF = spider ? 8 : 4, NCARD = spider ? 104 : 52;
+      const suitOf = spider ? (kind === 'spider1' ? () => 0 : (id) => (((id / 13) | 0) % 2 ? 1 : 0)) : (id) => (id / 13) | 0;
       const rankOf = (id) => (id % 13) + 1, red = (id) => suitOf(id) === 1 || suitOf(id) === 2;
 
       // ----- state -----
       const deck = L && L.deal ? App.makeRng(L.deal).shuffle(ctx.range(NCARD)) : ctx.shuffle(ctx.range(NCARD));
       let S = { stock: [], waste: [], found: ctx.range(NF).map(() => []), tab: ctx.range(NC).map(() => []), up: Array(NCARD).fill(false), moves: 0, vegas: -52, rc: 0 };
       let k = 0;
-      if (spin) {
+      if (spider) {
         for (let c = 0; c < NC; c++) { const n = c < 4 ? 6 : 5; for (let r = 0; r < n; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = r === n - 1; } }
       } else {
         for (let c = 0; c < 7; c++) for (let r = 0; r <= c; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = r === c; }
@@ -224,7 +224,7 @@
 
       // ----- UI -----
       const items = [{ key: 't', label: L && L.limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: L && L.limit ? mmss(L.limit) : '0:00', hl: true }, { key: 'm', label: T('Moves', 'Zetten'), value: 0 }];
-      items.push(spin ? { key: 'f', label: T('Runs', 'Reeksen'), value: '0/8' } : { key: 'f', label: T('Foundations', 'Afgelegd'), value: '0/52' });
+      items.push(spider ? { key: 'f', label: T('Runs', 'Reeksen'), value: '0/8' } : { key: 'f', label: T('Foundations', 'Afgelegd'), value: '0/52' });
       if (vegas) items.push({ key: 'v', label: T('Points', 'Punten'), value: -52 });
       const bar = ctx.bar(items);
       const timer = ctx.timer((sec) => {
@@ -238,17 +238,17 @@
         if (lockedKind) segs.push(ctx.optionSeg('kind', KINDS, 'klondike'));
         else segs.push(ctx.choice(KINDS, kind, (nv) => { ctx.setSetting('kind', nv); ctx.restart(); }, 'kind'));
       }
-      if (!spin) segs.push(ctx.optionSeg('draw', [[1, T('Draw 1', 'Trek 1')], [3, T('Draw 3', 'Trek 3')]], 1));
-      const board = h('div', { class: 'sl board' + (spin ? ' spin' : '') });
+      if (!spider) segs.push(ctx.optionSeg('draw', [[1, T('Draw 1', 'Trek 1')], [3, T('Draw 3', 'Trek 3')]], 1));
+      const board = h('div', { class: 'sl board' + (spider ? ' spider' : '') });
       const recycle = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/></svg>';
       const cross = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       const slots = {
-        stock: h('div', { class: 'sl-slot stock', html: spin ? '' : recycle, 'aria-label': spin ? T('Deal', 'Delen') : T('Stock', 'Stapel') }),
+        stock: h('div', { class: 'sl-slot stock', html: spider ? '' : recycle, 'aria-label': spider ? T('Deal', 'Delen') : T('Stock', 'Stapel') }),
         waste: h('div', { class: 'sl-slot' }),
-        found: ctx.range(NF).map(() => h('div', { class: 'sl-slot' }, spin ? showRank('H') : 'A')),
-        tab: ctx.range(NC).map(() => h('div', { class: 'sl-slot' }, spin ? '' : showRank('H'))),
+        found: ctx.range(NF).map(() => h('div', { class: 'sl-slot' }, spider ? showRank('H') : 'A')),
+        tab: ctx.range(NC).map(() => h('div', { class: 'sl-slot' }, spider ? '' : showRank('H'))),
       };
-      const dealCount = spin ? h('span', { class: 'cnt' }) : null;
+      const dealCount = spider ? h('span', { class: 'cnt' }) : null;
       board.append(slots.stock, slots.waste, ...slots.found, ...slots.tab);
       if (dealCount) board.appendChild(dealCount);
       const SU = ['s', 'h', 'r', 'k'];
@@ -270,7 +270,7 @@
       const pos = {}; // id → { x, y, z }
       function geom() {
         const W = board.clientWidth || 320;
-        const gap = parseFloat(getComputedStyle(board).getPropertyValue('--gap')) * (spin ? 0.6 : 1) || 6;
+        const gap = parseFloat(getComputedStyle(board).getPropertyValue('--gap')) * (spider ? 0.6 : 1) || 6;
         const cw = (W - gap * (NC - 1)) / NC, ch = cw * 1.4;
         board.style.setProperty('--cw', cw + 'px'); board.style.setProperty('--ch', ch + 'px');
         const top = board.getBoundingClientRect().top + window.scrollY;
@@ -278,7 +278,7 @@
         G = { W, gap, cw, ch, colX: (c) => c * (cw + gap), y0: ch + Math.max(gap * 1.6, cw * 0.22), avail };
       }
       function colOffsets(col) {
-        const n = col.length; let dn = G.cw * 0.16, upO = G.cw * (spin ? 0.42 : 0.36);
+        const n = col.length; let dn = G.cw * 0.16, upO = G.cw * (spider ? 0.42 : 0.36);
         const need = () => col.slice(0, -1).reduce((s, id) => s + (S.up[id] ? upO : dn), 0);
         if (n > 1 && need() > G.avail) {
           const f = Math.max(0.55, G.avail / need());
@@ -286,7 +286,7 @@
         }
         return { dn, upO };
       }
-      const foundX = (f) => G.colX(spin ? 2 + f : 3 + f);
+      const foundX = (f) => G.colX(spider ? 2 + f : 3 + f);
 
       function layout() {
         if (!G) geom();
@@ -298,7 +298,7 @@
         slots.tab.forEach((s, i) => place(s, colX(i), y0));
         slots.stock.style.opacity = S.stock.length ? 0 : 1;
         let z = 1;
-        S.stock.forEach((id, i) => { pos[id] = { x: colX(0) + (spin ? Math.min(4, Math.floor(i / 10)) * cw * 0.08 : 0), y: 0, z: z++ }; });
+        S.stock.forEach((id, i) => { pos[id] = { x: colX(0) + (spider ? Math.min(4, Math.floor(i / 10)) * cw * 0.08 : 0), y: 0, z: z++ }; });
         const fan = draw === 3 ? Math.min(3, S.waste.length) : 1;
         S.waste.forEach((id, i) => {
           const j = i - (S.waste.length - fan);
@@ -331,7 +331,7 @@
           slots.stock.innerHTML = none ? cross : recycle;
         }
         bar.set('m', S.moves);
-        bar.set('f', spin ? runs() + '/8' : foundCount() + '/52');
+        bar.set('f', spider ? runs() + '/8' : foundCount() + '/52');
         if (vegas) bar.set('v', S.vegas);
         undoBtn.disabled = !history.length || busy || done;
       }
@@ -346,18 +346,18 @@
         for (let c = 0; c < NC; c++) { i = S.tab[c].indexOf(id); if (i >= 0) return { t: 'tab', p: c, i, top: i === S.tab[c].length - 1 }; }
         return null;
       }
-      const canFound = (id, f) => { if (spin) return false; const p = S.found[f]; return p.length ? suitOf(p[p.length - 1]) === suitOf(id) && rankOf(id) === rankOf(p[p.length - 1]) + 1 : rankOf(id) === 1; };
+      const canFound = (id, f) => { if (spider) return false; const p = S.found[f]; return p.length ? suitOf(p[p.length - 1]) === suitOf(id) && rankOf(id) === rankOf(p[p.length - 1]) + 1 : rankOf(id) === 1; };
       const canTab = (id, c) => {
         const col = S.tab[c];
-        if (!col.length) return spin || rankOf(id) === 13;
+        if (!col.length) return spider || rankOf(id) === 13;
         const t = col[col.length - 1];
-        return S.up[t] && (spin || red(t) !== red(id)) && rankOf(t) === rankOf(id) + 1;
+        return S.up[t] && (spider || red(t) !== red(id)) && rankOf(t) === rankOf(id) + 1;
       };
       /** Spider: a run may only move as a whole if it is descending and of one suit. */
       function movable(c, i) {
         const col = S.tab[c];
         if (!S.up[col[i]]) return false;
-        if (!spin) return true;
+        if (!spider) return true;
         for (let j = i + 1; j < col.length; j++) if (suitOf(col[j]) !== suitOf(col[i]) || rankOf(col[j]) !== rankOf(col[j - 1]) - 1) return false;
         return true;
       }
@@ -372,7 +372,7 @@
       function afterMove(w) { if (w.t === 'tab') flipTop(w.p); }
       /** Spider: complete runs (king to ace, one suit) are removed automatically. */
       function clearRuns() {
-        if (!spin) return false;
+        if (!spider) return false;
         let any = false;
         S.tab.forEach((col, c) => {
           if (col.length < 13) return;
@@ -427,7 +427,7 @@
       }
       function drawStock() {
         if (busy || done) return;
-        if (spin) {
+        if (spider) {
           if (!S.stock.length) return;
           if (S.tab.some((col) => !col.length)) { ctx.toast(T('First put a card in every empty column', 'Leg eerst een kaart in elke lege kolom')); ctx.sfx.bad(); return; }
           history.push(snap());
@@ -463,19 +463,19 @@
       }
       function nope(id) { const el = els[id]; el.classList.remove('nope'); void el.offsetWidth; el.classList.add('nope'); ctx.vibrate(15); }
 
-      const full = () => (spin ? runs() === 8 : S.found.every((p) => p.length === 13));
+      const full = () => (spider ? runs() === 8 : S.found.every((p) => p.length === 13));
       function reached() {
         if (!L) return false;
-        if (L.doel === 'af') return foundCount() >= L.n;
-        if (L.doel === 'vegas') return S.vegas >= L.n;
-        if (L.doel === 'reeks') return runs() >= Math.min(8, L.n);
+        if (L.goal === 'foundation') return foundCount() >= L.n;
+        if (L.goal === 'vegas') return S.vegas >= L.n;
+        if (L.goal === 'runs') return runs() >= Math.min(8, L.n);
         return false;
       }
       function commit() {
         layout();
         if (full()) return win();
         if (reached()) return win();
-        if (!spin && !S.stock.length && !S.waste.length && S.tab.every((col) => col.every((id) => S.up[id]))) autoFinish();
+        if (!spider && !S.stock.length && !S.waste.length && S.tab.every((col) => col.every((id) => S.up[id]))) autoFinish();
       }
       function autoFinish() {
         if (busy) return;
@@ -493,20 +493,20 @@
         };
         ctx.timeout(step, 200);
       }
-      const data = () => ({ kind, draw: spin ? 0 : draw, found: foundCount(), runs: spin ? runs() : 0, vegas: vegas ? S.vegas : null, moves: S.moves, undos, full: full() });
+      const data = () => ({ kind, draw: spider ? 0 : draw, found: foundCount(), runs: spider ? runs() : 0, vegas: vegas ? S.vegas : null, moves: S.moves, undos, full: full() });
       const statsOf = (t) => {
         const st = [[T('Time', 'Tijd'), ctx.fmtTime(t)], [T('Moves', 'Zetten'), S.moves]];
         if (vegas) st.push([T('Vegas points', 'Vegas-punten'), S.vegas]);
-        if (spin) st.push([T('Runs', 'Reeksen'), runs() + T(' of 8', ' van 8')]);
+        if (spider) st.push([T('Runs', 'Reeksen'), runs() + T(' of 8', ' van 8')]);
         else if (!full()) st.push([T('Foundations', 'Afgelegd'), foundCount() + T(' of 52', ' van 52')]);
         return st;
       };
-      const kindName = () => (spin ? T('Spider', 'Spin') : vegas ? 'Vegas' : T('Solitaire', 'Patience'));
+      const kindName = () => (spider ? T('Spider', 'Spin') : vegas ? 'Vegas' : T('Solitaire', 'Patience'));
       function win() {
         if (done) return;
         done = true; timer.stop(); layout();
         const t = Math.max(1, timer.get());
-        const text = full() ? (spin ? T('All eight runs are complete.', 'Alle acht reeksen zijn compleet.') : T('All cards are in order (draw ' + draw + ').', 'Alle kaarten liggen op volgorde (trek ' + draw + ').')) : T('Goal reached.', 'Doel gehaald.');
+        const text = full() ? (spider ? T('All eight runs are complete.', 'Alle acht reeksen zijn compleet.') : T('All cards are in order (draw ' + draw + ').', 'Alle kaarten liggen op volgorde (trek ' + draw + ').')) : T('Goal reached.', 'Doel gehaald.');
         ctx.timeout(() => ctx.finish({ win: true, score: t, hints: undos, title: full() ? T(kindName() + ' solved', kindName() + ' opgelost') : T('Goal reached', 'Doel gehaald'), text, stats: statsOf(t), data: data() }), 450);
       }
       function timeUp() {
@@ -526,7 +526,7 @@
         const r = board.getBoundingClientRect();
         const x = px - r.left, y = py - r.top;
         const col = Math.max(0, Math.min(NC - 1, Math.floor((x + G.gap / 2) / (G.cw + G.gap))));
-        if (y < G.y0 - G.gap / 2) return !spin && col >= 3 ? { t: 'found', p: col - 3 } : null;
+        if (y < G.y0 - G.gap / 2) return !spider && col >= 3 ? { t: 'found', p: col - 3 } : null;
         return { t: 'tab', p: col };
       }
       ctx.on(board, 'pointerdown', (e) => {
@@ -539,7 +539,7 @@
         const w = where(id);
         if (w.t === 'waste') id = S.waste[S.waste.length - 1];
         if (!S.up[id]) return;
-        if (w.t === 'found' && (!w.top || spin)) return;
+        if (w.t === 'found' && (!w.top || spider)) return;
         if (w.t === 'tab' && !movable(w.p, w.i)) { nope(id); return; }
         const group = w.t === 'tab' ? S.tab[w.p].slice(w.i) : [id];
         drag = { id, group, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };

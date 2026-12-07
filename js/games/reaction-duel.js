@@ -60,33 +60,33 @@
   // colour words: the first (red) is the target word in Stroop
   const WORDS = [[T('RED', 'ROOD'), '#D6453D'], [T('BLUE', 'BLAUW'), '#3A78C9'], [T('GREEN', 'GROEN'), '#4E9F5E'], [T('YELLOW', 'GEEL'), '#F2C641']];
   const SHAPES = {
-    rond: '<circle cx="12" cy="12" r="8.5"/>',
-    vierkant: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
-    driehoek: '<path d="M12 3.5l9 16H3z"/>',
-    ruit: '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/>',
-    ster: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/>',
+    circle: '<circle cx="12" cy="12" r="8.5"/>',
+    square: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
+    triangle: '<path d="M12 3.5l9 16H3z"/>',
+    diamond: '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/>',
+    star: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/>',
   };
   const TASKS = {
-    groen: { title: T('Tap as soon as it turns green', 'Tik zodra het groen wordt') },
+    green: { title: T('Tap as soon as it turns green', 'Tik zodra het groen wordt') },
     stroop: { title: T('Tap when it says RED', 'Tik als er ROOD staat') },
-    vormen: { title: T('Tap when the two shapes match', 'Tik als de twee vormen gelijk zijn') },
-    sterren: { title: T('Tap at exactly 5 stars', 'Tik bij precies 5 sterren') },
-    som: { title: T('Tap when the sum is 10', 'Tik als de som 10 is') },
-    woordkleur: { title: T('Tap when word and colour match', 'Tik als woord en kleur kloppen') },
-    pijlen: { title: T('Tap when all arrows point the same way', 'Tik als alle pijlen dezelfde kant op wijzen') },
+    shapes: { title: T('Tap when the two shapes match', 'Tik als de twee vormen gelijk zijn') },
+    stars: { title: T('Tap at exactly 5 stars', 'Tik bij precies 5 sterren') },
+    sum: { title: T('Tap when the sum is 10', 'Tik als de som 10 is') },
+    wordcolor: { title: T('Tap when word and colour match', 'Tik als woord en kleur kloppen') },
+    arrows: { title: T('Tap when all arrows point the same way', 'Tik als alle pijlen dezelfde kant op wijzen') },
     fruit: { title: T('Tap on a piece of fruit', 'Tik bij een stuk fruit') },
   };
-  const CLASSIC = ['groen', 'stroop', 'vormen', 'sterren'], NEW = ['som', 'woordkleur', 'pijlen', 'fruit'];
+  const CLASSIC = ['green', 'stroop', 'shapes', 'stars'], NEW = ['sum', 'wordcolor', 'arrows', 'fruit'];
   const FRUIT = App.lang === 'nl' ? ['APPEL', 'PEER', 'BANAAN', 'KERS', 'DRUIF', 'MANGO', 'CITROEN', 'PRUIM', 'KIWI', 'MELOEN'] : ['APPLE', 'PEAR', 'BANANA', 'CHERRY', 'GRAPE', 'MANGO', 'LEMON', 'PLUM', 'KIWI', 'MELON'];
   const THINGS = App.lang === 'nl' ? ['STOEL', 'FIETS', 'LAMP', 'BOEK', 'SOK', 'EMMER', 'KLOK', 'PAN', 'SLEUTEL', 'TAFEL', 'HAMER', 'JAS'] : ['CHAIR', 'BIKE', 'LAMP', 'BOOK', 'SOCK', 'BUCKET', 'CLOCK', 'PAN', 'KEY', 'TABLE', 'HAMMER', 'COAT'];
 
   /* Solo levels: get enough rounds right, each within the target time. */
   const LV_WORLDS = [
-    ['groen', 'vormen', 'stroop', 'sterren'],
-    ['stroop', 'woordkleur', 'vormen', 'groen'],
-    ['sterren', 'som', 'fruit', 'vormen'],
-    ['pijlen', 'groen', 'woordkleur', 'som'],
-    ['groen', 'stroop', 'vormen', 'sterren', 'som', 'woordkleur', 'pijlen', 'fruit'],
+    ['green', 'shapes', 'stroop', 'stars'],
+    ['stroop', 'wordcolor', 'shapes', 'green'],
+    ['stars', 'sum', 'fruit', 'shapes'],
+    ['arrows', 'green', 'wordcolor', 'sum'],
+    ['green', 'stroop', 'shapes', 'stars', 'sum', 'wordcolor', 'arrows', 'fruit'],
   ];
   const sec = (ms) => { const v = String(Math.round(ms / 100) / 10); return T(v, v.replace('.', ',')); };
   function rdLevel(n) {
@@ -105,7 +105,7 @@
   }
 
   App.register({
-    id: 'reactieduel', name: T('Reaction Duel', 'Reactieduel'), cat: 'Arcade',
+    id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
     duel: false,
@@ -133,11 +133,11 @@
       worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Colours and Shapes', 'Kleuren en vormen'), 11], [T('Counting and Sums', 'Tellen en rekenen'), 21], [T('Arrow Storm', 'Pijlenregen'), 31], [T('Lightning', 'Bliksem'), 41]],
     },
     achievements: [
-      { id: 'vier', name: T('Full Table', 'Volle tafel'), desc: T('Play a Reaction Duel with 4 players.', 'Speel een reactieduel met 4 spelers.'), icon: 'users', test: (e) => e.data && e.data.n === 4 },
-      { id: 'schoon', name: T('Flawless', 'Foutloos'), desc: T('Win a Reaction Duel without a single mistake.', 'Win een reactieduel zonder één fout.'), icon: 'check', test: (e) => e.data && e.data.n >= 2 && e.data.winnerFouls === 0 },
-      { id: 'flits', name: T('Quick Finger', 'Flitsvinger'), desc: T('Tap correctly within 300 ms.', 'Tik binnen 300 ms raak.'), icon: 'bolt', test: (e) => e.data && e.data.fastest < 300 },
+      { id: 'four', name: T('Full Table', 'Volle tafel'), desc: T('Play a Reaction Duel with 4 players.', 'Speel een reactieduel met 4 spelers.'), icon: 'users', test: (e) => e.data && e.data.n === 4 },
+      { id: 'flawless', name: T('Flawless', 'Foutloos'), desc: T('Win a Reaction Duel without a single mistake.', 'Win een reactieduel zonder één fout.'), icon: 'check', test: (e) => e.data && e.data.n >= 2 && e.data.winnerFouls === 0 },
+      { id: 'quick', name: T('Quick Finger', 'Flitsvinger'), desc: T('Tap correctly within 300 ms.', 'Tik binnen 300 ms raak.'), icon: 'bolt', test: (e) => e.data && e.data.fastest < 300 },
       { id: 'marathon', name: 'Marathon', desc: T('Play a Reaction Duel to 10 points.', 'Speel een reactieduel tot 10 punten uit.'), icon: 'clock', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 10 },
-      { id: 'kort', name: T('Short and Sweet', 'Kort en krachtig'), desc: T('Win to 3 points without anyone else scoring.', 'Win tot 3 punten zonder dat een ander scoort.'), icon: 'crown', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 3 && e.data.othersZero },
+      { id: 'short', name: T('Short and Sweet', 'Kort en krachtig'), desc: T('Win to 3 points without anyone else scoring.', 'Win tot 3 punten zonder dat een ander scoort.'), icon: 'crown', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 3 && e.data.othersZero },
       { id: 'perfect', name: T('Perfect Run', 'Perfecte reeks'), desc: T('Complete a level without a single miss.', 'Haal een level zonder één misser.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.misses === 0 },
     ],
     mount(root, ctx) {
@@ -145,8 +145,8 @@
       const lvl = ctx.mode === 'level';
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       if (lvl) {
-        const tasks = String(opt('tasks', 'groen')).split(',').filter((t) => TASKS[t]);
-        return play([{ name: T('You', 'Jij'), color: DEF_COLORS[0] }], { tasks: tasks.length ? tasks : ['groen'], rounds: opt('rounds', 6), need: opt('need', 5), limit: opt('limit', 1200) });
+        const tasks = String(opt('tasks', 'green')).split(',').filter((t) => TASKS[t]);
+        return play([{ name: T('You', 'Jij'), color: DEF_COLORS[0] }], { tasks: tasks.length ? tasks : ['green'], rounds: opt('rounds', 6), need: opt('need', 5), limit: opt('limit', 1200) });
       }
       const set = opt('set', 'all');
       const goalN = opt('goal', GOAL);
@@ -227,7 +227,7 @@
           if (!isTarget) { const opts = [2, 3, 4, 6, 7]; count = ctx.pick(opts); }
           // positions on a 5×3 grid so stars don't overlap
           const cells = ctx.shuffle(Array.from({ length: 15 }, (_, k) => k)).slice(0, count);
-          const stars = cells.map((k) => { const cx = 10 + (k % 5) * 20 + (ctx.rng.next() - 0.5) * 6, cy = 18 + Math.floor(k / 5) * 32 + (ctx.rng.next() - 0.5) * 8; return `<svg viewBox="0 0 24 24" style="left:${cx}%;top:${cy}%" fill="#F2C641" stroke="#231F2A" stroke-width="1.6" stroke-linejoin="round">${SHAPES.ster}</svg>`; });
+          const stars = cells.map((k) => { const cx = 10 + (k % 5) * 20 + (ctx.rng.next() - 0.5) * 6, cy = 18 + Math.floor(k / 5) * 32 + (ctx.rng.next() - 0.5) * 8; return `<svg viewBox="0 0 24 24" style="left:${cx}%;top:${cy}%" fill="#F2C641" stroke="#231F2A" stroke-width="1.6" stroke-linejoin="round">${SHAPES.star}</svg>`; });
           return `<div class="sky">${stars.join('')}</div>`;
         }
 
@@ -252,7 +252,7 @@
           const w = ctx.pick(isTarget ? FRUIT : THINGS);
           return `<div class="big${w.length > 6 ? ' sm' : ''}" style="color:var(--ill-ink)">${w}</div>`;
         }
-        const STIM = { stroop: stimStroop, vormen: stimShapes, sterren: stimStars, som: stimSum, woordkleur: stimWordColor, pijlen: stimArrows, fruit: stimFruit };
+        const STIM = { stroop: stimStroop, shapes: stimShapes, stars: stimStars, sum: stimSum, wordcolor: stimWordColor, arrows: stimArrows, fruit: stimFruit };
 
         /* ---------- rounds ---------- */
         // after a finished round: continue, or (solo) done after the last round
@@ -273,14 +273,14 @@
         function run(t, my) {
           phase = 'live';
           setTask(TASKS[t].title);
-          if (t === 'groen') {
+          if (t === 'green') {
             setCard(stimGreen(false));
             ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500); }, 1300 + ctx.rng.next() * 3200);
             return;
           }
           const make = STIM[t] || stimStroop;
           const hit = 2 + ctx.rand(5); // which picture is the hit
-          const gap = t === 'sterren' || t === 'pijlen' || t === 'som' ? 1250 : 1050;
+          const gap = t === 'stars' || t === 'arrows' || t === 'sum' ? 1250 : 1050;
           let k = 0;
           const show = () => {
             if (my !== token) return;

@@ -7,16 +7,16 @@
   App.byId = {};
 
   /** Categories. Adding a new category = one line here + a colour in css/app.css. */
-  /* The key (Logica, Puzzel, ...) is internal and stays Dutch; always display App.catLabel(cat). */
+  /* The key (logic, puzzle, ...) is internal; always display App.catLabel(cat). */
   const T = App.T;
   App.CATS = {
-    Logica: { color: 'var(--c-logica)', label: T('Logic', 'Logica') },
-    Puzzel: { color: 'var(--c-puzzel)', label: T('Puzzle', 'Puzzel') },
-    Woord: { color: 'var(--c-woord)', label: T('Words', 'Woord') },
-    Arcade: { color: 'var(--c-arcade)', label: T('Arcade', 'Arcade') },
-    Bord: { color: 'var(--c-bord)', label: T('Board', 'Bord') },
-    Kaart: { color: 'var(--c-kaart)', label: T('Cards', 'Kaart') },
-    Kennis: { color: 'var(--c-kennis)', label: T('Trivia', 'Kennis') },
+    logic: { color: 'var(--c-logic)', label: T('Logic', 'Logica') },
+    puzzle: { color: 'var(--c-puzzle)', label: T('Puzzle', 'Puzzel') },
+    words: { color: 'var(--c-words)', label: T('Words', 'Woord') },
+    arcade: { color: 'var(--c-arcade)', label: T('Arcade', 'Arcade') },
+    board: { color: 'var(--c-board)', label: T('Board', 'Bord') },
+    cards: { color: 'var(--c-cards)', label: T('Cards', 'Kaart') },
+    trivia: { color: 'var(--c-trivia)', label: T('Trivia', 'Kennis') },
   };
   App.catLabel = (c) => (App.CATS[c] ? App.CATS[c].label : c);
 

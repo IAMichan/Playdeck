@@ -8,14 +8,14 @@
   /* Fleets per variant. The chosen sea (size, fleet, islands) lives in the state; bind(s) sets the
      module variables below for the rules and the view (only one game is played at a time). */
   const FLEETS = {
-    klassiek: { S: 10, fleet: [5, 4, 3, 3, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager')] },
-    klein: { S: 8, fleet: [4, 3, 2, 2], names: [T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
-    groot: { S: 12, fleet: [5, 4, 4, 3, 3, 2, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Frigate', 'Fregat'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
-    snel: { S: 10, fleet: [3, 3, 2, 2, 2, 1, 1], names: [T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Minesweeper', 'Mijnenveger'), T('Patrol boat', 'Patrouilleboot'), T('Dinghy', 'Sloep'), T('Mini sub', 'Duikboot')] },
+    classic: { S: 10, fleet: [5, 4, 3, 3, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager')] },
+    small: { S: 8, fleet: [4, 3, 2, 2], names: [T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
+    large: { S: 12, fleet: [5, 4, 4, 3, 3, 2, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Frigate', 'Fregat'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
+    fast: { S: 10, fleet: [3, 3, 2, 2, 2, 1, 1], names: [T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Minesweeper', 'Mijnenveger'), T('Patrol boat', 'Patrouilleboot'), T('Dinghy', 'Sloep'), T('Mini sub', 'Duikboot')] },
   };
-  let S = 10, N = 100, FLEET = FLEETS.klassiek.fleet, NAMES = FLEETS.klassiek.names, TOTAL = 17, ISL = new Set();
+  let S = 10, N = 100, FLEET = FLEETS.classic.fleet, NAMES = FLEETS.classic.names, TOTAL = 17, ISL = new Set();
   function bind(s) {
-    const f = FLEETS[(s && s.fk) || 'klassiek'] || FLEETS.klassiek;
+    const f = FLEETS[(s && s.fk) || 'classic'] || FLEETS.classic;
     S = f.S; N = S * S; FLEET = f.fleet; NAMES = f.names; TOTAL = FLEET.reduce((a, b) => a + b, 0);
     ISL = new Set((s && s.isl) || []);
   }
@@ -95,10 +95,10 @@
 
   const rules = {
     setup(rng, o) {
-      const fk = FLEETS[o && o.fleet] ? o.fleet : 'klassiek';
+      const fk = FLEETS[o && o.fleet] ? o.fleet : 'classic';
       bind({ fk });
       const st = { fk, phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)] };
-      if (o && o.zee === 'eilanden') st.isl = islands(rng);
+      if (o && o.sea === 'islands') st.isl = islands(rng);
       return st;
     },
     moves(s) {
@@ -220,24 +220,24 @@
   /* ---------- levels ---------- */
   // [fleet, sea, computer, keep] with keep = at least this many own ships still afloat
   const LV = [];
-  const add = (n, fleet, zee, ai, keep) => { for (let i = 0; i < n; i++) LV.push([fleet, zee, ai, keep || 0]); };
-  add(3, 'klein', 'open', '0'); add(4, 'klassiek', 'open', '0'); add(3, 'klein', 'open', '1');
-  add(3, 'klassiek', 'open', '1'); add(2, 'klassiek', 'open', '1', 2); add(2, 'snel', 'open', '1'); add(3, 'klassiek', 'eilanden', '0');
-  add(3, 'klassiek', 'eilanden', '1'); add(1, 'klassiek', 'eilanden', '1', 3); add(3, 'klein', 'eilanden', '1'); add(3, 'snel', 'eilanden', '1');
-  add(3, 'groot', 'open', '1'); add(1, 'groot', 'open', '1', 4); add(2, 'groot', 'eilanden', '1'); add(2, 'klassiek', 'open', '2');
-  add(2, 'klassiek', 'open', '2'); add(1, 'klein', 'open', '2'); add(1, 'snel', 'open', '2'); add(1, 'klassiek', 'eilanden', '2'); add(1, 'klein', 'eilanden', '2', 2); add(2, 'groot', 'open', '2'); add(1, 'groot', 'eilanden', '2');
+  const add = (n, fleet, sea, ai, keep) => { for (let i = 0; i < n; i++) LV.push([fleet, sea, ai, keep || 0]); };
+  add(3, 'small', 'open', '0'); add(4, 'classic', 'open', '0'); add(3, 'small', 'open', '1');
+  add(3, 'classic', 'open', '1'); add(2, 'classic', 'open', '1', 2); add(2, 'fast', 'open', '1'); add(3, 'classic', 'islands', '0');
+  add(3, 'classic', 'islands', '1'); add(1, 'classic', 'islands', '1', 3); add(3, 'small', 'islands', '1'); add(3, 'fast', 'islands', '1');
+  add(3, 'large', 'open', '1'); add(1, 'large', 'open', '1', 4); add(2, 'large', 'islands', '1'); add(2, 'classic', 'open', '2');
+  add(2, 'classic', 'open', '2'); add(1, 'small', 'open', '2'); add(1, 'fast', 'open', '2'); add(1, 'classic', 'islands', '2'); add(1, 'small', 'islands', '2', 2); add(2, 'large', 'open', '2'); add(1, 'large', 'islands', '2');
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
-  const FLEET_TXT = { klassiek: T('classic fleet', 'klassieke vloot'), klein: T('small sea', 'kleine zee'), groot: T('big sea', 'grote zee'), snel: T('fast fleet', 'snelle vloot') };
-  const SHOTS3 = { klassiek: 50, klein: 30, groot: 80, snel: 60 };
+  const FLEET_TXT = { classic: T('classic fleet', 'klassieke vloot'), small: T('small sea', 'kleine zee'), large: T('big sea', 'grote zee'), fast: T('fast fleet', 'snelle vloot') };
+  const SHOTS3 = { classic: 50, small: 30, large: 80, fast: 60 };
   const levels = {
     count: LV.length,
     worlds: [[T('Coastguard', 'Kustwacht'), 1], [T('Open sea', 'Open zee'), 11], [T('Island realm', 'Eilandenrijk'), 21], [T('Ocean', 'Oceaan'), 31], [T('Admiral', 'Admiraal'), 39]],
     get(n) {
-      const [fleet, zee, ai, keep] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const where = ' (' + FLEET_TXT[fleet] + (zee === 'eilanden' ? T(', islands', ', eilanden') : '') + ')';
-      const t3 = SHOTS3[fleet] + (zee === 'eilanden' ? -4 : 0);
+      const [fleet, sea, ai, keep] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const where = ' (' + FLEET_TXT[fleet] + (sea === 'islands' ? T(', islands', ', eilanden') : '') + ')';
+      const t3 = SHOTS3[fleet] + (sea === 'islands' ? -4 : 0);
       return {
-        options: { fleet, zee, ai },
+        options: { fleet, sea, ai },
         goal: T('Beat the ' + AI_TXT[ai] + ' computer' + (keep ? ' with ' + keep + ' ships still afloat' : '') + where, (keep ? 'Win met nog ' + keep + ' schepen drijvend van de ' : 'Win van de ') + AI_TXT[ai] + ' computer' + where),
         pass: (r) => !!(r.win && (!keep || (r.data && r.data.left >= keep))),
         stars: (r) => (r.data && r.data.myShots <= t3 ? 3 : 2),
@@ -254,16 +254,16 @@
     const { s, info } = final, r = info.result || {}, me = seatOf(info);
     bind(s);
     const vsAI = info.players.some((p) => p.ai);
-    if (me == null || s.phase !== 'shoot') return { vsAI, fleet: s.fk || 'klassiek' };
+    if (me == null || s.phase !== 'shoot') return { vsAI, fleet: s.fk || 'classic' };
     const myShots = s.shots[me].filter((v) => v).length, hits = s.shots[me].filter((v) => v === 2).length;
-    const d = { vsAI, fleet: s.fk || 'klassiek', islands: !!(s.isl && s.isl.length), won: r.winner === me, myShots, hits, acc: myShots ? hits / myShots : 0, left: sunkOf(s, me).filter((x) => !x).length, ships: FLEET.length };
+    const d = { vsAI, fleet: s.fk || 'classic', islands: !!(s.isl && s.isl.length), won: r.winner === me, myShots, hits, acc: myShots ? hits / myShots : 0, left: sunkOf(s, me).filter((x) => !x).length, ships: FLEET.length };
     if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
     return d;
   }
 
   const game = App.registerBoardGame({
     undo: false,
-    id: 'zeeslag', name: T('Sea Battle', 'Zeeslag'), cat: 'Bord',
+    id: 'sea-battle', name: T('Sea Battle', 'Zeeslag'), cat: 'board',
     desc: T('Hide your fleet and sink your opponent\'s.', 'Verstop je vloot en breng die van de ander tot zinken.'),
     tags: 'battleship ships schepen zeeslagje sea battle',
     icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',
@@ -281,85 +281,85 @@
         + '<li><b>Eilanden</b>: op beide zeeën liggen dezelfde eilanden. Daar ligt geen schip en daar schiet je niet op; schepen mogen wel tegen een eiland aan liggen.</li></ul>'
         + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>'),
     options: [
-      { key: 'fleet', label: T('Fleet', 'Vloot'), choices: [['klassiek', T('Classic', 'Klassiek')], ['klein', T('Small', 'Klein')], ['groot', T('Big', 'Groot')], ['snel', T('Fast', 'Snel')]], def: 'klassiek' },
-      { key: 'zee', label: T('Sea', 'Zee'), choices: [['open', T('Open sea', 'Open zee')], ['eilanden', T('Islands', 'Eilanden')]], def: 'open' },
+      { key: 'fleet', label: T('Fleet', 'Vloot'), choices: [['classic', T('Classic', 'Klassiek')], ['small', T('Small', 'Klein')], ['large', T('Big', 'Groot')], ['fast', T('Fast', 'Snel')]], def: 'classic' },
+      { key: 'sea', label: T('Sea', 'Zee'), choices: [['open', T('Open sea', 'Open zee')], ['islands', T('Islands', 'Eilanden')]], def: 'open' },
     ],
     levels,
     achievements: [
-      { id: 'scherp', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Win with a hit rate of at least 55%.', 'Win met een trefkans van minstens 55%.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
-      { id: 'heel', name: T('Unscathed', 'Ongeschonden'), desc: T('Beat the computer without losing a ship.', 'Win van de computer zonder een schip te verliezen.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
-      { id: 'eiland', name: T('Island hopper', 'Eilandhopper'), desc: T('Beat the computer in a game with islands.', 'Win een potje met eilanden van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.islands) },
-      { id: 'groot', name: T('Ocean hero', 'Oceaanheld'), desc: T('Beat the computer on the big sea.', 'Win op de grote zee van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'groot') },
-      { id: 'snel', name: T('Mosquito hunter', 'Muggenjager'), desc: T('Beat the computer with the fast fleet.', 'Win met de snelle vloot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'snel') },
-      { id: 'admiraal', name: T('Admiral', 'Admiraal'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'reeks', name: T('Fleet commander', 'Vlootvoogd'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'starFill', test: () => App.records('zeeslag').get('stat:streak', 0) >= 3 },
+      { id: 'sharpshooter', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Win with a hit rate of at least 55%.', 'Win met een trefkans van minstens 55%.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
+      { id: 'unscathed', name: T('Unscathed', 'Ongeschonden'), desc: T('Beat the computer without losing a ship.', 'Win van de computer zonder een schip te verliezen.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
+      { id: 'islands', name: T('Island hopper', 'Eilandhopper'), desc: T('Beat the computer in a game with islands.', 'Win een potje met eilanden van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.islands) },
+      { id: 'big', name: T('Ocean hero', 'Oceaanheld'), desc: T('Beat the computer on the big sea.', 'Win op de grote zee van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'large') },
+      { id: 'fast', name: T('Mosquito hunter', 'Muggenjager'), desc: T('Beat the computer with the fast fleet.', 'Win met de snelle vloot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'fast') },
+      { id: 'admiral', name: T('Admiral', 'Admiraal'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'streak', name: T('Fleet commander', 'Vlootvoogd'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'starFill', test: () => App.records('sea-battle').get('stat:streak', 0) >= 3 },
     ],
     players: { min: 2, max: 2 },
     rules,
     css: `
-    .zs { width: 100%; display: flex; flex-wrap: wrap; gap: 14px 20px; justify-content: center; align-items: flex-start; }
-    .zs-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .zs-panel.main { flex: 1 1 300px; max-width: 420px; }
-    .zs-panel.side { flex: 0 1 280px; max-width: 280px; }
-    .zs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
-    .zs-head b { font-size: 13px; font-weight: 620; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .zs-fleet { display: flex; gap: 5px; align-items: center; flex: none; }
-    .zs-fleet i { display: block; height: 9px; border-radius: 2px 6px 6px 2px; border: 1.5px solid var(--ill-ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.3); transition: opacity .3s, filter .3s; }
-    .zs-fleet i.sunk { opacity: .35; filter: grayscale(1); }
-    .zs-grid { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); gap: 0; padding: 7px; border-radius: 12px; aspect-ratio: 1;
+    .sea { width: 100%; display: flex; flex-wrap: wrap; gap: 14px 20px; justify-content: center; align-items: flex-start; }
+    .sea-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .sea-panel.main { flex: 1 1 300px; max-width: 420px; }
+    .sea-panel.side { flex: 0 1 280px; max-width: 280px; }
+    .sea-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+    .sea-head b { font-size: 13px; font-weight: 620; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sea-fleet { display: flex; gap: 5px; align-items: center; flex: none; }
+    .sea-fleet i { display: block; height: 9px; border-radius: 2px 6px 6px 2px; border: 1.5px solid var(--ill-ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.3); transition: opacity .3s, filter .3s; }
+    .sea-fleet i.sunk { opacity: .35; filter: grayscale(1); }
+    .sea-grid { position: relative; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); gap: 0; padding: 7px; border-radius: 12px; aspect-ratio: 1;
       background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='18'%3E%3Cpath d='M2 6q3.5-3 7 0t7 0M16 15q3.5-3 7 0' fill='none' stroke='%238FB3E8' stroke-opacity='.22' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E"), linear-gradient(#2A4370, #1E3256); background-size: 28px 18px, auto;
       border: 2px solid var(--ill-ink); box-shadow: inset 0 0 0 4px rgba(143, 179, 232, .12), 0 4px 0 var(--ill-shadow); }
-    [data-theme="dark"] .zs-grid { box-shadow: inset 0 0 0 4px rgba(143, 179, 232, .12), 0 4px 0 rgba(0,0,0,.5); }
-    .zs-c { position: relative; border: 0; padding: 0; border-radius: 0; background: transparent; display: grid; place-items: center; cursor: default; transition: background .15s; min-width: 0; min-height: 0;
+    [data-theme="dark"] .sea-grid { box-shadow: inset 0 0 0 4px rgba(143, 179, 232, .12), 0 4px 0 rgba(0,0,0,.5); }
+    .sea-c { position: relative; border: 0; padding: 0; border-radius: 0; background: transparent; display: grid; place-items: center; cursor: default; transition: background .15s; min-width: 0; min-height: 0;
       box-shadow: inset -1px -1px 0 rgba(143, 179, 232, .14); }
-    .zs-c:nth-child(10n) { box-shadow: inset 0 -1px 0 rgba(143, 179, 232, .14); }
-    .zs-c:nth-last-child(-n+10) { box-shadow: inset -1px 0 0 rgba(143, 179, 232, .14); }
-    .zs-c.can { cursor: crosshair; }
-    .zs-c.can:hover { background: rgba(242, 198, 65, .22); box-shadow: inset 0 0 0 2px var(--p-yellow); border-radius: 3px; }
+    .sea-c:nth-child(10n) { box-shadow: inset 0 -1px 0 rgba(143, 179, 232, .14); }
+    .sea-c:nth-last-child(-n+10) { box-shadow: inset -1px 0 0 rgba(143, 179, 232, .14); }
+    .sea-c.can { cursor: crosshair; }
+    .sea-c.can:hover { background: rgba(242, 198, 65, .22); box-shadow: inset 0 0 0 2px var(--p-yellow); border-radius: 3px; }
     /* ships: hull as a shape in the cell, bow and stern at the ends */
-    .zs-c.ship::before, .zs-c.sunk::before, .zs-c.ghost::before { content: ""; position: absolute; z-index: 0; background: var(--pc); border: 2px solid var(--ill-ink); pointer-events: none;
+    .sea-c.ship::before, .sea-c.sunk::before, .sea-c.ghost::before { content: ""; position: absolute; z-index: 0; background: var(--pc); border: 2px solid var(--ill-ink); pointer-events: none;
       background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.55) 0 11%, rgba(35,31,42,.55) 12% 17%, transparent 18%); }
-    .zs-c.hz::before { inset: 15% -1px; border-left: 0; border-right: 0; box-shadow: inset 0 3px 0 rgba(255,255,255,.28), inset 0 -3px 0 rgba(0,0,0,.14); }
-    .zs-c.vt::before { inset: -1px 15%; border-top: 0; border-bottom: 0; box-shadow: inset 3px 0 0 rgba(255,255,255,.28), inset -3px 0 0 rgba(0,0,0,.14); }
-    .zs-c.hz.h0::before { left: 9%; border-left: 2px solid var(--ill-ink); border-radius: 30% 0 0 30% / 50% 0 0 50%; }
-    .zs-c.hz.h1::before { right: 4%; border-right: 2px solid var(--ill-ink); border-radius: 0 100% 100% 0 / 0 50% 50% 0; background-image: none; }
-    .zs-c.vt.v0::before { top: 9%; border-top: 2px solid var(--ill-ink); border-radius: 50% 50% 0 0 / 30% 30% 0 0; }
-    .zs-c.vt.v1::before { bottom: 4%; border-bottom: 2px solid var(--ill-ink); border-radius: 0 0 50% 50% / 0 0 100% 100%; background-image: none; }
-    .zs-c.sunk::before { background-color: #6E6A72; filter: saturate(.3); }
-    .zs-c.ghost::before { background: transparent; border-style: dashed; border-color: rgba(255,255,255,.55); box-shadow: none; }
-    .zs-c.sel::before { border-color: var(--p-yellow) !important; filter: brightness(1.2); animation: zs-bob 1.2s ease-in-out infinite; }
-    @keyframes zs-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6%; } }
-    .zs-c.miss::after { content: ""; position: relative; z-index: 1; width: 74%; aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='15' rx='8' ry='3.4' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.3'/%3E%3Cpath d='M8 13.5Q7 9 5.5 7.5M12 13V6M16 13.5Q17 9 18.5 7.5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='4.6' r='1.4' fill='%23fff'/%3E%3Ccircle cx='5' cy='6.4' r='1.1' fill='%23fff'/%3E%3Ccircle cx='19' cy='6.4' r='1.1' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat; }
-    .zs-c.hit::after { content: ""; position: relative; z-index: 1; width: 86%; aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.3 5.2 5.4-2.3-2.1 5.4 5.2 2.2-5.2 2.3 2.1 5.4-5.4-2.2L12 22.5l-2.3-5-5.4 2.2 2.1-5.4L1.2 12l5.2-2.2-2.1-5.4 5.4 2.3z' fill='%23EE8E33' stroke='%23231F2A' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='4.3' fill='%23F2C641' stroke='%23231F2A' stroke-width='1.2'/%3E%3Ccircle cx='10.6' cy='10.6' r='1.2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E") center / contain no-repeat; }
-    .zs-c.new.miss::after { animation: zs-splash .5s var(--ease); }
-    .zs-c.new.hit::after { animation: zs-boom .5s var(--ease); }
-    .zs-c.new { animation: zs-ring .8s ease-out; z-index: 2; }
-    .zs-grid.place .zs-c { cursor: pointer; }
-    .zs-grid.bad { animation: shake .3s; }
-    .zs-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-    .zs-note { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: 0 auto; }
-    .zs-note b { color: var(--ink); }
-    .zs-cover { width: 100%; max-width: 420px; padding: 34px 22px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; animation: sheet .3s var(--ease); }
-    .zs-cover .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
-    .zs-cover h3 { margin: 6px 0 0; font-size: 20px; letter-spacing: -.02em; }
-    .zs-cover p { margin: 0; color: var(--muted); font-size: 14px; }
-    .zs-cover .btn { margin-top: 8px; }
-    @keyframes zs-splash { 0% { transform: scale(.3) translateY(30%); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: none; } }
-    @keyframes zs-boom { 0% { transform: scale(.2) rotate(-30deg); } 55% { transform: scale(1.3) rotate(8deg); } 100% { transform: none; } }
-    @keyframes zs-ring { from { box-shadow: inset 0 0 0 3px rgba(255,255,255,.9); } to { box-shadow: inset 0 0 0 3px rgba(255,255,255,0); } }
-    .zs-c.land { margin: 7%; border-radius: 34%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35) 0 14%, transparent 15%), #DDBB7C; box-shadow: inset 0 0 0 1.5px var(--ill-ink), inset 0 -3px 0 rgba(120, 80, 30, .35), 0 0 0 3px rgba(221, 187, 124, .25); cursor: default !important; }
-    .zs-c.land::after { content: ""; position: absolute; right: 18%; top: 16%; width: 38%; aspect-ratio: 1; border-radius: 50% 50% 50% 10%; background: #4E9F5E; box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
-    .zs-grid.s12 { padding: 5px; }
-    .zs-note small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-    @media (max-width: 600px) { .zs-panel.side { flex-basis: 220px; max-width: 64%; } .zs-c.hz::before, .zs-c.vt::before { border-width: 1.5px; } }
+    .sea-c.hz::before { inset: 15% -1px; border-left: 0; border-right: 0; box-shadow: inset 0 3px 0 rgba(255,255,255,.28), inset 0 -3px 0 rgba(0,0,0,.14); }
+    .sea-c.vt::before { inset: -1px 15%; border-top: 0; border-bottom: 0; box-shadow: inset 3px 0 0 rgba(255,255,255,.28), inset -3px 0 0 rgba(0,0,0,.14); }
+    .sea-c.hz.h0::before { left: 9%; border-left: 2px solid var(--ill-ink); border-radius: 30% 0 0 30% / 50% 0 0 50%; }
+    .sea-c.hz.h1::before { right: 4%; border-right: 2px solid var(--ill-ink); border-radius: 0 100% 100% 0 / 0 50% 50% 0; background-image: none; }
+    .sea-c.vt.v0::before { top: 9%; border-top: 2px solid var(--ill-ink); border-radius: 50% 50% 0 0 / 30% 30% 0 0; }
+    .sea-c.vt.v1::before { bottom: 4%; border-bottom: 2px solid var(--ill-ink); border-radius: 0 0 50% 50% / 0 0 100% 100%; background-image: none; }
+    .sea-c.sunk::before { background-color: #6E6A72; filter: saturate(.3); }
+    .sea-c.ghost::before { background: transparent; border-style: dashed; border-color: rgba(255,255,255,.55); box-shadow: none; }
+    .sea-c.sel::before { border-color: var(--p-yellow) !important; filter: brightness(1.2); animation: sea-bob 1.2s ease-in-out infinite; }
+    @keyframes sea-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6%; } }
+    .sea-c.miss::after { content: ""; position: relative; z-index: 1; width: 74%; aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='15' rx='8' ry='3.4' fill='none' stroke='%23fff' stroke-opacity='.55' stroke-width='1.3'/%3E%3Cpath d='M8 13.5Q7 9 5.5 7.5M12 13V6M16 13.5Q17 9 18.5 7.5' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='4.6' r='1.4' fill='%23fff'/%3E%3Ccircle cx='5' cy='6.4' r='1.1' fill='%23fff'/%3E%3Ccircle cx='19' cy='6.4' r='1.1' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .sea-c.hit::after { content: ""; position: relative; z-index: 1; width: 86%; aspect-ratio: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.5l2.3 5.2 5.4-2.3-2.1 5.4 5.2 2.2-5.2 2.3 2.1 5.4-5.4-2.2L12 22.5l-2.3-5-5.4 2.2 2.1-5.4L1.2 12l5.2-2.2-2.1-5.4 5.4 2.3z' fill='%23EE8E33' stroke='%23231F2A' stroke-width='1.4' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='12' r='4.3' fill='%23F2C641' stroke='%23231F2A' stroke-width='1.2'/%3E%3Ccircle cx='10.6' cy='10.6' r='1.2' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E") center / contain no-repeat; }
+    .sea-c.new.miss::after { animation: sea-splash .5s var(--ease); }
+    .sea-c.new.hit::after { animation: sea-boom .5s var(--ease); }
+    .sea-c.new { animation: sea-ring .8s ease-out; z-index: 2; }
+    .sea-grid.place .sea-c { cursor: pointer; }
+    .sea-grid.bad { animation: shake .3s; }
+    .sea-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .sea-note { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: 0 auto; }
+    .sea-note b { color: var(--ink); }
+    .sea-cover { width: 100%; max-width: 420px; padding: 34px 22px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; animation: sheet .3s var(--ease); }
+    .sea-cover .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
+    .sea-cover h3 { margin: 6px 0 0; font-size: 20px; letter-spacing: -.02em; }
+    .sea-cover p { margin: 0; color: var(--muted); font-size: 14px; }
+    .sea-cover .btn { margin-top: 8px; }
+    @keyframes sea-splash { 0% { transform: scale(.3) translateY(30%); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: none; } }
+    @keyframes sea-boom { 0% { transform: scale(.2) rotate(-30deg); } 55% { transform: scale(1.3) rotate(8deg); } 100% { transform: none; } }
+    @keyframes sea-ring { from { box-shadow: inset 0 0 0 3px rgba(255,255,255,.9); } to { box-shadow: inset 0 0 0 3px rgba(255,255,255,0); } }
+    .sea-c.land { margin: 7%; border-radius: 34%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35) 0 14%, transparent 15%), #DDBB7C; box-shadow: inset 0 0 0 1.5px var(--ill-ink), inset 0 -3px 0 rgba(120, 80, 30, .35), 0 0 0 3px rgba(221, 187, 124, .25); cursor: default !important; }
+    .sea-c.land::after { content: ""; position: absolute; right: 18%; top: 16%; width: 38%; aspect-ratio: 1; border-radius: 50% 50% 50% 10%; background: #4E9F5E; box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
+    .sea-grid.s12 { padding: 5px; }
+    .sea-note small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+    @media (max-width: 600px) { .sea-panel.side { flex-basis: 220px; max-width: 64%; } .sea-c.hz::before, .sea-c.vt::before { border-width: 1.5px; } }
     `,
     view: {
       mount(el, api) {
         const { h, toast, sfx } = api.ctx;
         bind(api.state);
         final = null;
-        const root = h('div', { class: 'zs' });
-        const note = h('div', { class: 'zs-note' });
+        const root = h('div', { class: 'sea' });
+        const note = h('div', { class: 'sea-note' });
         el.append(root, note);
         let viewer = null, coverTimer = null, coverFor = null;
         let draft = null, sel = null, queued = false, submitting = false;
@@ -372,8 +372,8 @@
         };
 
         function grid(cls) {
-          const g = h('div', { class: 'zs-grid board s' + S + ' ' + (cls || ''), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
-          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c' + (ISL.has(i) ? ' land' : ''), 'aria-label': coord(i) + (ISL.has(i) ? T(', island', ', eiland') : '') })));
+          const g = h('div', { class: 'sea-grid board s' + S + ' ' + (cls || ''), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
+          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'sea-c' + (ISL.has(i) ? ' land' : ''), 'aria-label': coord(i) + (ISL.has(i) ? T(', island', ', eiland') : '') })));
           return g;
         }
         function paintShips(g, ships, color, cls) {
@@ -399,14 +399,14 @@
         }
         function fleetBar(s, owner, info) {
           const sunk = s.phase === 'shoot' ? sunkOf(s, owner) : FLEET.map(() => false);
-          return h('div', { class: 'zs-fleet', 'aria-label': (() => { const n = sunk.filter((x) => !x).length; return T(n + (n === 1 ? ' ship left' : ' ships left'), n + ' schepen over'); })() },
+          return h('div', { class: 'sea-fleet', 'aria-label': (() => { const n = sunk.filter((x) => !x).length; return T(n + (n === 1 ? ' ship left' : ' ships left'), n + ' schepen over'); })() },
             FLEET.map((len, k) => h('i', { class: sunk[k] ? 'sunk' : '', title: NAMES[k] + (sunk[k] ? T(' (sunk)', ' (gezonken)') : ''), style: { width: len * 7 + 'px', background: info.players[owner].color } })));
         }
 
         function cover(s, info) {
           const p = info.players[s.turn];
           const sub = s.phase === 'place' ? T('Place your fleet now. The other player looks away for a moment.', 'Jij plaatst nu je vloot. De ander kijkt even weg.') : lastNote || T('It\'s your turn.', 'Jij bent aan de beurt.');
-          root.replaceChildren(h('div', { class: 'zs-cover', style: { '--pc': p.color } },
+          root.replaceChildren(h('div', { class: 'sea-cover', style: { '--pc': p.color } },
             h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
             h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, sub),
@@ -434,7 +434,7 @@
           const g = grid('place');
           if (done) {
             paintShips(g, s.fleets[seat], info.players[seat].color);
-            root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T('Your fleet', 'Jouw vloot'))), g));
+            root.replaceChildren(h('div', { class: 'sea-panel main' }, h('div', { class: 'sea-head' }, h('b', null, T('Your fleet', 'Jouw vloot'))), g));
             note.replaceChildren(h('b', null, other.name), T(' is placing their fleet…', ' plaatst de vloot…'));
             return;
           }
@@ -469,12 +469,12 @@
             if (!ok) { g.classList.remove('bad'); void g.offsetWidth; g.classList.add('bad'); sfx.bad(); return; }
             draft[sel] = ok; sfx.tap(); draw();
           };
-          const tools = h('div', { class: 'zs-tools' },
+          const tools = h('div', { class: 'sea-tools' },
             h('button', { class: 'btn sm', onclick: rotate, disabled: queued || sel == null }, T('Rotate', 'Draaien')),
             h('button', { class: 'btn sm', onclick: () => { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; draw(); }, disabled: queued }, T('Shuffle', 'Schudden')),
             queued ? h('button', { class: 'btn sm', onclick: () => { queued = false; draw(); } }, T('Edit', 'Aanpassen'))
               : h('button', { class: 'btn sm primary', onclick: () => { if (canAct) submit(); else { queued = true; sel = null; draw(); } } }, T('Done', 'Klaar')));
-          root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T('Place your fleet', 'Plaats je vloot')), fleetBar(s, seat, info)), g, tools));
+          root.replaceChildren(h('div', { class: 'sea-panel main' }, h('div', { class: 'sea-head' }, h('b', null, T('Place your fleet', 'Plaats je vloot')), fleetBar(s, seat, info)), g, tools));
           if (queued) note.replaceChildren(T('Your fleet is ready. ', 'Je vloot staat klaar. '), h('b', null, other.name), T(' is still placing…', ' plaatst nog…'));
           else note.textContent = canAct || s.turn !== seat ? T('Tap a ship, then a square to move it.', 'Tik op een schip en daarna op een vak om het te verplaatsen.') : '';
           if (!canAct && s.turn !== seat && !queued) note.replaceChildren(h('b', null, other.name), T(' is placing their fleet. Get yours ready.', ' plaatst de vloot. Zet de jouwe vast klaar.'));
@@ -496,8 +496,8 @@
           paintShots(own, s.shots[opp], prevS && prevS.shots[opp]);
           own._cells.forEach((c) => (c.disabled = true));
           root.replaceChildren(
-            h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T(info.players[opp].name + '\'s sea', 'Zee van ' + info.players[opp].name)), fleetBar(s, opp, info)), target),
-            h('div', { class: 'zs-panel side' }, h('div', { class: 'zs-head' }, h('b', null, T('Your fleet', 'Jouw vloot')), fleetBar(s, seat, info)), own));
+            h('div', { class: 'sea-panel main' }, h('div', { class: 'sea-head' }, h('b', null, T(info.players[opp].name + '\'s sea', 'Zee van ' + info.players[opp].name)), fleetBar(s, opp, info)), target),
+            h('div', { class: 'sea-panel side' }, h('div', { class: 'sea-head' }, h('b', null, T('Your fleet', 'Jouw vloot')), fleetBar(s, seat, info)), own));
           if (over) note.textContent = lastNote;
           else if (canAct) note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, T('Your turn.', 'Jij bent aan zet.')));
           else note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, info.players[s.turn].name), T('\'s turn.', ' is aan zet.'));

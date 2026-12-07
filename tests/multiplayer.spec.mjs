@@ -37,7 +37,7 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
 
   test('connect, play, rematch and leave', async ({ browser }) => {
     const A = await player(browser, 'Noord'), B = await player(browser, 'Zuid');
-    await A.page.goto('./#/nearby/vieropeenrij');
+    await A.page.goto('./#/nearby/four-in-a-row');
     await A.page.getByText("I'll host: show my code").click();
     await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^SPKO1:/);
     const offer = await A.page.evaluate(() => window.__qr);

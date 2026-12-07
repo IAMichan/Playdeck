@@ -203,7 +203,7 @@
     return out;
   })();
   App.register({
-    id: 'nonogram', name: 'Nonogram', cat: 'Logica',
+    id: 'nonogram', name: 'Nonogram', cat: 'logic',
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,
@@ -238,13 +238,13 @@
       worlds: [[T('Doodles', 'Krabbels'), 1], [T('Sketchbook', 'Schetsboek'), 16], [T('Gallery', 'Galerij'), 31], [T('Big canvas', 'Groot doek'), 46], [T('Quick sketch', 'Snelschets'), 61], [T('Masterpiece', 'Meesterwerk'), 71]],
     },
     achievements: [
-      { id: 'kunst10', name: T('Gallery owner', 'Galeriehouder'), desc: T('Discover 10 different pictures.', 'Ontdek 10 verschillende plaatjes.'), icon: 'camera', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= 10 },
-      { id: 'kunstall', name: T('Complete collection', 'Volledige collectie'), desc: T('Discover every picture.', 'Ontdek alle plaatjes.'), icon: 'crown', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= PIC_TOTAL },
-      { id: 'groot', name: T('Large format', 'Groot formaat'), desc: T('Solve a 20×20 puzzle.', 'Los een puzzel van 20×20 op.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 20 },
-      { id: 'snel10', name: T('Quick pen', 'Snelle pen'), desc: T('Solve a 10×10 within 2 minutes.', 'Los een 10×10 op binnen 2 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 10 && e.score <= 120 },
-      { id: 'zonder', name: T('No checking', 'Zonder controle'), desc: T('Solve a 15×15 without checking.', 'Los een 15×15 op zonder te controleren.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n >= 15 },
+      { id: 'art10', name: T('Gallery owner', 'Galeriehouder'), desc: T('Discover 10 different pictures.', 'Ontdek 10 verschillende plaatjes.'), icon: 'camera', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= 10 },
+      { id: 'artall', name: T('Complete collection', 'Volledige collectie'), desc: T('Discover every picture.', 'Ontdek alle plaatjes.'), icon: 'crown', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= PIC_TOTAL },
+      { id: 'large', name: T('Large format', 'Groot formaat'), desc: T('Solve a 20×20 puzzle.', 'Los een puzzel van 20×20 op.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 20 },
+      { id: 'fast10', name: T('Quick pen', 'Snelle pen'), desc: T('Solve a 10×10 within 2 minutes.', 'Los een 10×10 op binnen 2 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 10 && e.score <= 120 },
+      { id: 'nocheck', name: T('No checking', 'Zonder controle'), desc: T('Solve a 15×15 without checking.', 'Los een 15×15 op zonder te controleren.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n >= 15 },
       { id: 'race', name: T('Clockwork', 'Klokwerk'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
-      { id: 'vijf', name: T('Warm-up', 'Opwarmertje'), desc: T('Solve a 5×5 within 15 seconds.', 'Los een 5×5 op binnen 15 seconden.'), icon: 'flame', test: (e) => e.win && e.data && e.data.n === 5 && e.score <= 15 },
+      { id: 'five', name: T('Warm-up', 'Opwarmertje'), desc: T('Solve a 5×5 within 15 seconds.', 'Los een 5×5 op binnen 15 seconden.'), icon: 'flame', test: (e) => e.win && e.data && e.data.n === 5 && e.score <= 15 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

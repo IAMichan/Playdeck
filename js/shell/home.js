@@ -5,7 +5,7 @@
   const { h, icon, store } = App;
   const S = App.shell;
   const T = App.T;
-  let filter = store.get('filter', 'Alles');
+  let filter = store.get('filter', 'all');
   let query = '';
 
   function card(g, i, meta) {
@@ -27,14 +27,14 @@
       h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
-  /** Filter values ('Alles', 'Favorieten', category keys) stay internal; this is the displayed text. */
-  const chipLabel = (c) => (c === 'Alles' ? T('All', 'Alles') : c === 'Favorieten' ? T('Favourites', 'Favorieten') : App.catLabel(c));
+  /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
+  const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : App.catLabel(c));
   const catTag = (cat) => h('span', { class: 'cat-tag', style: { '--c': App.CATS[cat].color } }, h('i', { class: 'sw' }), App.catLabel(cat));
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
     const q = query.trim().toLowerCase();
-    if (filter === 'Favorieten' && !favs.includes(g.id)) return false;
+    if (filter === 'favs' && !favs.includes(g.id)) return false;
     if (App.CATS[filter] && g.cat !== filter) return false;
     return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + App.catLabel(g.cat) + ' ' + (g.tags || '')).toLowerCase().includes(q);
   }
@@ -71,22 +71,22 @@
           S.art('calendar', 'mt-art'),
           h('div', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? T('All done. See you tomorrow!', 'Alles voltooid. Morgen weer!') : T(`${done} of ${daily.length} done · same puzzles for everyone`, done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels'))),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
-      turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/beurten') }, S.art('bell', 'mt-art', '#F2C641'),
+      turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
         h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
       h('div', { class: 'mode-tiles' },
-        tile('trophy', T('Game night', 'Spelavond'), T('2 to 8 players', '2 tot 8 spelers'), '#/party', 'var(--c-kaart)'),
-        tile('nearby', T('Nearby', 'Dichtbij'), T('No internet needed', 'Zonder internet'), '#/nearby', 'var(--c-woord)'),
-        tile('online', 'Online', App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden'), '#/online', 'var(--c-logica)'),
-        tile('clock', T('At your pace', 'Op je gemak'), turns ? T('Your move', 'Jij bent aan zet') : T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), '#/beurten', 'var(--c-bord)', turns),
+        tile('trophy', T('Game night', 'Spelavond'), T('2 to 8 players', '2 tot 8 spelers'), '#/party', 'var(--c-cards)'),
+        tile('nearby', T('Nearby', 'Dichtbij'), T('No internet needed', 'Zonder internet'), '#/nearby', 'var(--c-words)'),
+        tile('online', 'Online', App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden'), '#/online', 'var(--c-logic)'),
+        tile('clock', T('At your pace', 'Op je gemak'), turns ? T('Your move', 'Jij bent aan zet') : T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), '#/turns', 'var(--c-board)', turns),
         tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)')));
   }
 
   S.renderHome = function () {
     const games = App.games, meta = S.meta.all(), favs = S.favs.all();
-    const counts = { Alles: games.length, Favorieten: favs.length };
+    const counts = { all: games.length, favs: favs.length };
     games.forEach((g) => (counts[g.cat] = (counts[g.cat] || 0) + 1));
-    const cats = ['Alles', ...(favs.length ? ['Favorieten'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
-    if (!cats.includes(filter)) filter = 'Alles';
+    const cats = ['all', ...(favs.length ? ['favs'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
+    if (!cats.includes(filter)) filter = 'all';
 
     const gridEl = h('div', { class: 'grid' });
     const fill = () => {
@@ -103,7 +103,7 @@
     const featured = games.find((g) => g.featured);
     const hr = new Date().getHours();
     const greet = hr < 6 ? T('Good night', 'Goedenacht') : hr < 12 ? T('Good morning', 'Goedemorgen') : hr < 18 ? T('Good afternoon', 'Goedemiddag') : T('Good evening', 'Goedenavond');
-    const showExtras = !query && filter === 'Alles';
+    const showExtras = !query && filter === 'all';
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },

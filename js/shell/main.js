@@ -16,10 +16,12 @@
 
   /* ---------- router ----------
      #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
-     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id> */
-  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', beurten: T('At your pace', 'Op je gemak'), beurt: T('At your pace', 'Op je gemak') };
+     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/turns[/new[/<id>]|/join/<code>] · #/turn/<id> */
+  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak') };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
+    const old = App.legacy.route(location.hash); // links with old Dutch ids keep working
+    if (old) history.replaceState(null, '', location.pathname + location.search + old);
     const path = location.hash.replace(/^#\/?/, '');
     const [head, ...rest] = path.split('/');
     const param = rest.join('/') || null;

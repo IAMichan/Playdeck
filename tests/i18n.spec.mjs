@@ -20,7 +20,7 @@ test('language can be switched to Dutch in Settings and back', async ({ page }) 
 test('every game starts without errors in Dutch', async ({ page }) => {
   const errors = watchErrors(page);
   await skipIntros(page);
-  await page.addInitScript(() => localStorage.setItem('speelkamer:lang', '"nl"'));
+  await page.addInitScript(() => localStorage.setItem('playdeck:lang', '"nl"'));
   await page.goto('./');
   for (const id of gameIds) {
     await page.goto('./#/' + id);

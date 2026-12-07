@@ -6,13 +6,13 @@
    of all site files here (tools/version.mjs). Don't edit this line by hand. */
 const VERSION = 'dev';
 importScripts('js/games/registry.js');
-const META = 'sk-meta';
+const META = 'playdeck-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
   'css/app.css', 'css/shell.css', 'css/toy.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
-  'js/config.js', 'js/core/i18n.js',
+  'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/context.js', 'js/core/turnbased.js',
   'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/loader.js',
@@ -34,7 +34,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    // sk-meta keeps the data for turn notifications (At your pace); it stays
+    // playdeck-meta keeps the data for turn notifications (At your pace); it stays
     for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
     await self.clients.claim();
   })());
@@ -71,12 +71,12 @@ self.addEventListener('fetch', (e) => {
 });
 
 /* ---------- At your pace: notification when it's your move ----------
-   The app puts what is needed in the sk-meta cache ({ url, key, id, secret, seen, names, lang }).
+   The app puts what is needed in the playdeck-meta cache ({ url, key, id, secret, seen, names, lang }).
    Where the browser supports periodic background sync (installed app in Chrome/Edge on
    Android and desktop), the service worker checks now and then whether it's your move, even when the app is closed. */
 async function checkTurns() {
   const cache = await caches.open(META);
-  const res = await cache.match('beurten');
+  const res = await cache.match('turns');
   if (!res) return;
   const m = await res.json();
   if (!m.url || !m.id) return;
@@ -97,14 +97,14 @@ async function checkTurns() {
     if (seen[g.id] === g.updated_at || visible) continue;
     await self.registration.showNotification(T('Your move', 'Jij bent aan zet'), {
       body: (g.from || T('Your opponent', 'Je tegenstander')) + T(' made a move in ', ' heeft gezet in ') + ((m.names || {})[g.game] || T('a game', 'een potje')),
-      tag: 'beurt-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/beurt/' + g.id },
+      tag: 'turn-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/turn/' + g.id },
     });
   }
   m.seen = next;
-  await cache.put('beurten', new Response(JSON.stringify(m)));
+  await cache.put('turns', new Response(JSON.stringify(m)));
   if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
 }
-self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'turns') e.waitUntil(checkTurns().catch(() => {})); });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

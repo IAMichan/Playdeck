@@ -19,14 +19,14 @@
   const sides = (s, g, k) => g.boxLines[k].reduce((a, l) => a + (s.lines[l] != null ? 1 : 0), 0);
 
   const valOf = (s, k) => (s.val ? s.val[k] : 1);
-  const RULES = ['gewoon', 'goud', 'eenmaal'];
+  const RULES = ['normal', 'gold', 'noextra'];
 
   const rules = {
     setup: (rng, o, np) => {
       const n = [3, 4, 5, 6, 7].includes(+(o && o.size)) ? +o.size : 4, g = G(n);
-      const rule = RULES.includes(o && o.rule) ? o.rule : 'gewoon';
+      const rule = RULES.includes(o && o.rule) ? o.rule : 'normal';
       const s = { n, np: np || 2, rule, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0 };
-      if (rule === 'goud') {
+      if (rule === 'gold') {
         // a few golden boxes worth 3 points, preferably not adjacent
         s.val = Array(n * n).fill(1);
         const want = Math.max(2, Math.round((n * n) / 6));
@@ -46,7 +46,7 @@
       lines[l] = s.turn;
       let closed = 0;
       for (const k of g.lineBoxes[l]) if (g.boxLines[k].every((x) => lines[x] != null)) { boxes[k] = s.turn; closed++; }
-      const out = { n: s.n, np: s.np, rule: s.rule, lines, boxes, turn: closed && s.rule !== 'eenmaal' ? s.turn : (s.turn + 1) % s.np };
+      const out = { n: s.n, np: s.np, rule: s.rule, lines, boxes, turn: closed && s.rule !== 'noextra' ? s.turn : (s.turn + 1) % s.np };
       if (s.val) out.val = s.val;
       return out;
     },
@@ -96,7 +96,7 @@
             if (miss.length === 0) { done.add(k); if (!g.lineBoxes[l].includes(k)) taken += valOf(s, k); }
             else if (miss.length === 1) { lines[miss[0]] = 0; done.add(k); taken += valOf(s, k); again = true; }
           }
-          if (s.rule === 'eenmaal') break; // without an extra turn the other takes only one box at a time
+          if (s.rule === 'noextra') break; // without an extra turn the other takes only one box at a time
         }
         if (taken < bc) { bc = taken; best = [l]; } else if (taken === bc) best.push(l);
       }
@@ -107,11 +107,11 @@
   /* ---------- levels ---------- */
   const LV = [];
   const add = (n, size, rule, ai) => { for (let i = 0; i < n; i++) LV.push([size, rule, ai]); };
-  add(3, 3, 'gewoon', '0'); add(3, 4, 'gewoon', '0'); add(2, 3, 'gewoon', '1'); add(2, 4, 'gewoon', '1');
-  add(2, 4, 'goud', '0'); add(2, 5, 'goud', '1'); add(2, 4, 'eenmaal', '0'); add(2, 5, 'eenmaal', '1'); add(2, 5, 'gewoon', '1');
-  add(2, 6, 'gewoon', '0'); add(3, 6, 'gewoon', '1'); add(2, 6, 'goud', '1'); add(1, 6, 'eenmaal', '1');
-  add(2, 4, 'gewoon', '2'); add(2, 5, 'gewoon', '2'); add(2, 5, 'goud', '2'); add(1, 5, 'eenmaal', '2');
-  add(2, 7, 'gewoon', '1'); add(2, 7, 'goud', '1'); add(2, 6, 'gewoon', '2'); add(1, 7, 'eenmaal', '2'); add(2, 7, 'gewoon', '2'); add(1, 7, 'goud', '2');
+  add(3, 3, 'normal', '0'); add(3, 4, 'normal', '0'); add(2, 3, 'normal', '1'); add(2, 4, 'normal', '1');
+  add(2, 4, 'gold', '0'); add(2, 5, 'gold', '1'); add(2, 4, 'noextra', '0'); add(2, 5, 'noextra', '1'); add(2, 5, 'normal', '1');
+  add(2, 6, 'normal', '0'); add(3, 6, 'normal', '1'); add(2, 6, 'gold', '1'); add(1, 6, 'noextra', '1');
+  add(2, 4, 'normal', '2'); add(2, 5, 'normal', '2'); add(2, 5, 'gold', '2'); add(1, 5, 'noextra', '2');
+  add(2, 7, 'normal', '1'); add(2, 7, 'gold', '1'); add(2, 6, 'normal', '2'); add(1, 7, 'noextra', '2'); add(2, 7, 'normal', '2'); add(1, 7, 'gold', '2');
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const RULE_TXT = { gewoon: '', goud: T(', golden boxes', ', gouden vakjes'), eenmaal: T(', no extra turn', ', geen extra beurt') };
   const levels = {
@@ -138,12 +138,12 @@
     if (me == null) return { vsAI, size: s.n, players: s.np };
     const total = s.boxes.reduce((a, b, k) => a + valOf(s, k), 0), mine = rules.score(s, me);
     const gold = s.val ? s.boxes.filter((b, k) => b === me && s.val[k] > 1).length : 0;
-    const d = { vsAI, size: s.n, rule: s.rule || 'gewoon', players: s.np, won: r.winner === me, mine, total, share: total ? mine / total : 0, gold, run: ctx.__run || 0 };
+    const d = { vsAI, size: s.n, rule: s.rule || 'normal', players: s.np, won: r.winner === me, mine, total, share: total ? mine / total : 0, gold, run: ctx.__run || 0 };
     return d;
   }
 
   const game = App.registerBoardGame({
-    id: 'kamertje', name: T('Dots and Boxes', 'Kamertje verhuren'), cat: 'Bord',
+    id: 'dots-and-boxes', name: T('Dots and Boxes', 'Kamertje verhuren'), cat: 'board',
     desc: T('Draw lines and close the most boxes.', 'Trek lijntjes en sluit de meeste vakjes.'),
     tags: 'dots and boxes stippen lijnen hokjes',
     icon: '<circle cx="5" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="19" cy="5" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><circle cx="19" cy="19" r="1.2" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
@@ -159,55 +159,55 @@
     players: { min: 2, max: 4 },
     options: [
       { key: 'size', label: T('Size', 'Formaat'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']], def: 4 },
-      { key: 'rule', label: T('Rules', 'Regels'), choices: [['gewoon', T('Normal', 'Gewoon')], ['goud', T('Golden boxes', 'Gouden vakjes')], ['eenmaal', T('No extra turn', 'Geen extra beurt')]], def: 'gewoon' },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['normal', T('Normal', 'Gewoon')], ['gold', T('Golden boxes', 'Gouden vakjes')], ['noextra', T('No extra turn', 'Geen extra beurt')]], def: 'normal' },
     ],
     levels,
     achievements: [
-      { id: 'goud', name: T('Gold digger', 'Goudzoeker'), desc: T('Take three golden boxes in one game.', 'Pak drie gouden vakjes in één potje.'), icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
-      { id: 'keten', name: T('Chain reaction', 'Kettingreactie'), desc: T('Close five boxes in a row in one turn.', 'Sluit vijf vakjes achter elkaar in één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },
-      { id: 'groot', name: T('Property tycoon', 'Groot verhuurder'), desc: T('Beat the computer on 7×7.', 'Win op 7×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 7) },
-      { id: 'ruim', name: T('Slumlord', 'Huisjesmelker'), desc: T('Beat the computer with at least 75% of the points.', 'Win van de computer met minstens 75% van de punten.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.share >= 0.75) },
-      { id: 'eenmaal', name: T('Easy does it', 'Rustig aan'), desc: T('Beat the computer in a game of No extra turn.', 'Win een potje Geen extra beurt van de computer.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'eenmaal') },
-      { id: 'meester', name: T('Line master', 'Lijntjesmeester'), desc: T('Beat the hard computer on 5×5 or bigger.', 'Win van de moeilijke computer op 5×5 of groter.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size >= 5 && String(e.options && e.options.ai) === '2') },
-      { id: 'feest', name: T('Full table', 'Volle tafel'), desc: T('Play a game with four players on one device.', 'Speel een potje met vier spelers op één toestel.'), icon: 'users', test: (e) => !!(e.data && e.data.players === 4) },
+      { id: 'gold', name: T('Gold digger', 'Goudzoeker'), desc: T('Take three golden boxes in one game.', 'Pak drie gouden vakjes in één potje.'), icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
+      { id: 'chain', name: T('Chain reaction', 'Kettingreactie'), desc: T('Close five boxes in a row in one turn.', 'Sluit vijf vakjes achter elkaar in één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },
+      { id: 'big', name: T('Property tycoon', 'Groot verhuurder'), desc: T('Beat the computer on 7×7.', 'Win op 7×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 7) },
+      { id: 'dominant', name: T('Slumlord', 'Huisjesmelker'), desc: T('Beat the computer with at least 75% of the points.', 'Win van de computer met minstens 75% van de punten.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.share >= 0.75) },
+      { id: 'noextra', name: T('Easy does it', 'Rustig aan'), desc: T('Beat the computer in a game of No extra turn.', 'Win een potje Geen extra beurt van de computer.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'noextra') },
+      { id: 'master', name: T('Line master', 'Lijntjesmeester'), desc: T('Beat the hard computer on 5×5 or bigger.', 'Win van de moeilijke computer op 5×5 of groter.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size >= 5 && String(e.options && e.options.ai) === '2') },
+      { id: 'party', name: T('Full table', 'Volle tafel'), desc: T('Play a game with four players on one device.', 'Speel een potje met vier spelers op één toestel.'), icon: 'users', test: (e) => !!(e.data && e.data.players === 4) },
     ],
     rules,
     css: `
-    .km { position: relative; width: min(100%, 440px); padding: 18px 16px 16px 30px; border-radius: 6px; transform: rotate(-.6deg); margin: 4px 0 10px;
+    .db { position: relative; width: min(100%, 440px); padding: 18px 16px 16px 30px; border-radius: 6px; transform: rotate(-.6deg); margin: 4px 0 10px;
       background: linear-gradient(90deg, transparent 0 17px, rgba(214, 69, 61, .45) 17px 19px, transparent 19px),
         repeating-linear-gradient(0deg, rgba(58, 120, 201, .13) 0 1px, transparent 1px 22px), var(--p-paper);
       border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow), 4px 4px 0 -1px #E9DFC8, 4px 4px 0 1px var(--ill-ink); }
-    .km::before { content: ""; position: absolute; top: -9px; left: 50%; width: 88px; height: 20px; margin-left: -44px; transform: rotate(2deg); background: rgba(242, 198, 65, .6); border: 1.5px solid rgba(35, 31, 42, .3); }
-    .km svg { width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
-    .km-box { opacity: 0; transition: opacity .3s; }
-    .km-box.on { opacity: 1; animation: km-fill .35s var(--ease); transform-box: fill-box; transform-origin: center; }
-    .km-box rect { fill: var(--c); fill-opacity: .3; }
-    .km-box .hatch { fill: url(#km-hatch); stroke: none; }
-    .km-box text { fill: var(--c); stroke: var(--ill-ink); stroke-width: .018; paint-order: stroke; font: 800 .44px var(--font); letter-spacing: -.02px; text-anchor: middle; dominant-baseline: central; }
-    .km-line { stroke: rgba(35, 31, 42, .22); stroke-width: .035; stroke-linecap: round; stroke-dasharray: .03 .09; transition: stroke .15s; }
-    .km-line.on { stroke: var(--c); stroke-width: .075; stroke-dasharray: none; animation: km-draw .3s var(--ease); }
-    .km-ink { stroke: var(--ill-ink); stroke-width: .125; stroke-linecap: round; opacity: 0; pointer-events: none; }
-    .km-ink.on { opacity: 1; animation: km-draw .3s var(--ease); }
-    .km-line.last { stroke-width: .075; filter: brightness(1.15); }
-    .km-hit { stroke: transparent; stroke-width: .46; stroke-linecap: butt; cursor: pointer; pointer-events: stroke; }
-    .km-hit:hover + .km-ink + .km-line:not(.on), .km-hit:focus-visible + .km-ink + .km-line:not(.on) { stroke: var(--turn); stroke-dasharray: none; opacity: .6; stroke-width: .09; }
-    .km.wait .km-hit { cursor: default; pointer-events: none; }
-    .km-gold rect { fill: var(--p-yellow); fill-opacity: .35; }
-    .km-gold circle { fill: var(--p-yellow); stroke: var(--ill-ink); stroke-width: .035; }
-    .km-gold text { fill: var(--ill-ink); font: 800 .26px var(--font); text-anchor: middle; dominant-baseline: central; }
-    .km-gold.taken circle, .km-gold.taken text { opacity: 0; transition: opacity .3s; }
-    .km-box.gold text { font-size: .4px; }
-    .km-dot { fill: var(--ill-ink); pointer-events: none; }
-    .km-line { pointer-events: none; }
-    [data-theme="dark"] .km { box-shadow: 0 4px 0 rgba(0,0,0,.5), 4px 4px 0 -1px #CFC4AC, 4px 4px 0 1px var(--ill-ink); }
-    .tb-players:has(+ .board-stage .km) .tb-player b { display: block; }
+    .db::before { content: ""; position: absolute; top: -9px; left: 50%; width: 88px; height: 20px; margin-left: -44px; transform: rotate(2deg); background: rgba(242, 198, 65, .6); border: 1.5px solid rgba(35, 31, 42, .3); }
+    .db svg { width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
+    .db-box { opacity: 0; transition: opacity .3s; }
+    .db-box.on { opacity: 1; animation: db-fill .35s var(--ease); transform-box: fill-box; transform-origin: center; }
+    .db-box rect { fill: var(--c); fill-opacity: .3; }
+    .db-box .hatch { fill: url(#db-hatch); stroke: none; }
+    .db-box text { fill: var(--c); stroke: var(--ill-ink); stroke-width: .018; paint-order: stroke; font: 800 .44px var(--font); letter-spacing: -.02px; text-anchor: middle; dominant-baseline: central; }
+    .db-line { stroke: rgba(35, 31, 42, .22); stroke-width: .035; stroke-linecap: round; stroke-dasharray: .03 .09; transition: stroke .15s; }
+    .db-line.on { stroke: var(--c); stroke-width: .075; stroke-dasharray: none; animation: db-draw .3s var(--ease); }
+    .db-ink { stroke: var(--ill-ink); stroke-width: .125; stroke-linecap: round; opacity: 0; pointer-events: none; }
+    .db-ink.on { opacity: 1; animation: db-draw .3s var(--ease); }
+    .db-line.last { stroke-width: .075; filter: brightness(1.15); }
+    .db-hit { stroke: transparent; stroke-width: .46; stroke-linecap: butt; cursor: pointer; pointer-events: stroke; }
+    .db-hit:hover + .db-ink + .db-line:not(.on), .db-hit:focus-visible + .db-ink + .db-line:not(.on) { stroke: var(--turn); stroke-dasharray: none; opacity: .6; stroke-width: .09; }
+    .db.wait .db-hit { cursor: default; pointer-events: none; }
+    .db-gold rect { fill: var(--p-yellow); fill-opacity: .35; }
+    .db-gold circle { fill: var(--p-yellow); stroke: var(--ill-ink); stroke-width: .035; }
+    .db-gold text { fill: var(--ill-ink); font: 800 .26px var(--font); text-anchor: middle; dominant-baseline: central; }
+    .db-gold.taken circle, .db-gold.taken text { opacity: 0; transition: opacity .3s; }
+    .db-box.gold text { font-size: .4px; }
+    .db-dot { fill: var(--ill-ink); pointer-events: none; }
+    .db-line { pointer-events: none; }
+    [data-theme="dark"] .db { box-shadow: 0 4px 0 rgba(0,0,0,.5), 4px 4px 0 -1px #CFC4AC, 4px 4px 0 1px var(--ill-ink); }
+    .tb-players:has(+ .board-stage .db) .tb-player b { display: block; }
     @media (max-width: 520px) {
-      .km { padding: 16px 10px 12px 24px; background-size: auto, auto, auto; }
-      .tb-players:has(+ .board-stage .km):has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
-      .tb-players:has(+ .board-stage .km):has(> :nth-child(3)) .tb-player { padding: 8px 10px; gap: 7px; }
+      .db { padding: 16px 10px 12px 24px; background-size: auto, auto, auto; }
+      .tb-players:has(+ .board-stage .db):has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+      .tb-players:has(+ .board-stage .db):has(> :nth-child(3)) .tb-player { padding: 8px 10px; gap: 7px; }
     }
-    @keyframes km-draw { from { stroke-dashoffset: 1; stroke-dasharray: 1 1; } to { stroke-dashoffset: 0; stroke-dasharray: 1 1; } }
-    @keyframes km-fill { from { transform: scale(.4); } to { transform: none; } }
+    @keyframes db-draw { from { stroke-dashoffset: 1; stroke-dasharray: 1 1; } to { stroke-dashoffset: 0; stroke-dasharray: 1 1; } }
+    @keyframes db-fill { from { transform: scale(.4); } to { transform: none; } }
     `,
     view: {
       mount(el, api) {
@@ -220,17 +220,17 @@
         const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
         const svg = mk('svg', { viewBox: [-pad, -pad, g.n + 2 * pad, g.n + 2 * pad].join(' '), role: 'group', 'aria-label': T('Playing field', 'Speelveld') });
         const defs = mk('defs', {}, svg);
-        const pat = mk('pattern', { id: 'km-hatch', width: 0.09, height: 0.09, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
+        const pat = mk('pattern', { id: 'db-hatch', width: 0.09, height: 0.09, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
         mk('line', { x1: 0, y1: 0, x2: 0, y2: 0.09, stroke: 'rgba(35,31,42,.16)', 'stroke-width': 0.025 }, pat);
         const goldLayer = mk('g', {}, svg), boxLayer = mk('g', {}, svg), lineLayer = mk('g', {}, svg), dotLayer = mk('g', {}, svg);
         const boxes = g.boxLines.map((_, k) => {
           const r = Math.floor(k / g.n), c = k % g.n;
-          const gr = mk('g', { class: 'km-box' }, boxLayer);
+          const gr = mk('g', { class: 'db-box' }, boxLayer);
           mk('rect', { x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
           mk('rect', { class: 'hatch', x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
           gr._t = mk('text', { x: c + 0.5, y: r + 0.53 }, gr);
           if (api.state.val && api.state.val[k] > 1) {
-            const coin = mk('g', { class: 'km-gold' }, goldLayer);
+            const coin = mk('g', { class: 'db-gold' }, goldLayer);
             mk('rect', { x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, coin);
             mk('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.22 }, coin);
             mk('text', { x: c + 0.5, y: r + 0.52 }, coin).textContent = api.state.val[k];
@@ -246,15 +246,15 @@
           else { const k = l - g.H, r = Math.floor(k / (g.n + 1)), c = k % (g.n + 1); x1 = c; y1 = r; x2 = c; y2 = r + 1; }
           const s = 0.16; // hit area stops short of the dot, otherwise they overlap
           const hx1 = x1 + (x2 - x1) * s, hy1 = y1 + (y2 - y1) * s, hx2 = x2 - (x2 - x1) * s, hy2 = y2 - (y2 - y1) * s;
-          const hit = mk('line', { class: 'km-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': T('Line ', 'Lijn ') + (l + 1) }, lineLayer);
+          const hit = mk('line', { class: 'db-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': T('Line ', 'Lijn ') + (l + 1) }, lineLayer);
           hit.addEventListener('click', () => api.move(l));
           hit.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.move(l); } });
-          const ink = mk('line', { class: 'km-ink', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
-          const ln = mk('line', { class: 'km-line', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
+          const ink = mk('line', { class: 'db-ink', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
+          const ln = mk('line', { class: 'db-line', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
           lineEls.push({ hit, ln, ink });
         }
-        for (let r = 0; r <= g.n; r++) for (let c = 0; c <= g.n; c++) mk('circle', { class: 'km-dot', cx: c, cy: r, r: 0.07 }, dotLayer);
-        const wrap = h('div', { class: 'km board' }, svg);
+        for (let r = 0; r <= g.n; r++) for (let c = 0; c <= g.n; c++) mk('circle', { class: 'db-dot', cx: c, cy: r, r: 0.07 }, dotLayer);
+        const wrap = h('div', { class: 'db board' }, svg);
         el.appendChild(wrap);
         return {
           render(s, info) {

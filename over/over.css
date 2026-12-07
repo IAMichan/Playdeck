@@ -91,7 +91,7 @@
 /* ---------- open source ---------- */
 .lp-oss { cursor: default; }
 .lp-oss:hover, .lp-oss:active { transform: none; box-shadow: var(--toy); }
-.lp-oss .f-tag { color: var(--c-logica); }
+.lp-oss .f-tag { color: var(--c-logic); }
 [data-theme="dark"] .lp-oss .f-tag { color: #A78BF0; }
 .lp-oss h3 { font-family: var(--round); font-weight: 850; }
 .lp-oss p { color: var(--ink-2); max-width: 44ch; }

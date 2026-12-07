@@ -1277,7 +1277,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   `;
 
   App.register({
-    id: 'quiz', name: 'Quiz', cat: 'Kennis',
+    id: 'quiz', name: 'Quiz', cat: 'trivia',
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
     badge: T('New', 'Nieuw'),
@@ -1309,10 +1309,10 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       { id: 'perfect', name: T('Know-It-All', 'Alleskenner'), desc: T('Answer all ten questions of a regular round correctly.', 'Beantwoord alle tien vragen van een gewone ronde goed.'), icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
       { id: 'sudden', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Answer 20 questions in a row correctly in sudden death.', 'Beantwoord 20 vragen op rij goed in sudden death.'), icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },
       { id: 'race', name: T('Express Train', 'Sneltrein'), desc: T('Answer 15 questions correctly in a time race.', 'Beantwoord 15 vragen goed in een tijdrace.'), icon: 'clock', test: (e) => e.data && e.data.mode === 'race' && e.data.right >= 15 },
-      { id: 'reeks', name: T('Streak King', 'Reeksenkoning'), desc: T('Get a streak of 10 correct answers.', 'Haal een reeks van 10 goede antwoorden.'), icon: 'starFill', test: (e) => e.data && e.data.streak >= 10 },
-      { id: 'flits', name: T('Lightning Fast', 'Bliksemsnel'), desc: T('Answer a question correctly within 2 seconds.', 'Beantwoord een vraag goed binnen 2 seconden.'), icon: 'bolt', test: (e) => e.data && e.data.fastest != null && e.data.fastest <= 2 },
+      { id: 'streak', name: T('Streak King', 'Reeksenkoning'), desc: T('Get a streak of 10 correct answers.', 'Haal een reeks van 10 goede antwoorden.'), icon: 'starFill', test: (e) => e.data && e.data.streak >= 10 },
+      { id: 'flash', name: T('Lightning Fast', 'Bliksemsnel'), desc: T('Answer a question correctly within 2 seconds.', 'Beantwoord een vraag goed binnen 2 seconden.'), icon: 'bolt', test: (e) => e.data && e.data.fastest != null && e.data.fastest <= 2 },
       { id: 'cats', name: T('Polymath', 'Veelweter'), desc: T('Give correct answers in all 16 categories.', 'Geef goede antwoorden in alle 16 categorieën.'), icon: 'globe', test: () => App.records('quiz').get('stat:cats', []).length >= 16 },
-      { id: 'kluis', name: T('Knowledge Vault', 'Kenniskluis'), desc: T('Give 500 correct answers in total.', 'Geef in totaal 500 goede antwoorden.'), icon: 'medal', test: () => App.records('quiz').get('stat:right', 0) >= 500 },
+      { id: 'vault', name: T('Knowledge Vault', 'Kenniskluis'), desc: T('Give 500 correct answers in total.', 'Geef in totaal 500 goede antwoorden.'), icon: 'medal', test: () => App.records('quiz').get('stat:right', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

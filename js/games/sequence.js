@@ -1,47 +1,47 @@
 (function () {
   const T = App.T;
   const css = `
-  .rk { --rk-sh: var(--ill-shadow); position: relative; width: min(100%, 420px); aspect-ratio: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px 16px 20px; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none;
-    border: 2px solid var(--ill-ink); border-radius: 26px; box-shadow: 0 5px 0 var(--rk-sh);
+  .sq { --sq-sh: var(--ill-shadow); position: relative; width: min(100%, 420px); aspect-ratio: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px 16px 20px; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none;
+    border: 2px solid var(--ill-ink); border-radius: 26px; box-shadow: 0 5px 0 var(--sq-sh);
     background: repeating-linear-gradient(94deg, transparent 0 9px, rgba(120, 72, 30, .13) 9px 11px, transparent 11px 23px), var(--p-wood); }
-  [data-theme="dark"] .rk { --rk-sh: rgba(0, 0, 0, .6); }
-  .rk-pad { position: relative; border: 2px solid var(--ill-ink); border-radius: 22px; cursor: pointer; background: var(--c); touch-action: none; padding: 0;
+  [data-theme="dark"] .sq { --sq-sh: rgba(0, 0, 0, .6); }
+  .sq-pad { position: relative; border: 2px solid var(--ill-ink); border-radius: 22px; cursor: pointer; background: var(--c); touch-action: none; padding: 0;
     box-shadow: 0 6px 0 var(--ill-ink), inset 0 -8px 0 rgba(0, 0, 0, .14); filter: brightness(.74) saturate(.8);
     transition: filter .2s, transform .08s, box-shadow .08s; }
-  .rk-pad::before { content: ""; position: absolute; left: 30%; top: 24%; width: 30%; height: 8%; border-radius: 99px; background: rgba(255, 255, 255, .5); }
-  .rk-pad::after { content: ""; position: absolute; left: 63%; top: 24%; width: 8%; height: 8%; border-radius: 50%; background: rgba(255, 255, 255, .5); }
-  .rk-pad:nth-child(n+3)::before, .rk-pad:nth-child(n+3)::after { top: 12%; }
-  .rk-pad:nth-child(1) { border-top-left-radius: 56% 56%; }
-  .rk-pad:nth-child(2) { border-top-right-radius: 56% 56%; }
-  .rk-pad:nth-child(3) { border-bottom-left-radius: 56% 56%; }
-  .rk-pad:nth-child(odd)::before { left: 26%; } .rk-pad:nth-child(odd)::after { left: 59%; }
-  .rk-pad:nth-child(even)::before { left: 14%; } .rk-pad:nth-child(even)::after { left: 47%; }
-  .rk-pad:nth-child(4) { border-bottom-right-radius: 56% 56%; }
-  .rk.rk-in .rk-pad { filter: brightness(.9) saturate(.95); }
-  .rk-pad.lit { filter: brightness(1.12) saturate(1.1); transition: filter .03s, transform .08s, box-shadow .08s;
+  .sq-pad::before { content: ""; position: absolute; left: 30%; top: 24%; width: 30%; height: 8%; border-radius: 99px; background: rgba(255, 255, 255, .5); }
+  .sq-pad::after { content: ""; position: absolute; left: 63%; top: 24%; width: 8%; height: 8%; border-radius: 50%; background: rgba(255, 255, 255, .5); }
+  .sq-pad:nth-child(n+3)::before, .sq-pad:nth-child(n+3)::after { top: 12%; }
+  .sq-pad:nth-child(1) { border-top-left-radius: 56% 56%; }
+  .sq-pad:nth-child(2) { border-top-right-radius: 56% 56%; }
+  .sq-pad:nth-child(3) { border-bottom-left-radius: 56% 56%; }
+  .sq-pad:nth-child(odd)::before { left: 26%; } .sq-pad:nth-child(odd)::after { left: 59%; }
+  .sq-pad:nth-child(even)::before { left: 14%; } .sq-pad:nth-child(even)::after { left: 47%; }
+  .sq-pad:nth-child(4) { border-bottom-right-radius: 56% 56%; }
+  .sq.sq-in .sq-pad { filter: brightness(.9) saturate(.95); }
+  .sq-pad.lit { filter: brightness(1.12) saturate(1.1); transition: filter .03s, transform .08s, box-shadow .08s;
     box-shadow: 0 6px 0 var(--ill-ink), inset 0 -8px 0 rgba(0, 0, 0, .1), inset 0 0 0 4px rgba(255, 255, 255, .55), 0 0 0 5px color-mix(in srgb, var(--c) 45%, transparent), 0 0 34px color-mix(in srgb, var(--c) 70%, transparent); }
-  .rk-pad.press { transform: translateY(4px); box-shadow: 0 2px 0 var(--ill-ink), inset 0 -5px 0 rgba(0, 0, 0, .14); }
-  .rk-pad.wrong { filter: grayscale(1) brightness(.55); animation: rk-shake .35s; }
-  @keyframes rk-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-  .rk-hub { position: absolute; left: 50%; top: calc(50% - 2px); width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--p-cream); color: var(--ill-ink); border: 2px solid var(--ill-ink); box-shadow: 0 5px 0 var(--ill-ink), inset 0 -5px 0 rgba(168, 116, 63, .3); display: grid; place-items: center; text-align: center; pointer-events: none; }
-  .rk-hub b { display: block; font-size: clamp(28px, 9vw, 40px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
-  .rk-hub span { display: block; font-size: 11px; color: #6b6470; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; margin-top: 4px; }
-  .rk-hub.go { pointer-events: auto; cursor: pointer; background: var(--p-red); color: #fff; box-shadow: 0 5px 0 var(--ill-ink), inset 0 -5px 0 rgba(0, 0, 0, .18); transition: transform .08s, box-shadow .08s; }
-  .rk-hub.go:active { transform: translate(-50%, calc(-50% + 3px)); box-shadow: 0 2px 0 var(--ill-ink), inset 0 -3px 0 rgba(0, 0, 0, .18); }
-  .rk-hub.go span { color: inherit; opacity: .85; }
-  .rk-hub.go b { font-size: clamp(17px, 5vw, 21px); letter-spacing: -.01em; }
-  .rk-hub > div { animation: pop .25s; }
-  .rk.six { grid-template-columns: 1fr 1fr 1fr; aspect-ratio: 3 / 2; width: min(100%, 480px); gap: 12px; }
-  .rk.six .rk-pad { border-radius: 22px; }
-  .rk.six .rk-pad:nth-child(1) { border-top-left-radius: 56% 56%; }
-  .rk.six .rk-pad:nth-child(3) { border-top-right-radius: 56% 56%; }
-  .rk.six .rk-pad:nth-child(4) { border-bottom-left-radius: 56% 56%; }
-  .rk.six .rk-pad:nth-child(6) { border-bottom-right-radius: 56% 56%; }
-  .rk.six .rk-pad::before, .rk.six .rk-pad::after { top: 18%; }
-  .rk.six .rk-pad::before { left: 22%; } .rk.six .rk-pad::after { left: 55%; }
-  .rk.six .rk-hub { width: 24%; }
-  .rk-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
-  .rk-lives { letter-spacing: 2px; }
+  .sq-pad.press { transform: translateY(4px); box-shadow: 0 2px 0 var(--ill-ink), inset 0 -5px 0 rgba(0, 0, 0, .14); }
+  .sq-pad.wrong { filter: grayscale(1) brightness(.55); animation: sq-shake .35s; }
+  @keyframes sq-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .sq-hub { position: absolute; left: 50%; top: calc(50% - 2px); width: 34%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: var(--p-cream); color: var(--ill-ink); border: 2px solid var(--ill-ink); box-shadow: 0 5px 0 var(--ill-ink), inset 0 -5px 0 rgba(168, 116, 63, .3); display: grid; place-items: center; text-align: center; pointer-events: none; }
+  .sq-hub b { display: block; font-size: clamp(28px, 9vw, 40px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .sq-hub span { display: block; font-size: 11px; color: #6b6470; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; margin-top: 4px; }
+  .sq-hub.go { pointer-events: auto; cursor: pointer; background: var(--p-red); color: #fff; box-shadow: 0 5px 0 var(--ill-ink), inset 0 -5px 0 rgba(0, 0, 0, .18); transition: transform .08s, box-shadow .08s; }
+  .sq-hub.go:active { transform: translate(-50%, calc(-50% + 3px)); box-shadow: 0 2px 0 var(--ill-ink), inset 0 -3px 0 rgba(0, 0, 0, .18); }
+  .sq-hub.go span { color: inherit; opacity: .85; }
+  .sq-hub.go b { font-size: clamp(17px, 5vw, 21px); letter-spacing: -.01em; }
+  .sq-hub > div { animation: pop .25s; }
+  .sq.six { grid-template-columns: 1fr 1fr 1fr; aspect-ratio: 3 / 2; width: min(100%, 480px); gap: 12px; }
+  .sq.six .sq-pad { border-radius: 22px; }
+  .sq.six .sq-pad:nth-child(1) { border-top-left-radius: 56% 56%; }
+  .sq.six .sq-pad:nth-child(3) { border-top-right-radius: 56% 56%; }
+  .sq.six .sq-pad:nth-child(4) { border-bottom-left-radius: 56% 56%; }
+  .sq.six .sq-pad:nth-child(6) { border-bottom-right-radius: 56% 56%; }
+  .sq.six .sq-pad::before, .sq.six .sq-pad::after { top: 18%; }
+  .sq.six .sq-pad::before { left: 22%; } .sq.six .sq-pad::after { left: 55%; }
+  .sq.six .sq-hub { width: 24%; }
+  .sq-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .sq-lives { letter-spacing: 2px; }
   `;
   const COLORS = ['--p-teal', '--p-orange', '--p-purple', '--p-yellow'];
   const COLORS6 = ['--p-teal', '--p-orange', '--p-purple', '--p-yellow', '--p-red', '--p-blue'];
@@ -69,7 +69,7 @@
   }
 
   App.register({
-    id: 'reeks', name: T('Sequence', 'Reeks'), cat: 'Arcade',
+    id: 'sequence', name: T('Sequence', 'Reeks'), cat: 'arcade',
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
     daily: true,
@@ -95,7 +95,7 @@
       { id: 'six12', name: T('Six Shooter', 'Zesklapper'), desc: T('Reach a sequence of 12 with six buttons.', 'Haal een reeks van 12 met zes knoppen.'), icon: 'starFill', test: (e) => e.data && e.data.pads === 6 && e.score >= 12 },
       { id: 'rev10', name: T('Rear-view Mirror', 'Achteruitkijker'), desc: T('Reach a sequence of 10 backwards.', 'Haal een reeks van 10 achterstevoren.'), icon: 'undo', test: (e) => e.data && e.data.rev && e.score >= 10 },
       { id: 'fast15', name: T('Lightning Memory', 'Bliksemgeheugen'), desc: T('Reach a sequence of 15 in Fast.', 'Haal een reeks van 15 bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.score >= 15 },
-      { id: 'taps1000', name: T('Light Show', 'Lichtshow'), desc: T('Tap 1,000 pads correctly in total.', 'Tik in totaal 1.000 vlakken goed.'), icon: 'flame', test: () => App.records('reeks').get('stat:taps', 0) >= 1000 },
+      { id: 'taps1000', name: T('Light Show', 'Lichtshow'), desc: T('Tap 1,000 pads correctly in total.', 'Tik in totaal 1.000 vlakken goed.'), icon: 'flame', test: () => App.records('sequence').get('stat:taps', 0) >= 1000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -114,16 +114,16 @@
       else items.push({ key: 'b', label: T('Best', 'Record'), value: best || '–' });
       const bar = ctx.bar(items);
       const msg = h('div', { class: 'g-msg' }, rev ? T('Tap Start. Then tap the sequence back in reverse.', 'Tik op Start. Daarna tik je de reeks achterstevoren na.') : T('Tap Start and watch closely.', 'Tik op Start en kijk goed.'));
-      const hub = h('div', { class: 'rk-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, T('tap here', 'tik hier'))));
+      const hub = h('div', { class: 'sq-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, T('tap here', 'tik hier'))));
       const pads = COLS.map((c, i) => {
-        const b = h('button', { class: 'rk-pad', 'aria-label': T('Pad ', 'Vlak ') + (i + 1) });
+        const b = h('button', { class: 'sq-pad', 'aria-label': T('Pad ', 'Vlak ') + (i + 1) });
         b.style.setProperty('--c', 'var(' + c + ')');
         ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); press(i); });
         return b;
       });
-      const board = h('div', { class: 'rk' + (NP === 6 ? ' six' : '') }, pads, hub);
+      const board = h('div', { class: 'sq' + (NP === 6 ? ' six' : '') }, pads, hub);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row rk-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['six', T('6 buttons', '6 knoppen')], ['reverse', T('Backwards', 'Achterstevoren')], ['fast', T('Fast', 'Snel')]], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row sq-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['six', T('6 buttons', '6 knoppen')], ['reverse', T('Backwards', 'Achterstevoren')], ['fast', T('Fast', 'Snel')]], 'classic')));
       root.append(board, msg);
 
       const seq = [];
@@ -132,7 +132,7 @@
       const expected = () => (rev ? seq[seq.length - 1 - pos] : seq[pos]);
       const showLen = () => bar.set('l', target ? Math.min(done, target) + '/' + target : done);
 
-      const setHub = (big, small, go) => { hub.className = 'rk-hub' + (go ? ' go' : ''); hub.replaceChildren(h('div', null, h('b', null, big), h('span', null, small))); };
+      const setHub = (big, small, go) => { hub.className = 'sq-hub' + (go ? ' go' : ''); hub.replaceChildren(h('div', null, h('b', null, big), h('span', null, small))); };
       const light = (i, ms) => { pads[i].classList.add('lit'); ctx.tone(FRQ[i], ms / 1000, 'triangle', 0.07); ctx.timeout(() => pads[i].classList.remove('lit'), ms); };
 
       ctx.on(hub, 'click', () => { if (state === 'ready') { ctx.sfx.tap(); nextRound(); } });
@@ -140,13 +140,13 @@
       function nextRound(again) {
         if (!again) seq.push(ctx.rand(NP));
         pos = 0; state = 'show';
-        board.classList.remove('rk-in');
+        board.classList.remove('sq-in');
         setHub(seq.length, T('watch', 'kijk'));
         msg.textContent = T('Watch and listen…', 'Kijk en luister…');
         const { on, gap } = timing();
         let t = 550;
         seq.forEach((i) => { ctx.timeout(() => light(i, on * 1000), t); t += (on + gap) * 1000; });
-        ctx.timeout(() => { state = 'input'; board.classList.add('rk-in'); setHub(seq.length, rev ? T('backwards', 'achteruit') : T('your turn', 'jouw beurt')); msg.textContent = rev ? T('Tap the sequence back in reverse.', 'Tik de reeks achterstevoren na.') : T('Tap the sequence back.', 'Tik de reeks na.'); }, t);
+        ctx.timeout(() => { state = 'input'; board.classList.add('sq-in'); setHub(seq.length, rev ? T('backwards', 'achteruit') : T('your turn', 'jouw beurt')); msg.textContent = rev ? T('Tap the sequence back in reverse.', 'Tik de reeks achterstevoren na.') : T('Tap the sequence back.', 'Tik de reeks na.'); }, t);
       }
 
       function press(i) {
@@ -161,7 +161,7 @@
           showLen();
           if (target && done >= target) return finishGame(true);
           state = 'wait';
-          board.classList.remove('rk-in');
+          board.classList.remove('sq-in');
           setHub('✓', T('correct', 'goed'));
           msg.textContent = done >= 5 && done % 5 === 0 ? T(done + ' in a row already!', 'Al ' + done + ' op een rij!') : T('Well done.', 'Goed zo.');
           ctx.timeout(nextRound, 750);
@@ -169,7 +169,7 @@
       }
 
       function fail(i) {
-        board.classList.remove('rk-in');
+        board.classList.remove('sq-in');
         pads[i].classList.add('wrong');
         const right = expected();
         ctx.tone(150, 0.4, 'sawtooth', 0.04);
@@ -194,7 +194,7 @@
 
       function finishGame(won) {
         state = 'over';
-        board.classList.remove('rk-in');
+        board.classList.remove('sq-in');
         ctx.setStat('taps', ctx.stat('taps', 0) + taps);
         const data = { pads: NP, rev, misses };
         if (lvl) {

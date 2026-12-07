@@ -17,13 +17,13 @@
   --bad: #DC2626;
   --bad-soft: rgba(220, 38, 38, .08);
   --warn: #B45309;
-  --c-logica: #6E56CF;
-  --c-puzzel: #2B59FF;
-  --c-woord: #0E9F6E;
+  --c-logic: #6E56CF;
+  --c-puzzle: #2B59FF;
+  --c-words: #0E9F6E;
   --c-arcade: #E0383E;
-  --c-bord: #D97706;
-  --c-kaart: #0891B2;
-  --c-kennis: #DB2777;
+  --c-board: #D97706;
+  --c-cards: #0891B2;
+  --c-trivia: #DB2777;
   /* Illustration palette for game boards: flat colours with a dark outline.
      The shell stays monochrome; boards, cards and pieces are "real" objects. */
   --ill-ink: #231F2A;

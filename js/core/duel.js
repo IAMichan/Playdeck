@@ -25,8 +25,9 @@
         const [v, payload, sum] = code.split('.');
         if (v !== VERSION || !payload || check(payload) !== sum) return null;
         const o = JSON.parse(b64url.dec(payload));
-        if (!App.byId[o.g]) return null;
-        return { game: o.g, seed: o.s >>> 0, options: o.o || {}, score: o.c, win: !!o.w, name: o.n || T('Someone', 'Iemand'), avatar: o.a || '🎲', time: o.t, code };
+        const g = App.legacy.gameId(o.g); // codes from before the rename carry Dutch ids and option values
+        if (!App.byId[g]) return null;
+        return { game: g, seed: o.s >>> 0, options: App.legacy.options(g, o.o || {}), score: o.c, win: !!o.w, name: o.n || T('Someone', 'Iemand'), avatar: o.a || '🎲', time: o.t, code };
       } catch (e) { return null; }
     },
     link(code) { return location.origin + location.pathname + '#/duel/' + code; },
