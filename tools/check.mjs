@@ -3,21 +3,20 @@
    - syntax van alle JavaScript
    - elk spel in js/games/registry.js heeft een bestand, en elk spelbestand staat in de lijst
    - elk script uit index.html staat ook in de precache van sw.js (anders werkt het offline niet)
-   - werkt VERSION in sw.js bij op basis van de inhoud, zodat installaties de update oppakken
-     (met --ci: faalt als VERSION niet klopt in plaats van hem bij te werken) */
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+   - VERSION in sw.js blijft 'dev'; de echte cacheversie komt pas in de build (tools/version.mjs).
+     Daardoor wijzigt sw.js niet bij elke pull request en botsen pull requests daar niet meer op.
+   Verandert geen bestanden; --ci wordt nog geaccepteerd maar doet hetzelfde. */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, relative, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
+import { root, siteFiles, siteVersion } from './version.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [], warn = [];
-const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const files = ['js', 'css', 'icons'].flatMap((d) => walk(join(root, d))).concat(['index.html', 'manifest.webmanifest', 'sw.js'].map((f) => join(root, f)));
+const files = siteFiles();
 
 // over/ (de landingspagina) telt niet mee voor de cacheversie: de service worker cachet die niet
-for (const f of files.concat(walk(join(root, 'over'))).filter((f) => f.endsWith('.js'))) {
+const overFiles = readdirSync(join(root, 'over')).map((f) => join(root, 'over', f));
+for (const f of files.concat(overFiles).filter((f) => f.endsWith('.js'))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }
@@ -39,15 +38,9 @@ const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' uit index.html staat niet in SHELL`));
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} bestaat niet`); } });
 
-const hash = createHash('sha256');
-files.filter((f) => !f.endsWith('sw.js')).sort().forEach((f) => hash.update(relative(root, f)).update(readFileSync(f)));
-const version = 'sk-' + hash.digest('hex').slice(0, 10);
-const nextSw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`);
-// in CI niets herschrijven maar falen: een vergeten versie betekent dat installaties de update niet krijgen
-if (nextSw !== sw) {
-  if (process.argv.includes('--ci')) errors.push(`sw.js: VERSION is niet bijgewerkt (verwacht '${version}'). Draai node tools/check.mjs en commit sw.js.`);
-  else writeFileSync(join(root, 'sw.js'), nextSw);
-}
+// een vastgelegde hash geeft weer bij elke pull request een conflict; de build vult hem in
+if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: zet VERSION terug op 'dev'. De cacheversie komt automatisch in de build (tools/version.mjs).");
+const version = siteVersion();
 
 warn.forEach((w) => console.warn('let op: ' + w));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
