@@ -67,6 +67,84 @@
     ], { dismiss: false, onClose: () => { if (!done) resolve(null); } });
   });
 
+  /* ---------- ideas and bugs: a form on Guard Hosting (App.config.feedback.form) ---------- */
+  const FEEDBACK_ISSUES = 'https://github.com/IAMichan/playdeck/issues/new?template=';
+  S.feedbackOn = () => !!(App.config.feedback && App.config.feedback.form);
+  /** Open the form for an idea or a bug; without a form address, the GitHub issue form instead. */
+  S.openFeedback = function (kind) {
+    kind = kind === 'bug' ? 'bug' : 'idea';
+    if (!S.feedbackOn()) { window.open(FEEDBACK_ISSUES + kind + '.yml', '_blank', 'noopener'); return; }
+    App.modal((close) => {
+      let sending = false;
+      const typeSeg = seg([['idea', T('Idea', 'Idee')], ['bug', T('Bug', 'Bug')]], kind, (v) => { kind = v; paint(); });
+      typeSeg.setAttribute('role', 'group');
+      typeSeg.setAttribute('aria-label', T('Type', 'Soort'));
+      typeSeg.querySelectorAll('button').forEach((b) => { b.type = 'button'; });
+      const msg = h('textarea', { class: 'input fb-text', id: 'fb-message', name: 'message', rows: 5, maxlength: 4000, required: true, 'aria-describedby': 'fb-error' });
+      const mail = h('input', { class: 'input', id: 'fb-email', type: 'email', name: 'email', autocomplete: 'email', inputmode: 'email', autocapitalize: 'none', spellcheck: 'false', maxlength: 200, placeholder: T('you@example.com', 'jij@voorbeeld.nl') });
+      // honeypot: people leave it empty, spam bots fill it in (Hosting ignores the message then)
+      const trap = h('input', { type: 'text', name: '_gotcha', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true', class: 'fb-trap' });
+      const err = h('p', { class: 'fb-error', id: 'fb-error', role: 'alert' });
+      const send = h('button', { class: 'btn primary', type: 'submit' }, T('Send', 'Versturen'));
+      const msgLabel = h('label', { class: 'login-label', for: 'fb-message' });
+      const hint = h('small', { class: 'fb-hint' });
+      const paint = () => {
+        msgLabel.textContent = kind === 'bug' ? T('What went wrong?', 'Wat ging er mis?') : T('Your idea', 'Jouw idee');
+        msg.placeholder = kind === 'bug'
+          ? T('What did you do, what happened and what did you expect?', 'Wat deed je, wat gebeurde er en wat verwachtte je?')
+          : T('A new game, a level or an improvement', 'Een nieuw spel, een level of een verbetering');
+        hint.textContent = kind === 'bug'
+          ? T('We also send the page you are on, the language and your browser, so we can reproduce it.', 'We sturen ook mee op welke pagina je bent, de taal en je browser, zodat we het kunnen nadoen.')
+          : '';
+      };
+      const fail = (text) => { err.textContent = text; sending = false; send.disabled = false; };
+      const submit = (e) => {
+        e.preventDefault();
+        if (sending) return;
+        const message = msg.value.trim();
+        if (!message) { fail(T('Write a few words first.', 'Schrijf eerst een paar woorden.')); msg.focus(); return; }
+        const email = mail.value.trim();
+        if (email && !mail.checkValidity()) { fail(T('That email address does not look right.', 'Dat e-mailadres klopt niet.')); mail.focus(); return; }
+        if (!navigator.onLine) { fail(T('You are offline. Try again once you are back online.', 'Je bent offline. Probeer het opnieuw zodra je weer online bent.')); return; }
+        sending = true; send.disabled = true; err.textContent = '';
+        const body = { type: kind === 'bug' ? 'Bug' : 'Idea', message, email, _gotcha: trap.value };
+        if (kind === 'bug') {
+          body.page = location.hash || '#/';
+          body.language = App.lang;
+          body.browser = navigator.userAgent;
+          body.screen = `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`;
+        }
+        // form-encoded with only an Accept header: a "simple" request without a CORS preflight; Hosting answers in JSON
+        fetch(App.config.feedback.form, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(body) }).then((r) => {
+          if (r.ok) {
+            close();
+            App.toast(kind === 'bug' ? T('Thanks! Your report has been sent.', 'Bedankt! Je melding is verstuurd.') : T('Thanks! Your idea has been sent.', 'Bedankt! Je idee is verstuurd.'), 3000);
+            return;
+          }
+          fail(r.status === 429
+            ? T('You just sent a few messages. Try again in a few minutes.', 'Je hebt net al een paar berichten gestuurd. Probeer het over een paar minuten opnieuw.')
+            : T('Sending failed. Please try again later.', 'Versturen lukte niet. Probeer het later opnieuw.'));
+        }).catch(() => fail(T('Sending failed. Check your connection and try again.', 'Versturen lukte niet. Controleer je verbinding en probeer het opnieuw.')));
+      };
+      paint();
+      setTimeout(() => msg.focus({ preventScroll: true }), 60);
+      return [
+        h('h2', null, T('Ideas and bugs', 'Ideeën en bugs')),
+        h('p', { class: 'sub' }, T('Suggest a game or improvement, or tell us what is not working. We read every message.', 'Stel een spel of verbetering voor, of laat weten wat niet werkt. We lezen elk bericht.')),
+        h('form', { class: 'login-form fb-form', novalidate: true, onsubmit: submit },
+          typeSeg,
+          msgLabel, msg, hint,
+          h('label', { class: 'login-label', for: 'fb-email' }, T('Email address (optional)', 'E-mailadres (optioneel)')),
+          mail,
+          h('small', { class: 'fb-hint' }, T('Only if you would like a reply.', 'Alleen als je een reactie wilt.')),
+          trap, err,
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn', type: 'button', onclick: close }, T('Cancel', 'Annuleren')),
+            send)),
+      ];
+    }, { wide: true });
+  };
+
   S.openSettings = function () {
     const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
@@ -80,6 +158,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;

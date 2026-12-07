@@ -8,4 +8,7 @@ App.config = {
   online: { url: 'https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1', key: 'ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P',
     // public VAPID key for push notifications (server/functions/turn-push); the private key lives only on Hosting
     vapid: 'BFJhKisAPnDBtGPi63pMJ1xKGfNoyCEiyulpKkYzcMCcIvGE-cBqRiETAzmCnl5sxsX2S-0L912YjdoJjF0ACPk' },
+  // Form on Guard Hosting for "Share an idea" and "Report a bug": messages are stored there and mailed to the team.
+  // Public action address, no secret. Empty = those tiles link to GitHub issues instead.
+  feedback: { form: 'https://hosting-api.infaris.com/hooks/forms/0ku72lFUQTEApuZSdv8IEpEN' },
 };

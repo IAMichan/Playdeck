@@ -410,3 +410,14 @@
 @keyframes login-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (max-width: 360px) { .login-otp { gap: 6px; } .login-otp .cell { height: 52px; font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { .login-otp .cell, .login-otp.bad .cell, .login-otp .cell.active:empty::after { animation: none; transition: none; } }
+
+/* ---------- ideas and bugs form (settings.js) ---------- */
+.fb-form .seg { margin-bottom: 16px; }
+.fb-form .login-label { margin-top: 12px; }
+.fb-text { height: auto; min-height: 120px; padding: 12px 14px; line-height: 1.45; resize: vertical; font-size: 16px; }
+.fb-form .input { font-size: 16px; }
+.fb-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 12.5px; }
+.fb-hint:empty { display: none; }
+.fb-trap { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.fb-error { margin: 10px 0 0 !important; color: var(--bad) !important; font-size: 13px; font-weight: 600; }
+.fb-error:empty { display: none; }
