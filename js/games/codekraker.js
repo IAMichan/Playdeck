@@ -1,5 +1,5 @@
 (function () {
-  const COLS = ['var(--p-red)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)', 'var(--p-orange)', 'var(--p-teal)'];
+  const COLS = ['var(--p-red)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-paper)', 'var(--p-wood-d)'];
   const css = `
   .ck { --ck-sh: var(--ill-shadow); --ck-grain: repeating-linear-gradient(92deg, transparent 0 9px, rgba(110, 62, 20, .09) 9px 11px, transparent 11px 23px, rgba(255, 240, 210, .12) 23px 25px);
     display: flex; flex-direction: column; gap: 4px; width: min(100%, 400px); padding: 10px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 14px;
@@ -25,7 +25,39 @@
   .ck-secret .ck-peg:not(.f) { transform: none; background: var(--p-navy); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--p-cream) 45%, var(--p-navy)); display: grid; place-items: center; color: color-mix(in srgb, var(--p-cream) 70%, var(--p-navy)); font-weight: 750; font-size: 15px; }
   .ck-secret .ck-peg:not(.f)::before { content: "?"; }
   .ck-secret.open { background: color-mix(in srgb, var(--p-cream) 55%, var(--p-wood)); box-shadow: none; }
+  .ck-info { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
+  /* Varianten (solo): klassiek, geen dubbele kleuren, krappe beurten en meer kleuren. */
+  const VARS = [['std', 'Klassiek'], ['uniek', 'Geen dubbele'], ['krap', 'Minder beurten'], ['rijk', 'Meer kleuren']];
+  const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
+  const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
+  /** Instellingen voor een variant: pinnen, kleuren, beurten en of kleuren mogen herhalen. */
+  function setupOf(len, v) {
+    const base = len === 4 ? 6 : 8;
+    if (v === 'uniek') return { len, nc: base, tries: 10, uniq: true };
+    if (v === 'krap') return { len, nc: base, tries: len === 4 ? 7 : 8, uniq: false };
+    if (v === 'rijk') return { len, nc: base + 2, tries: 12, uniq: false };
+    return { len, nc: base, tries: 10, uniq: false };
+  }
+  const three = (L) => Math.round(L.len + L.nc / 4 - 1 + (L.uniq ? -0.5 : 0));
+  const LEVELS = (() => {
+    const out = [];
+    const add = (len, nc, tries, uniq) => out.push({ len, nc, tries, uniq });
+    // Kluisje: 3 pinnen
+    [[4, 8, 1], [4, 8, 1], [5, 8, 1], [5, 8, 1], [5, 8, 0], [5, 8, 0], [6, 8, 1], [6, 8, 0], [6, 7, 0], [6, 6, 0]].forEach(([nc, t, u]) => add(3, nc, t, !!u));
+    // Brandkast: 4 pinnen zonder dubbele kleuren
+    [[5, 10], [5, 10], [5, 9], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [7, 8]].forEach(([nc, t]) => add(4, nc, t, true));
+    // Bankkluis: 4 pinnen met dubbele kleuren, steeds minder beurten
+    [[6, 12], [6, 11], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [6, 8], [6, 7]].forEach(([nc, t]) => add(4, nc, t, false));
+    // Schatkamer: 5 pinnen
+    [[6, 12, 1], [7, 12, 1], [7, 11, 0], [8, 12, 0], [8, 11, 0], [8, 10, 0], [8, 10, 0], [8, 10, 1], [8, 9, 0], [8, 9, 0]].forEach(([nc, t, u]) => add(5, nc, t, !!u));
+    // Kleurenkluis: veel kleuren
+    [[4, 9, 12, 0], [4, 10, 12, 0], [4, 10, 11, 0], [5, 9, 12, 0], [5, 10, 12, 1], [5, 10, 12, 0], [5, 10, 11, 0], [4, 10, 9, 0], [5, 10, 11, 0], [5, 10, 10, 0]].forEach(([l, nc, t, u]) => add(l, nc, t, !!u));
+    // Meesterkraker: 6 pinnen
+    [[6, 12, 1], [7, 12, 1], [7, 12, 0], [8, 12, 0], [8, 12, 0], [8, 11, 0], [9, 12, 0], [9, 12, 0], [10, 12, 0], [10, 11, 0]].forEach(([nc, t, u]) => add(6, nc, t, !!u));
+    return out;
+  })();
+
   App.register({
     id: 'codekraker', name: 'Codekraker', cat: 'Logica',
     desc: 'Kraak de geheime kleurencode in zo min mogelijk pogingen.',
@@ -36,20 +68,53 @@
     bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? v + ' pogingen' : null; },
     help: `<p>De computer kiest een geheime code van gekleurde pinnen. Raad de code.</p><ul>
       <li>Een <b>dichte</b> stip: goede kleur op de goede plek.</li><li>Een <b>open</b> stip: goede kleur op de verkeerde plek.</li>
-      <li>Kleuren kunnen vaker voorkomen. Je hebt 10 pogingen.</li></ul>`,
+      <li>Kleuren kunnen vaker voorkomen. Je hebt 10 pogingen.</li></ul>
+      <h3>Varianten</h3><ul>
+      <li><b>Geen dubbele</b>: elke kleur komt hoogstens één keer in de code voor.</li>
+      <li><b>Minder beurten</b>: 7 pogingen bij 4 pinnen, 8 bij 5 pinnen.</li>
+      <li><b>Meer kleuren</b>: twee kleuren extra en 12 pogingen.</li></ul>
+      <p>In de <b>levels</b> loopt het op van 3 tot 6 pinnen. Hoe minder pogingen, hoe meer sterren.</p>`,
     css,
+    levels: {
+      count: LEVELS.length,
+      get(k) {
+        const L = LEVELS[k - 1], t3 = three(L);
+        return {
+          options: { len: L.len, nc: L.nc, tries: L.tries, uniq: L.uniq ? 1 : 0 },
+          goal: 'Kraak ' + L.len + ' pinnen, ' + L.nc + ' kleuren' + (L.uniq ? ', geen dubbele' : '') + ' in ' + L.tries + ' pogingen',
+          stars: [L.tries, Math.min(L.tries, t3 + 2), t3],
+        };
+      },
+      worlds: [['Kluisje', 1], ['Brandkast', 11], ['Bankkluis', 21], ['Schatkamer', 31], ['Kleurenkluis', 41], ['Meesterkraker', 51]],
+    },
+    achievements: [
+      { id: 'twee', name: 'Helderziende', desc: 'Kraak een code van 4 pinnen of meer in 2 pogingen.', icon: 'bulb', test: (e) => e.win && e.data && e.data.len >= 4 && e.data.used <= 2 },
+      { id: 'scherp', name: 'Scherpe blik', desc: 'Kraak 4 pinnen met dubbele kleuren in 4 pogingen of minder.', icon: 'bolt', test: (e) => e.win && e.data && e.data.len === 4 && !e.data.uniq && e.data.used <= 4 },
+      { id: 'nippertje', name: 'Op het nippertje', desc: 'Kraak een code met je allerlaatste poging.', icon: 'flame', test: (e) => e.win && e.data && e.data.used === e.data.tries },
+      { id: 'krap', name: 'Krappe kluis', desc: 'Win de variant met minder beurten.', icon: 'lock', test: (e) => e.win && e.data && e.data.var === 'krap' },
+      { id: 'regenboog', name: 'Regenboog', desc: 'Kraak een code met 10 kleuren.', icon: 'star', test: (e) => e.win && e.data && e.data.nc >= 10 },
+      { id: 'zes', name: 'Zespinner', desc: 'Kraak een code van 6 pinnen.', icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
+      { id: 'w50', name: 'Inbreker', desc: 'Kraak 50 codes.', icon: 'crown', test: () => App.records('codekraker').get('stat:cracked', 0) >= 50 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
-      const len = ctx.option('len', 4), nc = len === 4 ? 6 : 8, tries = 10;
-      const secret = ctx.range(len).map(() => ctx.rand(nc));
+      const isLevel = ctx.mode === 'level';
+      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
+      let cfg;
+      if (isLevel) cfg = { len: lvOpt(ctx, 'len', 4), nc: lvOpt(ctx, 'nc', 6), tries: lvOpt(ctx, 'tries', 10), uniq: !!lvOpt(ctx, 'uniq', 0) };
+      else cfg = setupOf(ctx.option('len', 4), v);
+      const { len, nc, tries, uniq } = cfg;
+      const secret = uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
       const rows = []; let cur = Array(len).fill(-1), over = false;
-      const seg = ctx.optionSeg('len', [[4, '4 pinnen · 6 kleuren'], [5, '5 pinnen · 8 kleuren']], 4);
+      const seg = isLevel ? null : ctx.optionSeg('len', [[4, '4 pinnen'], [5, '5 pinnen']], 4);
+      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
       const list = h('div', { class: 'ck' });
       const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': 'kleur ' + (i + 1), onclick: () => add(i) })));
       const submit = h('button', { class: 'btn primary', onclick: guess }, 'Controleer');
+      const info = h('div', { class: 'ck-info' }, len + ' pinnen · ' + nc + ' kleuren · ' + tries + ' pogingen' + (uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen'));
       function score(g) {
         let b = 0, w = 0; const s = Array(nc).fill(0), q = Array(nc).fill(0);
-        g.forEach((v, i) => { if (v === secret[i]) b++; else { s[secret[i]]++; q[v]++; } });
+        g.forEach((x, i) => { if (x === secret[i]) b++; else { s[secret[i]]++; q[x]++; } });
         for (let k = 0; k < nc; k++) w += Math.min(s[k], q[k]);
         return { b, w };
       }
@@ -57,13 +122,21 @@
       function guess() {
         if (over || cur.includes(-1)) { ctx.toast('Vul eerst alle pinnen'); return; }
         const sc = score(cur); rows.push({ g: cur, ...sc }); cur = Array(len).fill(-1);
-        if (sc.b === len) { over = true; const nb = ctx.setBest(len, rows.length, 'min'); render(); ctx.finish({ win: true, score: rows.length, title: 'Code gekraakt', stats: [['Pogingen', rows.length, nb]] }); return; }
+        const data = { len, nc, tries, uniq, var: v, used: rows.length };
+        if (sc.b === len) {
+          over = true;
+          const nb = !isLevel && v === 'std' && ctx.setBest(len, rows.length, 'min');
+          ctx.setStat('cracked', ctx.stat('cracked', 0) + 1);
+          render();
+          ctx.finish({ win: true, score: rows.length, data, title: 'Code gekraakt', stats: [['Pogingen', rows.length, nb]] });
+          return;
+        }
         ctx.sfx.soft();
-        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, title: 'Niet gekraakt', text: 'De code staat hieronder het spelbord.' }); return; }
+        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, data, title: 'Niet gekraakt', text: 'De code staat hieronder het spelbord.' }); return; }
         render();
       }
       function pegs(g, editable) {
-        return h('div', { class: 'ck-pegs' }, g.map((v, i) => h('button', { class: 'ck-peg' + (v >= 0 ? ' f' : ''), style: v >= 0 ? { background: COLS[v] } : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
+        return h('div', { class: 'ck-pegs', style: len >= 6 ? { gap: '5px' } : null }, g.map((x, i) => h('button', { class: 'ck-peg' + (x >= 0 ? ' f' : ''), style: x >= 0 ? { background: COLS[x] } : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
       }
       function render() {
         list.replaceChildren();
@@ -76,7 +149,7 @@
         list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? 'Geheime code' : 'Verborgen code' }, pegs(over ? secret : Array(len).fill(-1))));
         submit.disabled = over;
       }
-      root.append(h('div', { class: 'g-row' }, seg), list, palette, submit);
+      root.append(seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', info, list, palette, submit);
       render();
     },
   });

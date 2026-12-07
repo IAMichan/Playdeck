@@ -40,7 +40,63 @@
   @keyframes mvWave { 0%, 100% { transform: none; } 50% { transform: translateY(-12%); } }
   .mv-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
   .mv-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .mv > button.void, .mv > button.void:hover { background: transparent; box-shadow: none; cursor: default; pointer-events: none; filter: none;
+    background-image: radial-gradient(circle at 50% 50%, rgba(0,0,0,.16) 0 18%, transparent 19%); }
+  .mv-race { width: 100%; height: 12px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
+  .mv-race i { display: block; height: 100%; background: var(--p-green); border-right: 2px solid var(--ill-ink); transition: width .25s linear;
+    background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
+  .mv-race.low i { background-color: var(--p-red); }
   `;
+
+  // Varianten die solo kiesbaar zijn. De standaard telt niet mee in de recordsleutel, zodat oude records blijven gelden.
+  const variant = (ctx, k, d, ok) => {
+    const lk = ctx.session && ctx.session.options;
+    if (lk && k in lk) return ctx.option(k, d);
+    if (ctx.mode !== 'solo') return d;
+    const v = ctx.setting(k, d);
+    return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
+  };
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+
+  const SHAPES = { rect: 'Rechthoek', ruit: 'Ruit', kruis: 'Kruis', donut: 'Donut', rooster: 'Rooster' };
+  /** Vakjes die niet bestaan (1) voor een vorm. */
+  function shapeMask(shape, W, H) {
+    const m = new Uint8Array(W * H);
+    const cr = (H - 1) / 2, cc = (W - 1) / 2;
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      const i = r * W + c, dr = Math.abs(r - cr) / (H / 2), dc = Math.abs(c - cc) / (W / 2);
+      if (shape === 'ruit' && dr + dc > 1.08) m[i] = 1;
+      if (shape === 'kruis' && dr > 0.36 && dc > 0.36) m[i] = 1;
+      if (shape === 'donut' && dr < 0.3 && dc < 0.3) m[i] = 1;
+      if (shape === 'rooster' && r % 4 === 2 && c % 4 === 2 && r < H - 1 && c < W - 1) m[i] = 1;
+    }
+    return m;
+  }
+  const RACE = { easy: 60, normal: 150, hard: 330 };
+
+  // Levels: vijf werelden met groeiende velden, meer mijnen, vormen en tijdraces. Altijd zonder gokken.
+  const WORLDS = [['Weiland', 1], ['Boomgaard', 13], ['Duinen', 25], ['Moeras', 37], ['Vulkaan', 49]];
+  function levelCfg(n) {
+    const t = (n - 1) / 59;
+    const size = Math.min(16, 8 + Math.round(t * 8 + (n % 3 === 0 ? 1 : 0)));
+    const W = size, H = n % 4 === 2 && size > 9 ? size - 2 : size;
+    const shapes = ['rect', 'rect', 'ruit', 'rect', 'kruis', 'rect', 'donut', 'rect', 'rooster'];
+    const shape = n <= 12 ? 'rect' : n <= 24 ? ['rect', 'ruit', 'kruis'][n % 3] : shapes[n % shapes.length];
+    const mask = shapeMask(shape, W, H);
+    const cells = W * H - mask.reduce((a, b) => a + b, 0);
+    const dens = 0.11 + t * 0.095 + (n % 5 === 0 ? 0.01 : 0);
+    const mines = Math.max(6, Math.round(cells * dens));
+    const safe = cells - mines;
+    const race = n >= 25 && n % 4 === 1;
+    const limit = race ? Math.ceil(safe * 1.1 / 5) * 5 : 0;
+    const t3 = Math.ceil(safe * 0.45), t2 = Math.ceil(safe * 0.9);
+    const word = shape === 'rect' ? 'het veld' : 'het ' + SHAPES[shape].toLowerCase() + 'veld';
+    return {
+      options: { level: 'custom', w: W, h: H, mines, shape, mode: race ? 'race' : 'nogok', limit },
+      goal: race ? 'Ruim ' + word + ' binnen ' + App.fmtTime(limit) : 'Ruim ' + word + ' (' + mines + ' mijnen)',
+      stars: [99999, t2, t3],
+    };
+  }
 
   App.register({
     id: 'mijnenveger', name: 'Mijnenveger', cat: 'Logica',
@@ -55,13 +111,39 @@
       <li><b>Tik</b> of klik om een vakje te openen.</li>
       <li><b>Lang drukken</b>, <b>rechtsklik</b> of de knop <b>Vlag</b> zet een vlag op een vermoedelijke mijn.</li>
       <li>Tik op een cijfer met evenveel vlaggen eromheen om de overige buren in één keer te openen.</li>
-      <li>Toetsenbord: pijltjes, Spatie of Enter om te openen, F voor een vlag.</li></ul>`,
+      <li>Toetsenbord: pijltjes, Spatie of Enter om te openen, F voor een vlag.</li></ul>
+      <h3>Varianten</h3><ul>
+      <li><b>Geen gok</b>: het veld is altijd op te lossen met logica, zonder te gokken.</li>
+      <li><b>Tijdrace</b>: ruim het veld voordat de klok op nul staat.</li>
+      <li><b>Vorm</b>: speel op een ruit, kruis, donut of rooster in plaats van een rechthoek.</li></ul>
+      <h3>Levels</h3><p>Zestig levels in vijf werelden, van een klein weiland tot een vulkaan vol mijnen. Levels zijn altijd zonder gokken op te lossen. Snel klaar geeft meer sterren.</p>`,
     css,
+    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    achievements: [
+      { id: 'snel', name: 'Bliksemveger', desc: 'Ruim een makkelijk veld binnen 20 seconden.', icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
+      { id: 'hard', name: 'Mijnenmeester', desc: 'Ruim een moeilijk veld van 16 bij 16.', icon: 'crown', test: (e) => e.win && e.options && e.options.level === 'hard' },
+      { id: 'novlag', name: 'Zonder vlaggen', desc: 'Ruim een veld met minstens 20 mijnen zonder één vlag.', icon: 'flag', test: (e) => e.win && e.data && e.data.flags === 0 && e.data.mines >= 20 },
+      { id: 'race', name: 'Tegen de klok', desc: 'Win een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.mode === 'race' },
+      { id: 'vormen', name: 'Vormvast', desc: 'Ruim een veld in alle vier de vormen.', icon: 'star', test: () => App.records('mijnenveger').get('stat:shapes', []).length >= 4 },
+      { id: 'logica', name: 'Geen gokker', desc: 'Ruim 10 velden zonder gokken.', icon: 'bulb', test: () => App.records('mijnenveger').get('stat:nogok', 0) >= 10 },
+      { id: 'duizend', name: 'Grote schoonmaak', desc: 'Open in totaal 5000 veilige vakjes.', icon: 'medal', test: () => App.records('mijnenveger').get('stat:opened', 0) >= 5000 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
-      const level = LV[ctx.option('level', 'easy')] ? ctx.option('level', 'easy') : 'easy';
-      const [W, H, M, label] = LV[level];
+      const lvOpt = ctx.option('level', 'easy');
+      const custom = lvOpt === 'custom' && ctx.mode === 'level';
+      const level = custom ? 'custom' : LV[lvOpt] ? lvOpt : 'easy';
+      const shape = custom ? ctx.option('shape', 'rect') : variant(ctx, 'shape', 'rect', Object.keys(SHAPES));
+      const mode = custom ? ctx.option('mode', 'nogok') : variant(ctx, 'mode', 'classic', ['classic', 'nogok', 'race']);
+      const W = custom ? ctx.option('w', 9) : LV[level][0], H = custom ? ctx.option('h', 9) : LV[level][1];
       const total = W * H;
+      const hole = shapeMask(shape, W, H);
+      const holes = hole.reduce((a, b) => a + b, 0);
+      const M = custom ? ctx.option('mines', 10) : Math.max(4, Math.round(LV[level][2] * (total - holes) / total));
+      const label = custom ? 'level ' + ctx.session.level : LV[level][3];
+      const safeTotal = total - holes - M;
+      const fair = mode === 'nogok' || custom;
+      const limit = mode === 'race' ? (custom ? ctx.option('limit', 120) : RACE[level]) : 0;
       const mine = new Uint8Array(total), open = new Uint8Array(total), flag = new Uint8Array(total), num = new Uint8Array(total);
       let placed = false, over = false, flagMode = false, opened = 0, flags = 0, cur = -1;
 
@@ -70,18 +152,29 @@
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           if (!dr && !dc) continue;
           const rr = r + dr, cc = c + dc;
-          if (rr >= 0 && rr < H && cc >= 0 && cc < W) out.push(rr * W + cc);
+          if (rr >= 0 && rr < H && cc >= 0 && cc < W && !hole[rr * W + cc]) out.push(rr * W + cc);
         }
         return out;
       };
 
-      const bar = ctx.bar([{ key: 'm', label: 'Mijnen', value: M, hl: true }, { key: 't', label: 'Tijd', value: '0:00' }, { key: 'lv', label: 'Veld', value: W + '×' + H }]);
-      const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
-      const seg = ctx.optionSeg('level', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'easy');
+      const bar = ctx.bar([{ key: 'm', label: 'Mijnen', value: M, hl: true }, { key: 't', label: limit ? 'Over' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'lv', label: 'Veld', value: W + '×' + H }]);
+      const raceEl = limit ? h('div', { class: 'mv-race' }, h('i', { style: { width: '100%' } })) : null;
+      const timer = ctx.timer((s) => {
+        if (!limit) return bar.set('t', ctx.fmtTime(s));
+        const left = Math.max(0, limit - s);
+        bar.set('t', ctx.fmtTime(left));
+        raceEl.firstChild.style.width = (left / limit) * 100 + '%';
+        raceEl.classList.toggle('low', left <= 10);
+        if (left <= 0 && !over) timeUp();
+      });
+      const seg = custom ? null : ctx.optionSeg('level', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'easy');
+      const modeSeg = variantSeg(ctx, 'mode', [['classic', 'Klassiek'], ['nogok', 'Geen gok'], ['race', 'Tijdrace']], 'classic');
+      const shapeSeg = variantSeg(ctx, 'shape', Object.entries(SHAPES), 'rect');
             const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': 'Mijnenveld ' + W + ' bij ' + H, style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
       const cells = ctx.range(total).map((i) => {
         const r = (i / W) | 0, c = i % W, ds = { i, k: (r + c) % 2 };
         if ((r * r * 5 + c * c * 3 + r * c * 7 + c) % 7 === 0) ds.g = 1;
+        if (hole[i]) { const v = h('button', { class: 'void', tabindex: '-1', 'aria-hidden': 'true', dataset: { i } }); board.appendChild(v); return v; }
         const b = h('button', { 'aria-label': 'Dicht', dataset: ds });
         if (ds.g) b.style.setProperty('--mv-gp', (30 + (r * 17 + c * 29) % 40) + '% ' + (40 + (r * 11 + c * 5) % 30) + '%');
         board.appendChild(b); return b;
@@ -89,23 +182,77 @@
       const flagBtn = ctx.btn('Vlag', () => setFlagMode(!flagMode), '', 'flag');
       flagBtn.setAttribute('aria-pressed', 'false');
       const wrap = h('div', { class: 'mv-wrap', style: { '--mv-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--mv-pad': (W > 12 ? 7 : 10) + 'px' } },
+        raceEl,
         h('div', { class: 'mv-frame' }, board),
         h('div', { class: 'mv-tools' }, ctx.btn('Nieuw', () => ctx.restart(), 'ghost', 'restart'), flagBtn),
         h('div', { class: 'mv-hint' }, 'Lang drukken of rechtsklik zet een vlag'));
 
       function setFlagMode(v) { flagMode = v; flagBtn.classList.toggle('on', v); flagBtn.setAttribute('aria-pressed', String(v)); }
 
-      function placeMines(safe) {
+      function placeOnce(safe) {
+        mine.fill(0);
         const avoid = new Set([safe, ...nb(safe)]);
-        let pool = ctx.range(total).filter((i) => !avoid.has(i));
-        if (pool.length < M) pool = ctx.range(total).filter((i) => i !== safe);
+        let pool = ctx.range(total).filter((i) => !avoid.has(i) && !hole[i]);
+        if (pool.length < M) pool = ctx.range(total).filter((i) => i !== safe && !hole[i]);
         ctx.shuffle(pool).slice(0, M).forEach((i) => (mine[i] = 1));
-        for (let i = 0; i < total; i++) num[i] = nb(i).reduce((s, j) => s + mine[j], 0);
+        for (let i = 0; i < total; i++) num[i] = hole[i] ? 0 : nb(i).reduce((s, j) => s + mine[j], 0);
+      }
+      function placeMines(safe) {
+        placeOnce(safe);
+        if (fair) {
+          for (let k = 0; k < 300 && !solvable(safe); k++) placeOnce(safe);
+        }
         placed = true;
+      }
+      // Lost het veld op met alleen logica (enkelvoudige regels en deelverzamelingen) vanaf het eerste vakje.
+      function solvable(start) {
+        const st = new Uint8Array(total); // 0 onbekend, 1 open, 2 mijn
+        let known = 0;
+        const openAt = (k0) => {
+          const stack = [k0];
+          while (stack.length) {
+            const k = stack.pop();
+            if (st[k]) continue;
+            st[k] = 1; known++;
+            if (!num[k]) for (const j of nb(k)) if (!st[j]) stack.push(j);
+          }
+        };
+        openAt(start);
+        const nbs = ctx.range(total).map((i) => (hole[i] ? [] : nb(i)));
+        let changed = true;
+        while (changed && known < safeTotal) {
+          changed = false;
+          const front = [];
+          for (let i = 0; i < total; i++) {
+            if (st[i] !== 1 || !num[i]) continue;
+            const U = nbs[i].filter((j) => !st[j]);
+            if (!U.length) continue;
+            const rem = num[i] - nbs[i].filter((j) => st[j] === 2).length;
+            if (rem === 0) { U.forEach((j) => { if (!st[j]) { openAt(j); changed = true; } }); }
+            else if (rem === U.length) { U.forEach((j) => { st[j] = 2; }); changed = true; }
+            else front.push([i, U, rem]);
+          }
+          if (changed) continue;
+          for (let a = 0; a < front.length && !changed; a++) {
+            const [ia, Ua, ra] = front[a], sa = new Set(Ua);
+            for (let b = 0; b < front.length; b++) {
+              if (a === b) continue;
+              const [ib, Ub, rb] = front[b];
+              if (Math.abs(((ia / W) | 0) - ((ib / W) | 0)) > 2 || Math.abs((ia % W) - (ib % W)) > 2) continue;
+              if (!Ua.every((j) => Ub.includes(j))) continue;
+              const diff = Ub.filter((j) => !sa.has(j));
+              if (!diff.length) continue;
+              if (rb - ra === 0) { diff.forEach((j) => { if (!st[j]) openAt(j); }); changed = true; break; }
+              if (rb - ra === diff.length) { diff.forEach((j) => { st[j] = 2; }); changed = true; break; }
+            }
+          }
+        }
+        return known >= safeTotal;
       }
 
       function paint(i) {
         const b = cells[i];
+        if (hole[i]) { b.className = 'void' + (i === cur ? ' cur' : ''); return; }
         if (open[i]) {
           b.className = 'open' + (num[i] ? ' n' + num[i] : '');
           b.textContent = num[i] ? String(num[i]) : '';
@@ -117,7 +264,7 @@
       }
 
       function reveal(i) {
-        if (over || flag[i]) return;
+        if (over || flag[i] || hole[i]) return;
         if (!placed) { placeMines(i); timer.start(); }
         if (open[i]) return chord(i);
         if (mine[i]) return lose(i);
@@ -148,20 +295,34 @@
       }
 
       function toggleFlag(i) {
-        if (over || open[i]) return;
-        flag[i] ^= 1; flags += flag[i] ? 1 : -1;
+        if (over || open[i] || hole[i]) return;
+        flag[i] ^= 1; flags += flag[i] ? 1 : -1; if (flag[i]) flagsUsed++;
         paint(i);
         bar.set('m', M - flags);
         ctx.vibrate(12); ctx.tone(flag[i] ? 900 : 600, 0.04, 'triangle', 0.03);
       }
 
+      let flagsUsed = 0;
+      function countOpened() { ctx.setStat('opened', ctx.stat('opened', 0) + opened); }
       function checkWin() {
-        if (over || opened !== total - M) return;
+        if (over || opened !== safeTotal) return;
         over = true; timer.stop(); board.classList.add('won');
         for (let i = 0; i < total; i++) if (mine[i] && !flag[i]) { flag[i] = 1; paint(i); }
         bar.set('m', 0);
         const t = Math.max(1, timer.get());
-        ctx.timeout(() => ctx.finish({ win: true, score: t, title: 'Veld geruimd', text: 'Alle mijnen ontweken op niveau ' + label.toLowerCase() + '.', stats: [['Tijd', ctx.fmtTime(t)], ['Veld', W + '×' + H], ['Mijnen', M]] }), 350);
+        countOpened();
+        const sh = ctx.stat('shapes', []);
+        if (shape !== 'rect' && !sh.includes(shape)) ctx.setStat('shapes', sh.concat(shape));
+        if (fair) ctx.setStat('nogok', ctx.stat('nogok', 0) + 1);
+        const where = custom ? label : 'niveau ' + label.toLowerCase();
+        ctx.timeout(() => ctx.finish({ win: true, score: t, title: 'Veld geruimd', text: 'Alle mijnen ontweken in ' + where + (shape !== 'rect' ? ', op een ' + SHAPES[shape].toLowerCase() : '') + '.', data: { flags: flagsUsed, mines: M, mode, shape }, stats: [['Tijd', ctx.fmtTime(t)], ['Veld', W + '×' + H], ['Mijnen', M]] }), 350);
+      }
+      function timeUp() {
+        over = true; timer.stop(); board.classList.add('lost');
+        for (let k = 0; k < total; k++) if (mine[k] && !flag[k]) { cells[k].className = 'mine'; cells[k].innerHTML = MINE; }
+        ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
+        countOpened();
+        ctx.timeout(() => ctx.finish({ win: false, title: 'Tijd is om', text: 'Nog ' + (safeTotal - opened) + ' veilige vakjes te gaan.', data: { mode, shape }, stats: [['Geopend', Math.round((opened / safeTotal) * 100) + '%']] }), 900);
       }
 
       function lose(i) {
@@ -173,11 +334,13 @@
         }
         cells[i].className = 'boom'; cells[i].innerHTML = MINE;
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
-        const left = total - M - opened;
-        ctx.timeout(() => ctx.finish({ win: false, title: 'Boem', text: 'Je raakte een mijn. Nog ' + left + ' veilige vakjes te gaan.', stats: [['Tijd', ctx.fmtTime(timer.get())], ['Geopend', Math.round((opened / (total - M)) * 100) + '%']] }), 1100);
+        const left = safeTotal - opened;
+        countOpened();
+        ctx.timeout(() => ctx.finish({ win: false, title: 'Boem', text: 'Je raakte een mijn. Nog ' + left + ' veilige vakjes te gaan.', data: { mode, shape }, stats: [['Tijd', ctx.fmtTime(timer.get())], ['Geopend', Math.round((opened / safeTotal) * 100) + '%']] }), 1100);
       }
 
       function act(i, asFlag) {
+        if (hole[i]) return;
         if (asFlag) { if (!open[i]) toggleFlag(i); else chord(i); }
         else reveal(i);
       }
@@ -220,7 +383,7 @@
         else if ((e.key === 'f' || e.key === 'F') && cur >= 0) act(cur, true);
       });
 
-      root.append(bar, h('div', { class: 'g-row' }, seg), wrap);
+      root.append(...[bar, seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, shapeSeg ? h('div', { class: 'g-row' }, shapeSeg) : null, wrap].filter(Boolean));
     },
   });
 })();

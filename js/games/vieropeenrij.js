@@ -1,51 +1,63 @@
-/* Vier op een rij: 7 kolommen, 6 rijen. Eigen AI met iteratieve verdieping (negamax + alpha-beta). */
+/* Vier op een rij: standaard 7 kolommen, 6 rijen. Eigen AI met iteratieve verdieping (negamax + alpha-beta).
+   Varianten: bordformaat (7×6, 8×7, 5×5, 9×7) en vijf op een rij. Breedte, hoogte en rijlengte staan in de state. */
 (function () {
-  const W = 7, H = 6, N = W * H;
-  const ORDER = [3, 2, 4, 1, 5, 0, 6];
-  // alle vensters van vier vakjes
-  const WINDOWS = [];
-  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
-    for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
-      const er = r + dr * 3, ec = c + dc * 3;
-      if (er < 0 || er >= H || ec < 0 || ec >= W) continue;
-      WINDOWS.push([0, 1, 2, 3].map((k) => (r + dr * k) * W + (c + dc * k)));
+  const GEOS = {};
+  /** Geometrie voor een bord van w×h met rijen van k: vensters, vensters per vak, kolomvolgorde en middenwaarde. */
+  function geo(w, h, k) {
+    const key = w + 'x' + h + 'x' + k;
+    if (GEOS[key]) return GEOS[key];
+    const N = w * h, WINDOWS = [];
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const er = r + dr * (k - 1), ec = c + dc * (k - 1);
+        if (er < 0 || er >= h || ec < 0 || ec >= w) continue;
+        const win = [];
+        for (let j = 0; j < k; j++) win.push((r + dr * j) * w + (c + dc * j));
+        WINDOWS.push(win);
+      }
     }
+    const BY_CELL = Array.from({ length: N }, () => []);
+    WINDOWS.forEach((win) => win.forEach((i) => BY_CELL[i].push(win)));
+    const mid = (w - 1) / 2;
+    const ORDER = Array.from({ length: w }, (_, c) => c).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b);
+    const CENTER = Array.from({ length: w }, (_, c) => Math.max(0, Math.round(mid - Math.abs(c - mid) + (w % 2 ? 1 : 0.5))));
+    return (GEOS[key] = { W: w, H: h, K: k, N, WINDOWS, BY_CELL, ORDER, CENTER });
   }
-  const BY_CELL = Array.from({ length: N }, () => []);
-  WINDOWS.forEach((w) => w.forEach((i) => BY_CELL[i].push(w)));
-  const CENTER = [0, 1, 2, 4, 2, 1, 0];
+  const G = (s) => geo(s.w || 7, s.h || 6, s.k || 4);
+  const BOARDS = { '76': [7, 6], '87': [8, 7], '55': [5, 5], '97': [9, 7] };
 
-  const winLine = (b) => WINDOWS.find((w) => b[w[0]] != null && b[w[0]] === b[w[1]] && b[w[0]] === b[w[2]] && b[w[0]] === b[w[3]]);
-  const dropRow = (b, c) => { for (let r = H - 1; r >= 0; r--) if (b[r * W + c] == null) return r; return -1; };
+  const winLine = (g, b) => g.WINDOWS.find((win) => b[win[0]] != null && win.every((i) => b[i] === b[win[0]]));
+  const dropRow = (g, b, c) => { for (let r = g.H - 1; r >= 0; r--) if (b[r * g.W + c] == null) return r; return -1; };
 
   /** Heuristische score voor speler p (positief = goed voor p). */
-  function evaluate(b, p) {
+  function evaluate(g, b, p) {
     let s = 0;
-    for (let i = 0; i < N; i++) if (b[i] != null) s += (b[i] === p ? 1 : -1) * CENTER[i % W] * 3;
-    for (const w of WINDOWS) {
+    for (let i = 0; i < g.N; i++) if (b[i] != null) s += (b[i] === p ? 1 : -1) * g.CENTER[i % g.W] * 3;
+    for (const w of g.WINDOWS) {
       let m = 0, t = 0;
       for (const i of w) { const v = b[i]; if (v === p) m++; else if (v != null) t++; }
       if (m && t) continue;
-      if (m === 3) s += 50; else if (m === 2) s += 8; else if (t === 3) s -= 60; else if (t === 2) s -= 8;
+      if (m === g.K - 1) s += 50; else if (m === g.K - 2) s += 8; else if (t === g.K - 1) s -= 60; else if (t === g.K - 2) s -= 8;
     }
     return s;
   }
 
   /* ---------- snelle zoekfunctie op een veranderlijk bord ---------- */
   function search(state, maxDepth, budget) {
+    const g = G(state), { W, N, ORDER, BY_CELL, K } = g;
     const b = state.b.slice(), me = state.turn;
     const t0 = performance.now();
     let nodes = 0, aborted = false;
-    const wins = (i, p) => BY_CELL[i].some((w) => b[w[0]] === p && b[w[1]] === p && b[w[2]] === p && b[w[3]] === p);
+    const wins = (i, p) => BY_CELL[i].some((w) => { for (let j = 0; j < K; j++) if (b[w[j]] !== p) return false; return true; });
     function negamax(p, depth, alpha, beta, ply, filled) {
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
       if (filled === N) return 0;
       // directe winst?
-      for (const c of ORDER) { const r = dropRow(b, c); if (r < 0) continue; const i = r * W + c; b[i] = p; const w = wins(i, p); b[i] = null; if (w) return 100000 - ply; }
-      if (depth === 0) return evaluate(b, p);
+      for (const c of ORDER) { const r = dropRow(g, b, c); if (r < 0) continue; const i = r * W + c; b[i] = p; const w = wins(i, p); b[i] = null; if (w) return 100000 - ply; }
+      if (depth === 0) return evaluate(g, b, p);
       let best = -Infinity;
       for (const c of ORDER) {
-        const r = dropRow(b, c); if (r < 0) continue;
+        const r = dropRow(g, b, c); if (r < 0) continue;
         const i = r * W + c; b[i] = p;
         const v = -negamax(1 - p, depth - 1, -beta, -alpha, ply + 1, filled + 1);
         b[i] = null;
@@ -57,11 +69,11 @@
       return best;
     }
     const filled0 = b.filter((v) => v != null).length;
-    let bestMove = ORDER.find((c) => dropRow(b, c) >= 0), order = ORDER.filter((c) => dropRow(b, c) >= 0);
+    let bestMove = ORDER.find((c) => dropRow(g, b, c) >= 0), order = ORDER.filter((c) => dropRow(g, b, c) >= 0);
     for (let d = 1; d <= maxDepth; d++) {
       let alpha = -Infinity, bm = null, scores = {};
       for (const c of order) {
-        const r = dropRow(b, c), i = r * W + c;
+        const r = dropRow(g, b, c), i = r * W + c;
         b[i] = me;
         const v = wins(i, me) ? 100000 : -negamax(1 - me, d - 1, -Infinity, -alpha, 1, filled0 + 1);
         b[i] = null;
@@ -78,21 +90,92 @@
     return bestMove;
   }
 
-  App.registerBoardGame({
+  /* ---------- levels ---------- */
+  // [bord, rijlengte, computer, extra] met extra: null, of { moves: n } = win binnen n eigen zetten
+  const LV = [];
+  const add = (n, board, k, ai, extra) => { for (let i = 0; i < n; i++) LV.push([board, k, ai, extra || null]); };
+  add(4, '76', '4', '0'); add(2, '55', '4', '0'); add(2, '76', '4', '0', { moves: 12 });
+  add(4, '76', '4', '1'); add(2, '55', '4', '1'); add(2, '87', '4', '1');
+  add(3, '87', '5', '0'); add(2, '97', '5', '0'); add(3, '87', '5', '1'); add(2, '97', '5', '1');
+  add(2, '76', '4', '1', { moves: 14 }); add(2, '87', '4', '1', { moves: 14 }); add(2, '55', '4', '2'); add(2, '97', '5', '2');
+  add(3, '76', '4', '2'); add(3, '87', '4', '2'); add(2, '87', '5', '2'); add(1, '97', '4', '2');
+  const BNAME = { '76': '7×6', '87': '8×7', '55': '5×5', '97': '9×7' };
+  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const levels = {
+    count: LV.length,
+    worlds: [['Eerste schijven', 1], ['Rekwerk', 9], ['Vijf op een rij', 17], ['Tempo en tactiek', 27], ['Meester van het rek', 35]],
+    get(n) {
+      const [board, k, ai, extra] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const opts = { board, rij: k, ai };
+      const where = ' (' + BNAME[board] + (k === '5' ? ', vijf op een rij' : '') + ')';
+      if (extra && extra.moves) {
+        return {
+          options: opts, goal: 'Win binnen ' + extra.moves + ' zetten van de ' + AI_TXT[ai] + ' computer' + where,
+          pass: (r) => !!(r.win && r.data && r.data.myMoves <= extra.moves),
+          stars: (r) => (r.hints ? 1 : r.data.myMoves <= extra.moves - 3 ? 3 : 2),
+          starsText: 'Drie sterren: win binnen ' + (extra.moves - 3) + ' zetten zonder Ongedaan.',
+        };
+      }
+      return {
+        options: opts, goal: 'Win van de ' + AI_TXT[ai] + ' computer' + where,
+        stars: (r) => (r.hints ? 1 : r.data && r.data.myMoves <= (k === '5' ? 16 : 13) ? 3 : 2),
+        starsText: 'Drie sterren: win zonder Ongedaan binnen ' + (k === '5' ? 16 : 13) + ' zetten.',
+      };
+    },
+  };
+
+  /* ---------- extra feiten voor levels en prestaties ---------- */
+  let final = null;
+  const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
+  function collect(ctx) {
+    if (!final) return {};
+    const { s, info } = final, r = info.result || {}, me = seatOf(info), g = G(s);
+    const vsAI = info.players.some((p) => p.ai);
+    const mine = me == null ? 0 : s.b.filter((v) => v === me).length;
+    const line = r.line || [];
+    const dirs = line.length > 1 ? line[1] - line[0] : 0;
+    const d = { vsAI, w: g.W, h: g.H, k: g.K, won: me != null && r.winner === me, draw: r.winner === -1, myMoves: mine, full: s.b.every((v) => v != null), diag: dirs === g.W + 1 || dirs === g.W - 1 };
+    if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
+    return d;
+  }
+
+  const game = App.registerBoardGame({
     id: 'vieropeenrij', name: 'Vier op een rij', cat: 'Bord',
     desc: 'Laat schijven vallen en maak er vier op een rij.',
     tags: 'connect four 4 op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
-    help: '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>',
+    help: '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
+      + '<h3>Varianten</h3><ul><li><b>Rek</b>: speel op het klassieke rek van 7×6, een groot rek van 8×7 of 9×7, of een klein rek van 5×5 waar alles snel vol zit.</li>'
+      + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li></ul>'
+      + '<p>In de levels zijn er ook snelheidsopdrachten: win binnen een aantal zetten.</p>',
     players: { min: 2, max: 2 },
+    options: [
+      { key: 'board', label: 'Rek', choices: [['76', '7×6'], ['87', '8×7'], ['97', '9×7'], ['55', '5×5']], def: '76' },
+      { key: 'rij', label: 'Op een rij', choices: [['4', 'Vier'], ['5', 'Vijf']], def: '4' },
+    ],
+    levels,
+    achievements: [
+      { id: 'schuin', name: 'Scheve schaats', desc: 'Win van de computer met een schuine rij.', icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
+      { id: 'snel', name: 'Raketstart', desc: 'Win van de computer binnen 7 zetten.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
+      { id: 'vijf', name: 'Handvol', desc: 'Win een potje vijf op een rij van de computer.', icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.k === 5) },
+      { id: 'groot', name: 'Grote rekken', desc: 'Win op het rek van 9×7 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 9) },
+      { id: 'klein', name: 'Krap behuisd', desc: 'Win op het rek van 5×5 van de normale of moeilijke computer.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'meester', name: 'Rekmeester', desc: 'Win van de moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'reeks', name: 'Niet te stoppen', desc: 'Win vijf keer op rij van de computer.', icon: 'flag', test: () => App.records('vieropeenrij').get('stat:streak', 0) >= 5 },
+      { id: 'vol', name: 'Tot de rand', desc: 'Speel een potje tot het rek helemaal vol is.', icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
+    ],
     rules: {
-      setup: () => ({ b: Array(N).fill(null), turn: 0 }),
-      moves: (s) => (winLine(s.b) ? [] : ORDER.filter((c) => s.b[c] == null)),
-      apply: (s, c) => { const b = s.b.slice(); b[dropRow(b, c) * W + c] = s.turn; return { b, turn: 1 - s.turn }; },
-      result: (s) => { const l = winLine(s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
-      evaluate: (s, p) => evaluate(s.b, p),
+      setup(rng, o) {
+        const bd = BOARDS[o && o.board] || BOARDS['76'];
+        const k = String(o && o.rij) === '5' ? 5 : 4;
+        return { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0 };
+      },
+      moves: (s) => { const g = G(s); return winLine(g, s.b) ? [] : g.ORDER.filter((c) => s.b[c] == null); },
+      apply: (s, c) => { const g = G(s), b = s.b.slice(); b[dropRow(g, b, c) * g.W + c] = s.turn; return { w: s.w, h: s.h, k: s.k, b, turn: 1 - s.turn }; },
+      result: (s) => { const l = winLine(G(s), s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
+      evaluate: (s, p) => evaluate(G(s), s.b, p),
       ai(s, level, rng) {
-        const ms = ORDER.filter((c) => s.b[c] == null);
+        const ms = G(s).ORDER.filter((c) => s.b[c] == null);
         if (!ms.length) return null;
         if (level === 0) return rng.chance(0.45) ? rng.pick(ms) : search(s, 2, 200);
         if (level === 1) return rng.chance(0.1) ? search(s, 2, 200) : search(s, 4, 300);
@@ -128,15 +211,19 @@
     @keyframes v4-drop { from { transform: translateY(var(--from)); } to { transform: translateY(0); } }
     @keyframes v4-land { 0% { transform: scaleY(1); } 40% { transform: scale(1.06, .9) translateY(4%); } 100% { transform: none; } }
     @keyframes v4-win { 0%, 100% { transform: scale(1); } 50% { transform: scale(.9); } }
+    .v4.wide { width: min(100%, 520px); }
+    .v4-rule { font-size: 13px; color: var(--muted); text-align: center; margin: -4px 0 0; }
     @media (prefers-reduced-motion: reduce) { .v4-disc.win { animation: none; } }
     `,
     view: {
       mount(el, api) {
         const { h } = api.ctx;
-        let hover = -1, focusCol = 3, lastB = null, info0 = null;
-        const head = h('div', { class: 'v4-head' });
+        const { W, H } = G(api.state);
+        let hover = -1, focusCol = Math.floor(W / 2), lastB = null, info0 = null;
+        final = null;
+        const head = h('div', { class: 'v4-head', style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)' } });
         const arrows = api.ctx.range(W).map(() => head.appendChild(h('i')));
-        const grid = h('div', { class: 'v4-grid board', role: 'grid', 'aria-label': 'Speelbord' });
+        const grid = h('div', { class: 'v4-grid board', role: 'grid', 'aria-label': 'Speelbord', style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)', aspectRatio: W + ' / ' + (H + 0.1) } });
         const cols = api.ctx.range(W).map((c) => {
           const col = h('button', {
             class: 'v4-col', 'aria-label': 'Kolom ' + (c + 1),
@@ -144,16 +231,19 @@
             onpointerenter: () => { hover = c; paintHead(); },
             onpointerleave: () => { if (hover === c) hover = -1; paintHead(); },
           });
+          col.style.gridTemplateRows = 'repeat(' + H + ', 1fr)';
           col._cells = api.ctx.range(H).map(() => col.appendChild(h('div', { class: 'v4-cell' })));
           grid.appendChild(col);
           return col;
         });
-        el.appendChild(h('div', { class: 'v4' }, head, grid));
+        const s0 = api.state;
+        if ((s0.k || 4) !== 4 || W !== 7 || H !== 6) el.appendChild(h('p', { class: 'v4-rule' }, 'Rek van ' + W + '×' + H + ((s0.k || 4) === 5 ? ', vijf op een rij wint.' : ', vier op een rij wint.')));
+        el.appendChild(h('div', { class: 'v4' + (W > 7 ? ' wide' : '') }, head, grid));
         api.ctx.keys((e) => {
           if (e.key === 'ArrowLeft') { focusCol = Math.max(0, focusCol - 1); hover = focusCol; paintHead(); }
           else if (e.key === 'ArrowRight') { focusCol = Math.min(W - 1, focusCol + 1); hover = focusCol; paintHead(); }
           else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { if (e.target.tagName === 'BUTTON' && e.key !== 'ArrowDown') return; e.preventDefault(); api.move(focusCol); }
-          else if (/^[1-7]$/.test(e.key)) api.move(+e.key - 1);
+          else if (/^[1-9]$/.test(e.key) && +e.key <= W) api.move(+e.key - 1);
         });
         function paintHead() {
           const s = api.state, can = info0 && info0.myTurn;
@@ -163,6 +253,7 @@
         return {
           render(s, info) {
             info0 = info;
+            if (info.over) final = { s, info };
             const line = info.result && info.result.line;
             for (let c = 0; c < W; c++) {
               const col = cols[c];
@@ -195,4 +286,12 @@
       },
     },
   });
+
+  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  const mount0 = game.mount;
+  game.mount = function (root, ctx) {
+    const c = Object.create(ctx);
+    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect(ctx)) }));
+    return mount0.call(this, root, c);
+  };
 })();

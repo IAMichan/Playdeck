@@ -1,24 +1,34 @@
-/* Reversi (Othello): 8×8, sluit schijven in om ze om te draaien. Eigen AI met iteratieve verdieping. */
+/* Reversi (Othello): standaard 8×8, sluit schijven in om ze om te draaien. Eigen AI met iteratieve verdieping.
+   Varianten: bord 6×6, 8×8 of 10×10, en de startopstelling (kruis, naast elkaar of met gaten in het bord).
+   Bordgrootte staat in de state (s.S); een gat in het bord is -1. */
 (function () {
-  const S = 8, N = 64;
   const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  const WEIGHTS = [
-    120, -20, 20, 5, 5, 20, -20, 120,
-    -20, -40, -5, -5, -5, -5, -40, -20,
-    20, -5, 15, 3, 3, 15, -5, 20,
-    5, -5, 3, 3, 3, 3, -5, 5,
-    5, -5, 3, 3, 3, 3, -5, 5,
-    20, -5, 15, 3, 3, 15, -5, 20,
-    -20, -40, -5, -5, -5, -5, -40, -20,
-    120, -20, 20, 5, 5, 20, -20, 120,
-  ];
-  const CORNERS = [0, 7, 56, 63];
-  // X- en C-velden horen bij een hoek; zodra de hoek bezet is, zijn ze niet meer slecht
-  const NEAR = { 1: 0, 8: 0, 9: 0, 6: 7, 15: 7, 14: 7, 48: 56, 57: 56, 49: 56, 55: 63, 62: 63, 54: 63 };
+  const GEOS = {};
+  /** Gewichten per vak voor een bord van S×S: hoeken goud, X- en C-velden gevaarlijk. */
+  function geo(S) {
+    if (GEOS[S]) return GEOS[S];
+    const N = S * S, W = [], NEAR = {};
+    for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) {
+      const er = Math.min(r, S - 1 - r), ec = Math.min(c, S - 1 - c), lo = Math.min(er, ec), hi = Math.max(er, ec);
+      let v;
+      if (hi === 0) v = 120;
+      else if (lo === 0 && hi === 1) v = -20;
+      else if (lo === 1 && hi === 1) v = -40;
+      else if (lo === 0) v = hi === 2 ? 20 : 5;
+      else if (lo === 1) v = -5;
+      else if (lo === 2 && hi === 2) v = 15;
+      else v = 3;
+      W.push(v);
+      if (hi <= 1 && !(hi === 0)) NEAR[r * S + c] = (r < S / 2 ? 0 : S - 1) * S + (c < S / 2 ? 0 : S - 1);
+    }
+    const CORNERS = [0, S - 1, N - S, N - 1];
+    return (GEOS[S] = { S, N, WEIGHTS: W, NEAR, CORNERS });
+  }
+  const sz = (b) => Math.round(Math.sqrt(b.length));
 
   function flips(b, i, p) {
     if (b[i] != null) return null;
-    const r0 = i >> 3, c0 = i & 7, out = [];
+    const S = sz(b), r0 = Math.floor(i / S), c0 = i % S, out = [];
     for (const [dr, dc] of DIRS) {
       let r = r0 + dr, c = c0 + dc;
       const run = [];
@@ -29,7 +39,7 @@
   }
   const canMove = (b, i, p) => {
     if (b[i] != null) return false;
-    const r0 = i >> 3, c0 = i & 7;
+    const S = sz(b), r0 = Math.floor(i / S), c0 = i % S;
     for (const [dr, dc] of DIRS) {
       let r = r0 + dr, c = c0 + dc, n = 0;
       while (r >= 0 && r < S && c >= 0 && c < S && b[r * S + c] === 1 - p) { n++; r += dr; c += dc; }
@@ -37,16 +47,18 @@
     }
     return false;
   };
-  const legal = (b, p) => { const out = []; for (let i = 0; i < N; i++) if (canMove(b, i, p)) out.push(i); return out; };
-  const count = (b, p) => { let n = 0; for (let i = 0; i < N; i++) if (b[i] === p) n++; return n; };
+  const legal = (b, p) => { const out = []; for (let i = 0; i < b.length; i++) if (canMove(b, i, p)) out.push(i); return out; };
+  const count = (b, p) => { let n = 0; for (let i = 0; i < b.length; i++) if (b[i] === p) n++; return n; };
 
   function evaluate(b, p) {
+    const { WEIGHTS, NEAR, CORNERS } = geo(sz(b));
     let pos = 0, empty = 0;
-    for (let i = 0; i < N; i++) {
+    for (let i = 0; i < b.length; i++) {
       const v = b[i];
       if (v == null) { empty++; continue; }
+      if (v < 0) continue;
       let w = WEIGHTS[i];
-      if (i in NEAR && b[NEAR[i]] != null) w = 4;
+      if (i in NEAR && b[NEAR[i]] != null && b[NEAR[i]] >= 0) w = 4;
       pos += v === p ? w : -w;
     }
     if (empty === 0) { const d = count(b, p) - count(b, 1 - p); return d * 1000; }
@@ -59,7 +71,7 @@
   }
 
   function search(state, maxDepth, budget) {
-    const t0 = performance.now(), me = state.turn;
+    const t0 = performance.now(), me = state.turn, { WEIGHTS } = geo(sz(state.b));
     let nodes = 0, aborted = false;
     function order(b, p, ms) { return ms.map((i) => [i, WEIGHTS[i]]).sort((a, c) => c[1] - a[1]).map((x) => x[0]); }
     function negamax(b, p, depth, alpha, beta, passed) {
@@ -101,7 +113,26 @@
   }
 
   const rules = {
-    setup: () => { const b = Array(N).fill(null); b[27] = 1; b[36] = 1; b[28] = 0; b[35] = 0; return { b, turn: 0 }; },
+    setup(rng, o) {
+      const S = [6, 8, 10].includes(+(o && o.size)) ? +o.size : 8, N = S * S, m = S / 2;
+      const b = Array(N).fill(null), at = (r, c) => r * S + c;
+      const start = o && o.start;
+      if (start === 'rij') { b[at(m - 1, m - 1)] = 1; b[at(m, m - 1)] = 1; b[at(m - 1, m)] = 0; b[at(m, m)] = 0; }
+      else { b[at(m - 1, m - 1)] = 1; b[at(m, m)] = 1; b[at(m - 1, m)] = 0; b[at(m, m - 1)] = 0; }
+      if (start === 'gaten') {
+        // gaten in spiegelparen, buiten het midden en niet op een hoek
+        const pairs = S === 6 ? 1 : S === 8 ? 2 : 3;
+        let tries = 0, made = 0;
+        while (made < pairs && tries++ < 200) {
+          const r = rng.int(S), c = rng.int(S), i = at(r, c), j = at(S - 1 - r, S - 1 - c);
+          if (Math.abs(r - (m - 0.5)) < 2 && Math.abs(c - (m - 0.5)) < 2) continue;
+          if ((r === 0 || r === S - 1) && (c === 0 || c === S - 1)) continue;
+          if (b[i] != null || b[j] != null || i === j) continue;
+          b[i] = -1; b[j] = -1; made++;
+        }
+      }
+      return { b, turn: 0 };
+    },
     moves: (s) => legal(s.b, s.turn),
     apply: (s, i) => { const b = s.b.slice(); b[i] = s.turn; for (const f of flips(s.b, i, s.turn)) b[f] = s.turn; return { b, turn: 1 - s.turn }; },
     pass: (s) => ({ b: s.b, turn: 1 - s.turn }),
@@ -125,17 +156,71 @@
         return best;
       }
       if (level === 1) return rng.chance(0.15) ? rng.pick(ms) : search(s, 2, 250);
-      return search(s, 20, 520);
+      return search(s, 20, sz(s.b) > 8 ? 650 : 520);
     },
   };
 
-  App.registerBoardGame({
+  /* ---------- levels ---------- */
+  const LV = [];
+  const add = (n, size, start, ai) => { for (let i = 0; i < n; i++) LV.push([size, start, ai]); };
+  add(4, 6, 'kruis', '0'); add(2, 6, 'rij', '0'); add(4, 6, 'kruis', '1');
+  add(3, 8, 'kruis', '0'); add(5, 8, 'kruis', '1'); add(2, 8, 'rij', '1'); add(2, 8, 'gaten', '1');
+  add(2, 6, 'gaten', '1'); add(2, 10, 'gaten', '1'); add(2, 6, 'kruis', '2'); add(2, 6, 'gaten', '2');
+  add(2, 10, 'kruis', '0'); add(4, 10, 'kruis', '1'); add(2, 10, 'rij', '1'); add(2, 10, 'kruis', '2');
+  add(3, 8, 'kruis', '2'); add(2, 8, 'rij', '2'); add(1, 8, 'gaten', '2'); add(1, 10, 'gaten', '2');
+  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const START_TXT = { kruis: '', rij: ', naast elkaar', gaten: ', met gaten' };
+  const ruim = (size) => (size === 6 ? 6 : size === 8 ? 10 : 16);
+  const levels = {
+    count: LV.length,
+    worlds: [['Klein bord', 1], ['Het echte werk', 11], ['Gatenkaas', 23], ['Groot veld', 31], ['Meesterzet', 41]],
+    get(n) {
+      const [size, start, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const need = ruim(size);
+      return {
+        options: { size, start, ai },
+        goal: 'Win van de ' + AI_TXT[ai] + ' computer (' + size + '×' + size + START_TXT[start] + ')',
+        stars: (r) => (r.hints ? 1 : r.data && r.data.margin >= need ? 3 : 2),
+        starsText: 'Drie sterren: win zonder Ongedaan met minstens ' + need + ' schijven verschil.',
+      };
+    },
+  };
+
+  /* ---------- extra feiten voor levels en prestaties ---------- */
+  let final = null;
+  const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
+  function collect() {
+    if (!final) return {};
+    const { s, info } = final, r = info.result || {}, me = seatOf(info), S = sz(s.b), g = geo(S);
+    const vsAI = info.players.some((p) => p.ai);
+    if (me == null) return { vsAI, size: S };
+    const mine = count(s.b, me), theirs = count(s.b, 1 - me);
+    return { vsAI, size: S, holes: s.b.some((v) => v === -1), won: r.winner === me, mine, theirs, margin: mine - theirs, corners: g.CORNERS.filter((c) => s.b[c] === me).length };
+  }
+
+  const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'Bord',
     desc: 'Sluit schijven in en draai ze om naar jouw kleur.',
     tags: 'othello',
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="9" r="2.3" fill="currentColor"/><circle cx="9" cy="15" r="2.3" fill="currentColor"/><circle cx="15" cy="15" r="2.3"/>',
-    help: '<p>Leg een schijf zo dat je een of meer schijven van de ander insluit tussen jouw nieuwe schijf en een andere schijf van jou, recht of schuin. Die ingesloten schijven worden van jou.</p><p>De stipjes tonen waar je mag zetten. Kun je niet, dan ben je de beurt kwijt. Als niemand meer kan, wint wie de meeste schijven heeft.</p>',
+    help: '<p>Leg een schijf zo dat je een of meer schijven van de ander insluit tussen jouw nieuwe schijf en een andere schijf van jou, recht of schuin. Die ingesloten schijven worden van jou.</p><p>De stipjes tonen waar je mag zetten. Kun je niet, dan ben je de beurt kwijt. Als niemand meer kan, wint wie de meeste schijven heeft.</p>'
+      + '<h3>Varianten</h3><ul><li><b>Bord</b>: 6×6 voor een snel potje, 8×8 klassiek of 10×10 voor een lange strijd.</li>'
+      + '<li><b>Start</b>: het klassieke kruis, de vier schijven naast elkaar (elke kleur in een eigen kolom), of een bord met gaten waar niemand mag liggen. Over een gat kun je niet insluiten.</li></ul>',
     players: { min: 2, max: 2 },
+    options: [
+      { key: 'size', label: 'Bord', choices: [[6, '6×6'], [8, '8×8'], [10, '10×10']], def: 8 },
+      { key: 'start', label: 'Start', choices: [['kruis', 'Kruis'], ['rij', 'Naast elkaar'], ['gaten', 'Met gaten']], def: 'kruis' },
+    ],
+    levels,
+    achievements: [
+      { id: 'hoeken', name: 'Vier hoeken', desc: 'Win van de computer met alle vier de hoeken.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
+      { id: 'leeg', name: 'Schoon schip', desc: 'Win zo dat de computer geen enkele schijf meer heeft.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
+      { id: 'ruim', name: 'Overmacht', desc: 'Win van de computer met minstens 30 schijven verschil.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin >= 30) },
+      { id: 'nipt', name: 'Op het nippertje', desc: 'Win van de computer met 2 schijven verschil of minder.', icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
+      { id: 'groot', name: 'Grootgrondbezitter', desc: 'Win op 10×10 van de computer.', icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
+      { id: 'gaten', name: 'Gatenkaas', desc: 'Win een potje met gaten van de computer.', icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
+      { id: 'meester', name: 'Omdraaimeester', desc: 'Win op 8×8 van de moeilijke computer.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
+    ],
     rules,
     css: `
     .rv { width: min(100%, 460px); padding-bottom: 8px; }
@@ -156,6 +241,9 @@
     .rv-disc::after { content: ""; position: absolute; left: 22%; top: 18%; width: 24%; height: 14%; border-radius: 50%; background: rgba(255,255,255,.5); transform: rotate(-35deg); }
     .rv-disc.new { animation: rv-drop .3s var(--ease); }
     .rv-disc.flip { animation: rv-flip .5s var(--d, 0s) var(--ease) both; }
+    .rv.wide { width: min(100%, 520px); }
+    .rv-grid.s10 { gap: 1.5px; padding: 10px; }
+    .rv-cell.hole { background: var(--p-wood-d); background-image: repeating-linear-gradient(45deg, rgba(35,31,42,.18) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1.5px var(--ill-ink), inset 0 3px 0 rgba(0,0,0,.25); border-radius: 4px; }
     @keyframes rv-drop { 0% { transform: translateY(-30%) scale(1.2); opacity: 0; } 60% { transform: translateY(3%) scale(.95); opacity: 1; } 100% { transform: none; } }
     @keyframes rv-flip {
       0% { transform: translateY(0) rotateY(0); background: var(--from); }
@@ -167,17 +255,21 @@
     view: {
       mount(el, api) {
         const { h } = api.ctx;
-        const grid = h('div', { class: 'rv-grid board', role: 'grid', 'aria-label': 'Speelbord' });
-        const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell', 'aria-label': 'Vak ' + 'ABCDEFGH'[i & 7] + ((i >> 3) + 1), onclick: () => api.move(i) })));
-        el.appendChild(h('div', { class: 'rv' }, grid));
+        const S = sz(api.state.b), N = S * S;
+        final = null;
+        const grid = h('div', { class: 'rv-grid board s' + S, role: 'grid', 'aria-label': 'Speelbord', style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
+        const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell' + (api.state.b[i] === -1 ? ' hole' : ''), 'aria-label': 'Vak ' + 'ABCDEFGHIJ'[i % S] + (Math.floor(i / S) + 1) + (api.state.b[i] === -1 ? ', gat' : ''), onclick: () => api.move(i) })));
+        el.appendChild(h('div', { class: 'rv' + (S > 8 ? ' wide' : '') }, grid));
         let prev = null;
         return {
           render(s, info) {
+            if (info.over) final = { s, info };
             const ms = info.myTurn ? new Set(legal(s.b, s.turn)) : new Set();
             const placed = typeof info.last === 'number' && prev && prev[info.last] == null ? info.last : -1;
             grid.style.setProperty('--c', info.players[s.turn].color);
             cells.forEach((c, i) => {
               const v = s.b[i];
+              if (v === -1) { c.disabled = true; return; }
               c.classList.toggle('ok', ms.has(i));
               c.disabled = !ms.has(i);
               c.classList.toggle('last', i === info.last && v != null);
@@ -187,7 +279,7 @@
               const col = info.players[v].color;
               if (c._v != null && c._v !== v) {
                 d.style.setProperty('--from', info.players[c._v].color);
-                const dist = placed >= 0 ? Math.max(Math.abs((placed >> 3) - (i >> 3)), Math.abs((placed & 7) - (i & 7))) : 1;
+                const dist = placed >= 0 ? Math.max(Math.abs(Math.floor(placed / S) - Math.floor(i / S)), Math.abs((placed % S) - (i % S))) : 1;
                 d.style.setProperty('--d', (dist - 1) * 0.06 + 's');
                 d.classList.remove('flip'); void d.offsetWidth; d.classList.add('flip');
               }
@@ -200,4 +292,12 @@
       },
     },
   });
+
+  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  const mount0 = game.mount;
+  game.mount = function (root, ctx) {
+    const c = Object.create(ctx);
+    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect()) }));
+    return mount0.call(this, root, c);
+  };
 })();

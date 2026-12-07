@@ -1,5 +1,5 @@
 (function () {
-  const CATS = { A: 'Aardrijkskunde', G: 'Geschiedenis', N: 'Natuur', S: 'Sport', M: 'Muziek', F: 'Film & tv', W: 'Wetenschap', T: 'Taal', E: 'Eten', B: 'Nederland & België', L: 'Algemeen' };
+  const CATS = { A: 'Aardrijkskunde', G: 'Geschiedenis', N: 'Natuur', S: 'Sport', M: 'Muziek', F: 'Film & tv', W: 'Wetenschap', T: 'Taal', E: 'Eten', B: 'Nederland & België', L: 'Algemeen', K: 'Kunst & boeken', R: 'Ruimte', Z: 'Lichaam', V: 'Techniek', D: 'Dieren' };
   // Per regel: categorie|vraag|goed antwoord|fout|fout|fout
   const RAW = `A|Wat is de hoofdstad van Australië?|Canberra|Sydney|Melbourne|Perth
 A|Wat is de hoofdstad van Canada?|Ottawa|Toronto|Montreal|Vancouver
@@ -263,13 +263,360 @@ L|Hoe heet het jaarlijkse feest op 5 december in Nederland?|Sinterklaas|Kerstmis
 L|Hoeveel kaarten zitten er in een standaard kaartspel zonder jokers?|52|54|48|50
 L|Welke edelsteen is het hardst?|Diamant|Robijn|Saffier|Smaragd
 L|Hoe lang ben je getrouwd bij een zilveren bruiloft?|25 jaar|10 jaar|40 jaar|50 jaar
-L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
+L|Hoeveel jaar is een eeuw?|100|10|1000|50
+A|Wat is de hoofdstad van Italië?|Rome|Milaan|Napels|Turijn
+A|Wat is de hoofdstad van Zweden?|Stockholm|Göteborg|Malmö|Uppsala
+A|Wat is de hoofdstad van Denemarken?|Kopenhagen|Aarhus|Odense|Oslo
+A|Wat is de hoofdstad van Finland?|Helsinki|Turku|Tampere|Tallinn
+A|Wat is de hoofdstad van Oostenrijk?|Wenen|Salzburg|Innsbruck|Graz
+A|Wat is de hoofdstad van Polen?|Warschau|Krakau|Gdańsk|Wrocław
+A|Wat is de hoofdstad van Hongarije?|Boedapest|Debrecen|Wenen|Praag
+A|Wat is de hoofdstad van Tsjechië?|Praag|Brno|Bratislava|Wenen
+A|Wat is de hoofdstad van Argentinië?|Buenos Aires|Córdoba|Rosario|Montevideo
+A|Wat is de hoofdstad van Kenia?|Nairobi|Mombasa|Kampala|Dar es Salaam
+A|Wat is de hoofdstad van India?|New Delhi|Mumbai|Kolkata|Bangalore
+A|Wat is de hoofdstad van China?|Peking|Shanghai|Hongkong|Kanton
+A|Wat is de hoofdstad van Brazilië?|Brasília|Rio de Janeiro|São Paulo|Salvador
+A|Wat is de hoofdstad van de Verenigde Staten?|Washington D.C.|New York|Los Angeles|Chicago
+A|Wat is de hoofdstad van Rusland?|Moskou|Sint-Petersburg|Kiev|Minsk
+A|Welke rivier stroomt door Londen?|Theems|Seine|Donau|Tyne
+A|Welke rivier stroomt door zowel Wenen als Boedapest?|Donau|Rijn|Elbe|Wolga
+A|Wat is de langste rivier van Afrika?|Nijl|Kongo|Niger|Zambezi
+A|In welk land ligt de stad Marrakesh?|Marokko|Egypte|Tunesië|Algerije
+A|Welk land heeft als enige een nationale vlag die niet rechthoekig of vierkant is?|Nepal|Bhutan|Zwitserland|Vaticaanstad
+A|Op welk continent ligt Mongolië?|Azië|Europa|Afrika|Oceanië
+A|Welke oceaan ligt tussen Afrika en Australië?|Indische Oceaan|Grote Oceaan|Atlantische Oceaan|Noordelijke IJszee
+A|Wat is de hoogste berg van Afrika?|Kilimanjaro|Mount Kenya|Toubkal|Mount Stanley
+A|Welk land wordt ook wel het land van de rijzende zon genoemd?|Japan|China|Thailand|Zuid-Korea
+A|In welk land ligt Kaap de Goede Hoop?|Zuid-Afrika|Namibië|Australië|Chili
+A|Welke grote stad ligt zowel in Europa als in Azië?|Istanboel|Caïro|Athene|Moskou
+A|In welke zee blijf je door het vele zout gemakkelijk drijven?|Dode Zee|Rode Zee|Noordzee|Oostzee
+G|Wie was de eerste keizer van het Romeinse Rijk?|Augustus|Julius Caesar|Nero|Caligula
+G|In welk jaar werd de Berlijnse Muur gebouwd?|1961|1945|1953|1968
+G|Welke Franse heldin stierf in 1431 op de brandstapel?|Jeanne d'Arc|Marie Antoinette|Marie Curie|Catharina de' Medici
+G|Het graf van welke farao werd in 1922 vrijwel ongeschonden gevonden?|Toetanchamon|Ramses II|Cheops|Achnaton
+G|Welke Amerikaanse president schafte de slavernij af tijdens de Burgeroorlog?|Abraham Lincoln|George Washington|Thomas Jefferson|Ulysses S. Grant
+G|Wie leidde de Indiase onafhankelijkheidsbeweging met geweldloos verzet?|Mahatma Gandhi|Jawaharlal Nehru|Nelson Mandela|Martin Luther King
+G|Welke Zuid-Afrikaan zat 27 jaar gevangen en werd daarna president?|Nelson Mandela|Desmond Tutu|Thabo Mbeki|Steve Biko
+G|Welke Amerikaanse dominee hield de toespraak 'I have a dream'?|Martin Luther King|Malcolm X|Barack Obama|Jesse Jackson
+G|In welk jaar werd de Republiek der Nederlanden officieel onafhankelijk bij de Vrede van Münster?|1648|1568|1588|1672
+G|In welk jaar begon de Tachtigjarige Oorlog volgens de gangbare telling?|1568|1500|1600|1648
+G|Wie wordt de Vader des Vaderlands genoemd?|Willem van Oranje|Johan de Witt|Michiel de Ruyter|Lodewijk Napoleon
+G|In welke stad werd Willem van Oranje in 1584 vermoord?|Delft|Den Haag|Leiden|Breda
+G|Welk jaar staat in Nederland bekend als het Rampjaar?|1672|1572|1795|1813
+G|Welke Portugese ontdekkingsreiziger bereikte in 1498 als eerste Europeaan India over zee?|Vasco da Gama|Christoffel Columbus|James Cook|Abel Tasman
+G|Welk wereldwonder uit de oudheid bestaat nog steeds?|De piramide van Cheops|De vuurtoren van Alexandrië|De hangende tuinen van Babylon|Het beeld van Zeus
+G|Wie bereikte in 1911 als eerste de Zuidpool?|Roald Amundsen|Robert Scott|Ernest Shackleton|Fridtjof Nansen
+G|Welke veldheer uit Carthago trok met olifanten over de Alpen?|Hannibal|Scipio|Julius Caesar|Alexander de Grote
+G|Welk land verklaarde zich in 1830 onafhankelijk van het Verenigd Koninkrijk der Nederlanden?|België|Luxemburg|Indonesië|Suriname
+G|In welk jaar werd Suriname onafhankelijk?|1975|1954|1962|1980
+G|Met welk schip voeren de Pilgrim Fathers in 1620 naar Amerika?|Mayflower|Santa Maria|Batavia|Endeavour
+N|Hoeveel poten heeft een kreeft?|Tien|Acht|Zes|Twaalf
+N|Welk gestreept dier hoort bij de paardachtigen?|Zebra|Okapi|Tapir|Giraffe
+N|Hoe heet een jonge koe?|Kalf|Veulen|Lam|Big
+N|Hoe heet een jong paard?|Veulen|Kalf|Big|Lam
+N|Hoe heet een jong varken?|Big|Lam|Kalf|Welp
+N|Hoe heet het nest van een eekhoorn?|Kobel|Hol|Burcht|Leger
+N|Hoe heet het hol van een das?|Burcht|Kobel|Leger|Nest
+N|Welke naaldboom verliest in de herfst zijn naalden?|Lariks|Den|Spar|Taxus
+N|Waaruit groeit een tulp in de tuin meestal?|Een bol|Een knol|Een stek|Een wortelstok
+N|Welke vogel is het symbool van vrede?|Duif|Zwaan|Ooievaar|Adelaar
+N|Hoeveel ogen heeft een spin meestal?|Acht|Twee|Zes|Vier
+N|Welk dier slaapt ondersteboven hangend?|Vleermuis|Uil|Eekhoorn|Koala
+N|Wat is de grootste vogel ter wereld?|Struisvogel|Albatros|Condor|Emoe
+N|Welke stof maakt bladeren groen?|Bladgroen|Melanine|Caroteen|Hemoglobine
+N|Welk insect houden imkers voor de honing?|Honingbij|Wesp|Hommel|Mier
+N|Hoe heten de witte bloemetjes met een geel hart die vaak in gazons groeien?|Madeliefjes|Boterbloemen|Paardenbloemen|Klaprozen
+N|Wat doen veel zwaluwen in de herfst?|Naar het zuiden trekken|Een winterslaap houden|Van kleur veranderen|Een nest onder de grond graven
+S|Hoeveel holes heeft een standaard golfbaan?|18|9|12|21
+S|In welke sport maak je een 'slam dunk'?|Basketbal|Volleybal|Tennis|Handbal
+S|Hoe lang is een olympisch zwembad?|50 meter|25 meter|100 meter|75 meter
+S|Hoe lang is een halve marathon ongeveer?|21,1 km|10 km|25 km|30 km
+S|Welk land werd in 2010 wereldkampioen voetbal?|Spanje|Nederland|Duitsland|Brazilië
+S|Welk land werd in 2014 wereldkampioen voetbal?|Duitsland|Argentinië|Brazilië|Spanje
+S|Welk land werd in 2018 wereldkampioen voetbal?|Frankrijk|Kroatië|België|Engeland
+S|Welk land werd in 2022 wereldkampioen voetbal?|Argentinië|Frankrijk|Marokko|Kroatië
+S|Hoeveel spelers per team staan er bij ijshockey tegelijk op het ijs, de keeper meegerekend?|Zes|Vijf|Zeven|Elf
+S|Op welke ondergrond wordt het tennistoernooi Roland Garros gespeeld?|Gravel|Gras|Hardcourt|Tapijt
+S|Hoe heet de schaatstocht langs elf Friese steden?|Elfstedentocht|Ronde van Friesland|Hollandse Schaatsdag|Waddentocht
+S|In welke sport werd Max Verstappen wereldkampioen?|Formule 1|Rally|Motorcross|Wielrennen
+S|In welke sport werd Sven Kramer wereldberoemd?|Schaatsen|Wielrennen|Zwemmen|Atletiek
+S|Hoeveel punten is een rode bal waard bij snooker?|Eén|Twee|Vijf|Zeven
+S|Hoeveel spelers telt een rugbyteam (rugby union) op het veld?|Vijftien|Elf|Dertien|Twaalf
+S|Hoe heet de stand bij tennis als beide spelers op 40 staan?|Deuce|Love|Advantage|Tiebreak
+M|Hoeveel snaren heeft een viool?|Vier|Vijf|Zes|Drie
+M|Welke band nam 'Bohemian Rhapsody' op?|Queen|The Beatles|ABBA|Pink Floyd
+M|Welke zangeres scoorde een wereldhit met 'Like a Prayer'?|Madonna|Whitney Houston|Cher|Kylie Minogue
+M|Uit welk land kwam Johann Strauss, de componist van 'An der schönen blauen Donau'?|Oostenrijk|Duitsland|Hongarije|Tsjechië
+M|Wat betekent 'piano' als aanwijzing in bladmuziek?|Zacht|Hard|Snel|Langzaam
+M|Welke componist schreef 'Für Elise'?|Ludwig van Beethoven|Wolfgang Amadeus Mozart|Frédéric Chopin|Johann Sebastian Bach
+M|Met welk lied won Duncan Laurence in 2019 het Eurovisiesongfestival?|Arcade|Calm After the Storm|Birds|Grow
+M|In welke stad werd het Eurovisiesongfestival van 2021 gehouden?|Rotterdam|Amsterdam|Turijn|Tel Aviv
+M|Welke componist reisde al als wonderkind door Europa en schreef 'Eine kleine Nachtmusik'?|Wolfgang Amadeus Mozart|Joseph Haydn|Franz Schubert|Gustav Mahler
+M|Welk instrument bespeelde Jimi Hendrix?|Elektrische gitaar|Drums|Piano|Saxofoon
+M|Welke band bestond uit John, Paul, George en Ringo?|The Beatles|The Rolling Stones|The Who|The Kinks
+M|Wat is een duet?|Een stuk voor twee uitvoerders|Een stuk voor één zanger|Een stuk voor vier strijkers|Een langzame dans
+M|Hoe heet het stokje waarmee een dirigent het orkest leidt?|Dirigeerstok|Strijkstok|Trommelstok|Plectrum
+M|Waarmee bespeel je een viool meestal?|Een strijkstok|Een plectrum|Een hamertje|Een trommelstok
+M|Welke muziekstijl komt oorspronkelijk uit Jamaica?|Reggae|Tango|Flamenco|Polka
+M|Welke Britse zanger scoorde een wereldhit met 'Shape of You'?|Ed Sheeran|Harry Styles|Sam Smith|Lewis Capaldi
+F|Hoe heet de grijze tovenaar die Frodo helpt in 'The Lord of the Rings'?|Gandalf|Perkamentus|Merlijn|Radagast
+F|Wie is het schoolhoofd van Zweinstein in de eerste Harry Potter-boeken?|Albus Perkamentus|Severus Sneep|Minerva Anderling|Rubeus Hagrid
+F|Welk dier is Nijntje?|Een konijn|Een beer|Een kat|Een muis
+F|Wie bedacht Nijntje?|Dick Bruna|Annie M.G. Schmidt|Paul Biegel|Max Velthuijs
+F|Hoe heet de honingetende beer uit het Honderd Bunderbos?|Winnie de Poeh|Paddington|Baloe|Bolke
+F|Welke kleur heeft de Pink Panther?|Roze|Paars|Rood|Oranje
+F|Hoe heet de prinses in de Disneyfilm 'Aladdin'?|Jasmine|Ariël|Belle|Mulan
+F|In welke Pixar-film is een clownvis de hoofdpersoon?|Finding Nemo|Shark Tale|The Little Mermaid|Ice Age
+F|Hoe heet de zeemeermin in de Disneyfilm 'De kleine zeemeermin'?|Ariël|Elsa|Moana|Aurora
+F|Hoe heet het ruimteschip van Han Solo in 'Star Wars'?|Millennium Falcon|Enterprise|Death Star|Nostromo
+F|Welke superheld heet in het dagelijks leven Peter Parker?|Spider-Man|Batman|Superman|Iron Man
+F|Welke acteur speelde Jack in de film 'Titanic' uit 1997?|Leonardo DiCaprio|Brad Pitt|Tom Cruise|Matt Damon
+F|In welke stad speelt de televisieserie 'Friends' zich af?|New York|Los Angeles|Chicago|Boston
+F|Welke film van Marleen Gorris won in 1996 de Oscar voor beste niet-Engelstalige film?|Antonia|Karakter|Zwartboek|Soldaat van Oranje
+F|Welke stripheld schiet sneller dan zijn schaduw?|Lucky Luke|Kuifje|Asterix|Robbedoes
+F|Welke Disneyfiguur is een eend in een matrozenpakje?|Donald Duck|Dagobert Duck|Guus Geluk|Willie Wortel
+F|Welke oom van Donald Duck zwemt graag in zijn geldpakhuis?|Dagobert Duck|Gijs Gans|Guus Geluk|Willie Wortel
+F|Hoe heten de drie neefjes van Donald Duck?|Kwik, Kwek en Kwak|Tik, Tak en Tuk|Guus, Gijs en Gerrit|Knabbel, Babbel en Bobbel
+F|In welk land speelt het verhaal van Heidi zich af?|Zwitserland|Oostenrijk|Duitsland|Noorwegen
+W|Wat is het scheikundig symbool van zilver?|Ag|Au|Si|Zi
+W|Wat is het scheikundig symbool van natrium?|Na|N|Nt|So
+W|Welk gas geven planten af bij fotosynthese?|Zuurstof|Koolstofdioxide|Stikstof|Waterstof
+W|Wat is de chemische formule van koolstofdioxide?|CO2|CO|C2O|H2O
+W|Bij hoeveel graden Fahrenheit kookt water op zeeniveau?|212|100|180|32
+W|Welke wetenschapper beschreef de zwaartekracht, volgens het verhaal na een vallende appel?|Isaac Newton|Galileo Galilei|Albert Einstein|Johannes Kepler
+W|Wie won als eerste vrouw een Nobelprijs?|Marie Curie|Rosalind Franklin|Lise Meitner|Ada Lovelace
+W|Wat is 15 procent van 200?|30|15|20|35
+W|Hoeveel graden zijn de drie hoeken van een driehoek samen?|180|90|360|270
+W|Wat is het kleinste priemgetal?|2|1|3|0
+W|Hoe heet een getal dat alleen deelbaar is door 1 en door zichzelf?|Priemgetal|Kwadraat|Breuk|Even getal
+W|Wat meet een barometer?|Luchtdruk|Temperatuur|Windsnelheid|Neerslag
+W|Welk metaal is bij kamertemperatuur vloeibaar?|Kwik|Lood|Tin|Aluminium
+W|Wat is de hardste natuurlijke stof?|Diamant|Graniet|IJzer|Kwarts
+W|Uit hoeveel atomen bestaat een watermolecuul?|Drie|Twee|Vier|Vijf
+T|Wat is het meervoud van 'stad'?|Steden|Stadden|Stads|Staden
+T|Wat is het meervoud van 'schip'?|Schepen|Schippen|Schips|Schipen
+T|Wat is de verleden tijd van 'vliegen' (ik)?|Vloog|Vliegde|Vlieg|Gevlogen
+T|Wat is de verleden tijd van 'denken' (ik)?|Dacht|Denkte|Dachte|Gedacht
+T|Wat is het tegenovergestelde van 'zwaar'?|Licht|Dik|Hard|Groot
+T|Wat betekent 'de kat uit de boom kijken'?|Eerst afwachten hoe iets loopt|Een kat redden|Lui zijn|Iets stiekem doen
+T|Wat betekent 'iets voor een appel en een ei kopen'?|Iets heel goedkoop kopen|Boodschappen doen|Gezond eten|Iets ruilen
+T|Wat betekent 'de spijker op zijn kop slaan'?|Precies zeggen hoe het zit|Iets kapotmaken|Hard werken|Boos worden
+T|Wat betekent 'boter op je hoofd hebben'?|Zelf doen wat je een ander verwijt|Erg verlegen zijn|Veel geld hebben|Ziek zijn
+T|Wat betekent 'een oogje in het zeil houden'?|Opletten|Gaan zeilen|Slapen|Knipogen
+T|Hoe heet een woord met de tegengestelde betekenis?|Antoniem|Synoniem|Homoniem|Pseudoniem
+T|Wat is het verkleinwoord van 'koning'?|Koninkje|Koningje|Koninggetje|Koningtje
+T|Welk leesteken staat aan het eind van een uitroep?|Uitroepteken|Vraagteken|Komma|Puntkomma
+T|In welke taal betekent 'gracias' dank je?|Spaans|Italiaans|Portugees|Frans
+T|In welke taal betekent 'danke' dank je?|Duits|Zweeds|Engels|Pools
+T|Wat is de juiste spelling?|Enthousiast|Entousiast|Enthoesiast|Enthousiats
+E|Uit welk land komt de kaas parmezaan?|Italië|Frankrijk|Zwitserland|Spanje
+E|Uit welk land komt feta?|Griekenland|Turkije|Italië|Bulgarije
+E|Uit welk land komt camembert?|Frankrijk|België|Zwitserland|Italië
+E|In welke Nederlandse stad werd de stroopwafel volgens de overlevering bedacht?|Gouda|Edam|Leiden|Delft
+E|Waarvan wordt popcorn gemaakt?|Maïs|Rijst|Tarwe|Gerst
+E|Welke vrucht is het hoofdingrediënt van ketchup?|Tomaat|Paprika|Aardbei|Rode biet
+E|Waarvan wordt boter gemaakt?|Room|Olie|Kaas|Eieren
+E|Welke vis eten veel Nederlanders rauw met uitjes?|Haring|Kabeljauw|Zalm|Makreel
+E|Welke specerij geeft kerriepoeder vooral zijn gele kleur?|Kurkuma|Saffraan|Paprika|Kaneel
+E|Uit welk land komt goulash?|Hongarije|Polen|Oostenrijk|Roemenië
+E|Welk Gents gerecht is een romige soep of stoofpot met kip of vis?|Waterzooi|Stoemp|Stoofvlees|Hutspot
+E|Welke stamppot bestaat uit aardappelen, wortels en uien?|Hutspot|Zuurkool|Boerenkool|Andijviestamppot
+E|Wat eten veel Nederlanders traditioneel op oudejaarsavond?|Oliebollen|Pepernoten|Paasbrood|Tompoucen
+E|Welke vrucht heeft zijn zaadjes aan de buitenkant?|Aardbei|Framboos|Kers|Druif
+E|Van welke vis komt echte kaviaar?|Steur|Zalm|Kabeljauw|Tonijn
+E|Wat is wasabi?|Een scherpe groene pasta|Een soort rijst|Een zoete saus|Een Japanse noedel
+E|Uit welk land komt de bratwurst?|Duitsland|Oostenrijk|Polen|Zwitserland
+E|Wat laat brooddeeg rijzen?|Gist|Zout|Suiker|Boter
+B|Wat is de hoofdstad van de provincie Gelderland?|Arnhem|Nijmegen|Apeldoorn|Ede
+B|Wat is de hoofdstad van de provincie Overijssel?|Zwolle|Enschede|Deventer|Hengelo
+B|Wat is de hoofdstad van de provincie Zeeland?|Middelburg|Vlissingen|Goes|Terneuzen
+B|Wat is de hoofdstad van de provincie Drenthe?|Assen|Emmen|Meppel|Hoogeveen
+B|Wat is de hoofdstad van de provincie Noord-Holland?|Haarlem|Amsterdam|Alkmaar|Zaandam
+B|Wat is de hoofdstad van de provincie Zuid-Holland?|Den Haag|Rotterdam|Leiden|Dordrecht
+B|Wat is de hoofdstad van de provincie Flevoland?|Lelystad|Almere|Dronten|Emmeloord
+B|Wat is de hoofdstad van de Belgische provincie Limburg?|Hasselt|Genk|Tongeren|Maaseik
+B|Welke stad is de hoofdstad van Wallonië?|Namen|Luik|Charleroi|Bergen
+B|Wie is sinds 2013 koning van Nederland?|Willem-Alexander|Willem III|Bernhard|Constantijn
+B|Wie is sinds 2013 koning der Belgen?|Filip|Albert II|Boudewijn|Leopold III
+B|Welke rivier stroomt door Maastricht?|Maas|Rijn|Schelde|IJssel
+B|Hoe heet het parlement van Nederland?|Staten-Generaal|Bondsdag|Kamer van Volksvertegenwoordigers|Lagerhuis
+B|Hoeveel zetels heeft de Tweede Kamer?|150|75|100|225
+B|Hoeveel zetels heeft de Eerste Kamer?|75|150|50|100
+B|Op welke datum is de Nationale Dodenherdenking in Nederland?|4 mei|5 mei|27 april|11 november
+B|In welke stad staat het Rijksmuseum?|Amsterdam|Den Haag|Rotterdam|Utrecht
+B|In welke stad staat het Mauritshuis?|Den Haag|Amsterdam|Delft|Haarlem
+B|Op welke datum is de nationale feestdag van België?|21 juli|11 juli|15 november|27 september
+B|Welke stripheld werd bedacht door de Belgische tekenaar Hergé?|Kuifje|Suske|Lucky Luke|Robbedoes
+L|Hoeveel uur zitten er in een dag?|24|12|36|48
+L|Hoeveel maanden van het jaar hebben 31 dagen?|Zeven|Zes|Vijf|Acht
+L|Hoeveel jaar is een decennium?|10|100|5|12
+L|Hoeveel is een dozijn?|12|10|20|6
+L|Welke kleur krijg je als je rood en geel mengt?|Oranje|Groen|Paars|Bruin
+L|Welke kleur krijg je als je rood en blauw mengt?|Paars|Groen|Oranje|Geel
+L|Hoeveel ogen staan er in totaal op een gewone dobbelsteen?|21|18|24|36
+L|Wat is het alarmnummer in Nederland en België?|112|911|999|110
+L|Hoeveel zijden heeft een achthoek?|Acht|Zes|Tien|Twaalf
+L|Hoeveel minuten duurt een kwartier?|15|20|25|10
+L|Hoeveel hoeken heeft een vierkant?|Vier|Drie|Vijf|Zes
+L|Hoeveel dagen heeft de maand april?|30|31|28|29
+K|Wie schilderde de 'Mona Lisa'?|Leonardo da Vinci|Michelangelo|Rafaël|Rembrandt van Rijn
+K|Wie schilderde 'De sterrennacht'?|Vincent van Gogh|Claude Monet|Pablo Picasso|Paul Gauguin
+K|Welke schilder sneed een deel van zijn eigen oor af?|Vincent van Gogh|Pablo Picasso|Salvador Dalí|Edvard Munch
+K|Wie schilderde 'De schreeuw'?|Edvard Munch|Vincent van Gogh|Gustav Klimt|Egon Schiele
+K|Welke schilder maakte 'Het melkmeisje'?|Johannes Vermeer|Rembrandt van Rijn|Jan Steen|Frans Hals
+K|Welke Spaanse kunstenaar schilderde 'Guernica'?|Pablo Picasso|Salvador Dalí|Joan Miró|Francisco Goya
+K|Welke schilder is beroemd om zijn smeltende klokken?|Salvador Dalí|René Magritte|Pablo Picasso|Piet Mondriaan
+K|Welke Nederlandse kunstenaar schilderde vlakken in rood, geel en blauw tussen zwarte lijnen?|Piet Mondriaan|Karel Appel|Kees van Dongen|M.C. Escher
+K|Welke Nederlandse kunstenaar is beroemd om onmogelijke trappen en in elkaar passende figuren?|M.C. Escher|Piet Mondriaan|Karel Appel|Vincent van Gogh
+K|Wie beschilderde het plafond van de Sixtijnse Kapel?|Michelangelo|Leonardo da Vinci|Rafaël|Donatello
+K|In welk museum hangt de 'Mona Lisa'?|Het Louvre|Het Rijksmuseum|Het Prado|De Uffizi
+K|Wie schreef 'Romeo en Julia'?|William Shakespeare|Charles Dickens|Jane Austen|Oscar Wilde
+K|Wie schreef 'Max Havelaar' onder het pseudoniem Multatuli?|Eduard Douwes Dekker|Gerard Reve|Harry Mulisch|Willem Frederik Hermans
+K|Wie schreef de verhaaltjes over Jip en Janneke?|Annie M.G. Schmidt|Thea Beckman|Paul Biegel|Guus Kuijer
+K|Wie schreef de Harry Potter-boeken?|J.K. Rowling|Roald Dahl|J.R.R. Tolkien|C.S. Lewis
+K|Wie schreef 'Sjakie en de chocoladefabriek'?|Roald Dahl|Astrid Lindgren|Enid Blyton|Lewis Carroll
+K|Welke Zweedse schrijfster bedacht Pippi Langkous?|Astrid Lindgren|Selma Lagerlöf|Tove Jansson|Annie M.G. Schmidt
+K|Welke Deense schrijver schreef 'Het lelijke jonge eendje'?|Hans Christian Andersen|De gebroeders Grimm|Charles Perrault|Roald Dahl
+K|Wie schreef 'Don Quichot'?|Miguel de Cervantes|Dante Alighieri|Victor Hugo|Homerus
+K|Welk Grieks dichtwerk vertelt over de lange zwerftocht van Odysseus?|De Odyssee|De Ilias|De Aeneis|De Goddelijke Komedie
+K|Welke Belgische schilder zette 'Ceci n'est pas une pipe' onder een pijp?|René Magritte|James Ensor|Paul Delvaux|Peter Paul Rubens
+K|Welke barokschilder uit Antwerpen staat bekend om zijn weelderige figuren?|Peter Paul Rubens|Jan van Eyck|Pieter Bruegel de Oude|Jeroen Bosch
+K|Welke schilder uit 's-Hertogenbosch maakte 'De tuin der lusten'?|Jeroen Bosch|Rembrandt van Rijn|Pieter Bruegel de Oude|Jan Steen
+K|Wat is een sonnet?|Een gedicht van veertien regels|Een toneelstuk in vijf bedrijven|Een kort verhaal|Een lied voor koor
+K|Hoe heet het beroemde Griekse beeld van een vrouw zonder armen in het Louvre?|Venus van Milo|Nike van Samothrake|David|De denker
+K|Wie maakte het beeld 'De denker'?|Auguste Rodin|Michelangelo|Donatello|Henry Moore
+K|In welke stad staat het originele beeld 'David' van Michelangelo?|Florence|Rome|Venetië|Milaan
+R|Hoe heet de ster in het midden van ons zonnestelsel?|De zon|Sirius|De Poolster|Vega
+R|Welke planeet staat het verst van de zon?|Neptunus|Uranus|Saturnus|Jupiter
+R|Hoe heet het sterrenstelsel waarin wij wonen?|De Melkweg|Andromeda|De Grote Beer|Orion
+R|Hoe lang doet de aarde over één rondje om de zon?|Ongeveer een jaar|Een dag|Een maand|Een week
+R|Hoe lang doet de aarde over één keer draaien om haar eigen as?|Ongeveer een dag|Een jaar|Een maand|Een uur
+R|Welke planeet is na Jupiter de grootste?|Saturnus|Neptunus|Aarde|Uranus
+R|Welke planeet is de heetste van ons zonnestelsel?|Venus|Mercurius|Mars|Jupiter
+R|Welk hemellichaam telt sinds 2006 niet meer als planeet?|Pluto|Ceres|Eris|Mercurius
+R|Wie was de eerste vrouw in de ruimte?|Valentina Teresjkova|Sally Ride|Joeri Gagarin|Mae Jemison
+R|Hoe heette de eerste kunstmaan, gelanceerd in 1957?|Spoetnik 1|Apollo 1|Explorer 1|Vostok 1
+R|Met welke missie landden in 1969 voor het eerst mensen op de maan?|Apollo 11|Apollo 13|Gemini 4|Spoetnik 2
+R|Wat meet je in lichtjaren?|Afstand|Tijd|Snelheid|Helderheid
+R|Wat is een vallende ster eigenlijk?|Een meteoor die in de dampkring opbrandt|Een ster die uit elkaar valt|Een botsende komeet|Een satelliet
+R|Welke Nederlandse astronaut verbleef in 2011 en 2012 een half jaar in het ISS?|André Kuipers|Wubbo Ockels|Frank De Winne|Lodewijk van den Berg
+R|Op welke planeet woedt de grote rode vlek, een enorme storm?|Jupiter|Mars|Saturnus|Neptunus
+R|Hoe heet het internationale ruimtestation dat om de aarde draait?|ISS|Mir|Skylab|Hubble
+R|Welke ruimtetelescoop draait sinds 1990 om de aarde?|Hubble|James Webb|Kepler|Spitzer
+R|Hoeveel manen heeft Mars?|Twee|Eén|Geen|Vier
+R|Welke planeet draait als het ware op zijn kant om de zon?|Uranus|Neptunus|Venus|Saturnus
+R|In welk sterrenbeeld staat de Poolster?|Kleine Beer|Grote Beer|Orion|Cassiopeia
+R|Hoe heet het als de maan de zon voor ons bedekt?|Zonsverduistering|Maansverduistering|Supernova|Zonnewende
+R|Welke planeet wordt ook wel de avondster genoemd?|Venus|Mars|Jupiter|Mercurius
+R|Hoe heette het ruimtevaartuig waarmee Joeri Gagarin in 1961 de ruimte in ging?|Vostok 1|Apollo 1|Spoetnik 1|Sojoez 1
+Z|Hoeveel tanden heeft een volwassene met verstandskiezen meestal?|32|28|30|36
+Z|Hoeveel melktanden heeft een kind meestal?|20|24|16|28
+Z|Welk orgaan pompt het bloed door het lichaam?|Het hart|De longen|De lever|De nieren
+Z|Welke organen filteren het bloed en maken urine?|De nieren|De lever|De maag|De milt
+Z|Waar zit het kleinste botje van je lichaam?|In het oor|In de teen|In de vinger|In de neus
+Z|Wat is het langste bot van het menselijk lichaam?|Het dijbeen|Het scheenbeen|Het opperarmbeen|Het sleutelbeen
+Z|Welke bloedgroep heet de universele donor?|O negatief|AB positief|A positief|B negatief
+Z|Welke vitamine maakt je huid aan onder invloed van zonlicht?|Vitamine D|Vitamine C|Vitamine A|Vitamine B12
+Z|Welke vitamine zit veel in sinaasappels?|Vitamine C|Vitamine D|Vitamine K|Vitamine E
+Z|Hoe heet de stof in rode bloedcellen die zuurstof vervoert?|Hemoglobine|Melanine|Insuline|Keratine
+Z|Welk hormoon verlaagt de hoeveelheid suiker in je bloed?|Insuline|Adrenaline|Melatonine|Cortisol
+Z|Welke spier is de grootste van het menselijk lichaam?|De grote bilspier|De biceps|De hartspier|De kuitspier
+Z|Hoeveel kamers heeft het menselijk hart?|Vier|Twee|Drie|Zes
+Z|Welk orgaan maakt gal en is het grootste orgaan in je buik?|De lever|De maag|De milt|De alvleesklier
+Z|Hoe heet het gekleurde deel van je oog?|Iris|Pupil|Netvlies|Hoornvlies
+Z|Hoe heet het zwarte rondje midden in je oog?|Pupil|Iris|Lens|Netvlies
+Z|Wat is de normale lichaamstemperatuur van een mens ongeveer?|37 °C|35 °C|39 °C|40 °C
+Z|Hoe heten de bloedvaten die bloed van het hart af voeren?|Slagaders|Aders|Lymfevaten|Zenuwen
+Z|Hoeveel liter bloed heeft een volwassene ongeveer?|5 liter|2 liter|10 liter|1 liter
+Z|Waar maakt je lichaam rode bloedcellen aan?|In het beenmerg|In het hart|In de longen|In de maag
+Z|Waar zit de achillespees?|Boven de hiel|In de knie|In de schouder|In de pols
+Z|Wat beschermt de schedel?|De hersenen|Het hart|De longen|De maag
+Z|Hoeveel ribben heeft een mens meestal?|24|20|12|32
+Z|Wat doet een vaccin?|Het leert je afweer een ziekteverwekker herkennen|Het doodt alle bacteriën|Het verlaagt koorts|Het vervangt bloed
+V|Welke broers maakten in 1903 de eerste gemotoriseerde vlucht?|De gebroeders Wright|De gebroeders Grimm|De gebroeders Lumière|De gebroeders Montgolfier
+V|Wie wordt meestal gezien als de uitvinder van de telefoon?|Alexander Graham Bell|Thomas Edison|Guglielmo Marconi|Samuel Morse
+V|Welke Nederlandse wetenschapper vond de slingerklok uit?|Christiaan Huygens|Antoni van Leeuwenhoek|Simon Stevin|Cornelis Drebbel
+V|Welke Schotse uitvinder verbeterde de stoommachine en gaf zijn naam aan de eenheid van vermogen?|James Watt|Isaac Newton|George Stephenson|Michael Faraday
+V|Waar staat de afkorting 'www' voor?|World Wide Web|Wide World Web|Web World Wide|World Web Wide
+V|Welke Brit bedacht het World Wide Web?|Tim Berners-Lee|Bill Gates|Steve Jobs|Alan Turing
+V|Wat is de eenheid van elektrische spanning?|Volt|Watt|Ohm|Newton
+V|Wat is de eenheid van kracht?|Newton|Joule|Pascal|Watt
+V|Welk apparaat zet geluid om in een elektrisch signaal?|Microfoon|Luidspreker|Versterker|Batterij
+V|Welk Nederlands bedrijf bracht in 1963 de compactcassette op de markt?|Philips|Sony|Grundig|Panasonic
+V|Welke twee bedrijven ontwikkelden samen de cd?|Philips en Sony|Apple en IBM|Samsung en LG|Nokia en Ericsson
+V|Hoeveel bits zitten er in een byte?|Acht|Vier|Tien|Zestien
+V|Met welke cijfers rekent een computer intern?|Nullen en enen|De cijfers 0 tot en met 9|Romeinse cijfers|Alleen even getallen
+V|Waar staat de afkorting 'gps' voor?|Global Positioning System|General Position Service|Global Path Sensor|Geo Pointing System
+V|Wat zet een windturbine om in elektriciteit?|De beweging van de wind|Zonlicht|Warmte uit de grond|Getijden
+V|Welk metaal wordt veel in elektriciteitskabels gebruikt omdat het stroom goed geleidt?|Koper|Lood|IJzer|Zink
+V|Welke stormvloedkering in Zeeland hoort bij de Deltawerken?|Oosterscheldekering|Afsluitdijk|Houtribdijk|Hoover Dam
+V|Hoe heet de beweegbare stormvloedkering bij Hoek van Holland?|Maeslantkering|Oosterscheldekering|Haringvlietdam|Afsluitdijk
+V|In welk jaar kwam de eerste iPhone uit?|2007|2004|2010|2001
+V|Wie schreef in de 19e eeuw al een programma voor de rekenmachine van Charles Babbage?|Ada Lovelace|Grace Hopper|Marie Curie|Alan Turing
+V|Hoe heet het schrift van voelbare puntjes waarmee blinde mensen lezen?|Braille|Morse|Semafoor|Gebarentaal
+V|Welke code gebruikt korte en lange signalen, zoals drie kort, drie lang, drie kort voor SOS?|Morsecode|Braille|Binaire code|Streepjescode
+D|Welk zoogdier legt eieren?|Vogelbekdier|Dolfijn|Vleermuis|Kangoeroe
+D|Hoe heet een jonge hond?|Pup|Welp|Kalf|Veulen
+D|Hoe heet een jonge leeuw?|Welp|Pup|Kalf|Veulen
+D|Welk dier kan van kleur veranderen om op te gaan in zijn omgeving?|Kameleon|Leguaan|Krokodil|Schildpad
+D|Hoeveel poten heeft een vlinder?|Zes|Vier|Acht|Tien
+D|Wat eet een koala vooral?|Eucalyptusbladeren|Bamboe|Gras|Insecten
+D|Wat is het grootste landdier?|Afrikaanse olifant|Neushoorn|Nijlpaard|Giraffe
+D|Wat is het hoogste dier ter wereld?|Giraffe|Olifant|Struisvogel|Eland
+D|Welke vogel kan niet vliegen en broedt op Antarctica?|Keizerspinguïn|Albatros|Stormvogel|Jan-van-gent
+D|Hoe noem je dieren die alleen planten eten?|Herbivoren|Carnivoren|Omnivoren|Insectivoren
+D|Hoe noem je een dier dat zowel planten als vlees eet?|Alleseter|Planteneter|Vleeseter|Aaseter
+D|Welke slang is de langste ter wereld?|Netpython|Anaconda|Cobra|Boa constrictor
+D|In welk lichaamsdeel groeit een jonge kangoeroe op?|In de buidel|In een nest|In een hol|Op de rug
+D|Hoeveel armen heeft een octopus?|Acht|Zes|Tien|Twaalf
+D|Welk dier wordt het schip van de woestijn genoemd?|Kameel|Paard|Ezel|Olifant
+D|Waarmee ademt een vis?|Met kieuwen|Met longen|Met een blaasgat|Met de vinnen
+D|Welk dier houdt een winterslaap?|Egel|Vos|Konijn|Hert
+D|Hoe heet het geluid dat een ezel maakt?|Balken|Hinniken|Loeien|Blaten
+D|Hoe heet het geluid dat een paard maakt?|Hinniken|Balken|Loeien|Mekkeren
+D|Hoe heet een groep vissen die samen zwemt?|School|Kudde|Roedel|Zwerm
+D|Wat is het grootste katachtige roofdier?|Tijger|Leeuw|Jaguar|Luipaard
+D|Hoeveel bulten heeft een dromedaris?|Eén|Twee|Drie|Geen
+D|Waar leeft de ijsbeer in het wild?|Rond de Noordpool|Op Antarctica|In de Himalaya|In de Sahara
+D|Hoe heet het stadium tussen rups en vlinder?|Pop|Larve|Ei|Nimf
+D|Welk dier kan zijn staart loslaten om te ontsnappen?|Hagedis|Slang|Kikker|Schildpad
+D|Hoe heet een mannetjeseend?|Woerd|Gander|Haan|Ram
+D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
   let QS = null;
   const questions = () => QS || (QS = RAW.trim().split('\n').map((l) => { const [c, q, ...a] = l.split('|'); return { c, q, a }; }));
-  const SECS = 15, PER_ROUND = 10, PER_PLAYER = 5;
+  const SECS = 15, PER_ROUND = 10, PER_PLAYER = 5, RACE = 60;
+  const variant = (ctx, k, d, ok) => {
+    const lk = ctx.session && ctx.session.options;
+    if (lk && k in lk) return ctx.option(k, d);
+    if (ctx.mode !== 'solo') return d;
+    const v = ctx.setting(k, d);
+    return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
+  };
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+
+  // Levels: eerst een rondje langs alles, dan themawerelden, en tot slot meer vragen, minder tijd en minder fouten.
+  const WORLDS = [['Opwarmen', 1], ['Wereldburger', 13], ['Natuurkenner', 25], ['Vrije tijd', 37], ['Quizkampioen', 49]];
+  const LV_CATS = ['L', 'A', 'N', 'S', 'M', 'F', 'W', 'T', 'E', 'B', 'D', 'K'];
+  function levelCfg(n) {
+    const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
+    let cat, q, need, secs;
+    if (w === 0) { cat = LV_CATS[k]; q = 6; need = k < 6 ? 4 : 5; secs = 15; }
+    else if (w === 1) { cat = ['A', 'G', 'B', 'K'][k % 4]; q = 8; need = k < 6 ? 5 : 6; secs = k < 6 ? 15 : 12; }
+    else if (w === 2) { cat = ['N', 'D', 'R', 'Z', 'W', 'V'][k % 6]; q = 8; need = 6; secs = 12; }
+    else if (w === 3) { cat = ['S', 'M', 'F', 'E', 'T', 'L'][k % 6]; q = 10; need = k < 6 ? 7 : 8; secs = k < 6 ? 12 : 10; }
+    else { cat = 'mix'; q = 10; need = k < 4 ? 8 : 9; secs = k < 6 ? 10 : 8; }
+    const name = cat === 'mix' ? 'gemengde vragen' : CATS[cat];
+    return {
+      options: { cat, n: q, need, secs },
+      goal: need + ' van de ' + q + ' goed · ' + name + ' · ' + secs + ' s per vraag',
+      pass: (r) => !!r.data && r.data.right >= need,
+      stars: (r) => (r.data.right >= q ? 3 : r.data.right >= need + Math.ceil((q - need) / 2) ? 2 : 1),
+    };
+  }
 
   // Kaartkleur en plaatje per categorie (viewBox 24, lijnen in currentColor).
-  const CAT_COL = { A: '#3A78C9', G: '#A8743F', N: '#4E9F5E', S: '#D6453D', M: '#7B5CC8', F: '#E0679A', W: '#2E9C9A', T: '#22324F', E: '#EE8E33', B: '#C99A1E', L: '#55607A' };
+  const CAT_COL = { A: '#3A78C9', G: '#A8743F', N: '#4E9F5E', S: '#D6453D', M: '#7B5CC8', F: '#E0679A', W: '#2E9C9A', T: '#22324F', E: '#EE8E33', B: '#C99A1E', L: '#55607A', K: '#B5466B', R: '#3B3F8F', Z: '#B8562E', V: '#5C6B7A', D: '#6E8E3A' };
   const CAT_ICON = {
     A: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
     G: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 5.5 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 5.5-8 8.5s8 3.5 8 8.5"/>',
@@ -282,6 +629,11 @@ L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
     E: '<path d="M7 3.5v7a2 2 0 0 1-4 0v-7M5 3.5v17M16 20.5v-17c2.5 0 4 3 4 7h-4"/>',
     B: '<path d="M10 20.5l1-8h2l1 8z"/><path d="M12 11.5L6 5.5M12 11.5l6-6M12 11.5L6 17.5M12 11.5l6 6"/>',
     L: '<path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.4.4.5 1 .5 1.6v1.5h6V16c0-.6.1-1.2.5-1.6A6 6 0 0 0 12 3.5z"/>',
+    K: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2-1 1.6-2-.5-1.2.3-2.5 1.7-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9z"/><circle cx="8" cy="11" r="1.2"/><circle cx="11.5" cy="7.5" r="1.2"/><circle cx="16" cy="9" r="1.2"/>',
+    R: '<path d="M12 3c3 2.5 4.5 6 4 11H8c-.5-5 1-8.5 4-11z"/><circle cx="12" cy="9.5" r="1.6"/><path d="M8 14l-2.5 3 .5 2.5 3-2M16 14l2.5 3-.5 2.5-3-2M10.5 17.5l1.5 3.5 1.5-3.5"/>',
+    Z: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/><path d="M6 12.5h3l1.5-2.5 2 4.5 1.5-2h4"/>',
+    V: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5V6M12 18v2.5M3.5 12H6M18 12h2.5M6 6l1.8 1.8M16.2 16.2L18 18M6 18l1.8-1.8M16.2 7.8L18 6"/>',
+    D: '<circle cx="7" cy="10" r="1.8"/><circle cx="10.5" cy="6.5" r="1.8"/><circle cx="14.5" cy="6.5" r="1.8"/><circle cx="18" cy="10" r="1.8"/><path d="M12 11.5c-3 0-5.5 3.5-5.5 6 0 1.5 1.2 2.5 2.7 2.2 1-.2 1.8-.7 2.8-.7s1.8.5 2.8.7c1.5.3 2.7-.7 2.7-2.2 0-2.5-2.5-6-5.5-6z"/>',
   };
   const OPT_COL = ['#D6453D', '#3A78C9', '#F2C641', '#4E9F5E'];
 
@@ -344,15 +696,37 @@ L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
     help: `<p>Beantwoord tien meerkeuzevragen uit allerlei categorieën. Je hebt <b>15 seconden</b> per vraag.</p>
       <ul><li>Goed antwoord: 100 punten plus een snelheidsbonus tot 100.</li><li>Meerdere goed op rij: extra reeksbonus.</li>
       <li>Kies met een tik of met de toetsen 1 tot en met 4.</li>
-      <li>Samen spelen: om de beurt een vraag, met een tussenscherm wie er aan de beurt is.</li></ul>`,
+      <li>Samen spelen: om de beurt een vraag, met een tussenscherm wie er aan de beurt is.</li></ul>
+      <h3>Varianten</h3><ul>
+      <li><b>Sudden death</b>: vragen tot je eerste fout. Hoe ver kom je?</li>
+      <li><b>Tijdrace</b>: 60 seconden in totaal. Beantwoord zoveel mogelijk vragen goed.</li></ul>
+      <p>Bijna 600 vragen in 16 categorieën, van aardrijkskunde en sport tot ruimte, dieren en kunst.</p>
+      <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`,
     css,
+    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    achievements: [
+      { id: 'perfect', name: 'Alleskenner', desc: 'Beantwoord alle tien vragen van een gewone ronde goed.', icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
+      { id: 'sudden', name: 'Onverslaanbaar', desc: 'Beantwoord 20 vragen op rij goed in sudden death.', icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },
+      { id: 'race', name: 'Sneltrein', desc: 'Beantwoord 15 vragen goed in een tijdrace.', icon: 'clock', test: (e) => e.data && e.data.mode === 'race' && e.data.right >= 15 },
+      { id: 'reeks', name: 'Reeksenkoning', desc: 'Haal een reeks van 10 goede antwoorden.', icon: 'starFill', test: (e) => e.data && e.data.streak >= 10 },
+      { id: 'flits', name: 'Bliksemsnel', desc: 'Beantwoord een vraag goed binnen 2 seconden.', icon: 'bolt', test: (e) => e.data && e.data.fastest != null && e.data.fastest <= 2 },
+      { id: 'cats', name: 'Veelweter', desc: 'Geef goede antwoorden in alle 16 categorieën.', icon: 'globe', test: () => App.records('quiz').get('stat:cats', []).length >= 16 },
+      { id: 'kluis', name: 'Kenniskluis', desc: 'Geef in totaal 500 goede antwoorden.', icon: 'medal', test: () => App.records('quiz').get('stat:right', 0) >= 500 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const players = local ? ctx.players : [null];
-      const total = local ? players.length * PER_PLAYER : PER_ROUND;
+      const isLevel = ctx.mode === 'level';
+      const mode = local || isLevel ? 'std' : variant(ctx, 'mode', 'std', ['std', 'sudden', 'race']);
+      const endless = mode !== 'std';
+      const cat = isLevel ? ctx.option('cat', 'mix') : 'mix';
+      const QSECS = isLevel ? ctx.option('secs', SECS) : SECS;
+      const need = isLevel ? ctx.option('need', 0) : 0;
+      const src = questions().filter((q) => cat === 'mix' || q.c === cat);
+      const total = local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
       // vragen kiezen: willekeurig, niet twee keer dezelfde categorie achter elkaar
-      const pool = ctx.shuffle(questions().slice());
+      const pool = ctx.shuffle(src.slice());
       const set = [];
       while (set.length < total && pool.length) {
         const last = set.length ? set[set.length - 1].c : null;
@@ -361,20 +735,30 @@ L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
         set.push(pool.splice(k, 1)[0]);
       }
       const score = players.map(() => 0), streak = players.map(() => 0), right = players.map(() => 0);
-      let qi = 0, bestStreak = 0;
+      let qi = 0, bestStreak = 0, fastest = null, raceOver = false;
+      const catsRight = new Set();
+      const label = () => (endless ? String(qi + 1) : qi + 1 + ' / ' + total);
       const box = h('div', { style: { display: 'contents' } });
       root.append(box);
       let bar = null;
       if (!local) {
-        bar = ctx.bar([{ key: 'q', label: 'Vraag', value: '1 / ' + total }, { key: 'p', label: 'Punten', value: 0, hl: true }, { key: 's', label: 'Reeks', value: 0 }]);
+        bar = ctx.bar([{ key: 'q', label: 'Vraag', value: label() }, { key: 'p', label: 'Punten', value: 0, hl: true }, mode === 'race' ? { key: 't', label: 'Tijd', value: RACE + 's' } : { key: 's', label: 'Reeks', value: 0 }]);
         root.insertBefore(bar, box);
+        const modeSeg = variantSeg(ctx, 'mode', [['std', 'Tien vragen'], ['sudden', 'Sudden death'], ['race', 'Tijdrace']], 'std');
+        if (modeSeg) root.insertBefore(h('div', { class: 'g-row' }, modeSeg), bar);
       }
+      const raceTimer = mode === 'race' ? ctx.timer((sec) => {
+        const left = Math.max(0, RACE - sec);
+        bar.set('t', left + 's');
+        if (left <= 0 && !raceOver) { raceOver = true; raceTimer.stop(); token++; ctx.timeout(end, 300); }
+      }) : null;
       let keyFn = null, token = 0;
       ctx.keys((e) => { if (keyFn) keyFn(e); });
 
       next();
 
       function next() {
+        if (raceOver) return;
         if (qi >= set.length) return end();
         if (local) pass(); else ask();
       }
@@ -405,31 +789,34 @@ L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
         const card = h('div', { class: 'qz-card', style: { '--cc': CAT_COL[q.c] || CAT_COL.L } },
           local ? h('div', { class: 'qz-who' }, h('i', { style: { background: p.color } }), h('span', null, h('b', null, p.name), ' · ' + score[pi] + ' punten')) : null,
           h('div', { class: 'qz-qc' },
-            h('div', { class: 'qz-head' }, h('span', { class: 'qz-badge' }, ctx.svg(CAT_ICON[q.c] || CAT_ICON.L)), h('span', { class: 'qz-cat' }, CATS[q.c]), h('span', { class: 'qz-num' }, (qi + 1) + ' / ' + total)),
-            h('div', { class: 'qz-body' }, timeEl, h('div', { class: 'qz-q' }, q.q))),
+            h('div', { class: 'qz-head' }, h('span', { class: 'qz-badge' }, ctx.svg(CAT_ICON[q.c] || CAT_ICON.L)), h('span', { class: 'qz-cat' }, CATS[q.c]), h('span', { class: 'qz-num' }, label())),
+            h('div', { class: 'qz-body' }, mode === 'race' ? null : timeEl, h('div', { class: 'qz-q' }, q.q))),
           optsEl, fb);
         box.replaceChildren(card);
-        if (bar) bar.set('q', qi + 1 + ' / ' + total);
+        if (bar) bar.set('q', label());
+        if (raceTimer && !raceTimer.running) raceTimer.start();
         keyFn = (e) => { if (/^[1-4]$/.test(e.key)) answer(+e.key - 1); };
         const tick = ctx.interval(() => {
           if (my !== token) { clearInterval(tick); return; }
-          if (answered) return;
-          const left = Math.max(0, SECS - (performance.now() - started) / 1000);
-          timeEl.firstChild.style.transform = `scaleX(${left / SECS})`;
+          if (answered || mode === 'race') return;
+          const left = Math.max(0, QSECS - (performance.now() - started) / 1000);
+          timeEl.firstChild.style.transform = `scaleX(${left / QSECS})`;
           timeEl.classList.toggle('low', left <= 4);
           if (left <= 0) answer(-1);
         }, 50);
         function answer(i) {
           if (answered || my !== token) return;
           answered = true; clearInterval(tick);
-          const left = Math.max(0, SECS - (performance.now() - started) / 1000);
+          const used = (performance.now() - started) / 1000;
+          const left = Math.max(0, QSECS - used);
           const good = i >= 0 && opts[i].ok;
           optsEl.classList.add('locked');
           opts.forEach((o, k) => { if (o.ok) o.el.classList.add('ok'); else if (k === i) o.el.classList.add('bad'); else o.el.classList.add('dim'); });
           let gain = 0;
           if (good) {
             streak[pi]++; right[pi]++; bestStreak = Math.max(bestStreak, streak[pi]);
-            const speed = Math.round((left / SECS) * 100), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
+            if (!local) { catsRight.add(q.c); fastest = fastest == null ? used : Math.min(fastest, used); }
+            const speed = mode === 'race' ? 0 : Math.round((left / QSECS) * 100), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
             gain = 100 + speed + bonus; score[pi] += gain;
             ctx.sfx.good(); ctx.vibrate(10);
             fb.replaceChildren(h('span', null, h('b', { class: 'ok' }, 'Goed! '), 'Snelheid +' + speed + (bonus ? ' · reeks +' + bonus : '')), h('span', { class: 'gain' }, '+' + gain));
@@ -438,19 +825,34 @@ L|Hoeveel jaar is een eeuw?|100|10|1000|50`;
             fb.replaceChildren(h('span', null, h('b', { class: 'bad' }, i < 0 ? 'Tijd is om. ' : 'Helaas. '), 'Het antwoord is ', h('b', null, q.a[0]), '.'));
           }
           if (bar) { bar.set('p', score[0]); bar.set('s', streak[0]); }
-          const nextBtn = h('button', { class: 'btn sm primary', onclick: go }, qi + 1 >= set.length ? 'Uitslag' : 'Volgende', ctx.icon('arrowR'));
+          const stop = mode === 'sudden' && !good;
+          const nextBtn = h('button', { class: 'btn sm primary', onclick: go }, qi + 1 >= set.length || stop ? 'Uitslag' : 'Volgende', ctx.icon('arrowR'));
           fb.appendChild(nextBtn);
           let moved = false;
-          function go() { if (moved || my !== token) return; moved = true; qi++; next(); }
+          function go() { if (moved || my !== token) return; moved = true; if (stop) return end(); qi++; next(); }
           keyFn = (e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); go(); } };
-          ctx.timeout(go, good ? 1800 : 2800);
+          ctx.timeout(go, mode === 'race' ? (good ? 600 : 1300) : good ? 1800 : 2800);
         }
       }
+      let ended = false;
       function end() {
+        if (ended) return;
+        ended = true;
         keyFn = null;
         if (!local) {
-          const pts = score[0], nb = ctx.best('pts') != null & ctx.setBest('pts', pts, 'max');
-          ctx.finish({ win: right[0] >= total / 2, score: pts, title: right[0] === total ? 'Alles goed!' : right[0] >= 7 ? 'Sterk gespeeld' : right[0] >= 5 ? 'Goed gedaan' : 'Volgende keer beter', text: right[0] + ' van de ' + total + ' vragen goed.', stats: [['Punten', pts, nb], ['Goed', right[0] + ' / ' + total], ['Langste reeks', bestStreak]] });
+          if (raceTimer) raceTimer.stop();
+          token++;
+          const r0 = right[0], asked = endless ? Math.min(set.length, qi + 1) : total;
+          const bk = mode === 'std' ? 'pts' : 'pts:' + mode;
+          const pts = score[0], nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
+          ctx.setStat('right', ctx.stat('right', 0) + r0);
+          const cs = ctx.stat('cats', []), add = [...catsRight].filter((c) => !cs.includes(c));
+          if (add.length) ctx.setStat('cats', cs.concat(add));
+          const data = { mode, right: r0, total: asked, streak: bestStreak, fastest };
+          const win = isLevel ? r0 >= need : endless ? r0 >= 10 : r0 >= total / 2;
+          const title = endless ? (mode === 'sudden' ? r0 + ' op rij goed' : r0 + ' goed in een minuut') : r0 === total ? 'Alles goed!' : isLevel ? (win ? 'Level gehaald' : 'Net niet') : r0 >= 7 ? 'Sterk gespeeld' : r0 >= 5 ? 'Goed gedaan' : 'Volgende keer beter';
+          const text = mode === 'sudden' ? 'Je eerste fout kwam bij vraag ' + asked + '.' : mode === 'race' ? r0 + ' van de ' + asked + ' vragen goed in ' + RACE + ' seconden.' : r0 + ' van de ' + total + ' vragen goed.' + (isLevel ? ' Nodig: ' + need + '.' : '');
+          ctx.finish({ win, score: pts, data, title, text, stats: [['Punten', pts, nb], ['Goed', r0 + ' / ' + asked], ['Langste reeks', bestStreak]] });
           return;
         }
         const ranking = players.map((_, i) => i).sort((a, b) => score[b] - score[a]);

@@ -4,6 +4,83 @@
   const rand = (n) => R.int(n), pick = (a) => R.pick(a), shuffle = (a) => R.shuffle(a), random = () => R.next();
   const clueOf = (line) => { const out = []; let run = 0; line.forEach((v) => { if (v === 1) run++; else if (run) { out.push(run); run = 0; } }); if (run) out.push(run); return out.length ? out : [0]; };
 
+  /* Vaste plaatjes (# = gekleurd). Allemaal gecontroleerd: met alleen rij- en kolomlogica op te lossen, dus één oplossing. */
+  const PICS = {
+    5: [
+      ['Hart', '.#.#.|#####|#####|.###.|..#..'],
+      ['Ster', '..#..|.###.|#####|.###.|.#.#.'],
+      ['Huis', '..#..|.###.|#####|.#.#.|.###.'],
+      ['Pijl', '..#..|.###.|#.#.#|..#..|..#..'],
+      ['Bootje', '..#..|..##.|..#..|#####|.###.'],
+      ['Kat', '#...#|##.##|#####|#.#.#|.###.'],
+      ['Beker', '#####|#####|.###.|..#..|.###.'],
+      ['Boom', '..#..|.###.|#####|..#..|..#..'],
+      ['Vis', '..#..|.##.#|#####|.##.#|..#..'],
+      ['Kroon', '#.#.#|#####|#.#.#|#####|.....'],
+      ['Zandloper', '#####|.###.|..#..|.###.|#####'],
+      ['Tafel', '#####|#####|.#.#.|.#.#.|.#.#.'],
+      ['Paraplu', '.###.|#####|..#..|..#..|.##..'],
+      ['Sleutel', '###..|#.###|###.#|.....|.....'],
+      ['Kerk', '..#..|.###.|..#..|#####|##.##'],
+    ],
+    10: [
+      ['Hart', '..##..##..|.########.|##########|##########|##########|.########.|..######..|...####...|....##....|..........'],
+      ['Huis', '....##....|...####...|..######..|.########.|##########|.########.|.#..##..#.|.#..##..#.|.###..###.|.###..###.'],
+      ['Ster', '....##....|....##....|...####...|##########|.########.|..######..|..######..|.###..###.|.##....##.|.#......#.'],
+      ['Kerstboom', '....##....|...####...|..######..|.########.|...####...|..######..|.########.|##########|....##....|...####...'],
+      ['Vis', '..........|...####...|.#######.#|##.#######|##########|.########.|..######.#|...####...|..........|..........'],
+      ['Kat', '.#......#.|.##....##.|.########.|##.####.##|##########|###.##.###|.###..###.|..######..|...####...|..........'],
+      ['Paddenstoel', '...####...|.########.|###.##.###|##########|#.######.#|..........|...####...|...####...|...####...|..######..'],
+      ['Zeilboot', '....#.....|....##....|....###...|....####..|....#####.|....#.....|##########|.########.|..######..|..........'],
+      ['Appel', '.....#....|....#.....|..##.###..|.########.|##########|##########|##########|.########.|..######..|...#..#...'],
+      ['Raket', '....##....|...####...|...#..#...|...####...|...####...|..######..|.########.|##..##..##|....##....|...#..#...'],
+      ['IJsje', '...####...|..######..|.########.|.########.|..######..|...####...|...####...|....##....|....##....|....##....'],
+      ['Koffie', '..#.#.#...|...#.#....|..........|#######...|#######.##|#######..#|#######.##|.#####....|..###.....|##########'],
+      ['Bel', '....##....|...####...|..######..|..######..|..######..|.########.|.########.|##########|..........|....##....'],
+      ['Muzieknoot', '....######|....######|....#....#|....#....#|....#....#|..###..###|.####.####|.####.####|..##...##.|..........'],
+      ['Paraplu', '....##....|..######..|.########.|##########|#.#.##.#.#|....##....|....##....|....##....|.#..##....|..###.....'],
+      ['Maan', '...####...|..###.....|.###......|.##.......|.##.......|.##.......|.###......|..###.....|...####...|..........'],
+      ['Zon', '....##....|.#..##..#.|..######..|.########.|##########|##########|.########.|..######..|.#..##..#.|....##....'],
+      ['Anker', '....##....|...#..#...|....##....|..######..|....##....|....##....|#...##...#|##..##..##|.###..###.|..######..'],
+      ['Kroon', '#...##...#|##.####.##|##########|##########|#.##.#.##.|##########|..........|##########|##########|..........'],
+      ['Schildpad', '..........|...####...|..######..|.##.##.##.|##########|.########.|.#.#..#.#.|.#......#.|..........|..........'],
+      ['Vlinder', '##......##|###....###|####..####|#####.####|.###..###.|..##..##..|#####.###.|#####.####|#####.####|.##....##.'],
+      ['Eend', '..###.....|.#.###....|#######...|..####....|..####....|.#######.#|##########|.########.|..######..|..........'],
+      ['Slak', '.....#..#.|.....#..#.|..####.##.|.#....####|#..##..###|#.#..#.###|#..##..###|.#....#.##|##########|..........'],
+      ['Hoed', '..........|...####...|..######..|..######..|..######..|..#....#..|..######..|##########|.########.|..........'],
+      ['Kasteel', '#.#....#.#|###....###|###.##.###|###.##.###|##########|#.#.##.#.#|##########|####..####|###....###|###....###'],
+      ['Auto', '..........|...####...|..#..#.#..|.#...#..#.|##########|##########|##.####.##|.#.#..#.#.|..#....#..|..........'],
+      ['Peer', '.....#....|....##....|....##....|...####...|...####...|..######..|.########.|.########.|.########.|..######..'],
+      ['Muis', '.##....##.|####..####|##########|.########.|.#.####.#.|.########.|..##..##..|...####...|....##....|.......###'],
+      ['Hamer', '.######...|########..|########..|.######...|...##.....|...##.....|...##.....|...##.....|...##.....|..####....'],
+      ['Trein', '.....###..|.##..###..|.##..###..|#########.|##########|##########|##########|.##..#..##|.#.#.#.#..|..........'],
+    ],
+    15: [
+      ['Olifant', '...............|....#######....|...#########...|..###########..|.##.#########..|.#############.|.##############|.##############|..#####.#######|..#.##..##..###|..#.##..##..##.|..#.##..##..##.|.##.##..##..##.|...............|...............'],
+      ['Huisje', '.......#.......|......###......|.....#####..##.|....#######.##.|...#########.#.|..###########..|.#############.|###############|.#############.|.#..##...##..#.|.#..##...##..#.|.#.......##..#.|.#.......##..#.|.##############|...............'],
+      ['Boot', '.......#.......|.......##......|.......###.....|.......####....|....#..#####...|...##..######..|..###..#######.|.####..########|.......#.......|###############|.#############.|..###########..|...#########...|###############|...............'],
+      ['Uil', '..##.......##..|..###.....###..|..###########..|.####.###.####.|.###.#.#.#.###.|.####.###.####.|..#####.#####..|..#####.#####..|..####...####..|..###.#.#.###..|..####.#.####..|...#########...|....#######....|....#.#.#.#....|###############'],
+      ['Schaap', '...............|...#########...|..###########..|.#############.|###############|#.#############|#.#############|###############|.#############.|..###########..|...#.#...#.#...|...#.#...#.#...|...#.#...#.#...|..##.##.##.##..|...............'],
+      ['Robot', '......###......|.......#.......|...#########...|...#.##.##.#...|...#.##.##.#...|...#########...|...#.#####.#...|...#########...|.#...#####...#.|.#############.|.#.#########.#.|...#########...|...###...###...|...###...###...|..####...####..'],
+      ['Konijn', '...##....##....|...##....##....|...##....##....|...##....##....|...#########...|..###########..|..##.#####.##..|..###########..|..#####.#####..|...####.####...|....#######....|..###########..|.#############.|.#############.|..####...####..'],
+      ['Paddenstoelen', '....#######....|..###########..|.###..###..###.|###############|#.##.#####.##.#|.....#####.....|.....#####.....|.....#####.....|....#######....|...............|#######.#######|.##.##...##.##.|..#.#.....#.#..|...#.......#...|###############'],
+      ['Vuurtoren', '......###......|.....#####.....|.....#...#.....|.....#####.....|......###......|......###......|.....#####.....|.....#...#.....|.....#####.....|.....#####.....|....#######....|....##...##....|....#######....|...............|###############'],
+      ['Kat', '.#.....#.......|.##...##.......|.#######.......|.##.#.##.......|.#######.......|..#####........|..######.......|.########......|.#########...#.|.##########.##.|.#############.|.############..|.############..|..##.##..##.##.|...............'],
+      ['Hart', '..####...####..|.######.######.|###############|###############|###############|###############|.#############.|..###########..|...#########...|....#######....|.....#####.....|......###......|.......#.......|...............|...............'],
+      ['Kasteel', '#.#.#.....#.#.#|#####.....#####|#####..#..#####|#####.###.#####|#####.###.#####|###############|#.#.#.#.#.#.#.#|###############|###############|######...######|#####.....#####|#####.....#####|#####.....#####|###############|...............'],
+      ['Walvis', '...............|.........#.#...|..........#....|...######.#....|.##########....|###########...#|#.#########..##|#############.#|##############.|.#############.|..###########..|...............|...............|...............|...............'],
+      ['Taart', '....#..#..#....|....#..#..#....|...............|..###########..|..#.#.#.#.#.#..|..###########..|.#############.|.#..#..#..#..#.|.#############.|###############|#.#.#.#.#.#.#.#|###############|###############|...............|...............'],
+      ['Pinguin', '.....#####.....|....#######....|...###.#.###...|...#########...|...###...###...|..####.#.####..|.#####...#####.|.####.....####.|.####.....####.|..###.....###..|..###.....###..|...##.....##...|....#######....|...###...###...|...............'],
+    ],
+  };
+  function fromPic(n, k) {
+    const [name, rowsTxt] = PICS[n][k];
+    const sol = rowsTxt.split('|').join('').split('').map((c) => (c === '#' ? 1 : 0));
+    const rows = range(n).map((r) => clueOf(sol.slice(r * n, r * n + n)));
+    const cols = range(n).map((c) => clueOf(range(n).map((r) => sol[r * n + c])));
+    return { sol, rows, cols, name, key: n + ':' + k };
+  }
+
   // line solver: known: -1 unknown, 0 empty, 1 filled. returns new known or null if contradiction
   function solveLine(clue, known) {
     const L = known.length, blocks = clue[0] === 0 ? [] : clue;
@@ -102,8 +179,26 @@
   .ng .cl.hl { background: color-mix(in srgb, var(--p-yellow) 26%, var(--p-paper)); }
   .ng.solved .cl.x::after { content: ""; }
   .ng.solved .cl.f::before { inset: 0; border-radius: 0; box-shadow: none; background: var(--p-teal); animation: none; }
+  .ng-note { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .ng-note b { color: var(--ink); }
+  .g-bar .stat.warn b { color: var(--p-red); }
   `;
 
+  const VARS = [['std', 'Willekeurig'], ['pic', 'Plaatjes'], ['race', 'Tijdrace']];
+  const RACE = { 5: 60, 10: 300, 15: 720, 20: 1200 };
+  const BASE = { 5: 30, 10: 180, 15: 480, 20: 900 };
+  const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
+  const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
+  const PIC_TOTAL = PICS[5].length + PICS[10].length + PICS[15].length;
+  const LEVELS = (() => {
+    const out = [];
+    PICS[5].forEach((_, k) => out.push({ size: 5, pic: k }));
+    PICS[10].forEach((_, k) => out.push({ size: 10, pic: k }));
+    PICS[15].forEach((_, k) => out.push({ size: 15, pic: k }));
+    [[10], [10], [10, 300], [10], [10, 240], [10], [10, 200], [15], [15], [15, 720]].forEach(([n, lim]) => out.push({ size: n, limit: lim || 0 }));
+    [[15], [15, 600], [15], [15, 540], [20], [20], [20, 1200], [20], [20, 1000], [20, 900]].forEach(([n, lim]) => out.push({ size: n, limit: lim || 0 }));
+    return out;
+  })();
   App.register({
     id: 'nonogram', name: 'Nonogram', cat: 'Logica',
     desc: 'Kleur vakjes op basis van de getallen langs de randen.',
@@ -113,20 +208,64 @@
     icon: '<rect x="8" y="8" width="12.5" height="12.5" rx="1.5"/><path d="M3.5 9.5h2M3.5 13.5h2M3.5 17.5h2M10 3.5v2M14 3.5v2M18 3.5v2"/><rect x="10.5" y="10.5" width="3" height="3" fill="currentColor"/><rect x="14.5" y="14.5" width="3" height="3" fill="currentColor"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
     help: `<p>De getallen geven aan hoeveel aaneengesloten vakjes in die rij of kolom gekleurd zijn, in die volgorde. Tussen twee groepen zit minstens één leeg vakje.</p>
-      <h3>Bediening</h3><ul><li>Tik of sleep om vakjes te kleuren.</li><li>Kies <b>Kruisje</b> om vakjes als leeg te markeren.</li><li>Elke puzzel heeft één oplossing die zonder gokken te vinden is.</li></ul>`,
+      <h3>Bediening</h3><ul><li>Tik of sleep om vakjes te kleuren.</li><li>Kies <b>Kruisje</b> om vakjes als leeg te markeren.</li><li>Elke puzzel heeft één oplossing die zonder gokken te vinden is.</li></ul>
+      <h3>Varianten</h3><ul><li><b>Plaatjes</b>: achter de puzzel zit een tekening (5×5, 10×10 of 15×15). Wat wordt het?</li>
+      <li><b>Tijdrace</b>: los op voor de tijd om is (1 minuut bij 5×5 tot 20 minuten bij 20×20).</li></ul>
+      <p>In de <b>levels</b> kleur je alle ${PIC_TOTAL} plaatjes in en daarna steeds grotere puzzels. Controleren kost een ster.</p>`,
     css,
+    levels: {
+      count: LEVELS.length,
+      get(k) {
+        const L = LEVELS[k - 1], t3 = BASE[L.size], t2 = t3 * 2;
+        const options = { size: L.size };
+        if (L.pic != null) options.pic = L.pic;
+        if (L.limit) options.limit = L.limit;
+        return {
+          options,
+          goal: (L.pic != null ? 'Ontdek het plaatje van ' : 'Los een puzzel op van ') + L.size + '×' + L.size + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : ''),
+          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+          starsText: 'Sterren zonder controleren: 3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+        };
+      },
+      worlds: [['Krabbels', 1], ['Schetsboek', 16], ['Galerij', 31], ['Groot doek', 46], ['Snelschets', 61], ['Meesterwerk', 71]],
+    },
+    achievements: [
+      { id: 'kunst10', name: 'Galeriehouder', desc: 'Ontdek 10 verschillende plaatjes.', icon: 'camera', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= 10 },
+      { id: 'kunstall', name: 'Volledige collectie', desc: 'Ontdek alle plaatjes.', icon: 'crown', test: () => (App.records('nonogram').get('stat:pics', []) || []).length >= PIC_TOTAL },
+      { id: 'groot', name: 'Groot formaat', desc: 'Los een puzzel van 20×20 op.', icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 20 },
+      { id: 'snel10', name: 'Snelle pen', desc: 'Los een 10×10 op binnen 2 minuten.', icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 10 && e.score <= 120 },
+      { id: 'zonder', name: 'Zonder controle', desc: 'Los een 15×15 op zonder te controleren.', icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n >= 15 },
+      { id: 'race', name: 'Klokwerk', desc: 'Win een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
+      { id: 'vijf', name: 'Opwarmertje', desc: 'Los een 5×5 op binnen 15 seconden.', icon: 'flame', test: (e) => e.win && e.data && e.data.n === 5 && e.score <= 15 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
-      const n = ctx.option('size', 10);
-      const pz = generate(n, ctx.rng);
+      const isLevel = ctx.mode === 'level';
+      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
+      const n = isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
+      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
+      let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
+      if (v === 'pic' && PICS[n]) { // liefst een plaatje dat je nog niet hebt ontdekt
+        const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));
+        picK = ctx.pick(fresh.length ? fresh : range(PICS[n].length));
+      }
+      let pz = picK >= 0 && PICS[n] && PICS[n][picK] ? fromPic(n, picK) : generate(n, ctx.rng);
+      while (!pz) pz = generate(n, ctx.rng);
+      let checks = 0;
       const g = Array(n * n).fill(0); // 0 empty, 1 filled, 2 cross
       let mode = 'fill', done = false, drag = null, mistakesShown = false;
-      const bar = ctx.bar([{ key: 'size', label: 'Raster', value: n + '×' + n }, { key: 'time', label: 'Tijd', value: '0:00' }]);
-      const timer = ctx.timer((s) => bar.set('time', ctx.fmtTime(s)));
-      const seg = ctx.optionSeg('size', [[5, '5×5'], [10, '10×10'], [15, '15×15']], 10);
+      const bar = ctx.bar([{ key: 'size', label: pz.name ? 'Plaatje' : 'Raster', value: n + '×' + n }, { key: 'time', label: limit ? 'Nog' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' }]);
+      const timer = ctx.timer((s) => {
+        if (!limit) { bar.set('time', ctx.fmtTime(s)); return; }
+        bar.set('time', ctx.fmtTime(Math.max(0, limit - s)));
+        bar.querySelectorAll('.stat')[1].classList.toggle('warn', limit - s <= 15);
+        if (s >= limit && !done) timeUp();
+      });
+      const seg = isLevel ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
+      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
       const modeSeg = ctx.seg([['fill', 'Kleuren'], ['cross', 'Kruisje']], mode, (v) => (mode = v));
       const maxR = Math.max(...pz.rows.map((r) => r.length)), maxC = Math.max(...pz.cols.map((c) => c.length));
-      const fs = n >= 15 ? 10 : n >= 10 ? 12 : 15;
+      const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
       const board = h('div', { class: 'ng board', style: { gridTemplateColumns: `minmax(${maxR * fs}px, auto) repeat(${n}, 1fr)`, fontSize: fs + 'px' } });
       board.appendChild(h('div'));
       const colEls = pz.cols.map((c) => { const e = h('div', { class: 'cc' }, c.map((x) => h('span', null, x))); board.appendChild(e); return e; });
@@ -196,17 +335,27 @@
         if (!ok) return;
         done = true; timer.stop();
         board.classList.add('solved');
-        const t = timer.get(), nb = !mistakesShown && ctx.setBest(n, t, 'min');
-        setTimeout(() => ctx.finish({ win: true, score: t, title: 'Puzzel opgelost', stats: [['Raster', n + '×' + n], ['Tijd', ctx.fmtTime(t), nb]] }), 500);
+        const t = timer.get(), nb = !isLevel && v === 'std' && !mistakesShown && ctx.setBest(n, t, 'min');
+        ctx.setStat('solved', ctx.stat('solved', 0) + 1);
+        if (pz.key) { const seen = ctx.stat('pics', []) || []; if (!seen.includes(pz.key)) ctx.setStat('pics', seen.concat(pz.key)); }
+        if (pz.name) note.replaceChildren('Het is ', h('b', null, pz.name.toLowerCase()), '!');
+        setTimeout(() => ctx.finish({ win: true, score: t, hints: checks, data: { n, limit, pic: pz.key || null, var: v }, title: pz.name ? 'Het is een plaatje: ' + pz.name.toLowerCase() : 'Puzzel opgelost', stats: [['Raster', n + '×' + n], ['Tijd', ctx.fmtTime(t), nb], ['Gecontroleerd', checks]] }), 700);
       }
-      root.append(bar, h('div', { class: 'g-row' }, seg), board, h('div', { class: 'g-row' }, modeSeg,
+      function timeUp() {
+        done = true; timer.stop(); drag = null;
+        ctx.finish({ win: false, score: limit, hints: checks, data: { n, limit, var: v }, title: 'Tijd is op', text: 'Je had ' + ctx.fmtTime(limit) + ' voor deze puzzel.', stats: [['Raster', n + '×' + n]] });
+      }
+      const note = h('div', { class: 'ng-note' }, pz.name ? 'Welk plaatje zit hierachter?' : '');
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, note, h('div', { class: 'g-row' }, modeSeg,
         ctx.btn('Controleer', () => {
-          mistakesShown = true;
+          if (done) return;
+          mistakesShown = true; checks++;
           let wrong = 0;
           cells.forEach((el, i) => { if ((g[i] === 1 && !pz.sol[i]) || (g[i] === 2 && pz.sol[i])) { wrong++; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); el.style.outline = '2px solid var(--bad)'; setTimeout(() => (el.style.outline = ''), 1400); } });
           ctx.toast(wrong ? wrong + (wrong === 1 ? ' fout gevonden' : ' fouten gevonden') : 'Nog geen fouten');
         }, '', 'check')));
       render();
+      if (limit) timer.start();
     },
   });
 })();

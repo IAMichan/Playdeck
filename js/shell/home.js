@@ -13,7 +13,9 @@
     const m = meta[g.id];
     const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten',
       onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
-    const metaLine = best ? [h('span', null, 'Beste'), h('b', null, best)]
+    const lt = App.levels.has(g) ? App.levels.totals(g) : null;
+    const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
+      : best ? [h('span', null, 'Beste'), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, 'keer gespeeld')]
       : h('span', null, g.cat);
     return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },

@@ -17,27 +17,50 @@
   const G = (n) => GEO[n] || (GEO[n] = geo(n));
   const sides = (s, g, k) => g.boxLines[k].reduce((a, l) => a + (s.lines[l] != null ? 1 : 0), 0);
 
+  const valOf = (s, k) => (s.val ? s.val[k] : 1);
+  const RULES = ['gewoon', 'goud', 'eenmaal'];
+
   const rules = {
-    setup: (rng, o, np) => { const n = +((o && o.size) || 4), g = G(n); return { n, np: np || 2, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0 }; },
+    setup: (rng, o, np) => {
+      const n = [3, 4, 5, 6, 7].includes(+(o && o.size)) ? +o.size : 4, g = G(n);
+      const rule = RULES.includes(o && o.rule) ? o.rule : 'gewoon';
+      const s = { n, np: np || 2, rule, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0 };
+      if (rule === 'goud') {
+        // een paar gouden vakjes van 3 punten, liefst niet naast elkaar
+        s.val = Array(n * n).fill(1);
+        const want = Math.max(2, Math.round((n * n) / 6));
+        const order = rng.shuffle(Array.from({ length: n * n }, (_, k) => k));
+        for (const k of order) {
+          if (s.val.filter((v) => v > 1).length >= want) break;
+          const r = Math.floor(k / n), c = k % n;
+          const near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([rr, cc]) => rr >= 0 && rr < n && cc >= 0 && cc < n && s.val[rr * n + cc] > 1);
+          if (!near) s.val[k] = 3;
+        }
+      }
+      return s;
+    },
     moves: (s) => { const out = []; for (let i = 0; i < s.lines.length; i++) if (s.lines[i] == null) out.push(i); return out; },
     apply(s, l) {
       const g = G(s.n), lines = s.lines.slice(), boxes = s.boxes.slice();
       lines[l] = s.turn;
       let closed = 0;
       for (const k of g.lineBoxes[l]) if (g.boxLines[k].every((x) => lines[x] != null)) { boxes[k] = s.turn; closed++; }
-      return { n: s.n, np: s.np, lines, boxes, turn: closed ? s.turn : (s.turn + 1) % s.np };
+      const out = { n: s.n, np: s.np, rule: s.rule, lines, boxes, turn: closed && s.rule !== 'eenmaal' ? s.turn : (s.turn + 1) % s.np };
+      if (s.val) out.val = s.val;
+      return out;
     },
     result(s) {
       if (s.boxes.some((b) => b == null)) return null;
-      const sc = Array(s.np).fill(0); s.boxes.forEach((b) => sc[b]++);
+      const sc = Array(s.np).fill(0); s.boxes.forEach((b, k) => (sc[b] += valOf(s, k)));
       const top = Math.max(...sc), who = sc.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0);
       return { winner: who.length === 1 ? who[0] : -1 };
     },
-    score: (s, i) => s.boxes.filter((b) => b === i).length,
+    score: (s, i) => s.boxes.reduce((a, b, k) => a + (b === i ? valOf(s, k) : 0), 0),
     ai(s, level, rng) {
       const g = G(s.n), free = rules.moves(s);
       if (!free.length) return null;
-      const closing = free.filter((l) => g.lineBoxes[l].some((k) => sides(s, g, k) === 3));
+      const gain = (l) => g.lineBoxes[l].reduce((a, k) => a + (sides(s, g, k) === 3 ? valOf(s, k) : 0), 0);
+      const closing = free.filter((l) => gain(l) > 0);
       const safe = free.filter((l) => g.lineBoxes[l].every((k) => sides(s, g, k) < 2));
       if (level === 0) {
         if (closing.length && rng.chance(0.6)) return rng.pick(closing);
@@ -45,12 +68,20 @@
         return rng.pick(free);
       }
       if (closing.length) {
-        // neem eerst vakjes die geen nieuw vakje voor de ander openleggen
-        return rng.pick(closing);
+        // pak het meest waardevolle vakje
+        const top = Math.max(...closing.map(gain));
+        return rng.pick(closing.filter((l) => gain(l) === top));
       }
-      if (safe.length) return rng.pick(safe);
+      if (safe.length) {
+        // bij gouden vakjes: liever geen derde-zijde-dreiging rond goud opbouwen
+        if (s.val && level === 2) {
+          const calm = safe.filter((l) => g.lineBoxes[l].every((k) => valOf(s, k) === 1 || sides(s, g, k) === 0));
+          if (calm.length) return rng.pick(calm);
+        }
+        return rng.pick(safe);
+      }
       if (level === 1 && rng.chance(0.4)) return rng.pick(free);
-      // geef de kleinste keten weg: tel hoeveel vakjes de ander daarna achter elkaar pakt
+      // geef de kleinste keten weg: tel hoeveel (punten) de ander daarna achter elkaar pakt
       let best = [], bc = Infinity;
       for (const l of free) {
         const lines = s.lines.slice(); lines[l] = 0;
@@ -61,9 +92,10 @@
           for (let k = 0; k < g.boxLines.length; k++) {
             if (done.has(k) || s.boxes[k] != null) continue;
             const miss = g.boxLines[k].filter((x) => lines[x] == null);
-            if (miss.length === 0) { done.add(k); if (!g.lineBoxes[l].includes(k)) taken++; }
-            else if (miss.length === 1) { lines[miss[0]] = 0; done.add(k); taken++; again = true; }
+            if (miss.length === 0) { done.add(k); if (!g.lineBoxes[l].includes(k)) taken += valOf(s, k); }
+            else if (miss.length === 1) { lines[miss[0]] = 0; done.add(k); taken += valOf(s, k); again = true; }
           }
+          if (s.rule === 'eenmaal') break; // zonder extra beurt pakt de ander maar één vakje per keer
         }
         if (taken < bc) { bc = taken; best = [l]; } else if (taken === bc) best.push(l);
       }
@@ -71,14 +103,68 @@
     },
   };
 
-  App.registerBoardGame({
+  /* ---------- levels ---------- */
+  const LV = [];
+  const add = (n, size, rule, ai) => { for (let i = 0; i < n; i++) LV.push([size, rule, ai]); };
+  add(3, 3, 'gewoon', '0'); add(3, 4, 'gewoon', '0'); add(2, 3, 'gewoon', '1'); add(2, 4, 'gewoon', '1');
+  add(2, 4, 'goud', '0'); add(2, 5, 'goud', '1'); add(2, 4, 'eenmaal', '0'); add(2, 5, 'eenmaal', '1'); add(2, 5, 'gewoon', '1');
+  add(2, 6, 'gewoon', '0'); add(3, 6, 'gewoon', '1'); add(2, 6, 'goud', '1'); add(1, 6, 'eenmaal', '1');
+  add(2, 4, 'gewoon', '2'); add(2, 5, 'gewoon', '2'); add(2, 5, 'goud', '2'); add(1, 5, 'eenmaal', '2');
+  add(2, 7, 'gewoon', '1'); add(2, 7, 'goud', '1'); add(2, 6, 'gewoon', '2'); add(1, 7, 'eenmaal', '2'); add(2, 7, 'gewoon', '2'); add(1, 7, 'goud', '2');
+  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const RULE_TXT = { gewoon: '', goud: ', gouden vakjes', eenmaal: ', geen extra beurt' };
+  const levels = {
+    count: LV.length,
+    worlds: [['Schoolschrift', 1], ['Goud en geduld', 11], ['Groot ruitjespapier', 21], ['Kettingreactie', 29], ['Huisbaas', 36]],
+    get(n) {
+      const [size, rule, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      return {
+        options: { size, rule, ai },
+        goal: 'Win van de ' + AI_TXT[ai] + ' computer (' + size + '×' + size + RULE_TXT[rule] + ')',
+        stars: (r) => (r.hints ? 1 : r.data && r.data.share >= 0.6 ? 3 : 2),
+        starsText: 'Drie sterren: win zonder Ongedaan met minstens 60% van de punten.',
+      };
+    },
+  };
+
+  /* ---------- extra feiten voor levels en prestaties ---------- */
+  let final = null;
+  const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
+  function collect(ctx) {
+    if (!final) return {};
+    const { s, info } = final, r = info.result || {}, me = seatOf(info);
+    const vsAI = info.players.some((p) => p.ai);
+    if (me == null) return { vsAI, size: s.n, players: s.np };
+    const total = s.boxes.reduce((a, b, k) => a + valOf(s, k), 0), mine = rules.score(s, me);
+    const gold = s.val ? s.boxes.filter((b, k) => b === me && s.val[k] > 1).length : 0;
+    const d = { vsAI, size: s.n, rule: s.rule || 'gewoon', players: s.np, won: r.winner === me, mine, total, share: total ? mine / total : 0, gold, run: ctx.__run || 0 };
+    return d;
+  }
+
+  const game = App.registerBoardGame({
     id: 'kamertje', name: 'Kamertje verhuren', cat: 'Bord',
     desc: 'Trek lijntjes en sluit de meeste vakjes.',
     tags: 'dots and boxes stippen lijnen hokjes',
     icon: '<circle cx="5" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="19" cy="5" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><circle cx="19" cy="19" r="1.2" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
-    help: '<p>Om de beurt trek je een lijntje tussen twee stippen die naast elkaar liggen. Maak je de vierde zijde van een vakje, dan is dat vakje van jou en ben je nog een keer.</p><p>Als alle vakjes vol zijn, wint wie de meeste heeft. Pas op met de derde zijde: dan kan de ander het vakje pakken.</p>',
+    help: '<p>Om de beurt trek je een lijntje tussen twee stippen die naast elkaar liggen. Maak je de vierde zijde van een vakje, dan is dat vakje van jou en ben je nog een keer.</p><p>Als alle vakjes vol zijn, wint wie de meeste heeft. Pas op met de derde zijde: dan kan de ander het vakje pakken.</p>'
+      + '<h3>Varianten</h3><ul><li><b>Formaat</b>: van een snel 3×3 tot een groot 7×7.</li>'
+      + '<li><b>Gouden vakjes</b>: een paar vakjes zijn 3 punten waard. Wie de meeste punten heeft, wint.</li>'
+      + '<li><b>Geen extra beurt</b>: ook als je een vakje sluit, is daarna de volgende aan de beurt. Lange ketens pak je dan niet meer in één keer.</li></ul>',
     players: { min: 2, max: 4 },
-    options: [{ key: 'size', label: 'Formaat', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 4 }],
+    options: [
+      { key: 'size', label: 'Formaat', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']], def: 4 },
+      { key: 'rule', label: 'Regels', choices: [['gewoon', 'Gewoon'], ['goud', 'Gouden vakjes'], ['eenmaal', 'Geen extra beurt']], def: 'gewoon' },
+    ],
+    levels,
+    achievements: [
+      { id: 'goud', name: 'Goudzoeker', desc: 'Pak drie gouden vakjes in één potje.', icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
+      { id: 'keten', name: 'Kettingreactie', desc: 'Sluit vijf vakjes achter elkaar in één beurt.', icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },
+      { id: 'groot', name: 'Groot verhuurder', desc: 'Win op 7×7 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 7) },
+      { id: 'ruim', name: 'Huisjesmelker', desc: 'Win van de computer met minstens 75% van de punten.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.share >= 0.75) },
+      { id: 'eenmaal', name: 'Rustig aan', desc: 'Win een potje Geen extra beurt van de computer.', icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'eenmaal') },
+      { id: 'meester', name: 'Lijntjesmeester', desc: 'Win van de moeilijke computer op 5×5 of groter.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size >= 5 && String(e.options && e.options.ai) === '2') },
+      { id: 'feest', name: 'Volle tafel', desc: 'Speel een potje met vier spelers op één toestel.', icon: 'users', test: (e) => !!(e.data && e.data.players === 4) },
+    ],
     rules,
     css: `
     .km { position: relative; width: min(100%, 440px); padding: 18px 16px 16px 30px; border-radius: 6px; transform: rotate(-.6deg); margin: 4px 0 10px;
@@ -100,6 +186,11 @@
     .km-hit { stroke: transparent; stroke-width: .46; stroke-linecap: butt; cursor: pointer; pointer-events: stroke; }
     .km-hit:hover + .km-ink + .km-line:not(.on), .km-hit:focus-visible + .km-ink + .km-line:not(.on) { stroke: var(--turn); stroke-dasharray: none; opacity: .6; stroke-width: .09; }
     .km.wait .km-hit { cursor: default; pointer-events: none; }
+    .km-gold rect { fill: var(--p-yellow); fill-opacity: .35; }
+    .km-gold circle { fill: var(--p-yellow); stroke: var(--ill-ink); stroke-width: .035; }
+    .km-gold text { fill: var(--ill-ink); font: 800 .26px var(--font); text-anchor: middle; dominant-baseline: central; }
+    .km-gold.taken circle, .km-gold.taken text { opacity: 0; transition: opacity .3s; }
+    .km-box.gold text { font-size: .4px; }
     .km-dot { fill: var(--ill-ink); pointer-events: none; }
     .km-line { pointer-events: none; }
     [data-theme="dark"] .km { box-shadow: 0 4px 0 rgba(0,0,0,.5), 4px 4px 0 -1px #CFC4AC, 4px 4px 0 1px var(--ill-ink); }
@@ -116,19 +207,30 @@
       mount(el, api) {
         const { h } = api.ctx;
         const g = G(api.state.n);
+        final = null;
+        api.ctx.__run = 0;
+        let run = 0, prevS = null;
         const NS = 'http://www.w3.org/2000/svg', pad = 0.35;
         const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
         const svg = mk('svg', { viewBox: [-pad, -pad, g.n + 2 * pad, g.n + 2 * pad].join(' '), role: 'group', 'aria-label': 'Speelveld' });
         const defs = mk('defs', {}, svg);
         const pat = mk('pattern', { id: 'km-hatch', width: 0.09, height: 0.09, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
         mk('line', { x1: 0, y1: 0, x2: 0, y2: 0.09, stroke: 'rgba(35,31,42,.16)', 'stroke-width': 0.025 }, pat);
-        const boxLayer = mk('g', {}, svg), lineLayer = mk('g', {}, svg), dotLayer = mk('g', {}, svg);
+        const goldLayer = mk('g', {}, svg), boxLayer = mk('g', {}, svg), lineLayer = mk('g', {}, svg), dotLayer = mk('g', {}, svg);
         const boxes = g.boxLines.map((_, k) => {
           const r = Math.floor(k / g.n), c = k % g.n;
           const gr = mk('g', { class: 'km-box' }, boxLayer);
           mk('rect', { x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
           mk('rect', { class: 'hatch', x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
           gr._t = mk('text', { x: c + 0.5, y: r + 0.53 }, gr);
+          if (api.state.val && api.state.val[k] > 1) {
+            const coin = mk('g', { class: 'km-gold' }, goldLayer);
+            mk('rect', { x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, coin);
+            mk('circle', { cx: c + 0.5, cy: r + 0.5, r: 0.22 }, coin);
+            mk('text', { x: c + 0.5, y: r + 0.52 }, coin).textContent = api.state.val[k];
+            gr._coin = coin;
+            gr.classList.add('gold');
+          }
           return gr;
         });
         const lineEls = [];
@@ -150,6 +252,14 @@
         el.appendChild(wrap);
         return {
           render(s, info) {
+            if (info.over) final = { s, info };
+            // langste reeks vakjes in één beurt van de lokale speler
+            if (prevS && s !== prevS) {
+              const p = prevS.turn, got = s.boxes.filter((b, k) => b != null && prevS.boxes[k] == null).length;
+              const mine = !info.players[p].ai && !info.players[p].remote;
+              if (got && mine) { run += got; if (run > (api.ctx.__run || 0)) api.ctx.__run = run; if (s.turn !== p) run = 0; } else run = 0;
+            }
+            prevS = s;
             wrap.classList.toggle('wait', !info.myTurn);
             svg.style.setProperty('--turn', info.players[s.turn].color);
             lineEls.forEach(({ hit, ln, ink }, l) => {
@@ -164,6 +274,7 @@
             boxes.forEach((b, k) => {
               const v = s.boxes[k];
               b.classList.toggle('on', v != null);
+              if (b._coin) b._coin.classList.toggle('taken', v != null);
               if (v != null) { b.style.setProperty('--c', info.players[v].color); b._t.textContent = (info.players[v].name || '?').trim().charAt(0).toUpperCase(); }
             });
           },
@@ -171,4 +282,13 @@
       },
     },
   });
+
+  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  const mount0 = game.mount;
+  game.mount = function (root, ctx) {
+    const c = Object.create(ctx);
+    c.__run = 0;
+    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect(c)) }));
+    return mount0.call(this, root, c);
+  };
 })();

@@ -15,7 +15,31 @@
     return WORDS;
   }
   const PTS = { 3: 1, 4: 2, 5: 4, 6: 7, 7: 12 };
-  const BONUS = 10, TIME = 90;
+  const BONUS = 10, TIME = 90, BLITZ = 45;
+  const variant = (ctx, k, d, ok) => {
+    const lk = ctx.session && ctx.session.options;
+    if (lk && k in lk) return ctx.option(k, d);
+    if (ctx.mode !== 'solo') return d;
+    const v = ctx.setting(k, d);
+    return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
+  };
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+
+  // Levels: vaste letters per level (woord.maxpunten.maxpunten-vanaf-4-letters) en een doelscore.
+  const LSEEDS = 'gebruik.140.122 leiding.114.101 evenals.171.155 onszelf.108.92 voeding.130.117 stadium.113.100 verliep.180.165 antieke.158.134 schreef.105.100 bevindt.112.97 stuurde.132.128 prettig.163.150 aankomt.132.111 acteurs.155.147 kunsten.127.117 tijdens.192.179 prijzen.107.91 manager.172.154 dachten.137.128 hieraan.112.100 geboekt.120.106 storing.148.133 vlinder.140.125 seizoen.104.87 beperkt.168.158 liedjes.125.116 veertig.191.176 ijzeren.117.102 redding.106.98 formeel.141.120 records.113.106 komende.190.165 gelooft.111.96 leugens.149.134 overdag.163.148 daartoe.107.92 ziektes.151.135 zangers.160.145 vanwege.107.94 ontwerp.170.148 beslist.155.144 branden.152.141 belofte.122.107 plassen.132.116 scooter.152.143 ditmaal.145.130 publiek.126.100 opening.103.88 variant.149.136 interim.158.140 elkaars.180.159 werkdag.132.117 herkend.181.166 niemand.166.157 ongeluk.114.86 zwanger.133.120 zwijgen.105.89 zodanig.109.100 klassen.183.167 formele.141.120'.split(' ').map((x) => x.split('.'));
+  const WORLDS = [['Opwarmen', 1], ['Snelschrift', 13], ['Lange woorden', 25], ['Zen', 37], ['Kampioen', 49]];
+  function levelCfg(n) {
+    const [seed, max, max4] = LSEEDS[n - 1], w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
+    let time = TIME, minLen = 3, f, base = +max;
+    if (w === 0) f = 0.08 + k * 0.01;
+    else if (w === 1) { time = 60; f = 0.1 + k * 0.009; }
+    else if (w === 2) { minLen = 4; base = +max4; f = 0.15 + k * 0.012; }
+    else if (w === 3) { time = 0; f = 0.35 + k * 0.022; }
+    else { time = k < 6 ? 90 : 75; f = 0.22 + k * 0.012; }
+    const target = Math.max(5, Math.round(base * f));
+    const goal = 'Haal ' + target + ' punten' + (time ? ' in ' + time + ' seconden' : ', zonder tijdslimiet') + (minLen > 3 ? ', alleen woorden vanaf 4 letters' : '');
+    return { options: { seed, time, minLen, target }, goal, pass: (r) => r.score >= target, stars: [target, Math.round(target * 1.35), Math.round(target * 1.75)] };
+  }
   const points = (w) => PTS[w.length] + (w.length === 7 ? BONUS : 0);
   const count = (s) => { const m = {}; for (const c of s) m[c] = (m[c] || 0) + 1; return m; };
   const fits = (w, m) => { const k = {}; for (const c of w) { k[c] = (k[c] || 0) + 1; if (k[c] > (m[c] || 0)) return false; } return true; };
@@ -78,14 +102,34 @@
     help: `<p>Je krijgt zeven letters en <b>90 seconden</b>. Vorm zoveel mogelijk Nederlandse woorden van minstens drie letters. Elke letter gebruik je per woord één keer.</p>
       <ul><li>Punten: 3 letters = 1, 4 = 2, 5 = 4, 6 = 7, 7 = 12 plus 10 bonus.</li>
       <li>Tik op de letters of typ ze. Enter controleert, Backspace wist, spatie schudt.</li>
-      <li>Samen spelen: iedereen krijgt om de beurt dezelfde letters.</li></ul>`,
+      <li>Samen spelen: iedereen krijgt om de beurt dezelfde letters.</li></ul>
+      <h3>Varianten</h3><ul>
+      <li><b>Zen</b>: geen klok. Stop wanneer je wilt met de knop Klaar.</li>
+      <li><b>Blitz</b>: maar 45 seconden.</li>
+      <li><b>Lang</b>: alleen woorden van vier letters of meer tellen.</li></ul>
+      <h3>Levels</h3><p>Zestig levels met vaste letters en een doelscore. Haal het doel voor één ster; ruim erboven voor drie.</p>`,
     css,
+    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    achievements: [
+      { id: 'zeven', name: 'Volle rek', desc: 'Vind het woord met alle zeven letters.', icon: 'starFill', test: (e) => e.data && e.data.seven },
+      { id: 'honderd', name: 'Honderdklapper', desc: 'Haal 100 punten in één ronde met een klok.', icon: 'trophy', test: (e) => e.data && e.data.time > 0 && e.score >= 100 },
+      { id: 'waterval', name: 'Woordwaterval', desc: 'Vind 30 woorden in één ronde met een klok.', icon: 'flame', test: (e) => e.data && e.data.time > 0 && e.data.words >= 30 },
+      { id: 'blitz', name: 'Bliksemschrijver', desc: 'Haal 40 punten in een blitzronde van 45 seconden.', icon: 'bolt', test: (e) => e.data && e.data.time === 45 && e.score >= 40 },
+      { id: 'zen', name: 'Zenmeester', desc: 'Haal in zen de helft van alle punten.', icon: 'moon', test: (e) => e.data && e.data.time === 0 && e.data.max > 0 && e.score >= e.data.max / 2 },
+      { id: 'schat', name: 'Woordenschat', desc: 'Vind in totaal 1000 woorden.', icon: 'medal', test: () => App.records('woordduel').get('stat:words', 0) >= 1000 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
-      const seed = ctx.pick(SEEDS);
+      const isLevel = ctx.mode === 'level';
+      const local0 = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
+      const mode = isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'lang']);
+      const T = isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : mode === 'blitz' ? BLITZ : TIME;
+      const MINL = isLevel ? ctx.option('minLen', 3) : mode === 'lang' ? 4 : 3;
+      const target = isLevel ? ctx.option('target', 0) : 0;
+      const seed = isLevel ? ctx.option('seed', 'gebruik') : ctx.pick(SEEDS);
       const letters = ctx.shuffle(seed.split(''));
       const lm = count(letters.join(''));
-      const all = words().filter((w) => fits(w, lm));
+      const all = words().filter((w) => w.length >= MINL && fits(w, lm));
       const valid = new Set(all);
       const maxPts = all.reduce((s, w) => s + points(w), 0);
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
@@ -101,7 +145,7 @@
         box.replaceChildren(h('div', { class: 'wd-pass' },
           h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
           h('h3', null, pi === 0 ? p.name + ' begint' : 'Geef het toestel aan ' + p.name),
-          h('p', null, 'Iedereen krijgt dezelfde zeven letters. Je hebt 90 seconden.'),
+          h('p', null, 'Iedereen krijgt dezelfde zeven letters. Je hebt ' + T + ' seconden.'),
           scoreboard(),
           h('button', { class: 'btn primary block', onclick: () => round(pi) }, 'Start de beurt van ' + p.name)));
       }
@@ -114,14 +158,15 @@
         const found = [];
         let cur = [], pts = 0, over = false, order = letters.slice().map((c, i) => i);
         const p = players[pi];
-        const bar = ctx.bar([{ key: 't', label: 'Tijd', value: TIME + 's' }, { key: 'p', label: 'Punten', value: 0, hl: true }, { key: 'n', label: 'Woorden', value: '0 / ' + all.length }]);
-        const timeEl = h('div', { class: 'wd-time' }, h('i', { style: { width: '100%' } }));
+        const bar = ctx.bar([{ key: 't', label: 'Tijd', value: T ? T + 's' : '0:00' }, { key: 'p', label: target ? 'Punten / doel' : 'Punten', value: target ? '0 / ' + target : 0, hl: true }, { key: 'n', label: 'Woorden', value: '0 / ' + all.length }]);
+        const timeEl = T ? h('div', { class: 'wd-time' }, h('i', { style: { width: '100%' } })) : null;
+        const modeSeg = pi === 0 && !local ? variantSeg(ctx, 'mode', [['std', '90 seconden'], ['zen', 'Zen'], ['blitz', 'Blitz'], ['lang', 'Lang']], 'std') : null;
         const input = h('div', { class: 'wd-input empty' }, 'Tik op de letters');
         const tiles = h('div', { class: 'wd-tiles' });
         const tileEls = letters.map((c, i) => h('button', { class: 'aeiouy'.includes(c) ? 'vow' : '', onclick: () => tap(i) }, c));
         const list = h('div', { class: 'list' }, h('p', null, 'Nog geen woorden. Begin met korte woorden van drie letters.'));
         const foundBox = h('div', { class: 'wd-found' }, h('h4', null, h('span', null, 'Gevonden'), h('span', null, '')), list);
-        const tools = h('div', { class: 'g-row' }, ctx.btn('Schud', shuffle, '', 'restart'), ctx.btn('Wis', back, '', 'backspace'), h('button', { class: 'btn sm primary', onclick: submit }, ctx.icon('check'), 'Controleer'));
+        const tools = h('div', { class: 'g-row' }, ctx.btn('Schud', shuffle, '', 'restart'), ctx.btn('Wis', back, '', 'backspace'), h('button', { class: 'btn sm primary', onclick: submit }, ctx.icon('check'), 'Controleer'), T ? null : ctx.btn('Klaar', () => stop(), 'ghost', 'flag'));
         const who = local ? h('div', { class: 'wd-p' }, h('i', { style: { background: p.color } }), h('span', null, 'Beurt van ', h('b', null, p.name))) : null;
 
         function layout() { tiles.replaceChildren(...order.map((i) => tileEls[i])); }
@@ -145,7 +190,7 @@
         function submit() {
           if (over || !cur.length) return;
           const w = cur.map((i) => letters[i]).join('');
-          if (w.length < 3) return fail('Minimaal drie letters');
+          if (w.length < MINL) return fail(MINL > 3 ? 'Minimaal vier letters' : 'Minimaal drie letters');
           if (found.includes(w)) return fail('Die had je al');
           if (!valid.has(w)) return fail('Geen woord in ons woordenboek');
           const gained = points(w);
@@ -156,15 +201,17 @@
           list.querySelectorAll('.new').forEach((x) => x.classList.remove('new'));
           if (found.length === 1) list.replaceChildren();
           list.prepend(chip);
-          bar.set('p', pts); bar.set('n', found.length + ' / ' + all.length);
+          bar.set('p', target ? pts + ' / ' + target : pts); bar.set('n', found.length + ' / ' + all.length);
+          if (target && pts >= target && pts - gained < target) { ctx.toast('Doel gehaald! Ga door voor meer sterren'); ctx.sfx.win && ctx.sfx.win(); }
           cur = []; renderInput(); input.className = 'wd-input good'; showWord(w);
           ctx.timeout(() => { if (!cur.length) renderInput(); }, 500);
           if (found.length === all.length) stop();
         }
         const timer = ctx.timer((s) => {
-          const left = Math.max(0, TIME - s);
+          if (!T) return bar.set('t', ctx.fmtTime(s));
+          const left = Math.max(0, T - s);
           bar.set('t', left + 's');
-          timeEl.firstChild.style.width = (left / TIME) * 100 + '%';
+          timeEl.firstChild.style.width = (left / T) * 100 + '%';
           timeEl.classList.toggle('low', left <= 10);
           if (left <= 0 && !over) stop();
         });
@@ -180,10 +227,16 @@
           }, 700);
         }
         function endSolo() {
-          const nb = ctx.best('pts') != null & ctx.setBest('pts', pts, 'max');
+          const bk = mode === 'std' ? 'pts' : 'pts:' + mode;
+          const nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
+          ctx.setStat('words', ctx.stat('words', 0) + found.length);
+          const data = { seven: found.some((w) => w.length === 7), time: T, words: found.length, max: maxPts, minLen: MINL };
           showMissed(found);
           const longest = found.slice().sort((a, b) => b.length - a.length)[0];
-          ctx.finish({ win: pts > 0, score: pts, title: pts >= maxPts * 0.5 ? 'Woordkunstenaar' : pts > 0 ? 'Tijd is om' : 'Geen woorden', text: 'Woord met alle letters: <b>' + seed.toUpperCase() + '</b>.', stats: [['Punten', pts, nb], ['Woorden', found.length + ' / ' + all.length], ['Langste', longest ? longest.toUpperCase() : '–']] });
+          const st = [['Punten', pts, nb], ['Woorden', found.length + ' / ' + all.length], ['Langste', longest ? longest.toUpperCase() : '–']];
+          if (target) st.splice(1, 0, ['Doel', target]);
+          const title = target ? (pts >= target ? 'Doel gehaald' : 'Doel niet gehaald') : pts >= maxPts * 0.5 ? 'Woordkunstenaar' : pts > 0 ? (T ? 'Tijd is om' : 'Klaar') : 'Geen woorden';
+          ctx.finish({ win: target ? pts >= target : pts > 0, score: pts, title, text: 'Woord met alle letters: <b>' + seed.toUpperCase() + '</b>.', data, stats: st });
         }
         ctx.keys((e) => {
           if (offKeys || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -199,7 +252,7 @@
           foundBox.appendChild(h('h4', { style: { marginTop: '12px' } }, h('span', null, 'Gemist, onder andere')));
           foundBox.appendChild(h('div', { class: 'list' }, miss.map((w) => h('span', { class: 'miss' }, w))));
         }
-        box.replaceChildren(...[who, bar, timeEl, input, tiles, tools, foundBox].filter(Boolean));
+        box.replaceChildren(...[who, modeSeg ? h('div', { class: 'g-row' }, modeSeg) : null, bar, timeEl, input, tiles, tools, foundBox].filter(Boolean));
         foundBox.querySelector('h4 span:last-child').textContent = 'max. ' + maxPts + ' punten';
         layout(); renderInput(); timer.start();
       }

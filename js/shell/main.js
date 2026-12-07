@@ -14,7 +14,7 @@
   window.addEventListener('appinstalled', () => { deferred = null; App.toast('Playdeck is geïnstalleerd'); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> spel · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
+     #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> */
   const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
@@ -28,7 +28,12 @@
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
     document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Playdeck';
     try {
-      if (game) S.mount(game, root);
+      if (game && rest[0] === 'levels' && App.levels.has(game)) S.screens.levels(root, game);
+      else if (game && rest[0] === 'level' && App.levels.has(game)) {
+        const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
+        if (n > App.levels.unlocked(game)) { App.toast('Dit level is nog op slot'); S.go('#/' + game.id + '/levels'); }
+        else S.mount(game, root, App.levels.session(game, n));
+      } else if (game) S.mount(game, root);
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {

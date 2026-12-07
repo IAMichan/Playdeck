@@ -280,7 +280,7 @@ svg { display: block; }
 .g-msg { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
 .g-msg b { color: var(--ink); }
 
-.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); gap: 2px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .seg button { height: 30px; padding: 0 12px; border-radius: 9px; border: 0; background: transparent; cursor: pointer; font-size: 13px; font-weight: 560; color: var(--muted); transition: all .15s; white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
 .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
@@ -361,3 +361,6 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+/* vergrendelde optie (dagelijks, duel, level): één vast label met een klein slotje */
+.seg.locked button { display: inline-flex; align-items: center; gap: 6px; cursor: default; opacity: 1; }
+.seg.locked button svg { width: 13px; height: 13px; flex: none; color: var(--muted); }
