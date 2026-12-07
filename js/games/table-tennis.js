@@ -53,7 +53,7 @@
     levels: {
       count: 50,
       get: ttLevel,
-      worlds: [[T('Attic', 'Zolder'), 1], [T('Community Centre', 'Buurthuis'), 11], [T('Club Championship', 'Clubkampioenschap'), 21], [T('Regional', 'Regio'), 31], [T('National', 'Nationaal'), 41]],
+      worlds: [[T('Attic', 'Zolder'), 1, 'attic'], [T('Community Centre', 'Buurthuis'), 11, 'hall'], [T('Club Championship', 'Clubkampioenschap'), 21, 'club'], [T('Regional', 'Regio'), 31, 'region'], [T('National', 'Nationaal'), 41, 'arena']],
     },
     achievements: [
       { id: 'shutout', name: T('Clean Sheet', 'Brilstand'), desc: T('Win without the computer scoring a single point.', 'Win zonder dat de computer één punt maakt.'), icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
