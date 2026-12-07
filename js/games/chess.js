@@ -218,10 +218,10 @@
     const legal = p.legal();
     const check = p.inCheck();
     let res = null;
-    if (!legal.length) res = check ? { winner: 1 - s.turn, reason: 'mat' } : { winner: -1, reason: 'pat' };
-    else if (insufficient(p.b)) res = { winner: -1, reason: 'materiaal' };
-    else if (s.hm >= 100) res = { winner: -1, reason: 'vijftig' };
-    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= 3) res = { winner: -1, reason: 'herhaling' }; }
+    if (!legal.length) res = check ? { winner: 1 - s.turn, reason: 'mate' } : { winner: -1, reason: 'stalemate' };
+    else if (insufficient(p.b)) res = { winner: -1, reason: 'material' };
+    else if (s.hm >= 100) res = { winner: -1, reason: 'fifty' };
+    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= 3) res = { winner: -1, reason: 'repetition' }; }
     a = { legal, check, res, moves: res ? [] : legal.map(toMove), king: p.k[s.turn] };
     cache.set(s, a);
     return a;
@@ -468,15 +468,15 @@
   const sqName = (i) => 'abcdefgh'[i & 7] + ((i >> 3) + 1);
   const isWhite = (c) => c !== '.' && c === c.toUpperCase();
   const REASON = {
-    mat: T('Checkmate.', 'Schaakmat.'),
-    pat: T('Stalemate: draw.', 'Pat: remise.'),
-    materiaal: T('Draw: not enough pieces to checkmate.', 'Remise: te weinig stukken om mat te zetten.'),
-    vijftig: T('Draw: 50 moves without a capture or pawn move.', 'Remise: 50 zetten zonder slaan of pionzet.'),
-    herhaling: T('Draw: the same position three times.', 'Remise: drie keer dezelfde stelling.'),
+    mate: T('Checkmate.', 'Schaakmat.'),
+    stalemate: T('Stalemate: draw.', 'Pat: remise.'),
+    material: T('Draw: not enough pieces to checkmate.', 'Remise: te weinig stukken om mat te zetten.'),
+    fifty: T('Draw: 50 moves without a capture or pawn move.', 'Remise: 50 zetten zonder slaan of pionzet.'),
+    repetition: T('Draw: the same position three times.', 'Remise: drie keer dezelfde stelling.'),
   };
 
   const game = App.registerBoardGame({
-    id: 'schaken', name: T('Chess', 'Schaken'), cat: 'Bord',
+    id: 'chess', name: T('Chess', 'Schaken'), cat: 'board',
     desc: T('The classic strategy game: checkmate the other king.', 'Het klassieke denkspel: zet de koning van de ander mat.'),
     tags: 'chess schaak koning dame toren loper paard pion mat king queen rook bishop knight pawn checkmate',
     icon: '<path d="M7 20.5h11"/><path d="M8.6 20.5c0-3.6 1.6-5.6 3.4-7.1-1.6.7-3.4.9-4.3-.1-.8-1.1-.2-2.3 1-3.3C10.4 8.3 11.4 6.6 12 4.5l1.4 1.6c3.5.3 5.6 3.2 5.6 7.4 0 2.8-.5 5-1 7"/><path d="M12.6 9.1h.01"/>',
@@ -499,70 +499,70 @@
       + 'Remise is het bij <b>pat</b> (geen zet en niet schaak), te weinig stukken om mat te zetten, 50 zetten per kant zonder slaan of pionzet, of drie keer dezelfde stelling.</p>'),
     players: { min: 2, max: 2 },
     achievements: [
-      { id: 'snelmat', name: T('Lightning Mate', 'Bliksemmat'), desc: T('Checkmate the computer in fewer than 20 moves.', 'Zet de computer mat in minder dan 20 zetten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mat' && e.data.myMoves < 20) },
-      { id: 'promotie', name: T('Promotion', 'Promotie'), desc: T('Win a game in which you promoted a pawn.', 'Win een potje waarin je een pion hebt laten promoveren.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
-      { id: 'meester', name: T('Grandmaster', 'Grootmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'remise', name: T('Tough Defender', 'Taaie verdediger'), desc: T('Draw against the hard computer.', 'Speel remise tegen de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && String(e.options && e.options.ai) === '2') },
+      { id: 'quickmate', name: T('Lightning Mate', 'Bliksemmat'), desc: T('Checkmate the computer in fewer than 20 moves.', 'Zet de computer mat in minder dan 20 zetten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mate' && e.data.myMoves < 20) },
+      { id: 'promotion', name: T('Promotion', 'Promotie'), desc: T('Win a game in which you promoted a pawn.', 'Win een potje waarin je een pion hebt laten promoveren.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
+      { id: 'master', name: T('Grandmaster', 'Grootmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'draw', name: T('Tough Defender', 'Taaie verdediger'), desc: T('Draw against the hard computer.', 'Speel remise tegen de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `
-    .sk { width: min(100%, 460px); display: flex; flex-direction: column; gap: 8px; }
-    .sk-cap { display: flex; align-items: center; gap: 0; min-height: 22px; font-size: 13px; font-weight: 620; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .sk-cap svg { width: 20px; height: 20px; margin-right: -6px; flex: none; }
-    .sk-cap span { margin-left: 10px; }
-    .sk-frame { position: relative; padding: 8px; border-radius: 14px; border: 2px solid var(--ill-ink);
+    .ch { width: min(100%, 460px); display: flex; flex-direction: column; gap: 8px; }
+    .ch-cap { display: flex; align-items: center; gap: 0; min-height: 22px; font-size: 13px; font-weight: 620; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .ch-cap svg { width: 20px; height: 20px; margin-right: -6px; flex: none; }
+    .ch-cap span { margin-left: 10px; }
+    .ch-frame { position: relative; padding: 8px; border-radius: 14px; border: 2px solid var(--ill-ink);
       background: repeating-linear-gradient(94deg, transparent 0 10px, rgba(60, 30, 5, .13) 10px 12px, transparent 12px 21px, rgba(255, 230, 190, .1) 21px 23px), var(--p-wood-d);
       box-shadow: 0 5px 0 #7E5530, 0 5px 0 2px var(--ill-ink), 0 12px 0 2px var(--ill-shadow); margin-bottom: 10px; }
-    .sk-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 4px; overflow: hidden; }
-    .sk-sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; background: var(--p-cream); cursor: default; display: grid; place-items: center; outline: none; }
-    .sk-sq.dk { background: var(--p-wood); }
-    .sk-sq.can { cursor: pointer; }
-    .sk-sq.last::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); }
-    .sk-sq.sel::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-teal) 45%, transparent); }
-    .sk-sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--p-red) 0 35%, color-mix(in srgb, var(--p-red) 40%, transparent) 70%, transparent 72%); }
-    .sk-sq.tg::after { content: ""; position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%; background: rgba(35, 31, 42, .3); z-index: 2; pointer-events: none; }
-    .sk-sq.tg.x::after { width: 86%; background: transparent; box-shadow: inset 0 0 0 4px rgba(35, 31, 42, .32); }
-    .sk-sq:focus-visible { box-shadow: inset 0 0 0 3px var(--p-blue); z-index: 3; }
-    .sk-sq svg { position: relative; width: 92%; height: 92%; z-index: 1; pointer-events: none; }
-    .sk-sq svg.mv { animation: sk-land .25s var(--ease); }
-    .sk-co { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(35, 31, 42, .55); pointer-events: none; z-index: 2; }
-    .sk-co.r { left: 2px; top: 2px; } .sk-co.f { right: 2px; bottom: 2px; }
-    .sk-pc .f { stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; }
-    .sk-pc.w .f { fill: var(--p-paper); } .sk-pc.b .f { fill: var(--p-navy); }
-    .sk-pc .d { stroke-width: 1.6; stroke-linecap: round; }
-    .sk-pc.w .d { fill: var(--ill-ink); stroke: var(--ill-ink); } .sk-pc.b .d { fill: var(--p-cream); stroke: var(--p-cream); }
-    .sk-pc .hl { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.4; stroke-linecap: round; }
-    .sk-pc.w .hl { stroke: rgba(255, 255, 255, .9); }
-    .sk-pc .sh { fill: rgba(35, 31, 42, .25); stroke: none; }
-    .sk-promo { position: absolute; inset: 0; display: none; place-items: center; background: rgba(35, 31, 42, .45); border-radius: 12px; z-index: 5; }
-    .sk-promo.on { display: grid; }
-    .sk-promo > div { display: flex; gap: 6px; padding: 10px; background: var(--surface); border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ill-shadow); }
-    .sk-promo button { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 10px; background: var(--p-cream); cursor: pointer; padding: 2px; display: grid; place-items: center; }
-    .sk-promo button:hover, .sk-promo button:focus-visible { border-color: var(--ill-ink); outline: none; }
-    .sk-promo svg { width: 100%; height: 100%; }
-    .sk-status { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
-    .sk-status b { color: var(--ink); }
-    .sk-status .ck { color: var(--bad); font-weight: 680; }
-    @keyframes sk-land { 0% { transform: translateY(-10%) scale(1.12); } 100% { transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .sk-sq svg.mv { animation: none; } }
+    .ch-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 4px; overflow: hidden; }
+    .ch-sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; background: var(--p-cream); cursor: default; display: grid; place-items: center; outline: none; }
+    .ch-sq.dk { background: var(--p-wood); }
+    .ch-sq.can { cursor: pointer; }
+    .ch-sq.last::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); }
+    .ch-sq.sel::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-teal) 45%, transparent); }
+    .ch-sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--p-red) 0 35%, color-mix(in srgb, var(--p-red) 40%, transparent) 70%, transparent 72%); }
+    .ch-sq.tg::after { content: ""; position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%; background: rgba(35, 31, 42, .3); z-index: 2; pointer-events: none; }
+    .ch-sq.tg.x::after { width: 86%; background: transparent; box-shadow: inset 0 0 0 4px rgba(35, 31, 42, .32); }
+    .ch-sq:focus-visible { box-shadow: inset 0 0 0 3px var(--p-blue); z-index: 3; }
+    .ch-sq svg { position: relative; width: 92%; height: 92%; z-index: 1; pointer-events: none; }
+    .ch-sq svg.mv { animation: ch-land .25s var(--ease); }
+    .ch-co { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(35, 31, 42, .55); pointer-events: none; z-index: 2; }
+    .ch-co.r { left: 2px; top: 2px; } .ch-co.f { right: 2px; bottom: 2px; }
+    .ch-pc .f { stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; }
+    .ch-pc.w .f { fill: var(--p-paper); } .ch-pc.b .f { fill: var(--p-navy); }
+    .ch-pc .d { stroke-width: 1.6; stroke-linecap: round; }
+    .ch-pc.w .d { fill: var(--ill-ink); stroke: var(--ill-ink); } .ch-pc.b .d { fill: var(--p-cream); stroke: var(--p-cream); }
+    .ch-pc .hl { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.4; stroke-linecap: round; }
+    .ch-pc.w .hl { stroke: rgba(255, 255, 255, .9); }
+    .ch-pc .sh { fill: rgba(35, 31, 42, .25); stroke: none; }
+    .ch-promo { position: absolute; inset: 0; display: none; place-items: center; background: rgba(35, 31, 42, .45); border-radius: 12px; z-index: 5; }
+    .ch-promo.on { display: grid; }
+    .ch-promo > div { display: flex; gap: 6px; padding: 10px; background: var(--surface); border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ill-shadow); }
+    .ch-promo button { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 10px; background: var(--p-cream); cursor: pointer; padding: 2px; display: grid; place-items: center; }
+    .ch-promo button:hover, .ch-promo button:focus-visible { border-color: var(--ill-ink); outline: none; }
+    .ch-promo svg { width: 100%; height: 100%; }
+    .ch-status { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
+    .ch-status b { color: var(--ink); }
+    .ch-status .ck { color: var(--bad); font-weight: 680; }
+    @keyframes ch-land { 0% { transform: translateY(-10%) scale(1.12); } 100% { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .ch-sq svg.mv { animation: none; } }
     `,
     view: {
       mount(el, api) {
         const { h } = api.ctx;
         final = null;
-        const pc = (c, cls) => { const s = api.ctx.svg(pieceSVG(c), 'sk-pc ' + (isWhite(c) ? 'w' : 'b') + (cls ? ' ' + cls : ''), '0 0 40 40'); s.setAttribute('stroke-width', '0'); s.setAttribute('aria-hidden', 'true'); return s; };
+        const pc = (c, cls) => { const s = api.ctx.svg(pieceSVG(c), 'ch-pc ' + (isWhite(c) ? 'w' : 'b') + (cls ? ' ' + cls : ''), '0 0 40 40'); s.setAttribute('stroke-width', '0'); s.setAttribute('aria-hidden', 'true'); return s; };
 
-        const grid = h('div', { class: 'sk-grid board', role: 'group', 'aria-label': T('Chessboard', 'Schaakbord') });
+        const grid = h('div', { class: 'ch-grid board', role: 'group', 'aria-label': T('Chessboard', 'Schaakbord') });
         const cells = [];
         for (let d = 0; d < 64; d++) {
-          const c = h('button', { class: 'sk-sq', tabindex: d === 0 ? '0' : '-1', onclick: () => tap(d) });
+          const c = h('button', { class: 'ch-sq', tabindex: d === 0 ? '0' : '-1', onclick: () => tap(d) });
           cells.push(grid.appendChild(c));
         }
-        const promo = h('div', { class: 'sk-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
-        const frame = h('div', { class: 'sk-frame' }, grid, promo);
-        const capTop = h('div', { class: 'sk-cap' }), capBot = h('div', { class: 'sk-cap' });
-        const status = h('div', { class: 'sk-status', 'aria-live': 'polite' });
-        el.appendChild(h('div', { class: 'sk' }, capTop, frame, capBot, status));
+        const promo = h('div', { class: 'ch-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
+        const frame = h('div', { class: 'ch-frame' }, grid, promo);
+        const capTop = h('div', { class: 'ch-cap' }), capBot = h('div', { class: 'ch-cap' });
+        const status = h('div', { class: 'ch-status', 'aria-live': 'polite' });
+        el.appendChild(h('div', { class: 'ch' }, capTop, frame, capBot, status));
 
         let S = api.state, I = null, sel = -1, cursor = -1, flip = null, lastS = null, pending = null;
         const sqAt = (d) => { const r = d >> 3, c = d & 7; return flip ? r * 8 + (7 - c) : (7 - r) * 8 + c; };
@@ -643,7 +643,7 @@
           const canSel = I.myTurn, animSq = last && S !== lastS ? last.t : -1;
           cells.forEach((cell, d) => {
             const sq = sqAt(d), c = S.b[sq], r = sq >> 3, f = sq & 7;
-            cell.className = 'sk-sq' + ((r + f) % 2 === 0 ? ' dk' : '');
+            cell.className = 'ch-sq' + ((r + f) % 2 === 0 ? ' dk' : '');
             if (last && (sq === last.f || sq === last.t)) cell.classList.add('last');
             if (sq === sel) cell.classList.add('sel');
             if (a.check && sq === a.king) cell.classList.add('chk');
@@ -654,8 +654,8 @@
             if (cell._k !== k || moved) {
               const kids = [];
               if (c !== '.') kids.push(pc(c, moved ? 'mv' : ''));
-              if (d % 8 === 0) kids.push(h('span', { class: 'sk-co r' }, String(r + 1)));
-              if (d >= 56) kids.push(h('span', { class: 'sk-co f' }, 'abcdefgh'[f]));
+              if (d % 8 === 0) kids.push(h('span', { class: 'ch-co r' }, String(r + 1)));
+              if (d >= 56) kids.push(h('span', { class: 'ch-co f' }, 'abcdefgh'[f]));
               cell.replaceChildren(...kids);
               cell._k = k;
             }

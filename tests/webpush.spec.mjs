@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { encrypt, importVapid, vapidHeader, b64url, unb64url } from '../server/functions/beurtpush/webpush.js';
-import { drain, message } from '../server/functions/beurtpush/index.js';
+import { encrypt, importVapid, vapidHeader, b64url, unb64url } from '../server/functions/turn-push/webpush.js';
+import { drain, message } from '../server/functions/turn-push/index.js';
 
-/* The push service (server/functions/beurtpush) without a browser: reverse the RFC 8291 encryption
+/* The push service (server/functions/turn-push) without a browser: reverse the RFC 8291 encryption
    the way a device does, verify the VAPID signature and send a round with a mocked
    Data API and push service. */
 
@@ -61,11 +61,11 @@ test.describe('push service for turn notifications', () => {
     const fetchFake = async (url, o) => {
       const args = o.body && typeof o.body === 'string' ? JSON.parse(o.body) : null;
       if (url.endsWith('/rpc/sk_push_take')) {
-        expect(args.p_token).toBe('geheim');
+        expect(args.p_token).toBe('secret');
         const first = !seen.includes('take'); seen.push('take');
         return Response.json(first ? [
-          { id: 1, game_id: 'g1', game: 'schaken', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
-          { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/weg', p256dh: d.p256dh, auth: d.auth },
+          { id: 1, game_id: 'g1', game: 'chess', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
+          { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/gone', p256dh: d.p256dh, auth: d.auth },
         ] : []);
       }
       if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: empty response, like the Data API
@@ -79,15 +79,15 @@ test.describe('push service for turn notifications', () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = fetchFake;
     try {
-      const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'geheim', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
+      const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'secret', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
       expect(r).toEqual({ sent: 1, gone: 1, failed: 0 });
     } finally { globalThis.fetch = realFetch; }
-    expect(seen).toContainEqual({ title: 'Your move', body: 'Anna made a move in Chess.', url: '#/beurt/g1', tag: 'beurt-g1', nl: { title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.' } });
-    expect(seen).toContain('forget https://push.example/weg');
+    expect(seen).toContainEqual({ title: 'Your move', body: 'Anna made a move in Chess.', url: '#/turn/g1', tag: 'turn-g1', nl: { title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.' } });
+    expect(seen).toContain('forget https://push.example/gone');
   });
 
   test('notification texts', () => {
-    const m = (kind, result) => message({ kind, result, game: 'woordbord', game_id: 'x', from: 'Anna' });
+    const m = (kind, result) => message({ kind, result, game: 'word-board', game_id: 'x', from: 'Anna' });
     expect(m('challenge').body).toBe('Anna challenges you to Word Board. Anna goes first.');
     expect(m('join').title).toBe('Your move');
     expect(m('resign').title).toBe('You won!');
@@ -97,7 +97,7 @@ test.describe('push service for turn notifications', () => {
   });
 
   test('notification texts in Dutch', () => {
-    const m = (kind, result) => message({ kind, result, game: 'woordbord', game_id: 'x', from: 'Anna' }, 'nl');
+    const m = (kind, result) => message({ kind, result, game: 'word-board', game_id: 'x', from: 'Anna' }, 'nl');
     expect(m('challenge').body).toBe('Anna daagt je uit voor Woordbord. Anna begint.');
     expect(m('join').title).toBe('Jij bent aan zet');
     expect(m('resign').title).toBe('Gewonnen!');

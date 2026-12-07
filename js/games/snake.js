@@ -1,25 +1,25 @@
 (function () {
   const T = App.T;
   const css = `
-  .sl-wrap { max-width: 460px; padding: 9px; border: 2px solid var(--ill-ink); border-radius: 16px; box-shadow: 0 4px 0 var(--sl-sh);
-    background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(120, 72, 30, .14) 7px 9px, transparent 9px 17px), var(--p-wood); --sl-sh: var(--ill-shadow); }
-  .sl-wrap.sl-open { background: repeating-linear-gradient(45deg, var(--p-felt) 0 8px, var(--p-felt-d) 8px 16px); }
-  [data-theme="dark"] .sl-wrap { --sl-sh: rgba(0, 0, 0, .6); }
-  .sl-wrap canvas { border: 2px solid var(--ill-ink); border-radius: 8px; }
-  .sl-wrap .overlay { inset: 9px; border-radius: 8px; background: rgba(35, 31, 42, .28); backdrop-filter: none; }
-  .sl-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); animation: pop .3s; }
-  .sl-wrap .overlay p { color: #5b5560; }
-  .sl-pad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 50px); gap: 8px; justify-content: center; --sl-sh: var(--ill-shadow); }
-  [data-theme="dark"] .sl-pad { --sl-sh: rgba(0, 0, 0, .6); }
-  .sl-pad button { border: 2px solid var(--ill-ink); background: var(--p-cream); border-radius: 12px; color: var(--ill-ink); display: grid; place-items: center; cursor: pointer; touch-action: none; box-shadow: 0 4px 0 var(--sl-sh), inset 0 -3px 0 rgba(168, 116, 63, .35); transition: transform .06s, box-shadow .06s; }
-  .sl-pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sl-sh), inset 0 -2px 0 rgba(168, 116, 63, .35); }
-  .sl-pad button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-  .sl-pad .up { grid-column: 2; grid-row: 1; }
-  .sl-pad .left { grid-column: 1; grid-row: 2; }
-  .sl-pad .down { grid-column: 2; grid-row: 2; }
-  .sl-pad .right { grid-column: 3; grid-row: 2; }
-  .sl-hint { font-size: 13px; color: var(--muted); text-align: center; }
-  .sl-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .sn-wrap { max-width: 460px; padding: 9px; border: 2px solid var(--ill-ink); border-radius: 16px; box-shadow: 0 4px 0 var(--sn-sh);
+    background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(120, 72, 30, .14) 7px 9px, transparent 9px 17px), var(--p-wood); --sn-sh: var(--ill-shadow); }
+  .sn-wrap.sn-open { background: repeating-linear-gradient(45deg, var(--p-felt) 0 8px, var(--p-felt-d) 8px 16px); }
+  [data-theme="dark"] .sn-wrap { --sn-sh: rgba(0, 0, 0, .6); }
+  .sn-wrap canvas { border: 2px solid var(--ill-ink); border-radius: 8px; }
+  .sn-wrap .overlay { inset: 9px; border-radius: 8px; background: rgba(35, 31, 42, .28); backdrop-filter: none; }
+  .sn-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); animation: pop .3s; }
+  .sn-wrap .overlay p { color: #5b5560; }
+  .sn-pad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 50px); gap: 8px; justify-content: center; --sn-sh: var(--ill-shadow); }
+  [data-theme="dark"] .sn-pad { --sn-sh: rgba(0, 0, 0, .6); }
+  .sn-pad button { border: 2px solid var(--ill-ink); background: var(--p-cream); border-radius: 12px; color: var(--ill-ink); display: grid; place-items: center; cursor: pointer; touch-action: none; box-shadow: 0 4px 0 var(--sn-sh), inset 0 -3px 0 rgba(168, 116, 63, .35); transition: transform .06s, box-shadow .06s; }
+  .sn-pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sn-sh), inset 0 -2px 0 rgba(168, 116, 63, .35); }
+  .sn-pad button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sn-pad .up { grid-column: 2; grid-row: 1; }
+  .sn-pad .left { grid-column: 1; grid-row: 2; }
+  .sn-pad .down { grid-column: 2; grid-row: 2; }
+  .sn-pad .right { grid-column: 3; grid-row: 2; }
+  .sn-hint { font-size: 13px; color: var(--muted); text-align: center; }
+  .sn-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
   `;
   const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
@@ -28,31 +28,31 @@
   /* Mazes on the 17×17 field. Row 8 left of the centre stays clear: that is where the snake starts. */
   const N17 = 17, MID = 8;
   const MAZES = {
-    pilaren: (x, y) => x % 4 === 2 && y % 4 === 2,
-    balken: (x, y) => (x === 4 || x === 12) && ((y >= 2 && y <= 6) || (y >= 10 && y <= 14)),
-    kader: (x, y) => (x === 3 || x === 13 || y === 3 || y === 13) && x >= 3 && x <= 13 && y >= 3 && y <= 13 && !(x >= 7 && x <= 9) && !(y >= 7 && y <= 9),
-    hoeken: (x, y) => { const a = Math.min(x, 16 - x), b = Math.min(y, 16 - y); return (a === 2 && b >= 2 && b <= 5) || (b === 2 && a >= 2 && a <= 5); },
-    planken: (x, y) => (y === 4 || y === 12) && x >= 3 && x <= 13,
-    kruis: (x, y) => (x === MID && (y <= 5 || y >= 11)) || ((y === 4 || y === 12) && x >= 6 && x <= 10),
-    kamers: (x, y) => (x === 5 || x === 11) && !(y >= 7 && y <= 9) && y !== 2 && y !== 14,
-    kam: (x, y) => ([2, 5, 8, 11, 14].includes(x) && y <= 5) || ([3, 6, 9, 12, 15].includes(x) && y >= 11),
-    ringen: (x, y) => { const d = Math.min(x, y, 16 - x, 16 - y); return (d === 2 && !(x >= 7 && x <= 9) && !(y >= 7 && y <= 9)) || (d === 5 && !(y >= 7 && y <= 9) && !(x >= 7 && x <= 9)); },
-    stippen: (x, y) => (x + y * 2) % 5 === 0 && y % 3 === 1 && x > 0 && x < 16,
+    pillars: (x, y) => x % 4 === 2 && y % 4 === 2,
+    beams: (x, y) => (x === 4 || x === 12) && ((y >= 2 && y <= 6) || (y >= 10 && y <= 14)),
+    frame: (x, y) => (x === 3 || x === 13 || y === 3 || y === 13) && x >= 3 && x <= 13 && y >= 3 && y <= 13 && !(x >= 7 && x <= 9) && !(y >= 7 && y <= 9),
+    corners: (x, y) => { const a = Math.min(x, 16 - x), b = Math.min(y, 16 - y); return (a === 2 && b >= 2 && b <= 5) || (b === 2 && a >= 2 && a <= 5); },
+    planks: (x, y) => (y === 4 || y === 12) && x >= 3 && x <= 13,
+    cross: (x, y) => (x === MID && (y <= 5 || y >= 11)) || ((y === 4 || y === 12) && x >= 6 && x <= 10),
+    rooms: (x, y) => (x === 5 || x === 11) && !(y >= 7 && y <= 9) && y !== 2 && y !== 14,
+    comb: (x, y) => ([2, 5, 8, 11, 14].includes(x) && y <= 5) || ([3, 6, 9, 12, 15].includes(x) && y >= 11),
+    rings: (x, y) => { const d = Math.min(x, y, 16 - x, 16 - y); return (d === 2 && !(x >= 7 && x <= 9) && !(y >= 7 && y <= 9)) || (d === 5 && !(y >= 7 && y <= 9) && !(x >= 7 && x <= 9)); },
+    dots: (x, y) => (x + y * 2) % 5 === 0 && y % 3 === 1 && x > 0 && x < 16,
   };
   const MAZE_IDS = Object.keys(MAZES);
-  const MAZE_NAMES = { pilaren: T('Pillars', 'Pilaren'), balken: T('Beams', 'Balken'), kader: T('Frame', 'Kader'), hoeken: T('Corners', 'Hoeken'), planken: T('Planks', 'Planken'), kruis: T('Cross', 'Kruis'), kamers: T('Rooms', 'Kamers'), kam: T('Comb', 'Kam'), ringen: T('Rings', 'Ringen'), stippen: T('Dots', 'Stippen') };
+  const MAZE_NAMES = { pillars: T('Pillars', 'Pilaren'), beams: T('Beams', 'Balken'), frame: T('Frame', 'Kader'), corners: T('Corners', 'Hoeken'), planks: T('Planks', 'Planken'), cross: T('Cross', 'Kruis'), rooms: T('Rooms', 'Kamers'), comb: T('Comb', 'Kam'), rings: T('Rings', 'Ringen'), dots: T('Dots', 'Stippen') };
   const PORTALS = [[{ x: 3, y: 3 }, { x: 13, y: 13 }], [{ x: 13, y: 3 }, { x: 3, y: 13 }]];
 
   /* 60 levels in six worlds. Everything is fixed per level: no randomness in the layout. */
-  function slangLevel(n) {
+  function snakeLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { walls: 1, var: 'classic', maze: '', speed: 1, target: 5 };
     if (w === 0) { o.walls = i < 6 ? 1 : 0; o.target = 5 + i * 2; o.speed = 1 + Math.floor(i / 3); }
     else if (w === 1) { o.maze = MAZE_IDS[i]; o.target = 8 + i; o.speed = 2 + Math.floor(i / 4); }
     else if (w === 2) { o.var = 'gold'; o.maze = i < 3 ? '' : MAZE_IDS[(i * 3) % 10]; o.target = 12 + i * 2; o.speed = 2 + Math.floor(i / 3); }
-    else if (w === 3) { o.var = 'portal'; o.maze = i < 4 ? '' : ['pilaren', 'planken', 'balken', 'hoeken', 'kam', 'kamers'][i - 4]; o.target = 10 + Math.round(i * 1.5); o.speed = 3 + Math.floor(i / 4); o.walls = i % 3 === 2 ? 0 : 1; }
-    else if (w === 4) { o.var = 'shrink'; o.maze = i < 6 ? '' : ['pilaren', 'kruis', 'stippen', 'kamers'][i - 6]; o.target = 10 + i * 2; o.speed = 2 + Math.floor(i / 3); }
-    else { o.var = ['gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold'][i]; o.maze = ['kader', 'pilaren', '', 'kamers', 'kruis', 'stippen', 'ringen', 'kam', 'planken', 'balken'][i]; o.target = 15 + i * 2; o.speed = 4 + Math.floor(i / 4); o.walls = i % 2; }
+    else if (w === 3) { o.var = 'portal'; o.maze = i < 4 ? '' : ['pillars', 'planks', 'beams', 'corners', 'comb', 'rooms'][i - 4]; o.target = 10 + Math.round(i * 1.5); o.speed = 3 + Math.floor(i / 4); o.walls = i % 3 === 2 ? 0 : 1; }
+    else if (w === 4) { o.var = 'shrink'; o.maze = i < 6 ? '' : ['pillars', 'cross', 'dots', 'rooms'][i - 6]; o.target = 10 + i * 2; o.speed = 2 + Math.floor(i / 3); }
+    else { o.var = ['gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold'][i]; o.maze = ['frame', 'pillars', '', 'rooms', 'cross', 'dots', 'rings', 'comb', 'planks', 'beams'][i]; o.target = 15 + i * 2; o.speed = 4 + Math.floor(i / 4); o.walls = i % 2; }
     let par = Math.round(o.target * (2.4 - o.speed * 0.15) * (o.maze ? 1.25 : 1) * (o.var === 'gold' ? 0.8 : 1) + 3);
     if (w === 5) o.limit = par * 2;
     const parts = [T('Score ' + o.target + ' points', 'Haal ' + o.target + ' punten')];
@@ -66,7 +66,7 @@
   }
 
   App.register({
-    id: 'slang', name: T('Snake', 'Slang'), cat: 'Arcade',
+    id: 'snake', name: T('Snake', 'Slang'), cat: 'arcade',
     desc: T("Eat, grow and don't hit yourself. Faster and faster.", 'Eet, groei en raak jezelf niet. Steeds sneller.'),
     tags: 'snake worm',
     daily: true,
@@ -85,17 +85,17 @@
     css,
     levels: {
       count: 60,
-      get: slangLevel,
+      get: snakeLevel,
       worlds: [[T('Vegetable Patch', 'Moestuin'), 1], [T('Hedge Maze', 'Heggendoolhof'), 11], [T('Gold Rush', 'Goudkoorts'), 21], [T('Portal Park', 'Portalenpark'), 31], [T('Shrinking Field', 'Krimpveld'), 41], [T('Master Snake', 'Meesterslang'), 51]],
     },
     achievements: [
-      { id: 'lang30', name: T('Long Snake', 'Lange slang'), desc: T('Grow your snake to 30 squares long.', 'Laat je slang 30 vakjes lang worden.'), icon: 'chart', test: (e) => e.data && e.data.length >= 30 },
+      { id: 'long30', name: T('Long Snake', 'Lange slang'), desc: T('Grow your snake to 30 squares long.', 'Laat je slang 30 vakjes lang worden.'), icon: 'chart', test: (e) => e.data && e.data.length >= 30 },
       { id: 's50', name: T('Half Century', 'Halve eeuw'), desc: T('Score 50 points in one game.', 'Haal 50 punten in één potje.'), icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 50 },
-      { id: 'goud5', name: T('Gold Digger', 'Goudzoeker'), desc: T('Eat 5 golden apples in one game.', 'Eet 5 gouden appels in één potje.'), icon: 'starFill', test: (e) => e.data && e.data.gold >= 5 },
-      { id: 'portaal10', name: T('Portal Hopper', 'Portaalspringer'), desc: T('Go through a portal 10 times in one game.', 'Ga 10 keer door een portaal in één potje.'), icon: 'bolt', test: (e) => e.data && e.data.portals >= 10 },
-      { id: 'krimp3', name: T('Tight Squeeze', 'Nauwe ruimte'), desc: T('Survive until the field has shrunk three times.', 'Overleef tot het veld drie keer is gekrompen.'), icon: 'lock', test: (e) => e.data && e.data.shrinks >= 3 },
-      { id: 'rond25', name: T('Round the Block', 'Rondje om'), desc: T('Score 25 points in Wrap mode.', 'Haal 25 punten bij Doorlopend.'), icon: 'restart', test: (e) => e.options && e.options.walls === 0 && e.score >= 25 },
-      { id: 'appels500', name: T('Apple Farmer', 'Appelboer'), desc: T('Eat 500 apples in total.', 'Eet in totaal 500 appels.'), icon: 'crown', test: () => App.records('slang').get('stat:apples', 0) >= 500 },
+      { id: 'gold5', name: T('Gold Digger', 'Goudzoeker'), desc: T('Eat 5 golden apples in one game.', 'Eet 5 gouden appels in één potje.'), icon: 'starFill', test: (e) => e.data && e.data.gold >= 5 },
+      { id: 'portal10', name: T('Portal Hopper', 'Portaalspringer'), desc: T('Go through a portal 10 times in one game.', 'Ga 10 keer door een portaal in één potje.'), icon: 'bolt', test: (e) => e.data && e.data.portals >= 10 },
+      { id: 'shrink3', name: T('Tight Squeeze', 'Nauwe ruimte'), desc: T('Survive until the field has shrunk three times.', 'Overleef tot het veld drie keer is gekrompen.'), icon: 'lock', test: (e) => e.data && e.data.shrinks >= 3 },
+      { id: 'wrap25', name: T('Round the Block', 'Rondje om'), desc: T('Score 25 points in Wrap mode.', 'Haal 25 punten bij Doorlopend.'), icon: 'restart', test: (e) => e.options && e.options.walls === 0 && e.score >= 25 },
+      { id: 'apples500', name: T('Apple Farmer', 'Appelboer'), desc: T('Eat 500 apples in total.', 'Eet in totaal 500 appels.'), icon: 'crown', test: () => App.records('snake').get('stat:apples', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -116,11 +116,11 @@
       if (!lvl) {
         const segs = [ctx.optionSeg('walls', [[1, T('Walls', 'Muren')], [0, T('Wrap', 'Doorlopend')], [2, T('Maze', 'Doolhof')]], 1)];
         if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['gold', T('Gold', 'Goud')], ['portal', T('Portals', 'Portalen')], ['shrink', T('Shrink', 'Krimp')]], 'classic'));
-        root.appendChild(h('div', { class: 'g-row sl-opts' }, segs));
+        root.appendChild(h('div', { class: 'g-row sn-opts' }, segs));
       }
       const { wrap, cv, g } = ctx.canvas(W, W);
-      wrap.classList.add('sl-wrap');
-      if (!walls) wrap.classList.add('sl-open');
+      wrap.classList.add('sn-wrap');
+      if (!walls) wrap.classList.add('sn-open');
 
       // obstacles: maze, portals and shrinking border
       const cell = (x, y) => y * N + x;
@@ -231,14 +231,14 @@
       // d-pad on touch
       if (touch) {
         const arrow = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' };
-        const pad = h('div', { class: 'sl-pad' }, Object.keys(arrow).map((d) => {
+        const pad = h('div', { class: 'sn-pad' }, Object.keys(arrow).map((d) => {
           const b = h('button', { class: d, 'aria-label': { up: T('Up', 'Omhoog'), down: T('Down', 'Omlaag'), left: T('Left', 'Links'), right: T('Right', 'Rechts') }[d], html: `<svg viewBox="0 0 24 24"><path d="${arrow[d]}"/></svg>` });
           ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); turn(d); });
           return b;
         }));
         root.appendChild(pad);
       } else {
-        root.appendChild(h('div', { class: 'sl-hint' }, T('Arrow keys or WASD · space pauses', 'Pijltjes of WASD · spatie pauzeert')));
+        root.appendChild(h('div', { class: 'sn-hint' }, T('Arrow keys or WASD · space pauses', 'Pijltjes of WASD · spatie pauzeert')));
       }
 
       const showScore = () => bar.set('s', target ? Math.min(score, target) + '/' + target : score);

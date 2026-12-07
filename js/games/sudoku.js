@@ -82,7 +82,7 @@
   .sd .notes span.hl { color: var(--ill-ink); font-weight: 800; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); border-radius: 50%; }
   `;
 
-  const VARS = [['std', T('Classic', 'Klassiek')], ['mini', 'Mini 6×6'], ['race', T('Time race', 'Tijdrace')], ['foutloos', T('Flawless', 'Foutloos')]];
+  const VARS = [['std', T('Classic', 'Klassiek')], ['mini', 'Mini 6×6'], ['race', T('Time race', 'Tijdrace')], ['flawless', T('Flawless', 'Foutloos')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   /** Target time in seconds for three stars, based on size and number of given digits. */
@@ -101,7 +101,7 @@
   })();
 
   App.register({
-    id: 'sudoku', name: 'Sudoku', cat: 'Logica',
+    id: 'sudoku', name: 'Sudoku', cat: 'logic',
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
@@ -139,12 +139,12 @@
       worlds: [['Mini', 1], ['Mini plus', 11], [T('Classic', 'Klassiek'), 21], [T('Advanced', 'Gevorderd'), 36], [T('Tricky', 'Lastig'), 51], ['Expert', 66]],
     },
     achievements: [
-      { id: 'smet', name: T('Spotless', 'Smetteloos'), desc: T('Solve a 9×9 without mistakes and without hints.', 'Los een 9×9 op zonder fouten en zonder hints.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.mistakes === 0 },
+      { id: 'spotless', name: T('Spotless', 'Smetteloos'), desc: T('Solve a 9×9 without mistakes and without hints.', 'Los een 9×9 op zonder fouten en zonder hints.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.mistakes === 0 },
       { id: 'expert', name: T('Expert eye', 'Expertblik'), desc: T('Solve Expert without hints.', 'Los Expert op zonder hints.'), icon: 'crown', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.level === 'expert' },
       { id: 'mini', name: T('Little wonder', 'Klein wonder'), desc: T('Solve a mini sudoku within 2 minutes.', 'Los een mini-sudoku op binnen 2 minuten.'), icon: 'star', test: (e) => e.win && e.data && e.data.n === 6 && e.score <= 120 },
-      { id: 'bliksem', name: T('Lightning', 'Bliksem'), desc: T('Solve a 9×9 within 5 minutes.', 'Los een 9×9 op binnen 5 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 9 && e.score <= 300 },
+      { id: 'lightning', name: T('Lightning', 'Bliksem'), desc: T('Solve a 9×9 within 5 minutes.', 'Los een 9×9 op binnen 5 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 9 && e.score <= 300 },
       { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
-      { id: 'foutloos', name: T('No missteps', 'Zonder misstap'), desc: T('Win a flawless sudoku on Hard or Expert.', 'Win een foutloze sudoku op Moeilijk of Expert.'), icon: 'flame', test: (e) => e.win && e.data && e.data.maxmis === 0 && e.data.n === 9 && (e.data.level === 'hard' || e.data.level === 'expert') },
+      { id: 'flawless', name: T('No missteps', 'Zonder misstap'), desc: T('Win a flawless sudoku on Hard or Expert.', 'Win een foutloze sudoku op Moeilijk of Expert.'), icon: 'flame', test: (e) => e.win && e.data && e.data.maxmis === 0 && e.data.n === 9 && (e.data.level === 'hard' || e.data.level === 'expert') },
       { id: 'w50', name: T('Number king', 'Cijferkoning'), desc: T('Solve 50 sudokus.', 'Los 50 sudoku’s op.'), icon: 'trophy', test: () => App.records('sudoku').get('stat:solved', 0) >= 50 },
     ],
     mount(root, ctx) {
@@ -156,7 +156,7 @@
       const NN = N * N;
       const target = isLevel ? lvOpt(ctx, 'givens', 36) : N === 6 ? LV6[level] : LV[level][0];
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
-      const maxmis = isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'foutloos' ? 0 : -1;
+      const maxmis = isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : -1;
       let st = ctx.load();
       if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v) {
         const g = generate(target, ctx.rng, N);

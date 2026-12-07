@@ -48,47 +48,47 @@
   ];
 
   const css = `
-  .gg-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; width: min(100%, 520px); }
-  .gg-pic { width: 150px; padding: 6px; border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow); background: #CFE6EE; overflow: hidden; position: relative; }
-  [data-theme="dark"] .gg-pic { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
-  .gg-pic::before { content: ""; position: absolute; width: 15%; aspect-ratio: 1; right: 4%; top: 22%; border-radius: 50%; background: var(--p-yellow); border: 2px solid var(--ill-ink); }
-  .gg-pic::after { content: ""; position: absolute; width: 20%; height: 5%; left: 8%; top: 25%; border-radius: 99px; background: #fff; opacity: .8; box-shadow: 6px -4px 0 1px #fff; }
-  .gg-svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; aspect-ratio: 112 / 126; stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-  .gg-svg .base, .gg-svg .base * { fill: none !important; stroke: rgba(35,31,42,.28) !important; stroke-width: 1.3 !important; stroke-dasharray: 3 3; }
-  .gg-svg .base .ex, .gg-svg .base .ey { display: none; }
-  .gg-svg .on { transform-box: fill-box; transform-origin: 50% 100%; animation: gg-in .4s var(--ease) both; }
-  .gg-svg .ex { display: none; }
-  .gg-svg.lost .on .ey { display: none; } .gg-svg.lost .on .ex { display: inline; }
-  .gg-svg.lost .parts { animation: gg-sway 1.6s ease-in-out .3s 2; transform-origin: 76px 19px; }
-  @keyframes gg-in { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
-  @keyframes gg-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
-  .gg-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
-  .gg-cat { font-size: 11px; font-weight: 750; color: #231F2A; text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; border-radius: 6px; background: var(--p-yellow); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 var(--ill-shadow); }
-  .gg-lives { display: flex; gap: 4px; flex-wrap: wrap; }
-  .gg-lives i { width: 14px; height: 14px; border-radius: 50%; background: var(--p-green); border: 2px solid var(--ill-ink); transition: background .25s, transform .25s; }
-  .gg-lives i.used { background: var(--p-red); transform: scale(.82); }
-  .gg-word { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 38px)); gap: 5px; justify-content: center; width: min(100%, 580px); padding-bottom: 3px; }
-  .gg-word span { height: clamp(34px, 10vw, 48px); display: grid; place-items: center; border-radius: 7px; border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent); font-size: min(26px, calc((100vw - 40px) / var(--n) * .6)); font-weight: 800; text-transform: uppercase; color: #231F2A; }
-  .gg-word span:not(:empty) { border: 2px solid var(--ill-ink); background: var(--p-paper); box-shadow: 0 3px 0 var(--ill-shadow); }
-  .gg-word span.show { animation: pop .25s var(--ease); }
-  .gg-word span.missed { color: #fff; background: var(--p-red); }
-  .gg-word.won span { background: var(--p-green); color: #fff; animation: pop .3s var(--ease); }
-  .gg-setup { display: flex; flex-direction: column; gap: 12px; width: min(100%, 400px); padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
-  .gg-setup h3 { margin: 0; font-size: 17px; letter-spacing: -.015em; }
-  .gg-setup p { margin: 0; color: var(--muted); font-size: 13.5px; }
-  .gg-setup label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .gg-setup input { height: 44px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; font-weight: 450; outline: none; }
-  .gg-setup input:focus { border-color: var(--accent); }
-  .gg-err { color: var(--bad); font-size: 13px; min-height: 18px; }
-  .gg-turn { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
-  .gg-turn b { color: var(--ink); }
-  .gg-dot { width: 10px; height: 10px; border-radius: 50%; }
-  @media (max-width: 380px) { .gg-wrap { grid-template-columns: 112px 1fr; gap: 12px; } .gg-pic { width: 112px; } }
-  @media (max-height: 760px) and (max-width: 500px) { .gg-wrap { grid-template-columns: 116px 1fr; } .gg-pic { width: 116px; } }
+  .hm-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; width: min(100%, 520px); }
+  .hm-pic { width: 150px; padding: 6px; border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow); background: #CFE6EE; overflow: hidden; position: relative; }
+  [data-theme="dark"] .hm-pic { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+  .hm-pic::before { content: ""; position: absolute; width: 15%; aspect-ratio: 1; right: 4%; top: 22%; border-radius: 50%; background: var(--p-yellow); border: 2px solid var(--ill-ink); }
+  .hm-pic::after { content: ""; position: absolute; width: 20%; height: 5%; left: 8%; top: 25%; border-radius: 99px; background: #fff; opacity: .8; box-shadow: 6px -4px 0 1px #fff; }
+  .hm-svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; aspect-ratio: 112 / 126; stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .hm-svg .base, .hm-svg .base * { fill: none !important; stroke: rgba(35,31,42,.28) !important; stroke-width: 1.3 !important; stroke-dasharray: 3 3; }
+  .hm-svg .base .ex, .hm-svg .base .ey { display: none; }
+  .hm-svg .on { transform-box: fill-box; transform-origin: 50% 100%; animation: hm-in .4s var(--ease) both; }
+  .hm-svg .ex { display: none; }
+  .hm-svg.lost .on .ey { display: none; } .hm-svg.lost .on .ex { display: inline; }
+  .hm-svg.lost .parts { animation: hm-sway 1.6s ease-in-out .3s 2; transform-origin: 76px 19px; }
+  @keyframes hm-in { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+  @keyframes hm-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
+  .hm-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
+  .hm-cat { font-size: 11px; font-weight: 750; color: #231F2A; text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; border-radius: 6px; background: var(--p-yellow); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 var(--ill-shadow); }
+  .hm-lives { display: flex; gap: 4px; flex-wrap: wrap; }
+  .hm-lives i { width: 14px; height: 14px; border-radius: 50%; background: var(--p-green); border: 2px solid var(--ill-ink); transition: background .25s, transform .25s; }
+  .hm-lives i.used { background: var(--p-red); transform: scale(.82); }
+  .hm-word { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 38px)); gap: 5px; justify-content: center; width: min(100%, 580px); padding-bottom: 3px; }
+  .hm-word span { height: clamp(34px, 10vw, 48px); display: grid; place-items: center; border-radius: 7px; border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent); font-size: min(26px, calc((100vw - 40px) / var(--n) * .6)); font-weight: 800; text-transform: uppercase; color: #231F2A; }
+  .hm-word span:not(:empty) { border: 2px solid var(--ill-ink); background: var(--p-paper); box-shadow: 0 3px 0 var(--ill-shadow); }
+  .hm-word span.show { animation: pop .25s var(--ease); }
+  .hm-word span.missed { color: #fff; background: var(--p-red); }
+  .hm-word.won span { background: var(--p-green); color: #fff; animation: pop .3s var(--ease); }
+  .hm-setup { display: flex; flex-direction: column; gap: 12px; width: min(100%, 400px); padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
+  .hm-setup h3 { margin: 0; font-size: 17px; letter-spacing: -.015em; }
+  .hm-setup p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .hm-setup label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .hm-setup input { height: 44px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); padding: 0 12px; font: inherit; font-size: 16px; font-weight: 450; outline: none; }
+  .hm-setup input:focus { border-color: var(--accent); }
+  .hm-err { color: var(--bad); font-size: 13px; min-height: 18px; }
+  .hm-turn { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  .hm-turn b { color: var(--ink); }
+  .hm-dot { width: 10px; height: 10px; border-radius: 50%; }
+  @media (max-width: 380px) { .hm-wrap { grid-template-columns: 112px 1fr; gap: 12px; } .hm-pic { width: 112px; } }
+  @media (max-height: 760px) and (max-width: 500px) { .hm-wrap { grid-template-columns: 116px 1fr; } .hm-pic { width: 116px; } }
   `;
 
   App.register({
-    id: 'galgje', name: T('Hangman', 'Galgje'), cat: 'Woord',
+    id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
     daily: true,
@@ -116,21 +116,21 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'foutloos', name: T('Flawless and long', 'Foutloos lang'), desc: T('Guess a word of 10 letters or more without a mistake.', 'Raad een woord van 10 letters of meer zonder fout.'), icon: 'bulb', test: (e) => e.win && e.score === 0 && e.data && e.data.len >= 10 },
+      { id: 'flawless', name: T('Flawless and long', 'Foutloos lang'), desc: T('Guess a word of 10 letters or more without a mistake.', 'Raad een woord van 10 letters of meer zonder fout.'), icon: 'bulb', test: (e) => e.win && e.score === 0 && e.data && e.data.len >= 10 },
       { id: 'blind', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word without seeing the category.', 'Raad een woord zonder de categorie te zien.'), icon: 'scan', test: (e) => e.win && e.data && e.data.blind },
-      { id: 'streng', name: T('Escaped', 'Ontsnapt'), desc: T('Win with the strict six-mistake gallows.', 'Win met de strenge galg van zes fouten.'), icon: 'flag', test: (e) => e.win && e.data && e.data.lives <= 6 },
+      { id: 'strict', name: T('Escaped', 'Ontsnapt'), desc: T('Win with the strict six-mistake gallows.', 'Win met de strenge galg van zes fouten.'), icon: 'flag', test: (e) => e.win && e.data && e.data.lives <= 6 },
       { id: 'race', name: T('Quick thinker', 'Snelle denker'), desc: T('Guess a word against the clock.', 'Raad een woord tegen de klok.'), icon: 'clock', test: (e) => e.win && e.data && e.data.time > 0 },
-      { id: 'nippertje', name: T('By a thread', 'Aan een zijden draadje'), desc: T('Win with just one life left.', 'Win met nog maar één leven over.'), icon: 'flame', test: (e) => e.win && e.data && e.data.lives - e.score === 1 },
-      { id: 'cats', name: T('Well-rounded', 'Wereldwijs'), desc: T('Guess words from 10 different categories.', 'Raad woorden uit 10 verschillende categorieën.'), icon: 'globe', test: () => App.records('galgje').get('stat:cats', []).length >= 10 },
-      { id: 'honderd', name: T('Word expert', 'Woordenkenner'), desc: T('Guess 100 words in total.', 'Raad in totaal 100 woorden.'), icon: 'trophy', test: () => App.records('galgje').get('stat:wins', 0) >= 100 },
+      { id: 'thread', name: T('By a thread', 'Aan een zijden draadje'), desc: T('Win with just one life left.', 'Win met nog maar één leven over.'), icon: 'flame', test: (e) => e.win && e.data && e.data.lives - e.score === 1 },
+      { id: 'cats', name: T('Well-rounded', 'Wereldwijs'), desc: T('Guess words from 10 different categories.', 'Raad woorden uit 10 verschillende categorieën.'), icon: 'globe', test: () => App.records('hangman').get('stat:cats', []).length >= 10 },
+      { id: 'hundred', name: T('Word expert', 'Woordenkenner'), desc: T('Guess 100 words in total.', 'Raad in totaal 100 woorden.'), icon: 'trophy', test: () => App.records('hangman').get('stat:wins', 0) >= 100 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
       const duo = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const isLevel = ctx.mode === 'level';
       const lvl = duo || isLevel ? 'all' : ctx.option('lvl', 'all');
-      const mode = duo || isLevel ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'blind', 'streng', 'race']);
-      const LIVES = isLevel ? ctx.option('lives', MAX) : mode === 'streng' ? 6 : MAX;
+      const mode = duo || isLevel ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'blind', 'strict', 'race']);
+      const LIVES = isLevel ? ctx.option('lives', MAX) : mode === 'strict' ? 6 : MAX;
       const BLIND = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
       const TIME = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE : 0;
       const minL = isLevel ? ctx.option('minLen', 6) : 0, maxL = isLevel ? ctx.option('maxLen', 12) : 99;
@@ -144,7 +144,7 @@
         pool.push([w, cat]);
       }
       const seg = duo || isLevel ? null : ctx.optionSeg('lvl', [['all', T('All words', 'Alle woorden')], ['short', T('Short', 'Kort')], ['long', T('Long', 'Lang')]], 'all');
-      const modeSeg = duo ? null : variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['blind', T('Blind', 'Blind')], ['streng', T('Strict', 'Streng')], ['race', T('Time race', 'Tijdrace')]], 'classic');
+      const modeSeg = duo ? null : variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['blind', T('Blind', 'Blind')], ['strict', T('Strict', 'Streng')], ['race', T('Time race', 'Tijdrace')]], 'classic');
 
       if (duo) setup(); else play(...ctx.pick(pool));
 
@@ -152,7 +152,7 @@
         const [p1, p2] = ctx.players;
         const word = h('input', { type: 'password', autocomplete: 'off', autocapitalize: 'off', spellcheck: false, maxlength: 14, placeholder: T('For example: lighthouse', 'Bijvoorbeeld: vuurtoren') });
         const hint = h('input', { type: 'text', autocomplete: 'off', maxlength: 24, placeholder: T('Optional, for example: building', 'Optioneel, bijvoorbeeld: gebouw') });
-        const err = h('div', { class: 'gg-err' });
+        const err = h('div', { class: 'hm-err' });
         const go = () => {
           const w = word.value.trim().toLowerCase();
           if (!/^[a-z]{3,14}$/.test(w)) { err.textContent = T('Use 3 to 14 letters, without spaces or accents.', 'Gebruik 3 tot 14 letters, zonder spaties of accenten.'); word.focus(); return; }
@@ -161,7 +161,7 @@
         };
         ctx.on(word, 'keydown', (e) => { if (e.key === 'Enter') go(); });
         ctx.on(hint, 'keydown', (e) => { if (e.key === 'Enter') go(); });
-        const setupEl = h('div', { class: 'gg-setup' },
+        const setupEl = h('div', { class: 'hm-setup' },
           h('h3', null, p1.avatar + ' ' + p1.name + T(', think of a word', ', bedenk een woord')),
           h('p', null, T(p2.name + ' looks away for a moment. Then ' + p2.name + ' guesses the word.', p2.name + ' kijkt even niet. Daarna raadt ' + p2.name + ' het woord.')),
           h('label', null, T('Secret word', 'Geheim woord'), word), h('label', null, T('Hint', 'Hint'), hint), err,
@@ -174,19 +174,19 @@
         const guessed = new Set();
         let miss = 0, over = false;
         const letters = [...new Set(word)];
-        const svg = ctx.svg(PARTS.map((p) => p.replace('<g', '<g class="base"')).join('') + '<g class="parts"></g>', 'gg-svg', '0 0 112 126');
-        const pic = h('div', { class: 'gg-pic' }, svg);
+        const svg = ctx.svg(PARTS.map((p) => p.replace('<g', '<g class="base"')).join('') + '<g class="parts"></g>', 'hm-svg', '0 0 112 126');
+        const pic = h('div', { class: 'hm-pic' }, svg);
         const parts = svg.querySelector('.parts');
-        const lives = h('div', { class: 'gg-lives' }, ctx.range(LIVES).map(() => h('i')));
-        const info = h('div', { class: 'gg-info' }, h('div', { class: 'gg-cat' }, BLIND ? T('No hint', 'Geen hint') : cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
+        const lives = h('div', { class: 'hm-lives' }, ctx.range(LIVES).map(() => h('i')));
+        const info = h('div', { class: 'hm-info' }, h('div', { class: 'hm-cat' }, BLIND ? T('No hint', 'Geen hint') : cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
         const bar = ctx.bar([{ key: 'f', label: T('Mistakes', 'Fouten'), value: '0 / ' + LIVES }, TIME ? { key: 't', label: T('Time', 'Tijd'), value: TIME + 's' } : null, { key: 'l', label: T('To go', 'Te gaan'), value: '', hl: true }].filter(Boolean));
         let drawn = 0;
         const clock = TIME ? ctx.timer((sec) => { const left = Math.max(0, TIME - sec); bar.set('t', left + 's'); if (left <= 0 && !over) { miss = LIVES; drawTo(MAX); render(false); end(false, true); } }) : null;
         function drawTo(n) { while (drawn < n) { parts.insertAdjacentHTML('beforeend', PARTS[drawn].replace(/^<(\w+)/, '<$1 class="on"')); drawn++; } }
-        const wordEl = h('div', { class: 'gg-word board', style: { '--n': word.length } }, word.split('').map(() => h('span')));
+        const wordEl = h('div', { class: 'hm-word board', style: { '--n': word.length } }, word.split('').map(() => h('span')));
         const keyEls = {};
         const kb = h('div', { class: 'kb' }, ROWS.map((row) => h('div', { class: 'r' }, row.split('').map((c) => (keyEls[c] = h('button', { onclick: () => guess(c) }, c))))));
-        const turn = duo ? h('div', { class: 'gg-turn' }, h('i', { class: 'gg-dot', style: { background: ctx.players[1].color } }), h('span', null, h('b', null, ctx.players[1].name), T(' guesses ' + ctx.players[0].name + "'s word", ' raadt het woord van ' + ctx.players[0].name))) : null;
+        const turn = duo ? h('div', { class: 'hm-turn' }, h('i', { class: 'hm-dot', style: { background: ctx.players[1].color } }), h('span', null, h('b', null, ctx.players[1].name), T(' guesses ' + ctx.players[0].name + "'s word", ' raadt het woord van ' + ctx.players[0].name))) : null;
 
         function render(fresh) {
           word.split('').forEach((c, i) => {
@@ -231,7 +231,7 @@
           } else ctx.timeout(() => ctx.finish({ win: false, score: LIVES, title: timeUp ? T("Time's up", 'Tijd is om') : T('Hanged', 'Opgehangen'), text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), data, stats: [[T('Category', 'Categorie'), cat]] }), 700);
         }
         ctx.keys((e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^[a-zA-Z]$/.test(e.key)) guess(e.key.toLowerCase()); });
-        root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, turn, bar, h('div', { class: 'gg-wrap' }, pic, info), wordEl, kb].filter(Boolean));
+        root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, turn, bar, h('div', { class: 'hm-wrap' }, pic, info), wordEl, kb].filter(Boolean));
         render(false);
         if (clock) clock.start();
       }

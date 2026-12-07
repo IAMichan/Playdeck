@@ -3,21 +3,21 @@
 # this file deploys the edge function and its schedule: `infaris-guard hosting dev push --file server/infaris.toml`.
 project = "playdeck"
 
-[functions.beurtpush]
-path = "functions/beurtpush"
+[functions.turn-push]
+path = "functions/turn-push"
 entrypoint = "index.js"
 # private: only Hosting (the schedule below) can call it
 access = "private"
 memory = 128
 
-[functions.beurtpush.env]
+[functions.turn-push.env]
 # public, same as js/config.js; the secrets PUSH_TOKEN and VAPID_PRIVATE_JWK live only on Hosting
 DATA_URL = "https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1"
 DATA_KEY = "ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P"
 
 # send the queue every minute: so a notification arrives within a minute of the move
 [[crons]]
-name = "beurtpush"
-function = "beurtpush"
+name = "turn-push"
+function = "turn-push"
 path = "/"
 schedule = "* * * * *"

@@ -3,49 +3,49 @@
   const GOAL = 2048;
 
   const css = `
-  .vd-wrap { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; }
-  .vd { --vd-sh: var(--ill-shadow); --g: clamp(7px, 2.4vw, 11px); position: relative; width: 100%; aspect-ratio: 1; padding: var(--g); padding-bottom: calc(var(--g) + 3px); box-sizing: border-box; border-radius: 14px; touch-action: none; container-type: inline-size; overflow: hidden;
+  .du-wrap { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; }
+  .du { --du-sh: var(--ill-shadow); --g: clamp(7px, 2.4vw, 11px); position: relative; width: 100%; aspect-ratio: 1; padding: var(--g); padding-bottom: calc(var(--g) + 3px); box-sizing: border-box; border-radius: 14px; touch-action: none; container-type: inline-size; overflow: hidden;
     border: 2px solid var(--ill-ink); background: repeating-linear-gradient(90deg, transparent 0 13px, rgba(110, 62, 20, .1) 13px 15px, transparent 15px 31px, rgba(255, 240, 210, .14) 31px 33px), var(--p-wood-d);
-    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 4px 0 var(--vd-sh); }
-  [data-theme="dark"] .vd { --vd-sh: rgba(0, 0, 0, .55); }
-  .vd-cells, .vd-tiles { position: absolute; inset: var(--g); bottom: calc(var(--g) + 3px); }
-  .vd-cells { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--g); }
-  .vd-cells i { border-radius: 9px; background: color-mix(in srgb, var(--ill-ink) 28%, var(--p-wood-d)); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .25); }
-  .vd-t { position: absolute; left: 0; top: 0; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--g)) / var(--n));
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 4px 0 var(--du-sh); }
+  [data-theme="dark"] .du { --du-sh: rgba(0, 0, 0, .55); }
+  .du-cells, .du-tiles { position: absolute; inset: var(--g); bottom: calc(var(--g) + 3px); }
+  .du-cells { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--g); }
+  .du-cells i { border-radius: 9px; background: color-mix(in srgb, var(--ill-ink) 28%, var(--p-wood-d)); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .25); }
+  .du-t { position: absolute; left: 0; top: 0; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--g)) / var(--n));
     transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform .11s ease-in-out; will-change: transform; }
-  .vd-t b { position: absolute; inset: 0 0 3px; display: grid; place-items: center; border-radius: 9px; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; font-size: calc(42cqw / var(--n));
+  .du-t b { position: absolute; inset: 0 0 3px; display: grid; place-items: center; border-radius: 9px; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; font-size: calc(42cqw / var(--n));
     background: var(--bg-t); color: var(--fg-t, var(--ill-ink)); border: 2px solid var(--ill-ink); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .14), 0 3px 0 var(--ill-ink); transition: background .12s, color .12s; overflow: hidden; }
-  .vd-t b::before { content: ""; position: absolute; left: 11%; top: 10%; width: 22%; height: 9%; border-radius: 99px; background: rgba(255, 255, 255, .55); }
-  .vd-t.d3 b { font-size: calc(33.6cqw / var(--n)); } .vd-t.d4 b { font-size: calc(25.2cqw / var(--n)); } .vd-t.d5 b { font-size: calc(20.4cqw / var(--n)); }
-  .vd { --n: 4; }
-  .vd-cells i.stone { position: relative; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0, 0, 0, .12) 6px 8px), color-mix(in srgb, var(--p-cream) 35%, var(--ill-ink)); border: 2px solid var(--ill-ink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .25); }
-  .vd-goal { font-size: 13px; color: var(--muted); text-align: center; }
-  .vd-goal b { color: var(--ink); }
-  .vd-t.new b { animation: pop .2s var(--ease) .08s both; }
-  .vd-t.merged b { animation: bump .2s var(--ease); }
-  .vd-t.gone { z-index: 0; } .vd-t { z-index: 1; }
-  .vd-t.v2    { --bg-t: var(--p-paper); }
-  .vd-t.v4    { --bg-t: color-mix(in srgb, var(--p-wood) 45%, var(--p-cream)); }
-  .vd-t.v8    { --bg-t: var(--p-yellow); }
-  .vd-t.v16   { --bg-t: var(--p-orange); }
-  .vd-t.v32   { --bg-t: var(--p-red); --fg-t: var(--p-paper); }
-  .vd-t.v64   { --bg-t: var(--p-pink); --fg-t: var(--p-paper); }
-  .vd-t.v128  { --bg-t: var(--p-purple); --fg-t: var(--p-paper); }
-  .vd-t.v256  { --bg-t: var(--p-blue); --fg-t: var(--p-paper); }
-  .vd-t.v512  { --bg-t: var(--p-teal); --fg-t: var(--p-paper); }
-  .vd-t.v1024 { --bg-t: var(--p-green); --fg-t: var(--p-paper); }
-  .vd-t.v2048 { --bg-t: var(--p-navy); --fg-t: var(--p-yellow); }
-  .vd-t.vmax  { --bg-t: var(--ill-ink); --fg-t: var(--p-yellow); }
-  .vd-t.v2048 b::after, .vd-t.vmax b::after { content: ""; position: absolute; inset: 4px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--p-yellow) 60%, transparent); }
-  .vd .overlay { z-index: 5; cursor: default; border-radius: inherit; }
-  .vd .overlay > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
-  .vd .overlay .g-row { margin-top: 12px; }
-  .vd-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .du-t b::before { content: ""; position: absolute; left: 11%; top: 10%; width: 22%; height: 9%; border-radius: 99px; background: rgba(255, 255, 255, .55); }
+  .du-t.d3 b { font-size: calc(33.6cqw / var(--n)); } .du-t.d4 b { font-size: calc(25.2cqw / var(--n)); } .du-t.d5 b { font-size: calc(20.4cqw / var(--n)); }
+  .du { --n: 4; }
+  .du-cells i.stone { position: relative; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0, 0, 0, .12) 6px 8px), color-mix(in srgb, var(--p-cream) 35%, var(--ill-ink)); border: 2px solid var(--ill-ink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .25); }
+  .du-goal { font-size: 13px; color: var(--muted); text-align: center; }
+  .du-goal b { color: var(--ink); }
+  .du-t.new b { animation: pop .2s var(--ease) .08s both; }
+  .du-t.merged b { animation: bump .2s var(--ease); }
+  .du-t.gone { z-index: 0; } .du-t { z-index: 1; }
+  .du-t.v2    { --bg-t: var(--p-paper); }
+  .du-t.v4    { --bg-t: color-mix(in srgb, var(--p-wood) 45%, var(--p-cream)); }
+  .du-t.v8    { --bg-t: var(--p-yellow); }
+  .du-t.v16   { --bg-t: var(--p-orange); }
+  .du-t.v32   { --bg-t: var(--p-red); --fg-t: var(--p-paper); }
+  .du-t.v64   { --bg-t: var(--p-pink); --fg-t: var(--p-paper); }
+  .du-t.v128  { --bg-t: var(--p-purple); --fg-t: var(--p-paper); }
+  .du-t.v256  { --bg-t: var(--p-blue); --fg-t: var(--p-paper); }
+  .du-t.v512  { --bg-t: var(--p-teal); --fg-t: var(--p-paper); }
+  .du-t.v1024 { --bg-t: var(--p-green); --fg-t: var(--p-paper); }
+  .du-t.v2048 { --bg-t: var(--p-navy); --fg-t: var(--p-yellow); }
+  .du-t.vmax  { --bg-t: var(--ill-ink); --fg-t: var(--p-yellow); }
+  .du-t.v2048 b::after, .du-t.vmax b::after { content: ""; position: absolute; inset: 4px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--p-yellow) 60%, transparent); }
+  .du .overlay { z-index: 5; cursor: default; border-radius: inherit; }
+  .du .overlay > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
+  .du .overlay .g-row { margin-top: 12px; }
+  .du-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
 
   /* Variants: board size 3×3, 5×5 and 6×6, and a 5×5 board with boulders that do not move. */
-  const VARS = [['std', '4×4'], ['v3', '3×3'], ['v5', '5×5'], ['v6', '6×6'], ['blok', T('Boulders', 'Keien')]];
-  const VSET = { std: { n: 4, goal: 2048, stones: 0 }, v3: { n: 3, goal: 256, stones: 0 }, v5: { n: 5, goal: 2048, stones: 0 }, v6: { n: 6, goal: 4096, stones: 0 }, blok: { n: 5, goal: 1024, stones: 3 } };
+  const VARS = [['std', '4×4'], ['v3', '3×3'], ['v5', '5×5'], ['v6', '6×6'], ['boulders', T('Boulders', 'Keien')]];
+  const VSET = { std: { n: 4, goal: 2048, stones: 0 }, v3: { n: 3, goal: 256, stones: 0 }, v5: { n: 5, goal: 2048, stones: 0 }, v6: { n: 6, goal: 4096, stones: 0 }, boulders: { n: 5, goal: 1024, stones: 3 } };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   /** Moves in which a tile of value T is reachable (about 2.2 points of new tiles per move). */
@@ -62,7 +62,7 @@
     return out;
   })();
   App.register({
-    id: 'verdubbel', name: T('Double Up', 'Verdubbel'), cat: 'Puzzel',
+    id: 'double-up', name: T('Double Up', 'Verdubbel'), cat: 'puzzle',
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
     tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,
@@ -87,11 +87,11 @@
     achievements: [
       { id: 't2048', name: T('Twenty forty-eight', 'Tweeduizendachtenveertig'), desc: T('Make a 2048 tile.', 'Maak een tegel van 2048.'), icon: 'trophy', test: (e) => e.data && e.data.top >= 2048 },
       { id: 't4096', name: T('Twice as good', 'Dubbel zo goed'), desc: T('Make a 4096 tile.', 'Maak een tegel van 4096.'), icon: 'crown', test: (e) => e.data && e.data.top >= 4096 },
-      { id: 'klein', name: T('Small but brave', 'Klein maar dapper'), desc: T('Make a 256 tile on 3×3.', 'Maak een tegel van 256 op 3×3.'), icon: 'medal', test: (e) => e.data && e.data.n === 3 && e.data.top >= 256 },
-      { id: 'keien', name: T('Around the boulders', 'Om de keien heen'), desc: T('Make a 1024 tile on a board with boulders.', 'Maak een tegel van 1024 op een bord met keien.'), icon: 'flag', test: (e) => e.data && e.data.stones > 0 && e.data.top >= 1024 },
-      { id: 'punten', name: T('Point hunter', 'Puntenjager'), desc: T('Score 20,000 points in one game.', 'Scoor 20.000 punten in één potje.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.score >= 20000 },
-      { id: 'ruim', name: T('Room to move', 'Ruim baan'), desc: T('Make a 2048 tile on 6×6.', 'Maak een tegel van 2048 op 6×6.'), icon: 'star', test: (e) => e.data && e.data.n === 6 && e.data.top >= 2048 },
-      { id: 'terug', name: T('No way back', 'Geen weg terug'), desc: T('Make 2048 on 4×4 without using undo.', 'Maak 2048 op 4×4 zonder ongedaan maken.'), icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
+      { id: 'small', name: T('Small but brave', 'Klein maar dapper'), desc: T('Make a 256 tile on 3×3.', 'Maak een tegel van 256 op 3×3.'), icon: 'medal', test: (e) => e.data && e.data.n === 3 && e.data.top >= 256 },
+      { id: 'boulders', name: T('Around the boulders', 'Om de keien heen'), desc: T('Make a 1024 tile on a board with boulders.', 'Maak een tegel van 1024 op een bord met keien.'), icon: 'flag', test: (e) => e.data && e.data.stones > 0 && e.data.top >= 1024 },
+      { id: 'points', name: T('Point hunter', 'Puntenjager'), desc: T('Score 20,000 points in one game.', 'Scoor 20.000 punten in één potje.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.score >= 20000 },
+      { id: 'roomy', name: T('Room to move', 'Ruim baan'), desc: T('Make a 2048 tile on 6×6.', 'Maak een tegel van 2048 op 6×6.'), icon: 'star', test: (e) => e.data && e.data.n === 6 && e.data.top >= 2048 },
+      { id: 'noundo', name: T('No way back', 'Geen weg terug'), desc: T('Make 2048 on 4×4 without using undo.', 'Maak 2048 op 4×4 zonder ongedaan maken.'), icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
     ],
     help: T(`<p>Swipe or use the arrow keys to slide all the tiles at once. Two equal tiles that bump into each other become one tile with double the value, and you score that value in points.</p>
       <p>After every move a new tile appears (usually a 2, sometimes a 4). Reach the <b>2048</b> tile, or keep playing for the highest score you can. The game is over when no move is possible.</p>
@@ -132,19 +132,19 @@
       let nextId = 1, busy = [], over = false;
       const tiles = new Map(); // cell index → tile
       const recKey = v === 'std' ? 'rec:std' : 'rec:var=' + v;
-      const best = () => Math.max(isLevel ? 0 : App.records('verdubbel').get(recKey, 0) || 0, st.score);
+      const best = () => Math.max(isLevel ? 0 : App.records('double-up').get(recKey, 0) || 0, st.score);
 
       const bar = ctx.bar([{ key: 'score', label: 'Score', value: 0, hl: true }, isLevel ? { key: 'best', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0 } : { key: 'best', label: T('Best', 'Record'), value: 0 }, { key: 'top', label: T('Highest', 'Hoogste'), value: 2 }]);
       const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo');
       const newBtn = ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('New game', 'Nieuw spel'), () => { if (isLevel) { ctx.clearSave(); ctx.restart(); } else if (st.moves && !over) stop(); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
       const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { if (nv === v) return; ctx.setSetting('var', nv); ctx.restart(); }, 'var');
-      const cellsEl = h('div', { class: 'vd-cells' }, ctx.range(N * N).map((i) => h('i', { class: isStone(i) ? 'stone' : null })));
-      const tilesEl = h('div', { class: 'vd-tiles' });
-      const board = h('div', { class: 'vd board', style: { '--n': N, '--g': N >= 6 ? 'clamp(5px, 1.6vw, 8px)' : N === 5 ? 'clamp(6px, 2vw, 9px)' : null }, role: 'application', 'aria-label': T('Board, use the arrow keys', 'Speelveld, gebruik pijltjestoetsen') }, cellsEl, tilesEl);
+      const cellsEl = h('div', { class: 'du-cells' }, ctx.range(N * N).map((i) => h('i', { class: isStone(i) ? 'stone' : null })));
+      const tilesEl = h('div', { class: 'du-tiles' });
+      const board = h('div', { class: 'du board', style: { '--n': N, '--g': N >= 6 ? 'clamp(5px, 1.6vw, 8px)' : N === 5 ? 'clamp(6px, 2vw, 9px)' : null }, role: 'application', 'aria-label': T('Board, use the arrow keys', 'Speelveld, gebruik pijltjestoetsen') }, cellsEl, tilesEl);
 
       function cls(t) {
         const d = String(t.v).length;
-        return 'vd-t ' + (t.v > GOAL ? 'vmax' : 'v' + t.v) + (d >= 3 ? ' d' + Math.min(5, d) : '');
+        return 'du-t ' + (t.v > GOAL ? 'vmax' : 'v' + t.v) + (d >= 3 ? ' d' + Math.min(5, d) : '');
       }
       function makeTile(i, v, anim) {
         const t = { id: nextId++, v, i, el: h('div', null, h('b', null, String(v))) };
@@ -317,7 +317,7 @@
         else if ((e.key === 'z' && (e.metaKey || e.ctrlKey)) || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); doUndo(); }
       });
 
-      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' ? h('div', { class: 'vd-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'vd-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'vd-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
+      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' ? h('div', { class: 'du-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'du-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'du-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
       if (fresh) { spawn(); spawn(); }
       else rebuild();
       update();

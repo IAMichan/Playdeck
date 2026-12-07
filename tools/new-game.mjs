@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /* New game:  node tools/new-game.mjs <id> "<English name>" <Category> ["<Dutch name>"]
    Creates js/games/<id>.js with a working starting point and adds the id to js/games/registry.js.
-   Categories: Logica, Puzzel, Woord, Arcade, Bord, Kaart, Kennis.
+   Categories: logic, puzzle, words, arcade, board, cards, trivia.
    All texts in the template are T('English', 'Nederlands') (see js/core/i18n.js). */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const [id, name, cat = 'Puzzel', nlName = name] = process.argv.slice(2);
-const CATS = ['Logica', 'Puzzel', 'Woord', 'Arcade', 'Bord', 'Kaart', 'Kennis'];
+const [id, name, cat = 'puzzle', nlName = name] = process.argv.slice(2);
+const CATS = ['logic', 'puzzle', 'words', 'arcade', 'board', 'cards', 'trivia'];
 if (!id || !/^[a-z][a-z0-9-]*$/.test(id) || !name) { console.error('Usage: node tools/new-game.mjs <id> "<English name>" <Category> ["<Dutch name>"]'); process.exit(1); }
 if (!CATS.includes(cat)) { console.error('Category must be one of: ' + CATS.join(', ')); process.exit(1); }
 const file = join(root, 'js/games', id + '.js');

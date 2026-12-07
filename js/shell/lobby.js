@@ -25,7 +25,7 @@
 
   /** The active profile's saved option preferences for a game, so both devices play the same. */
   function prefs(game) {
-    const pre = 'speelkamer:' + App.profile.key('g:' + game.id + ':set:'), out = {};
+    const pre = App.legacy.PREFIX + App.profile.key('g:' + game.id + ':set:'), out = {};
     Object.keys(localStorage).forEach((k) => {
       if (!k.startsWith(pre)) return;
       const name = k.slice(pre.length);

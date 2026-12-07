@@ -1,4 +1,4 @@
-/* beurtpush: sends the turn notifications of At your pace as Web Push.
+/* turn-push: sends the turn notifications of At your pace as Web Push.
    Private edge function (Deno) on Infaris Hosting. Hosting calls it every minute (see infaris.toml);
    a private function is only reachable with Hosting's signature, not by visitors.
    It fetches the queue with sk_push_take (Data API, public key + own token) and sends an encrypted
@@ -9,20 +9,22 @@
 
    Variables:   DATA_URL, DATA_KEY (public, in infaris.toml)
    Secrets:     PUSH_TOKEN (token for sk_push_take), VAPID_PRIVATE_JWK (JSON with d, x, y)
-                set with: infaris-guard hosting functions secrets set beurtpush <KEY> --value-stdin */
+                set with: infaris-guard hosting functions secrets set turn-push <KEY> --value-stdin */
 import { importVapid, sendPush } from './webpush.js';
 
 // game names for the notification; an unknown game becomes 'a game' / 'een potje'
 const NAMES = {
-  en: { bke: 'Tic-Tac-Toe', vieropeenrij: 'Four in a Row', reversi: 'Reversi', schaken: 'Chess', kamertje: 'Dots and Boxes', zeeslag: 'Sea Battle', pesten: 'Crazy Eights', woordbord: 'Word Board' },
-  nl: { bke: 'Boter, kaas en eieren', vieropeenrij: 'Vier op een rij', reversi: 'Reversi', schaken: 'Schaken', kamertje: 'Kamertje verhuren', zeeslag: 'Zeeslag', pesten: 'Pesten', woordbord: 'Woordbord' },
+  en: { 'tic-tac-toe': 'Tic-Tac-Toe', 'four-in-a-row': 'Four in a Row', reversi: 'Reversi', chess: 'Chess', 'dots-and-boxes': 'Dots and Boxes', 'sea-battle': 'Sea Battle', 'crazy-eights': 'Crazy Eights', 'word-board': 'Word Board' },
+  nl: { 'tic-tac-toe': 'Boter, kaas en eieren', 'four-in-a-row': 'Vier op een rij', reversi: 'Reversi', chess: 'Schaken', 'dots-and-boxes': 'Kamertje verhuren', 'sea-battle': 'Zeeslag', 'crazy-eights': 'Pesten', 'word-board': 'Woordbord' },
 };
+// game ids from before the rename (see js/core/legacy.js), for messages queued before the migration
+const OLD_IDS = { bke: 'tic-tac-toe', vieropeenrij: 'four-in-a-row', schaken: 'chess', kamertje: 'dots-and-boxes', zeeslag: 'sea-battle', pesten: 'crazy-eights', woordbord: 'word-board' };
 
 /** Text of a notification in the given language ('en' default, or 'nl'). */
 export function message(item, lang = 'en') {
   const nl = lang === 'nl', T = (en, d) => (nl ? d : en);
-  const game = NAMES[nl ? 'nl' : 'en'][item.game] || T('a game', 'een potje'), from = item.from || T('Your opponent', 'Je tegenstander');
-  const url = '#/beurt/' + item.game_id;
+  const game = NAMES[nl ? 'nl' : 'en'][OLD_IDS[item.game] || item.game] || T('a game', 'een potje'), from = item.from || T('Your opponent', 'Je tegenstander');
+  const url = '#/turn/' + item.game_id;
   switch (item.kind) {
     case 'challenge': return { title: T('New challenge', 'Nieuwe uitdaging'), body: T(from + ' challenges you to ' + game + '. ' + from + ' goes first.', from + ' daagt je uit voor ' + game + '. ' + from + ' begint.'), url };
     case 'join': return { title: T('Your move', 'Jij bent aan zet'), body: T(from + ' joined ' + game + '. You go first.', from + ' doet mee met ' + game + '. Jij begint.'), url };
@@ -59,11 +61,11 @@ export async function drain(env, opts = {}) {
     await Promise.all(items.map(async (it) => {
       const m = message(it), d = message(it, 'nl');
       try {
-        const status = await sendPush(it, { title: m.title, body: m.body, url: m.url, tag: 'beurt-' + it.game_id, nl: { title: d.title, body: d.body } }, vapid, { fetch: opts.fetch, topic: 'b' + String(it.game_id).replace(/-/g, '').slice(0, 30) });
+        const status = await sendPush(it, { title: m.title, body: m.body, url: m.url, tag: 'turn-' + it.game_id, nl: { title: d.title, body: d.body } }, vapid, { fetch: opts.fetch, topic: 'b' + String(it.game_id).replace(/-/g, '').slice(0, 30) });
         if (status === 404 || status === 410) { out.gone++; await rpc(env, 'sk_push_forget', { p_token: env.PUSH_TOKEN, p_endpoint: it.endpoint }); }
         else if (status >= 200 && status < 300) out.sent++;
-        else { out.failed++; console.warn('beurtpush: push service returned ' + status + ' for ' + new URL(it.endpoint).host); }
-      } catch (e) { out.failed++; console.warn('beurtpush: sending failed', String(e).slice(0, 200)); }
+        else { out.failed++; console.warn('turn-push: push service returned ' + status + ' for ' + new URL(it.endpoint).host); }
+      } catch (e) { out.failed++; console.warn('turn-push: sending failed', String(e).slice(0, 200)); }
     }));
     if (items.length < 200) break;
   }
@@ -77,10 +79,10 @@ export default {
     if (!env.PUSH_TOKEN || !env.VAPID_PRIVATE_JWK || !env.DATA_URL) return Response.json({ error: 'not configured' }, { status: 500 });
     try {
       const r = await drain(env);
-      if (r.sent || r.gone || r.failed) console.log('beurtpush', JSON.stringify(r));
+      if (r.sent || r.gone || r.failed) console.log('turn-push', JSON.stringify(r));
       return Response.json(r);
     } catch (e) {
-      console.error('beurtpush', String(e).slice(0, 300));
+      console.error('turn-push', String(e).slice(0, 300));
       return Response.json({ error: 'failed' }, { status: 500 });
     }
   },

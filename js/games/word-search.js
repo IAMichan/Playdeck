@@ -98,35 +98,35 @@
   }
 
   const css = `
-  .wz-head { display: flex; align-items: baseline; gap: 8px; }
-  .wz-head b { font-size: 18px; letter-spacing: -.02em; }
-  .wz-head span { color: var(--muted); font-size: 13px; }
-  .wz-grid { position: relative; width: min(100%, 480px); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 6px; box-shadow: 0 4px 0 var(--ill-shadow); touch-action: none; padding: 8px; margin-top: 6px;
+  .ws-head { display: flex; align-items: baseline; gap: 8px; }
+  .ws-head b { font-size: 18px; letter-spacing: -.02em; }
+  .ws-head span { color: var(--muted); font-size: 13px; }
+  .ws-grid { position: relative; width: min(100%, 480px); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 6px; box-shadow: 0 4px 0 var(--ill-shadow); touch-action: none; padding: 8px; margin-top: 6px;
     background-color: var(--p-paper);
     background-image: linear-gradient(rgba(58,120,201,.10) 1px, transparent 1px), linear-gradient(90deg, rgba(58,120,201,.10) 1px, transparent 1px);
-    background-size: calc((100% - 16px) / var(--wz-n)) calc((100% - 16px) / var(--wz-n)); background-position: 8px 8px; }
-  [data-theme="dark"] .wz-grid { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
-  .wz-grid::before { content: ""; position: absolute; z-index: 3; top: -12px; left: 50%; width: 96px; height: 22px; transform: translateX(-50%) rotate(-2.5deg); background: rgba(242,198,65,.72); border-left: 2px dotted rgba(255,255,255,.6); border-right: 2px dotted rgba(255,255,255,.6); pointer-events: none; }
-  .wz-cells { position: relative; display: grid; grid-template-rows: repeat(var(--wz-n), minmax(0, 1fr)); width: 100%; height: 100%; z-index: 1; line-height: 1; }
-  .wz-cells div { display: grid; place-items: center; font-weight: 700; text-transform: uppercase; color: #2A2533; font-size: var(--wz-fs); transition: color .15s, transform .15s; }
-  .wz-cells div.sel { color: #C2342C; transform: scale(1.12); }
-  .wz-cells div.tap { color: #C2342C; box-shadow: inset 0 0 0 2px #C2342C; border-radius: 50%; }
-  .wz-svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); pointer-events: none; }
-  .wz-svg line { stroke-linecap: round; }
-  .wz-svg .found { opacity: .62; mix-blend-mode: multiply; }
-  .wz-svg .drag { stroke: #F2D33A; opacity: .55; mix-blend-mode: multiply; }
-  .wz-svg .found.new { animation: wz-in .4s var(--ease); }
-  @keyframes wz-in { from { opacity: 0; stroke-dasharray: 0 40; } to { stroke-dasharray: 40 0; } }
-  .wz-list { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; width: min(100%, 520px); }
-  .wz-list span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 5px; border: 2px solid var(--ill-ink); background: var(--p-paper); box-shadow: 0 2px 0 var(--ill-shadow); color: #2A2533; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; transition: all .2s; }
-  .wz-list span i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ill-ink); background: transparent; }
-  .wz-list span b { font: inherit; }
-  .wz-list.blind span:not(.done) b { letter-spacing: .06em; }
-  .wz-list span.done { color: #6B6372; text-decoration: line-through 2px; text-decoration-color: #231F2A; box-shadow: none; transform: translateY(2px); }
+    background-size: calc((100% - 16px) / var(--ws-n)) calc((100% - 16px) / var(--ws-n)); background-position: 8px 8px; }
+  [data-theme="dark"] .ws-grid { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+  .ws-grid::before { content: ""; position: absolute; z-index: 3; top: -12px; left: 50%; width: 96px; height: 22px; transform: translateX(-50%) rotate(-2.5deg); background: rgba(242,198,65,.72); border-left: 2px dotted rgba(255,255,255,.6); border-right: 2px dotted rgba(255,255,255,.6); pointer-events: none; }
+  .ws-cells { position: relative; display: grid; grid-template-rows: repeat(var(--ws-n), minmax(0, 1fr)); width: 100%; height: 100%; z-index: 1; line-height: 1; }
+  .ws-cells div { display: grid; place-items: center; font-weight: 700; text-transform: uppercase; color: #2A2533; font-size: var(--ws-fs); transition: color .15s, transform .15s; }
+  .ws-cells div.sel { color: #C2342C; transform: scale(1.12); }
+  .ws-cells div.tap { color: #C2342C; box-shadow: inset 0 0 0 2px #C2342C; border-radius: 50%; }
+  .ws-svg { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); pointer-events: none; }
+  .ws-svg line { stroke-linecap: round; }
+  .ws-svg .found { opacity: .62; mix-blend-mode: multiply; }
+  .ws-svg .drag { stroke: #F2D33A; opacity: .55; mix-blend-mode: multiply; }
+  .ws-svg .found.new { animation: ws-in .4s var(--ease); }
+  @keyframes ws-in { from { opacity: 0; stroke-dasharray: 0 40; } to { stroke-dasharray: 40 0; } }
+  .ws-list { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; width: min(100%, 520px); }
+  .ws-list span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 5px; border: 2px solid var(--ill-ink); background: var(--p-paper); box-shadow: 0 2px 0 var(--ill-shadow); color: #2A2533; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; transition: all .2s; }
+  .ws-list span i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ill-ink); background: transparent; }
+  .ws-list span b { font: inherit; }
+  .ws-list.blind span:not(.done) b { letter-spacing: .06em; }
+  .ws-list span.done { color: #6B6372; text-decoration: line-through 2px; text-decoration-color: #231F2A; box-shadow: none; transform: translateY(2px); }
   `;
 
   App.register({
-    id: 'woordzoeker', name: T('Word Search', 'Woordzoeker'), cat: 'Woord',
+    id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
@@ -153,12 +153,12 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'snel', name: T('Eagle eye', 'Arendsoog'), desc: T('Find everything in a 10×10 grid within 90 seconds.', 'Vind alles in een 10×10-raster binnen 90 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },
-      { id: 'groot', name: T('Sleuth', 'Speurneus'), desc: T('Complete a grid of 12×12 or bigger.', 'Maak een raster van 12×12 of groter vol.'), icon: 'scan', test: (e) => e.win && e.data && e.data.size >= 12 },
+      { id: 'fast', name: T('Eagle eye', 'Arendsoog'), desc: T('Find everything in a 10×10 grid within 90 seconds.', 'Vind alles in een 10×10-raster binnen 90 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },
+      { id: 'big', name: T('Sleuth', 'Speurneus'), desc: T('Complete a grid of 12×12 or bigger.', 'Maak een raster van 12×12 of groter vol.'), icon: 'scan', test: (e) => e.win && e.data && e.data.size >= 12 },
       { id: 'blind', name: T('Secret agent', 'Geheimagent'), desc: T('Find everything with a secret list.', 'Vind alles met een geheime lijst.'), icon: 'lock', test: (e) => e.win && e.data && e.data.blind },
       { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.time > 0 },
-      { id: 'themas', name: T('Theme expert', 'Thema-expert'), desc: T('Finish puzzles in 15 different themes.', 'Maak puzzels in 15 verschillende thema\'s af.'), icon: 'starFill', test: () => App.records('woordzoeker').get('stat:themes', []).length >= 15 },
-      { id: 'woorden', name: T('Word catcher', 'Woordenvanger'), desc: T('Find 500 words in total.', 'Vind in totaal 500 woorden.'), icon: 'medal', test: () => App.records('woordzoeker').get('stat:words', 0) >= 500 },
+      { id: 'themes', name: T('Theme expert', 'Thema-expert'), desc: T('Finish puzzles in 15 different themes.', 'Maak puzzels in 15 verschillende thema\'s af.'), icon: 'starFill', test: () => App.records('word-search').get('stat:themes', []).length >= 15 },
+      { id: 'words', name: T('Word catcher', 'Woordenvanger'), desc: T('Find 500 words in total.', 'Vind in totaal 500 woorden.'), icon: 'medal', test: () => App.records('word-search').get('stat:words', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -189,17 +189,17 @@
         bar.set('t', ctx.fmtTime(left));
         if (left <= 0 && !done) timeUp();
       });
-      const head = h('div', { class: 'wz-head' }, h('span', null, T('Theme', 'Thema')), h('b', null, theme));
-      const cellsEl = h('div', { class: 'wz-cells', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, '--wz-fs': `clamp(14px, ${(68 / n).toFixed(1)}vw, ${Math.round(250 / n)}px)` } });
+      const head = h('div', { class: 'ws-head' }, h('span', null, T('Theme', 'Thema')), h('b', null, theme));
+      const cellsEl = h('div', { class: 'ws-cells', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, '--ws-fs': `clamp(14px, ${(68 / n).toFixed(1)}vw, ${Math.round(250 / n)}px)` } });
       const cells = grid.map((ch) => { const d = h('div', null, ch); cellsEl.appendChild(d); return d; });
-      const svg = ctx.svg('', 'wz-svg', `0 0 ${n} ${n}`);
+      const svg = ctx.svg('', 'ws-svg', `0 0 ${n} ${n}`);
       svg.setAttribute('stroke-width', '0.8');
       const dragLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       dragLine.setAttribute('class', 'drag'); dragLine.style.display = 'none';
       svg.appendChild(dragLine);
-      const gridEl = h('div', { class: 'wz-grid board', style: { '--wz-n': n } }, svg, cellsEl);
+      const gridEl = h('div', { class: 'ws-grid board', style: { '--ws-n': n } }, svg, cellsEl);
       const masked = (w) => w[0] + ' ' + '·'.repeat(w.length - 1).split('').join(' ');
-      const list = h('div', { class: 'wz-list' + (blind ? ' blind' : '') }, words.map((w) => (w.el = h('span', { 'aria-label': blind ? T('Word of ' + w.w.length + ' letters, starts with ' + w.w[0], 'Woord van ' + w.w.length + ' letters, begint met ' + w.w[0]) : null }, h('i'), h('b', null, blind ? masked(w.w) : w.w)))));
+      const list = h('div', { class: 'ws-list' + (blind ? ' blind' : '') }, words.map((w) => (w.el = h('span', { 'aria-label': blind ? T('Word of ' + w.w.length + ' letters, starts with ' + w.w[0], 'Woord van ' + w.w.length + ' letters, begint met ' + w.w[0]) : null }, h('i'), h('b', null, blind ? masked(w.w) : w.w)))));
 
       const rc = (i) => [(i / n) | 0, i % n];
       function cellAt(e) {

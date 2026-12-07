@@ -38,16 +38,16 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/toy.css">
-  <link rel="stylesheet" href="css/welkom.css">
+  <link rel="stylesheet" href="css/welcome.css">
   <script>
     (function () {
       try {
-        var t = JSON.parse(localStorage.getItem('speelkamer:theme') || '"auto"');
+        var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
         if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
       // New visitors (and search engines) see the welcome page first; anyone who already plays or has
-      // installed the app goes straight to the home screen. See js/shell/welkom.js.
+      // installed the app goes straight to the home screen. See js/shell/welcome.js.
       // Theme and language alone don't count: they can be set on the welcome page itself.
       var view = 'app';
       try {
@@ -56,10 +56,12 @@
         var known = false;
         for (var i = 0; i < localStorage.length; i++) {
           var k = localStorage.key(i);
-          if (k && k.indexOf('speelkamer:') === 0 && k !== 'speelkamer:theme' && k !== 'speelkamer:lang') { known = true; break; }
+          // 'speelkamer:' is the prefix from before the rename (js/core/legacy.js migrates it after this script)
+          var m = k && /^(?:playdeck|speelkamer):(.*)$/.exec(k);
+          if (m && m[1] !== 'theme' && m[1] !== 'lang' && m[1] !== 'migrated') { known = true; break; }
         }
-        if (h === 'welkom' || (h === '' && !standalone && !known)) view = 'welkom';
-      } catch (e) { /* no storage: welcome page only via #/welkom */ }
+        if (h === 'welcome' || h === 'welkom' || (h === '' && !standalone && !known)) view = 'welcome';
+      } catch (e) { /* no storage: welcome page only via #/welcome */ }
       document.documentElement.dataset.view = view;
     })();
   </script>
@@ -119,37 +121,37 @@
 <body>
   <div id="app"></div>
   <!-- Welcome page: the first page for new visitors and search engines. Plain HTML, so everything is readable
-       without JavaScript; js/shell/welkom.js makes it interactive (and Dutch via data-i18n). Reopen: #/welkom -->
-  <div id="welkom" class="lp">
-    <a class="lp-skip" href="#wk-inhoud" data-i18n="skip">Skip to content</a>
+       without JavaScript; js/shell/welcome.js makes it interactive (and Dutch via data-i18n). Reopen: #/welcome -->
+  <div id="welcome" class="lp">
+    <a class="lp-skip" href="#wc-content" data-i18n="skip">Skip to content</a>
     <header class="topbar">
       <div class="wrap">
-        <a class="brand" href="#/welkom"><span class="ui-art brand-mark"><img src="icons/icon.svg" alt="" width="32" height="32"></span>Playdeck</a>
+        <a class="brand" href="#/welcome"><span class="ui-art brand-mark"><img src="icons/icon.svg" alt="" width="32" height="32"></span>Playdeck</a>
         <nav class="lp-nav" aria-label="Main menu" data-i18n-attr="aria-label:nav">
-          <a href="#wk-spellen" data-i18n="nav.games">Games</a>
-          <a href="#wk-spelen" data-i18n="nav.play">How to play</a>
-          <a href="#wk-open-source">Open source</a>
+          <a href="#wc-all-games" data-i18n="nav.games">Games</a>
+          <a href="#wc-play" data-i18n="nav.play">How to play</a>
+          <a href="#wc-open-source">Open source</a>
         </nav>
         <div class="spacer"></div>
-        <button class="icon-btn lp-lang" id="wk-lang" type="button" title="Nederlands" aria-label="Nederlands" data-i18n-attr="title:lang;aria-label:lang">NL</button>
+        <button class="icon-btn lp-lang" id="wc-lang" type="button" title="Nederlands" aria-label="Nederlands" data-i18n-attr="title:lang;aria-label:lang">NL</button>
         <a class="icon-btn" href="https://github.com/IAMichan/playdeck" rel="noopener" title="Source code on GitHub" aria-label="Source code on GitHub" data-i18n-attr="title:source;aria-label:source">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
         </a>
-        <button class="icon-btn" id="wk-theme" type="button" title="Theme" aria-label="Toggle theme" data-i18n-attr="title:theme;aria-label:theme.toggle"></button>
+        <button class="icon-btn" id="wc-theme" type="button" title="Theme" aria-label="Toggle theme" data-i18n-attr="title:theme;aria-label:theme.toggle"></button>
         <a class="btn primary sm lp-play" href="#/" data-play data-i18n="play">Play now</a>
       </div>
     </header>
 
-    <main class="home" id="wk-inhoud" tabindex="-1">
+    <main class="home" id="wc-content" tabindex="-1">
       <div class="wrap">
         <section class="hero lp-hero">
           <div class="lp-hero-copy">
-            <a class="pill" href="#wk-open-source"><span class="dot-live"></span><span data-i18n="hero.pill">Open source · anyone can add games</span></a>
+            <a class="pill" href="#wc-open-source"><span class="dot-live"></span><span data-i18n="hero.pill">Open source · anyone can add games</span></a>
             <h1 data-i18n="hero.title"><span class="lp-n"><span data-count>28</span> free games.</span><br>One app.<br><span>Even without internet.</span></h1>
             <p data-i18n="hero.text">Puzzles, word games, arcade, board and card games. Play alone, together on one device, with someone next to you without internet, or online against friends. Right in your browser, nothing to download.</p>
             <div class="lp-cta">
               <a class="btn primary lg" href="#/" data-play data-i18n="hero.play">Play now, free</a>
-              <a class="btn lg" href="#wk-open-source" data-i18n="hero.build">Build along</a>
+              <a class="btn lg" href="#wc-open-source" data-i18n="hero.build">Build along</a>
             </div>
             <ul class="lp-facts">
               <li data-i18n="fact.account">No account needed</li>
@@ -158,11 +160,11 @@
               <li>Open source</li>
             </ul>
           </div>
-          <nav class="lp-hero-art" aria-label="Featured games" data-i18n-attr="aria-label:hero.art"><div class="lp-tiles" id="wk-tiles"><!-- tegels:start --><!-- tegels:end --></div></nav>
+          <nav class="lp-hero-art" aria-label="Featured games" data-i18n-attr="aria-label:hero.art"><div class="lp-tiles" id="wc-tiles"><!-- tiles:start --><!-- tiles:end --></div></nav>
         </section>
 
-        <section id="wk-spelen" class="lp-sec" aria-labelledby="wk-h-spelen">
-          <div class="section-h"><h2 id="wk-h-spelen" data-i18n="nav.play">How to play</h2></div>
+        <section id="wc-play" class="lp-sec" aria-labelledby="wc-h-play">
+          <div class="section-h"><h2 id="wc-h-play" data-i18n="nav.play">How to play</h2></div>
           <div class="mode-tiles lp-modes">
             <div class="mode-tile"><span class="ui-art mt-art" data-art="star"></span><h3>Solo</h3><small data-i18n="mode.solo">Difficulty levels, records, levels with stars and dozens of achievements</small></div>
             <div class="mode-tile"><span class="ui-art mt-art" data-art="calendar"></span><h3 data-i18n="daily">Daily challenge</h3><small data-i18n="mode.daily">The same puzzles for everyone, every day, with a streak</small></div>
@@ -173,18 +175,18 @@
           </div>
         </section>
 
-        <section id="wk-spellen" class="lp-sec" aria-labelledby="wk-h-spellen">
-          <div class="section-h"><h2 id="wk-h-spellen" data-i18n="games.title">All games</h2><span data-i18n="games.more"><span data-count>28</span> and more on the way</span></div>
-          <div class="chips" id="wk-cats" role="group" aria-label="Filter by category" data-i18n-attr="aria-label:games.filter"></div>
-          <div class="grid" id="wk-games"><!-- spellen:start --><!-- spellen:end --></div>
-          <a class="lp-add" href="#wk-open-source">
+        <section id="wc-all-games" class="lp-sec" aria-labelledby="wc-h-games">
+          <div class="section-h"><h2 id="wc-h-games" data-i18n="games.title">All games</h2><span data-i18n="games.more"><span data-count>28</span> and more on the way</span></div>
+          <div class="chips" id="wc-cats" role="group" aria-label="Filter by category" data-i18n-attr="aria-label:games.filter"></div>
+          <div class="grid" id="wc-games"><!-- games:start --><!-- games:end --></div>
+          <a class="lp-add" href="#wc-open-source">
             <span class="ui-art" data-art="plus"></span>
             <span><b data-i18n="add.title">Your game here?</b><small data-i18n="add.text">Playdeck is open source. Add your own game with a single file.</small></span>
           </a>
         </section>
 
-        <section id="wk-open-source" class="lp-sec" aria-labelledby="wk-h-oss">
-          <div class="section-h"><h2 id="wk-h-oss">Open source</h2></div>
+        <section id="wc-open-source" class="lp-sec" aria-labelledby="wc-h-oss">
+          <div class="section-h"><h2 id="wc-h-oss">Open source</h2></div>
           <div class="feature lp-oss">
             <div class="f-body">
               <span class="f-tag" data-i18n="oss.tag">MIT license · for everyone</span>
@@ -237,8 +239,8 @@ node tools/check.mjs
           </div>
         </section>
 
-        <section id="wk-vragen" class="lp-sec" aria-labelledby="wk-h-vragen">
-          <div class="section-h"><h2 id="wk-h-vragen" data-i18n="faq.title">Good to know</h2></div>
+        <section id="wc-faq" class="lp-sec" aria-labelledby="wc-h-faq">
+          <div class="section-h"><h2 id="wc-h-faq" data-i18n="faq.title">Good to know</h2></div>
           <div class="lp-faq">
             <details>
               <summary><h3 data-i18n="faq.1q">What does Playdeck cost?</h3></summary>
@@ -284,6 +286,7 @@ node tools/check.mjs
   <div id="toasts" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
+  <script src="js/core/legacy.js"></script>
   <script src="js/core/i18n.js"></script>
   <!-- core: building blocks -->
   <script src="js/core/registry.js"></script>
@@ -321,7 +324,7 @@ node tools/check.mjs
   <script src="js/shell/lobby.js"></script>
   <script src="js/shell/turns.js"></script>
   <script src="js/shell/settings.js"></script>
-  <script src="js/shell/welkom.js"></script>
+  <script src="js/shell/welcome.js"></script>
   <script src="js/shell/main.js"></script>
 </body>
 </html>

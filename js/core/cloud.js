@@ -3,7 +3,7 @@
 
    Sign-in: the hosted login page of Infaris Auth (code by email or passkey, also for a new account)
    with PKCE; back in the app with ?code=, which we exchange for a session. The access token (15 min) is
-   refreshed with the refresh token. The session is kept in localStorage under SESSION, outside "speelkamer:", so
+   refreshed with the refresh token. The session is kept in localStorage under SESSION, outside "playdeck:", so
    it is not itself synced or cleared.
 
    Sync: per key of App.store. Locally we track which keys changed (dirty); the server gives every change
@@ -12,10 +12,10 @@
 (function (App) {
   'use strict';
   const { store, T } = App;
-  const SESSION = 'speelkamer-cloud:session', STATE = 'speelkamer-cloud:state', PKCE = 'speelkamer-cloud:pkce', BACK = 'speelkamer-cloud:back';
-  const ANON = 'speelkamer-cloud:anon'; // anonymous Infaris account of this device, only for online play
+  const SESSION = 'playdeck-cloud:session', STATE = 'playdeck-cloud:state', PKCE = 'playdeck-cloud:pkce', BACK = 'playdeck-cloud:back';
+  const ANON = 'playdeck-cloud:anon'; // anonymous Infaris account of this device, only for online play
   /** Stays per device: language, theme, sound, vibration, active player, filter on the home screen,
-      and the content language games derive from the app language (e.g. p:<id>:g:woordbord:set:lang). */
+      and the content language games derive from the app language (e.g. p:<id>:g:word-board:set:lang). */
   const LOCAL = /^(lang|theme|sound|haptics|activeProfile|filter)$|^p:[^:]+:g:[^:]+:set:lang$/;
   const cfg = () => (App.config && App.config.cloud) || {};
   const key = () => (App.config && App.config.online && App.config.online.key) || '';
@@ -27,6 +27,12 @@
   let applying = false, timer = null, running = null, again = false;
   const listeners = new Set();
   const saveState = () => write(STATE, state);
+  // Progress was just migrated from the old Dutch names (js/core/legacy.js): push the new keys and remove the old ones
+  if (state.linked && App.legacy.migrated.length) {
+    state.dirty = state.dirty || {};
+    App.legacy.migrated.forEach(([o, n]) => { if (o !== n) state.dirty[o] = 1; if (n) state.dirty[n] = 1; });
+    saveState();
+  }
   const emit = () => listeners.forEach((fn) => { try { fn(); } catch (e) {} });
   const syncable = (k) => !LOCAL.test(k);
 
@@ -165,7 +171,8 @@
   function applyRemote(rows) {
     applying = true;
     try {
-      rows.forEach((r) => {
+      rows.map((r) => { const c = App.legacy.convertKey(r.key, r.value); return c && { key: c[0], value: c[1] }; }).filter(Boolean).forEach((r) => {
+        // rows from devices that haven't updated yet may use the old Dutch names
         if (!syncable(r.key) || (state.dirty && state.dirty[r.key])) return;
         if (r.value == null) store.del(r.key); else store.set(r.key, r.value);
       });

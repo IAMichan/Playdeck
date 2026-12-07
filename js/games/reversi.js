@@ -118,9 +118,9 @@
       const S = [6, 8, 10].includes(+(o && o.size)) ? +o.size : 8, N = S * S, m = S / 2;
       const b = Array(N).fill(null), at = (r, c) => r * S + c;
       const start = o && o.start;
-      if (start === 'rij') { b[at(m - 1, m - 1)] = 1; b[at(m, m - 1)] = 1; b[at(m - 1, m)] = 0; b[at(m, m)] = 0; }
+      if (start === 'side') { b[at(m - 1, m - 1)] = 1; b[at(m, m - 1)] = 1; b[at(m - 1, m)] = 0; b[at(m, m)] = 0; }
       else { b[at(m - 1, m - 1)] = 1; b[at(m, m)] = 1; b[at(m - 1, m)] = 0; b[at(m, m - 1)] = 0; }
-      if (start === 'gaten') {
+      if (start === 'holes') {
         // holes in mirrored pairs, outside the centre and not on a corner
         const pairs = S === 6 ? 1 : S === 8 ? 2 : 3;
         let tries = 0, made = 0;
@@ -164,20 +164,20 @@
   /* ---------- levels ---------- */
   const LV = [];
   const add = (n, size, start, ai) => { for (let i = 0; i < n; i++) LV.push([size, start, ai]); };
-  add(4, 6, 'kruis', '0'); add(2, 6, 'rij', '0'); add(4, 6, 'kruis', '1');
-  add(3, 8, 'kruis', '0'); add(5, 8, 'kruis', '1'); add(2, 8, 'rij', '1'); add(2, 8, 'gaten', '1');
-  add(2, 6, 'gaten', '1'); add(2, 10, 'gaten', '1'); add(2, 6, 'kruis', '2'); add(2, 6, 'gaten', '2');
-  add(2, 10, 'kruis', '0'); add(4, 10, 'kruis', '1'); add(2, 10, 'rij', '1'); add(2, 10, 'kruis', '2');
-  add(3, 8, 'kruis', '2'); add(2, 8, 'rij', '2'); add(1, 8, 'gaten', '2'); add(1, 10, 'gaten', '2');
+  add(4, 6, 'cross', '0'); add(2, 6, 'side', '0'); add(4, 6, 'cross', '1');
+  add(3, 8, 'cross', '0'); add(5, 8, 'cross', '1'); add(2, 8, 'side', '1'); add(2, 8, 'holes', '1');
+  add(2, 6, 'holes', '1'); add(2, 10, 'holes', '1'); add(2, 6, 'cross', '2'); add(2, 6, 'holes', '2');
+  add(2, 10, 'cross', '0'); add(4, 10, 'cross', '1'); add(2, 10, 'side', '1'); add(2, 10, 'cross', '2');
+  add(3, 8, 'cross', '2'); add(2, 8, 'side', '2'); add(1, 8, 'holes', '2'); add(1, 10, 'holes', '2');
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
-  const START_TXT = { kruis: '', rij: T(', side by side', ', naast elkaar'), gaten: T(', with holes', ', met gaten') };
-  const ruim = (size) => (size === 6 ? 6 : size === 8 ? 10 : 16);
+  const START_TXT = { cross: '', side: T(', side by side', ', naast elkaar'), holes: T(', with holes', ', met gaten') };
+  const wideMargin = (size) => (size === 6 ? 6 : size === 8 ? 10 : 16);
   const levels = {
     count: LV.length,
     worlds: [[T('Small board', 'Klein bord'), 1], [T('The real deal', 'Het echte werk'), 11], [T('Swiss cheese', 'Gatenkaas'), 23], [T('Wide field', 'Groot veld'), 31], [T('Master move', 'Meesterzet'), 41]],
     get(n) {
       const [size, start, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const need = ruim(size);
+      const need = wideMargin(size);
       return {
         options: { size, start, ai },
         goal: T('Beat the ' + AI_TXT[ai] + ' computer (', 'Win van de ' + AI_TXT[ai] + ' computer (') + size + '×' + size + START_TXT[start] + ')',
@@ -200,7 +200,7 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'reversi', name: 'Reversi', cat: 'Bord',
+    id: 'reversi', name: 'Reversi', cat: 'board',
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
     tags: 'othello flip discs',
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="9" r="2.3" fill="currentColor"/><circle cx="9" cy="15" r="2.3" fill="currentColor"/><circle cx="15" cy="15" r="2.3"/>',
@@ -214,17 +214,17 @@
     players: { min: 2, max: 2 },
     options: [
       { key: 'size', label: T('Board', 'Bord'), choices: [[6, '6×6'], [8, '8×8'], [10, '10×10']], def: 8 },
-      { key: 'start', label: T('Start', 'Start'), choices: [['kruis', T('Cross', 'Kruis')], ['rij', T('Side by side', 'Naast elkaar')], ['gaten', T('With holes', 'Met gaten')]], def: 'kruis' },
+      { key: 'start', label: T('Start', 'Start'), choices: [['cross', T('Cross', 'Kruis')], ['side', T('Side by side', 'Naast elkaar')], ['holes', T('With holes', 'Met gaten')]], def: 'cross' },
     ],
     levels,
     achievements: [
-      { id: 'hoeken', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
-      { id: 'leeg', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
-      { id: 'ruim', name: T('Overwhelming', 'Overmacht'), desc: T('Beat the computer by at least 30 discs.', 'Win van de computer met minstens 30 schijven verschil.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin >= 30) },
-      { id: 'nipt', name: T('By a whisker', 'Op het nippertje'), desc: T('Beat the computer by 2 discs or fewer.', 'Win van de computer met 2 schijven verschil of minder.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
-      { id: 'groot', name: T('Landowner', 'Grootgrondbezitter'), desc: T('Beat the computer on 10×10.', 'Win op 10×10 van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
-      { id: 'gaten', name: T('Swiss cheese', 'Gatenkaas'), desc: T('Beat the computer in a game with holes.', 'Win een potje met gaten van de computer.'), icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
-      { id: 'meester', name: T('Flip master', 'Omdraaimeester'), desc: T('Beat the hard computer on 8×8.', 'Win op 8×8 van de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
+      { id: 'corners', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
+      { id: 'wipeout', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
+      { id: 'crushing', name: T('Overwhelming', 'Overmacht'), desc: T('Beat the computer by at least 30 discs.', 'Win van de computer met minstens 30 schijven verschil.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin >= 30) },
+      { id: 'close', name: T('By a whisker', 'Op het nippertje'), desc: T('Beat the computer by 2 discs or fewer.', 'Win van de computer met 2 schijven verschil of minder.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
+      { id: 'big', name: T('Landowner', 'Grootgrondbezitter'), desc: T('Beat the computer on 10×10.', 'Win op 10×10 van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
+      { id: 'holes', name: T('Swiss cheese', 'Gatenkaas'), desc: T('Beat the computer in a game with holes.', 'Win een potje met gaten van de computer.'), icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
+      { id: 'master', name: T('Flip master', 'Omdraaimeester'), desc: T('Beat the hard computer on 8×8.', 'Win op 8×8 van de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `

@@ -51,7 +51,7 @@
   const DK = '#231F2A', SK = '#F2C9A0', GR = '#9AA3AE', NV = '#22324F', BR = '#8A5A33', WH = '#FBF6EA';
   const eye = (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + (r || 1.8) + '" fill="' + DK + '" stroke="none"/>';
   const THEMES = {
-    dieren: { name: T('Animals', 'Dieren'), sym: [
+    animals: { name: T('Animals', 'Dieren'), sym: [
       // cat
       '<path d="M10 22L9 7l10 7h10l10-7-1 15c3 4 3 9 1 12-3 6-9 8-15 8s-12-2-15-8c-2-3-2-8 1-12z" fill="' + O + '"/><path d="M12 11l2 6M36 11l-2 6" fill="none"/>' + eye(18, 26) + eye(30, 26) + '<path d="M22 31h4l-2 2.5zM24 33.5v2M24 35.5c-1.5 1.5-3.5 1.5-5 0M24 35.5c1.5 1.5 3.5 1.5 5 0M8 30l7 1M8 35l7-1M40 30l-7 1M40 35l-7-1" fill="' + K + '"/>',
       // dog
@@ -89,7 +89,7 @@
       // hedgehog
       '<path d="M6 34L4 27l5-1-2-6 6 0-1-6 6 2 1-6 5 4 3-5 3 5 5-3 0 6 6-1-2 6 5 2-4 5 2 6z" fill="' + WDD + '"/><path d="M28 34c0-7 4-12 9-12 4 0 7 4 8 8l-3 2c-2 3-5 4-8 4z" fill="' + C + '"/><path d="M4 34h40" fill="none"/>' + eye(37, 27) + '<circle cx="44.5" cy="30.5" r="1.8" fill="' + DK + '"/>',
     ], tint: [O, WD, B, K, GR, WD, O, G, G, Y, Y, P, B, GR, B, G, Y, WD] },
-    eten: { name: T('Food', 'Eten'), sym: [
+    food: { name: T('Food', 'Eten'), sym: [
       // pizza slice
       '<path d="M6 12c11-5 25-5 36 0L24 44z" fill="' + Y + '"/><path d="M6 12c11-5 25-5 36 0l-2 4c-10-4-22-4-32 0z" fill="' + WD + '"/><g fill="' + R + '"><circle cx="18" cy="20" r="3.2"/><circle cx="29" cy="21" r="3.2"/><circle cx="24" cy="31" r="3"/></g><path d="M15 27l2 1M31 28l-1 2" fill="none" stroke="' + G + '" stroke-width="2"/>',
       // ice cream cone
@@ -127,7 +127,7 @@
       // pepper
       '<path d="M30 12c-6 0-10 4-12 12-2 9-6 14-11 17 9 1 17-3 21-11 3-6 5-12 2-18z" fill="' + R + '"/><path d="M30 12c1-4 4-6 7-6M28 13c2-2 5-2 7 0-1 2-4 3-7 2z" fill="' + G + '"/>' + HL('M22 22c-1 4-3 8-6 11'),
     ], tint: [Y, K, K, WD, O, Y, Y, B, K, WD, R, K, WD, R, G, Y, B, R] },
-    ruimte: { name: T('Space', 'Ruimte'), sym: [
+    space: { name: T('Space', 'Ruimte'), sym: [
       // rocket
       '<path d="M24 4c7 5 10 14 9 26H15c-1-12 2-21 9-26z" fill="' + WH + '"/><path d="M15 26l-6 8 2 5 5-5zM33 26l6 8-2 5-5-5z" fill="' + R + '"/><circle cx="24" cy="18" r="4.5" fill="' + B + '"/><path d="M18 30h12l-2 5h-8z" fill="' + GR + '"/><path d="M20 35l4 10 4-10z" fill="' + O + '"/><path d="M22 36l2 5 2-5z" fill="' + Y + '" stroke="none"/>',
       // ringed planet
@@ -165,7 +165,7 @@
       // shooting star
       '<path d="M4 40l18-14M8 44l16-12M12 46l14-11" fill="none" stroke="' + O + '" stroke-width="2.6"/><path d="M33 6l3.6 7.6 8.4 1-6.2 5.8 1.6 8.2L33 24.6l-7.4 4 1.6-8.2-6.2-5.8 8.4-1z" fill="' + Y + '"/>',
     ], tint: [R, O, Y, Y, O, B, B, NV, Y, B, G, GR, G, TC, B, Y, P, O] },
-    verkeer: { name: T('Traffic', 'Verkeer'), sym: [
+    traffic: { name: T('Traffic', 'Verkeer'), sym: [
       // car
       '<path d="M5 31v-6l5-2 5-8h16l6 8 6 2v6z" fill="' + R + '"/><path d="M17 17h6v6h-9zM26 17h4l5 6h-9z" fill="#CFE6EE"/><circle cx="14" cy="33" r="5" fill="' + DK + '"/><circle cx="34" cy="33" r="5" fill="' + DK + '"/><circle cx="14" cy="33" r="2" fill="' + GR + '" stroke="none"/><circle cx="34" cy="33" r="2" fill="' + GR + '" stroke="none"/><path d="M41 26h2" fill="none" stroke="' + Y + '" stroke-width="2.6"/>',
       // bicycle
@@ -205,7 +205,7 @@
     ], tint: [R, B, Y, B, B, G, R, R, O, B, G, K, O, R, R, R, GR, R] },
   };
   THEMES.mix = { name: 'Mix', sym: SYM, tint: TINTS };
-  const THEME_ORDER = ['mix', 'dieren', 'eten', 'ruimte', 'verkeer'];
+  const THEME_ORDER = ['mix', 'animals', 'food', 'space', 'traffic'];
   const SIZES = { '4x4': [4, 4], '4x6': [4, 6], '6x6': [6, 6], '3x4': [4, 3], '4x5': [4, 5], '5x6': [5, 6] };
   // Triples: the number of cards must be divisible by three.
   const TRIO = { '4x4': '3x4', '4x6': '4x6', '6x6': '6x6', '3x4': '3x4', '4x5': '3x4', '5x6': '5x6' };
@@ -279,7 +279,7 @@
   `;
 
   App.register({
-    id: 'memory', name: 'Memory', cat: 'Puzzel',
+    id: 'memory', name: 'Memory', cat: 'puzzle',
     desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
     tags: 'geheugen paren kaarten pairs cards concentration',
     daily: true,
@@ -307,13 +307,13 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'foutloos', name: T('Photographic memory', 'Fotografisch geheugen'), desc: T('Find all pairs on a 4×4 board without a single miss.', 'Vind alle paren van een 4×4-bord zonder één misser.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },
-      { id: 'groot', name: T('Memory like an elephant', 'Olifantengeheugen'), desc: T('Clear a 6×6 board in at most 30 moves.', 'Speel een 6×6-bord uit in hoogstens 30 zetten.'), icon: 'crown', test: (e) => e.win && e.data && e.data.cards === 36 && e.data.mode !== 'trio' && e.score <= 30 },
+      { id: 'flawless', name: T('Photographic memory', 'Fotografisch geheugen'), desc: T('Find all pairs on a 4×4 board without a single miss.', 'Vind alle paren van een 4×4-bord zonder één misser.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },
+      { id: 'elephant', name: T('Memory like an elephant', 'Olifantengeheugen'), desc: T('Clear a 6×6 board in at most 30 moves.', 'Speel een 6×6-bord uit in hoogstens 30 zetten.'), icon: 'crown', test: (e) => e.win && e.data && e.data.cards === 36 && e.data.mode !== 'trio' && e.score <= 30 },
       { id: 'trio', name: T('Triple champion', 'Drietalkampioen'), desc: T('Win a game of triples.', 'Win een potje drietallen.'), icon: 'star', test: (e) => e.win && e.data && e.data.mode === 'trio' },
-      { id: 'schuif', name: T('Unshaken', 'Niet van de wijs'), desc: T('Win a game with shuffling cards.', 'Win een potje met schuivende kaarten.'), icon: 'restart', test: (e) => e.win && e.data && e.data.mode === 'shuffle' },
-      { id: 'krap', name: T('Just in time', 'Op het nippertje'), desc: T('Win with exactly zero moves left.', 'Win met precies nul zetten over.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 && e.score === e.data.limit },
-      { id: 'themas', name: T('Collector', 'Verzamelaar'), desc: T('Play with all five themes.', 'Speel met alle vijf de thema\'s.'), icon: 'starFill', test: () => App.records('memory').get('stat:themes', []).length >= 5 },
-      { id: 'paren', name: T('Pair hunter', 'Parenjager'), desc: T('Find 500 pairs or triples in total.', 'Vind in totaal 500 paren of drietallen.'), icon: 'medal', test: () => App.records('memory').get('stat:found', 0) >= 500 },
+      { id: 'unshaken', name: T('Unshaken', 'Niet van de wijs'), desc: T('Win a game with shuffling cards.', 'Win een potje met schuivende kaarten.'), icon: 'restart', test: (e) => e.win && e.data && e.data.mode === 'shuffle' },
+      { id: 'lastmove', name: T('Just in time', 'Op het nippertje'), desc: T('Win with exactly zero moves left.', 'Win met precies nul zetten over.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 && e.score === e.data.limit },
+      { id: 'themes', name: T('Collector', 'Verzamelaar'), desc: T('Play with all five themes.', 'Speel met alle vijf de thema\'s.'), icon: 'starFill', test: () => App.records('memory').get('stat:themes', []).length >= 5 },
+      { id: 'pairs', name: T('Pair hunter', 'Parenjager'), desc: T('Find 500 pairs or triples in total.', 'Vind in totaal 500 paren of drietallen.'), icon: 'medal', test: () => App.records('memory').get('stat:found', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

@@ -1,4 +1,4 @@
-/* Word Board (Woordbord): a crossword turn game for two players on its own 11×11 board.
+/* Word Board: a crossword turn game for two players on its own 11×11 board.
    Moves (small and JSON-serializable):
      { w: [[r, c, 'a'], ...] }  place letters; an upper-case letter is a blank that counts as that letter
      { x: 'ab?' }               swap letters (from the rack, ? = blank)
@@ -376,7 +376,7 @@
 
   const game = App.registerBoardGame({
     undo: false,
-    id: 'woordbord', name: T('Word Board', 'Woordbord'), cat: 'Woord',
+    id: 'word-board', name: T('Word Board', 'Woordbord'), cat: 'words',
     desc: T('Place letters on the board and cross words with your opponent.', 'Leg letters op het bord en kruis woorden met je tegenstander.'),
     tags: T('words letters crossword board game tiles rack', 'woorden letters kruiswoord bordspel tegels rek'),
     badge: T('New', 'Nieuw'),
@@ -422,10 +422,10 @@
       + '<p>Samen op één toestel geef je het toestel na je beurt door; je letters blijven verborgen tot je ze zelf toont.</p>'
       + '<p>De taal van de woorden is die van de speler die het potje begint.</p>'),
     achievements: [
-      { id: 'volrek', name: T('Full Rack', 'Volle rek'), desc: T('Play all seven letters in one turn.', 'Leg alle zeven letters in één beurt.'), icon: 'starFill', test: (e) => !!(e.data && e.data.bingos > 0) },
-      { id: 'voltreffer', name: T('Direct Hit', 'Voltreffer'), desc: T('Score 50 points or more in one turn.', 'Scoor 50 punten of meer met één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.top >= 50) },
-      { id: 'bouwer', name: T('Word Builder', 'Woordenbouwer'), desc: T('Get 300 points or more in one game.', 'Haal 300 punten of meer in één potje.'), icon: 'trophy', test: (e) => !!(e.data && e.data.score >= 300) },
-      { id: 'meester', name: T('Board Master', 'Bordmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'fullrack', name: T('Full Rack', 'Volle rek'), desc: T('Play all seven letters in one turn.', 'Leg alle zeven letters in één beurt.'), icon: 'starFill', test: (e) => !!(e.data && e.data.bingos > 0) },
+      { id: 'directhit', name: T('Direct Hit', 'Voltreffer'), desc: T('Score 50 points or more in one turn.', 'Scoor 50 punten of meer met één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.top >= 50) },
+      { id: 'builder', name: T('Word Builder', 'Woordenbouwer'), desc: T('Get 300 points or more in one game.', 'Haal 300 punten of meer in één potje.'), icon: 'trophy', test: (e) => !!(e.data && e.data.score >= 300) },
+      { id: 'master', name: T('Board Master', 'Bordmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `
@@ -858,7 +858,7 @@
   /* The content language travels as the game setting 'lang': the lobby and async play send the saved
      settings of the creator along as session options, so both players get the same dictionary and bag.
      Keep it equal to the app language for every profile (records ignore it, see App.withoutLang). */
-  const LANG_KEY = 'g:woordbord:set:lang';
+  const LANG_KEY = 'g:word-board:set:lang';
   try { (App.store.get('profiles', null) || []).forEach((p) => App.store.set('p:' + p.id + ':' + LANG_KEY, App.lang)); } catch { /* no storage */ }
   game.mount = function (root, ctx) {
     try { if (ctx.setting('lang', null) !== App.lang) ctx.setSetting('lang', App.lang); } catch { /* no storage */ }

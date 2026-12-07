@@ -28,7 +28,7 @@
       const err = new Error(msg); err.status = res.status;
       throw err;
     }
-    return data;
+    return App.legacy.fromServer(data); // server data from before the rename may carry Dutch ids
   }
 
   /** The player of the active profile, owned by the current user: create or take it over if needed. */

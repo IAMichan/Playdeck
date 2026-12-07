@@ -94,13 +94,13 @@
   /* ---------- furniture, drawn from above (viewBox 0 0 40 40) ---------- */
   const st = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const FURN = {
-    stoel: { stand: true, de: 'een stoel', on: ['zat op een stoel', 'werd gevonden op een stoel'], en: 'a chair', onEn: ['was sitting on a chair', 'was found on a chair'], art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
-    tapijt: { stand: true, de: 'een tapijt', on: ['stond op een tapijt', 'werd gevonden op een tapijt'], en: 'a rug', onEn: ['was standing on a rug', 'was found on a rug'], art: `<rect x="5" y="7" width="30" height="26" rx="1.5" fill="#B9483F" ${st}/><rect x="8.5" y="10.5" width="23" height="19" fill="none" stroke="#F3D9A4" stroke-width="1.4" stroke-dasharray="2.2 1.6"/><path d="M20 13.5l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#F2C641" ${st}/><path d="M7 7V4.5M11 7V4.5M15 7V4.5M19 7V4.5M23 7V4.5M27 7V4.5M31 7V4.5M7 33v2.5M11 33v2.5M15 33v2.5M19 33v2.5M23 33v2.5M27 33v2.5M31 33v2.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` },
-    tafel: { stand: false, de: 'een tafel', en: 'a table', art: `<circle cx="20" cy="20.5" r="15" fill="#E2B77A" ${st}/><circle cx="20" cy="20.5" r="11" fill="none" stroke="rgba(122,78,36,.35)" stroke-width="1.3"/><path d="M11 17c3-1 5-1 7 0M23 26c3 1 5 0 6.5-1.5" stroke="rgba(122,78,36,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="20" cy="20.5" r="5" fill="#F6EBD3" ${st}/><g fill="#E0679A" ${st} stroke-width="1.2"><circle cx="18.2" cy="19.2" r="1.9"/><circle cx="21.9" cy="19.4" r="1.9"/><circle cx="20" cy="22.3" r="1.9"/></g>` },
+    chair: { stand: true, de: 'een stoel', on: ['zat op een stoel', 'werd gevonden op een stoel'], en: 'a chair', onEn: ['was sitting on a chair', 'was found on a chair'], art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
+    rug: { stand: true, de: 'een tapijt', on: ['stond op een tapijt', 'werd gevonden op een tapijt'], en: 'a rug', onEn: ['was standing on a rug', 'was found on a rug'], art: `<rect x="5" y="7" width="30" height="26" rx="1.5" fill="#B9483F" ${st}/><rect x="8.5" y="10.5" width="23" height="19" fill="none" stroke="#F3D9A4" stroke-width="1.4" stroke-dasharray="2.2 1.6"/><path d="M20 13.5l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#F2C641" ${st}/><path d="M7 7V4.5M11 7V4.5M15 7V4.5M19 7V4.5M23 7V4.5M27 7V4.5M31 7V4.5M7 33v2.5M11 33v2.5M15 33v2.5M19 33v2.5M23 33v2.5M27 33v2.5M31 33v2.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` },
+    table: { stand: false, de: 'een tafel', en: 'a table', art: `<circle cx="20" cy="20.5" r="15" fill="#E2B77A" ${st}/><circle cx="20" cy="20.5" r="11" fill="none" stroke="rgba(122,78,36,.35)" stroke-width="1.3"/><path d="M11 17c3-1 5-1 7 0M23 26c3 1 5 0 6.5-1.5" stroke="rgba(122,78,36,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="20" cy="20.5" r="5" fill="#F6EBD3" ${st}/><g fill="#E0679A" ${st} stroke-width="1.2"><circle cx="18.2" cy="19.2" r="1.9"/><circle cx="21.9" cy="19.4" r="1.9"/><circle cx="20" cy="22.3" r="1.9"/></g>` },
     plant: { stand: false, de: 'een plant', en: 'a plant', art: `<g fill="#9CC9B0" ${st}><path d="M20 22C16 16 9.5 14 5 15c3 1.5 7 4 10 8z"/><path d="M20 22c4-6 10.5-8 15-7-3 1.5-7 4-10 8z"/><path d="M20 22c-3.5-6-3-12.5 0-17 3 4.5 3.5 11 0 17z"/><path d="M20 22c-5-4-10-10-9.5-15 3.5 2.5 7 8 9.5 15z"/><path d="M20 22c5-4 10-10 9.5-15-3.5 2.5-7 8-9.5 15z"/></g><path d="M11.5 23h17l-2.2 12h-12.6z" fill="#C8643B" ${st}/><rect x="10.5" y="21" width="19" height="4" rx="1.2" fill="#DE7C52" ${st}/>` },
-    kast: { stand: false, de: 'een kast', en: 'a bookcase', art: `<rect x="5" y="5" width="30" height="30" rx="1.5" fill="#8A5A35" ${st}/><rect x="8" y="8" width="24" height="10.5" fill="#5E3B22"/><rect x="8" y="21.5" width="24" height="10.5" fill="#5E3B22"/><g ${st} stroke-width="1.1"><rect x="9" y="9.5" width="3" height="9" fill="#D6453D"/><rect x="12" y="10.5" width="3" height="8" fill="#F6EBD3"/><rect x="15" y="9.5" width="2.6" height="9" fill="#3A78C9"/><rect x="17.6" y="11" width="3" height="7.5" fill="#F2C641"/><rect x="24" y="10" width="3" height="8.5" fill="#4E9F5E"/><rect x="27" y="9.5" width="3" height="9" fill="#F6EBD3"/><rect x="9" y="23" width="3" height="9" fill="#F2C641"/><rect x="12" y="23.5" width="3" height="8.5" fill="#4E9F5E"/><rect x="18" y="22.5" width="3" height="9.5" fill="#D6453D"/><rect x="21" y="23.5" width="3" height="8.5" fill="#F6EBD3"/><rect x="24" y="22.5" width="3" height="9.5" fill="#3A78C9"/></g><path d="M8 18.5h24M8 32h24" ${st}/>` },
+    bookcase: { stand: false, de: 'een kast', en: 'a bookcase', art: `<rect x="5" y="5" width="30" height="30" rx="1.5" fill="#8A5A35" ${st}/><rect x="8" y="8" width="24" height="10.5" fill="#5E3B22"/><rect x="8" y="21.5" width="24" height="10.5" fill="#5E3B22"/><g ${st} stroke-width="1.1"><rect x="9" y="9.5" width="3" height="9" fill="#D6453D"/><rect x="12" y="10.5" width="3" height="8" fill="#F6EBD3"/><rect x="15" y="9.5" width="2.6" height="9" fill="#3A78C9"/><rect x="17.6" y="11" width="3" height="7.5" fill="#F2C641"/><rect x="24" y="10" width="3" height="8.5" fill="#4E9F5E"/><rect x="27" y="9.5" width="3" height="9" fill="#F6EBD3"/><rect x="9" y="23" width="3" height="9" fill="#F2C641"/><rect x="12" y="23.5" width="3" height="8.5" fill="#4E9F5E"/><rect x="18" y="22.5" width="3" height="9.5" fill="#D6453D"/><rect x="21" y="23.5" width="3" height="8.5" fill="#F6EBD3"/><rect x="24" y="22.5" width="3" height="9.5" fill="#3A78C9"/></g><path d="M8 18.5h24M8 32h24" ${st}/>` },
     piano: { stand: false, de: 'een piano', en: 'a piano', art: `<rect x="5" y="6" width="30" height="28" rx="2" fill="#2B2420" ${st}/><path d="M9 10h22" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-linecap="round"/><rect x="7" y="23" width="26" height="9" fill="#F6EBD3" ${st} stroke-width="1.3"/><g fill="${INK}"><rect x="10" y="23" width="2" height="5"/><rect x="14" y="23" width="2" height="5"/><rect x="20" y="23" width="2" height="5"/><rect x="24" y="23" width="2" height="5"/><rect x="28" y="23" width="2" height="5"/></g><path d="M13 23v9M17.5 23v9M22.5 23v9M27 23v9" stroke="${INK}" stroke-width=".9"/><circle cx="14" cy="16" r="2.2" fill="#F2C641" ${st} stroke-width="1.2"/>` },
-    bank: { stand: true, de: 'een bank', on: ['zat op een bank', 'werd gevonden op een bank'], en: 'a sofa', onEn: ['was sitting on a sofa', 'was found on a sofa'], art: `<rect x="3.5" y="9" width="33" height="24" rx="5" fill="#9C7FD6" ${st}/><rect x="3.5" y="9" width="33" height="7" rx="3.5" fill="#7B5CC8" ${st}/><rect x="3.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><rect x="30.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><path d="M20 17v14" stroke="${INK}" stroke-width="1.4"/><path d="M13 21h3M24 21h3" stroke="rgba(255,255,255,.35)" stroke-width="1.6" stroke-linecap="round"/>` },
+    sofa: { stand: true, de: 'een bank', on: ['zat op een bank', 'werd gevonden op een bank'], en: 'a sofa', onEn: ['was sitting on a sofa', 'was found on a sofa'], art: `<rect x="3.5" y="9" width="33" height="24" rx="5" fill="#9C7FD6" ${st}/><rect x="3.5" y="9" width="33" height="7" rx="3.5" fill="#7B5CC8" ${st}/><rect x="3.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><rect x="30.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><path d="M20 17v14" stroke="${INK}" stroke-width="1.4"/><path d="M13 21h3M24 21h3" stroke="rgba(255,255,255,.35)" stroke-width="1.6" stroke-linecap="round"/>` },
   };
   const LEVELS = {
     easy: { n: 5, rooms: 4, min: 0, label: T('Easy', 'Makkelijk') },
@@ -108,8 +108,8 @@
     hard: { n: 7, rooms: 6, min: 1, label: T('Hard', 'Moeilijk') },
     xl: { n: 8, rooms: 7, min: 1, label: T('Manor', 'Landhuis') },
   };
-  const BLOCK = { easy: ['tafel', 'plant', 'kast'], normal: ['tafel', 'plant', 'kast', 'piano'], hard: ['tafel', 'plant', 'kast', 'piano'], xl: ['tafel', 'plant', 'kast', 'piano'] };
-  const STAND = { easy: ['stoel', 'tapijt'], normal: ['stoel', 'tapijt'], hard: ['stoel', 'tapijt', 'bank'], xl: ['stoel', 'tapijt', 'bank'] };
+  const BLOCK = { easy: ['table', 'plant', 'bookcase'], normal: ['table', 'plant', 'bookcase', 'piano'], hard: ['table', 'plant', 'bookcase', 'piano'], xl: ['table', 'plant', 'bookcase', 'piano'] };
+  const STAND = { easy: ['chair', 'rug'], normal: ['chair', 'rug'], hard: ['chair', 'rug', 'sofa'], xl: ['chair', 'rug', 'sofa'] };
 
   /* ---------- stories: each case gets its own short story (gives away no place or murderer) ---------- */
   const OCCASION = ['Tijdens het jaarlijkse zomerfeest', 'Op een stormachtige herfstavond', 'Na het kerstdiner', 'Tijdens een verjaardagsfeest', 'Op de avond van de grote veiling',
@@ -299,7 +299,7 @@
       for (let i = 0; i < nBlock && i < free.length; i++) furn[free[i]] = pick(BLOCK[level]);
       const open = shuffle(range(NN).filter((c) => !furn[c]));
       const nStand = Math.round(N * 0.9) + rand(2);
-      for (let i = 0; i < nStand && i < open.length; i++) furn[open[i]] = STAND[level].length > 2 && random() < 0.25 ? 'bank' : random() < 0.55 ? 'stoel' : 'tapijt';
+      for (let i = 0; i < nStand && i < open.length; i++) furn[open[i]] = STAND[level].length > 2 && random() < 0.25 ? 'sofa' : random() < 0.55 ? 'chair' : 'rug';
       // the murderer's room must have at least one more free cell, else trivial
       const names = shuffle(NAMES.slice()).slice(0, P - 1).sort();
       names.push(pick(VICTIMS));
@@ -501,18 +501,18 @@
   })();
 
   App.register({
-    id: 'moorddoku',
+    id: 'murderdoku',
     name: T('Murderdoku', 'Moorddoku'),
-    cat: 'Logica',
+    cat: 'logic',
     badge: T('New', 'Nieuw'),
     featured: true,
     /** Illustration for 'Featured': a small floor plan with rooms, suspects and the victim. */
     preview() {
       const h = App.h;
-      App.injectCss('moorddoku', css);
+      App.injectCss('murderdoku', css);
       const reg = [0, 0, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3, 4, 2, 2, 3, 3, 4, 4, 2, 3, 4, 4, 4, 2];
       const fl = ['wood', 'garden', 'checker', 'tiles', 'marble'];
-      const furn = { 0: 'plant', 7: 'kast', 11: 'stoel', 14: 'tafel', 20: 'tapijt', 22: 'plant' };
+      const furn = { 0: 'plant', 7: 'bookcase', 11: 'chair', 14: 'table', 20: 'rug', 22: 'plant' };
       const who = { 1: 'Anna', 8: 'Daan', 12: 'Eva', 15: 'Gijs', 23: 'Floor' };
       return h('div', { class: 'md-mini' }, reg.map((r, i) => {
         const cell = h('div', { class: 'fl-' + fl[r], style: { boxShadow: walls(reg, 5, i).replace(/2\.5px/g, '1.8px') } });
@@ -581,9 +581,9 @@
       { id: 'race', name: T('Swift justice', 'Snelrecht'), desc: T('Solve a case in a time race.', 'Los een zaak op in een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
       { id: 'nocross', name: T('All in your head', 'Alles in je hoofd'), desc: T('Solve a case without crosses.', 'Los een zaak op zonder kruisjes.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.nocross },
       { id: 'sherlock', name: 'Sherlock', desc: T('Solve Hard or the Manor without hints.', 'Los Moeilijk of het Landhuis op zonder hints.'), icon: 'search', test: (e) => e.win && e.hints === 0 && e.data && (e.data.level === 'hard' || e.data.level === 'xl') },
-      { id: 'snel', name: T('Quick sleuth', 'Vlotte speurneus'), desc: T('Solve an easy case within 1 minute.', 'Los een makkelijke zaak op binnen 1 minuut.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.level === 'easy' && e.score <= 60 },
-      { id: 'z25', name: T('Detective', 'Rechercheur'), desc: T('Solve 25 cases.', 'Los 25 zaken op.'), icon: 'medal', test: () => App.records('moorddoku').get('stat:solved', 0) >= 25 },
-      { id: 'z100', name: T('Chief inspector', 'Hoofdinspecteur'), desc: T('Solve 100 cases.', 'Los 100 zaken op.'), icon: 'trophy', test: () => App.records('moorddoku').get('stat:solved', 0) >= 100 },
+      { id: 'fast', name: T('Quick sleuth', 'Vlotte speurneus'), desc: T('Solve an easy case within 1 minute.', 'Los een makkelijke zaak op binnen 1 minuut.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.level === 'easy' && e.score <= 60 },
+      { id: 'cases25', name: T('Detective', 'Rechercheur'), desc: T('Solve 25 cases.', 'Los 25 zaken op.'), icon: 'medal', test: () => App.records('murderdoku').get('stat:solved', 0) >= 25 },
+      { id: 'cases100', name: T('Chief inspector', 'Hoofdinspecteur'), desc: T('Solve 100 cases.', 'Los 100 zaken op.'), icon: 'trophy', test: () => App.records('murderdoku').get('stat:solved', 0) >= 100 },
     ],
     css,
     mount(root, ctx) {
@@ -651,9 +651,9 @@
           style: { boxShadow: walls(pz.reg, N, i) },
           onclick: () => tapCell(i),
           role: 'button',
-          'aria-label': rn(pz.rooms[r]) + ', ' + LET[i % N] + ((i / N | 0) + 1) + (f ? ', ' + T(FURN[f].en.replace(/^an? /, ''), f) : ''),
+          'aria-label': rn(pz.rooms[r]) + ', ' + LET[i % N] + ((i / N | 0) + 1) + (f ? ', ' + T(FURN[f].en.replace(/^an? /, ''), FURN[f].de.replace(/^een /, '')) : ''),
         });
-        el.title = rn(pz.rooms[r]) + (f ? ' · ' + T(FURN[f].en.replace(/^an? /, ''), f) : '');
+        el.title = rn(pz.rooms[r]) + (f ? ' · ' + T(FURN[f].en.replace(/^an? /, ''), FURN[f].de.replace(/^een /, '')) : '');
         return el;
       });
       cells.forEach((c) => boardEl.appendChild(c));
@@ -827,5 +827,5 @@
     },
   });
 
-  App.moorddoku = { generate, solve }; // exposed for tests
+  App.murderdoku = { generate, solve }; // exposed for tests
 })();

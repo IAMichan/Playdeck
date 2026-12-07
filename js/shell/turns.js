@@ -1,8 +1,8 @@
 /* At your pace ("Op je gemak"): turn-based games each player plays at their own moment, with a notification when it's your turn.
-   - #/beurten                    overview: your turn, waiting for the other player, invitations, finished
-   - #/beurten/nieuw[/<game>]     new game against a friend or via an invite link
-   - #/beurten/doe-mee/<code>     join via a shared link
-   - #/beurt/<id>                 play a game
+   - #/turns                    overview: your turn, waiting for the other player, invitations, finished
+   - #/turns/new[/<game>]       new game against a friend or via an invite link
+   - #/turns/join/<code>       join via a shared link
+   - #/turn/<id>                 play a game
    The server (sk_async_*) only stores the moves; the board game engine (js/core/turnbased.js) replays them.
    Notifications: in the app (home screen, toast), as a system notification while the app is open in the background,
    and via periodic background sync (sw.js) where the browser supports it. */
@@ -14,7 +14,7 @@
   let live = null; // the open game: { id, m, timer, ... }
 
   const asyncGames = () => App.games.filter((g) => g.async);
-  const link = (code) => location.origin + location.pathname + '#/beurten/doe-mee/' + code;
+  const link = (code) => location.origin + location.pathname + '#/turns/join/' + code;
   const err = (e) => App.toast(/too many/.test(e && e.message) ? T('You already have 50 games in progress', 'Je hebt al 50 lopende potjes') : /unknown/.test(e && e.message) ? T('Unknown friend code', 'Onbekende vriendcode') : /own code/.test(e && e.message) ? T('That is your own code', 'Dat is je eigen code') : T('No connection to the server', 'Geen verbinding met de server'));
   const ago = (t) => {
     const m = (Date.now() - Date.parse(t)) / 60000;
@@ -51,15 +51,15 @@
       const a = App.profile.get('online', null), c = (App.config && App.config.online) || {};
       if (!a || !a.id || !c.url || !('caches' in window)) return;
       try {
-        const cache = await caches.open('sk-meta');
-        const prev = await cache.match('beurten').then((r) => (r ? r.json() : {})).catch(() => ({}));
-        await cache.put('beurten', new Response(JSON.stringify({ url: c.url, key: c.key, id: a.id, secret: a.secret, seen: prev.seen || {}, names: gameNames(), lang: App.lang })));
+        const cache = await caches.open('playdeck-meta');
+        const prev = await cache.match('turns').then((r) => (r ? r.json() : {})).catch(() => ({}));
+        await cache.put('turns', new Response(JSON.stringify({ url: c.url, key: c.key, id: a.id, secret: a.secret, seen: prev.seen || {}, names: gameNames(), lang: App.lang })));
         const reg = await navigator.serviceWorker.ready;
-        if (reg.periodicSync && Notification.permission === 'granted') await reg.periodicSync.register('beurten', { minInterval: 15 * 60 * 1000 }).catch(() => {});
+        if (reg.periodicSync && Notification.permission === 'granted') await reg.periodicSync.register('turns', { minInterval: 15 * 60 * 1000 }).catch(() => {});
         await N.subscribe(reg);
       } catch (e) {}
     },
-    /** Web Push: register this device with the push service (server/functions/beurtpush), also for when the app is closed.
+    /** Web Push: register this device with the push service (server/functions/turn-push), also for when the app is closed.
         On an iPhone that only works from Playdeck on the Home Screen (iOS 16.4 or newer). */
     async subscribe(reg) {
       const key = ((App.config && App.config.online) || {}).vapid;
@@ -96,7 +96,7 @@
   function notify(g) {
     const game = App.byId[g.game], title = T('Your move', 'Jij bent aan zet'), body = (g.from || T('Your opponent', 'Je tegenstander')) + T(' made a move in ', ' heeft gezet in ') + (game ? game.name : T('a game', 'een potje'));
     if (document.hidden && N.state() === 'granted') {
-      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, tag: 'beurt-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/beurt/' + g.id } })).catch(() => {});
+      navigator.serviceWorker.ready.then((reg) => reg.showNotification(title, { body, tag: 'turn-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/turn/' + g.id } })).catch(() => {});
       markSeen(g);
     } else if (!document.hidden) {
       App.toast(body + T('. It\'s your move.', '. Jij bent aan zet.'), 3500);
@@ -106,10 +106,10 @@
   /** The service worker need not announce a turn the app already announced. */
   function markSeen(g) {
     if (!('caches' in window)) return;
-    caches.open('sk-meta').then(async (c) => {
-      const r = await c.match('beurten'); if (!r) return;
+    caches.open('playdeck-meta').then(async (c) => {
+      const r = await c.match('turns'); if (!r) return;
       const d = await r.json(); d.seen = d.seen || {}; d.seen[g.id] = g.updated_at;
-      await c.put('beurten', new Response(JSON.stringify(d)));
+      await c.put('turns', new Response(JSON.stringify(d)));
     }).catch(() => {});
   }
   function badge(n) { try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {} }
@@ -142,21 +142,21 @@
       h('p', null, navigator.onLine ? T('Online play is not set up on this installation yet.', 'Online spelen is nog niet ingesteld op deze installatie.') : T('You\'re offline. Your games are stored on the server; you can carry on as soon as you\'re back online.', 'Je bent offline. Je potjes staan op de server; zodra je weer internet hebt, kun je verder.')))]);
   }
 
-  S.screens.beurten = function (root, param) {
+  S.screens.turns = function (root, param) {
     if (!App.online.enabled()) return offline(root);
     const [sub, arg] = String(param || '').split('/');
-    if (sub === 'nieuw') return newScreen(root, arg && App.byId[arg]);
-    if (sub === 'doe-mee') return joinScreen(root, arg);
+    if (sub === 'new') return newScreen(root, arg && App.byId[arg]);
+    if (sub === 'join') return joinScreen(root, arg);
     const list = h('div', { class: 'tn-list' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
     S.page(root, T('At your pace', 'Op je gemak'), T('Play whenever it suits you', 'Spelen wanneer het jou uitkomt'), [
       h('div', { class: 'party-hero' }, S.art('clock', 'ph-art'),
         h('div', null, h('b', null, T('Take turns, whenever you like', 'Om de beurt, op je eigen moment')), h('small', null, T('Make your move when it suits you. The other player gets a notification and continues when it suits them.', 'Doe je zet wanneer het uitkomt. De ander krijgt een melding en speelt verder wanneer het uitkomt.')))),
-      h('button', { class: 'btn accent block lg', onclick: () => S.go('#/beurten/nieuw') }, icon('plus'), T('New game', 'Nieuw potje')),
+      h('button', { class: 'btn accent block lg', onclick: () => S.go('#/turns/new') }, icon('plus'), T('New game', 'Nieuw potje')),
       notifyCard(),
       list,
     ]);
     // back in the app: refresh the list
-    const again = () => { if (!document.hidden && location.hash.replace(/\/$/, '') === '#/beurten') S.screens.beurten(root); };
+    const again = () => { if (!document.hidden && location.hash.replace(/\/$/, '') === '#/turns') S.screens.turns(root); };
     document.removeEventListener('visibilitychange', S.turns._again || again);
     S.turns._again = again;
     document.addEventListener('visibilitychange', again);
@@ -178,7 +178,7 @@
     const status = r.status === 'open' ? T('Code ', 'Code ') + r.code + T(' · waiting for someone to join', ' · wacht tot iemand meedoet')
       : r.status === 'done' ? (r.winner === -1 ? T('Draw', 'Gelijkspel') : r.winner === r.seat ? T('Won', 'Gewonnen') : T('Lost', 'Verloren')) + (r.resigned != null ? (r.resigned === r.seat ? T(', resigned', ', opgegeven') : ', ' + (o ? o.name : T('the other player', 'de ander')) + T(' resigned', ' gaf op')) : '')
       : (r.my_turn ? T('Your move', 'Jij bent aan zet') : (o ? o.name : T('The other player', 'De ander')) + T('\'s move', ' is aan zet')) + ' · ' + ago(r.updated_at);
-    const open = () => (r.status === 'open' ? shareInvite(g, r) : S.go('#/beurt/' + r.id));
+    const open = () => (r.status === 'open' ? shareInvite(g, r) : S.go('#/turn/' + r.id));
     return h('button', { class: 'tn-row' + (r.my_turn ? ' mine' : '') + (r.status === 'done' ? ' done' : ''), onclick: open },
       g ? S.gameIcon(g, 'sm') : h('span'),
       h('div', { class: 'tn-main' }, h('b', null, (g ? g.name : r.game) + (o ? ' · ' + (o.avatar || '') + ' ' + o.name : '')), h('small', null, status)),
@@ -193,7 +193,7 @@
       h('p', { class: 'sub' }, T('Send this link to whoever you want to challenge. As soon as they join, you go first.', 'Stuur deze link naar wie je wilt uitdagen. Zodra die meedoet, begin jij.')),
       h('div', { class: 'room-code' }, h('small', null, T('Code', 'Code')), h('b', null, r.code)),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn', onclick: () => App.online.async.resign(r.id).then(() => { close(); S.go('#/beurten'); App.toast(T('Invitation withdrawn', 'Uitnodiging ingetrokken')); }).catch(err) }, T('Withdraw', 'Intrekken')),
+        h('button', { class: 'btn', onclick: () => App.online.async.resign(r.id).then(() => { close(); S.go('#/turns'); App.toast(T('Invitation withdrawn', 'Uitnodiging ingetrokken')); }).catch(err) }, T('Withdraw', 'Intrekken')),
         h('button', { class: 'btn primary', onclick: () => App.share({ text: T('Play ' + game.name + ' against me in Playdeck, whenever it suits you.', 'Speel ' + game.name + ' tegen me in Playdeck, op je eigen moment.'), url: link(r.code) }) }, icon('share'), T('Share link', 'Deel link'))),
     ]);
   }
@@ -202,9 +202,9 @@
   function newScreen(root, game) {
     if (!game || !game.async) {
       return S.page(root, T('New game', 'Nieuw potje'), T('Choose a game', 'Kies een spel'), [
-        h('div', { class: 'party-games' }, asyncGames().map((g) => h('button', { class: 'party-g', onclick: () => S.go('#/beurten/nieuw/' + g.id) },
+        h('div', { class: 'party-games' }, asyncGames().map((g) => h('button', { class: 'party-g', onclick: () => S.go('#/turns/new/' + g.id) },
           S.gameIcon(g, 'sm'), h('div', null, h('b', null, g.name), h('small', null, g.desc)), icon('arrowR', 'chev')))),
-      ], { back: () => S.go('#/beurten') });
+      ], { back: () => S.go('#/turns') });
     }
     const friends = h('div', { class: 'tn-rows' }, h('p', { class: 'pg-note' }, T('Loading friends…', 'Vrienden laden…')));
     const input = h('input', { class: 'input', placeholder: T('Friend code, e.g. K7QX2M', 'Vriendcode, bijv. K7QX2M'), maxlength: 6, style: { textTransform: 'uppercase' } });
@@ -213,8 +213,8 @@
       try {
         const r = await App.online.async.create(game, options, code);
         firstTime();
-        if (r.status === 'open') { S.go('#/beurten'); setTimeout(() => shareInvite(game, r), 60); }
-        else S.go('#/beurt/' + r.id);
+        if (r.status === 'open') { S.go('#/turns'); setTimeout(() => shareInvite(game, r), 60); }
+        else S.go('#/turn/' + r.id);
       } catch (e) { err(e); }
     }
     S.page(root, T('New game', 'Nieuw potje'), game.name, [
@@ -224,7 +224,7 @@
         h('div', { class: 'g-row', style: { maxWidth: 'none' } }, input, h('button', { class: 'btn primary', onclick: () => input.value.trim().length >= 6 ? start(input.value) : App.toast(T('Enter a friend code', 'Vul een vriendcode in')) }, T('Challenge', 'Daag uit')))),
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Or send a link', 'Of stuur een link')),
         h('button', { class: 'btn block lg', onclick: () => start('') }, icon('share'), T('Create an invite link', 'Maak een uitnodigingslink'))),
-    ], { back: () => S.go('#/beurten/nieuw') });
+    ], { back: () => S.go('#/turns/new') });
     App.online.account().then(() => App.online.friends()).then((rows) => {
       const me = App.online.friendCode();
       const fr = rows.filter((f) => f.friend_code !== me);
@@ -249,31 +249,31 @@
   }
 
   function joinScreen(root, code) {
-    S.page(root, T('At your pace', 'Op je gemak'), T('Join', 'Meedoen'), [h('p', { class: 'pg-note' }, T('Joining…', 'Meedoen…'))], { back: () => S.go('#/beurten') });
+    S.page(root, T('At your pace', 'Op je gemak'), T('Join', 'Meedoen'), [h('p', { class: 'pg-note' }, T('Joining…', 'Meedoen…'))], { back: () => S.go('#/turns') });
     App.online.async.join(code).then((r) => {
-      if (!App.byId[r.game]) { App.toast(T('This game isn\'t on this device. Update the app.', 'Dit spel staat niet op dit toestel. Werk de app bij.')); return S.go('#/beurten'); }
+      if (!App.byId[r.game]) { App.toast(T('This game isn\'t on this device. Update the app.', 'Dit spel staat niet op dit toestel. Werk de app bij.')); return S.go('#/turns'); }
       firstTime();
-      if (r.status === 'open') { App.toast(T('This is your own invitation', 'Dit is je eigen uitnodiging')); return S.go('#/beurten'); }
-      S.go('#/beurt/' + r.id);
-    }).catch(() => { App.toast(T('This invitation no longer exists', 'Deze uitnodiging bestaat niet meer')); S.go('#/beurten'); });
+      if (r.status === 'open') { App.toast(T('This is your own invitation', 'Dit is je eigen uitnodiging')); return S.go('#/turns'); }
+      S.go('#/turn/' + r.id);
+    }).catch(() => { App.toast(T('This invitation no longer exists', 'Deze uitnodiging bestaat niet meer')); S.go('#/turns'); });
   }
 
   /* ---------- a game ---------- */
-  S.screens.beurt = function (root, id) {
+  S.screens.turn = function (root, id) {
     if (!App.online.enabled()) return offline(root);
-    S.page(root, T('At your pace', 'Op je gemak'), null, [h('p', { class: 'pg-note' }, T('Loading game…', 'Potje laden…'))], { back: () => S.go('#/beurten') });
+    S.page(root, T('At your pace', 'Op je gemak'), null, [h('p', { class: 'pg-note' }, T('Loading game…', 'Potje laden…'))], { back: () => S.go('#/turns') });
     App.online.async.get(id, 0).then((a) => {
       const game = App.byId[a.game];
-      if (!game) { App.toast(T('This game isn\'t on this device. Update the app.', 'Dit spel staat niet op dit toestel. Werk de app bij.')); return S.go('#/beurten'); }
-      if (location.hash !== '#/beurt/' + id) return; // navigated away in the meantime
+      if (!game) { App.toast(T('This game isn\'t on this device. Update the app.', 'Dit spel staat niet op dit toestel. Werk de app bij.')); return S.go('#/turns'); }
+      if (location.hash !== '#/turn/' + id) return; // navigated away in the meantime
       play(root, game, a);
-    }).catch(() => { App.toast(T('Couldn\'t load the game', 'Kon het potje niet laden')); S.go('#/beurten'); });
+    }).catch(() => { App.toast(T('Couldn\'t load the game', 'Kon het potje niet laden')); S.go('#/turns'); });
   };
 
   function play(root, game, a) {
     S.turnsCleanup();
     const L = live = { id: a.id, a, game, m: null, timer: null, queue: [], sending: false, warned: false, markDone: () => {} };
-    const reload = () => { if (live === L) S.go('#/beurt/' + a.id); };
+    const reload = () => { if (live === L) S.go('#/turn/' + a.id); };
     const hooks = {
       attach(m, markDone) { L.m = m; L.markDone = markDone; schedule(1500); },
       send(mv, n, next, winner) {
@@ -283,8 +283,8 @@
       },
       rematch() {
         const o = a.players[1 - a.seat];
-        if (!o || !o.friend_code) return S.go('#/beurten/nieuw/' + game.id);
-        App.online.async.create(game, a.options, o.friend_code).then((r) => S.go('#/beurt/' + r.id)).catch(err);
+        if (!o || !o.friend_code) return S.go('#/turns/new/' + game.id);
+        App.online.async.create(game, a.options, o.friend_code).then((r) => S.go('#/turn/' + r.id)).catch(err);
       },
     };
     async function flush() {

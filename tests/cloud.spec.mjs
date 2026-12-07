@@ -67,11 +67,11 @@ test('signing in is optional and syncs progress to a second device', async ({ br
   const errA = watchErrors(pa);
   await skipIntros(pa);
   await pa.addInitScript(() => {
-    if (localStorage.getItem('speelkamer:profiles')) return;
-    localStorage.setItem('speelkamer:profiles', JSON.stringify([{ id: 'p1', name: 'Sanne', avatar: '🦊', color: '#2B59FF', created: 1 }]));
-    localStorage.setItem('speelkamer:activeProfile', '"p1"');
-    localStorage.setItem('speelkamer:p:p1:g:sudoku:best:easy', '93');
-    localStorage.setItem('speelkamer:theme', '"dark"');
+    if (localStorage.getItem('playdeck:profiles')) return;
+    localStorage.setItem('playdeck:profiles', JSON.stringify([{ id: 'p1', name: 'Sanne', avatar: '🦊', color: '#2B59FF', created: 1 }]));
+    localStorage.setItem('playdeck:activeProfile', '"p1"');
+    localStorage.setItem('playdeck:p:p1:g:sudoku:best:easy', '93');
+    localStorage.setItem('playdeck:theme', '"dark"');
   });
   await pa.goto('./');
   await expect(pa.locator('#app .topbar')).toBeVisible();
@@ -89,20 +89,20 @@ test('signing in is optional and syncs progress to a second device', async ({ br
   await pb.goto('./');
   await expect(pb.locator('#app .topbar')).toBeVisible();
   await signIn(pb);
-  await expect.poll(() => pb.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:profiles'))[0].name)).toBe('Sanne');
-  expect(await pb.evaluate(() => localStorage.getItem('speelkamer:p:p1:g:sudoku:best:easy'))).toBe('93');
+  await expect.poll(() => pb.evaluate(() => JSON.parse(localStorage.getItem('playdeck:profiles'))[0].name)).toBe('Sanne');
+  expect(await pb.evaluate(() => localStorage.getItem('playdeck:p:p1:g:sudoku:best:easy'))).toBe('93');
 
   // a change on B goes (after a short pause) to the cloud and arrives on A when returning
   await pb.evaluate(() => App.store.set('p:p1:g:sudoku:best:easy', 71));
   await expect.poll(() => cloud.rows.get('p:p1:g:sudoku:best:easy').value, { timeout: 8000 }).toBe(71);
   await pa.evaluate(() => App.cloud.sync());
-  expect(await pa.evaluate(() => localStorage.getItem('speelkamer:p:p1:g:sudoku:best:easy'))).toBe('71');
+  expect(await pa.evaluate(() => localStorage.getItem('playdeck:p:p1:g:sudoku:best:easy'))).toBe('71');
 
   // signing out leaves the progress in place
   await pa.goto('./#/profile');
   await pa.getByRole('button', { name: 'Sign out' }).click();
   await expect(pa.getByRole('button', { name: 'Sign in' })).toBeVisible();
-  expect(await pa.evaluate(() => localStorage.getItem('speelkamer:p:p1:g:sudoku:best:easy'))).toBe('71');
+  expect(await pa.evaluate(() => localStorage.getItem('playdeck:p:p1:g:sudoku:best:easy'))).toBe('71');
 
   expect(errA).toEqual([]);
   expect(errB).toEqual([]);
@@ -119,15 +119,15 @@ test('with progress on both sides you choose which one to keep', async ({ browse
   const page = await ctx.newPage();
   await skipIntros(page);
   await page.addInitScript(() => {
-    if (!localStorage.getItem('speelkamer:p:p1:g:memory:best:normal')) localStorage.setItem('speelkamer:p:p1:g:memory:best:normal', '12');
+    if (!localStorage.getItem('playdeck:p:p1:g:memory:best:normal')) localStorage.setItem('playdeck:p:p1:g:memory:best:normal', '12');
   });
   await page.goto('./#/profile');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('dialog')).toContainText('Your account already has progress');
   await page.getByRole('button', { name: 'Use the progress from the cloud' }).click();
   await expect(page.locator('.cloud-card')).toContainText('Synced on');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:profiles'))[0].name)).toBe('Cloud');
-  expect(await page.evaluate(() => localStorage.getItem('speelkamer:p:p1:g:memory:best:normal'))).toBeNull();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:profiles'))[0].name)).toBe('Cloud');
+  expect(await page.evaluate(() => localStorage.getItem('playdeck:p:p1:g:memory:best:normal'))).toBeNull();
   await ctx.close();
 });
 

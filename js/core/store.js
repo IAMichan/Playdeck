@@ -1,9 +1,9 @@
-/* Storage: everything in localStorage under the prefix "speelkamer:" (the old name; do not change it, or existing progress is lost).
+/* Storage: everything in localStorage under the prefix "playdeck:" (data under the old prefix is migrated by js/core/legacy.js).
    Every change goes through App.store.onChange(key), so the cloud sync (js/core/cloud.js) knows what changed. */
 (function (App) {
   'use strict';
   /* ---------- storage ---------- */
-  const P = 'speelkamer:'; // old name, on purpose: existing progress stays readable
+  const P = App.legacy.PREFIX;
   const changed = (k) => { if (App.store.onChange) try { App.store.onChange(k); } catch (e) {} };
   App.store = {
     PREFIX: P,

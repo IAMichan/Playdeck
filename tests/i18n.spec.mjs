@@ -8,7 +8,7 @@ test('English is the default language', async ({ page }) => {
 });
 
 test('language can be switched to Dutch in Settings and back', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('speelkamer:welkom', 'true')); // returning player: the app, not the welcome page
+  await page.addInitScript(() => localStorage.setItem('playdeck:welcome', 'true')); // returning player: the app, not the welcome page
   await page.goto('./');
   await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
   await page.locator('.settings-row', { hasText: 'Language' }).getByRole('button', { name: 'Nederlands' }).click();
@@ -21,7 +21,7 @@ test('language can be switched to Dutch in Settings and back', async ({ page }) 
 test('every game starts without errors in Dutch', async ({ page }) => {
   const errors = watchErrors(page);
   await skipIntros(page);
-  await page.addInitScript(() => localStorage.setItem('speelkamer:lang', '"nl"'));
+  await page.addInitScript(() => localStorage.setItem('playdeck:lang', '"nl"'));
   await page.goto('./');
   for (const id of gameIds) {
     await page.goto('./#/' + id);

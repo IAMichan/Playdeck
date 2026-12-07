@@ -67,38 +67,38 @@
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
   const css = `
-  .wj { display: grid; grid-template-rows: repeat(var(--wj-r, 6), 1fr); gap: 6px; width: min(100%, var(--wj-w, 338px)); padding: 10px; border-radius: 14px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
+  .wh { display: grid; grid-template-rows: repeat(var(--wh-r, 6), 1fr); gap: 6px; width: min(100%, var(--wh-w, 338px)); padding: 10px; border-radius: 14px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
     background-color: var(--p-wood-d);
     background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, transparent 3px 12px, rgba(0,0,0,.07) 12px 14px, transparent 14px 23px); }
-  [data-theme="dark"] .wj { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
-  .wj-row { display: grid; grid-template-columns: repeat(var(--wj-c, 5), 1fr); gap: 6px; }
-  .wj.long .wj-t > div { font-size: clamp(18px, 5.6vw, 25px); }
-  .wj-clock { width: min(100%, 338px); height: 12px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
-  .wj-clock i { display: block; height: 100%; background: var(--p-yellow); border-right: 2px solid var(--ill-ink); transition: width .25s linear; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
-  .wj-clock.low i { background-color: var(--p-red); }
-  .wj-row.shake { animation: shake .4s; }
-  .wj-t { aspect-ratio: 1; perspective: 400px; border-radius: 9px; background: rgba(60,36,18,.42); box-shadow: inset 0 3px 0 rgba(0,0,0,.25); }
-  .wj-t > div { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 9px; font-size: clamp(22px, 7vw, 28px); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; color: #231F2A; border: 2px solid transparent; background: transparent; }
-  .wj-t.f > div, .wj-t.hit > div, .wj-t.near > div, .wj-t.miss > div { border-color: var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.55), inset 0 2px 0 rgba(255,255,255,.45);
+  [data-theme="dark"] .wh { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+  .wh-row { display: grid; grid-template-columns: repeat(var(--wh-c, 5), 1fr); gap: 6px; }
+  .wh.long .wh-t > div { font-size: clamp(18px, 5.6vw, 25px); }
+  .wh-clock { width: min(100%, 338px); height: 12px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
+  .wh-clock i { display: block; height: 100%; background: var(--p-yellow); border-right: 2px solid var(--ill-ink); transition: width .25s linear; background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
+  .wh-clock.low i { background-color: var(--p-red); }
+  .wh-row.shake { animation: shake .4s; }
+  .wh-t { aspect-ratio: 1; perspective: 400px; border-radius: 9px; background: rgba(60,36,18,.42); box-shadow: inset 0 3px 0 rgba(0,0,0,.25); }
+  .wh-t > div { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 9px; font-size: clamp(22px, 7vw, 28px); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; color: #231F2A; border: 2px solid transparent; background: transparent; }
+  .wh-t.f > div, .wh-t.hit > div, .wh-t.near > div, .wh-t.miss > div { border-color: var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.55), inset 0 2px 0 rgba(255,255,255,.45);
     background-color: #F3DDB0; background-image: repeating-linear-gradient(100deg, rgba(168,116,63,.10) 0 2px, transparent 2px 9px); }
-  .wj-t.f > div { animation: wjDrop .16s var(--ease); }
-  .wj-t.cur > div { border: 2px dashed rgba(246,235,211,.7); }
-  .wj-t.flip > div { animation: wj-flip .5s var(--ease) both; }
-  .wj-t.hit > div { background-color: var(--p-green); color: #fff; }
-  .wj-t.near > div { background-color: var(--p-orange); color: #fff; }
-  .wj-t.miss > div { background-color: #8D7B6A; color: #F6EBD3; }
-  .wj-t.hit > div, .wj-t.near > div, .wj-t.miss > div { text-shadow: 0 2px 0 rgba(35,31,42,.35); }
-  .wj-t.win > div { animation: wj-jump .45s var(--ease) both; }
+  .wh-t.f > div { animation: wjDrop .16s var(--ease); }
+  .wh-t.cur > div { border: 2px dashed rgba(246,235,211,.7); }
+  .wh-t.flip > div { animation: wh-flip .5s var(--ease) both; }
+  .wh-t.hit > div { background-color: var(--p-green); color: #fff; }
+  .wh-t.near > div { background-color: var(--p-orange); color: #fff; }
+  .wh-t.miss > div { background-color: #8D7B6A; color: #F6EBD3; }
+  .wh-t.hit > div, .wh-t.near > div, .wh-t.miss > div { text-shadow: 0 2px 0 rgba(35,31,42,.35); }
+  .wh-t.win > div { animation: wh-jump .45s var(--ease) both; }
   @keyframes wjDrop { 0% { transform: translateY(-6px) scale(1.08); } 100% { transform: none; } }
-  @keyframes wj-flip { 0% { transform: rotateX(0); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 49% { transform: rotateX(90deg); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
-  @keyframes wj-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12px); } 70% { transform: translateY(2px); } }
-  .wj-word { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 10px; background: var(--p-paper); border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 var(--ill-shadow); font-size: 14px; color: #5A5160; animation: pop .3s var(--ease); }
-  .wj-word b { color: #231F2A; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; }
-  .wj-kb button.enter { font-size: 12px; }
+  @keyframes wh-flip { 0% { transform: rotateX(0); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 49% { transform: rotateX(90deg); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  @keyframes wh-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12px); } 70% { transform: translateY(2px); } }
+  .wh-word { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 10px; background: var(--p-paper); border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 var(--ill-shadow); font-size: 14px; color: #5A5160; animation: pop .3s var(--ease); }
+  .wh-word b { color: #231F2A; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; }
+  .wh-kb button.enter { font-size: 12px; }
   `;
 
   App.register({
-    id: 'woordjacht', name: T('Word Hunt', 'Woordjacht'), cat: 'Woord',
+    id: 'word-hunt', name: T('Word Hunt', 'Woordjacht'), cat: 'words',
     desc: T('Find the five-letter word in six tries.', 'Vind het woord van vijf letters in zes pogingen.'),
     tags: T('lingo wordle word guess letters', 'lingo wordle woord raden letters'),
     daily: true,
@@ -122,12 +122,12 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'een', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word in one try.', 'Raad een woord in één poging.'), icon: 'bulb', test: (e) => e.win && e.score === 1 },
-      { id: 'twee', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Guess a six- or seven-letter word in two tries.', 'Raad een woord van zes of zeven letters in twee pogingen.'), icon: 'bolt', test: (e) => e.win && e.score <= 2 && e.data && e.data.len >= 6 },
-      { id: 'zeven', name: T('Long haul', 'Lange adem'), desc: T('Guess a seven-letter word.', 'Raad een woord van zeven letters.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len === 7 },
-      { id: 'nippertje', name: T('Just in time', 'Op het nippertje'), desc: T('Guess the word on your last try.', 'Raad het woord bij je laatste poging.'), icon: 'clock', test: (e) => e.win && e.data && e.score === e.data.tries },
-      { id: 'reeks', name: T('On a roll', 'Op rolletjes'), desc: T('Guess 10 words in a row.', 'Raad 10 woorden op rij.'), icon: 'flame', test: () => App.records('woordjacht').get('stat:streak', 0) >= 10 },
-      { id: 'lengtes', name: T('Every size', 'Alle maten'), desc: T('Guess a word of 4, 5, 6 and 7 letters.', 'Raad een woord van 4, 5, 6 en 7 letters.'), icon: 'starFill', test: () => App.records('woordjacht').get('stat:lens', []).length >= 4 },
+      { id: 'one', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word in one try.', 'Raad een woord in één poging.'), icon: 'bulb', test: (e) => e.win && e.score === 1 },
+      { id: 'two', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Guess a six- or seven-letter word in two tries.', 'Raad een woord van zes of zeven letters in twee pogingen.'), icon: 'bolt', test: (e) => e.win && e.score <= 2 && e.data && e.data.len >= 6 },
+      { id: 'seven', name: T('Long haul', 'Lange adem'), desc: T('Guess a seven-letter word.', 'Raad een woord van zeven letters.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len === 7 },
+      { id: 'lastgasp', name: T('Just in time', 'Op het nippertje'), desc: T('Guess the word on your last try.', 'Raad het woord bij je laatste poging.'), icon: 'clock', test: (e) => e.win && e.data && e.score === e.data.tries },
+      { id: 'streak', name: T('On a roll', 'Op rolletjes'), desc: T('Guess 10 words in a row.', 'Raad 10 woorden op rij.'), icon: 'flame', test: () => App.records('word-hunt').get('stat:streak', 0) >= 10 },
+      { id: 'lengths', name: T('Every size', 'Alle maten'), desc: T('Guess a word of 4, 5, 6 and 7 letters.', 'Raad een woord van 4, 5, 6 en 7 letters.'), icon: 'starFill', test: () => App.records('word-hunt').get('stat:lens', []).length >= 4 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -142,9 +142,9 @@
       let cur = '', busy = false, over = false;
 
       const bar = ctx.bar([{ key: 'p', label: T('Try', 'Poging'), value: '1 / ' + TRIES }, TIME ? { key: 't', label: T('Time', 'Tijd'), value: App.fmtTime(TIME), hl: true } : { key: 'w', label: T('Won', 'Gewonnen'), value: ctx.stat('wins', 0) }, { key: 's', label: T('Streak', 'Reeks'), value: ctx.stat('streak', 0), hl: !TIME }]);
-      const board = h('div', { class: 'wj board' + (LEN >= 6 ? ' long' : ''), style: { '--wj-r': TRIES, '--wj-c': LEN, '--wj-w': Math.round(LEN * 64 + 18) + 'px' } });
+      const board = h('div', { class: 'wh board' + (LEN >= 6 ? ' long' : ''), style: { '--wh-r': TRIES, '--wh-c': LEN, '--wh-w': Math.round(LEN * 64 + 18) + 'px' } });
       const lenSeg = variantSeg(ctx, 'len', [[4, '4 letters'], [5, '5 letters'], [6, '6 letters'], [7, '7 letters']], 5);
-      const clock = TIME ? h('div', { class: 'wj-clock' }, h('i', { style: { width: '100%' } })) : null;
+      const clock = TIME ? h('div', { class: 'wh-clock' }, h('i', { style: { width: '100%' } })) : null;
       const clockTimer = TIME ? ctx.timer((sec) => {
         const left = Math.max(0, TIME - sec);
         bar.set('t', App.fmtTime(left));
@@ -153,12 +153,12 @@
         if (left <= 0 && !over && !busy) end(false, true);
       }) : null;
       const rows = ctx.range(TRIES).map(() => {
-        const tiles = ctx.range(LEN).map(() => h('div', { class: 'wj-t' }, h('div')));
-        const r = h('div', { class: 'wj-row' }, tiles);
+        const tiles = ctx.range(LEN).map(() => h('div', { class: 'wh-t' }, h('div')));
+        const r = h('div', { class: 'wh-row' }, tiles);
         r.tiles = tiles; board.appendChild(r); return r;
       });
       const keyEls = {};
-      const kb = h('div', { class: 'kb wj-kb' }, ROWS.map((row, ri) => h('div', { class: 'r' },
+      const kb = h('div', { class: 'kb wh-kb' }, ROWS.map((row, ri) => h('div', { class: 'r' },
         ri === 2 ? h('button', { class: 'wide enter', onclick: submit }, 'Enter') : null,
         row.split('').map((c) => (keyEls[c] = h('button', { onclick: () => type(c) }, c))),
         ri === 2 ? h('button', { class: 'wide', 'aria-label': T('Delete', 'Wis'), onclick: back }, ctx.icon('backspace')) : null)));
@@ -178,7 +178,7 @@
       }
       function paintRow(ri, word, res, animate) {
         rows[ri].tiles.forEach((t, i) => {
-          t.className = 'wj-t' + (word[i] ? ' f' : '');
+          t.className = 'wh-t' + (word[i] ? ' f' : '');
           t.firstChild.textContent = word[i] || '';
           if (!res) return;
           if (animate) { t.style.animationDelay = ''; t.firstChild.style.animationDelay = i * 260 + 'ms'; t.classList.add('flip'); ctx.timeout(() => t.classList.add(res[i]), i * 260 + 250); }
@@ -188,7 +188,7 @@
       function renderCurrent() {
         const ri = st.guesses.length;
         if (ri >= TRIES || over) return;
-        rows[ri].tiles.forEach((t, i) => { t.className = 'wj-t' + (cur[i] ? ' f' : '') + (i === cur.length ? ' cur' : ''); t.firstChild.textContent = cur[i] || ''; });
+        rows[ri].tiles.forEach((t, i) => { t.className = 'wh-t' + (cur[i] ? ' f' : '') + (i === cur.length ? ' cur' : ''); t.firstChild.textContent = cur[i] || ''; });
         bar.set('p', ri + 1 + ' / ' + TRIES);
       }
       function type(c) { if (busy || over || cur.length >= LEN) return; cur += c; ctx.sfx.tap(); renderCurrent(); }
@@ -213,7 +213,7 @@
         over = true; st.done = true; ctx.clearSave();
         if (clockTimer) clockTimer.stop();
         const n = st.guesses.length;
-        reveal.replaceChildren(h('div', { class: 'wj-word' }, won ? T('Found:', 'Gevonden:') : T('The word was', 'Het woord was'), h('b', null, answer)));
+        reveal.replaceChildren(h('div', { class: 'wh-word' }, won ? T('Found:', 'Gevonden:') : T('The word was', 'Het woord was'), h('b', null, answer)));
         if (won) {
           rows[n - 1].tiles.forEach((t, i) => { t.firstChild.style.animationDelay = i * 90 + 'ms'; t.classList.remove('flip'); t.classList.add('win'); });
           ctx.setStat('wins', ctx.stat('wins', 0) + 1); ctx.setStat('streak', ctx.stat('streak', 0) + 1);

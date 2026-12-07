@@ -42,7 +42,7 @@
   const VNAME = { std: '', diag: T(' diagonal', ' schuin'), tri: T(' with three states', ' met drie standen') };
 
   App.register({
-    id: 'lichtjes', name: T('Lights Out', 'Lichtjes uit'), cat: 'Logica',
+    id: 'lights-out', name: T('Lights Out', 'Lichtjes uit'), cat: 'logic',
     desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
     daily: true,
@@ -80,13 +80,13 @@
       worlds: [[T('Pilot light', 'Waakvlam'), 1], [T('Candlelight', 'Kaarslicht'), 11], [T('Slanted shadow', 'Schuine schaduw'), 21], [T('Three states', 'Drie standen'), 31], [T('Great hall', 'Grote zaal'), 41], [T('Fireworks', 'Vuurwerk'), 51]],
     },
     achievements: [
-      { id: 'zuinig', name: T('Thrifty', 'Zuinig'), desc: T('Solve Hard in fewer moves than the target.', 'Los Moeilijk op in minder zetten dan het doel.'), icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.lvl === 2 && e.data.var === 'std' && e.score < e.data.par },
+      { id: 'thrifty', name: T('Thrifty', 'Zuinig'), desc: T('Solve Hard in fewer moves than the target.', 'Los Moeilijk op in minder zetten dan het doel.'), icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.lvl === 2 && e.data.var === 'std' && e.score < e.data.par },
       { id: 'diag', name: T('Thinking sideways', 'Schuin denken'), desc: T('Solve the Diagonal variant.', 'Los de variant Schuin op.'), icon: 'star', test: (e) => e.win && e.data && e.data.var === 'diag' },
       { id: 'tri', name: T('Traffic light', 'Stoplicht'), desc: T('Solve a three-state puzzle.', 'Los een puzzel met drie standen op.'), icon: 'flame', test: (e) => e.win && e.data && e.data.var === 'tri' },
       { id: 'big', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Solve a 7×7 board.', 'Los een bord van 7×7 op.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 7 },
-      { id: 'snel', name: T('Flash', 'Lichtflits'), desc: T('Turn all the lights off within 10 seconds.', 'Doe alle lampen uit binnen 10 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.time < 10 && e.data.n >= 5 },
-      { id: 'precies', name: T('Precision work', 'Precisiewerk'), desc: T('Solve a level with a move limit with three stars.', 'Los een level met zettenlimiet op met drie sterren.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
-      { id: 'w100', name: T('Grid operator', 'Netbeheerder'), desc: T('Solve 100 puzzles.', 'Los 100 puzzels op.'), icon: 'crown', test: () => App.records('lichtjes').get('stat:wins', 0) >= 100 },
+      { id: 'fast', name: T('Flash', 'Lichtflits'), desc: T('Turn all the lights off within 10 seconds.', 'Doe alle lampen uit binnen 10 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.time < 10 && e.data.n >= 5 },
+      { id: 'precise', name: T('Precision work', 'Precisiewerk'), desc: T('Solve a level with a move limit with three stars.', 'Los een level met zettenlimiet op met drie sterren.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
+      { id: 'w100', name: T('Grid operator', 'Netbeheerder'), desc: T('Solve 100 puzzles.', 'Los 100 puzzels op.'), icon: 'crown', test: () => App.records('lights-out').get('stat:wins', 0) >= 100 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

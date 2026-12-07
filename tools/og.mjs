@@ -8,7 +8,7 @@ import { root } from './version.mjs';
 import { games } from './seo.mjs';
 import { tile, mark } from './logo.mjs';
 
-const pick = ['moorddoku', 'sudoku', 'woordjacht', 'slang', 'vieropeenrij', 'solitaire', 'quiz', 'memory', 'zeeslag', 'pesten', 'nonogram', 'reversi'];
+const pick = ['murderdoku', 'sudoku', 'word-hunt', 'snake', 'four-in-a-row', 'solitaire', 'quiz', 'memory', 'sea-battle', 'crazy-eights', 'nonogram', 'reversi'];
 const list = games();
 const tiles = pick.map((id) => list.find((g) => g.id === id)).filter((g) => g && g.art).slice(0, 12);
 

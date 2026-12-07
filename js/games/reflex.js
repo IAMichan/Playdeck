@@ -67,7 +67,7 @@
   }
 
   App.register({
-    id: 'reflex', name: 'Reflex', cat: 'Arcade',
+    id: 'reflex', name: 'Reflex', cat: 'arcade',
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
     daily: true,
@@ -92,10 +92,10 @@
     achievements: [
       { id: 'sub250', name: T('Lightning', 'Bliksem'), desc: T('Average under 250 ms in the classic variant.', 'Gemiddeld onder 250 ms in de klassieke variant.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 250 },
       { id: 'sub200', name: T('Supersonic', 'Supersonisch'), desc: T('Average under 200 ms in the classic variant.', 'Gemiddeld onder 200 ms in de klassieke variant.'), icon: 'flame', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 200 },
-      { id: 'flits', name: T('Flash', 'Flits'), desc: T('React within 180 ms in a single round.', 'Reageer in één ronde binnen 180 ms.'), icon: 'clock', test: (e) => e.data && e.data.fastest < 180 },
-      { id: 'ijskoud', name: T('Ice Cold', 'IJskoud'), desc: T('Finish Pick the colour without tapping too early even once.', 'Speel Kleur kiezen uit zonder één keer te vroeg te tikken.'), icon: 'check', test: (e) => e.data && e.data.var === 'color' && e.data.early === 0 && e.data.rounds >= 5 },
-      { id: 'scherp', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Average under 400 ms in Targets.', 'Doelen gemiddeld onder 400 ms.'), icon: 'flag', test: (e) => e.data && e.data.var === 'grid' && e.data.rounds >= 5 && e.score < 400 },
-      { id: 'honderd', name: T('Hundred Flashes', 'Honderd flitsen'), desc: T('React 100 times in total.', 'Reageer in totaal 100 keer.'), icon: 'chart', test: () => App.records('reflex').get('stat:taps', 0) >= 100 },
+      { id: 'flash', name: T('Flash', 'Flits'), desc: T('React within 180 ms in a single round.', 'Reageer in één ronde binnen 180 ms.'), icon: 'clock', test: (e) => e.data && e.data.fastest < 180 },
+      { id: 'icecold', name: T('Ice Cold', 'IJskoud'), desc: T('Finish Pick the colour without tapping too early even once.', 'Speel Kleur kiezen uit zonder één keer te vroeg te tikken.'), icon: 'check', test: (e) => e.data && e.data.var === 'color' && e.data.early === 0 && e.data.rounds >= 5 },
+      { id: 'sharp', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Average under 400 ms in Targets.', 'Doelen gemiddeld onder 400 ms.'), icon: 'flag', test: (e) => e.data && e.data.var === 'grid' && e.data.rounds >= 5 && e.score < 400 },
+      { id: 'hundred', name: T('Hundred Flashes', 'Honderd flitsen'), desc: T('React 100 times in total.', 'Reageer in totaal 100 keer.'), icon: 'chart', test: () => App.records('reflex').get('stat:taps', 0) >= 100 },
     ],
     mount(root, ctx) {
       const { h } = ctx;

@@ -53,7 +53,7 @@ test('online play creates an anonymous account and a player', async ({ page, con
   expect(calls).toContain('sk_register (token)');
   expect(calls).toContain('sk_friends (token)');
   expect(calls).not.toContain('sk_claim (token)');
-  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:p:p1:online')));
+  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:p:p1:online')));
   expect(online).toMatchObject({ id: 'nieuw-id', secret: 'geheim', owner: ANON_USER });
   expect(errors).toEqual([]);
 });
@@ -62,12 +62,12 @@ test('a player from before accounts is taken over with its secret', async ({ pag
   const calls = await fakeServer(context);
   await skipIntros(page);
   await page.addInitScript(() => {
-    if (!localStorage.getItem('speelkamer:p:p1:online')) localStorage.setItem('speelkamer:p:p1:online', JSON.stringify({ id: 'oud-id', secret: 'oud-geheim', friend_code: 'OUD123' }));
+    if (!localStorage.getItem('playdeck:p:p1:online')) localStorage.setItem('playdeck:p:p1:online', JSON.stringify({ id: 'oud-id', secret: 'oud-geheim', friend_code: 'OUD123' }));
   });
   await page.goto('./#/friends');
   await expect(page.getByText('OUD123')).toBeVisible();
   expect(calls).toContain('sk_claim (token)');
   expect(calls).not.toContain('sk_register (token)');
-  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:p:p1:online')));
+  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:p:p1:online')));
   expect(online).toMatchObject({ id: 'oud-id', owner: ANON_USER });
 });

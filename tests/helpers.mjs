@@ -15,5 +15,5 @@ export function watchErrors(page) {
 
 /** Skips the first-play introduction. */
 export async function skipIntros(page) {
-  await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('speelkamer:seen:' + id, 'true')), gameIds);
+  await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), gameIds);
 }

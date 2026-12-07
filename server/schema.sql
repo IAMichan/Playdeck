@@ -684,7 +684,7 @@ grant execute on function sk_cloud_reset() to authenticated;;
 
 -- ---------- Push notifications (Web Push), also when the app is closed, also on iPhone ----------
 -- The app registers a push subscription (sk_push_subscribe). When it becomes someone's turn, a trigger on
--- sk_async puts a message in sk_push_queue. The edge function server/functions/beurtpush fetches the queue
+-- sk_async puts a message in sk_push_queue. The edge function server/functions/turn-push fetches the queue
 -- every minute (sk_push_take, with its own token of which only the hash is stored here) and sends the notifications.
 create table if not exists sk_push_subs (
   endpoint text not null check (endpoint ~ '^https://' and char_length(endpoint) <= 1024),

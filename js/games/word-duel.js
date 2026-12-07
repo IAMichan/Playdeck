@@ -103,7 +103,7 @@
   `;
 
   App.register({
-    id: 'woordduel', name: T('Word Duel', 'Woordduel'), cat: 'Woord',
+    id: 'word-duel', name: T('Word Duel', 'Woordduel'), cat: 'words',
     desc: T('Seven letters, ninety seconds: make as many words as you can.', 'Zeven letters, negentig seconden: vorm zoveel mogelijk woorden.'),
     tags: T('words letters anagram time race', 'woorden letters anagram tijd race'),
     badge: T('New', 'Nieuw'),
@@ -133,20 +133,20 @@
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'zeven', name: T('Full rack', 'Volle rek'), desc: T('Find the word that uses all seven letters.', 'Vind het woord met alle zeven letters.'), icon: 'starFill', test: (e) => e.data && e.data.seven },
-      { id: 'honderd', name: T('Century', 'Honderdklapper'), desc: T('Score 100 points in one timed round.', 'Haal 100 punten in één ronde met een klok.'), icon: 'trophy', test: (e) => e.data && e.data.time > 0 && e.score >= 100 },
-      { id: 'waterval', name: T('Word waterfall', 'Woordwaterval'), desc: T('Find 30 words in one timed round.', 'Vind 30 woorden in één ronde met een klok.'), icon: 'flame', test: (e) => e.data && e.data.time > 0 && e.data.words >= 30 },
+      { id: 'seven', name: T('Full rack', 'Volle rek'), desc: T('Find the word that uses all seven letters.', 'Vind het woord met alle zeven letters.'), icon: 'starFill', test: (e) => e.data && e.data.seven },
+      { id: 'century', name: T('Century', 'Honderdklapper'), desc: T('Score 100 points in one timed round.', 'Haal 100 punten in één ronde met een klok.'), icon: 'trophy', test: (e) => e.data && e.data.time > 0 && e.score >= 100 },
+      { id: 'waterfall', name: T('Word waterfall', 'Woordwaterval'), desc: T('Find 30 words in one timed round.', 'Vind 30 woorden in één ronde met een klok.'), icon: 'flame', test: (e) => e.data && e.data.time > 0 && e.data.words >= 30 },
       { id: 'blitz', name: T('Lightning writer', 'Bliksemschrijver'), desc: T('Score 40 points in a 45-second blitz round.', 'Haal 40 punten in een blitzronde van 45 seconden.'), icon: 'bolt', test: (e) => e.data && e.data.time === 45 && e.score >= 40 },
       { id: 'zen', name: T('Zen master', 'Zenmeester'), desc: T('Get half of all available points in Zen.', 'Haal in zen de helft van alle punten.'), icon: 'moon', test: (e) => e.data && e.data.time === 0 && e.data.max > 0 && e.score >= e.data.max / 2 },
-      { id: 'schat', name: T('Vocabulary', 'Woordenschat'), desc: T('Find 1000 words in total.', 'Vind in totaal 1000 woorden.'), icon: 'medal', test: () => App.records('woordduel').get('stat:words', 0) >= 1000 },
+      { id: 'vocab', name: T('Vocabulary', 'Woordenschat'), desc: T('Find 1000 words in total.', 'Vind in totaal 1000 woorden.'), icon: 'medal', test: () => App.records('word-duel').get('stat:words', 0) >= 1000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const local0 = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
-      const mode = isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'lang']);
+      const mode = isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'long']);
       const DUR = isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : mode === 'blitz' ? BLITZ : TIME;
-      const MINL = isLevel ? ctx.option('minLen', 3) : mode === 'lang' ? 4 : 3;
+      const MINL = isLevel ? ctx.option('minLen', 3) : mode === 'long' ? 4 : 3;
       const target = isLevel ? ctx.option('target', 0) : 0;
       const seed = isLevel ? ctx.option('seed', LS[0][0]) : ctx.pick(NL ? SEEDS : SEEDS_EN);
       const letters = ctx.shuffle(seed.split(''));
@@ -183,7 +183,7 @@
         const p = players[pi];
         const bar = ctx.bar([{ key: 't', label: T('Time', 'Tijd'), value: DUR ? DUR + 's' : '0:00' }, { key: 'p', label: target ? T('Points / target', 'Punten / doel') : T('Points', 'Punten'), value: target ? '0 / ' + target : 0, hl: true }, { key: 'n', label: T('Words', 'Woorden'), value: '0 / ' + all.length }]);
         const timeEl = DUR ? h('div', { class: 'wd-time' }, h('i', { style: { width: '100%' } })) : null;
-        const modeSeg = pi === 0 && !local ? variantSeg(ctx, 'mode', [['std', T('90 seconds', '90 seconden')], ['zen', 'Zen'], ['blitz', 'Blitz'], ['lang', T('Long', 'Lang')]], 'std') : null;
+        const modeSeg = pi === 0 && !local ? variantSeg(ctx, 'mode', [['std', T('90 seconds', '90 seconden')], ['zen', 'Zen'], ['blitz', 'Blitz'], ['long', T('Long', 'Lang')]], 'std') : null;
         const input = h('div', { class: 'wd-input empty' }, T('Tap the letters', 'Tik op de letters'));
         const tiles = h('div', { class: 'wd-tiles' });
         const tileEls = letters.map((c, i) => h('button', { class: 'aeiouy'.includes(c) ? 'vow' : '', onclick: () => tap(i) }, c));

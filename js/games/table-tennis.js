@@ -34,7 +34,7 @@
   }
 
   App.register({
-    id: 'tafeltennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'Arcade',
+    id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
@@ -56,13 +56,13 @@
       worlds: [[T('Attic', 'Zolder'), 1], [T('Community Centre', 'Buurthuis'), 11], [T('Club Championship', 'Clubkampioenschap'), 21], [T('Regional', 'Regio'), 31], [T('National', 'Nationaal'), 41]],
     },
     achievements: [
-      { id: 'nul', name: T('Clean Sheet', 'Brilstand'), desc: T('Win without the computer scoring a single point.', 'Win zonder dat de computer één punt maakt.'), icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
+      { id: 'shutout', name: T('Clean Sheet', 'Brilstand'), desc: T('Win without the computer scoring a single point.', 'Win zonder dat de computer één punt maakt.'), icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
       { id: 'rally20', name: T('Endless Rally', 'Eindeloze rally'), desc: T('Play a rally of 20 hits.', 'Speel een rally van 20 slagen.'), icon: 'restart', test: (e) => e.data && e.data.longest >= 20 },
       { id: 'hard', name: 'Topspin', desc: T('Beat the computer on Hard.', 'Versla de computer op Moeilijk.'), icon: 'trophy', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.ai === 'hard' },
-      { id: 'twee', name: T('Juggler', 'Jongleur'), desc: T('Win a game with two balls.', 'Win een potje met twee ballen.'), icon: 'starFill', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'two' },
-      { id: 'krimp', name: T('Small but Brave', 'Klein maar dapper'), desc: T('Win a game with shrinking bats.', 'Win een potje met krimpende batjes.'), icon: 'medal', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'shrink' },
+      { id: 'twoballs', name: T('Juggler', 'Jongleur'), desc: T('Win a game with two balls.', 'Win een potje met twee ballen.'), icon: 'starFill', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'two' },
+      { id: 'shrink', name: T('Small but Brave', 'Klein maar dapper'), desc: T('Win a game with shrinking bats.', 'Win een potje met krimpende batjes.'), icon: 'medal', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'shrink' },
       { id: 'comeback', name: 'Comeback', desc: T('Win after being 4 points behind.', 'Win na een achterstand van 4 punten.'), icon: 'flame', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.maxBehind >= 4 },
-      { id: 'snel', name: T('Quick Hands', 'Snelle handen'), desc: T('Win a game with the fast ball on Hard.', 'Win een potje met de snelle bal op Moeilijk.'), icon: 'bolt', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.var === 'fast' && e.options.ai === 'hard' },
+      { id: 'fast', name: T('Quick Hands', 'Snelle handen'), desc: T('Win a game with the fast ball on Hard.', 'Win een potje met de snelle bal op Moeilijk.'), icon: 'bolt', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.var === 'fast' && e.options.ai === 'hard' },
     ],
     mount(root, ctx) {
       const { h } = ctx;

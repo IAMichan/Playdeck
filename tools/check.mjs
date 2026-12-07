@@ -38,7 +38,7 @@ refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '$
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
 
 // welcome page: the markers must be there, empty in the repository (the build fills them), and every game must be readable
-for (const m of ['spellen', 'tegels', 'jsonld']) {
+for (const m of ['games', 'tiles', 'jsonld']) {
   if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> is missing or not empty (the build fills it)`);
 }
 try {

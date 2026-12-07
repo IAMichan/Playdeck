@@ -15,7 +15,7 @@ The app itself has no build step and no dependencies: plain JavaScript files in 
 ## A new game
 
 ```bash
-node tools/new-game.mjs spaceship "Spaceship" Arcade
+node tools/new-game.mjs spaceship "Spaceship" arcade
 ```
 
 That creates `js/games/spaceship.js` and adds the game to the registry. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
@@ -32,8 +32,9 @@ ctx.finish({ win: true, score, title: T(`${n} solved`, `${n} opgelost`) });
 ```
 
 - Wrap every user-visible string, including help, achievements, level goals, labels, toasts and aria-labels.
-- Don't translate ids, storage keys, CSS classes or option values; category keys (`Logica`, `Puzzel`, …) stay
-  Dutch and are shown with `App.catLabel(cat)`.
+- Ids, storage keys, option values and category keys (`logic`, `puzzle`, …) are English and never shown directly;
+  categories are displayed with `App.catLabel(cat)`. Renaming a stored id or option value? Add it to the maps in
+  `js/core/legacy.js` so existing progress, links and duel codes keep working.
 - Use `App.locale` for numbers and dates.
 - Word games and quizzes need real content in both languages, chosen by `App.lang`.
 

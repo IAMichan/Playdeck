@@ -1,10 +1,10 @@
-/* Welcome page (#welkom in index.html, see js/shell/welkom.js). The basics come from app.css, shell.css and
+/* Welcome page (#welcome in index.html, see js/shell/welcome.js). The basics come from app.css, shell.css and
    toy.css; this file only has what the app itself doesn't, in the same toy style (--edge, --toy, --hi, --round). */
 
 /* welcome page or app: the inline script in index.html sets <html data-view> */
-[data-view="welkom"] #app, [data-view="app"] #welkom { display: none; }
-#welkom { min-height: 100%; overflow-x: clip; }
-#wk-inhoud:focus { outline: none; }
+[data-view="welcome"] #app, [data-view="app"] #welcome { display: none; }
+#welcome { min-height: 100%; overflow-x: clip; }
+#wc-content:focus { outline: none; }
 .lp a { color: inherit; }
 .lp code { font-family: var(--mono); font-size: .92em; background: var(--surface-2); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 0 5px; }
 .lp :focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; border-radius: 10px; }
@@ -102,7 +102,7 @@
 /* ---------- open source ---------- */
 .lp-oss { cursor: default; }
 .lp-oss:hover, .lp-oss:active { transform: none; box-shadow: var(--toy); }
-.lp-oss .f-tag { color: var(--c-logica); }
+.lp-oss .f-tag { color: var(--c-logic); }
 [data-theme="dark"] .lp-oss .f-tag { color: #A78BF0; }
 .lp-oss h3 { font-family: var(--round); font-weight: 850; }
 .lp-oss p { color: var(--ink-2); max-width: 44ch; }
@@ -134,4 +134,4 @@
 .lp .foot a { color: var(--muted); text-underline-offset: 3px; }
 .lp .foot a:hover { color: var(--ink); }
 .lp-foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
-#welkom .hero h1 .lp-n, #welkom .hero h1 .lp-n span { color: inherit !important; }
+#welcome .hero h1 .lp-n, #welcome .hero h1 .lp-n span { color: inherit !important; }

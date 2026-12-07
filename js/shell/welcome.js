@@ -1,14 +1,14 @@
-/* Welcome page: the first page for new visitors and search engines (#welkom in index.html).
+/* Welcome page: the first page for new visitors and search engines (#welcome in index.html).
    The content is plain HTML in index.html, in English (tools/seo.mjs fills in the games at build time);
    this file makes it interactive with the app's building blocks, switches it to Dutch and handles going to the app.
-   - <html data-view="welkom|app"> decides what is visible; the inline script in index.html picks one on load.
-   - #/welkom opens it again; "Play now" and every game go to the app. */
+   - <html data-view="welcome|app"> decides what is visible; the inline script in index.html picks one on load.
+   - #/welcome opens it again; "Play now" and every game go to the app. */
 (function (App) {
   'use strict';
   const { h, icon, store } = App;
   const T = App.T;
   const S = App.shell;
-  const el = document.getElementById('welkom');
+  const el = document.getElementById('welcome');
   const html = document.documentElement;
 
   /* ---------- language: English in the HTML, Dutch from this table (same setting as the app) ---------- */
@@ -67,29 +67,29 @@
   const TITLE = document.title;
   let built = false;
 
-  S.welkom = {
-    active: () => html.dataset.view === 'welkom',
+  S.welcome = {
+    active: () => html.dataset.view === 'welcome',
     show() {
       build();
-      html.dataset.view = 'welkom';
+      html.dataset.view = 'welcome';
       document.title = TITLE;
       window.scrollTo(0, 0);
     },
     /** To the app; from then on the home screen skips the welcome page. */
     hide() {
-      if (!S.welkom.active()) return;
+      if (!S.welcome.active()) return;
       html.dataset.view = 'app';
-      store.set('welkom', true);
+      store.set('welcome', true);
       window.scrollTo(0, 0);
     },
   };
   if (!el) return;
 
   /* ---------- built with the app's building blocks ---------- */
-  const ALL = 'Alles'; // internal filter value, like in the app
+  const ALL = 'all'; // internal filter value, like in the app
   let filter = ALL;
-  const grid = el.querySelector('#wk-games');
-  const chips = el.querySelector('#wk-cats');
+  const grid = el.querySelector('#wc-games');
+  const chips = el.querySelector('#wc-cats');
 
   const card = (g) => h('a', { class: 'card', href: '#/' + g.id, dataset: { cat: g.cat } },
     S.gameIcon(g),
@@ -108,7 +108,7 @@
   function renderGames() {
     grid.replaceChildren(...App.games.filter((g) => filter === ALL || g.cat === filter).map(card));
   }
-  const paintTheme = () => el.querySelector('#wk-theme').replaceChildren(icon(S.theme.current() === 'dark' ? 'sun' : 'moon'));
+  const paintTheme = () => el.querySelector('#wc-theme').replaceChildren(icon(S.theme.current() === 'dark' ? 'sun' : 'moon'));
 
   function build() {
     if (built) return;
@@ -130,26 +130,26 @@
     const a = e.target.closest('a[href]');
     if (a && a.hasAttribute('data-play')) {
       e.preventDefault();
-      S.welkom.hide();
+      S.welcome.hide();
       S.go('#/');
       return;
     }
     // anchors within the page: scroll without the router (which listens to the hash)
     const href = a && a.getAttribute('href');
-    if (href && /^#wk-/.test(href)) {
+    if (href && /^#wc-/.test(href)) {
       e.preventDefault();
       const t = document.getElementById(href.slice(1));
-      if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (href === '#wk-inhoud') t.focus({ preventScroll: true }); }
+      if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (href === '#wc-content') t.focus({ preventScroll: true }); }
     }
   });
-  el.querySelector('#wk-theme').addEventListener('click', () => { S.theme.toggle(); paintTheme(); S.render(); });
-  const langBtn = el.querySelector('#wk-lang');
+  el.querySelector('#wc-theme').addEventListener('click', () => { S.theme.toggle(); paintTheme(); S.render(); });
+  const langBtn = el.querySelector('#wc-lang');
   langBtn.textContent = App.lang === 'nl' ? 'EN' : 'NL';
   langBtn.addEventListener('click', () => {
     // come back to the welcome page after the reload (by then the app has stored data, so it would otherwise open the home screen)
-    history.replaceState(null, '', '#/welkom');
+    history.replaceState(null, '', '#/welcome');
     App.setLang(App.lang === 'nl' ? 'en' : 'nl');
   });
 
-  App.ready.then(() => { if (S.welkom.active()) build(); });
+  App.ready.then(() => { if (S.welcome.active()) build(); });
 })(window.App);

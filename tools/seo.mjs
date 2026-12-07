@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /* Fills the welcome page in index.html with the real games, so search engines see them as plain HTML:
-   - the game cards and the tiles at the top (between <!-- spellen:start/end --> and <!-- tegels:start/end -->)
+   - the game cards and the tiles at the top (between <!-- games:start/end --> and <!-- tiles:start/end -->)
    - an ItemList with all games as structured data (<!-- jsonld:start/end -->)
    - every <span data-count> with the number of games
-   The HTML is English (the default language); js/shell/welkom.js re-renders cards and tile names for Dutch.
+   The HTML is English (the default language); js/shell/welcome.js re-renders cards and tile names for Dutch.
    In the repository the markers stay empty; tools/build.mjs and tools/serve.mjs fill them, just like the
    cache version. That way pull requests with a new game don't conflict here. Run on its own: node tools/seo.mjs */
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const CAT_COLOR = { Logica: 'var(--c-logica)', Puzzel: 'var(--c-puzzel)', Woord:
 /** English category labels, as in App.CATS (js/core/registry.js); the keys are internal. */
 const CAT_LABEL = { Logica: 'Logic', Puzzel: 'Puzzle', Woord: 'Words', Arcade: 'Arcade', Bord: 'Board', Kaart: 'Cards', Kennis: 'Trivia' };
 const catLabel = (c) => CAT_LABEL[c] || c;
-const HERO = ['moorddoku', 'sudoku', 'woordjacht', 'slang', 'vieropeenrij', 'solitaire', 'quiz', 'memory', 'zeeslag', 'pesten', 'nonogram', 'reversi'];
+const HERO = ['murderdoku', 'sudoku', 'word-hunt', 'snake', 'four-in-a-row', 'solitaire', 'quiz', 'memory', 'sea-battle', 'crazy-eights', 'nonogram', 'reversi'];
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -73,8 +73,8 @@ const fill = (html, name, content) => html.replace(new RegExp(`(<!-- ${name}:sta
 /** index.html as it is published. */
 export function renderIndex(html = read('index.html')) {
   const list = games();
-  let out = fill(html, 'spellen', list.map(cardHtml).join(''));
-  out = fill(out, 'tegels', heroHtml(list));
+  let out = fill(html, 'games', list.map(cardHtml).join(''));
+  out = fill(out, 'tiles', heroHtml(list));
   out = fill(out, 'jsonld', jsonLd(list));
   return out.replace(/(<span data-count>)\d*(<\/span>)/g, `$1${list.length}$2`);
 }
