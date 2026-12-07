@@ -25,7 +25,7 @@
     current = { game, ctx, root, session };
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
-    else if (App.levels.has(game)) stage.appendChild(S.levelBar(game, session));
+    else if (App.levels.has(game)) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel'),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, 'Samen spelen')));
@@ -54,6 +54,42 @@
     S.unmount();
     // een dagelijkse/duelpuzzel herstart met dezelfde seed; solo krijgt een nieuwe
     S.mount(game, root, session);
+  };
+
+  /* ---------- instellingen achter het tandwiel ---------- */
+  /** Rijen die alleen uit keuzeknoppen (ctx.choice/optionSeg) bestaan. */
+  const optionRows = (stage) => Array.from(stage.querySelectorAll('.g-row')).filter((r) => r.children.length && Array.from(r.children).every((c) => c.classList.contains('choice')));
+  /** Met een levelbalk staan de instellingen achter het tandwiel: verberg hun rijen in het spel,
+      ook als een spel ze later (opnieuw) tekent. Zonder instellingen geen tandwiel. */
+  function trackOptions(stage, ctx) {
+    stage.classList.add('opts-in-menu');
+    const scan = () => {
+      const rows = optionRows(stage);
+      rows.forEach((r) => r.classList.add('opt-row'));
+      stage.classList.toggle('has-opts', rows.length > 0);
+    };
+    const mo = new MutationObserver(scan);
+    mo.observe(stage, { childList: true, subtree: true });
+    ctx.cleanup(() => mo.disconnect());
+    queueMicrotask(scan);
+  }
+
+  /** Instellingenvenster: elke instelling als groep knoppen, alle opties direct zichtbaar.
+      Een keuze herstart het spel en sluit zo het venster. */
+  S.openGameOptions = function (game, stage) {
+    if (!stage) return;
+    const choices = [];
+    optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
+    if (!choices.length) return;
+    App.modal((close) => [
+      h('h2', null, 'Instellingen'),
+      h('p', { class: 'sub' }, 'Een andere keuze start een nieuw potje.'),
+      h('div', { class: 'opt-list' }, choices.map((c) => h('div', { class: 'opt-group', role: 'group', 'aria-label': c.dataset.label || null },
+        c.dataset.label ? h('span', { class: 'opt-label' }, c.dataset.label) : null,
+        h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
+          onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, 'Klaar')),
+    ]);
   };
 
   /** Balk boven het spel die laat zien in welke modus je speelt. */

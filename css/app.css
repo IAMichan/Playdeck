@@ -285,6 +285,19 @@ svg { display: block; }
 .seg button:hover { color: var(--ink); }
 .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 
+/* keuzeknop voor instellingen (formaat, niveau, variant): één knop, keuzes in een uitklapmenu */
+.choice { display: inline-flex; max-width: 100%; }
+.choice-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 100%; padding: 0 9px 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.choice-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.choice-btn svg { width: 15px; height: 15px; flex: none; color: var(--muted); transition: transform .15s; }
+.choice-btn[aria-expanded="true"] .choice-chev { transform: rotate(180deg); }
+.choice.locked .choice-btn { cursor: default; padding-right: 12px; color: var(--ink-2); }
+.choice-menu { position: fixed; z-index: 120; display: flex; flex-direction: column; gap: 2px; padding: 4px; max-width: calc(100vw - 16px); max-height: min(320px, 60vh); overflow-y: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, .2)); animation: fade .12s; }
+.choice-menu button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 38px; padding: 0 10px 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+.choice-menu button:hover, .choice-menu button:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.choice-menu button.on { color: var(--ink); }
+.choice-menu button svg { width: 16px; height: 16px; flex: none; }
+
 .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; user-select: none; }
 .toggle input { display: none; }
 .toggle i { width: 34px; height: 20px; border-radius: 99px; background: var(--surface-3); position: relative; transition: background .2s; }

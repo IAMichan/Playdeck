@@ -104,9 +104,9 @@ zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online` |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat) als compacte keuzeknop. Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
-| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |
+| `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl. `choice` voor instellingen (uitklapmenu, zet ze samen in één `g-row`), `seg` voor knoppen tijdens het spelen (bijv. Kleuren/Kruisje) |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | Voor arcadespellen |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Worden automatisch opgeruimd bij verlaten of herstarten |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Spel hervatten (per modus gescheiden) |
