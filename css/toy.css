@@ -179,6 +179,19 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .seg button { height: 32px; border-radius: 9px; font-weight: 750; color: var(--ink-2); }
 .seg button.active { background: var(--hi); color: var(--hi-ink); box-shadow: 0 0 0 2px var(--edge); }
 .seg.locked button { background: transparent; box-shadow: none; }
+.choice-btn { height: 34px; border: 2px solid var(--edge); border-radius: 11px; background: var(--surface); box-shadow: var(--toy-sm); font-family: var(--round); font-weight: 750; transition: transform .08s, box-shadow .08s; }
+.choice-btn:active { transform: translateY(2px); box-shadow: none; }
+.choice-btn svg { color: var(--ink-2); stroke-width: 2.6; }
+.choice.locked .choice-btn { background: var(--surface-2); }
+.choice.locked .choice-btn:active { transform: none; box-shadow: var(--toy-sm); }
+.choice.locked .choice-btn svg { color: var(--muted); stroke-width: 2.2; width: 13px; height: 13px; }
+.choice-menu { border: 2px solid var(--edge); border-radius: 14px; box-shadow: 0 4px 0 var(--edge), 0 18px 36px -12px rgba(35, 31, 42, .4); }
+.opt-pills button { border: 2px solid var(--edge); border-radius: 11px; background: var(--surface); box-shadow: var(--toy-sm); font-family: var(--round); font-weight: 750; transition: transform .08s, box-shadow .08s; }
+.opt-pills button:active { transform: translateY(2px); box-shadow: none; }
+.opt-pills button.on { background: var(--hi); color: var(--hi-ink); box-shadow: var(--toy-sm); }
+.choice-menu button { font-family: var(--round); font-weight: 750; border-radius: 9px; }
+.choice-menu button.on { background: var(--hi); color: var(--hi-ink); }
+.choice-menu button.on:hover, .choice-menu button.on:focus-visible { background: var(--hi); filter: brightness(1.04); }
 .toggle i { width: 40px; height: 24px; border: 2px solid var(--edge); background: var(--surface-3); }
 .toggle i::after { top: 2px; left: 2px; width: 16px; height: 16px; box-shadow: 0 0 0 2px var(--edge); }
 .toggle input:checked + i { background: var(--p-green); }
@@ -303,7 +316,7 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .mode-banner .ui-art { flex: none; }
 .mode-banner .ui-art svg { width: 100%; height: 100%; color: inherit; }
 .mode-banner .mb-two { display: flex; flex-direction: column; line-height: 1.25; }
-.mode-banner .mb-two small { color: var(--muted); font-size: 12px; }
+.mode-banner .mb-two small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gi.art.sm svg, .party-g .gi.art svg, .pn-game .gi.art svg, .recent-item .gi.art svg { width: 100%; height: 100%; }
 .party-g .gi.art, .recent-item .gi.art { width: 38px; height: 38px; }
 [data-theme="dark"] .lv-tile.locked, [data-theme="dark"] .ach:not(.got), [data-theme="dark"] .pf-chip.add { border-color: var(--line-2); }

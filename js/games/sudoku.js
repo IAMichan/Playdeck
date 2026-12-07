@@ -171,7 +171,7 @@
       const persist = () => { st.time = timer.get(); ctx.save(st); };
 
       const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1]]), 'easy');
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'sd board' + (N === 6 ? ' n6' : ''), style: { '--n': N } });
       const baseCls = range(NN).map((i) => {
         const r = (i / N) | 0, c = i % N, out = [];
