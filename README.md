@@ -137,7 +137,8 @@ Op je gemak speelt een potje opnieuw af vanaf de seed met de zettenlijst van de 
 - Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
 - Op je gemak gebruikt de tabel `sk_async` en de functies `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` en `_inbox` (in de Data API zetten); `sk_async_row` blijft dicht. De server bewaakt wie aan zet is en de volgorde van de zetten; de spelregels draaien in de app.
-- Beurtmeldingen: in de app (startscherm, toast, app-badge), als systeemmelding zolang Playdeck op de achtergrond open is, en via periodieke achtergrondsynchronisatie in `sw.js` waar de browser dat kan (geïnstalleerde app in Chrome of Edge). Echte pushmeldingen als de app helemaal dicht is (ook op iPhone) vragen een kleine pushdienst met VAPID-sleutels; die is er nog niet.
+- Beurtmeldingen: in de app (startscherm, toast, app-badge), als systeemmelding zolang Playdeck op de achtergrond open is, en als echte pushmelding als de app dicht is, ook op iPhone (Playdeck op het beginscherm, iOS 16.4 of nieuwer).
+- Pushdienst: een trigger op `sk_async` zet berichten in `sk_push_queue`; de private edge function `server/functions/beurtpush` (Deno, zonder dependencies) verstuurt ze elke minuut als Web Push met VAPID. Configuratie in `server/infaris.toml`, uitrollen met `infaris-guard hosting dev push --file server/infaris.toml`. In de Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` en `sk_push_forget` (de laatste twee alleen met het token van de function). Geheimen alleen op Hosting: `infaris-guard hosting functions secrets set beurtpush PUSH_TOKEN --value-stdin` en idem `VAPID_PRIVATE_JWK`; de hash van het token staat in `sk_push_config`. De publieke VAPID-sleutel staat in `js/config.js`.
 
 ## Publiceren
 

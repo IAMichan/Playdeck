@@ -394,3 +394,124 @@ begin
       filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))), '[]'::json))
     from sk_async where (p0 = p.id or p1 = p.id) and status <> 'done');
 end $$;;
+
+-- ---------- Pushmeldingen (Web Push), ook als de app dicht is, ook op iPhone ----------
+-- De app meldt een pushabonnement aan (sk_push_subscribe). Als iemand aan zet komt, zet een trigger op
+-- sk_async een bericht in sk_push_queue. De edge function server/functions/beurtpush haalt de wachtrij
+-- elke minuut op (sk_push_take, met een eigen token waarvan hier alleen de hash staat) en verstuurt de meldingen.
+create table if not exists sk_push_subs (
+  endpoint text not null check (endpoint ~ '^https://' and char_length(endpoint) <= 1024),
+  player_id uuid not null references sk_players(id) on delete cascade,
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now(),
+  primary key (endpoint, player_id)
+);;
+create index if not exists sk_push_subs_player on sk_push_subs (player_id);;
+
+create table if not exists sk_push_queue (
+  id bigserial primary key,
+  player_id uuid not null references sk_players(id) on delete cascade,
+  game_id uuid not null,
+  game text not null,
+  kind text not null check (kind in ('challenge', 'join', 'turn', 'resign', 'end')),
+  from_name text,
+  result smallint, -- bij 'end': 1 gewonnen, 0 gelijk, -1 verloren (voor de ontvanger)
+  created_at timestamptz not null default now()
+);;
+
+create table if not exists sk_push_config (k text primary key, v text not null);;
+
+alter table sk_push_subs enable row level security;;
+alter table sk_push_queue enable row level security;;
+alter table sk_push_config enable row level security;;
+
+create or replace function sk_push_subscribe(p_id uuid, p_secret text, p_endpoint text, p_p256dh text, p_auth text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  insert into sk_push_subs (endpoint, player_id, p256dh, auth) values (p_endpoint, p.id, p_p256dh, p_auth)
+  on conflict (endpoint, player_id) do update set p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+  -- hooguit 10 toestellen per speler: de oudste vallen af
+  delete from sk_push_subs where player_id = p.id and endpoint not in
+    (select endpoint from sk_push_subs where player_id = p.id order by created_at desc limit 10);
+  return json_build_object('ok', true);
+end $$;;
+
+create or replace function sk_push_unsubscribe(p_id uuid, p_secret text, p_endpoint text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  delete from sk_push_subs where player_id = p.id and endpoint = p_endpoint;
+  return json_build_object('ok', true);
+end $$;;
+
+-- interne controle voor de edge function
+create or replace function sk_push_check(p_token text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_token is null or not exists (select 1 from sk_push_config where k = 'token_sha256' and v = encode(digest(p_token, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+end $$;;
+revoke all on function sk_push_check(text) from public;;
+
+-- wachtrij ophalen en leegmaken: één regel per bericht per toestel
+create or replace function sk_push_take(p_token text, p_limit integer default 200) returns json
+language plpgsql security definer set search_path = public as $$
+declare v json; ids bigint[];
+begin
+  perform sk_push_check(p_token);
+  delete from sk_push_queue where created_at < now() - interval '1 day';
+  select array_agg(id) into ids from (select id from sk_push_queue order by id limit least(coalesce(p_limit, 200), 500) for update skip locked) q;
+  if ids is null then return '[]'::json; end if;
+  select coalesce(json_agg(json_build_object('id', q.id, 'game_id', q.game_id, 'game', q.game, 'kind', q.kind, 'from', q.from_name, 'result', q.result,
+    'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth) order by q.id), '[]'::json)
+    into v from sk_push_queue q join sk_push_subs s on s.player_id = q.player_id where q.id = any(ids);
+  delete from sk_push_queue where id = any(ids);
+  return v;
+end $$;;
+
+-- een toestel dat niet meer bestaat (404/410 van de pushdienst) vergeten
+create or replace function sk_push_forget(p_token text, p_endpoint text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform sk_push_check(p_token);
+  delete from sk_push_subs where endpoint = p_endpoint;
+end $$;;
+
+-- trigger: wie moet er iets horen na een wijziging in een potje?
+create or replace function sk_push_enqueue() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare who uuid; other uuid; k text; res smallint; mover smallint;
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'active' and new.p1 is not null then
+      insert into sk_push_queue (player_id, game_id, game, kind, from_name) select new.p1, new.id, new.game, 'challenge', name from sk_players where id = new.p0;
+    end if;
+    return new;
+  end if;
+  if old.status = 'open' and new.status = 'active' then
+    who := case when new.turn = 0 then new.p0 else new.p1 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name) select who, new.id, new.game, 'join', name from sk_players where id = new.p1;
+  elsif old.status = 'active' and new.status = 'done' then
+    if new.resigned is not null then
+      mover := new.resigned; k := 'resign';
+    else
+      mover := old.turn; k := 'end';
+    end if;
+    who := case when mover = 0 then new.p1 else new.p0 end;
+    other := case when mover = 0 then new.p0 else new.p1 end;
+    res := case when new.winner = -1 then 0 when new.winner = 1 - mover then 1 else -1 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name, result) select who, new.id, new.game, k, name, res from sk_players where id = other;
+  elsif new.status = 'active' and new.n > old.n and new.turn <> old.turn then
+    who := case when new.turn = 0 then new.p0 else new.p1 end;
+    other := case when new.turn = 0 then new.p1 else new.p0 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name) select who, new.id, new.game, 'turn', name from sk_players where id = other;
+  end if;
+  return new;
+end $$;;
+revoke all on function sk_push_enqueue() from public;;
+
+drop trigger if exists sk_async_push on sk_async;;
+create trigger sk_async_push after insert or update on sk_async for each row execute function sk_push_enqueue();;

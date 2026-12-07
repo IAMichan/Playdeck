@@ -72,7 +72,7 @@
 
   App.online = {
     enabled: () => !!(cfg().url && cfg().key) && navigator.onLine,
-    rpc, account,
+    rpc, account, auth,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 
     async syncProfile() {

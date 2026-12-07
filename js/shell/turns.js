@@ -52,8 +52,25 @@
         await cache.put('beurten', new Response(JSON.stringify({ url: c.url, key: c.key, id: a.id, secret: a.secret, seen: prev.seen || {}, names: gameNames() })));
         const reg = await navigator.serviceWorker.ready;
         if (reg.periodicSync && Notification.permission === 'granted') await reg.periodicSync.register('beurten', { minInterval: 15 * 60 * 1000 }).catch(() => {});
+        await N.subscribe(reg);
       } catch (e) {}
     },
+    /** Web Push: dit toestel aanmelden bij de pushdienst (server/functions/beurtpush), ook voor als de app dicht is.
+        Op een iPhone kan dat alleen vanuit Playdeck op het beginscherm (iOS 16.4 of nieuwer). */
+    async subscribe(reg) {
+      const key = ((App.config && App.config.online) || {}).vapid;
+      if (!key || !reg || !reg.pushManager || Notification.permission !== 'granted' || N._subscribed) return;
+      let sub = await reg.pushManager.getSubscription();
+      const want = key.replace(/=+$/, '');
+      const has = sub && sub.options && sub.options.applicationServerKey ? b64(sub.options.applicationServerKey) : want;
+      if (sub && has !== want) { await sub.unsubscribe().catch(() => {}); sub = null; } // nieuwe serversleutel
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
+      const j = sub.toJSON();
+      await App.online.rpc('sk_push_subscribe', Object.assign(await App.online.auth(), { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }));
+      N._subscribed = true;
+    },
+    /** iPhone of iPad in Safari (niet vanaf het beginscherm): meldingen kunnen pas na 'Zet op beginscherm'. */
+    iosBrowser: () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches,
     /** Inbox ophalen; meldt nieuwe beurten (systeemmelding als de app op de achtergrond staat, anders een toast). */
     async poll() {
       if (!App.online.enabled() || !App.profile.get('online', null)) return null;
@@ -69,6 +86,8 @@
       return box;
     },
   };
+  function b64(buf) { let s = ''; new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(str) { const s = str.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0)); }
   function gameNames() { const o = {}; App.games.forEach((g) => (o[g.id] = g.name)); return o; }
   function notify(g) {
     const game = App.byId[g.game], title = 'Jij bent aan zet', body = (g.from || 'Je tegenstander') + ' heeft gezet in ' + (game ? game.name : 'een potje');
@@ -104,6 +123,8 @@
   function notifyCard() {
     const st = N.state();
     if (st === 'granted') return null;
+    if (N.iosBrowser()) return h('div', { class: 'tn-card' }, S.art('bell', 'tn-art', '#F2C641'),
+      h('div', null, h('b', null, 'Meldingen op je iPhone'), h('small', null, 'Tik in Safari op Deel en kies Zet op beginscherm. Open Playdeck daarna vanaf je beginscherm en zet hier meldingen aan.')));
     if (st === 'unsupported') return h('p', { class: 'pg-note' }, 'Deze browser kan geen meldingen tonen. Je ziet op het startscherm wanneer je aan zet bent. Op een iPhone werkt het als je Playdeck op je beginscherm zet.');
     if (st === 'denied') return h('p', { class: 'pg-note' }, 'Meldingen staan uit voor Playdeck. Zet ze aan in de instellingen van je browser om te horen wanneer je aan zet bent.');
     return h('div', { class: 'tn-card' }, S.art('bell', 'tn-art', '#F2C641'),
