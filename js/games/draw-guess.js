@@ -8,14 +8,19 @@
   const T = App.T;
   const NL = App.lang === 'nl';
 
-  /* ---------- words: real content per language ---------- */
-  const W = NL ? {
-    easy: 'appel,banaan,kat,hond,huis,boom,zon,maan,ster,auto,fiets,boot,vis,vogel,bloem,bal,hoed,schoen,kopje,stoel,tafel,bed,deur,sleutel,klok,boek,taart,pizza,ei,kaas,brood,ijsje,sneeuwpop,regen,wolk,regenboog,hart,spook,robot,raket,trein,vliegtuig,bus,paraplu,bril,telefoon,lamp,kaars,vlieger,ballon,kroon,zwaard,kasteel,brug,berg,eiland,vulkaan,slang,spin,kikker,eend,varken,koe,paard,schaap,konijn,muis,leeuw,olifant,giraf,aap,beer,uil,walvis,haai,octopus,schildpad,slak,bij,vlinder,ladder,hamer,schaar,gitaar,trommel,bel,tent,vuur,blad,paddenstoel,wortel,kers,druiven,citroen,peer,sok,trui,handschoen,ring,fles,lepel,vork,raam,schoorsteen,hek,tandenborstel,potlood,envelop,cadeau,anker,vlag,tand,oog,hand,voet,neus,oor,helikopter,tractor,bot,worm,nest,molen,klomp,tulp,ooievaar,koffer,kussen,emmer,schep,muts,sjaal,kam,zeep,pan'.split(','),
-    hard: 'vuurtoren,waterval,astronaut,dinosaurus,zeemeermin,vampier,piraat,tovenaar,draak,eenhoorn,schatkist,parachute,duikboot,iglo,cactus,palmboom,zandkasteel,vogelverschrikker,telescoop,microscoop,magneet,kompas,zandloper,kampvuur,luchtballon,achtbaan,reuzenrad,stoplicht,brandweerauto,ambulance,rolstoel,winkelwagen,stofzuiger,wasmachine,broodrooster,popcorn,hamburger,spaghetti,verjaardag,bruiloft,kapper,sneeuwbal,aardbeving,tornado,onweer,schaduw,spiegel,jongleur,goochelaar,skelet,mummie,koning,koningin,ridder,kok,dokter,pinguïn,kangoeroe,flamingo,pauw,egel,kwal,krab,vleermuis,schommel,glijbaan,trampoline,hengel,rugzak,paspoort,batterij,stekker,stroopwafel,kaasschaaf,dijk,fietspomp,skateboard,sneeuwvlok,spinnenweb'.split(','),
-  } : {
-    easy: 'apple,banana,cat,dog,house,tree,sun,moon,star,car,bike,boat,fish,bird,flower,ball,hat,shoe,cup,chair,table,bed,door,key,clock,book,cake,pizza,egg,cheese,bread,ice cream,snowman,rain,cloud,rainbow,heart,ghost,robot,rocket,train,plane,bus,umbrella,glasses,phone,lamp,candle,kite,balloon,crown,sword,castle,bridge,mountain,island,volcano,snake,spider,frog,duck,pig,cow,horse,sheep,rabbit,mouse,lion,elephant,giraffe,monkey,bear,owl,whale,shark,octopus,turtle,snail,bee,butterfly,ladder,hammer,scissors,guitar,drum,bell,tent,fire,leaf,mushroom,carrot,cherry,grapes,lemon,pear,sock,shirt,glove,ring,bottle,spoon,fork,window,chimney,fence,toothbrush,pencil,envelope,present,anchor,flag,tooth,eye,hand,foot,nose,ear,helicopter,tractor,bone,worm,nest,windmill,suitcase,pillow,bucket,spade,scarf,comb,soap,pan,tie,boot'.split(','),
-    hard: 'lighthouse,waterfall,astronaut,dinosaur,mermaid,vampire,pirate,wizard,dragon,unicorn,treasure chest,parachute,submarine,igloo,cactus,palm tree,sandcastle,scarecrow,telescope,microscope,magnet,compass,hourglass,campfire,hot air balloon,roller coaster,ferris wheel,traffic light,fire engine,ambulance,wheelchair,shopping trolley,vacuum cleaner,washing machine,toaster,popcorn,hamburger,spaghetti,birthday,wedding,haircut,snowball,earthquake,tornado,thunderstorm,shadow,mirror,juggler,magician,skeleton,mummy,king,queen,knight,chef,doctor,penguin,kangaroo,flamingo,peacock,hedgehog,jellyfish,crab,bat,swing,slide,trampoline,fishing rod,backpack,passport,battery,plug,skateboard,snowflake,spider web,pancake,sunflower'.split(','),
+  /* ---------- words: one bilingual list, so two devices in different languages share the same word ----------
+     Each entry is 'english|nederlands'; '/' separates other answers that also count ('plane/airplane'). The first
+     form is the one shown. On two devices a guess counts in either language (see judge in network()). */
+  const RAW = {
+    easy: 'apple|appel,banana|banaan,cat|kat/poes,dog|hond,house|huis,tree|boom,sun|zon,moon|maan,star|ster,car|auto,bike/bicycle|fiets,boat|boot,fish|vis,bird|vogel,flower|bloem,ball|bal,hat|hoed,shoe|schoen,cup|kopje/kop,chair|stoel,table|tafel,bed|bed,door|deur,key|sleutel,clock|klok,book|boek,cake|taart,pizza|pizza,egg|ei,cheese|kaas,bread|brood,ice cream|ijsje/ijs,snowman|sneeuwpop,rain|regen,cloud|wolk,rainbow|regenboog,heart|hart,ghost|spook,robot|robot,rocket|raket,train|trein,plane/airplane/aeroplane|vliegtuig,bus|bus,umbrella|paraplu,glasses|bril,phone/telephone|telefoon,lamp|lamp,candle|kaars,kite|vlieger,balloon|ballon,crown|kroon,sword|zwaard,castle|kasteel,bridge|brug,mountain|berg,island|eiland,volcano|vulkaan,snake|slang,spider|spin,frog|kikker,duck|eend,pig|varken,cow|koe,horse|paard,sheep|schaap,rabbit/bunny|konijn,mouse|muis,lion|leeuw,elephant|olifant,giraffe|giraf/giraffe,monkey|aap,bear|beer,owl|uil,whale|walvis,shark|haai,octopus|octopus,turtle/tortoise|schildpad,snail|slak,bee|bij,butterfly|vlinder,ladder|ladder,hammer|hamer,scissors|schaar,guitar|gitaar,drum|trommel/trom,bell|bel,tent|tent,fire|vuur,leaf|blad,mushroom|paddenstoel,carrot|wortel,cherry|kers,grapes|druiven/druif,lemon|citroen,pear|peer,sock|sok,jumper/sweater|trui,glove|handschoen,ring|ring,bottle|fles,spoon|lepel,fork|vork,window|raam,chimney|schoorsteen,fence|hek,toothbrush|tandenborstel,pencil|potlood,envelope|envelop,present/gift|cadeau/kado,anchor|anker,flag|vlag,tooth|tand,eye|oog,hand|hand,foot|voet,nose|neus,ear|oor,helicopter|helikopter,tractor|tractor,bone|bot,worm|worm,nest|nest,windmill|molen/windmolen,clog|klomp,tulip|tulp,stork|ooievaar,suitcase|koffer,pillow|kussen,bucket|emmer,spade/shovel|schep,beanie|muts,scarf|sjaal,comb|kam,soap|zeep,pan|pan,tie|stropdas/das,boot|laars',
+    hard: 'lighthouse|vuurtoren,waterfall|waterval,astronaut|astronaut,dinosaur|dinosaurus,mermaid|zeemeermin,vampire|vampier,pirate|piraat,wizard|tovenaar,dragon|draak,unicorn|eenhoorn,treasure chest|schatkist,parachute|parachute,submarine|duikboot,igloo|iglo,cactus|cactus,palm tree|palmboom,sandcastle|zandkasteel,scarecrow|vogelverschrikker,telescope|telescoop,microscope|microscoop,magnet|magneet,compass|kompas,hourglass|zandloper,campfire|kampvuur,hot air balloon|luchtballon,roller coaster|achtbaan,ferris wheel|reuzenrad,traffic light|stoplicht,fire engine/fire truck|brandweerauto,ambulance|ambulance,wheelchair|rolstoel,shopping trolley/shopping cart|winkelwagen/winkelkar,vacuum cleaner|stofzuiger,washing machine|wasmachine,toaster|broodrooster,popcorn|popcorn,hamburger|hamburger,spaghetti|spaghetti,birthday|verjaardag,wedding|bruiloft,hairdresser/barber|kapper,snowball|sneeuwbal,earthquake|aardbeving,tornado|tornado,thunderstorm|onweer,shadow|schaduw,mirror|spiegel,juggler|jongleur,magician|goochelaar,skeleton|skelet,mummy|mummie,king|koning,queen|koningin,knight|ridder,chef/cook|kok,doctor|dokter/arts,penguin|pinguïn,kangaroo|kangoeroe,flamingo|flamingo,peacock|pauw,hedgehog|egel,jellyfish|kwal,crab|krab,bat|vleermuis,swing|schommel,slide|glijbaan,trampoline|trampoline,fishing rod|hengel,backpack|rugzak,passport|paspoort,battery|batterij,plug|stekker,stroopwafel|stroopwafel,cheese slicer|kaasschaaf,dike/dyke|dijk,bicycle pump/bike pump|fietspomp,skateboard|skateboard,snowflake|sneeuwvlok,spider web/cobweb|spinnenweb,pancake|pannenkoek,sunflower|zonnebloem',
   };
+  /** [{ en: ['plane', 'airplane'], nl: ['vliegtuig'] }, ...] */
+  const parse = (s) => s.split(',').map((e) => { const [en, nl] = e.split('|'); return { en: en.split('/'), nl: (nl || en).split('/') }; });
+  const W = { easy: parse(RAW.easy), hard: parse(RAW.hard) };
+  const LANG = NL ? 'nl' : 'en';
+  /** The word as shown in a language (default: the app language). */
+  const say = (w, l) => w[l === 'nl' || l === 'en' ? l : LANG][0];
   const pool = (lvl) => (lvl === 'easy' ? W.easy : lvl === 'hard' ? W.hard : W.easy.concat(W.hard));
 
   /* ---------- drawing ---------- */
@@ -72,6 +77,7 @@
   .dg-pick { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .dg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
   .dg-word { font-weight: 700; font-size: 18px; letter-spacing: .02em; min-width: 0; overflow-wrap: anywhere; }
+  .dg-word small { font-weight: 500; font-size: 14px; color: var(--muted); }
   .dg-word.mask { letter-spacing: .28em; font-variant-numeric: tabular-nums; }
   .dg-secret { border: 1px dashed var(--line-2); border-radius: 10px; padding: 6px 12px; background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; }
   .dg-secret.show { color: var(--ink); font-weight: 700; border-style: solid; }
@@ -243,12 +249,12 @@
     async: false,
     help: T(`<p>One player draws a word, the others try to guess it.</p>
       <ul><li><b>On one device</b> (2 to 8 players): pass the device to the drawer, who picks one of three words and draws it. Everyone else guesses out loud. Tap who got it first.</li>
-      <li><b>On two devices</b> (Nearby or Online): you take turns drawing; the other types guesses. One letter off? You'll see you're close.</li>
+      <li><b>On two devices</b> (Nearby or Online): you take turns drawing; the other types guesses. One letter off? You'll see you're close. Is the other device set to another language? Each of you sees the word in your own language, and a guess counts in either.</li>
       <li>A quick guess earns up to 100 points, the drawer gets ${DRAWER_PTS} when the word is guessed. Most points after all rounds wins.</li>
       <li>No letters or numbers in your drawing!</li></ul>`,
     `<p>Eén speler tekent een woord, de anderen proberen het te raden.</p>
       <ul><li><b>Op één toestel</b> (2 tot 8 spelers): geef het toestel aan de tekenaar, die één van drie woorden kiest en tekent. De rest raadt hardop. Tik aan wie het als eerste had.</li>
-      <li><b>Op twee toestellen</b> (Dichtbij of Online): jullie tekenen om de beurt; de ander typt wat het is. Eén letter fout? Dan zie je dat je dichtbij bent.</li>
+      <li><b>Op twee toestellen</b> (Dichtbij of Online): jullie tekenen om de beurt; de ander typt wat het is. Eén letter fout? Dan zie je dat je dichtbij bent. Staat het andere toestel in een andere taal? Dan zien jullie het woord allebei in je eigen taal, en telt een gok in beide talen.</li>
       <li>Snel geraden levert tot 100 punten op, de tekenaar krijgt er ${DRAWER_PTS} als het woord geraden wordt. Wie na alle rondes de meeste punten heeft, wint.</li>
       <li>Geen letters of cijfers tekenen!</li></ul>`),
     css,
@@ -283,7 +289,7 @@
         clear();
         let word = null;
         const wEl = h('div', { class: 'dg-word' });
-        const next = () => { word = ctx.pick(pool('mixed')); wEl.textContent = T('Try: ', 'Probeer: ') + word; };
+        const next = () => { word = ctx.pick(pool('mixed')); wEl.textContent = T('Try: ', 'Probeer: ') + say(word); };
         app.append(h('div', { class: 'dg-head' }, wEl, ctx.btn(T('Other word', 'Ander woord'), next)));
         const b = makeBoard(ctx, app, { editable: true });
         next();
@@ -328,7 +334,7 @@
           stage.textContent = '';
           stage.appendChild(h('div', { class: 'dg-card' },
             h('h3', null, T('Pick a word to draw', 'Kies een woord om te tekenen')),
-            h('div', { class: 'dg-words' }, choices.map((w) => h('button', { class: 'btn', onclick: () => { used.add(w); draw(w); } }, w)))));
+            h('div', { class: 'dg-words' }, choices.map((w) => h('button', { class: 'btn', onclick: () => { used.add(w); draw(say(w)); } }, say(w))))));
         }
         function draw(word) {
           stage.textContent = '';
@@ -397,6 +403,11 @@
         let alive = true, phase = 'wait', o = null, seed = 0, turn = 0, total = 0;
         const sc = [0, 0];
         let word = null, clk = null, board = null, hinted = [];
+        /* Each device sends its app language along ('hi' and 'go'). The guesser sees the word, its mask and the
+           hints in their own language, and a guess counts in either language. An older peer sends none: then
+           we assume it uses ours, as before. */
+        let peerLang = LANG;
+        const theirs = (w) => say(w, peerLang);
         ctx.cleanup(() => { alive = false; if (clk) clk.stop(); try { net.send({ t: 'bye' }); } catch {} });
         const send = (m) => { try { net.send(m); } catch {} };
 
@@ -430,10 +441,11 @@
         net.onMessage((m) => {
           if (!alive || !m || typeof m !== 'object') return;
           if (m.t === 'bye') return App.toast(names[1 - me] + T(' has left the game', ' heeft het spel verlaten'));
+          if ((m.t === 'hi' || m.t === 'go') && (m.lang === 'en' || m.lang === 'nl')) peerLang = m.lang;
           if (m.t === 'hi') {
             if (phase !== 'wait') return;
-            if (host) { seed = App.randomSeed(); o = { r: +ctx.option('rounds', 2), s: +ctx.option('time', 80), l: ctx.option('level', 'mixed') }; send({ t: 'go', seed, o }); return begin(); }
-            if (m.ask) send({ t: 'hi', ask: false });
+            if (host) { seed = App.randomSeed(); o = { r: +ctx.option('rounds', 2), s: +ctx.option('time', 80), l: ctx.option('level', 'mixed') }; send({ t: 'go', seed, o, lang: LANG }); return begin(); }
+            if (m.ask) send({ t: 'hi', ask: false, lang: LANG });
             return;
           }
           if (m.t === 'go' && !host && phase === 'wait') { seed = m.seed >>> 0; o = m.o || {}; return begin(); }
@@ -447,7 +459,7 @@
           if (m.t === 'gr' && !iDraw) return addLog(m.w + (m.r ? T(' · close!', ' · bijna!') : ''), m.r ? 'near' : '');
           if (m.t === 'end' && !iDraw && (phase === 'guess' || phase === 'pick')) { if (Array.isArray(m.sc)) { sc[0] = +m.sc[0] || 0; sc[1] = +m.sc[1] || 0; } return turnOver(String(m.w || ''), !!m.ok, m.p | 0); }
         });
-        send({ t: 'hi', ask: true });
+        send({ t: 'hi', ask: true, lang: LANG });
 
         function begin() {
           total = Math.max(1, Math.min(3, +o.r || 2)) * 2;
@@ -467,13 +479,14 @@
           status.textContent = T('Your turn to draw. Pick a word:', 'Jij tekent. Kies een woord:');
           const rng = App.makeRng((seed + turn * 7919) >>> 0);
           const list = rng.shuffle(pool(o.l).slice()).slice(0, 3);
-          extra.appendChild(h('div', { class: 'dg-words' }, list.map((w) => h('button', { class: 'btn', onclick: () => drawTurn(w) }, w))));
+          extra.appendChild(h('div', { class: 'dg-words' }, list.map((w) => h('button', { class: 'btn', onclick: () => drawTurn(w) }, say(w)))));
         }
-        function drawTurn(w) {
-          word = w; phase = 'draw'; extra.textContent = '';
+        function drawTurn(entry) {
+          word = entry; phase = 'draw'; extra.textContent = '';
+          const w = theirs(entry); // the guesser's word: mask and hints follow their language
           send({ t: 'st', m: mask(w) });
           const time = h('div', { class: 'dg-time' });
-          setHead(h('div', { class: 'dg-word' }, T('Draw: ', 'Teken: ') + w), time);
+          setHead(h('div', { class: 'dg-word' }, T('Draw: ', 'Teken: ') + say(entry), peerLang !== LANG ? h('small', null, ' · ' + names[1 - me] + ': ' + w) : null), time);
           status.textContent = T('Draw it! ', 'Teken maar! ') + names[1 - me] + T(' is guessing.', ' raadt mee.');
           bar.style.visibility = '';
           board.setEditable(true);
@@ -489,21 +502,22 @@
           }, () => finishTurn(false, 0));
         }
         function judge(g) {
-          const a = norm(g), b = norm(word);
-          if (a && a === b) {
+          // every answer in both languages counts, so 'apple' is right for 'appel'
+          const a = norm(g), ok = word.en.concat(word.nl).map(norm);
+          if (a && ok.includes(a)) {
             const p = guessPts(clk.left, o.s);
             sc[1 - me] += p; sc[me] += DRAWER_PTS;
             return finishTurn(true, p);
           }
-          const close = oneOff(a, b);
+          const close = ok.some((b) => oneOff(a, b));
           addLog(names[1 - me] + ': ' + g + (close ? T(' · close!', ' · bijna!') : ''), close ? 'near' : '');
           send({ t: 'gr', w: g, r: close ? 1 : 0 });
         }
         function finishTurn(ok, p) {
           if (clk) clk.stop();
           board.setEditable(false);
-          send({ t: 'end', w: word, ok, p, sc });
-          turnOver(word, ok, p);
+          send({ t: 'end', w: theirs(word), ok, p, sc });
+          turnOver(say(word), ok, p);
         }
         function guessTurn(m) {
           phase = 'guess'; hinted = []; extra.textContent = '';
@@ -546,4 +560,6 @@
       }
     },
   });
+  // for tests: the bilingual word list
+  if (App.byId && App.byId['draw-guess']) App.byId['draw-guess']._dg = { W, say };
 })();
