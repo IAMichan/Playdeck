@@ -35,6 +35,7 @@
     if (id && App.byId[id]) {
       const game = App.byId[id];
       if (!game.daily) return S.go('#/' + id);
+      if (!PR.isDaily(game)) return S.go('#/daily'); // not in today's selection
       return S.mount(game, root, { mode: 'daily', date: App.today(), seed: App.dailySeed(game.id), options: PR.dailyOptions(game) });
     }
     const games = PR.dailyGames(), done = PR.dailyDoneCount(), streak = PR.currentStreak();

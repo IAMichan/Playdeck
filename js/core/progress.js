@@ -4,6 +4,7 @@
   'use strict';
   const T = App.T;
   const P = App.profile;
+  const DAILY_COUNT = 3; // games in the daily challenge
 
   /* ---------- levels ---------- */
   const TITLES = T(
@@ -169,7 +170,25 @@
     },
 
     /* ---------- daily challenge ---------- */
-    dailyGames: () => App.games.filter((g) => g.daily),
+    /** Every game that can take part in the daily challenge. */
+    dailyPool: () => App.games.filter((g) => g.daily),
+    /** Today's selection: DAILY_COUNT games, the same for everyone on a given date. Each comes from a
+        different category (logic, puzzle, arcade, words; which ones rotates daily), so the day stays
+        varied and short. The pick has its own seed, so the puzzles themselves (App.dailySeed) do not change. */
+    dailyGames(date) {
+      const pool = App.progress.dailyPool();
+      if (pool.length <= DAILY_COUNT) return pool;
+      const r = App.makeRng(App.hash('playdeck:daily-pick:' + (date || App.today())));
+      const picked = [];
+      for (const cat of r.shuffle(['logic', 'puzzle', 'arcade', 'words'])) {
+        const inCat = pool.filter((g) => g.cat === cat);
+        if (inCat.length && picked.length < DAILY_COUNT) picked.push(r.pick(inCat));
+      }
+      const rest = r.shuffle(pool.filter((g) => !picked.includes(g)));
+      while (picked.length < DAILY_COUNT && rest.length) picked.push(rest.shift());
+      return pool.filter((g) => picked.includes(g));
+    },
+    isDaily: (game, date) => App.progress.dailyGames(date).includes(game),
     /** Fixed options per game for the day (the same for everyone). */
     dailyOptions(game, date) {
       const r = App.makeRng(App.dailySeed(game.id + ':opts', date));
@@ -185,7 +204,7 @@
     },
     dailyResult: (gameId, date) => P.get('daily:' + (date || App.today()) + ':' + gameId, null),
     setDailyResult(gameId, res, date) { P.set('daily:' + (date || App.today()) + ':' + gameId, res); },
-    dailyDoneCount: (date) => App.progress.dailyGames().filter((g) => App.progress.dailyResult(g.id, date)).length,
+    dailyDoneCount: (date) => App.progress.dailyGames(date).filter((g) => App.progress.dailyResult(g.id, date)).length,
 
     /* ---------- rivals ---------- */
     rivals: () => P.get('rivals', {}),
