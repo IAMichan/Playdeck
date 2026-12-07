@@ -340,16 +340,35 @@
 .lv-big span:nth-child(2) svg { width: 54px; height: 54px; }
 @keyframes lv-star { from { opacity: 0; scale: .3; } 70% { scale: 1.15; } to { opacity: 1; scale: 1; } }
 
-/* Achievements per game */
-.ach-games { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
-.ach-game { border-bottom: 1px solid var(--line); }
-.ach-game:last-child { border-bottom: 0; }
-.ach-game > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; cursor: pointer; }
-.ach-game > summary::-webkit-details-marker { display: none; }
-.ach-game > summary .gi { width: 34px; height: 34px; }
-.ach-game > summary b { font-size: 14px; font-weight: 600; }
-.ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
-.ach-game .ach-grid { padding: 0 14px 14px; }
+/* Achievements: summary on the profile and the #/achievements screen */
+.ach-sum { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ach-sum-head { display: flex; flex-direction: column; gap: 10px; padding: 14px; text-align: left; cursor: pointer; background: none; border: 0; color: inherit; font: inherit; }
+.ach-sum-n { display: flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.ach-sum-n b { font-size: 26px; line-height: 1; }
+.ach-sum-n span { color: var(--muted); font-weight: 600; }
+.ach-sum-n small { margin-left: 6px; color: var(--muted); font-size: 13px; }
+.ach-recent { display: flex; gap: 6px; flex-wrap: wrap; }
+.ach-recent .ui-medal { width: 36px; height: 36px; }
+.ach-links { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+.ach-link { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 8px; padding: 10px 14px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ach-link + .ach-link { border-left: 1px solid var(--line); }
+.ach-link b { font-size: 14px; font-weight: 600; }
+.ach-link small { grid-row: 2; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ach-link svg { grid-column: 2; grid-row: 1 / 3; width: 16px; height: 16px; color: var(--muted); }
+.ach-link:hover, .ach-sum-head:hover, .ach-row:hover { background: var(--surface-2); }
+.ach-head { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.ach-group { display: flex; flex-direction: column; gap: 8px; }
+.ach-gh { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ach-rows { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ach-row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+.ach-row:last-child { border-bottom: 0; }
+.ach-row .gi { width: 34px; height: 34px; }
+.ach-row-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ach-row-main b { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ach-row-main .progress { height: 5px; }
+.ach-row > small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.ach-row > svg { width: 16px; height: 16px; color: var(--muted); }
+.ach-row.done .progress i { background: var(--ok); }
 
 /* Account and cloud (settings and profile) */
 .cloud-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
