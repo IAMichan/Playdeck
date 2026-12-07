@@ -70,7 +70,7 @@ test('Dice Five: a full solo game ends in ctx.finish with the sheet total', asyn
   expect(fin.score).toBe(shown);
   expect(fin.score).toBeGreaterThan(0);
   expect(fin.data.zeros).toBeGreaterThanOrEqual(0);
-  expect(await page.locator('.dice-five-row.filled')).toHaveCount(13);
+  await expect(page.locator('.dice-five-row.filled')).toHaveCount(13);
   expect(errors).toEqual([]);
 });
 
