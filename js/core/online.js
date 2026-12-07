@@ -103,7 +103,7 @@
 
   App.online = {
     enabled: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()) && navigator.onLine,
-    rpc, account,
+    rpc, account, call,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 
     async syncProfile() {

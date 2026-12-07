@@ -56,8 +56,25 @@
         await cache.put('beurten', new Response(JSON.stringify({ url: c.url, key: c.key, id: a.id, secret: a.secret, seen: prev.seen || {}, names: gameNames(), lang: App.lang })));
         const reg = await navigator.serviceWorker.ready;
         if (reg.periodicSync && Notification.permission === 'granted') await reg.periodicSync.register('beurten', { minInterval: 15 * 60 * 1000 }).catch(() => {});
+        await N.subscribe(reg);
       } catch (e) {}
     },
+    /** Web Push: register this device with the push service (server/functions/beurtpush), also for when the app is closed.
+        On an iPhone that only works from Playdeck on the Home Screen (iOS 16.4 or newer). */
+    async subscribe(reg) {
+      const key = ((App.config && App.config.online) || {}).vapid;
+      if (!key || !reg || !reg.pushManager || Notification.permission !== 'granted' || N._subscribed) return;
+      let sub = await reg.pushManager.getSubscription();
+      const want = key.replace(/=+$/, '');
+      const has = sub && sub.options && sub.options.applicationServerKey ? b64(sub.options.applicationServerKey) : want;
+      if (sub && has !== want) { await sub.unsubscribe().catch(() => {}); sub = null; } // new server key
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
+      const j = sub.toJSON();
+      await App.online.call('sk_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
+      N._subscribed = true;
+    },
+    /** iPhone or iPad in Safari (not from the Home Screen): notifications only work after 'Add to Home Screen'. */
+    iosBrowser: () => /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches,
     /** Fetch the inbox; announces new turns (system notification if the app is in the background, otherwise a toast). */
     async poll() {
       if (!App.online.enabled() || !App.profile.get('online', null)) return null;
@@ -73,6 +90,8 @@
       return box;
     },
   };
+  function b64(buf) { let s = ''; new Uint8Array(buf).forEach((b) => (s += String.fromCharCode(b))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64(str) { const s = str.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0)); }
   function gameNames() { const o = {}; App.games.forEach((g) => (o[g.id] = g.name)); return o; }
   function notify(g) {
     const game = App.byId[g.game], title = T('Your move', 'Jij bent aan zet'), body = (g.from || T('Your opponent', 'Je tegenstander')) + T(' made a move in ', ' heeft gezet in ') + (game ? game.name : T('a game', 'een potje'));
@@ -108,6 +127,8 @@
   function notifyCard() {
     const st = N.state();
     if (st === 'granted') return null;
+    if (N.iosBrowser()) return h('div', { class: 'tn-card' }, S.art('bell', 'tn-art', '#F2C641'),
+      h('div', null, h('b', null, T('Notifications on your iPhone', 'Meldingen op je iPhone')), h('small', null, T('In Safari, tap Share and choose Add to Home Screen. Then open Playdeck from your Home Screen and turn on notifications here.', 'Tik in Safari op Deel en kies Zet op beginscherm. Open Playdeck daarna vanaf je beginscherm en zet hier meldingen aan.'))));
     if (st === 'unsupported') return h('p', { class: 'pg-note' }, T('This browser can\'t show notifications. The home screen shows when it\'s your turn. On an iPhone it works once you add Playdeck to your Home Screen.', 'Deze browser kan geen meldingen tonen. Je ziet op het startscherm wanneer je aan zet bent. Op een iPhone werkt het als je Playdeck op je beginscherm zet.'));
     if (st === 'denied') return h('p', { class: 'pg-note' }, T('Notifications are off for Playdeck. Turn them on in your browser settings to hear when it\'s your turn.', 'Meldingen staan uit voor Playdeck. Zet ze aan in de instellingen van je browser om te horen wanneer je aan zet bent.'));
     return h('div', { class: 'tn-card' }, S.art('bell', 'tn-art', '#F2C641'),

@@ -155,7 +155,8 @@ which is loaded before everything else:
 - A player moves to another user (signing in, new device) with their secret via `sk_claim`; the secret is stored hashed in the database.
 - `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
 - At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
-- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and via periodic background sync in `sw.js` where the browser supports it (installed app in Chrome or Edge). Real push notifications when the app is fully closed (also on iPhone) need a small push service with VAPID keys; that does not exist yet.
+- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and as a real push notification when the app is closed, also on iPhone (Playdeck on the Home Screen, iOS 16.4 or newer).
+- Push service: a trigger on `sk_async` puts messages in `sk_push_queue`; the private edge function `server/functions/beurtpush` (Deno, no dependencies) sends them every minute as Web Push with VAPID. Configuration in `server/infaris.toml`, deploy with `infaris-guard hosting dev push --file server/infaris.toml`. In the Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` and `sk_push_forget` (the last two only with the function's token). Secrets only on Hosting: `infaris-guard hosting functions secrets set beurtpush PUSH_TOKEN --value-stdin` and likewise `VAPID_PRIVATE_JWK`; the hash of the token is in `sk_push_config`. The public VAPID key is in `js/config.js`.
 
 ### Account and cloud (optional)
 

@@ -104,6 +104,21 @@ async function checkTurns() {
   await cache.put('beurten', new Response(JSON.stringify(m)));
   if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
 }
+// Web Push from server/functions/beurtpush: always show a notification (otherwise iOS revokes the subscription).
+// The payload has the English text plus the Dutch text under `nl`; pick by the language the app cached.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil((async () => {
+    const m = await caches.open('sk-meta').then((c) => c.match('beurten')).then((r) => (r ? r.json() : {})).catch(() => ({}));
+    const T = (en, nl) => (m.lang === 'nl' ? nl : en);
+    const t = m.lang === 'nl' && d.nl ? d.nl : d;
+    await self.registration.showNotification(t.title || T('Your move', 'Jij bent aan zet'), {
+      body: t.body || T('Your opponent made a move.', 'Je tegenstander heeft gezet.'), tag: d.tag || 'beurt', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || '#/beurten' },
+    });
+  })());
+});
+
 self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
 
 self.addEventListener('notificationclick', (e) => {
