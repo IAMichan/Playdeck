@@ -389,9 +389,9 @@
   }
 
   const css = `
-  .md { width: 100%; display: grid; gap: 18px; align-items: start; justify-items: center; }
+  .md { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; justify-items: center; }
   @media (min-width: 760px) { .md { grid-template-columns: minmax(0, 1fr) 300px; justify-items: stretch; } .md .md-side { position: sticky; top: 76px; } }
-  .md-left { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+  .md-left { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; min-width: 0; }
   .md-boardwrap { display: grid; grid-template-columns: 16px 1fr; grid-template-rows: 16px 1fr; gap: 5px; width: min(100%, 500px); }
   /* phone: shrink the board on short screens so the suspects and their dossier fit without scrolling */
   @media (max-width: 759px) {
@@ -436,7 +436,7 @@
   .fl-marble { background-color: #EDE5F5; background-image: linear-gradient(45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%), linear-gradient(-45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%); background-size: 50% 50%; }
 
   /* suspects: a strip of portraits; on a phone it scrolls sideways so the dossier stays in view */
-  .md-roster { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; max-width: 500px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 3px 2px 4px; margin: -3px 0 -4px; }
+  .md-roster { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; min-width: 0; max-width: 500px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 3px 2px 4px; margin: -3px 0 -4px; }
   .md-roster::-webkit-scrollbar { display: none; }
   @media (min-width: 760px) { .md-roster { flex-wrap: wrap; justify-content: center; overflow: visible; } }
   .md-p { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; padding: 4px 2px 3px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 600; scroll-snap-align: start; transition: border-color .15s, opacity .15s, transform .15s, background .15s; }
