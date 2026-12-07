@@ -399,17 +399,11 @@ drop function if exists sk_async_resign(uuid, text, uuid);;
 drop policy if exists sk_async_read on sk_async;;
 create policy sk_async_read on sk_async for select to authenticated using (
   status = 'open' or exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
--- met het geheim van een speler in het potje (sk_async_inbox zet sk.player en sk.secret); ook zonder token.
--- De view geeft alleen het id terug als het geheim klopt, nooit de hash (hij leest sk_players als eigenaar).
-create or replace view sk_secret_ok as
-  select id from sk_players
-  where id = nullif(current_setting('sk.player', true), '')::uuid
-    and secret_hash = encode(digest(coalesce(nullif(current_setting('sk.secret', true), ''), gen_random_uuid()::text), 'sha256'), 'hex');;
-revoke all on sk_secret_ok from public;;
-grant select on sk_secret_ok to anon, authenticated;;
+-- Geen view of RLS-regel met het spelersgeheim: het platform staat geen views toe die met de rechten van de
+-- eigenaar draaien (security_invoker gaat aan), en dan kan zo'n regel sk_players niet lezen. sk_async_inbox
+-- controleert het geheim daarom zelf (zie daar).
 drop policy if exists sk_async_read_secret on sk_async;;
-create policy sk_async_read_secret on sk_async for select to anon, authenticated
-  using (exists (select 1 from sk_secret_ok v where v.id in (p0, p1)));;
+drop view if exists sk_secret_ok;;
 drop policy if exists sk_async_insert on sk_async;;
 create policy sk_async_insert on sk_async for insert to authenticated
   with check (exists (select 1 from sk_players p where p.id = p0 and p.owner_id = (select auth.uid())));;
@@ -422,7 +416,7 @@ drop policy if exists sk_async_delete on sk_async;;
 create policy sk_async_delete on sk_async for delete to authenticated
   using (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
 revoke all on sk_async from anon, authenticated;;
-grant select on sk_async to anon, authenticated;;
+grant select on sk_async to authenticated;;
 grant insert, update, delete on sk_async to authenticated;;
 
 -- weergave van een potje voor speler p (zonder zetten). Staat in de API (onschadelijk: alleen wat je al mag zien),
@@ -546,20 +540,22 @@ begin
 end $$;;
 
 -- licht: hoeveel potjes wachten op mij (voor meldingen, ook vanuit de service worker, die geen token heeft).
--- Met id en geheim: de RLS-regel sk_async_read_secret laat alleen potjes van die speler zien.
+-- Met id en geheim, zonder token: daarom SECURITY DEFINER, met de controle van het geheim in de functie zelf.
+-- Geeft alleen tellingen, spel-id's en de naam van de tegenstander terug.
 create or replace function sk_async_inbox(p_id uuid, p_secret text) returns json
-language plpgsql security invoker set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare v json;
 begin
-  perform set_config('sk.player', coalesce(p_id::text, ''), true);
-  perform set_config('sk.secret', coalesce(p_secret, ''), true);
+  if p_id is null or coalesce(p_secret, '') = ''
+    or not exists (select 1 from sk_players where id = p_id and secret_hash = encode(digest(p_secret, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
   select json_build_object('my_turn', count(*) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
     'latest', max(updated_at) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
     'games', coalesce(json_agg(json_build_object('id', id, 'game', game, 'updated_at', updated_at,
       'from', (select name from sk_players where id = case when p0 = p_id then p1 else p0 end)))
       filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))), '[]'::json))
   into v from sk_async where (p0 = p_id or p1 = p_id) and status <> 'done';
-  perform set_config('sk.secret', '', true);
   return v;
 end $$;;
 
@@ -761,7 +757,7 @@ create or replace function sk_push_take(p_token text, p_limit integer default 20
 language plpgsql security definer set search_path = public as $$
 declare v json; ids bigint[];
 begin
-  if p_token is null or not exists (select 1 from sk_push_config where k = 'token_sha256' and v = encode(digest(p_token, 'sha256'), 'hex')) then
+  if p_token is null or not exists (select 1 from sk_push_config c where c.k = 'token_sha256' and c.v = encode(digest(p_token, 'sha256'), 'hex')) then
     raise exception 'unauthorized' using errcode = '28000';
   end if;
   delete from sk_push_queue where created_at < now() - interval '1 day';
@@ -778,7 +774,7 @@ end $$;;
 create or replace function sk_push_forget(p_token text, p_endpoint text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  if p_token is null or not exists (select 1 from sk_push_config where k = 'token_sha256' and v = encode(digest(p_token, 'sha256'), 'hex')) then
+  if p_token is null or not exists (select 1 from sk_push_config c where c.k = 'token_sha256' and c.v = encode(digest(p_token, 'sha256'), 'hex')) then
     raise exception 'unauthorized' using errcode = '28000';
   end if;
   delete from sk_push_subs where endpoint = p_endpoint;
