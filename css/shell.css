@@ -317,3 +317,14 @@
 .ach-game > summary b { font-size: 14px; font-weight: 600; }
 .ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .ach-game .ach-grid { padding: 0 14px 14px; }
+
+/* account en cloud (instellingen en profiel) */
+.cloud-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.cc-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }
+.cc-ic.on { background: var(--accent-soft); color: var(--accent); }
+.cc-ic svg { width: 22px; height: 22px; }
+.cc-main { flex: 1 1 180px; min-width: 0; }
+.cc-main b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cc-main small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.cc-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.modal .actions.stack { flex-direction: column; }

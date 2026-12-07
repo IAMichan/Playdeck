@@ -3,7 +3,7 @@
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
    VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-5e18bf0994';
+const VERSION = 'sk-691b49f633';
 importScripts('js/games/registry.js');
 
 const SHELL = [
@@ -13,7 +13,7 @@ const SHELL = [
   'js/config.js',
   'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/context.js', 'js/core/turnbased.js',
-  'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/loader.js',
+  'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/loader.js', 'js/core/cloud.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',

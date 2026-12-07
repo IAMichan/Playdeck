@@ -240,3 +240,77 @@ declare p sk_players := sk_auth(p_id, p_secret);
 begin
   update sk_rooms set status = 'closed' where id = p_room and (host_id = p.id or guest_id = p.id);
 end $$;;
+
+-- ---------- cloud: voortgang bewaren bij een Infaris-account ----------
+-- Optioneel. Wie inlogt (Infaris Auth, project "playdeck") krijgt een access token; de Data API draait dan als
+-- rol "authenticated" en auth.uid() is de gebruiker. De sk_cloud_*-functies zijn alleen voor die rol: anon kan ze
+-- niet aanroepen en zonder token geeft auth.uid() null. Per gebruiker een sleutel-waardelijst (de localStorage van
+-- de app); value null = verwijderd. rev komt uit één reeks, zodat een toestel "alles na rev X" kan ophalen.
+
+create sequence if not exists sk_cloud_rev;;
+
+create table if not exists sk_cloud (
+  user_id uuid not null,
+  key text not null check (char_length(key) between 1 and 200),
+  value jsonb check (value is null or pg_column_size(value) < 65536),
+  rev bigint not null default nextval('sk_cloud_rev'),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, key)
+);;
+create index if not exists sk_cloud_rev_idx on sk_cloud (user_id, rev);;
+alter table sk_cloud enable row level security;;
+
+-- de ingelogde gebruiker, of een fout
+create or replace function sk_cloud_user() returns uuid
+language plpgsql stable security definer set search_path = public as $$
+declare v uuid := auth.uid();
+begin
+  if v is null then raise exception 'unauthorized' using errcode = '28000'; end if;
+  return v;
+end $$;;
+revoke all on function sk_cloud_user() from public;;
+
+-- hoeveel er in de cloud staat (voor de keuze bij de eerste keer koppelen)
+create or replace function sk_cloud_info() returns json
+language sql security definer set search_path = public stable as $$
+  select json_build_object('keys', count(*) filter (where value is not null), 'rev', coalesce(max(rev), 0), 'updated_at', max(updated_at))
+  from sk_cloud where user_id = sk_cloud_user()
+$$;;
+
+-- wijzigingen na p_after, oudste eerst, per 500
+create or replace function sk_cloud_pull(p_after bigint)
+returns table (key text, value jsonb, rev bigint)
+language sql security definer set search_path = public stable as $$
+  select c.key, c.value, c.rev from sk_cloud c
+  where c.user_id = sk_cloud_user() and c.rev > coalesce(p_after, 0)
+  order by c.rev limit 500
+$$;;
+
+-- p_items = [{ "k": sleutel, "v": waarde of null }]; geeft de hoogste rev terug
+create or replace function sk_cloud_push(p_items jsonb) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v_user uuid := sk_cloud_user(); v_rev bigint := 0;
+begin
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 500 then raise exception 'invalid items'; end if;
+  insert into sk_cloud as c (user_id, key, value)
+  select v_user, i->>'k', nullif(i->'v', 'null'::jsonb) from jsonb_array_elements(p_items) i where coalesce(i->>'k', '') <> ''
+  on conflict (user_id, key) do update set value = excluded.value, rev = nextval('sk_cloud_rev'), updated_at = now();
+  if (select count(*) from sk_cloud where user_id = v_user) > 20000 then raise exception 'too many keys'; end if;
+  select coalesce(max(rev), 0) into v_rev from sk_cloud where user_id = v_user;
+  return v_rev;
+end $$;;
+
+-- alles van deze gebruiker weg (dit toestel naar de cloud zetten, of cloudgegevens verwijderen)
+create or replace function sk_cloud_reset() returns void
+language sql security definer set search_path = public as $$
+  delete from sk_cloud where user_id = sk_cloud_user()
+$$;;
+
+revoke all on function sk_cloud_info() from public, anon;;
+revoke all on function sk_cloud_pull(bigint) from public, anon;;
+revoke all on function sk_cloud_push(jsonb) from public, anon;;
+revoke all on function sk_cloud_reset() from public, anon;;
+grant execute on function sk_cloud_info() to authenticated;;
+grant execute on function sk_cloud_pull(bigint) to authenticated;;
+grant execute on function sk_cloud_push(jsonb) to authenticated;;
+grant execute on function sk_cloud_reset() to authenticated;;
