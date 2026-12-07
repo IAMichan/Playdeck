@@ -1,6 +1,6 @@
-/* Duelcodes: een potje als uitdaging delen zonder server.
-   Code = versie + base64url(JSON) + controlegetal. De ontvanger speelt exact
-   dezelfde puzzel (zelfde seed en opties) en ziet daarna wie wint. */
+/* Duel codes: share a round as a challenge without a server.
+   Code = version + base64url(JSON) + checksum. The recipient plays exactly
+   the same puzzle (same seed and options) and then sees who wins. */
 (function (App) {
   'use strict';
   const T = App.T;
@@ -18,7 +18,7 @@
       const payload = b64url.enc(JSON.stringify({ g: d.game, s: d.seed, o: d.options || {}, c: d.score, w: d.win ? 1 : 0, n: (d.name || '').slice(0, 20), a: d.avatar || '', t: Date.now() }));
       return VERSION + '.' + payload + '.' + check(payload);
     },
-    /** Geeft het duel terug, of null als de code ongeldig of beschadigd is. */
+    /** Returns the duel, or null if the code is invalid or corrupted. */
     decode(code) {
       try {
         code = String(code).trim().replace(/^.*#\/duel\//, '');
@@ -33,7 +33,7 @@
     canDuel: (game) => !!game.score && game.duel !== false,
   };
 
-  /** Deelt tekst/link via het deelmenu van het toestel, of kopieert naar het klembord. */
+  /** Shares text/link via the device's share sheet, or copies it to the clipboard. */
   App.share = async function (o) {
     const text = o.text + (o.url ? '\n' + o.url : '');
     if (navigator.share) {

@@ -50,7 +50,7 @@
   const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, q: 0, w: 1, a: 2, s: 3, Q: 0, W: 1, A: 2, S: 3 };
   const KEYS6 = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, q: 0, w: 1, e: 2, a: 3, s: 4, d: 5, Q: 0, W: 1, E: 2, A: 3, S: 4, D: 5 };
 
-  /* 50 levels: haal een doellengte. Later sneller, met zes knoppen en achterstevoren. Je hebt drie kansen per level. */
+  /* 50 levels: reach a target length. Later faster, with six buttons and in reverse. You get three tries per level. */
   function rkLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { pads: 4, rev: 0, speed: 1, target: 4, lives: 3 };

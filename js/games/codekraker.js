@@ -28,11 +28,11 @@
   .ck-secret.open { background: color-mix(in srgb, var(--p-cream) 55%, var(--p-wood)); box-shadow: none; }
   .ck-info { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
-  /* Varianten (solo): klassiek, geen dubbele kleuren, krappe beurten en meer kleuren. */
+  /* Variants (solo): classic, no duplicate colours, tight turns and more colours. */
   const VARS = [['std', T('Classic', 'Klassiek')], ['uniek', T('No repeats', 'Geen dubbele')], ['krap', T('Fewer turns', 'Minder beurten')], ['rijk', T('More colours', 'Meer kleuren')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
-  /** Instellingen voor een variant: pinnen, kleuren, beurten en of kleuren mogen herhalen. */
+  /** Settings for a variant: pegs, colours, turns and whether colours may repeat. */
   function setupOf(len, v) {
     const base = len === 4 ? 6 : 8;
     if (v === 'uniek') return { len, nc: base, tries: 10, uniq: true };
@@ -44,17 +44,17 @@
   const LEVELS = (() => {
     const out = [];
     const add = (len, nc, tries, uniq) => out.push({ len, nc, tries, uniq });
-    // Kluisje: 3 pinnen
+    // Locker: 3 pegs
     [[4, 8, 1], [4, 8, 1], [5, 8, 1], [5, 8, 1], [5, 8, 0], [5, 8, 0], [6, 8, 1], [6, 8, 0], [6, 7, 0], [6, 6, 0]].forEach(([nc, t, u]) => add(3, nc, t, !!u));
-    // Brandkast: 4 pinnen zonder dubbele kleuren
+    // Safe: 4 pegs without duplicate colours
     [[5, 10], [5, 10], [5, 9], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [7, 8]].forEach(([nc, t]) => add(4, nc, t, true));
-    // Bankkluis: 4 pinnen met dubbele kleuren, steeds minder beurten
+    // Bank vault: 4 pegs with duplicate colours, fewer and fewer turns
     [[6, 12], [6, 11], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [6, 8], [6, 7]].forEach(([nc, t]) => add(4, nc, t, false));
-    // Schatkamer: 5 pinnen
+    // Treasury: 5 pegs
     [[6, 12, 1], [7, 12, 1], [7, 11, 0], [8, 12, 0], [8, 11, 0], [8, 10, 0], [8, 10, 0], [8, 10, 1], [8, 9, 0], [8, 9, 0]].forEach(([nc, t, u]) => add(5, nc, t, !!u));
-    // Kleurenkluis: veel kleuren
+    // Colour vault: many colours
     [[4, 9, 12, 0], [4, 10, 12, 0], [4, 10, 11, 0], [5, 9, 12, 0], [5, 10, 12, 1], [5, 10, 12, 0], [5, 10, 11, 0], [4, 10, 9, 0], [5, 10, 11, 0], [5, 10, 10, 0]].forEach(([l, nc, t, u]) => add(l, nc, t, !!u));
-    // Meesterkraker: 6 pinnen
+    // Master cracker: 6 pegs
     [[6, 12, 1], [7, 12, 1], [7, 12, 0], [8, 12, 0], [8, 12, 0], [8, 11, 0], [9, 12, 0], [9, 12, 0], [10, 12, 0], [10, 11, 0]].forEach(([nc, t, u]) => add(6, nc, t, !!u));
     return out;
   })();

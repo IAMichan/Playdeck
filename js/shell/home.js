@@ -1,5 +1,5 @@
-/* Startscherm: uitgelicht spel, verder spelen, filters, zoeken en het spellenraster.
-   Alles komt uit de registry: er staat hier geen enkele spelnaam hardcoded. */
+/* Home screen: featured game, continue playing, filters, search and the game grid.
+   Everything comes from the registry: not a single game name is hardcoded here. */
 (function (App) {
   'use strict';
   const { h, icon, store } = App;
@@ -27,7 +27,7 @@
       h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
-  /** Filterwaarden ('Alles', 'Favorieten', categoriesleutels) blijven intern; dit is de getoonde tekst. */
+  /** Filter values ('Alles', 'Favorieten', category keys) stay internal; this is the displayed text. */
   const chipLabel = (c) => (c === 'Alles' ? T('All', 'Alles') : c === 'Favorieten' ? T('Favourites', 'Favorieten') : App.catLabel(c));
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
@@ -48,7 +48,7 @@
       h('div', { class: 'f-art' }, g.preview ? safe(g.preview) : S.gameIcon(g)));
   }
 
-  /** Profiel, dagelijkse uitdaging en speelvormen bovenaan het startscherm. */
+  /** Profile, daily challenge and play modes at the top of the home screen. */
   function playStrip() {
     const p = App.profile.active(), PR = App.progress;
     const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();

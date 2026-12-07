@@ -1,16 +1,16 @@
-/* Voortgang per profiel: XP en niveaus, dagelijkse reeks, prestaties en rivalen.
-   Eén ingang: App.progress.record(event) na elk afgerond potje. */
+/* Progress per profile: XP and levels, daily streak, achievements and rivals.
+   Single entry point: App.progress.record(event) after every finished round. */
 (function (App) {
   'use strict';
   const T = App.T;
   const P = App.profile;
 
-  /* ---------- niveaus ---------- */
+  /* ---------- levels ---------- */
   const TITLES = T(
     ['Newcomer', 'Player', 'Enthusiast', 'Sleuth', 'Cracker', 'Strategist', 'Expert', 'Mastermind', 'Grandmaster', 'Legend', 'Myth'],
     ['Nieuwkomer', 'Speler', 'Liefhebber', 'Speurneus', 'Kraker', 'Strateeg', 'Kenner', 'Meesterbrein', 'Grootmeester', 'Legende', 'Mythe'],
   );
-  const xpForLevel = (l) => 30 * l * (l - 1); // totaal-XP nodig om niveau l te bereiken
+  const xpForLevel = (l) => 30 * l * (l - 1); // total XP needed to reach level l
   function levelInfo(xp) {
     let l = 1;
     while (xp >= xpForLevel(l + 1)) l++;
@@ -25,7 +25,7 @@
     if (game.score.unit === 'moves') return v + (v === 1 ? T(' move', ' zet') : T(' moves', ' zetten'));
     return App.fmtNum(v);
   }
-  /** Vergelijkt twee resultaten { win, score }: 1 = a wint, -1 = b wint, 0 = gelijk. */
+  /** Compares two results { win, score }: 1 = a wins, -1 = b wins, 0 = tie. */
   function compare(game, a, b) {
     if (!!a.win !== !!b.win) return a.win ? 1 : -1;
     if (!game.score || a.score == null || b.score == null || a.score === b.score) return 0;
@@ -33,9 +33,9 @@
     return better ? 1 : -1;
   }
 
-  /* ---------- prestaties ---------- */
-  // test(ev, s): ev = het zojuist gespeelde potje { game, mode, win, score, hints, options, level?, levelStars?, data? },
-  //   s = totale statistieken van het profiel. ev.data is wat het spel als ctx.finish({ data }) meegaf.
+  /* ---------- achievements ---------- */
+  // test(ev, s): ev = the round just played { game, mode, win, score, hints, options, level?, levelStars?, data? },
+  //   s = the profile's total stats. ev.data is what the game passed as ctx.finish({ data }).
   const ACH = [
     { id: 'first', name: T('First game', 'Eerste potje'), desc: T('Finish your first game.', 'Speel je eerste spel uit.'), icon: 'play', test: (e, s) => s.played >= 1 },
     { id: 'p25', name: T('Regular', 'Vaste gast'), desc: T('Play 25 games.', 'Speel 25 potjes.'), icon: 'chart', test: (e, s) => s.played >= 25 },
@@ -72,7 +72,7 @@
     { id: 'gam10', name: T('Tasting menu', 'Proeverij'), desc: T('Clear a level in 10 different games.', 'Haal een level in 10 verschillende spellen.'), icon: 'star', test: () => App.games.filter((g) => App.levels.has(g) && App.levels.totals(g).passed > 0).length >= 10 },
     { id: 'p1000', name: T('Playdeck legend', 'Playdeck-legende'), desc: T('Play 1000 games.', 'Speel 1000 potjes.'), icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
-  /** Prestaties die elk spel automatisch krijgt: spelen, winnen en (met levels) levels en sterren. */
+  /** Achievements every game gets automatically: playing, winning and (with levels) levels and stars. */
   function autoAchievements(g) {
     const pg = (s) => s.perGame[g.id] || { played: 0, wins: 0 };
     const list = [
@@ -120,7 +120,7 @@
   App.progress = {
     TITLES, levelInfo, formatScore, compare, allAchievements, stats,
     unlocked: () => P.get('ach', {}),
-    /** Verwerkt een afgerond potje. Geeft { xp, before, after, newAch, streak } terug. */
+    /** Processes a finished round. Returns { xp, before, after, newAch, streak }. */
     record(ev) {
       const game = App.byId[ev.game];
       const s = stats();
@@ -149,7 +149,7 @@
       const xp = ev.mode === 'party-end' ? 40 : xpFor(ev, game);
       s.xp += xp;
       P.set('stats', s);
-      // prestaties
+      // achievements
       const got = P.get('ach', {}), newAch = [];
       allAchievements().forEach((a) => {
         if (got[a.id]) return;
@@ -161,15 +161,15 @@
       P.set('ach', got);
       return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp };
     },
-    /** Huidige reeks; 0 als gisteren en vandaag geen dagelijkse uitdaging is gespeeld. */
+    /** Current streak; 0 if no daily challenge was played yesterday or today. */
     currentStreak() {
       const s = stats(), y = new Date(); y.setDate(y.getDate() - 1);
       return s.lastDaily === App.today() || s.lastDaily === App.today(y) ? s.streak : 0;
     },
 
-    /* ---------- dagelijkse uitdaging ---------- */
+    /* ---------- daily challenge ---------- */
     dailyGames: () => App.games.filter((g) => g.daily),
-    /** Vaste opties per spel voor de dag (iedereen dezelfde). */
+    /** Fixed options per game for the day (the same for everyone). */
     dailyOptions(game, date) {
       const r = App.makeRng(App.dailySeed(game.id + ':opts', date));
       const presets = {
@@ -186,7 +186,7 @@
     setDailyResult(gameId, res, date) { P.set('daily:' + (date || App.today()) + ':' + gameId, res); },
     dailyDoneCount: (date) => App.progress.dailyGames().filter((g) => App.progress.dailyResult(g.id, date)).length,
 
-    /* ---------- rivalen ---------- */
+    /* ---------- rivals ---------- */
     rivals: () => P.get('rivals', {}),
     recordRival(name, result, gameId) {
       if (!name) return;

@@ -4,7 +4,7 @@
   const INK = '#231F2A';
   const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="11" cy="20.2" rx="6.2" ry="2" fill="#8A5A33" stroke="' + INK + '" stroke-width="1.4"/><path d="M8.6 20V4.2" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/><path d="M9.2 4.4h9.4l-2.5 3.6 2.5 3.6H9.2z" fill="#D6453D" stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 6.2h3.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".55"/></svg>';
   const MINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M5.4 18.6l2.2-2.2M16.4 7.6l2.2-2.2"/></g><circle cx="12" cy="12" r="6.4" fill="#3B3546" stroke="' + INK + '" stroke-width="1.6"/><circle cx="9.8" cy="9.8" r="1.7" fill="#fff" opacity=".8"/></svg>';
-  // Een paar grasplukjes op dichte vakjes (vaste spreiding, puur decoratief).
+  // A few tufts of grass on closed cells (fixed spread, purely decorative).
   const TUFT = "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 17l-1.4-4M11 17l.2-5M14 17l1.6-4" stroke="#2F7140" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>') + "\")";
 
   const css = `
@@ -49,7 +49,7 @@
   .mv-race.low i { background-color: var(--p-red); }
   `;
 
-  // Varianten die solo kiesbaar zijn. De standaard telt niet mee in de recordsleutel, zodat oude records blijven gelden.
+  // Variants selectable in solo. The default is not part of the record key, so old records stay valid.
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
     if (lk && k in lk) return ctx.option(k, d);
@@ -60,7 +60,7 @@
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
 
   const SHAPES = { rect: T('Rectangle', 'Rechthoek'), ruit: T('Diamond', 'Ruit'), kruis: T('Cross', 'Kruis'), donut: 'Donut', rooster: T('Grid', 'Rooster') };
-  /** Vakjes die niet bestaan (1) voor een vorm. */
+  /** Cells that do not exist (1) for a shape. */
   function shapeMask(shape, W, H) {
     const m = new Uint8Array(W * H);
     const cr = (H - 1) / 2, cc = (W - 1) / 2;
@@ -75,7 +75,7 @@
   }
   const RACE = { easy: 60, normal: 150, hard: 330 };
 
-  // Levels: vijf werelden met groeiende velden, meer mijnen, vormen en tijdraces. Altijd zonder gokken.
+  // Levels: five worlds with growing fields, more mines, shapes and time races. Never any guessing.
   const WORLDS = [[T('Meadow', 'Weiland'), 1], [T('Orchard', 'Boomgaard'), 13], [T('Dunes', 'Duinen'), 25], [T('Swamp', 'Moeras'), 37], [T('Volcano', 'Vulkaan'), 49]];
   function levelCfg(n) {
     const t = (n - 1) / 59;
@@ -215,9 +215,9 @@
         }
         placed = true;
       }
-      // Lost het veld op met alleen logica (enkelvoudige regels en deelverzamelingen) vanaf het eerste vakje.
+      // Solves the field with logic only (single-cell rules and subsets) from the first cell.
       function solvable(start) {
-        const st = new Uint8Array(total); // 0 onbekend, 1 open, 2 mijn
+        const st = new Uint8Array(total); // 0 unknown, 1 open, 2 mine
         let known = 0;
         const openAt = (k0) => {
           const stack = [k0];
@@ -356,7 +356,7 @@
         else reveal(i);
       }
 
-      // pointer: tik = openen (of vlag in vlagmodus), lang drukken = vlag
+      // pointer: tap = open (or flag in flag mode), long press = flag
       let press = null, lastLong = 0;
       const idx = (e) => { const b = e.target.closest('.mv > button'); return b ? +b.dataset.i : -1; };
       ctx.on(board, 'pointerdown', (e) => {

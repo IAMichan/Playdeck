@@ -1,5 +1,5 @@
-/* Profielen: meerdere spelers op één toestel (handig voor gezinnen).
-   Alle voortgang (records, XP, prestaties) hangt aan het actieve profiel. */
+/* Profiles: several players on one device (handy for families).
+   All progress (records, XP, achievements) belongs to the active profile. */
 (function (App) {
   'use strict';
   const { store } = App;
@@ -22,7 +22,7 @@
     list,
     active() { const l = list(), id = store.get('activeProfile', l[0].id); return l.find((x) => x.id === id) || l[0]; },
     setActive(id) { store.set('activeProfile', id); },
-    /** Sleutel binnen het actieve profiel. */
+    /** Key within the active profile. */
     key(k) { return 'p:' + App.profile.active().id + ':' + k; },
     get(k, d) { return store.get(App.profile.key(k), d); },
     set(k, v) { store.set(App.profile.key(k), v); },
@@ -40,14 +40,14 @@
       Object.keys(localStorage).filter((k) => k.startsWith('speelkamer:p:' + id + ':')).forEach((k) => localStorage.removeItem(k));
       if (store.get('activeProfile') === id) store.set('activeProfile', l[0].id);
     },
-    /** Avatar-element (emoji in een gekleurde cirkel). */
+    /** Avatar element (emoji in a coloured circle). */
     avatar(p, size) {
       p = p || App.profile.active();
       return App.h('span', { class: 'avatar', style: { background: p.color, width: (size || 32) + 'px', height: (size || 32) + 'px', fontSize: Math.round((size || 32) * 0.55) + 'px' } }, p.avatar);
     },
   };
 
-  /** Spelopslag binnen het actieve profiel: App.records(gameId).get('best:normal'). */
+  /** Per-game storage within the active profile: App.records(gameId).get('best:normal'). */
   App.records = (gameId) => ({
     get: (k, d) => App.profile.get('g:' + gameId + ':' + k, d),
     set: (k, v) => App.profile.set('g:' + gameId + ':' + k, v),

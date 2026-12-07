@@ -1,8 +1,8 @@
-/* Opslag: alles in localStorage onder het voorvoegsel "speelkamer:" (de oude naam; niet wijzigen, anders is bestaande voortgang weg). */
+/* Storage: everything in localStorage under the prefix "speelkamer:" (the old name; do not change it, or existing progress is lost). */
 (function (App) {
   'use strict';
   /* ---------- storage ---------- */
-  const P = 'speelkamer:'; // oude naam, bewust: bestaande voortgang blijft leesbaar
+  const P = 'speelkamer:'; // old name, on purpose: existing progress stays readable
   App.store = {
     get(k, d) {
       try {

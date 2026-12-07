@@ -43,12 +43,12 @@
   .vd-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
 
-  /* Varianten: bordgrootte 3×3, 5×5 en 6×6, en een 5×5-bord met keien die niet bewegen. */
+  /* Variants: board size 3×3, 5×5 and 6×6, and a 5×5 board with boulders that do not move. */
   const VARS = [['std', '4×4'], ['v3', '3×3'], ['v5', '5×5'], ['v6', '6×6'], ['blok', T('Boulders', 'Keien')]];
   const VSET = { std: { n: 4, goal: 2048, stones: 0 }, v3: { n: 3, goal: 256, stones: 0 }, v5: { n: 5, goal: 2048, stones: 0 }, v6: { n: 6, goal: 4096, stones: 0 }, blok: { n: 5, goal: 1024, stones: 3 } };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
-  /** Zetten waarin een tegel van waarde T haalbaar is (ongeveer 2,2 punten nieuwe tegels per zet). */
+  /** Moves in which a tile of value T is reachable (about 2.2 points of new tiles per move). */
   const par = (t) => Math.round(t / 2.2);
   const LEVELS = (() => {
     const out = [];
@@ -107,7 +107,7 @@
     css,
     mount(root, ctx) {
       const { h } = ctx;
-      // Vaste reeks worpen: dezelfde seed geeft dezelfde tegels, ook na ongedaan maken.
+      // Fixed sequence of draws: the same seed gives the same tiles, even after undo.
       const rolls = [];
       const roll = (i) => { while (rolls.length <= i) rolls.push([ctx.rng.next(), ctx.rng.next()]); return rolls[i]; };
 
@@ -118,7 +118,7 @@
       const GOALV = isLevel ? lvOpt(ctx, 'goal', 128) : VS.goal;
       const nStones = isLevel ? lvOpt(ctx, 'stones', 0) : VS.stones;
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : 0;
-      // keien: vaste plekken uit de seed, nooit naast elkaar in een hoek opgesloten
+      // boulders: fixed positions from the seed, never next to each other trapped in a corner
       const stones = new Set();
       if (nStones) {
         const inner = ctx.shuffle(ctx.range(N * N).filter((i) => { const r = (i / N) | 0, c = i % N; return r > 0 && c > 0 && r < N - 1 && c < N - 1; }));
@@ -130,7 +130,7 @@
       if (fresh) st = { grid: Array(N * N).fill(0), score: 0, spawn: 0, moves: 0, won: false, cont: false, undo: null, undos: 0, var: v };
 
       let nextId = 1, busy = [], over = false;
-      const tiles = new Map(); // cel-index → tile
+      const tiles = new Map(); // cell index → tile
       const recKey = v === 'std' ? 'rec:std' : 'rec:var=' + v;
       const best = () => Math.max(isLevel ? 0 : App.records('verdubbel').get(recKey, 0) || 0, st.score);
 
@@ -174,7 +174,7 @@
       }
 
       function line(dir, k) {
-        // indices van één rij/kolom, in de richting waarheen geschoven wordt (eerste = rand)
+        // indices of one row/column, in the slide direction (first = edge)
         const out = [];
         for (let j = 0; j < N; j++) {
           if (dir === 'left') out.push(k * N + j);
@@ -184,7 +184,7 @@
         }
         return out;
       }
-      /** Een rij/kolom, opgeknipt in stukken tussen keien: elk stuk schuift los van de rest. */
+      /** A row/column, split into segments between boulders: each segment slides independently. */
       function segments(dir, k) {
         const out = [[]];
         line(dir, k).forEach((i) => { if (isStone(i)) out.push([]); else out[out.length - 1].push(i); });
@@ -214,7 +214,7 @@
             const t = tiles.get(i);
             if (!t) continue;
             if (last && !last.merged && last.tile.v === t.v) {
-              // samenvoegen: t schuift onder last en verdwijnt
+              // merge: t slides under last and disappears
               const target = last.tile, at = last.at, nv = t.v * 2;
               t.i = at; place(t); t.el.classList.add('gone');
               grid[at] = nv; gained += nv; moved = true;
@@ -322,7 +322,7 @@
       else rebuild();
       update();
       ctx.save(st);
-      // hervat spel waarbij 2048 al gehaald was maar nog niet gekozen
+      // resumed game where 2048 was already reached but no choice was made yet
       if (isLevel) { if (!fresh && Math.max(...st.grid) >= GOALV) levelEnd(true); else if (!fresh && !canMove()) levelEnd(false, T('No moves left', 'Geen zetten meer')); }
       else if (!fresh && st.won && !st.cont) showWin();
       else if (!fresh && !canMove()) gameOver();

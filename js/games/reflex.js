@@ -42,11 +42,11 @@
   .rf-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
   `;
   const ROUNDS = 5, PENALTY = 100;
-  // doelkleuren voor 'Kleur kiezen' (naam, kleur)
+  // target colours for 'Pick the colour' (name, colour)
   const HUES = [[T('green', 'groen'), '#4E9F5E'], [T('blue', 'blauw'), '#3A78C9'], [T('purple', 'paars'), '#8B5FBF'], [T('orange', 'oranje'), '#EE8E33'], [T('pink', 'roze'), '#E0679A']];
   const DECOY = ['#EE8E33', '#3A78C9', '#8B5FBF', '#E0679A'];
 
-  /* 50 levels: haal een doelgemiddelde. Later met afleiders, kleuren kiezen en doelen in een raster. */
+  /* 50 levels: reach a target average. Later with distractors, colour picking and targets in a grid. */
   function rfLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { var: 'classic', rounds: 3 + Math.min(4, Math.floor(i / 2)), decoys: 0 };
@@ -144,7 +144,7 @@
         const showWait = () => { set('wait' + (want ? ' tint' : ''), isColor ? T('Wait…', 'Wacht…') : T('Wait for green…', 'Wacht op groen…'), waitText, null, wantTag()); if (want) panel.style.setProperty('--want', want[1]); };
         showWait();
         renderDots();
-        // afleiders: korte flitsen in een andere kleur (of een oranje lampje in het raster)
+        // distractors: short flashes in another colour (or an orange light in the grid)
         const nd = decoys ? ctx.rand(decoys + 1) + (isColor ? 1 : 0) : 0;
         let t = 0;
         const plan = [];
@@ -228,7 +228,7 @@
         tap(c ? +c.dataset.i : -1);
       });
       ctx.keys((e) => { if (!isGrid && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) tap(-1); } else if (isGrid && (e.key === ' ' || e.key === 'Enter') && state !== 'wait' && state !== 'go') { e.preventDefault(); tap(-1); } else if (isGrid && /^[1-9]$/.test(e.key)) { const k = +e.key - 1; tap([6, 7, 8, 3, 4, 5, 0, 1, 2][k]); } });
-      // tab wisselen tijdens wachten: ronde opnieuw zonder straf
+      // switching tabs while waiting: restart the round without penalty
       ctx.on(document, 'visibilitychange', () => {
         if (document.hidden && (state === 'wait' || state === 'go')) { clearTimeout(waitId); state = 'ready'; panel.style.background = ''; set('', T('Paused', 'Gepauzeerd'), T('Tap to redo this round', 'Tik om deze ronde opnieuw te doen'), 'bolt'); }
       });

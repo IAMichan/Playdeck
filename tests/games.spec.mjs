@@ -18,7 +18,7 @@ for (const id of gameIds) {
       const g = App.byId[id];
       if (!g || !App.levels.has(g)) return 0;
       const done = {};
-      for (let i = 1; i < g.levels.count; i++) done[i] = 1; // alle levels vrijspelen
+      for (let i = 1; i < g.levels.count; i++) done[i] = 1; // unlock all levels
       App.profile.set('lv:' + id, done);
       return g.levels.count;
     }, id);
@@ -29,7 +29,7 @@ for (const id of gameIds) {
       await page.waitForTimeout(300);
       await expect(page.locator('.empty', { hasText: "couldn't start" }), route).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      expect(overflow, `${route} schuift horizontaal`).toBeLessThanOrEqual(1);
+      expect(overflow, `${route} scrolls horizontally`).toBeLessThanOrEqual(1);
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     }
     expect(errors).toEqual([]);

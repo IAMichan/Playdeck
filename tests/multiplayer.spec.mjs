@@ -1,11 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, skipIntros } from './helpers.mjs';
 
-/* Dichtbij: twee spelers verbinden rechtstreeks via WebRTC door elkaars QR-code te scannen.
-   De camera wordt vervangen: de test geeft de code door zoals iemand die hem scant.
-   navigator.onLine staat uit, zodat er geen STUN-server gebruikt wordt (zoals zonder internet). */
+/* Nearby: two players connect directly over WebRTC by scanning each other's QR code.
+   The camera is replaced: the test passes the code on as if someone scanned it.
+   navigator.onLine is off, so no STUN server is used (as without internet). */
 test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
-  test.skip(({ browserName }) => browserName !== 'chromium', 'WebRTC tussen twee contexten test alleen Chromium');
+  test.skip(({ browserName }) => browserName !== 'chromium', 'WebRTC between two contexts is only tested in Chromium');
 
   async function player(browser, name) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -63,7 +63,7 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
       await playToWin(A.page, B.page);
     }
 
-    // de tegenstander vertrekt: precies één melding, ook na meerdere revanches
+    // the opponent leaves: exactly one notice, even after several rematches
     await B.page.goto('./#/');
     await expect(A.page.locator('.toast', { hasText: 'has left the game' })).toHaveCount(1);
     expect(A.errors.concat(B.errors)).toEqual([]);

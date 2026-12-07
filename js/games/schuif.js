@@ -32,7 +32,7 @@
   .sf-goal .pic { width: 54px; height: 54px; border: 2px solid var(--ill-ink); border-radius: 6px; background-size: cover; }
   `;
 
-  /* Plaatjes voor de variant Plaatje: zelfgetekende scènes (viewBox 0 0 100 100). */
+  /* Pictures for the Picture variant: hand-drawn scenes (viewBox 0 0 100 100). */
   const K = '#231F2A';
   const PICS = [
     [T('Sunset', 'Zonsondergang'), `<rect width="100" height="100" fill="#F6C76B"/><rect width="100" height="38" fill="#EE8E33"/><rect y="38" width="100" height="16" fill="#F2A65A"/><circle cx="50" cy="56" r="17" fill="#D6453D" stroke="${K}" stroke-width="2"/><path d="M0 62h100v38H0z" fill="#3A78C9" stroke="${K}" stroke-width="2"/><path d="M14 72h20M58 70h26M30 82h28M70 86h18M8 92h14" stroke="#F6EBD3" stroke-width="2.5" stroke-linecap="round"/><path d="M0 62c14-10 26-12 38-4c-12 2-24 4-38 4zM100 62c-16-12-30-12-40-3c12 1 26 3 40 3z" fill="#4E9F5E" stroke="${K}" stroke-width="2"/><path d="M16 20l5-3 5 3M66 14l5-3 5 3M78 26l4-2 4 2" fill="none" stroke="${K}" stroke-width="2" stroke-linecap="round"/>`],
@@ -134,11 +134,11 @@
       const kind = isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
       const total = n * n;
-      // pos[tile] = cel; tegel 0 = het gat
-      let grid = ctx.range(total).map((i) => (i + 1) % total); // cel → tegel
+      // pos[tile] = cell; tile 0 = the gap
+      let grid = ctx.range(total).map((i) => (i + 1) % total); // cell → tile
       const solvedNum = () => grid.every((t, i) => t === (i + 1) % total);
 
-      // schudden met willekeurige legale zetten vanuit opgelost
+      // shuffle with random legal moves from the solved state
       let gap = total - 1, prev = -1;
       const neighbours = (c) => { const r = (c / n) | 0, k = c % n, o = []; if (r > 0) o.push(c - n); if (r < n - 1) o.push(c + n); if (k > 0) o.push(c - 1); if (k < n - 1) o.push(c + 1); return o; };
       const steps = isLevel ? lvOpt(ctx, 'steps', 20) : { 3: 120, 4: 400, 5: 800 }[n];
@@ -147,14 +147,14 @@
         const c = ctx.pick(opts);
         grid[gap] = grid[c]; grid[c] = 0; prev = gap; gap = c;
       }
-      // variant: plaatje of kleurpatroon (na het schudden gekozen, zodat de gewone puzzel gelijk blijft)
+      // variant: picture or colour pattern (chosen after shuffling, so the regular puzzle stays the same)
       const pic = kind === 'pic' ? (isLevel ? lvOpt(ctx, 'pic', 0) : ctx.rand(PICS.length)) % PICS.length : -1;
       const pat = kind === 'col' ? (isLevel ? lvOpt(ctx, 'pat', 'rows') : ctx.pick(['rows', 'cols', 'rings', 'diag'])) : null;
       const colorOfCell = (c) => { const r = (c / n) | 0, k = c % n; return PATS[pat](r, k, n) % COLORS.length; };
       const colorOf = (t) => colorOfCell(t - 1);
       const goodAt = (t, c) => (kind === 'col' ? colorOf(t) === colorOfCell(c) : t === c + 1);
       const solved = () => (kind === 'col' ? grid[total - 1] === 0 && grid.every((t, i) => !t || goodAt(t, i)) : solvedNum());
-      if (kind === 'col' && solved()) { // (zelden) toevallig al goed: schuif nog wat verder
+      if (kind === 'col' && solved()) { // (rarely) solved by chance: shuffle a bit more
         for (let s = 0; s < 6 || solved(); s++) { const opts = neighbours(gap).filter((c) => c !== prev); const c = ctx.pick(opts); grid[gap] = grid[c]; grid[c] = 0; prev = gap; gap = c; }
       }
 
@@ -190,7 +190,7 @@
       }
 
       function slideFrom(c) {
-        // schuift de groep tussen cel c en het gat richting het gat
+        // slides the group between cell c and the gap towards the gap
         if (done || c === gap) return false;
         const gr = (gap / n) | 0, gc = gap % n, r = (c / n) | 0, k = c % n;
         if (r !== gr && k !== gc) return false;
@@ -226,7 +226,7 @@
 
       ctx.keys((e) => {
         const gr = (gap / n) | 0, gc = gap % n;
-        // pijl = richting waarin de tegel beweegt; de tegel staat dus aan de andere kant van het gat
+        // arrow = direction the tile moves; so the tile is on the other side of the gap
         const map = { ArrowLeft: gc < n - 1 ? gap + 1 : -1, ArrowRight: gc > 0 ? gap - 1 : -1, ArrowUp: gr < n - 1 ? gap + n : -1, ArrowDown: gr > 0 ? gap - n : -1 };
         if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) slideFrom(map[e.key]); }
       });

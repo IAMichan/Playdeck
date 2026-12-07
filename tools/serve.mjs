@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Kleine statische server zonder dependencies:  node tools/serve.mjs [poort]
-   Gedraagt zich zoals de productiehost (Cloudflare Pages): /index.html stuurt door naar /
-   en onbekende paden zonder extensie krijgen index.html. Gebruikt door de tests in CI. */
+/* Small static server without dependencies:  node tools/serve.mjs [port]
+   Behaves like the production host (Cloudflare Pages): /index.html redirects to /
+   and unknown paths without an extension get index.html. Used by the tests in CI. */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize, dirname } from 'node:path';
@@ -22,5 +22,5 @@ createServer(async (req, res) => {
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(body);
-  } catch { res.writeHead(404); res.end('Niet gevonden'); }
-}).listen(port, () => console.log(`Playdeck op http://localhost:${port}`));
+  } catch { res.writeHead(404); res.end('Not found'); }
+}).listen(port, () => console.log(`Playdeck at http://localhost:${port}`));

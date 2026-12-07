@@ -1,4 +1,4 @@
-/* Kleine, pure hulpfuncties (random, tijd, getallen). */
+/* Small, pure helper functions (random, time, numbers). */
 (function (App) {
   'use strict';
   /* ---------- utils ---------- */

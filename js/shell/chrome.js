@@ -1,4 +1,4 @@
-/* Gedeelde shell-onderdelen: merkteken, spelicoon en de bovenbalk. */
+/* Shared shell parts: brand mark, game icon and the top bar. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -8,7 +8,7 @@
   S.brandMark = () => S.art('brand', 'brand-mark');
   S.brandMarkFlat = () => App.svg('<rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" stroke="none"/><rect x="8" y="8" width="7" height="7" rx="2" fill="var(--bg)" stroke="none"/><rect x="17" y="8" width="7" height="7" rx="3.5" fill="var(--bg)" stroke="none"/><rect x="8" y="17" width="7" height="7" rx="3.5" fill="var(--bg)" stroke="none"/><rect x="17" y="17" width="7" height="7" rx="2" fill="#2B59FF" stroke="none"/>', 'brand-mark', '0 0 32 32');
 
-  /** Spelicoon: de geïllustreerde tegel als die er is, anders het lijnicoon. */
+  /** Game icon: the illustrated tile if there is one, otherwise the line icon. */
   S.gameIcon = (g, cls) => {
     const art = g.art || (App.GAME_ART || {})[g.id];
     if (art) return h('div', { class: 'gi art ' + (cls || '') }, App.svg(art, null, '0 0 48 48'));
@@ -31,7 +31,7 @@
       h('button', { class: 'icon-btn', title: T('How to play', 'Uitleg'), 'aria-label': T('How to play', 'Uitleg'), onclick: () => S.openHelp(game) }, icon('help')),
       noRestart(session) ? null : h('button', { class: 'icon-btn', title: T('Restart', 'Opnieuw'), 'aria-label': T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); S.remount(); } }, icon('restart'))));
   };
-  /** Waar 'terug' heen gaat: naar het scherm waar het spel vandaan kwam. */
+  /** Where 'back' goes: to the screen the game was opened from. */
   function backTarget() {
     const hs = location.hash;
     if (hs.startsWith('#/daily/')) return '#/daily';

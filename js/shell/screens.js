@@ -1,5 +1,5 @@
-/* Schermen buiten een spel: dagelijkse uitdaging, duel ontvangen, profiel, vrienden en ranglijsten.
-   Elk scherm is een functie (root, param) die via S.screens geregistreerd wordt; main.js routeert. */
+/* Screens outside a game: daily challenge, receiving a duel, profile, friends and leaderboards.
+   Each screen is a function (root, param) registered via S.screens; main.js does the routing. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -8,7 +8,7 @@
   const T = App.T;
   S.screens = S.screens || {};
 
-  /** Basislayout voor een scherm met eigen bovenbalk. */
+  /** Base layout for a screen with its own top bar. */
   S.page = function (root, title, sub, body, opts) {
     opts = opts || {};
     root.replaceChildren(
@@ -19,7 +19,7 @@
       h('main', { class: 'page' }, h('div', { class: 'page-wrap' }, body)));
     window.scrollTo(0, 0);
   };
-  /** Segmented control buiten een spel. */
+  /** Segmented control outside a game. */
   S.seg = function (options, value, onChange) {
     const el = h('div', { class: 'seg scroll' });
     options.forEach(([v, label]) => el.appendChild(h('button', { class: v === value ? 'active' : '', onclick: (e) => {
@@ -30,7 +30,7 @@
   };
   const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
 
-  /* ---------- dagelijkse uitdaging ---------- */
+  /* ---------- daily challenge ---------- */
   S.screens.daily = function (root, id) {
     if (id && App.byId[id]) {
       const game = App.byId[id];
@@ -82,7 +82,7 @@
     return wrap;
   }
 
-  /* ---------- duel ontvangen ---------- */
+  /* ---------- receiving a duel ---------- */
   S.screens.duel = function (root, code) {
     const d = App.duel.decode(decodeURIComponent(code || ''));
     if (!d) {
@@ -105,7 +105,7 @@
     ]);
   };
 
-  /* ---------- profiel ---------- */
+  /* ---------- profile ---------- */
   S.screens.profile = function (root) {
     const p = App.profile.active(), st = PR.stats(), lv = PR.levelInfo(st.xp), got = PR.unlocked();
     const all = PR.allAchievements();
@@ -147,7 +147,7 @@
       h('button', { class: 'pf-chip add', onclick: () => editProfile(null, () => S.screens.profile(root)) }, icon('plus'), T('Add player', 'Speler toevoegen'))));
   }
 
-  /** Profiel aanmaken of bewerken (naam, avatar, kleur). */
+  /** Create or edit a profile (name, avatar, colour). */
   function editProfile(p, done) {
     const isNew = !p;
     let avatar = p ? p.avatar : App.pick(App.profile.AVATARS), color = p ? p.color : App.pick(App.profile.COLORS);
@@ -173,7 +173,7 @@
   }
   S.editProfile = editProfile;
 
-  /* ---------- vrienden & ranglijsten (online) ---------- */
+  /* ---------- friends & leaderboards (online) ---------- */
   S.screens.friends = function (root) {
     if (!App.online.enabled()) {
       return S.page(root, T('Friends', 'Vrienden'), 'Online', [h('div', { class: 'empty' }, icon('globe'), h('p', null, navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Friends and leaderboards appear once you're back online.", 'Je bent offline. Vrienden en ranglijsten zijn zichtbaar zodra je weer internet hebt.')), h('p', { class: 'pg-note' }, T('Daily challenges, duels via link, game night and Nearby still work.', 'Dagelijkse uitdagingen, duels via link, spelavond en Dichtbij werken wel gewoon.')))]);
@@ -206,7 +206,7 @@
       section(T('World leaderboard', 'Wereldranglijst'), top),
     ]);
   };
-  // #/friends/<code>: toevoegen via gedeelde link
+  // #/friends/<code>: add via a shared link
   S.screens.friendlink = function (root, code) {
     S.screens.friends(root);
     if (App.online.enabled() && code) App.online.addFriend(code).then((f) => App.toast(f.avatar + ' ' + f.name + T(' is now your friend', ' is nu je vriend'))).catch(() => {});

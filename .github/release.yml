@@ -3,7 +3,7 @@ changelog:
     authors: [dependabot]
   categories:
     - title: New games and features
-      labels: [spel, functie]
+      labels: [enhancement]
     - title: Fixed
       labels: [bug]
     - title: Other

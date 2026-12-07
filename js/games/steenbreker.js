@@ -12,22 +12,22 @@
   const BW = (W - SIDE * 2 - GAP * (COLS - 1)) / COLS;
   const PY = 462, PH = 10, R = 6;
 
-  /* ---------- ontworpen levels ----------
-     Getekende plaatjes ('.' leeg, '1' gewoon, '2' stevig, '#' staal) en vormen met vaste regels.
-     Alles is deterministisch: level n ziet er voor iedereen hetzelfde uit. */
+  /* ---------- designed levels ----------
+     Drawn pictures ('.' empty, '1' normal, '2' sturdy, '#' steel) and shapes with fixed rules.
+     Everything is deterministic: level n looks the same for everyone. */
   const PICS = [
-    ['.11....11.', '1221..1221', '1111111111', '1111111111', '.11111111.', '..111111..', '...1111...', '....11....'], // hart
-    ['..222222..', '.21111112.', '2111111112', '21#1111#12', '2111111112', '21#1111#12', '.21####12.', '..222222..'], // lachebek
-    ['2.2.22.2.2', '2222222222', '.11111111.', '.11#11#11.', '.11111111.', '.111..111.', '.111..111.'], // kasteel
-    ['....22....', '...2112...', '..211112..', '.21111112.', '2222222222', '.11111111.', '.11#11.11.', '.11#11.11.'], // huis
-    ['....1.....', '....11....', '1111111...', '11111111..', '111111111.', '11111111..', '1111111...', '....11....', '....1.....'], // pijl
-    ['1...11...1', '11.1111.11', '1111111111', '2222222222', '1#1#11#1#1', '2222222222'], // kroon
-    ['...1111...', '.11111111.', '1.1111111.', '1111111111', '.11111111.', '...1111..1', '........11'], // vis
-    ['...2222...', '.22122122.', '2212222122', '2222222222', '...1111...', '...1111...', '...1111...'], // paddenstoel
-    ['....1.....', '....11....', '....111...', '....1111..', '....1.....', '2222222222', '.22222222.', '..222222..'], // boot
+    ['.11....11.', '1221..1221', '1111111111', '1111111111', '.11111111.', '..111111..', '...1111...', '....11....'], // heart
+    ['..222222..', '.21111112.', '2111111112', '21#1111#12', '2111111112', '21#1111#12', '.21####12.', '..222222..'], // smiley
+    ['2.2.22.2.2', '2222222222', '.11111111.', '.11#11#11.', '.11111111.', '.111..111.', '.111..111.'], // castle
+    ['....22....', '...2112...', '..211112..', '.21111112.', '2222222222', '.11111111.', '.11#11.11.', '.11#11.11.'], // house
+    ['....1.....', '....11....', '1111111...', '11111111..', '111111111.', '11111111..', '1111111...', '....11....', '....1.....'], // arrow
+    ['1...11...1', '11.1111.11', '1111111111', '2222222222', '1#1#11#1#1', '2222222222'], // crown
+    ['...1111...', '.11111111.', '1.1111111.', '1111111111', '.11111111.', '...1111..1', '........11'], // fish
+    ['...2222...', '.22122122.', '2212222122', '2222222222', '...1111...', '...1111...', '...1111...'], // mushroom
+    ['....1.....', '....11....', '....111...', '....1111..', '....1.....', '2222222222', '.22222222.', '..222222..'], // boat
     ['..1....1..', '...1..1...', '..111111..', '.11#11#11.', '1111111111', '1.111111.1', '1.1....1.1', '...11.11..'], // monster
-    ['....22....', '...2222...', '..222222..', '.22222222.', '2222222222', '....##....', '....##....'], // boom
-    ['...2222...', '...2112...', '...2112...', '...2112...', '..222222..', '#1111111#.', '#22222222#'], // hoed
+    ['....22....', '...2222...', '..222222..', '.22222222.', '2222222222', '....##....', '....##....'], // tree
+    ['...2222...', '...2112...', '...2112...', '...2112...', '..222222..', '#1111111#.', '#22222222#'], // hat
   ];
   const SHAPES = [
     (r, c, R) => true,
@@ -43,7 +43,7 @@
     (r, c, R) => c < 2 || c > 7 || r === 0 || r === R - 1 || (r % 2 === 1 && c > 2 && c < 7),
     (r, c, R) => (Math.floor(c / 2) + r) % 2 === 0,
   ];
-  // stevige stenen: welke vakjes twee tikken nodig hebben
+  // sturdy bricks: which cells need two hits
   const TOUGH = [
     () => false,
     (r) => r === 0,
@@ -53,7 +53,7 @@
     (r) => r < 2,
     (r, c) => c % 2 === 0,
   ];
-  // staal (onbreekbaar), altijd met openingen zodat elke steen bereikbaar blijft
+  // steel (unbreakable), always with gaps so every brick stays reachable
   const STEEL = [
     (r, c, R) => r === R - 1 && (c === 1 || c === 8),
     (r, c, R) => r === Math.floor(R / 2) && (c === 0 || c === 3 || c === 6 || c === 9),
@@ -202,7 +202,7 @@
       }
       buildLevel(); resetBall();
 
-      /* ---------- overlay en pauze ---------- */
+      /* ---------- overlay and pause ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
       showOverlay(T('Tap to start', 'Tik om te starten'), touch ? T('Drag the paddle, tap to launch', 'Sleep de peddel, tik om te lanceren') : T('Mouse or arrow keys, space launches', 'Muis of pijltjes, spatie lanceert'));
@@ -214,7 +214,7 @@
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
 
-      /* ---------- invoer ---------- */
+      /* ---------- input ---------- */
       const aim = (e) => { target = pt(e).x; };
       ctx.on(cv, 'pointermove', aim);
       ctx.on(cv, 'pointerdown', (e) => { aim(e); if (state === 'play') launch(); });
@@ -230,7 +230,7 @@
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyR = false;
       });
 
-      /* ---------- fysica ---------- */
+      /* ---------- physics ---------- */
       const overlaps = (b, x, y, w, hh) => b.x + R > x && b.x - R < x + w && b.y + R > y && b.y - R < y + hh;
       function hitBrick(br, fire) {
         br.hit = 1;
@@ -243,7 +243,7 @@
           if (lvl) bar.set('b', left());
           score += 10 * pts() * br.max;
           ctx.tone(440 + (8 - br.r) * 40, 0.05, 'triangle', 0.05);
-          // rng-gebruik gelijk aan vroeger (6 × 2 trekkingen), extra scherven met Math.random
+          // rng use same as before (6 × 2 draws), extra shards with Math.random
           for (let i = 0; i < 9; i++) {
             const vx = i < 6 ? (ctx.rng.next() - 0.5) * 200 : (Math.random() - 0.5) * 200, vy = i < 6 ? (ctx.rng.next() - 0.75) * 180 : (Math.random() - 0.75) * 180;
             parts.push({ x: br.x + 4 + Math.random() * (BW - 8), y: br.y + BH / 2, vx, vy, t: 0.6, c: br.r, a: Math.random() * 6, va: (Math.random() - 0.5) * 14, s: 3 + Math.random() * 3 });
@@ -256,16 +256,16 @@
         const speed = Math.hypot(b.vx, b.vy);
         const n = Math.max(1, Math.ceil((speed * dt) / 3)), sdt = dt / n;
         for (let i = 0; i < n; i++) {
-          // x-as
+          // x axis
           b.x += b.vx * sdt;
           if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); }
           if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx); }
           for (const br of bricks.slice()) if (overlaps(b, br.x, br.y, BW, BH)) { if (fireT > 0 && !br.steel) { hitBrick(br, true); continue; } b.x -= b.vx * sdt; b.vx = -b.vx; hitBrick(br); break; }
-          // y-as
+          // y axis
           b.y += b.vy * sdt;
           if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); }
           for (const br of bricks.slice()) if (overlaps(b, br.x, br.y, BW, BH)) { if (fireT > 0 && !br.steel) { hitBrick(br, true); continue; } b.y -= b.vy * sdt; b.vy = -b.vy; hitBrick(br); break; }
-          // peddel
+          // paddle
           if (b.vy > 0 && overlaps(b, px - pw / 2, PY, pw, PH) && b.y < PY + PH / 2) {
             const off = Math.max(-1, Math.min(1, (b.x - px) / (pw / 2 + R)));
             const s = Math.min(Math.hypot(b.vx, b.vy) * 1.012, 560), a = off * 1.05;
@@ -274,7 +274,7 @@
           }
           if (b.y > H + R) { b.dead = true; return; }
         }
-        // voorkom te vlakke banen
+        // avoid paths that are too flat
         if (Math.abs(b.vy) < 70) { const s = Math.hypot(b.vx, b.vy); b.vy = (b.vy < 0 ? -1 : 1) * 70; b.vx = Math.sign(b.vx) * Math.sqrt(Math.max(0, s * s - 4900)); }
       }
 
@@ -354,21 +354,21 @@
         draw();
       });
 
-      /* ---------- tekenen ---------- */
+      /* ---------- drawing ---------- */
       const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
-      // achtergrond: donkere muur met vaste sterretjes/stippen
+      // background: dark wall with fixed stars/dots
       const dots = Array.from({ length: 40 }, (_, i) => ({ x: (i * 131) % W, y: (i * 197) % (H - 60) + 10, r: (i % 3) * 0.4 + 0.6 }));
       function drawBrick(br, P) {
         const c = br.steel ? '#9AA3B2' : P.rows[br.r % P.rows.length];
         const x = br.x, y = br.y;
         g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, y + 3, BW, BH, 3); g.fill();
         g.fillStyle = c; rr(x, y, BW, BH, 3); g.fill();
-        // onderrand iets donkerder, bovenrand een highlight
+        // bottom edge slightly darker, top edge a highlight
         g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(x + 1, y + BH - 4, BW - 2, 3);
         g.fillStyle = 'rgba(255, 255, 255, .45)'; rr(x + 3, y + 2.5, BW * 0.45, 2.5, 1.2); g.fill();
         g.fillStyle = 'rgba(255, 255, 255, .45)'; g.fillRect(x + BW * 0.45 + 5, y + 2.5, 2.5, 2.5);
         if (br.max === 2) {
-          // stevige steen: klinknagels; na één tik een barst
+          // sturdy brick: rivets; a crack after one hit
           g.fillStyle = P.ink;
           for (const sx of [5, BW - 5]) { g.beginPath(); g.arc(x + sx, y + BH / 2 + 1, 1.7, 0, Math.PI * 2); g.fill(); }
           if (br.hp === 1) {
@@ -390,7 +390,7 @@
         g.fillStyle = P.navy; g.fillRect(0, 0, W, H);
         g.fillStyle = 'rgba(255, 255, 255, .07)';
         for (const d of dots) { g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill(); }
-        // vloer onder de peddel
+        // floor under the paddle
         g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(0, PY + PH + 8, W, H - PY);
         g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, PY + PH + 8); g.lineTo(W, PY + PH + 8); g.stroke(); g.setLineDash([]);
         if (flash) { g.fillStyle = P.red; g.globalAlpha = flash * 0.25; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -413,7 +413,7 @@
           g.fillStyle = '#fff'; g.font = '800 10px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.fillText(CAPS[c.kind][1], c.x, c.y + 0.5);
         }
-        // peddel: houten plank met gekleurde uiteinden
+        // paddle: wooden plank with coloured ends
         {
           const x = px - pw / 2;
           g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, PY + 3.5, pw, PH + 1, 5); g.fill();
@@ -424,7 +424,7 @@
           g.strokeStyle = P.ink; g.lineWidth = 1.8; rr(x, PY, pw, PH + 1, 5); g.stroke();
           g.beginPath(); g.moveTo(x + 13, PY); g.lineTo(x + 13, PY + PH + 1); g.moveTo(x + pw - 13, PY); g.lineTo(x + pw - 13, PY + PH + 1); g.stroke();
         }
-        // ballen
+        // balls
         for (const b of balls) {
           g.fillStyle = 'rgba(0, 0, 0, .3)'; g.beginPath(); g.arc(b.x + 1, b.y + 3, R, 0, Math.PI * 2); g.fill();
           if (fireT > 0) { g.fillStyle = 'rgba(242, 140, 51, .45)'; g.beginPath(); g.arc(b.x - b.vx * 0.02, b.y - b.vy * 0.02, R + 3, 0, Math.PI * 2); g.fill(); }

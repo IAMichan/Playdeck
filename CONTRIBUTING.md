@@ -15,10 +15,10 @@ The app itself has no build step and no dependencies: plain JavaScript files in 
 ## A new game
 
 ```bash
-node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade
+node tools/new-game.mjs spaceship "Spaceship" Arcade
 ```
 
-That creates `js/games/ruimteschip.js` and adds the game to the registry. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
+That creates `js/games/spaceship.js` and adds the game to the registry. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
 
 ## Languages
 

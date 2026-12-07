@@ -1,8 +1,8 @@
-/* Pesten: het Nederlandse kaartspel voor 2 tot 4 spelers.
-   Kaarten zijn strings: rang + kleur ('10h', 'Bs', 'Ar') of een joker ('X1', 'X2').
-   Kleuren: h harten, r ruiten, s schoppen, k klaveren. Rangen: 2-10, B(oer), V(rouw), H(eer), A(as).
-   Zetten: { card }, { card, suit } (boer), { draw: true }, { pass: true } (na pakken).
-   Alles wat toevallig is (schudden bij een lege stapel) loopt via state.seed, zodat apply puur blijft. */
+/* Pesten: the Dutch card game (similar to Crazy Eights) for 2 to 4 players.
+   Cards are strings: rank + suit ('10h', 'Bs', 'Ar') or a joker ('X1', 'X2').
+   Suits (Dutch initials): h hearts, r diamonds, s spades, k clubs. Ranks: 2-10, B (jack), V (queen), H (king), A (ace).
+   Moves: { card }, { card, suit } (jack), { draw: true }, { pass: true } (after drawing).
+   Anything random (shuffling when the pile is empty) goes through state.seed, so apply stays pure. */
 (function () {
   const T = App.T;
   const SUITS = ['h', 'r', 's', 'k'];
@@ -10,7 +10,7 @@
   const SUIT_NAME = { h: T('hearts', 'harten'), r: T('diamonds', 'ruiten'), s: T('spades', 'schoppen'), k: T('clubs', 'klaveren') };
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H', 'A'];
   const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'heer'), A: T('ace', 'aas') };
-  /** Rang zoals op de kaart getoond: in het Engels J, Q, K (de interne codes blijven B, V, H). */
+  /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
   const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
   const showRank = (r) => RANK_SHOW[r] || r;
   const isJoker = (c) => c[0] === 'X';
@@ -21,14 +21,14 @@
   const cardName = (c) => (isJoker(c) ? 'joker' : T((RANK_NAME[rank(c)] || rank(c)) + ' of ' + SUIT_NAME[suit(c)], SUIT_NAME[suit(c)] + ' ' + (RANK_NAME[rank(c)] || rank(c))));
   const cardShort = (c) => (isJoker(c) ? 'joker' : SUIT_SYM[suit(c)] + showRank(rank(c)));
 
-  /* deterministische rng in de state (mulberry32) */
+  /* deterministic rng in the state (mulberry32) */
   function srng(seed) {
     let s = seed >>> 0;
     const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     return { next, get seed() { return s; } };
   }
 
-  /* ---------- kaarttekeningen (eigen stijl, platte illustratie) ---------- */
+  /* ---------- card drawings (custom style, flat illustration) ---------- */
   const INK = '#231F2A';
   const SUIT_SVG = {
     h: '<path d="M12 21C5 15.6 2.5 12.2 2.5 8.6 2.5 5.7 4.7 3.5 7.4 3.5c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 2.7 0 4.9 2.2 4.9 5.1 0 3.6-2.5 7-9.5 12.4z"/>',
@@ -65,7 +65,7 @@
   const nextSeat = (s, from, steps = 1) => { let t = from; for (let i = 0; i < steps; i++) t = (t + s.dir + s.n) % s.n; return t; };
 
   function canPlay(s, c) {
-    // Streng: je mag niet uitgaan met een pestkaart
+    // Strict: you may not go out on an action card
     if (s.rule === 'streng' && s.hands[s.turn].length === 1 && SPECIAL.has(rank(c))) return false;
     if (s.pending > 0) return rank(c) === '2' || isJoker(c);
     if (isJoker(c) || rank(c) === 'B') return true;
@@ -78,7 +78,7 @@
   function clone(s) {
     return { rule: s.rule, n: s.n, hands: s.hands.map((h) => h.slice()), stock: s.stock.slice(), discard: s.discard.slice(), turn: s.turn, dir: s.dir, pending: s.pending, suit: s.suit, free: s.free, drawn: s.drawn, seed: s.seed, dry: s.dry, log: s.log };
   }
-  /** Pak k kaarten voor speler p; is de stapel op, dan wordt de aflegstapel (behalve de bovenste) geschud. */
+  /** Draw k cards for player p; if the pile runs out, the discard pile (except the top card) is shuffled. */
   function take(s, p, k) {
     const got = [];
     for (let i = 0; i < k; i++) {
@@ -110,7 +110,7 @@
       rng.shuffle(deck);
       const hands = Array.from({ length: n }, () => []);
       for (let k = 0; k < per; k++) for (let p = 0; p < n; p++) hands[p].push(deck.pop());
-      // de beginkaart is nooit een pestkaart: leg die onderop
+      // the starting card is never an action card: put it at the bottom
       let start = deck.pop(), guard = 0;
       while (SPECIAL.has(rank(start)) && guard++ < 60) { deck.unshift(start); start = deck.pop(); }
       return { rule, n, hands, stock: deck, discard: [start], turn: 0, dir: 1, pending: 0, suit: null, free: false, drawn: null, seed: (rng.int(2147483647) + 1) >>> 0, dry: 0, log: null };
@@ -168,7 +168,7 @@
     result(s) {
       const w = s.hands.findIndex((h) => h.length === 0);
       if (w >= 0) return { winner: w };
-      // vastgelopen (geen kaarten meer te pakken en niemand kan): wie de minste kaarten heeft wint
+      // stuck (no cards left to draw and nobody can play): whoever has the fewest cards wins
       if (s.dry >= s.n * 2) {
         const min = Math.min(...s.hands.map((h) => h.length)), who = s.hands.map((h, i) => (h.length === min ? i : -1)).filter((i) => i >= 0);
         return { winner: who.length === 1 ? who[0] : -1 };
@@ -202,16 +202,16 @@
         const c = m.card, r = rank(c);
         let v = 0;
         const rest = hand.filter((x) => x !== c);
-        if (s.pending > 0) v += r === '2' ? 6 : 3; // liever een 2 dan je joker
+        if (s.pending > 0) v += r === '2' ? 6 : 3; // prefer a 2 over your joker
         if (r === 'X') v += danger ? 9 : level === 2 && rest.length > 2 ? -4 : 1;
         if (r === '2') v += danger ? 6 : 2;
         if (r === '8') v += danger ? 5 : 1.5;
         if (r === 'B') v += rest.length <= 1 ? 4 : -5;
-        if (s.rule === 'streng' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // speel je laatste pestkaart niet als laatste
+        if (s.rule === 'streng' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // don't play your last action card as your final card
         if (s.rule === 'streng' && SPECIAL.has(r) && rest.length <= 2) v += 2;
         if (r === '7' || (r === 'H' && s.rule === 'heer') || (r === 'A' && s.n === 2)) v += rest.some((x) => x !== c && (suit(x) === suit(c) || rank(x) === r || isJoker(x) || rank(x) === 'B')) ? 4 : -1;
         if (r === 'A' && s.n > 2) v += danger ? 3 : 0.5;
-        // kleur waar je er veel van hebt: dan kun je straks weer
+        // a suit you hold many of: then you can play again later
         if (!isJoker(c)) v += rest.filter((x) => suit(x) === suit(c)).length * 0.8;
         v += RANKS.indexOf(r) * 0.05;
         if (level === 1) v += rng.next() * 3;
@@ -224,13 +224,13 @@
     },
   };
 
-  /* ---------- tegen meer computers ---------- */
-  let cpuLevel = 1; // niveau van de computers als de motor geen niveau meegeeft (spel met meerdere computers)
+  /* ---------- against more computers ---------- */
+  let cpuLevel = 1; // computer level when the engine passes none (game with multiple computers)
   const CPU = [['Computer', '🤖'], ['Robbie', '🦾'], ['Pixel', '👾']];
   const RIVALS = ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33', '#7B5CC8'];
 
   /* ---------- levels ---------- */
-  // [computers, niveau, handkaarten, regels, doel] met doel 'win' of 'top2' (winnen of tweede worden)
+  // [computers, level, hand size, rules, goal] with goal 'win' or 'top2' (win or finish second)
   const LV = [];
   const add = (n, cpus, ai, hand, rule, need) => { for (let i = 0; i < n; i++) LV.push([cpus, ai, hand, rule, need || 'win']); };
   add(4, 1, '0', 7, 'klassiek'); add(2, 1, '0', 5, 'klassiek'); add(4, 1, '1', 7, 'klassiek'); add(2, 1, '1', 7, 'streng');
@@ -257,8 +257,8 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
-  let track = null; // per potje: { me, drawn, maxHand, stack, last }
+  /* ---------- extra facts for levels and achievements ---------- */
+  let track = null; // per game: { me, drawn, maxHand, stack, last }
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function follow(prev, s, info) {
     const me = seatOf(info);
@@ -488,7 +488,7 @@
           if (!info) return;
           const over = !!info.result;
           wrap.querySelectorAll('.pe-suits').forEach((x) => x.remove());
-          // tafel
+          // table
           stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card empty' })), h('small', null, s.stock.length + T(' left', ' over')));
           const shown = s.discard.slice(-3);
           const topChanged = !prevS || top(prevS) !== top(s) || prevS.discard.length !== s.discard.length;
@@ -501,7 +501,7 @@
           s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'pe-chip bad' }, info.players[i].name + T(': last card', ': laatste kaart'))); });
           status.replaceChildren(...chips);
 
-          // wie mag kijken?
+          // who may look?
           let seat = seatFixed(info);
           if (seat == null) {
             if (!over && viewer !== s.turn) {
@@ -536,7 +536,7 @@
           }));
           shownHand = hand; shownSeat = seat;
 
-          // knoppen en uitleg
+          // buttons and explanation
           const btns = [];
           if (canActNow) {
             if (s.drawn) btns.push(h('button', { class: 'btn sm', onclick: () => doMove({ pass: true }) }, T('Pass', 'Passen')));
@@ -568,9 +568,9 @@
     },
   });
 
-  /* Eigen afronding (data voor levels en prestaties) en spelen tegen 2 of 3 computers. De motor kent
-     tegen de computer alleen één tegenstander; met meer computers start het spel als 'samen' met
-     computerspelers, en hier wordt het resultaat weer vanuit de speler bekeken. */
+  /* Custom finish (data for levels and achievements) and playing against 2 or 3 computers. The engine only
+     knows one opponent against the computer; with more computers the game starts as 'together' with
+     computer players, and here the result is viewed from the player's side again. */
   const mount0 = game.mount;
   function crowd(root, c, ctx, cpus, lvl) {
     const me = App.profile.active();
@@ -589,7 +589,7 @@
       o = Object.assign({}, o);
       const data = collect(ctx, final);
       if (c.__crowd != null) {
-        // spel met meer computers: gewonnen = de speler wint
+        // game with more computers: won = the player wins
         const w = o.winnerPlayer;
         o.win = o.winner === -1 ? undefined : !!(w && !w.ai);
         o.title = !w ? T('Draw', 'Gelijkspel') : o.win ? T('You won!', 'Gewonnen!') : w.name + T(' wins', ' wint');
@@ -606,7 +606,7 @@
     }
     const out = mount0.call(this, root, c);
     if (ctx.mode === 'solo') {
-      // extra keuze op het startscherm: tegen 2 of 3 computers
+      // extra choice on the start screen: against 2 or 3 computers
       const setup = root.querySelector('.tb-setup'), first = setup && setup.querySelector('.tb-mode');
       if (setup && first) {
         const { h, icon } = App;

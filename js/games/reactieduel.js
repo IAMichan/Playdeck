@@ -57,7 +57,7 @@
   const GOAL = 5;
   const DEF_COLORS = ['#3A78C9', '#D6453D', '#4E9F5E', '#EE8E33'];
   const KEYS = ['a', 'l', 'z', 'm'];
-  // kleurwoorden: het eerste (rood) is het doelwoord bij stroop
+  // colour words: the first (red) is the target word in Stroop
   const WORDS = [[T('RED', 'ROOD'), '#D6453D'], [T('BLUE', 'BLAUW'), '#3A78C9'], [T('GREEN', 'GROEN'), '#4E9F5E'], [T('YELLOW', 'GEEL'), '#F2C641']];
   const SHAPES = {
     rond: '<circle cx="12" cy="12" r="8.5"/>',
@@ -80,7 +80,7 @@
   const FRUIT = App.lang === 'nl' ? ['APPEL', 'PEER', 'BANAAN', 'KERS', 'DRUIF', 'MANGO', 'CITROEN', 'PRUIM', 'KIWI', 'MELOEN'] : ['APPLE', 'PEAR', 'BANANA', 'CHERRY', 'GRAPE', 'MANGO', 'LEMON', 'PLUM', 'KIWI', 'MELON'];
   const THINGS = App.lang === 'nl' ? ['STOEL', 'FIETS', 'LAMP', 'BOEK', 'SOK', 'EMMER', 'KLOK', 'PAN', 'SLEUTEL', 'TAFEL', 'HAMER', 'JAS'] : ['CHAIR', 'BIKE', 'LAMP', 'BOOK', 'SOCK', 'BUCKET', 'CLOCK', 'PAN', 'KEY', 'TABLE', 'HAMMER', 'COAT'];
 
-  /* Solo-levels: haal genoeg rondes goed, elke keer binnen de doeltijd. */
+  /* Solo levels: get enough rounds right, each within the target time. */
   const LV_WORLDS = [
     ['groen', 'vormen', 'stroop', 'sterren'],
     ['stroop', 'woordkleur', 'vormen', 'groen'],
@@ -153,7 +153,7 @@
       const pool = set === 'classic' ? CLASSIC : set === 'new' ? NEW : CLASSIC.concat(NEW);
       if (ctx.mode === 'local' && ctx.players && ctx.players.length >= 2) return play(ctx.players.slice(0, 4).map((p, i) => ({ name: p.name, avatar: p.avatar, color: p.color || DEF_COLORS[i] })));
 
-      // solo geopend: korte keuze voor het aantal spelers
+      // opened solo: quick choice of the number of players
       let n = ctx.setting('n', 2);
       const chips = h('div', { class: 'rd-chips' });
       const renderChips = () => chips.replaceChildren(...Array.from({ length: n }, (_, i) => h('div', { class: 'rd-chip', style: { '--pc': DEF_COLORS[i] } }, h('i'), T('Player ', 'Speler ') + (i + 1))));
@@ -188,7 +188,7 @@
           return { el, pips, task, card };
         });
         root.appendChild(arena);
-        // vul de resterende hoogte van het scherm, ongeacht balken boven het spel
+        // fill the remaining screen height, regardless of bars above the game
         const fit = () => { const top = arena.getBoundingClientRect().top + window.scrollY; arena.style.height = Math.max(420, Math.round(window.innerHeight - top - 20)) + 'px'; };
         fit(); requestAnimationFrame(fit);
         ctx.on(window, 'resize', fit);
@@ -225,7 +225,7 @@
         function stimStars(isTarget) {
           let count = 5;
           if (!isTarget) { const opts = [2, 3, 4, 6, 7]; count = ctx.pick(opts); }
-          // posities op een raster van 5×3 zodat sterren elkaar niet overlappen
+          // positions on a 5×3 grid so stars don't overlap
           const cells = ctx.shuffle(Array.from({ length: 15 }, (_, k) => k)).slice(0, count);
           const stars = cells.map((k) => { const cx = 10 + (k % 5) * 20 + (ctx.rng.next() - 0.5) * 6, cy = 18 + Math.floor(k / 5) * 32 + (ctx.rng.next() - 0.5) * 8; return `<svg viewBox="0 0 24 24" style="left:${cx}%;top:${cy}%" fill="#F2C641" stroke="#231F2A" stroke-width="1.6" stroke-linejoin="round">${SHAPES.ster}</svg>`; });
           return `<div class="sky">${stars.join('')}</div>`;
@@ -254,8 +254,8 @@
         }
         const STIM = { stroop: stimStroop, vormen: stimShapes, sterren: stimStars, som: stimSum, woordkleur: stimWordColor, pijlen: stimArrows, fruit: stimFruit };
 
-        /* ---------- rondes ---------- */
-        // na een afgeronde ronde: verder, of (solo) klaar na het laatste aantal rondes
+        /* ---------- rounds ---------- */
+        // after a finished round: continue, or (solo) done after the last round
         function afterRound(my, ms) {
           ctx.timeout(() => { if (my !== token) return; if (solo && round >= solo.rounds) endSolo(); else nextRound(); }, ms);
         }
@@ -279,7 +279,7 @@
             return;
           }
           const make = STIM[t] || stimStroop;
-          const hit = 2 + ctx.rand(5); // het hoeveelste plaatje is raak
+          const hit = 2 + ctx.rand(5); // which picture is the hit
           const gap = t === 'sterren' || t === 'pijlen' || t === 'som' ? 1250 : 1050;
           let k = 0;
           const show = () => {
@@ -308,7 +308,7 @@
         function tap(i) {
           if (phase !== 'live' || out.has(i)) return;
           if (!target) {
-            // te vroeg of fout
+            // too early or wrong
             out.add(i);
             fouls[i]++;
             if (solo) misses++;

@@ -1,7 +1,7 @@
 name: Release
 
-# Tag een versie (git tag v1.2.0 && git push --tags) voor een GitHub-release
-# met automatische release notes en een zip van de site die op elke statische host draait.
+# Tag a version (git tag v1.2.0 && git push --tags) for a GitHub release
+# with automatic release notes and a zip of the site that runs on any static host.
 on:
   push:
     tags: ['v*.*.*']
@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       - run: node tools/check.mjs --ci
       - run: npx biome ci .
-      - name: Site inpakken
+      - name: Package site
         run: node tools/build.mjs && (cd dist && zip -qr "../playdeck-${GITHUB_REF_NAME}.zip" .)
       - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:

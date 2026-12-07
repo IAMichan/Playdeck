@@ -1,9 +1,9 @@
-/* Vier op een rij: standaard 7 kolommen, 6 rijen. Eigen AI met iteratieve verdieping (negamax + alpha-beta).
-   Varianten: bordformaat (7×6, 8×7, 5×5, 9×7) en vijf op een rij. Breedte, hoogte en rijlengte staan in de state. */
+/* Connect Four: standard 7 columns, 6 rows. Custom AI with iterative deepening (negamax + alpha-beta).
+   Variants: board size (7×6, 8×7, 5×5, 9×7) and five in a row. Width, height and line length live in the state. */
 (function () {
   const T = App.T;
   const GEOS = {};
-  /** Geometrie voor een bord van w×h met rijen van k: vensters, vensters per vak, kolomvolgorde en middenwaarde. */
+  /** Geometry for a w×h board with lines of k: windows, windows per cell, column order and centre value. */
   function geo(w, h, k) {
     const key = w + 'x' + h + 'x' + k;
     if (GEOS[key]) return GEOS[key];
@@ -30,7 +30,7 @@
   const winLine = (g, b) => g.WINDOWS.find((win) => b[win[0]] != null && win.every((i) => b[i] === b[win[0]]));
   const dropRow = (g, b, c) => { for (let r = g.H - 1; r >= 0; r--) if (b[r * g.W + c] == null) return r; return -1; };
 
-  /** Heuristische score voor speler p (positief = goed voor p). */
+  /** Heuristic score for player p (positive = good for p). */
   function evaluate(g, b, p) {
     let s = 0;
     for (let i = 0; i < g.N; i++) if (b[i] != null) s += (b[i] === p ? 1 : -1) * g.CENTER[i % g.W] * 3;
@@ -43,7 +43,7 @@
     return s;
   }
 
-  /* ---------- snelle zoekfunctie op een veranderlijk bord ---------- */
+  /* ---------- fast search on a mutable board ---------- */
   function search(state, maxDepth, budget) {
     const g = G(state), { W, N, ORDER, BY_CELL, K } = g;
     const b = state.b.slice(), me = state.turn;
@@ -53,7 +53,7 @@
     function negamax(p, depth, alpha, beta, ply, filled) {
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
       if (filled === N) return 0;
-      // directe winst?
+      // immediate win?
       for (const c of ORDER) { const r = dropRow(g, b, c); if (r < 0) continue; const i = r * W + c; b[i] = p; const w = wins(i, p); b[i] = null; if (w) return 100000 - ply; }
       if (depth === 0) return evaluate(g, b, p);
       let best = -Infinity;
@@ -92,7 +92,7 @@
   }
 
   /* ---------- levels ---------- */
-  // [bord, rijlengte, computer, extra] met extra: null, of { moves: n } = win binnen n eigen zetten
+  // [board, line length, computer, extra] with extra: null, or { moves: n } = win within n own moves
   const LV = [];
   const add = (n, board, k, ai, extra) => { for (let i = 0; i < n; i++) LV.push([board, k, ai, extra || null]); };
   add(4, '76', '4', '0'); add(2, '55', '4', '0'); add(2, '76', '4', '0', { moves: 12 });
@@ -125,7 +125,7 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect(ctx) {
@@ -192,13 +192,13 @@
     .v4 { width: min(100%, 440px); display: flex; flex-direction: column; gap: 4px; padding-bottom: 18px; }
     .v4-grid { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 8px; border-radius: 16px; aspect-ratio: 7 / 6.1;
       background: #2A3D63; border: 2px solid var(--ill-ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 5px 0 #172440, 0 5px 0 2px var(--ill-ink); }
-    /* poten van het rek */
+    /* legs of the rack */
     .v4-grid::before, .v4-grid::after { content: ""; position: absolute; bottom: -20px; width: 15%; height: 14px; border: 2px solid var(--ill-ink); border-radius: 4px 4px 6px 6px; background: #2A3D63; box-shadow: inset 0 3px 0 rgba(255,255,255,.12), 0 3px 0 var(--ill-shadow); z-index: -1; }
     .v4-grid::before { left: -3%; transform: skewX(-8deg); } .v4-grid::after { right: -3%; transform: skewX(8deg); }
     .v4-col { display: grid; grid-template-rows: repeat(6, 1fr); border: 0; background: none; padding: 0; cursor: pointer; border-radius: 0; position: relative; min-width: 0; background: #0C1322; }
     .v4-col:disabled { cursor: default; }
     .v4-cell { position: relative; display: grid; place-items: center; }
-    /* voorkant van het rek met gaten: ligt over de schijven heen */
+    /* front of the rack with holes: lies over the discs */
     .v4-cell::after { content: ""; position: absolute; inset: -1px; z-index: 2; pointer-events: none;
       background: radial-gradient(circle at 50% 56%, transparent 0 39%, rgba(0,0,0,.28) 39.5% 44%, transparent 44.5%),
         radial-gradient(circle at 50% 44%, transparent 0 39%, rgba(255,255,255,.2) 39.5% 43%, transparent 43.5%), #2A3D63;
@@ -272,7 +272,7 @@
                   if (d) d.remove();
                   d = h('div', { class: 'v4-disc' });
                   d._v = v;
-                  // nieuwe schijf: valt vanaf boven
+                  // new disc: drops from the top
                   if (lastB && lastB[i] == null) {
                     d.classList.add('drop');
                     d.style.setProperty('--from', 'calc(' + -(r + 1) * 100 + '% - ' + (r + 1) * 25 + '%)');
@@ -293,7 +293,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

@@ -3,15 +3,15 @@ description: Something doesn't work the way it should
 labels: [bug]
 body:
   - type: input
-    id: spel
+    id: game
     attributes: { label: Which game or screen?, placeholder: 'e.g. Sudoku level 12, or Online play' }
     validations: { required: true }
   - type: textarea
-    id: wat
+    id: what
     attributes: { label: 'What happened, and what did you expect?', description: 'Steps to reproduce help a lot.' }
     validations: { required: true }
   - type: input
-    id: toestel
+    id: device
     attributes: { label: Device and browser, placeholder: 'e.g. iPhone 15, Safari, installed as an app' }
   - type: textarea
     id: extra

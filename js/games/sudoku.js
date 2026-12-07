@@ -3,7 +3,7 @@
   const T = App.T;
   let R = App.makeRng(App.randomSeed());
   const rand = (n) => R.int(n), pick = (a) => R.pick(a), shuffle = (a) => R.shuffle(a), random = () => R.next();
-  /** Geometrie: 9×9 met blokken van 3×3, of 6×6 met blokken van 2 rijen × 3 kolommen. */
+  /** Geometry: 9×9 with 3×3 boxes, or 6×6 with boxes of 2 rows × 3 columns. */
   const GEO = { 9: { N: 9, BR: 3, BC: 3 }, 6: { N: 6, BR: 2, BC: 3 } };
   let G = GEO[9];
   const box = (i) => (((((i / G.N) | 0) / G.BR) | 0) * (G.N / G.BC)) + (((i % G.N) / G.BC) | 0);
@@ -85,7 +85,7 @@
   const VARS = [['std', T('Classic', 'Klassiek')], ['mini', 'Mini 6×6'], ['race', T('Time race', 'Tijdrace')], ['foutloos', T('Flawless', 'Foutloos')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
-  /** Richttijd in seconden voor drie sterren, op basis van formaat en aantal gegeven cijfers. */
+  /** Target time in seconds for three stars, based on size and number of given digits. */
   const par = (n, g) => Math.round(n === 6 ? (1.5 + (22 - g) * 0.25) * 60 : (6 + Math.max(0, 40 - g) * 0.85) * 60);
   const lvName = (n, g) => (n === 6 ? (g >= 20 ? 'easy' : g >= 17 ? 'medium' : g >= 14 ? 'hard' : 'expert') : g >= 36 ? 'easy' : g >= 30 ? 'medium' : g >= 25 ? 'hard' : 'expert');
   const LEVELS = (() => {

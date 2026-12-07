@@ -1,35 +1,35 @@
-/* Bordspelmotor. Een beurtspel levert alleen regels en een weergave aan;
-   de motor regelt tegen de computer, samen op één toestel, Dichtbij en Online.
+/* Board game engine. A turn-based game only supplies rules and a view;
+   the engine handles playing against the computer, together on one device, Nearby and Online.
 
    App.registerBoardGame({
      id, name, cat, desc, icon, help?, css?, players: { min, max },
      options?: [{ key, label, choices: [[value, label]], def }],
      rules: {
-       setup(rng, options, nPlayers) → state        // JSON-serialiseerbaar, met state.turn (index speler aan zet)
-       moves(state) → move[]                         // legale zetten van de speler aan zet ([] = beurt overslaan niet mogelijk)
-       apply(state, move) → state                    // puur: geef een nieuwe state terug
-       result(state) → null | { winner: index | -1 } // -1 = gelijkspel
-       evaluate?(state, player) → number             // voor de standaard-AI (minimax)
-       ai?(state, level, rng) → move                 // eigen AI (overschrijft minimax)
-       autoPass?: true                               // zonder zetten gaat de beurt automatisch door (Reversi)
-       pass?(state) → state                          // hoe een beurt overgeslagen wordt
+       setup(rng, options, nPlayers) → state        // JSON-serializable, with state.turn (index of the player to move)
+       moves(state) → move[]                         // legal moves of the player to move ([] = passing not possible)
+       apply(state, move) → state                    // pure: return a new state
+       result(state) → null | { winner: index | -1 } // -1 = draw
+       evaluate?(state, player) → number             // for the default AI (minimax)
+       ai?(state, level, rng) → move                 // custom AI (overrides minimax)
+       autoPass?: true                               // with no moves the turn passes automatically (Reversi)
+       pass?(state) → state                          // how a turn is passed
      },
      view: { mount(el, api) → { render(state, info) } },
-     undo?: false                                    // geen 'Ongedaan' tegen de computer (verborgen informatie)
+     undo?: false                                    // no 'Undo' against the computer (hidden information)
    })
 
-   api.move(m) doet een zet namens de speler aan zet (als die lokaal is),
-   api.legal(state) geeft de legale zetten, api.ctx is de gewone game-context. */
+   api.move(m) makes a move for the player to move (if that player is local),
+   api.legal(state) returns the legal moves, api.ctx is the regular game context. */
 (function (App) {
   'use strict';
-  /** Kleur voor de tegenstander: helder en duidelijk anders dan de eigen profielkleur. */
+  /** Colour for the opponent: bright and clearly different from the player's own profile colour. */
   const rival = (mine) => ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33'].find((c) => c.toLowerCase() !== String(mine || '').toLowerCase());
   const { h, icon } = App;
   const T = App.T;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const AI_LEVELS = [['0', T('Easy', 'Makkelijk')], ['1', T('Normal', 'Normaal')], ['2', T('Hard', 'Moeilijk')]];
 
-  /* ---------- standaard-AI: minimax met alpha-beta ---------- */
+  /* ---------- default AI: minimax with alpha-beta ---------- */
   function minimaxAI(rules, state, level, rng) {
     const ms = rules.moves(state);
     if (!ms.length) return null;
@@ -81,8 +81,8 @@
   .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
 
-  /** Standaardlevels voor een bordspel: 30 potjes tegen de computer die steeds sterker speelt,
-      langs de varianten van het spel. Een spel kan eigen `levels` meegeven (of false voor geen levels). */
+  /** Default levels for a board game: 30 rounds against an ever stronger computer,
+      across the variants of the game. A game can pass its own `levels` (or false for no levels). */
   function defaultLevels(def) {
     const opts = def.options || [];
     return {
@@ -129,7 +129,7 @@
       return out;
     }
 
-    /* ---------- keuze: tegen wie? ---------- */
+    /* ---------- choice: against whom? ---------- */
     function setupScreen(root, ctx) {
       const me = App.profile.active();
       const level = ctx.option('ai', '1');
@@ -149,7 +149,7 @@
         game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null));
     }
 
-    /* ---------- een potje ---------- */
+    /* ---------- a round ---------- */
     function startMatch(root, ctx, cfg) {
       const options = cfg.options || readOptions(ctx);
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
@@ -175,7 +175,7 @@
         get state() { return state; },
         legal: (s) => rules.moves(s || state),
         myTurn: isLocalTurn,
-        /** Doe een zet namens de speler aan zet. Geeft false terug als de zet niet mag. */
+        /** Make a move for the player to move. Returns false if the move is not allowed. */
         move(m) {
           if (!isLocalTurn()) return false;
           if (!rules.moves(state).some((x) => same(x, m))) { App.sfx.bad(); return false; }
@@ -246,7 +246,7 @@
           ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
-        // start de tegenstander al een revanche voor het eindscherm er is: uitslag nu vastleggen, scherm niet tonen
+        // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
         flushEnd = () => { if (pending) { clearTimeout(pending); show(); } };
       }
       let flushEnd = () => {};
@@ -259,7 +259,7 @@
         flushEnd();
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
-        // wissel wie begint door de spelersvolgorde te draaien voor lokaal en AI
+        // alternate who starts by rotating the player order for local and AI
         const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
         if (cfg.net) next.seed = (cfg.seed + 1) >>> 0;
         if (!cfg.net) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
@@ -271,23 +271,23 @@
         tools.append(
           ctx.btn(T('Undo', 'Ongedaan'), () => {
             if (over || busy) return;
-            // terug tot het weer jouw beurt is
+            // back until it is your turn again
             undos++;
             do { history.pop(); } while (history.length > 1 && !players[history[history.length - 1].turn].local);
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));
       }
       if (cfg.net) {
-        // een transport leeft langer dan één potje: registreer de handlers één keer
-        // en laat ze altijd het lopende potje bedienen, anders stapelen ze zich op bij elke revanche
+        // a transport outlives a single round: register the handlers once
+        // and let them always serve the current round, otherwise they pile up with every rematch
         const net = cfg.net;
         net._tb = {
           msg(msg) {
             if (msg.t === 'move' && !over) {
-              if (!rules.moves(state).some((x) => same(x, msg.m))) return console.warn('ongeldige zet van tegenstander', msg);
+              if (!rules.moves(state).some((x) => same(x, msg.m))) return console.warn('invalid move from opponent', msg);
               play(msg.m, false);
             } else if (msg.t === 'rematch') {
-              // beide spelers kunnen tegelijk op revanche drukken: alleen een nieuwere ronde telt
+              // both players can press rematch at the same time: only a newer round counts
               if ((msg.r == null ? round + 1 : msg.r) > round) doRematch();
             } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + T(' has left the game', ' heeft het spel verlaten'));
           },
@@ -303,7 +303,7 @@
       maybeAI();
     }
 
-    /* ---------- Dichtbij / Online: de transport komt van de lobby ---------- */
+    /* ---------- Nearby / Online: the transport comes from the lobby ---------- */
     function startNet(root, ctx) {
       const net = ctx.net, s = ctx.session;
       if (!net) { root.append(h('p', { class: 'g-msg' }, T('No connection.', 'Geen verbinding.'))); return; }

@@ -22,12 +22,12 @@
   .lo.diag button::before { border-radius: 30%; transform: rotate(45deg); }
   .lo-legend { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 420px; }
   `;
-  /* Varianten: klassiek (plus), schuin (diagonaal), drie standen (uit → geel → rood → uit) en groot (7×7). */
+  /* Variants: classic (plus), diagonal, three states (off → yellow → red → off) and large (7×7). */
   const VARS = [['std', T('Classic', 'Klassiek')], ['diag', T('Diagonal', 'Schuin')], ['tri', T('Three states', 'Drie standen')], ['big', '7×7']];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
 
-  /* Levels: vaste puzzels per level (zelfde seed = zelfde bord), steeds groter en met meer zetten. */
+  /* Levels: fixed puzzles per level (same seed = same board), ever larger and with more moves. */
   const LEVELS = (() => {
     const out = [];
     const add = (n, presses, v, extra) => out.push(Object.assign({ n, presses, var: v }, extra || {}));
@@ -101,7 +101,7 @@
       const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
       const g = Array(n * n).fill(0);
       const flip = (i, d) => { const r = (i / n) | 0, c = i % n; dirs.forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] = (g[rr * n + cc] + (d || 1)) % mod; }); };
-      // schudden: tikken 'achteruit', zodat precies dezelfde tikken het bord weer uit zetten
+      // scramble: tap 'in reverse', so exactly the same taps turn the board off again
       ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach((i) => flip(i, mod - 1));
       if (!g.some(Boolean)) flip((n * n) >> 1, mod - 1);
       let moves = 0, done = false, t0 = 0;

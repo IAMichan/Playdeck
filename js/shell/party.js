@@ -1,7 +1,7 @@
-/* Spelavond: met 2 tot 8 spelers op één toestel een reeks rondes spelen.
-   - Spellen met players (bordspellen e.d.) worden samen gespeeld (session.mode 'local').
-   - Puzzels en arcade met een score spelen alle spelers om de beurt met dezelfde seed.
-   Na elke ronde punten (3/2/1), aan het eind een podium. Ook S.pickPlayers woont hier. */
+/* Game night: 2 to 8 players play a series of rounds on one device.
+   - Games with players (board games etc.) are played together (session.mode 'local').
+   - Puzzles and arcade games with a score are played by all players in turn with the same seed.
+   Points after every round (3/2/1), a podium at the end. S.pickPlayers also lives here. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -11,7 +11,7 @@
   const POINTS = [3, 2, 1];
   const GUEST_AV = ['🐻', '🐰', '🦝', '🐮', '🐷', '🐵', '🐔', '🦦'];
 
-  /* ---------- spelers kiezen ---------- */
+  /* ---------- choosing players ---------- */
   function playerPicker(min, max, initial) {
     const chosen = (initial || []).slice();
     const box = h('div', { class: 'pp' });
@@ -48,7 +48,7 @@
     return { el: box, chosen };
   }
 
-  /** Spelerskeuze voor een spel samen op één toestel. cb(players) met { name, avatar, color, local }. */
+  /** Player selection for a game together on one device. cb(players) with { name, avatar, color, local }. */
   S.pickPlayers = function (game, cb) {
     const pl = game.players || { min: 2, max: 2 };
     const me = App.profile.active();
@@ -68,14 +68,14 @@
     ]);
   };
 
-  /* ---------- welke spellen passen in een spelavond? ---------- */
+  /* ---------- which games fit a game night? ---------- */
   const togetherOk = (g, n) => g.players && g.players.max >= 2 && n >= g.players.min && n <= g.players.max;
   const turnsOk = (g) => g.score && g.duel !== false && g.party !== false;
   function partyGames(n) {
     return App.games.filter((g) => togetherOk(g, n) || turnsOk(g));
   }
 
-  /* ---------- het spelavondscherm ---------- */
+  /* ---------- the game night screen ---------- */
   let party = null; // { players, rounds: [gameId], round, points: [], log: [] }
 
   S.screens.party = function (root) {
@@ -132,7 +132,7 @@
     ]);
   }
 
-  /* ---------- scorebord tussen de rondes ---------- */
+  /* ---------- scoreboard between rounds ---------- */
   function standings() {
     return party.players.map((p, i) => ({ p, i, pts: party.points[i] })).sort((a, b) => b.pts - a.pts);
   }
@@ -165,7 +165,7 @@
     ], { back: () => S.go('#/') });
   }
 
-  /* ---------- samen spelen ---------- */
+  /* ---------- playing together ---------- */
   function playTogether(root, g) {
     const players = party.players.map((p) => ({ name: p.name, avatar: p.avatar, color: p.color, local: true }));
     S.mount(g, root, {
@@ -191,7 +191,7 @@
     });
   }
 
-  /* ---------- om de beurt (zelfde seed) ---------- */
+  /* ---------- taking turns (same seed) ---------- */
   function playTurns(root, g) {
     const seed = App.randomSeed();
     const results = [];
@@ -258,7 +258,7 @@
     const st = standings();
     const champ = st[0];
     const shared = st.filter((r) => r.pts === champ.pts);
-    // voortgang: elke profielspeler krijgt de spelavond op zijn naam
+    // progress: every profile player gets the game night credited to them
     const active = App.profile.active().id;
     party.players.forEach((p, i) => {
       if (!p.profile) return;

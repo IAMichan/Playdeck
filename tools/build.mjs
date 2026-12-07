@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* Zet alleen de bestanden van de site in dist/:  node tools/build.mjs
-   Infaris Hosting publiceert dist/, zodat tests, ontwikkeltools en node_modules niet online komen.
-   Er wordt niets gebundeld of omgezet: de site draait precies zoals de bestanden in de repository. */
+/* Copies only the site's files into dist/:  node tools/build.mjs
+   Infaris Hosting publishes dist/, so tests, dev tools and node_modules never go online.
+   Nothing is bundled or transpiled: the site runs exactly as the files in the repository. */
 import { cpSync, rmSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,4 +13,4 @@ export const SITE = ['index.html', 'sw.js', 'manifest.webmanifest', 'css', 'js',
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 for (const f of SITE) cpSync(join(root, f), join(dist, f), { recursive: true });
-console.log('dist/ klaar: ' + SITE.join(', '));
+console.log('dist/ ready: ' + SITE.join(', '));

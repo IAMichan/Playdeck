@@ -95,7 +95,7 @@
   .g-bar .stat.warn b { color: var(--p-red); }
   `;
 
-  /* Varianten: klassiek, tijdrace (binnen een tijdslimiet) en zonder vangnet (geen foutmarkering, geen hints). */
+  /* Variants: classic, time race (within a time limit) and no safety net (no error marking, no hints). */
   const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['blind', T('No safety net', 'Zonder vangnet')]];
   const RACE = { 4: 30, 6: 90, 8: 240, 10: 480 };
   const BASE = { 4: 20, 6: 60, 8: 150, 10: 300 };
@@ -171,7 +171,7 @@
       const blind = isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
       const extra = isLevel ? lvOpt(ctx, 'extra', 0) : 0;
       const { puzzle, solution } = generate(n, ctx.rng);
-      if (extra > 0) { // levels: een deel van de weggehaalde vakjes cadeau
+      if (extra > 0) { // levels: give back part of the removed cells for free
         const open = range(n * n).filter((i) => puzzle[i] < 0);
         ctx.shuffle(open).slice(0, Math.round(open.length * extra)).forEach((i) => (puzzle[i] = solution[i]));
       }

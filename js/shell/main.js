@@ -1,4 +1,4 @@
-/* Main: router, PWA-installatie, service worker en opstarten. */
+/* Main: router, PWA install, service worker and startup. */
 (function (App) {
   'use strict';
   const T = App.T;
@@ -15,7 +15,7 @@
   window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
+     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> */
   const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
@@ -38,11 +38,11 @@
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {
-      console.error('[Playdeck] scherm ' + head + ' faalde', e);
+      console.error('[Playdeck] screen ' + head + ' failed', e);
       root.replaceChildren(S.topbar(null), S.renderHome());
     }
   }
-  /** Herteken het startscherm (doet niets als er een spel open is). */
+  /** Redraw the home screen (does nothing while a game is open). */
   S.render = function () {
     if (S.current() || !/^#?\/?$/.test(location.hash)) return;
     const y = scrollY;
@@ -76,7 +76,7 @@
             if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Restart the app to update.', 'Nieuwe versie geladen. Herstart de app om bij te werken.'), 4000);
           });
         });
-      }).catch((e) => console.warn('[Playdeck] service worker niet geregistreerd', e));
+      }).catch((e) => console.warn('[Playdeck] service worker not registered', e));
     });
   }
 })(window.App);

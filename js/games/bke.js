@@ -1,10 +1,10 @@
-/* Boter, kaas en eieren: referentie-implementatie van een bordspel via App.registerBoardGame.
-   Varianten: bord 3×3 (drie op een rij), 4×4 en 5×5 (vier op een rij), en de regels
-   Klassiek, Omgekeerd (wie een rij maakt verliest) en Verdwijnen (je oudste stuk verdwijnt). */
+/* Tic-tac-toe: reference implementation of a board game via App.registerBoardGame.
+   Variants: 3×3 board (three in a row), 4×4 and 5×5 (four in a row), and the rules
+   Classic, Reverse (whoever makes a row loses) and Vanishing (your oldest piece disappears). */
 (function () {
   const T = App.T;
   const GEO = {};
-  /** Alle rijen van k vakjes op een n×n-bord. */
+  /** All lines of k cells on an n×n board. */
   function linesFor(n, k) {
     const key = n + ':' + k;
     if (GEO[key]) return GEO[key];
@@ -23,7 +23,7 @@
   const winLen = (n) => (n <= 3 ? 3 : 4);
   const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'klassiek' });
   const lineOf = (s) => { const g = geo(s); return linesFor(g.n, g.k).find((l) => s.b[l[0]] != null && l.every((i) => s.b[i] === s.b[l[0]])); };
-  const CAP = 40; // Verdwijnen: na zoveel zetten is het gelijkspel
+  const CAP = 40; // Vanishing: after this many moves it's a draw
 
   const rules = {
     setup(rng, o) {
@@ -61,7 +61,7 @@
         const w = (m) => m * m * (m === g.k - 1 ? 3 : 1);
         v += w(mine) - w(theirs);
       }
-      // midden is meer waard
+      // the centre is worth more
       const mid = (g.n - 1) / 2;
       s.b.forEach((x, i) => { if (x == null) return; const d = Math.abs(Math.floor(i / g.n) - mid) + Math.abs((i % g.n) - mid); v += (x === p ? 1 : -1) * (g.n - d) * 0.15; });
       return g.rule === 'omgekeerd' ? -v : v;
@@ -75,7 +75,7 @@
     },
   };
 
-  /** Negamax met alpha-beta en iteratieve verdieping binnen een tijdsbudget. */
+  /** Negamax with alpha-beta and iterative deepening within a time budget. */
   function think(s, maxD, budget, rng) {
     const t0 = performance.now();
     let nodes = 0, aborted = false;
@@ -113,7 +113,7 @@
   }
 
   /* ---------- levels ---------- */
-  // [bord, regel, computer, doel] met doel 'win' of 'hold' (winnen of gelijkspel)
+  // [board, rule, computer, goal] with goal 'win' or 'hold' (win or draw)
   const LV = [];
   const add = (n, size, rule, ai, need) => { for (let i = 0; i < n; i++) LV.push([size, rule, ai, need]); };
   add(4, 3, 'klassiek', '0', 'win'); add(3, 3, 'klassiek', '1', 'win'); add(3, 3, 'klassiek', '2', 'hold');
@@ -140,8 +140,8 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
-  let final = null; // { s, info } van het laatst afgelopen potje
+  /* ---------- extra facts for levels and achievements ---------- */
+  let final = null; // { s, info } of the last finished game
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect(ctx) {
     if (!final) return {};
@@ -213,7 +213,7 @@
       mount(el, api) {
         const { h } = api.ctx;
         const INK = 'var(--ill-ink)';
-        // houten stukken: donkere omlijning, kleurvlak, kleine highlight en een harde schaduw
+        // wooden pieces: dark outline, colour fill, small highlight and a hard shadow
         const X = '<g stroke-linecap="round"><path d="M6 7.2l12 12M18 7.2L6 19.2" stroke="' + INK + '" stroke-opacity=".25" stroke-width="6"/>'
           + '<path d="M6 6l12 12M18 6L6 18" stroke="' + INK + '" stroke-width="6"/><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.4"/>'
           + '<path d="M6.6 6.1l3 3M17.4 6.1l-2 2" stroke="#fff" stroke-opacity=".55" stroke-width="1.2"/></g>';
@@ -250,7 +250,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

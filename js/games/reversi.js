@@ -1,11 +1,11 @@
-/* Reversi (Othello): standaard 8×8, sluit schijven in om ze om te draaien. Eigen AI met iteratieve verdieping.
-   Varianten: bord 6×6, 8×8 of 10×10, en de startopstelling (kruis, naast elkaar of met gaten in het bord).
-   Bordgrootte staat in de state (s.S); een gat in het bord is -1. */
+/* Reversi (Othello): standard 8×8, outflank discs to flip them. Custom AI with iterative deepening.
+   Variants: 6×6, 8×8 or 10×10 board, and the starting setup (cross, side by side or with holes in the board).
+   Board size lives in the state (s.S); a hole in the board is -1. */
 (function () {
   const T = App.T;
   const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
   const GEOS = {};
-  /** Gewichten per vak voor een bord van S×S: hoeken goud, X- en C-velden gevaarlijk. */
+  /** Weights per cell for an S×S board: corners are gold, X- and C-squares are dangerous. */
   function geo(S) {
     if (GEOS[S]) return GEOS[S];
     const N = S * S, W = [], NEAR = {};
@@ -121,7 +121,7 @@
       if (start === 'rij') { b[at(m - 1, m - 1)] = 1; b[at(m, m - 1)] = 1; b[at(m - 1, m)] = 0; b[at(m, m)] = 0; }
       else { b[at(m - 1, m - 1)] = 1; b[at(m, m)] = 1; b[at(m - 1, m)] = 0; b[at(m, m - 1)] = 0; }
       if (start === 'gaten') {
-        // gaten in spiegelparen, buiten het midden en niet op een hoek
+        // holes in mirrored pairs, outside the centre and not on a corner
         const pairs = S === 6 ? 1 : S === 8 ? 2 : 3;
         let tries = 0, made = 0;
         while (made < pairs && tries++ < 200) {
@@ -151,7 +151,7 @@
       if (!ms.length) return null;
       if (level === 0) {
         if (rng.chance(0.5)) return rng.pick(ms);
-        // gulzig: zoveel mogelijk schijven
+        // greedy: as many discs as possible
         let best = ms[0], bn = -1;
         for (const i of rng.shuffle(ms.slice())) { const n = flips(s.b, i, s.turn).length; if (n > bn) { bn = n; best = i; } }
         return best;
@@ -187,7 +187,7 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect() {
@@ -298,7 +298,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

@@ -1,8 +1,8 @@
-/* Lobby voor spelen op twee toestellen.
-   - Dichtbij (#/nearby, #/nearby/<id>): WebRTC met twee QR-codes, werkt via wifi of hotspot zonder internet.
-   - Online (#/online, #/online/<id>, #/join/<code>): kamers op de Playdeck-server.
-   Beurtspellen (game.players) krijgen session { mode, net, host, seed, options, opponent }.
-   Spellen met een score spelen een race: tegelijk dezelfde puzzel, wie is beter. */
+/* Lobby for playing on two devices.
+   - Nearby (#/nearby, #/nearby/<id>): WebRTC with two QR codes, works over Wi-Fi or hotspot without internet.
+   - Online (#/online, #/online/<id>, #/join/<code>): rooms on the Playdeck server.
+   Turn-based games (game.players) get session { mode, net, host, seed, options, opponent }.
+   Games with a score play a race: the same puzzle at the same time, who does better. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -11,7 +11,7 @@
   const T = App.T;
   let active = null; // { net, cancel }
 
-  /** Sluit een open verbinding (aangeroepen door de router bij elke schermwissel). */
+  /** Closes an open connection (called by the router on every screen change). */
   S.lobbyCleanup = function () {
     if (!active) return;
     try { active.cancel && active.cancel(); } catch (e) {}
@@ -23,7 +23,7 @@
   const racer = (g) => g.score && g.duel !== false && g.race !== false;
   const netGames = () => App.games.filter((g) => versus(g) || racer(g));
 
-  /** Bewaarde optievoorkeuren van het actieve profiel voor een spel, zodat beide toestellen gelijk spelen. */
+  /** The active profile's saved option preferences for a game, so both devices play the same. */
   function prefs(game) {
     const pre = 'speelkamer:' + App.profile.key('g:' + game.id + ':set:'), out = {};
     Object.keys(localStorage).forEach((k) => {
@@ -36,7 +36,7 @@
   }
   const meMeta = () => { const p = App.profile.active(); return { n: p.name, a: p.avatar }; };
 
-  /* ---------- het spel starten zodra er een verbinding is ---------- */
+  /* ---------- start the game as soon as there is a connection ---------- */
   function launch(root, game, net, o) {
     active = { net };
     const base = { net, host: o.host, seed: o.seed, options: o.options && Object.keys(o.options).length ? o.options : null, opponent: o.opponent, opponentAvatar: o.opponentAvatar };
@@ -47,12 +47,12 @@
     race(root, game, net, Object.assign({ mode: o.mode }, base));
   }
 
-  /* ---------- race: tegelijk dezelfde puzzel ---------- */
+  /* ---------- race: the same puzzle at the same time ---------- */
   function race(root, game, net, s) {
     let mine = null, theirs = null, waiting = null, round = 0, seed0 = s.seed;
     net.onMessage((m) => {
       if (m.t === 'done' && m.r === round) { theirs = m; if (mine) show(); else App.toast(s.opponentAvatar + ' ' + s.opponent + T(' is done: ', ' is klaar: ') + (m.win ? PR.formatScore(game, m.score) : T('not completed', 'niet gehaald'))); }
-      // allebei tegelijk op Revanche: kom uit op dezelfde ronde met de laagste seed, oude rondes negeren
+      // both press Rematch at once: settle on the same round with the lowest seed, ignore old rounds
       else if (m.t === 'again' && (m.r > round || (m.r === round && m.seed < seed0))) start(m.seed, m.r);
       else if (m.t === 'bye') App.toast(s.opponent + T(' has left the game', ' heeft het spel verlaten'));
     });
@@ -98,7 +98,7 @@
     start(s.seed, 0);
   }
 
-  /* ---------- gemeenschappelijke stukjes ---------- */
+  /* ---------- shared bits ---------- */
   function gamePicker(onPick) {
     return h('div', { class: 'party-games' }, netGames().map((g) => h('button', { class: 'party-g', onclick: () => onPick(g) },
       S.gameIcon(g, 'sm'), h('div', null, h('b', null, g.name), h('small', null, versus(g) ? T('Head to head', 'Tegen elkaar') : T("Race: who's best", 'Race: wie is het beste'))), icon('arrowR', 'chev'))));
@@ -106,7 +106,7 @@
   const step = (n, title, ...kids) => h('div', { class: 'lb-step' }, h('span', { class: 'lb-n' }, n), h('div', null, h('b', null, title), ...kids));
   const err = (e) => App.toast(e && e.message ? e.message : T('Something went wrong', 'Er ging iets mis'));
 
-  /* ---------- Dichtbij ---------- */
+  /* ---------- Nearby ---------- */
   S.screens.nearby = function (root, id) {
     const game = id && App.byId[id];
     if (!App.net.supported()) {

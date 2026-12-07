@@ -1,11 +1,11 @@
 name: Idea or new game
 description: A proposal for a feature, game or level
-labels: [functie]
+labels: [enhancement]
 body:
   - type: textarea
-    id: idee
+    id: idea
     attributes: { label: "What's your idea?", description: 'For a new game: how do you play it, solo or with more players?' }
     validations: { required: true }
   - type: textarea
-    id: waarom
+    id: why
     attributes: { label: Why would this be fun or useful? }

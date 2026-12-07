@@ -1,5 +1,5 @@
-/* Resultaten: verwerkt ctx.finish() van elk spel op één plek.
-   Records, dagelijkse uitslag, duelvergelijking, rivalen, XP, prestaties en het eindscherm. */
+/* Results: handles ctx.finish() of every game in one place.
+   Records, daily result, duel comparison, rivals, XP, achievements and the end screen. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -10,7 +10,7 @@
   const optKey = (o) => Object.keys((o = App.withoutLang(o))).sort().map((k) => k + '=' + o[k]).join('&') || 'std';
   const optLabel = (o) => Object.values(App.withoutLang(o)).map((v) => ({ easy: T('Easy', 'Makkelijk'), normal: T('Normal', 'Normaal'), medium: T('Normal', 'Normaal'), hard: T('Hard', 'Moeilijk'), expert: 'Expert' }[v] || v)).join(' · ');
 
-  /** Deeltekst voor de dagelijkse uitdaging, in de stijl van een emoji-uitslag. */
+  /** Share text for the daily challenge, in the style of an emoji result. */
   function dailyText(game, res) {
     const num = App.dayNumber();
     const sq = res.win ? '🟩' : '🟥';
@@ -27,7 +27,7 @@
     S.shareSheet({ title: T('Challenge someone', 'Daag iemand uit'), sub: T('Your opponent plays exactly the same puzzle. Afterwards you both see who won.', 'Je tegenstander speelt exact dezelfde puzzel. Na afloop zien jullie allebei wie er wint.'), text, url: App.duel.link(code), code });
   };
 
-  /** Deelvenster met link, QR-code en kopieerknop. */
+  /** Share dialog with link, QR code and copy button. */
   S.shareSheet = function (o) {
     App.modal((close) => {
       const qr = App.qr && App.qr.svg ? App.qr.svg(o.url, 4) : null;
@@ -46,23 +46,23 @@
 
   S.finish = function (game, ctx, o, hooks) {
     const session = ctx.session, mode = ctx.mode;
-    if (session.onFinish) return session.onFinish(o, ctx); // spelavond en race regelen hun eigen afronding
+    if (session.onFinish) return session.onFinish(o, ctx); // game night and race handle their own finish
     if (mode === 'level') return S.levelFinish(game, ctx, o, hooks);
     const hasScore = game.score && o.score != null;
-    // win weggelaten bij een spel met score (zoals Verdubbel zonder 2048) = voltooid, niet verloren
+    // win omitted in a game with a score (like Verdubbel without 2048) = completed, not lost
     const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
 
-    // record per optiecombinatie (alleen als er gewonnen is, bij spellen met score)
+    // record per option combination (only when won, for games with a score)
     let record = false, prevBest = null;
     if (hasScore && o.win !== false) {
       const rec = App.records(game.id), k = 'rec:' + optKey(o.options);
       prevBest = rec.get(k, null);
       record = prevBest == null || (game.score.better === 'min' ? o.score < prevBest : o.score > prevBest);
       if (record) rec.set(k, o.score);
-      if (prevBest == null) record = false; // eerste keer telt niet als "nieuw record"
+      if (prevBest == null) record = false; // the first time does not count as a "new record"
     }
 
-    // dagelijks: alleen de eerste poging telt
+    // daily: only the first attempt counts
     let dailyFirst = false;
     if (mode === 'daily' && !PR.dailyResult(game.id)) {
       PR.setDailyResult(game.id, Object.assign({ at: Date.now() }, res));

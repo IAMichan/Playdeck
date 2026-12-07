@@ -1,26 +1,26 @@
-/* Levels: een reeks vaste, steeds moeilijkere opdrachten per spel, met sterren en ontgrendelen.
+/* Levels: a series of fixed, increasingly difficult challenges per game, with stars and unlocking.
 
-   Een spel doet mee door in App.register({...}) het veld `levels` mee te geven:
+   A game takes part by passing the `levels` field in App.register({...}):
      levels: {
-       count: 60,                                   // aantal levels
-       get(n) → {                                   // n = 1..count, moet voor dezelfde n altijd hetzelfde geven
-         options: { level: 'hard', ... },           // vaste opties (zoals bij de dagelijkse uitdaging, via ctx.option)
-         goal?: 'Los op binnen 3 minuten',          // korte opdracht, getoond in de balk en op de kaart
-         pass?(res) → boolean,                      // gehaald? (standaard: res.win). res = { win, score, hints, draw, data }
-                                                    // data = wat het spel als ctx.finish({ data }) meegaf
-         stars?: [een, twee, drie] | (res) → 0..3,  // drempels voor res.score in de richting van game.score.better
+       count: 60,                                   // number of levels
+       get(n) → {                                   // n = 1..count, must always return the same for the same n
+         options: { level: 'hard', ... },           // fixed options (as in the daily challenge, via ctx.option)
+         goal?: 'Solve within 3 minutes',           // short task, shown in the bar and on the map
+         pass?(res) → boolean,                      // passed? (default: res.win). res = { win, score, hints, draw, data }
+                                                    // data = what the game passed as ctx.finish({ data })
+         stars?: [one, two, three] | (res) → 0..3,  // thresholds for res.score in the direction of game.score.better
        },
-       worlds?: [['Begin', 1], ['Gevorderd', 21]],  // optionele hoofdstukken op de levelkaart
+       worlds?: [['Start', 1], ['Advanced', 21]],   // optional chapters on the level map
      }
-   Het spel krijgt in een level ctx.mode === 'level', ctx.session.level = n en een vaste ctx.rng (seed per level),
-   en rondt af met de gewone ctx.finish({ win, score, hints }). De shell regelt sterren, ontgrendelen en XP. */
+   In a level the game gets ctx.mode === 'level', ctx.session.level = n and a fixed ctx.rng (seed per level),
+   and finishes with the usual ctx.finish({ win, score, hints }). The shell handles stars, unlocking and XP. */
 (function (App) {
   'use strict';
   const P = App.profile;
   const key = (id) => 'lv:' + id;
 
   function cfg(game, n) {
-    try { return Object.assign({ options: {} }, game.levels.get(n) || {}); } catch (e) { console.error('[Playdeck] levels.get faalde', game.id, n, e); return { options: {} }; }
+    try { return Object.assign({ options: {} }, game.levels.get(n) || {}); } catch (e) { console.error('[Playdeck] levels.get failed', game.id, n, e); return { options: {} }; }
   }
   function stars(game, c, res) {
     const pass = c.pass ? !!safe(() => c.pass(res)) : !!res.win;
@@ -37,10 +37,10 @@
   App.levels = {
     has: (game) => !!(game && game.levels && game.levels.count > 0 && typeof game.levels.get === 'function'),
     cfg,
-    /** { n: sterren } van het actieve profiel. */
+    /** { n: stars } of the active profile. */
     data: (id) => P.get(key(id), {}),
     starsOf: (id, n) => App.levels.data(id)[n] || 0,
-    /** Hoogste speelbare level: één na het hoogst gehaalde. */
+    /** Highest playable level: one after the highest passed. */
     unlocked(game) {
       const d = App.levels.data(game.id);
       let top = 0;
@@ -57,12 +57,12 @@
     totalsAll() {
       return App.games.filter(App.levels.has).reduce((acc, g) => { const t = App.levels.totals(g); acc.passed += t.passed; acc.stars += t.stars; acc.three += t.three; return acc; }, { passed: 0, stars: 0, three: 0 });
     },
-    /** Sessie om level n te spelen (vaste seed en opties). */
+    /** Session to play level n (fixed seed and options). */
     session(game, n) {
       const c = cfg(game, n);
       return { mode: 'level', level: n, seed: App.hash('speelkamer:level:' + game.id + ':' + n), options: c.options || {}, goal: c.goal || '' };
     },
-    /** Beoordeelt een afgerond level en bewaart de beste score. Geeft { stars, prev, newStars, pass, next } terug. */
+    /** Grades a finished level and stores the best score. Returns { stars, prev, newStars, pass, next }. */
     grade(game, n, res) {
       const c = cfg(game, n), s = stars(game, c, res);
       const d = App.levels.data(game.id), prev = d[n] || 0;

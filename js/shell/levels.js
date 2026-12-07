@@ -1,4 +1,4 @@
-/* Levelkaart (#/<id>/levels), de levelbalk in een spel en het eindscherm van een level. */
+/* Level map (#/<id>/levels), the level bar in a game and the end screen of a level. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -8,7 +8,7 @@
 
   const starRow = (n, cls) => h('span', { class: 'lv-stars ' + (cls || '') }, [0, 1, 2].map((i) => icon(i < n ? 'starFill' : 'star', i < n ? 'on' : '')));
 
-  /* ---------- levelkaart ---------- */
+  /* ---------- level map ---------- */
   S.screens.levels = function (root, game) {
     const t = L.totals(game), top = L.unlocked(game), d = L.data(game.id);
     const worlds = game.levels.worlds && game.levels.worlds.length ? game.levels.worlds : defaultWorlds(game.levels.count);
@@ -54,8 +54,8 @@
     return out;
   }
 
-  /* ---------- balk in het spel ---------- */
-  /** Solo: voortgang en een knop naar de levelkaart. Level: het nummer, de opdracht en de sterren tot nu toe. */
+  /* ---------- bar in the game ---------- */
+  /** Solo: progress and a button to the level map. Level: the number, the task and the stars so far. */
   S.levelBar = function (game, session) {
     if (session.mode === 'level') {
       const n = session.level, st = L.starsOf(game.id, n);
@@ -71,7 +71,7 @@
       h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? T('Play again', 'Opnieuw') : 'Level ' + top));
   };
 
-  /* ---------- eindscherm van een level ---------- */
+  /* ---------- end screen of a level ---------- */
   S.levelFinish = function (game, ctx, o, hooks) {
     const n = ctx.session.level;
     const res = { win: o.win === undefined && game.score && o.score != null ? true : !!o.win, score: o.score, hints: o.hints || 0, draw: o.winner === -1, data: o.data };

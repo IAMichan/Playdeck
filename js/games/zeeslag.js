@@ -1,12 +1,12 @@
-/* Zeeslag: plaats je vloot en breng die van de ander tot zinken.
-   Fase 1 (place): speler aan zet plaatst schip voor schip ({ place: [k, r, c, v] }), eerst de een, dan de ander.
-   Fase 2 (shoot): om de beurt schieten ({ shot: i }); raak = nog een keer.
-   Beide vloten staan in de state (beide toestellen passen dezelfde zetten toe); de weergave
-   toont alleen de vloot van de lokale speler. */
+/* Battleship: place your fleet and sink the other's.
+   Phase 1 (place): the player to move places ship by ship ({ place: [k, r, c, v] }), first one, then the other.
+   Phase 2 (shoot): take turns shooting ({ shot: i }); hit = go again.
+   Both fleets live in the state (both devices apply the same moves); the view
+   shows only the local player's fleet. */
 (function () {
   const T = App.T;
-  /* Vloten per variant. De gekozen zee (grootte, vloot, eilanden) staat in de state; bind(s) zet de
-     modulevariabelen hieronder voor de regels en de weergave (er speelt maar één potje tegelijk). */
+  /* Fleets per variant. The chosen sea (size, fleet, islands) lives in the state; bind(s) sets the
+     module variables below for the rules and the view (only one game is played at a time). */
   const FLEETS = {
     klassiek: { S: 10, fleet: [5, 4, 3, 3, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager')] },
     klein: { S: 8, fleet: [4, 3, 2, 2], names: [T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
@@ -36,7 +36,7 @@
     });
     return b;
   }
-  /** Past schip k op pos, gegeven de andere schepen? Schepen mogen elkaar niet raken, ook niet schuin. */
+  /** Does ship k fit at pos, given the other ships? Ships may not touch, not even diagonally. */
   const fits = (ships, k, pos, touch = true) => inBounds(pos, FLEET[k]) && !cellsOf(pos, FLEET[k]).some((i) => blocked(ships, k, touch).has(i));
   function positions(ships, k, touch = true) {
     const bl = blocked(ships, k, touch), out = [];
@@ -46,7 +46,7 @@
     }
     return out;
   }
-  /** Vul een vloot willekeurig aan vanaf de vaste schepen (seeded rng). */
+  /** Fill a fleet randomly starting from the fixed ships (seeded rng). */
   function completeFleet(fixed, rng) {
     for (let attempt = 0; attempt < 400; attempt++) {
       const ships = fixed.slice();
@@ -61,11 +61,11 @@
     return null;
   }
   const occupancy = (ships) => { const o = Array(N).fill(-1); ships.forEach((p, k) => p && cellsOf(p, FLEET[k]).forEach((i) => (o[i] = k))); return o; };
-  /** Gezonken schepen van speler `owner` (op basis van de schoten van de ander). */
+  /** Sunk ships of player `owner` (based on the other's shots). */
   const sunkOf = (s, owner) => s.fleets[owner].map((p, k) => cellsOf(p, FLEET[k]).every((i) => s.shots[1 - owner][i] === 2));
   const hitsOf = (s, p) => s.shots[p].reduce((a, v) => a + (v === 2 ? 1 : 0), 0);
 
-  /** Eilanden: een paar kleine groepjes land waar geen schip ligt en niemand op schiet. */
+  /** Islands: a few small patches of land where no ship lies and nobody shoots. */
   function islands(rng) {
     const want = S === 8 ? 4 : S === 12 ? 10 : 7;
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -85,7 +85,7 @@
         }
       }
       ISL = land;
-      // beide vloten moeten er nog in passen
+      // both fleets must still fit
       const probe = App.makeRng(rng.int(1e9) + 1);
       if (completeFleet([], probe) && completeFleet([], probe)) { const out = [...land].sort((a, b) => a - b); ISL = new Set(); return out; }
     }
@@ -108,7 +108,7 @@
       if (s.phase === 'place') {
         const k = s.fleets[p].length;
         let ps = positions(s.fleets[p], k);
-        if (!ps.length) ps = positions(s.fleets[p], k, false); // noodgreep, komt in de praktijk niet voor
+        if (!ps.length) ps = positions(s.fleets[p], k, false); // fallback, does not happen in practice
         return ps.map((pos) => ({ place: [k].concat(pos) }));
       }
       const out = [];
@@ -152,19 +152,19 @@
     },
   };
 
-  /* ---------- AI: jagen en doelwit, op niveau 2 met kansdichtheid ---------- */
+  /* ---------- AI: hunt and target, at level 2 with probability density ---------- */
   function aim(s, level, rng) {
     const p = s.turn, o = 1 - p, shots = s.shots[p];
     const sunk = sunkOf(s, o);
     const sunkCells = new Set(), water = new Set();
     s.fleets[o].forEach((pos, k) => { if (sunk[k]) cellsOf(pos, FLEET[k]).forEach((i) => sunkCells.add(i)); });
-    // rond gezonken schepen ligt alleen water (schepen raken elkaar niet)
+    // around sunk ships there is only water (ships don't touch)
     sunkCells.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
     const open = [];
     for (let i = 0; i < N; i++) if (shots[i] === 0 && !ISL.has(i)) open.push(i);
     const hits = [];
     for (let i = 0; i < N; i++) if (shots[i] === 2 && !sunkCells.has(i)) hits.push(i);
-    // schuin naast een treffer ligt ook water
+    // diagonally next to a hit is also water
     hits.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
     const smart = open.filter((i) => !water.has(i));
     const pool = smart.length ? smart : open;
@@ -176,7 +176,7 @@
     }
     if (level === 1) {
       if (hits.length) {
-        // treffers op één lijn: verleng die lijn
+        // hits in a line: extend that line
         let targets = [];
         if (hits.length >= 2) {
           const rows = new Set(hits.map((i) => Math.floor(i / S))), cols = new Set(hits.map((i) => i % S));
@@ -192,7 +192,7 @@
       const par = pool.filter((i) => (Math.floor(i / S) + (i % S)) % 2 === 0);
       return rng.pick(par.length ? par : pool);
     }
-    // niveau 2: tel per vak hoeveel plaatsingen van de resterende schepen erdoorheen kunnen
+    // level 2: count per cell how many placements of the remaining ships can pass through it
     const left = FLEET.filter((_, k) => !sunk[k]);
     const heat = Array(N).fill(0);
     const bad = (i) => shots[i] === 1 || sunkCells.has(i) || water.has(i) || ISL.has(i);
@@ -211,14 +211,14 @@
     let best = [], bv = 0;
     for (const i of pool) {
       let v = heat[i];
-      if (!hits.length && (Math.floor(i / S) + (i % S)) % 2 === 1) v *= 0.85; // pariteit
+      if (!hits.length && (Math.floor(i / S) + (i % S)) % 2 === 1) v *= 0.85; // parity
       if (v > bv + 1e-9) { bv = v; best = [i]; } else if (Math.abs(v - bv) <= 1e-9) best.push(i);
     }
     return rng.pick(best.length ? best : pool);
   }
 
   /* ---------- levels ---------- */
-  // [vloot, zee, computer, houd] met houd = minstens zoveel eigen schepen nog drijvend
+  // [fleet, sea, computer, keep] with keep = at least this many own ships still afloat
   const LV = [];
   const add = (n, fleet, zee, ai, keep) => { for (let i = 0; i < n; i++) LV.push([fleet, zee, ai, keep || 0]); };
   add(3, 'klein', 'open', '0'); add(4, 'klassiek', 'open', '0'); add(3, 'klein', 'open', '1');
@@ -246,7 +246,7 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect(ctx) {
@@ -316,7 +316,7 @@
     .zs-c:nth-last-child(-n+10) { box-shadow: inset -1px 0 0 rgba(143, 179, 232, .14); }
     .zs-c.can { cursor: crosshair; }
     .zs-c.can:hover { background: rgba(242, 198, 65, .22); box-shadow: inset 0 0 0 2px var(--p-yellow); border-radius: 3px; }
-    /* schepen: romp als vorm in het vak, boeg en achtersteven aan de uiteinden */
+    /* ships: hull as a shape in the cell, bow and stern at the ends */
     .zs-c.ship::before, .zs-c.sunk::before, .zs-c.ghost::before { content: ""; position: absolute; z-index: 0; background: var(--pc); border: 2px solid var(--ill-ink); pointer-events: none;
       background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.55) 0 11%, rgba(35,31,42,.55) 12% 17%, transparent 18%); }
     .zs-c.hz::before { inset: 15% -1px; border-left: 0; border-right: 0; box-shadow: inset 0 3px 0 rgba(255,255,255,.28), inset 0 -3px 0 rgba(0,0,0,.14); }
@@ -438,7 +438,7 @@
             note.replaceChildren(h('b', null, other.name), T(' is placing their fleet…', ' plaatst de vloot…'));
             return;
           }
-          // al geplaatste schepen (bijvoorbeeld na Ongedaan) liggen vast
+          // ships already placed (e.g. after Undo) are fixed
           const fixed = s.fleets[seat];
           if (!draft || fixed.some((p, k) => JSON.stringify(p) !== JSON.stringify(draft[k]))) { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; }
           paintShips(g, draft, info.players[seat].color);
@@ -452,7 +452,7 @@
               if (occ[i] >= 0 && occ[i] === sel) { sel = null; return draw(); }
               if (sel == null) return;
               const pos = [Math.floor(i / S), i % S, draft[sel][2]];
-              // past het niet vanaf hier, probeer het schip zo te schuiven dat het vak erin valt
+              // if it doesn't fit from here, try shifting the ship so the cell falls within it
               const len = FLEET[sel], tries = [pos];
               for (let d = 1; d < len; d++) tries.push(pos[2] ? [pos[0] - d, pos[1], 1] : [pos[0], pos[1] - d, 0]);
               const ok = tries.find((t) => fits(draft, sel, t));
@@ -483,7 +483,7 @@
         function shootView(s, info, seat, canAct, over) {
           const opp = 1 - seat;
           const target = grid(canAct ? 'aim' : '');
-          // gezonken schepen van de ander zijn openbaar; aan het eind tonen we de rest als schim
+          // the other's sunk ships are public; at the end we show the rest as ghosts
           const sunk = sunkOf(s, opp);
           paintShips(target, s.fleets[opp].map((p, k) => (sunk[k] ? p : null)), info.players[opp].color, 'sunk');
           if (over) paintShips(target, s.fleets[opp].map((p, k) => (sunk[k] ? null : p)), info.players[opp].color, 'ghost');
@@ -504,7 +504,7 @@
         }
 
         function describe(s, info) {
-          // wat deed de laatste zet?
+          // what did the last move do?
           const m = info.last;
           if (!m || m.shot == null || !prevS || prevS === s || prevS.phase !== 'shoot') return;
           const shooter = prevS.turn, owner = 1 - shooter;
@@ -525,7 +525,7 @@
           const over = !!info.result;
           let seat = seatFixed(info);
           if (seat == null) {
-            // samen op één toestel
+            // together on one device
             if (!over && viewer !== s.turn) {
               if (coverFor !== s.turn) {
                 clearTimeout(coverTimer);
@@ -561,7 +561,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

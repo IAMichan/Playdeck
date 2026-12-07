@@ -15,7 +15,7 @@
   const W = 600, H = 360, PW = 9, PH = 66, R = 6.5, GOAL = 7, MARGIN = 20;
   const AI = { easy: { speed: 210, err: 46, react: 0.5 }, normal: { speed: 320, err: 24, react: 0.75 }, hard: { speed: 470, err: 8, react: 1 } };
 
-  /* 50 levels: een steeds betere computer, langere partijen en later twee ballen, een snelle bal of krimpende batjes. */
+  /* 50 levels: an ever better computer, longer matches and later two balls, a fast ball or shrinking paddles. */
   function ttLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, f = (n - 1) / 49;
     const o = {
@@ -130,7 +130,7 @@
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
 
-      /* ---------- invoer ---------- */
+      /* ---------- input ---------- */
       const owner = new Map();
       const sideOf = (e) => (local ? (pt(e).x < W / 2 ? 0 : 1) : 0);
       ctx.on(cv, 'pointerdown', (e) => { const s = sideOf(e); owner.set(e.pointerId, s); pads[s].target = pt(e).y; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
@@ -155,7 +155,7 @@
       });
       ctx.on(window, 'keyup', (e) => { const m = keymap(e.key); if (m) pads[m[0]][m[1]] = false; });
 
-      /* ---------- spel ---------- */
+      /* ---------- game ---------- */
       const clampPad = (y, p) => Math.max(p.ph / 2 + 4, Math.min(H - p.ph / 2 - 4, y));
       function movePad(p, dt) {
         if (p.target != null) p.y += (p.target - p.y) * Math.min(1, dt * 22);
@@ -163,14 +163,14 @@
         if (p.down) p.y += 430 * dt;
         p.y = clampPad(p.y, p);
       }
-      // de bal die het eerst bij de computer aankomt
+      // the ball that reaches the computer first
       function threat() {
         let best = null, bt = Infinity;
         for (const b of balls) if (b.vx > 0) { const t = (W - MARGIN - PW - b.x) / b.vx; if (t < bt) { bt = t; best = b; } }
         return best;
       }
       function predictY(ball) {
-        // waar komt de bal aan bij de rechterkant (met stuiters)
+        // where the ball arrives at the right side (with bounces)
         if (!ball || ball.vx <= 0) return H / 2;
         const t = (W - MARGIN - PW - ball.x) / ball.vx;
         let y = ball.y + ball.vy * t;
@@ -249,13 +249,13 @@
       function drawBat(i, P) {
         const p = pads[i], left = i === 0, x = left ? MARGIN : W - MARGIN - PW, fl = flash[i], PH = p.ph;
         const top = p.y - PH / 2, bw = PW + 5 + fl * 2, bx = left ? x - 2 - fl : x - 3 - fl;
-        // handvat steekt naar buiten
+        // handle sticks out
         const hx = left ? bx - 15 : bx + bw - 1, hy = p.y - 6;
         g.fillStyle = 'rgba(0, 0, 0, .28)'; rr(bx + 2, top + 4, bw, PH, bw / 2); g.fill(); rr(hx + 2, hy + 3, 16, 12, 4); g.fill();
         g.fillStyle = P.wood; rr(hx, hy, 16, 12, 4); g.fill();
         g.fillStyle = P.woodD; g.fillRect(hx + (left ? 2 : 6), hy + 3, 8, 1.5); g.fillRect(hx + (left ? 2 : 6), hy + 7.5, 8, 1.5);
         g.strokeStyle = P.ink; g.lineWidth = 1.8; rr(hx, hy, 16, 12, 4); g.stroke();
-        // blad met rubber in spelerkleur
+        // blade with rubber in the player colour
         g.fillStyle = pcol(i, P); rr(bx, top, bw, PH, bw / 2); g.fill();
         g.fillStyle = 'rgba(255, 255, 255, .4)'; rr(bx + 3, top + 6, 3, PH * 0.38, 1.5); g.fill();
         g.strokeStyle = P.ink; g.lineWidth = 2; rr(bx, top, bw, PH, bw / 2); g.stroke();
@@ -263,16 +263,16 @@
       function draw() {
         const P = colors();
         g.fillStyle = TABLE; g.fillRect(0, 0, W, H);
-        // subtiele plankstroken
+        // subtle board strips
         g.fillStyle = TABLE_D;
         for (let y = 0; y < H; y += 60) g.fillRect(0, y, W, 30);
-        // witte lijnen
+        // white lines
         g.strokeStyle = 'rgba(255, 255, 255, .92)'; g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12);
         g.lineWidth = 2; g.beginPath(); g.moveTo(6, H / 2); g.lineTo(W - 6, H / 2); g.stroke();
-        // score op het blad
+        // score on the table
         g.fillStyle = 'rgba(255, 255, 255, .16)'; g.font = '800 104px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(score[0], W / 4, H / 2 + 6); g.fillText(score[1], (W * 3) / 4, H / 2 + 6);
-        // net met paaltjes
+        // net with posts
         const nx = W / 2;
         g.fillStyle = 'rgba(0, 0, 0, .25)'; g.fillRect(nx - 1, 0, 8, H);
         g.fillStyle = 'rgba(255, 255, 255, .85)'; g.fillRect(nx - 4, 0, 8, H);
@@ -280,9 +280,9 @@
         g.beginPath(); for (let y = 0; y < H; y += 5) { g.moveTo(nx - 4, y); g.lineTo(nx + 4, y + 4); } g.stroke();
         g.strokeStyle = P.ink; g.lineWidth = 1.6; g.strokeRect(nx - 4, -2, 8, H + 4);
         for (const py of [0, H]) { g.fillStyle = P.navy; rr(nx - 7, py - 7, 14, 14, 3); g.fill(); g.strokeStyle = P.ink; g.lineWidth = 1.8; g.stroke(); }
-        // batjes
+        // paddles
         drawBat(0, P); drawBat(1, P);
-        // bal met schaduw
+        // ball with shadow
         for (const ball of balls) {
           const blink = serveT > 0 && Math.floor(serveT * 6) % 2 === 0 && state === 'play';
           g.globalAlpha = blink ? 0.35 : 1;

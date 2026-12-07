@@ -1,4 +1,4 @@
-/* Feedback: toasts, trillen, geluid (WebAudio) en confetti. */
+/* Feedback: toasts, vibration, sound (WebAudio) and confetti. */
 (function (App) {
   'use strict';
   const { h } = App;

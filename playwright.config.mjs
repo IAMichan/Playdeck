@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// Lokaal en in CI test Playwright tegen tools/serve.mjs; met BASE_URL tegen een andere omgeving (bijv. live).
+// Locally and in CI, Playwright tests against tools/serve.mjs; with BASE_URL against another environment (e.g. live).
 const live = !!process.env.BASE_URL;
 const baseURL = process.env.BASE_URL || 'http://localhost:4173';
 
@@ -17,7 +17,7 @@ export default defineConfig({
     ? [{ name: 'chromium-live', use: { ...devices['Desktop Chrome'] }, grepInvert: /@local/ }]
     : [
         { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-        // Safari is de belangrijkste browser op telefoons; WebRTC tussen twee contexten test alleen Chromium
+        // Safari is the most important browser on phones; WebRTC between two contexts is only tested in Chromium
         { name: 'webkit-mobile', use: { ...devices['iPhone 13'] }, grepInvert: /@chromium-only/ },
       ],
   webServer: live ? undefined : { command: 'node tools/serve.mjs 4173', url: baseURL, reuseExistingServer: !process.env.CI },

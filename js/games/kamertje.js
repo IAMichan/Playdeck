@@ -1,8 +1,8 @@
-/* Kamertje verhuren (dots and boxes) voor 2 tot 4 spelers. Wie een vakje sluit, is nog een keer. */
+/* Dots and boxes for 2 to 4 players. Whoever closes a box goes again. */
 (function () {
   const T = App.T;
-  /* Lijnen: eerst de horizontale ((n+1) rijen × n), dan de verticale (n rijen × (n+1)).
-     Vakje k = r*n + c heeft boven h(r,c), onder h(r+1,c), links v(r,c), rechts v(r,c+1). */
+  /* Lines: first the horizontal ones ((n+1) rows × n), then the vertical ones (n rows × (n+1)).
+     Box k = r*n + c has top h(r,c), bottom h(r+1,c), left v(r,c), right v(r,c+1). */
   const geo = (n) => {
     const H = (n + 1) * n, L = H + n * (n + 1);
     const hl = (r, c) => r * n + c, vl = (r, c) => H + r * (n + 1) + c;
@@ -27,7 +27,7 @@
       const rule = RULES.includes(o && o.rule) ? o.rule : 'gewoon';
       const s = { n, np: np || 2, rule, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0 };
       if (rule === 'goud') {
-        // een paar gouden vakjes van 3 punten, liefst niet naast elkaar
+        // a few golden boxes worth 3 points, preferably not adjacent
         s.val = Array(n * n).fill(1);
         const want = Math.max(2, Math.round((n * n) / 6));
         const order = rng.shuffle(Array.from({ length: n * n }, (_, k) => k));
@@ -69,12 +69,12 @@
         return rng.pick(free);
       }
       if (closing.length) {
-        // pak het meest waardevolle vakje
+        // take the most valuable box
         const top = Math.max(...closing.map(gain));
         return rng.pick(closing.filter((l) => gain(l) === top));
       }
       if (safe.length) {
-        // bij gouden vakjes: liever geen derde-zijde-dreiging rond goud opbouwen
+        // with golden boxes: avoid setting up a third-side threat around gold
         if (s.val && level === 2) {
           const calm = safe.filter((l) => g.lineBoxes[l].every((k) => valOf(s, k) === 1 || sides(s, g, k) === 0));
           if (calm.length) return rng.pick(calm);
@@ -82,7 +82,7 @@
         return rng.pick(safe);
       }
       if (level === 1 && rng.chance(0.4)) return rng.pick(free);
-      // geef de kleinste keten weg: tel hoeveel (punten) de ander daarna achter elkaar pakt
+      // give away the smallest chain: count how many (points) the other then takes in a row
       let best = [], bc = Infinity;
       for (const l of free) {
         const lines = s.lines.slice(); lines[l] = 0;
@@ -96,7 +96,7 @@
             if (miss.length === 0) { done.add(k); if (!g.lineBoxes[l].includes(k)) taken += valOf(s, k); }
             else if (miss.length === 1) { lines[miss[0]] = 0; done.add(k); taken += valOf(s, k); again = true; }
           }
-          if (s.rule === 'eenmaal') break; // zonder extra beurt pakt de ander maar één vakje per keer
+          if (s.rule === 'eenmaal') break; // without an extra turn the other takes only one box at a time
         }
         if (taken < bc) { bc = taken; best = [l]; } else if (taken === bc) best.push(l);
       }
@@ -128,7 +128,7 @@
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect(ctx) {
@@ -244,7 +244,7 @@
           let x1, y1, x2, y2;
           if (l < g.H) { const r = Math.floor(l / g.n), c = l % g.n; x1 = c; y1 = r; x2 = c + 1; y2 = r; }
           else { const k = l - g.H, r = Math.floor(k / (g.n + 1)), c = k % (g.n + 1); x1 = c; y1 = r; x2 = c; y2 = r + 1; }
-          const s = 0.16; // hit-area niet tot in de stip, anders overlappen ze
+          const s = 0.16; // hit area stops short of the dot, otherwise they overlap
           const hx1 = x1 + (x2 - x1) * s, hy1 = y1 + (y2 - y1) * s, hx2 = x2 - (x2 - x1) * s, hy2 = y2 - (y2 - y1) * s;
           const hit = mk('line', { class: 'km-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': T('Line ', 'Lijn ') + (l + 1) }, lineLayer);
           hit.addEventListener('click', () => api.move(l));
@@ -259,7 +259,7 @@
         return {
           render(s, info) {
             if (info.over) final = { s, info };
-            // langste reeks vakjes in één beurt van de lokale speler
+            // longest run of boxes in one turn by the local player
             if (prevS && s !== prevS) {
               const p = prevS.turn, got = s.boxes.filter((b, k) => b != null && prevS.boxes[k] == null).length;
               const mine = !info.players[p].ai && !info.players[p].remote;
@@ -289,7 +289,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

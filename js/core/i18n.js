@@ -1,10 +1,10 @@
-/* Taal: Engels is de standaard, Nederlands kan in Instellingen.
-   Gebruik overal App.T('English', 'Nederlands'): de tekst staat zo naast zijn vertaling.
-   De taal wordt bij het opstarten gekozen; wisselen herlaadt de app (App.setLang). */
+/* Language: English is the default, Dutch can be chosen in Settings.
+   Use App.T('English', 'Nederlands') everywhere, so each text sits next to its translation.
+   The language is picked at startup; switching reloads the app (App.setLang). */
 (function () {
   'use strict';
   const App = (window.App = window.App || {});
-  const KEY = 'speelkamer:lang'; // zelfde voorvoegsel als App.store
+  const KEY = 'speelkamer:lang'; // same prefix as App.store
   const LANGS = { en: 'English', nl: 'Nederlands' };
   let lang = 'en';
   try {
@@ -14,18 +14,18 @@
 
   App.LANGS = LANGS;
   App.lang = lang;
-  /** Locale voor getallen en datums. */
+  /** Locale for numbers and dates. */
   App.locale = lang === 'nl' ? 'nl-NL' : 'en-GB';
-  /** Kies de tekst voor de actieve taal. Ontbreekt de Nederlandse tekst, dan Engels. */
+  /** Pick the text for the active language. Falls back to English if the Dutch text is missing. */
   App.T = (en, nl) => (lang === 'nl' && nl != null ? nl : en);
-  /** Taal wisselen: opslaan en herladen, zodat alle teksten (ook van spellen) opnieuw worden opgebouwd. */
+  /** Switch language: save and reload, so all texts (including those of games) are rebuilt. */
   App.setLang = (l) => {
     if (!LANGS[l] || l === lang) return;
     try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {}
     location.reload();
   };
-  /** Spelopties zonder de inhoudstaal ('lang'): die bepaalt alleen welke woorden/vragen een duel gebruikt,
-      en hoort niet in recordsleutels of labels. */
+  /** Game options without the content language ('lang'): it only decides which words/questions a duel uses,
+      and does not belong in record keys or labels. */
   App.withoutLang = (o) => { const r = Object.assign({}, o); delete r.lang; return r; };
   document.documentElement.lang = lang;
 })();

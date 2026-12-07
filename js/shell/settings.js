@@ -1,4 +1,4 @@
-/* Instellingen: taal, thema, geluid, trillen en voortgang wissen. */
+/* Settings: language, theme, sound, vibration and clearing progress. */
 (function (App) {
   'use strict';
   const { h, store, T } = App;

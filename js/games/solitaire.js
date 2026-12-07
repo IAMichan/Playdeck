@@ -1,13 +1,13 @@
 (function () {
   const T = App.T;
-  const SUITS = ['♠︎', '♥︎', '♦︎', '♣︎']; // schoppen, harten, ruiten, klaveren
+  const SUITS = ['♠︎', '♥︎', '♦︎', '♣︎']; // spades, hearts, diamonds, clubs
   const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H'];
-  /** Rang zoals op de kaart getoond: in het Engels J, Q, K (de interne codes blijven B, V, H). */
+  /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
   const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
   const showRank = (r) => RANK_SHOW[r] || r;
   const suitOf = (id) => (id / 13) | 0, rankOf = (id) => (id % 13) + 1, red = (id) => suitOf(id) === 1 || suitOf(id) === 2;
 
-  /* ---------- kaarttekeningen (eigen stijl, platte illustratie) ---------- */
+  /* ---------- card drawings (custom style, flat illustration) ---------- */
   const INK = '#231F2A';
   const SUIT_SVG = {
     h: '<path d="M12 21C5 15.6 2.5 12.2 2.5 8.6 2.5 5.7 4.7 3.5 7.4 3.5c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 2.7 0 4.9 2.2 4.9 5.1 0 3.6-2.5 7-9.5 12.4z"/>',
@@ -78,12 +78,12 @@
   @media (max-width: 520px) { .sl-felt { padding: 7px; border-width: 6px; border-radius: 14px; } .sl-card { border-width: 1.2px; } }
   `;
 
-  /* ---------- varianten ---------- */
+  /* ---------- variants ---------- */
   const KINDS = [['klondike', 'Klondike'], ['vegas', 'Vegas'], ['spin1', T('Spider 1 suit', 'Spin 1 kleur')], ['spin2', T('Spider 2 suits', 'Spin 2 kleuren')]];
 
   /* ---------- levels ---------- */
-  // [soort, trek, doel, n, limiet in seconden, vast spel (seed), max. zetten]
-  // De vaste spellen zijn vooraf met een oplosser gecontroleerd: het doel is in dat spel haalbaar.
+  // [kind, draw, goal, n, limit in seconds, fixed deal (seed), max moves]
+  // The fixed deals were checked beforehand with a solver: the goal is achievable in that deal.
   const LV = [
     ['klondike', 1, 'af', 8, 0, 1006], ['klondike', 1, 'af', 12, 0, 1008], ['klondike', 1, 'af', 16, 0, 1011], ['klondike', 1, 'af', 20, 0, 1012],
     ['klondike', 1, 'los', 0, 0, 1013], ['klondike', 1, 'af', 26, 0, 1015], ['klondike', 1, 'los', 0, 0, 1016], ['klondike', 1, 'los', 0, 0, 1017],
@@ -119,7 +119,7 @@
       if (maxMoves) goal += T(' in at most ' + maxMoves + ' moves', ' in hoogstens ' + maxMoves + ' zetten');
       if (limit) goal += T(' within ', ' binnen ') + mmss(limit);
       goal += spin ? (two ? T(' (2 suits)', ' (2 kleuren)') : T(' (1 suit)', ' (1 kleur)')) : T(' (draw ', ' (trek ') + draw + ')';
-      // sterren op tijd (of op zetten bij een zettendoel)
+      // stars by time (or by moves for a move goal)
       let t2, t3;
       if (limit) { t2 = Math.round(limit * 0.8); t3 = Math.round(limit * 0.55); }
       else if (doel === 'af') { t2 = num * 12; t3 = Math.max(60, num * 7); }
@@ -193,7 +193,7 @@
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.mode === 'level';
-      // soort: Klondike blijft zonder extra optie, zodat bestaande records en de dagelijkse uitdaging gelijk blijven
+      // kind: Klondike stays without an extra option, so existing records and the daily challenge stay the same
       const lockedKind = !!(ctx.session.options && 'kind' in ctx.session.options);
       let kind = ctx.mode === 'daily' ? 'klondike' : lockedKind ? ctx.option('kind', 'klondike') : ctx.setting('kind', 'klondike');
       if (!KINDS.some((k) => k[0] === kind)) kind = 'klondike';
@@ -201,14 +201,14 @@
       const spin = kind === 'spin1' || kind === 'spin2', vegas = kind === 'vegas';
       let draw = spin ? 1 : +ctx.option('draw', 1);
       if (draw !== 1 && draw !== 3) draw = 1;
-      // leveldoelen
+      // level goals
       const L = level ? { doel: ctx.option('doel', 'los'), n: +ctx.option('n', 0), limit: +ctx.option('limit', 0), deal: +ctx.option('deal', 0), zetten: +ctx.option('zetten', 0) } : null;
 
       const NC = spin ? 10 : 7, NF = spin ? 8 : 4, NCARD = spin ? 104 : 52;
       const suitOf = spin ? (kind === 'spin1' ? () => 0 : (id) => (((id / 13) | 0) % 2 ? 1 : 0)) : (id) => (id / 13) | 0;
       const rankOf = (id) => (id % 13) + 1, red = (id) => suitOf(id) === 1 || suitOf(id) === 2;
 
-      // ----- staat -----
+      // ----- state -----
       const deck = L && L.deal ? App.makeRng(L.deal).shuffle(ctx.range(NCARD)) : ctx.shuffle(ctx.range(NCARD));
       let S = { stock: [], waste: [], found: ctx.range(NF).map(() => []), tab: ctx.range(NC).map(() => []), up: Array(NCARD).fill(false), moves: 0, vegas: -52, rc: 0 };
       let k = 0;
@@ -267,7 +267,7 @@
       if (vegas) right.prepend(ctx.btn(T('Stop', 'Stoppen'), () => stopVegas(), 'ghost', 'flag'));
       const tools = h('div', { class: 'sl-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
 
-      // ----- geometrie -----
+      // ----- geometry -----
       let G = null;
       const pos = {}; // id → { x, y, z }
       function geom() {
@@ -340,7 +340,7 @@
       const foundCount = () => S.found.reduce((s, p) => s + p.length, 0);
       const runs = () => S.found.filter((p) => p.length).length;
 
-      // ----- regels -----
+      // ----- rules -----
       function where(id) {
         let i = S.stock.indexOf(id); if (i >= 0) return { t: 'stock', i };
         i = S.waste.indexOf(id); if (i >= 0) return { t: 'waste', i, top: i === S.waste.length - 1 };
@@ -355,7 +355,7 @@
         const t = col[col.length - 1];
         return S.up[t] && (spin || red(t) !== red(id)) && rankOf(t) === rankOf(id) + 1;
       };
-      /** Spin: een reeks mag alleen in zijn geheel mee als hij aflopend is en van één kleur. */
+      /** Spider: a run may only move as a whole if it is descending and of one suit. */
       function movable(c, i) {
         const col = S.tab[c];
         if (!S.up[col[i]]) return false;
@@ -372,7 +372,7 @@
       }
       function flipTop(c) { const col = S.tab[c]; if (col.length && !S.up[col[col.length - 1]]) S.up[col[col.length - 1]] = true; }
       function afterMove(w) { if (w.t === 'tab') flipTop(w.p); }
-      /** Spin: complete reeksen (heer tot aas, één kleur) gaan vanzelf weg. */
+      /** Spider: complete runs (king to ace, one suit) are removed automatically. */
       function clearRuns() {
         if (!spin) return false;
         let any = false;
@@ -390,7 +390,7 @@
         if (any) ctx.sfx.good();
         return any;
       }
-      /** Probeert kaart id (met alles erboven) naar doel te verplaatsen. dest = { t: 'found'|'tab', p } */
+      /** Tries to move card id (with everything on top) to the destination. dest = { t: 'found'|'tab', p } */
       function tryMove(id, dest) {
         const w = where(id);
         if (!w || w.t === 'stock' || !S.up[id]) return false;
@@ -419,7 +419,7 @@
         if (w.t !== 'tab' && !isTop) return false;
         if (w.t === 'tab' && !movable(w.p, w.i)) return false;
         if (isTop && w.t !== 'found') { const f = foundFor(id); if (f >= 0 && tryMove(id, { t: 'found', p: f })) return true; }
-        // tableau: liefst op een kaart (bij Spin van dezelfde kleur), anders een lege kolom (geen zinloze verplaatsing)
+        // tableau: preferably onto a card (in Spider of the same suit), otherwise an empty column (no pointless moves)
         const cands = ctx.range(NC).filter((c) => !(w.t === 'tab' && w.p === c) && canTab(id, c));
         const nonEmpty = cands.filter((c) => S.tab[c].length);
         const same = nonEmpty.filter((c) => suitOf(S.tab[c][S.tab[c].length - 1]) === suitOf(id));
@@ -522,7 +522,7 @@
         ctx.finish({ win: false, hints: undos, title: S.vegas > 0 ? T('Stopped with a profit', 'Met winst gestopt') : T('Stopped', 'Gestopt'), text: T('You finish with ' + S.vegas + ' Vegas points.', 'Je eindigt met ' + S.vegas + ' Vegas-punten.'), stats: statsOf(timer.get()), data: data() });
       }
 
-      // ----- invoer: tikken en slepen -----
+      // ----- input: tap and drag -----
       let drag = null;
       function dropTarget(px, py) {
         const r = board.getBoundingClientRect();
@@ -545,7 +545,7 @@
         if (w.t === 'tab' && !movable(w.p, w.i)) { nope(id); return; }
         const group = w.t === 'tab' ? S.tab[w.p].slice(w.i) : [id];
         drag = { id, group, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
-        try { board.setPointerCapture(e.pointerId); } catch (_) { /* geen capture */ }
+        try { board.setPointerCapture(e.pointerId); } catch (_) { /* no capture */ }
       });
       ctx.on(board, 'pointermove', (e) => {
         if (!drag || e.pointerId !== drag.pid) return;
@@ -560,7 +560,7 @@
         d.group.forEach((id) => els[id].classList.remove('drag'));
         if (cancel) { layout(); return; }
         if (!d.moved) { if (!bestMove(d.id)) { nope(d.id); } return; }
-        // middelpunt van de bovenste gesleepte kaart bepaalt het doel
+        // the centre of the top dragged card determines the target
         const r = els[d.id].getBoundingClientRect();
         const t = dropTarget(r.left + r.width / 2, r.top + Math.min(r.height / 2, G.cw * 0.4));
         if (!t || !tryMove(d.id, t)) layout();
@@ -576,7 +576,7 @@
 
       root.append(bar, h('div', { class: 'g-row sl-kind' }, segs), h('div', { class: 'sl-felt' }, board), tools);
       geom(); layout();
-      // lettertypes of scrollbalk kunnen de breedte nog wijzigen
+      // fonts or scrollbar may still change the width
       ctx.timeout(() => { geom(); layout(); }, 60);
     },
   });

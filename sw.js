@@ -1,9 +1,9 @@
-/* Service worker: maakt Playdeck volledig offline.
-   - Bij installatie: de shell en elk spel uit js/games/registry.js in de cache.
-   - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
-   - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
-   VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-78d017a6df';
+/* Service worker: makes Playdeck fully offline.
+   - On install: caches the shell and every game from js/games/registry.js.
+   - After that stale-while-revalidate: serve from the cache, update in the background.
+   - Own files only (GET, same origin); traffic to the server always goes live.
+   VERSION is updated by tools/check.mjs when files change. */
+const VERSION = 'sk-3d88553c90';
 importScripts('js/games/registry.js');
 
 const SHELL = [
@@ -24,8 +24,8 @@ const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // per bestand, zodat één ontbrekend spel de installatie niet breekt
-    await Promise.all(SHELL.concat(GAMES).map((u) => cache.add(new Request(u, { cache: 'reload' })).catch((err) => console.warn('[sw] niet gecachet:', u, err))));
+    // per file, so one missing game does not break the install
+    await Promise.all(SHELL.concat(GAMES).map((u) => cache.add(new Request(u, { cache: 'reload' })).catch((err) => console.warn('[sw] not cached:', u, err))));
     self.skipWaiting();
   })());
 });
@@ -37,7 +37,7 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-/** Een doorgestuurd antwoord uit een oudere cache opnieuw opbouwen, zodat de browser het als pagina accepteert. */
+/** Rebuild a redirected response from an older cache, so the browser accepts it as a page. */
 function clean(res) {
   if (!res || !res.redirected) return res;
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -50,9 +50,9 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
-    // Niet 'index.html': Cloudflare stuurt die door naar '/', en een doorgestuurd antwoord
-    // mag een browser niet als pagina tonen (ERR_FAILED bij herladen en offline).
+    // Every page is the same app: navigations share one cache entry, the start page './'.
+    // Not 'index.html': Cloudflare redirects it to '/', and a browser may not show
+    // a redirected response as a page (ERR_FAILED on reload and offline).
     const nav = req.mode === 'navigate';
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));

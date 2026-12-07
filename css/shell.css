@@ -1,4 +1,4 @@
-/* Playdeck: schermen buiten een spel (profiel, dagelijks, duel, spelavond, lobby) */
+/* Playdeck: screens outside a game (profile, daily, duel, game night, lobby) */
 .btn.lg { height: 50px; font-size: 15px; border-radius: 13px; }
 .input { width: 100%; height: 44px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; outline: none; transition: border-color .15s, box-shadow .15s; }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -9,7 +9,7 @@
 .progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .6s var(--ease); }
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; flex: none; line-height: 1; }
 
-/* pagina */
+/* page */
 .page { flex: 1; }
 .page-wrap { width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 20px calc(40px + var(--safe-b)); display: flex; flex-direction: column; gap: 16px; animation: fade .25s; }
 .pg-sec { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
@@ -18,7 +18,7 @@
 .pg-note { margin: 0; color: var(--muted); font-size: 13px; }
 .page-wrap > .actions, .party-board + .actions { display: flex; gap: 8px; justify-content: center; }
 
-/* modusbalk in een spel */
+/* mode bar in a game */
 .mode-banner { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 520px; padding: 9px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
 .mode-banner:empty { display: none; }
 .mode-banner svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
@@ -27,7 +27,7 @@
 .mode-banner.net svg { color: var(--c-woord); }
 .mode-banner.party svg { color: var(--c-kaart); }
 
-/* startscherm: profiel, dagelijks, speelvormen */
+/* home screen: profile, daily, play modes */
 .play-strip { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 22px; }
 .ps-top { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
 .ps-profile, .ps-daily { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; transition: border-color .15s, transform .1s; box-shadow: var(--shadow-sm); }
@@ -61,7 +61,7 @@
   .mode-tiles { grid-template-columns: repeat(2, 1fr); }
 }
 
-/* dagelijkse uitdaging */
+/* daily challenge */
 .daily-hero { display: flex; gap: 14px; align-items: stretch; padding: 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .dh-streak { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 76px; padding: 8px; border-radius: var(--r-md); background: var(--surface-2); color: var(--muted); }
 .dh-streak svg { width: 22px; height: 22px; }
@@ -81,7 +81,7 @@
 .dr-state.win { background: var(--ok-soft); color: var(--ok); }
 .dr-state.lose { background: var(--bad-soft); color: var(--bad); }
 
-/* ranglijsten */
+/* leaderboards */
 .board-wrap { display: flex; flex-direction: column; gap: 10px; }
 .lb { display: flex; flex-direction: column; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .lb:empty { display: none; }
@@ -111,7 +111,7 @@
 .vs-side span:last-child { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 14px; }
 .vs-mid { color: var(--muted); font-weight: 650; font-size: 13px; text-transform: uppercase; }
 
-/* resultaatvenster */
+/* results dialog */
 .xp { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .xp-top { display: flex; justify-content: space-between; font-size: 13px; }
 .xp-top b { color: var(--accent); }
@@ -133,7 +133,7 @@
 .code-box code { font: 12px var(--mono); word-break: break-all; color: var(--ink-2); }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 
-/* profiel */
+/* profile */
 .pf-head { display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .pf-av { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
 .pf-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -173,7 +173,7 @@
 .rv-score.win { color: var(--ok); }
 .rv-score.lose { color: var(--bad); }
 
-/* vrienden */
+/* friends */
 .fc-card { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .fc-card small { display: block; color: var(--muted); font-size: 12px; }
 .fc { font: 700 24px var(--mono); letter-spacing: .18em; }
@@ -187,7 +187,7 @@
 .fd.win { background: var(--ok); }
 .fd.lose { background: var(--bad); }
 
-/* spelavond */
+/* game night */
 .party-hero { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .party-hero > div:last-child { display: flex; flex-direction: column; gap: 4px; }
 .party-hero small { color: var(--muted); font-size: 13px; line-height: 1.45; }
@@ -259,7 +259,7 @@
 .room-code small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
 .room-code b { font: 750 44px var(--mono); letter-spacing: .25em; padding-left: .25em; }
 
-/* camera-scanner */
+/* camera scanner */
 .scan-frame { position: relative; width: 100%; aspect-ratio: 1; max-width: 320px; margin: 12px auto; border-radius: var(--r); overflow: hidden; background: #000; }
 .scan-video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .scan-corners { position: absolute; inset: 18%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0, 0, 0, .25); }
@@ -267,7 +267,7 @@
 .mode-banner.together span { flex: 1; }
 .mode-banner.together svg { color: var(--c-bord); }
 
-/* Geïllustreerde spelicons: de tegel tekent zijn eigen achtergrond en omlijning */
+/* Illustrated game icons: the tile draws its own background and outline */
 .gi.art { padding: 0; background: none; border: 0; border-radius: 10px; overflow: visible; }
 .gi.art svg { width: 100%; height: 100%; stroke-width: initial; filter: drop-shadow(0 2px 0 var(--ill-shadow)); }
 [data-theme="dark"] .gi.art svg { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)); }
@@ -307,7 +307,7 @@
 .lv-big span:nth-child(2) svg { width: 54px; height: 54px; }
 @keyframes lv-star { from { opacity: 0; scale: .3; } 70% { scale: 1.15; } to { opacity: 1; scale: 1; } }
 
-/* Prestaties per spel */
+/* Achievements per game */
 .ach-games { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
 .ach-game { border-bottom: 1px solid var(--line); }
 .ach-game:last-child { border-bottom: 0; }

@@ -1,8 +1,8 @@
--- Playdeck online: schema voor Guard Hosting (managed PostgreSQL + Data API).
--- Principe: tabellen hebben RLS aan en GEEN policies, dus anon kan er nooit direct bij.
--- Alle toegang loopt via de sk_*-functies hieronder (SECURITY DEFINER), die elk de
--- speler controleren met (id, geheim). Het geheim staat alleen gehasht in de database.
--- Elk statement staat los (gescheiden door een regel met ";;") voor `hosting db change`.
+-- Playdeck online: schema for Guard Hosting (managed PostgreSQL + Data API).
+-- Principle: tables have RLS on and NO policies, so anon can never access them directly.
+-- All access goes through the sk_* functions below (SECURITY DEFINER), each of which
+-- verifies the player with (id, secret). The secret is stored only as a hash in the database.
+-- Each statement stands alone (separated by a line ending in ";;") for `hosting db change`.
 
 create extension if not exists pgcrypto;;
 
@@ -69,7 +69,7 @@ alter table sk_daily enable row level security;;
 alter table sk_rooms enable row level security;;
 alter table sk_messages enable row level security;;
 
--- interne controle: geeft de speler terug als id en geheim kloppen
+-- internal check: returns the player if id and secret match
 create or replace function sk_auth(p_id uuid, p_secret text) returns sk_players
 language plpgsql security definer set search_path = public as $$
 declare p sk_players;
@@ -119,7 +119,7 @@ begin
   return json_build_object('ok', true);
 end $$;;
 
--- ranglijst van een dagelijkse uitdaging; p_better = 'min' of 'max'
+-- leaderboard of a daily challenge; p_better = 'min' or 'max'
 create or replace function sk_daily_board(p_game text, p_day date, p_better text, p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, score integer, hints integer, friend_code text)
 language sql security definer set search_path = public stable as $$
@@ -170,7 +170,7 @@ language sql security definer set search_path = public stable as $$
   order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
 $$;;
 
--- kamers: privé (met code) of openbaar (snel spel)
+-- rooms: private (with code) or public (quick match)
 create or replace function sk_room_create(p_id uuid, p_secret text, p_game text, p_options jsonb, p_public boolean) returns json
 language plpgsql security definer set search_path = public as $$
 declare p sk_players := sk_auth(p_id, p_secret); v_code text; r sk_rooms;
@@ -199,7 +199,7 @@ begin
   return json_build_object('room', r.id, 'code', r.code, 'game', r.game, 'seed', r.seed, 'options', r.options, 'host', false, 'opponent', h.name, 'opponentAvatar', h.avatar);
 end $$;;
 
--- snel spel: neem een wachtende openbare kamer voor dit spel, of maak er een
+-- quick match: take a waiting public room for this game, or create one
 create or replace function sk_quickmatch(p_id uuid, p_secret text, p_game text, p_options jsonb) returns json
 language plpgsql security definer set search_path = public as $$
 declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms;
@@ -221,7 +221,7 @@ begin
   return v;
 end $$;;
 
--- berichten van de tegenstander na p_after; houdt ook een wachtende kamer levend
+-- opponent's messages after p_after; also keeps a waiting room alive
 create or replace function sk_room_poll(p_id uuid, p_secret text, p_room uuid, p_after bigint)
 returns table (id bigint, body jsonb, status text)
 language plpgsql security definer set search_path = public as $$

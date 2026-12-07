@@ -1,6 +1,6 @@
-/* Online: koppeling met de Playdeck-server (Guard Hosting, PostgreSQL + Data API).
-   Alles is optioneel: zonder verbinding of zonder configuratie werkt de app gewoon offline.
-   Accounts zijn anoniem: per profiel een id + geheim, lokaal bewaard; geen e-mail of wachtwoord. */
+/* Online: connection to the Playdeck server (Guard Hosting, PostgreSQL + Data API).
+   Everything is optional: without a connection or configuration the app simply works offline.
+   Accounts are anonymous: an id + secret per profile, stored locally; no email or password. */
 (function (App) {
   'use strict';
   const T = App.T;
@@ -21,7 +21,7 @@
     if (!res.ok) {
       const msg = (data && (data.message || data.error)) || res.statusText;
       const err = new Error(msg); err.status = res.status;
-      if (/unauthorized/.test(msg)) P.set('online', null); // account bestaat niet meer: opnieuw aanmelden
+      if (/unauthorized/.test(msg)) P.set('online', null); // account no longer exists: sign up again
       throw err;
     }
     return data;
@@ -37,10 +37,10 @@
   }
   const auth = async () => { const a = await account(); return { p_id: a.id, p_secret: a.secret }; };
 
-  /** Transport via de server (polling), zelfde interface als App.net. */
+  /** Transport via the server (polling), same interface as App.net. */
   function roomTransport(room) {
-    // tijdens een potje snel pollen (zetten komen dan binnen ~0,5 s), daarna rustig;
-    // ook bij snel pollen blijft één speler ruim onder de 600 verzoeken per minuut van de Data API
+    // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
+    // even when polling fast, one player stays well below the Data API limit of 600 requests per minute
     let after = 0, alive = true, timer = null, fails = 0, busy = false, active = Date.now();
     const HOT = 250, CALM = 700, HOT_FOR = 60000;
     const t = App.net.makeTransport(async (s) => {
@@ -63,7 +63,7 @@
       busy = false;
       if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
     }
-    // terug in de app: meteen kijken in plaats van de trage achtergrondtimer af te wachten
+    // back in the app: check right away instead of waiting for the slow background timer
     const wake = () => { if (!document.hidden) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
     poll();
@@ -93,7 +93,7 @@
     async addFriend(code) { return rpc('sk_add_friend', Object.assign(await auth(), { p_code: code })); },
     topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
 
-    /** Kamers. Geeft { info, transport } terug; info = { room, code, seed, options, host, opponent? } */
+    /** Rooms. Returns { info, transport }; info = { room, code, seed, options, host, opponent? } */
     async createRoom(game, options) {
       const info = await rpc('sk_room_create', Object.assign(await auth(), { p_game: game.id, p_options: options || {}, p_public: false }));
       return { info, transport: roomTransport(info.room) };

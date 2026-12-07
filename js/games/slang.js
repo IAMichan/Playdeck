@@ -25,7 +25,7 @@
   const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
   const KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
 
-  /* Doolhoven op het veld van 17×17. Rij 8 links van het midden blijft vrij: daar start de slang. */
+  /* Mazes on the 17×17 field. Row 8 left of the centre stays clear: that is where the snake starts. */
   const N17 = 17, MID = 8;
   const MAZES = {
     pilaren: (x, y) => x % 4 === 2 && y % 4 === 2,
@@ -43,7 +43,7 @@
   const MAZE_NAMES = { pilaren: T('Pillars', 'Pilaren'), balken: T('Beams', 'Balken'), kader: T('Frame', 'Kader'), hoeken: T('Corners', 'Hoeken'), planken: T('Planks', 'Planken'), kruis: T('Cross', 'Kruis'), kamers: T('Rooms', 'Kamers'), kam: T('Comb', 'Kam'), ringen: T('Rings', 'Ringen'), stippen: T('Dots', 'Stippen') };
   const PORTALS = [[{ x: 3, y: 3 }, { x: 13, y: 13 }], [{ x: 13, y: 3 }, { x: 3, y: 13 }]];
 
-  /* 60 levels in zes werelden. Alles is vast per level: geen toeval in de opbouw. */
+  /* 60 levels in six worlds. Everything is fixed per level: no randomness in the layout. */
   function slangLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { walls: 1, var: 'classic', maze: '', speed: 1, target: 5 };
@@ -101,7 +101,7 @@
       const { h } = ctx;
       const N = N17, C = 20, W = N * C;
       const lvl = ctx.mode === 'level';
-      // nieuwe opties: in dagelijks (vergrendeld zonder deze optie) altijd de standaard
+      // new options: always the default in daily (locked without this option)
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       const wallOpt = ctx.option('walls', 1);
       const walls = wallOpt !== 0;
@@ -122,7 +122,7 @@
       wrap.classList.add('sl-wrap');
       if (!walls) wrap.classList.add('sl-open');
 
-      // obstakels: doolhof, portalen en krimpende rand
+      // obstacles: maze, portals and shrinking border
       const cell = (x, y) => y * N + x;
       const blocks = new Set(), pending = new Set();
       if (mazeId && MAZES[mazeId]) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (MAZES[mazeId](x, y) && !(y === MID && x >= 1 && x <= 12)) blocks.add(cell(x, y));
@@ -141,7 +141,7 @@
         return pal;
       };
 
-      // toestand
+      // state
       let snake = [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 4, y: 8 }];
       let prev = snake.map((p) => ({ ...p }));
       let dir = 'right', queue = [], food = null, score = 0, acc = 0, state = 'ready', deadT = 0, eatT = 0, t = 0;
@@ -177,7 +177,7 @@
         ctx.toast(T('The field is shrinking', 'Het veld krimpt'));
         ctx.tone(200, 0.15, 'triangle', 0.05);
       }
-      // wachtende randstenen worden pas muur als de slang er niet meer op ligt
+      // pending border blocks only become wall once the snake is no longer on them
       function settle() {
         for (const c of [...pending]) { const x = c % N, y = (c - x) / N; if (!snake.some((p) => p.x === x && p.y === y)) { pending.delete(c); blocks.add(c); } }
       }
@@ -209,13 +209,13 @@
         queue.push(d);
       }
 
-      // invoer: toetsen
+      // input: keys
       ctx.keys((e) => {
         if (e.key === ' ' || e.key === 'p' || e.key === 'P') { e.preventDefault(); if (state === 'play') pause(); else go(); return; }
         const d = KEYS[e.key];
         if (d) { e.preventDefault(); turn(d); }
       });
-      // invoer: swipe (direct tijdens het slepen, niet pas bij loslaten)
+      // input: swipe (immediately while dragging, not only on release)
       let sx = 0, sy = 0, down = false;
       ctx.on(cv, 'pointerdown', (e) => { down = true; sx = e.clientX; sy = e.clientY; });
       ctx.on(cv, 'pointermove', (e) => {
@@ -228,7 +228,7 @@
       ctx.on(window, 'pointerup', () => (down = false));
       ctx.on(window, 'pointercancel', () => (down = false));
 
-      // d-pad op touch
+      // d-pad on touch
       if (touch) {
         const arrow = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' };
         const pad = h('div', { class: 'sl-pad' }, Object.keys(arrow).map((d) => {
@@ -320,7 +320,7 @@
         draw();
       });
 
-      // gras-veld: twee groentinten, met wat sprietjes (vast patroon)
+      // grass field: two shades of green, with some blades (fixed pattern)
       const tufts = Array.from({ length: 46 }, (_, i) => ({ x: ((i * 97) % N) * C + 4 + ((i * 37) % 12), y: ((i * 53) % N) * C + 6 + ((i * 29) % 10) }));
       function drawField() {
         g.fillStyle = '#7DBB5C'; g.fillRect(0, 0, W, W);
@@ -359,7 +359,7 @@
       function drawApple(cx, cy, r, golden) {
         g.fillStyle = 'rgba(35, 31, 42, .22)'; g.beginPath(); g.ellipse(cx + 1, cy + r + 1.5, r * 0.9, 2.4, 0, 0, Math.PI * 2); g.fill();
         g.lineWidth = 1.6; g.strokeStyle = P_.ink;
-        // steeltje en blad
+        // stalk and leaf
         g.beginPath(); g.moveTo(cx, cy - r + 2); g.quadraticCurveTo(cx + 0.5, cy - r - 3, cx + 2.5, cy - r - 4.5); g.stroke();
         g.fillStyle = P_.green; g.beginPath(); g.ellipse(cx + 5, cy - r - 2, 4.2, 2.2, -0.5, 0, Math.PI * 2); g.fill(); g.stroke();
         g.fillStyle = golden ? '#F2C641' : P_.red; g.beginPath();
@@ -382,11 +382,11 @@
 
         drawBlocks(P);
         drawPortals(P);
-        // eten
+        // food
         if (food) drawApple(food.x * C + C / 2, food.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 5) * 0.6);
         if (gold && (gold.life > 10 || Math.floor(t * 8) % 2 === 0)) drawApple(gold.x * C + C / 2, gold.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 9) * 0.8, true);
 
-        // posities (geïnterpoleerd)
+        // positions (interpolated)
         const pts = snake.map((p, i) => {
           const q = prev[i] || p;
           if (Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1) return { x: p.x * C + C / 2, y: p.y * C + C / 2, jump: true };
@@ -395,7 +395,7 @@
         const dead = state === 'dead' && Math.floor(deadT * 8) % 2 === 0;
         const body = dead ? P.red : P.yellow, stripe = dead ? '#9E2C26' : P.orange;
         g.lineCap = 'round'; g.lineJoin = 'round';
-        // lijf: één brede lijn, onderbroken bij doorlopen langs de rand
+        // body: one wide line, broken where it wraps around the edge
         const path = () => {
           g.beginPath();
           for (let i = 0; i < pts.length; i++) {
@@ -406,18 +406,18 @@
           }
         };
         const bw = C * 0.7 + eatT * 3;
-        // harde schaduw
+        // hard shadow
         g.save(); g.translate(0, 2.5); path(); g.strokeStyle = 'rgba(35, 31, 42, .25)'; g.lineWidth = bw + 3.2; g.stroke(); g.restore();
         path(); g.strokeStyle = P.ink; g.lineWidth = bw + 3.2; g.stroke();
         path(); g.strokeStyle = body; g.lineWidth = bw; g.stroke();
-        // dwarsstrepen
+        // cross stripes
         g.setLineDash([3.5, 8]); g.lineDashOffset = 0; g.lineCap = 'butt';
         path(); g.strokeStyle = stripe; g.lineWidth = bw; g.stroke();
         g.setLineDash([]); g.lineCap = 'round';
-        // glans
+        // shine
         g.save(); g.translate(-1.5, -2); path(); g.strokeStyle = 'rgba(255, 255, 255, .35)'; g.lineWidth = 2.2; g.stroke(); g.restore();
 
-        // kop met oogjes en tong
+        // head with eyes and tongue
         const hd = pts[0], [dx, dy] = DIRS[dir];
         const px = -dy, py = dx;
         if (state === 'play' && Math.sin(t * 7) > 0.55) {

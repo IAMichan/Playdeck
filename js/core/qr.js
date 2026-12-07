@@ -1,5 +1,5 @@
-/* QR-codes: maken (vendor/qrcode.js, MIT) en scannen met de camera
-   (BarcodeDetector waar beschikbaar, anders vendor/jsqr.js, Apache-2.0, pas geladen bij gebruik). */
+/* QR codes: generating (vendor/qrcode.js, MIT) and scanning with the camera
+   (BarcodeDetector where available, otherwise vendor/jsqr.js, Apache-2.0, loaded only when needed). */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -14,7 +14,7 @@
   }
 
   App.qr = {
-    /** SVG-string van een QR-code; null als de vendor-bibliotheek ontbreekt. */
+    /** SVG string of a QR code; null if the vendor library is missing. */
     svg(text, cell) {
       if (typeof window.qrcode !== 'function') return null;
       const q = window.qrcode(0, text.length > 600 ? 'L' : 'M');
@@ -26,7 +26,7 @@
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" width="${(n + 2 * m) * c}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
     },
 
-    /** Opent de camera en geeft de eerste gelezen QR-tekst terug (of null bij annuleren). */
+    /** Opens the camera and returns the first QR text read (or null when cancelled). */
     scan(opts) {
       opts = opts || {};
       return new Promise((resolve) => {

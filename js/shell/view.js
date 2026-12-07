@@ -1,5 +1,5 @@
-/* Spelweergave: mount, unmount en herstart van een spel, plus het uitlegvenster.
-   Een spel krijgt alleen een lege 'stage' en een ctx; de shell regelt de rest. */
+/* Game view: mount, unmount and restart of a game, plus the help dialog.
+   A game only gets an empty 'stage' and a ctx; the shell handles the rest. */
 (function (App) {
   'use strict';
   const { h, store } = App;
@@ -9,7 +9,7 @@
 
   S.current = () => current;
 
-  /** session: { mode, seed?, options?, date?, duel?, players?, net? } (standaard solo) */
+  /** session: { mode, seed?, options?, date?, duel?, players?, net? } (solo by default) */
   S.mount = function (game, root, session) {
     session = session || { mode: 'solo' };
     App.injectCss(game.id, game.css);
@@ -34,7 +34,7 @@
     try {
       game.mount(stage, ctx);
     } catch (e) {
-      console.error('[Playdeck] fout in ' + game.id + '.mount()', e);
+      console.error('[Playdeck] error in ' + game.id + '.mount()', e);
       stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T("This game couldn't start.", 'Dit spel kon niet starten.')), h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
     }
     window.scrollTo(0, 0);
@@ -53,11 +53,11 @@
     if (!current) return;
     const { game, root, session } = current;
     S.unmount();
-    // een dagelijkse/duelpuzzel herstart met dezelfde seed; solo krijgt een nieuwe
+    // a daily/duel puzzle restarts with the same seed; solo gets a new one
     S.mount(game, root, session);
   };
 
-  /** Balk boven het spel die laat zien in welke modus je speelt. */
+  /** Bar above the game showing which mode you are playing in. */
   S.modeBanner = function (game, s) {
     const lv = Object.values(s.options || {}).join(' · ');
     if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), T(' · everyone plays this puzzle today', ' · iedereen speelt vandaag deze puzzel')));

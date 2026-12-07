@@ -28,7 +28,7 @@ No bundler, no dependencies: plain JavaScript files, served directly from any st
 npm start                   # run locally on http://localhost:3000 (or: npx serve .)
 node tools/check.mjs        # syntax, registry, offline cache and cache version
 npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
-node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # create a new game
+node tools/new-game.mjs spaceship "Spaceship" Arcade   # create a new game
 ```
 
 ## Folders
@@ -68,7 +68,7 @@ tools/                   new-game.mjs, check.mjs
 ```js
 const T = App.T;                // every user-visible string: T('English', 'Nederlands')
 App.register({
-  id: 'mijnspel',               // required: lowercase letters, digits, -
+  id: 'mygame',                 // required: lowercase letters, digits, -
   name: T('My game', 'Mijn spel'),  // required
   cat: 'Puzzel',                // required: Logica | Puzzel | Woord | Arcade | Bord | Kaart | Kennis
                                 //   (internal keys, stay Dutch; display with App.catLabel(cat))
@@ -77,7 +77,7 @@ App.register({
   mount(root, ctx) {},          // required: build the game in root
 
   help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
-  css: '.mijnspel { … }',       // own CSS, only loaded when the game opens; prefix your classes
+  css: '.mygame { … }',         // own CSS, only loaded when the game opens; prefix your classes
   tags: 'search words',
   badge: T('New', 'Nieuw'),
   score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, leaderboards

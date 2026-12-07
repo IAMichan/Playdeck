@@ -1,7 +1,7 @@
 (function () {
   const T = App.T;
   const CATS = { A: T('Geography', 'Aardrijkskunde'), G: T('History', 'Geschiedenis'), N: T('Nature', 'Natuur'), S: T('Sport', 'Sport'), M: T('Music', 'Muziek'), F: T('Film & TV', 'Film & tv'), W: T('Science', 'Wetenschap'), T: T('Language', 'Taal'), E: T('Food', 'Eten'), B: T('World Cultures', 'Nederland & België'), L: T('General', 'Algemeen'), K: T('Art & Books', 'Kunst & boeken'), R: T('Space', 'Ruimte'), Z: T('Human Body', 'Lichaam'), V: T('Technology', 'Techniek'), D: T('Animals', 'Dieren') };
-  // Per regel: categorie|vraag|goed antwoord|fout|fout|fout
+  // Per line: category|question|correct answer|wrong|wrong|wrong
   const RAW = `A|Wat is de hoofdstad van Australië?|Canberra|Sydney|Melbourne|Perth
 A|Wat is de hoofdstad van Canada?|Ottawa|Toronto|Montreal|Vancouver
 A|Wat is de langste rivier van Europa?|Wolga|Donau|Rijn|Loire
@@ -584,7 +584,7 @@ D|Hoe heet het stadium tussen rups en vlinder?|Pop|Larve|Ei|Nimf
 D|Welk dier kan zijn staart loslaten om te ontsnappen?|Hagedis|Slang|Kikker|Schildpad
 D|Hoe heet een mannetjeseend?|Woerd|Gander|Haan|Ram
 D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
-  // Engelse vragenbank: zelfde categorieën en opbouw. Nederland-specifieke vragen zijn vervangen door internationale.
+  // English question bank: same categories and structure. Netherlands-specific questions are replaced by international ones.
   const RAW_EN = `A|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
 A|What is the capital of Canada?|Ottawa|Toronto|Montreal|Vancouver
 A|What is the longest river in Europe?|Volga|Danube|Rhine|Loire
@@ -1188,7 +1188,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
 
-  // Levels: eerst een rondje langs alles, dan themawerelden, en tot slot meer vragen, minder tijd en minder fouten.
+  // Levels: first a round of everything, then theme worlds, and finally more questions, less time and fewer mistakes.
   const WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Globetrotter', 'Wereldburger'), 13], [T('Nature Buff', 'Natuurkenner'), 25], [T('Free Time', 'Vrije tijd'), 37], [T('Quiz Champion', 'Quizkampioen'), 49]];
   const LV_CATS = ['L', 'A', 'N', 'S', 'M', 'F', 'W', 'T', 'E', 'B', 'D', 'K'];
   function levelCfg(n) {
@@ -1208,7 +1208,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     };
   }
 
-  // Kaartkleur en plaatje per categorie (viewBox 24, lijnen in currentColor).
+  // Card colour and icon per category (viewBox 24, strokes in currentColor).
   const CAT_COL = { A: '#3A78C9', G: '#A8743F', N: '#4E9F5E', S: '#D6453D', M: '#7B5CC8', F: '#E0679A', W: '#2E9C9A', T: '#22324F', E: '#EE8E33', B: '#C99A1E', L: '#55607A', K: '#B5466B', R: '#3B3F8F', Z: '#B8562E', V: '#5C6B7A', D: '#6E8E3A' };
   const CAT_ICON = {
     A: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
@@ -1326,7 +1326,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       const need = isLevel ? ctx.option('need', 0) : 0;
       const src = questions().filter((q) => cat === 'mix' || q.c === cat);
       const total = local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
-      // vragen kiezen: willekeurig, niet twee keer dezelfde categorie achter elkaar
+      // pick questions: random, never the same category twice in a row
       const pool = ctx.shuffle(src.slice());
       const set = [];
       while (set.length < total && pool.length) {

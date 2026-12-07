@@ -1,10 +1,10 @@
-/* Game-context: de enige API die een spel nodig heeft.
-   - lifecycle: on/interval/timeout/loop/keys worden automatisch opgeruimd
-   - toeval:    ctx.rng (seeded), ctx.rand/pick/shuffle gebruiken die ook
-   - modus:     ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online'), ctx.session
-   - opties:    ctx.option()/ctx.optionSeg() (vergrendeld in dagelijks/duel)
-   - einde:     ctx.finish({ win, score }) regelt XP, records, duel en eindscherm
-   Zie README.md voor het volledige contract. */
+/* Game context: the only API a game needs.
+   - lifecycle: on/interval/timeout/loop/keys are cleaned up automatically
+   - random:    ctx.rng (seeded); ctx.rand/pick/shuffle use it too
+   - mode:      ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online'), ctx.session
+   - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
+   - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
+   See README.md for the full contract. */
 (function (App) {
   'use strict';
   const { h, append } = App;
@@ -15,7 +15,7 @@
     const session = hooks.session || { mode: 'solo' };
     const seed = session.seed != null ? session.seed >>> 0 : App.randomSeed();
     const rng = App.makeRng(seed);
-    const locked = session.options || null; // dagelijks/duel: opties liggen vast
+    const locked = session.options || null; // daily/duel: options are fixed
     const usedOptions = {};
     const saveKey = session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
@@ -41,14 +41,14 @@
       keys(fn) { ctx.on(window, 'keydown', (e) => { if (e.target.tagName === 'INPUT' || document.querySelector('.modal-bg')) return; fn(e); }); },
       setting(k, d) { return App.store.get(key('set:' + k), d); },
       setSetting(k, v) { App.store.set(key('set:' + k), v); },
-      /** Optie die in dagelijks/duel vastligt; anders de bewaarde voorkeur. */
+      /** Option fixed by daily/duel; otherwise the saved preference. */
       option(k, d) {
-        // vergrendeld (dagelijks/duel/level): wat niet vastligt krijgt de standaardwaarde, zodat iedereen hetzelfde speelt
+        // locked (daily/duel/level): anything not fixed gets the default value, so everyone plays the same game
         const v = locked ? (k in locked ? locked[k] : d) : App.store.get(key('set:' + k), d);
         usedOptions[k] = v;
         return v;
       },
-      /** Segmented control voor een optie. Vergrendeld: een vast label. Wijzigen herstart het spel. */
+      /** Segmented control for an option. When locked: a fixed label. Changing it restarts the game. */
       optionSeg(k, options, d) {
         const v = ctx.option(k, d);
         if (locked) {
@@ -120,8 +120,8 @@
         ctx.on(document, 'visibilitychange', vis);
         return t;
       },
-      /** Rond een potje af. score: getal in de eenheid van game.score (tijd in seconden, punten, zetten).
-          De shell regelt geluid, XP, records, prestaties, dagelijks/duel en het eindscherm. */
+      /** Finish a round. score: number in the unit of game.score (time in seconds, points, moves).
+          The shell handles sound, XP, records, achievements, daily/duel and the end screen. */
       finish(o) {
         if (finished) return;
         finished = true;
@@ -129,10 +129,10 @@
         o.options = Object.assign({}, usedOptions, o.options);
         return hooks.finish(o);
       },
-      /** @deprecated gebruik finish(); blijft werken voor oudere spellen. */
+      /** @deprecated use finish(); keeps working for older games. */
       end(o) { return ctx.finish(o); },
       get finished() { return finished; },
-      /** Voor spellen met meerdere potjes in één sessie (bordspellen): staat een nieuwe finish() toe. */
+      /** For games with several rounds in one session (board games): allows another finish(). */
       finishedReset() { finished = false; },
       canvas(w, hgt, parent) {
         const wrap = h('div', { class: 'canvas-wrap' });

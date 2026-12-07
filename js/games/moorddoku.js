@@ -1,18 +1,18 @@
-/* Moorddoku: moord-deductiepuzzel op de plattegrond van een landhuis.
-   Regels: elke rij en elke kolom bevat precies één persoon. Meubels blokkeren
-   (tafel, plant, kast) of zijn betreedbaar (stoel, tapijt). De dader is de enige
-   verdachte die in dezelfde kamer staat als het slachtoffer.
-   Vormgeving: platte illustratie. Elke kamer heeft een eigen vloer, wanden zijn dik,
-   meubels en portretten zijn kleine tekeningen met een donkere omlijning. */
+/* Moorddoku: murder deduction puzzle on the floor plan of a country house.
+   Rules: every row and every column contains exactly one person. Furniture either blocks
+   (table, plant, cabinet) or can be stood on (chair, rug). The murderer is the only
+   suspect in the same room as the victim.
+   Look: flat illustration. Each room has its own floor, walls are thick,
+   furniture and portraits are small drawings with a dark outline. */
 (function () {
   const T = App.T;
   const EN = App.lang !== 'nl';
-  // elke naam heeft een andere beginletter: die staat op het tegeltje op het bord
+  // every name has a different first letter: that letter is shown on the tile on the board
   const NAMES = ['Anna', 'Bram', 'Cato', 'Daan', 'Eva', 'Floor', 'Gijs', 'Hugo', 'Iris', 'Jesse', 'Kees', 'Lotte', 'Mila', 'Noor', 'Otto', 'Pien', 'Ruben', 'Sanne', 'Tess', 'Wout'];
   const VICTIMS = ['Victor', 'Vera', 'Valentijn', 'Vivian', 'Vincent', 'Veerle', 'Valerie', 'Volkert', 'Vita', 'Vos'];
   const ROOMS = ['Keuken', 'Bibliotheek', 'Salon', 'Hal', 'Serre', 'Eetkamer', 'Studeerkamer', 'Wijnkelder', 'Biljartkamer', 'Balzaal',
     'Zolder', 'Kapel', 'Muziekkamer', 'Badkamer', 'Kinderkamer', 'Rookkamer', 'Bijkeuken', 'Wapenkamer', 'Orangerie', 'Galerij', 'Torenkamer', 'Theekamer', 'Washok', 'Atelier'];
-  // elke kamer heeft vast dezelfde vloer; [klasse, kleur voor het labeltje in de aanwijzingen]
+  // each room always has the same floor; [class, colour for the label in the clues]
   const FLOOR = {
     Keuken: ['checker', '#E3A28E'], Bibliotheek: ['darkwood', '#C99560'], Salon: ['wood', '#E7C595'],
     Hal: ['tiles', '#F3E1A9'], Serre: ['garden', '#A9D4B5'], Eetkamer: ['parquet', '#DDB582'],
@@ -24,8 +24,8 @@
     Washok: ['azure', '#B4D5EE'], Atelier: ['plum', '#DFC0D8'],
   };
   const LET = 'ABCDEFGH';
-  /* Engelse weergave. Namen en kamers blijven intern Nederlands (sleutels voor uiterlijk en vloer);
-     de Engelse namen hebben dezelfde beginletter, dus het tegeltje op het bord klopt in beide talen. */
+  /* English display. Names and rooms stay Dutch internally (keys for appearance and floor);
+     the English names share the first letter, so the tile on the board is correct in both languages. */
   const NAME_EN = { Bram: 'Ben', Cato: 'Chloe', Daan: 'Dan', Floor: 'Flora', Gijs: 'George', Jesse: 'Jack', Kees: 'Keith', Lotte: 'Lucy',
     Noor: 'Nora', Otto: 'Oscar', Pien: 'Poppy', Sanne: 'Sophie', Wout: 'Will', Valentijn: 'Valentine', Veerle: 'Violet', Volkert: 'Vernon', Vos: 'Vaughn' };
   const ROOM_EN = { Keuken: 'Kitchen', Bibliotheek: 'Library', Salon: 'Drawing room', Hal: 'Hall', Serre: 'Conservatory', Eetkamer: 'Dining room',
@@ -36,7 +36,7 @@
   const rn = (room) => (EN ? ROOM_EN[room] || room : room);
   const floorOf = (name) => FLOOR[name] || ['wood', '#E7C595'];
 
-  /* ---------- personages: platte portretjes zonder gezicht, elk met een eigen silhouet ---------- */
+  /* ---------- characters: flat faceless portraits, each with its own silhouette ---------- */
   const INK = '#231F2A';
   const LOOK = {
     Anna: { bg: '#D6453D', shirt: '#F6EBD3', skin: '#F1C7A5', hair: '#5A3522', style: 'long' },
@@ -64,7 +64,7 @@
   const look = (name, victim) => victim
     ? { bg: '#ECE6DA', shirt: '#9B948A', skin: '#DCD6CC', hair: '#8F887F', style: VICTIM_STYLE[name] || 'short', victim: true }
     : LOOK[name] || { bg: '#3A78C9', shirt: '#22324F', skin: '#F1C7A5', hair: '#2B2420', style: 'short' };
-  /** Portret in viewBox 0 0 40 40: achtergrond, schouders, hoofd en haar. */
+  /** Portrait in viewBox 0 0 40 40: background, shoulders, head and hair. */
   function portrait(lk) {
     const s = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"`;
     const hair = (d) => `<path d="${d}" fill="${lk.hair}" ${s}/>`;
@@ -91,7 +91,7 @@
       `<ellipse cx="20" cy="17.5" rx="7" ry="8" fill="${lk.skin}" ${s}/>` + front;
   }
 
-  /* ---------- meubels, van bovenaf getekend (viewBox 0 0 40 40) ---------- */
+  /* ---------- furniture, drawn from above (viewBox 0 0 40 40) ---------- */
   const st = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const FURN = {
     stoel: { stand: true, de: 'een stoel', on: ['zat op een stoel', 'werd gevonden op een stoel'], en: 'a chair', onEn: ['was sitting on a chair', 'was found on a chair'], art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
@@ -111,7 +111,7 @@
   const BLOCK = { easy: ['tafel', 'plant', 'kast'], normal: ['tafel', 'plant', 'kast', 'piano'], hard: ['tafel', 'plant', 'kast', 'piano'], xl: ['tafel', 'plant', 'kast', 'piano'] };
   const STAND = { easy: ['stoel', 'tapijt'], normal: ['stoel', 'tapijt'], hard: ['stoel', 'tapijt', 'bank'], xl: ['stoel', 'tapijt', 'bank'] };
 
-  /* ---------- verhaaltjes: elke zaak krijgt een eigen kort verhaal (verraadt geen plek of dader) ---------- */
+  /* ---------- stories: each case gets its own short story (gives away no place or murderer) ---------- */
   const OCCASION = ['Tijdens het jaarlijkse zomerfeest', 'Op een stormachtige herfstavond', 'Na het kerstdiner', 'Tijdens een verjaardagsfeest', 'Op de avond van de grote veiling',
     'Tijdens een spelletjesavond', 'Na de voorlezing van het testament', 'Tijdens een stroomstoring', 'Op de avond van het gemaskerd bal', 'Tijdens het afscheidsdiner',
     'Na een lange wandeling door de tuin', 'Op de eerste avond van het nieuwe jaar', 'Tijdens de proeverij van oude wijnen', 'Op de avond dat de sneeuw het huis insloot',
@@ -127,7 +127,7 @@
   const MOTIVE = ['{v} wist van een groot geheim.', '{v} wilde het testament laten wijzigen.', '{v} had schulden bij bijna iedereen.', '{v} had stiekem een schilderij verkocht.',
     '{v} dreigde iemand te ontmaskeren.', '{v} droeg die avond een kostbaar sieraad.', '{v} had die middag een vreemde brief gekregen.', '{v} had ruzie gehad over de erfenis.',
     '{v} had een nieuw recept voor de familiezaak bedacht.', '{v} kende het wachtwoord van de kluis.', '{v} had iedereen die avond beledigd.', '{v} wilde het landhuis verkopen.'];
-  /* Engelse verhaaltjes: zelfde volgorde en lengte als hierboven, zodat dezelfde seed hetzelfde verhaal geeft. */
+  /* English stories: same order and length as above, so the same seed gives the same story. */
   const OCCASION_EN = ['During the annual summer party', 'On a stormy autumn evening', 'After Christmas dinner', 'During a birthday party', 'On the night of the big auction',
     'During a games night', 'After the reading of the will', 'During a power cut', 'On the night of the masked ball', 'During the farewell dinner',
     'After a long walk through the garden', 'On the first evening of the new year', 'During a tasting of old wines', 'On the night the snow shut the house in',
@@ -144,7 +144,7 @@
     '{v} was threatening to expose someone.', '{v} was wearing a precious piece of jewellery that evening.', '{v} had received a strange letter that afternoon.', '{v} had argued about the inheritance.',
     '{v} had come up with a new recipe for the family business.', '{v} knew the code to the safe.', '{v} had insulted everyone that evening.', '{v} wanted to sell the manor.'];
   function story(rng, victim, guests) {
-    // indexen trekken (zelfde rng-gebruik als pick), dan de tekst in de actieve taal
+    // draw indices (same rng use as pick), then the text in the active language
     const ix = (a) => rng.pick(range(a.length));
     const ci = ix(CLUE), oi = ix(OCCASION), fi = ix(FOUND), mi = ix(MOTIVE);
     const fill = (t) => t.replace('{v}', nm(victim));
@@ -227,7 +227,7 @@
       }
       return true;
     };
-    // zoeken met 'kleinste domein eerst' (opnieuw bepaald op elke diepte): veel sneller op grote borden
+    // search 'smallest domain first' (recomputed at every depth): much faster on large boards
     (function dfs(depth) {
       if (count >= limit) return;
       if (depth === P) { count++; sols.push(pos.slice()); return; }
@@ -338,7 +338,7 @@
     throw new Error('generation failed');
   }
 
-  /** Engelse aanwijzingen: eigen zinsbouw (geen woord-voor-woord vertaling van de Nederlandse stukjes). */
+  /** English clues: own sentence structure (not a word-for-word translation of the Dutch fragments). */
   function cluePartsEn(pz, cl) {
     const v = cl.p === pz.victim;
     const P = (p) => ({ person: p });
@@ -415,7 +415,7 @@
   .md-rl { position: absolute; transform: translate(-50%, -50%); background: #fff; color: ${INK}; border: 1.6px solid ${INK}; border-radius: 99px; padding: 1px 7px; font: 800 clamp(7.5px, 1.9vw, 10.5px)/1.3 var(--font); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 2px 0 rgba(35, 31, 42, .35); }
   .md-rl.bottom { transform: translate(-50%, calc(-100% - 3px)); }
 
-  /* vloeren: patronen per vakje, naadloos omdat elk vakje even groot is */
+  /* floors: patterns per cell, seamless because every cell is the same size */
   .fl-wood { background-color: #E7C595; background-image: repeating-linear-gradient(90deg, transparent 0 calc(33.333% - 1px), rgba(122, 78, 36, .42) calc(33.333% - 1px) 33.333%), repeating-linear-gradient(90deg, transparent 0 4px, rgba(122, 78, 36, .07) 4px 5px), linear-gradient(transparent 62%, rgba(122, 78, 36, .35) 62% calc(62% + 1px), transparent 0); }
   .fl-darkwood { background-color: #C99560; background-image: repeating-linear-gradient(180deg, transparent 0 calc(25% - 1px), rgba(80, 48, 20, .45) calc(25% - 1px) 25%), repeating-linear-gradient(180deg, transparent 0 3px, rgba(80, 48, 20, .08) 3px 4px); }
   .fl-checker { background: conic-gradient(#C8705A 0 25%, #EDB9A6 0 50%, #C8705A 0 75%, #EDB9A6 0) 0 0 / 50% 50%; }
@@ -465,14 +465,14 @@
   `;
 
   const LETTER = (name) => name[0];
-  /** Wanden: dikke binnenschaduw aan de kanten waar de buurman in een andere kamer ligt. */
+  /** Walls: thick inner shadow on the sides where the neighbour is in another room. */
   function walls(reg, N, i) {
     const r = reg[i], x = i % N, y = (i / N) | 0, sh = [], W = '2.5px', C = INK;
     if (y > 0 && reg[i - N] !== r) sh.push(`inset 0 ${W} 0 ${C}`);
     if (x > 0 && reg[i - 1] !== r) sh.push(`inset ${W} 0 0 ${C}`);
     if (y < N - 1 && reg[i + N] !== r) sh.push(`inset 0 -${W} 0 ${C}`);
     if (x < N - 1 && reg[i + 1] !== r) sh.push(`inset -${W} 0 0 ${C}`);
-    // dunne voeg tussen vakjes binnen dezelfde kamer
+    // thin seam between cells within the same room
     if (x < N - 1 && reg[i + 1] === r) sh.push('inset -1px 0 0 rgba(35,31,42,.12)');
     if (y < N - 1 && reg[i + N] === r) sh.push('inset 0 -1px 0 rgba(35,31,42,.12)');
     return sh.join(',');
@@ -484,7 +484,7 @@
     return el;
   }
 
-  /* Varianten en levels */
+  /* Variants and levels */
   const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['nocross', T('No crosses', 'Geen kruisjes')]];
   const RACE = { easy: 180, normal: 360, hard: 600, xl: 900 };
   const PAR = { easy: 90, normal: 180, hard: 360, xl: 600 };
@@ -506,7 +506,7 @@
     cat: 'Logica',
     badge: T('New', 'Nieuw'),
     featured: true,
-    /** Illustratie voor 'Uitgelicht': een klein plattegrondje met kamers, verdachten en het slachtoffer. */
+    /** Illustration for 'Featured': a small floor plan with rooms, suspects and the victim. */
     preview() {
       const h = App.h;
       App.injectCss('moorddoku', css);
@@ -658,8 +658,8 @@
       });
       cells.forEach((c) => boardEl.appendChild(c));
 
-      // kamerlabels: midden van de langste aaneengesloten strook in de onderste rij van elke kamer,
-      // op de muur als er een kamer onder ligt, anders net binnen de buitenmuur
+      // room labels: middle of the longest contiguous strip in the bottom row of each room,
+      // on the wall if there is a room below, otherwise just inside the outer wall
       const labels = h('div', { class: 'md-rooms' });
       pz.rooms.forEach((name, r) => {
         let maxY = -1;
@@ -782,7 +782,7 @@
 
       function hint() {
         if (finished) return;
-        // eerst een verkeerd geplaatste persoon aanwijzen, anders iemand die nog ontbreekt plaatsen
+        // first point out a misplaced person, otherwise place someone who is still missing
         let p = range(pz.P).find((k) => place[k] >= 0 && place[k] !== pz.sol[k]);
         if (p != null) {
           cells[place[p]]._wrong = true;

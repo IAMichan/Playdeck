@@ -1,13 +1,13 @@
 (function () {
   const { range } = App;
   const T = App.T;
-  /** Engels: 'a heart', 'an owl', 'mushrooms'. */
+  /** English: 'a heart', 'an owl', 'mushrooms'. */
   const enA = (name) => { const w = name.toLowerCase(); return /s$/.test(w) && w !== 'bus' ? w : (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w; };
   let R = App.makeRng(App.randomSeed());
   const rand = (n) => R.int(n), pick = (a) => R.pick(a), shuffle = (a) => R.shuffle(a), random = () => R.next();
   const clueOf = (line) => { const out = []; let run = 0; line.forEach((v) => { if (v === 1) run++; else if (run) { out.push(run); run = 0; } }); if (run) out.push(run); return out.length ? out : [0]; };
 
-  /* Vaste plaatjes (# = gekleurd). Allemaal gecontroleerd: met alleen rij- en kolomlogica op te lossen, dus één oplossing. */
+  /* Fixed pictures (# = filled). All verified: solvable with row and column logic alone, so a single solution. */
   const PICS = {
     5: [
       [T('Heart', 'Hart'), '.#.#.|#####|#####|.###.|..#..'],
@@ -253,7 +253,7 @@
       const n = isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
       let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
-      if (v === 'pic' && PICS[n]) { // liefst een plaatje dat je nog niet hebt ontdekt
+      if (v === 'pic' && PICS[n]) { // preferably a picture you have not discovered yet
         const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));
         picK = ctx.pick(fresh.length ? fresh : range(PICS[n].length));
       }
