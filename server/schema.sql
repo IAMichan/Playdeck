@@ -95,18 +95,18 @@ create index if not exists sk_players_owner on sk_players (owner_id);;
 -- ---------- leaderboards: only signed-in players ----------
 -- Without signing in you play with an anonymous Infaris account: you can play online and read leaderboards,
 -- but you are not on them. "registered" follows the token of whoever last wrote the player (sk_me runs on
--- every call, so it is current); a trigger sets it, the client cannot. Without JWT claims (the owner running
--- a migration) it stays as it was.
+-- every call, so it is current); a trigger sets it, the client cannot. Signed in means: the token is not
+-- marked anonymous, and it carries an email address or the user keeps progress in the cloud (sk_cloud, only
+-- for signed-in users). So it holds whether or not the token carries is_anonymous.
+-- Without JWT claims (the owner running a migration or backfill) the statement decides.
 alter table sk_players add column if not exists registered boolean not null default false;;
 create or replace function sk_players_registered() returns trigger
 language plpgsql security invoker set search_path = public as $$
 declare c jsonb := nullif(current_setting('request.jwt.claims', true), '')::jsonb;
 begin
-  if c is null then
-    new.registered := case when tg_op = 'UPDATE' then old.registered else false end;
-  else
-    new.registered := not coalesce((c ->> 'is_anonymous')::boolean, false);
-  end if;
+  if c is null then return new; end if;
+  new.registered := not coalesce((c ->> 'is_anonymous')::boolean, false)
+    and (coalesce(c ->> 'email', '') <> '' or exists (select 1 from sk_cloud where user_id = new.owner_id and new.owner_id = (select auth.uid())));
   return new;
 end $$;;
 drop trigger if exists sk_players_registered on sk_players;;
@@ -276,8 +276,9 @@ create or replace function sk_submit_daily(p_id uuid, p_game text, p_day date, p
 language plpgsql security invoker set search_path = public as $$
 begin
   perform sk_me(p_id);
-  -- leaderboards are for signed-in players only (an anonymous account sees them, but is not on them)
-  if coalesce((nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'is_anonymous')::boolean, false) then
+  -- leaderboards are for signed-in players only (an anonymous account sees them, but is not on them);
+  -- sk_me just updated the player, so the trigger has set registered from this caller's token
+  if not (select registered from sk_players where id = p_id) then
     raise exception 'sign in required' using errcode = '28000';
   end if;
   if p_day < current_date - 1 or p_day > current_date + 1 then raise exception 'invalid day'; end if;
@@ -779,6 +780,10 @@ create policy sk_cloud_own on sk_cloud for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));;
 grant select, insert, update, delete on sk_cloud to authenticated;;
 grant usage on sequence sk_cloud_rev to authenticated;;
+
+-- leaderboards (see sk_players.registered): players of users who keep progress in the cloud are signed in.
+-- Run as the owner (no JWT claims), so the trigger leaves this value alone. Safe to run again.
+update sk_players set registered = true where not registered and owner_id in (select user_id from sk_cloud);;
 
 -- (no internal helper function: the platform revokes privileges on functions that are not in the API)
 drop function if exists sk_cloud_user();;

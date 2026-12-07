@@ -239,7 +239,14 @@
   };
 
   // a new name reaches the people you play with, also when you changed it offline or on another device
-  const catchUp = () => { App.online.catchUp(); App.online.flushDaily(); };
+  // signed in: one call per start, so the server marks your player as signed in (sk_players.registered)
+  // and you stay on the leaderboards; anonymous players are not listed
+  let marked = false;
+  const catchUp = () => {
+    if (!marked && App.online.canRank()) { marked = true; App.online.syncProfile().catch(() => { marked = false; }); }
+    else App.online.catchUp();
+    App.online.flushDaily();
+  };
   (App.ready ? App.ready : Promise.resolve()).then(() => {
     setTimeout(catchUp, 1500);
     if (App.cloud) App.cloud.on(() => App.online.flushDaily()); // just signed in: your results of today go up
