@@ -67,7 +67,7 @@
     ], { dismiss: false, onClose: () => { if (!done) resolve(null); } });
   });
 
-  /* ---------- ideas and bugs: a form on Guard Hosting (App.config.feedback.form) ---------- */
+  /* ---------- ideas and bugs: the feedback function on Hosting (App.config.feedback.form, server/functions/feedback) ---------- */
   const FEEDBACK_ISSUES = 'https://github.com/IAMichan/playdeck/issues/new?template=';
   S.feedbackOn = () => !!(App.config.feedback && App.config.feedback.form);
   /** Open the form for an idea or a bug; without a form address, the GitHub issue form instead. */
