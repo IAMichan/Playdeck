@@ -324,17 +324,17 @@
   .md-clues { background: var(--p-paper); color: ${INK}; border: 2px solid ${INK}; border-radius: 8px; box-shadow: 0 5px 0 var(--ill-shadow); overflow: hidden; }
   .md-clues h4 { margin: 0; padding: 12px 14px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 800; letter-spacing: -.01em; border-bottom: 2px solid ${INK}; }
   .md-clues h4 small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #B23A33; border: 1.6px solid #B23A33; border-radius: 4px; padding: 1px 6px; transform: rotate(-3deg); }
-  .md-clue { display: flex; gap: 10px; padding: 9px 14px; border-bottom: 1px dashed rgba(35, 31, 42, .2); cursor: pointer; font-size: 14px; line-height: 1.5; transition: opacity .15s, background .15s; align-items: flex-start; }
+  .md-clue { display: flex; gap: 10px; padding: 9px 14px; border-bottom: 1px dashed rgba(35, 31, 42, .2); cursor: pointer; font-size: 14px; line-height: 21px; transition: opacity .15s, background .15s; align-items: flex-start; }
   .md-clue:last-child { border-bottom: 0; }
   .md-clue:hover { background: rgba(35, 31, 42, .045); }
-  .md-clue .num { flex: none; width: 18px; font-size: 11px; font-weight: 800; color: rgba(35, 31, 42, .45); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .md-clue .num { flex: none; width: 18px; font-size: 11px; font-weight: 800; color: rgba(35, 31, 42, .45); line-height: 21px; font-variant-numeric: tabular-nums; }
   .md-clue.done { opacity: .4; }
   .md-clue.done span.t { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-  .md-who { display: inline-flex; align-items: center; gap: 4px; font-weight: 750; white-space: nowrap; }
-  .md-who i { display: inline-block; width: 17px; height: 17px; border: 1.3px solid ${INK}; border-radius: 3px; overflow: hidden; vertical-align: -3px; }
+  .md-who { display: inline; font-weight: 750; white-space: nowrap; }
+  .md-who i { display: inline-block; width: 1.15em; height: 1.15em; margin-right: .28em; border: 1.3px solid ${INK}; border-radius: 3px; overflow: hidden; vertical-align: -.2em; }
   .md-who i svg { display: block; width: 100%; height: 100%; }
   .md-who.victim { color: #B23A33; }
-  .md-room { display: inline-block; font-weight: 700; padding: 0 6px; border: 1.3px solid ${INK}; border-radius: 4px; line-height: 1.35; }
+  .md-room { display: inline; font-weight: 700; padding: .05em .4em; border: 1.3px solid ${INK}; border-radius: 4px; white-space: nowrap; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .md-rule { font-size: 12.5px; color: var(--muted); padding: 2px 4px; line-height: 1.5; }
   .md-mini { display: grid; grid-template-columns: repeat(5, 1fr); width: min(220px, 72%); aspect-ratio: 1; background: ${INK}; border: 4px solid ${INK}; border-radius: 6px; box-shadow: 0 4px 0 var(--ill-shadow); }
   .md-mini > div { position: relative; display: grid; place-items: center; }

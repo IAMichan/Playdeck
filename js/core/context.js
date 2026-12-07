@@ -1,7 +1,7 @@
 /* Game-context: de enige API die een spel nodig heeft.
    - lifecycle: on/interval/timeout/loop/keys worden automatisch opgeruimd
    - toeval:    ctx.rng (seeded), ctx.rand/pick/shuffle gebruiken die ook
-   - modus:     ctx.mode ('solo' | 'daily' | 'duel' | 'local' | 'nearby' | 'online'), ctx.session
+   - modus:     ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online'), ctx.session
    - opties:    ctx.option()/ctx.optionSeg() (vergrendeld in dagelijks/duel)
    - einde:     ctx.finish({ win, score }) regelt XP, records, duel en eindscherm
    Zie README.md voor het volledige contract. */
@@ -17,7 +17,7 @@
     const rng = App.makeRng(seed);
     const locked = session.options || null; // dagelijks/duel: opties liggen vast
     const usedOptions = {};
-    const saveKey = session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : null;
+    const saveKey = session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
     const ctx = {
       game, root, h, svg: App.svg, icon: App.icon,

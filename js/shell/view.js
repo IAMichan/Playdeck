@@ -23,8 +23,10 @@
     };
     const ctx = App.makeContext(game, stage, hooks);
     current = { game, ctx, root, session };
-    if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
-    else if (game.players && game.players.max >= 2 && !game.setup)
+    if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
+    else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
+    else if (App.levels.has(game)) stage.appendChild(S.levelBar(game, session));
+    if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, App.icon('users'), h('span', null, 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel'),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, 'Samen spelen')));
     S.meta.touch(game.id);
