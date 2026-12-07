@@ -10,7 +10,7 @@ const META = 'playdeck-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
-  'css/app.css', 'css/shell.css', 'css/toy.css',
+  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
   'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
@@ -19,7 +19,7 @@ const SHELL = [
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/welcome.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
@@ -51,7 +51,7 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // The landing page (over/) is an ordinary web page, not part of the app: always fetch it live.
+  // over/ only redirects to the welcome page; always fetch it live, don't show it as the app.
   if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
@@ -104,6 +104,21 @@ async function checkTurns() {
   await cache.put('turns', new Response(JSON.stringify(m)));
   if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
 }
+// Web Push from server/functions/turn-push: always show a notification (otherwise iOS revokes the subscription).
+// The payload has the English text plus the Dutch text under `nl`; pick by the language the app cached.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil((async () => {
+    const m = await caches.open(META).then((c) => c.match('turns')).then((r) => (r ? r.json() : {})).catch(() => ({}));
+    const T = (en, nl) => (m.lang === 'nl' ? nl : en);
+    const t = m.lang === 'nl' && d.nl ? d.nl : d;
+    await self.registration.showNotification(t.title || T('Your move', 'Jij bent aan zet'), {
+      body: t.body || T('Your opponent made a move.', 'Je tegenstander heeft gezet.'), tag: d.tag || 'turn', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || '#/turns' },
+    });
+  })());
+});
+
 self.addEventListener('periodicsync', (e) => { if (e.tag === 'turns') e.waitUntil(checkTurns().catch(() => {})); });
 
 self.addEventListener('notificationclick', (e) => {

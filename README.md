@@ -18,7 +18,7 @@
 
 A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby), online against friends, or At your pace: taking turns, each whenever it suits you, with a notification when it's your move. With a daily challenge, duels via link/QR, levels, streaks and achievements.
 
-Live: **https://playdeck.infaris.app** · About Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source under the [MIT license](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source under the [MIT license](LICENSE).
 
 The app is in English by default; Dutch can be chosen in Settings. See [Languages](#languages).
 
@@ -34,8 +34,7 @@ node tools/new-game.mjs spaceship "Spaceship" arcade   # create a new game
 ## Folders
 
 ```
-index.html               loads core → games/registry.js → loader → shell
-over/                    landing page (reads the games live from the registry; not in the offline cache)
+index.html               welcome page (plain HTML for new visitors and search engines) and loads core → games/registry.js → loader → shell
 css/app.css              design tokens (light/dark) and shared components
 css/shell.css            screens outside a game (profile, game night, lobby)
 js/core/                 no UI screens, only building blocks
@@ -55,9 +54,10 @@ js/games/registry.js     THE list of games (one line per game)
 js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
   turns.js               At your pace: games, invitations and turn notifications
+  welcome.js              welcome page: interactivity, Dutch texts and the language toggle
 sw.js                    service worker; reads js/games/registry.js for the offline cache
 server/                  database schema and functions for the online part
-tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version)
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version), seo.mjs (games in the welcome page, robots.txt, sitemap.xml), og.mjs (share image)
 ```
 
 ## Adding a game
@@ -157,17 +157,30 @@ which is loaded before everything else:
 - A player moves to another user (signing in, new device) with their secret via `sk_claim`; the secret is stored hashed in the database.
 - `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
 - At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
-- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and via periodic background sync in `sw.js` where the browser supports it (installed app in Chrome or Edge). Real push notifications when the app is fully closed (also on iPhone) need a small push service with VAPID keys; that does not exist yet.
+- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and as a real push notification when the app is closed, also on iPhone (Playdeck on the Home Screen, iOS 16.4 or newer).
+- Push service: a trigger on `sk_async` puts messages in `sk_push_queue`; the private edge function `server/functions/turn-push` (Deno, no dependencies) sends them every minute as Web Push with VAPID. Configuration in `server/infaris.toml`, deploy with `infaris-guard hosting dev push --file server/infaris.toml`. In the Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` and `sk_push_forget` (the last two only with the function's token). Secrets only on Hosting: `infaris-guard hosting functions secrets set turn-push PUSH_TOKEN --value-stdin` and likewise `VAPID_PRIVATE_JWK`; the hash of the token is in `sk_push_config`. The public VAPID key is in `js/config.js`.
 
 ### Account and cloud (optional)
 
 - Signing in is never required: without an account everything stays local, exactly as always.
 - Anyone who wants to sync signs in (or creates an account) via the hosted login page of Infaris Auth, project `playdeck` (code by email or passkey). The app uses PKCE without an SDK: `js/core/cloud.js`.
 - With an access token the Data API runs as role `authenticated` and `auth.uid()` is the user. The `sk_cloud_*` functions in `server/schema.sql` are SECURITY INVOKER: RLS on `sk_cloud` lets every user see only their own rows, and anon cannot access it.
-- What syncs: everything under `speelkamer:` except language, theme, sound, vibration, active player and the home screen filter (those stay per device). Per key the latest change wins.
+- What syncs: everything under `playdeck:` except language, theme, sound, vibration, active player and the home screen filter (those stay per device). Per key the latest change wins.
 - First sign-in on a device with its own progress while the cloud has progress too: the app asks which one to keep.
 - Signing out leaves the progress on the device. Under Settings the player can delete the cloud data themselves.
 - Production: the `sk_cloud_*` functions must be exposed in the Data API for role `authenticated` and the auth project must allow new accounts (`signupPolicy` open).
+
+## Welcome page and SEO
+
+New visitors to `/` first see the welcome page (`#welcome` in `index.html`, `js/shell/welcome.js`, `css/welcome.css`);
+anyone who has played before or installed the app goes straight to the home screen. `#/welcome` always opens it, also via
+Settings and the footer of the home screen.
+
+- The content is plain HTML in `index.html`, in English, with meta tags, Open Graph, structured data (WebApplication, FAQ) and `icons/og.png`.
+  The Dutch texts are in `js/shell/welcome.js` (keys in `data-i18n` / `data-i18n-attr`); the NL/EN button switches language.
+- At build time (and in `npm start`) `tools/seo.mjs` puts the game cards and an ItemList of all games into the page and creates
+  `robots.txt` and `sitemap.xml`. In the repository those markers stay empty, so a new game doesn't cause conflicts.
+- `npm run og` regenerates the share image. `/over/` redirects to the welcome page.
 
 ## Publishing
 

@@ -399,17 +399,11 @@ drop function if exists sk_async_resign(uuid, text, uuid);;
 drop policy if exists sk_async_read on sk_async;;
 create policy sk_async_read on sk_async for select to authenticated using (
   status = 'open' or exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
--- with the secret of a player in the game (sk_async_inbox sets sk.player and sk.secret); also without a token.
--- The view only returns the id if the secret matches, never the hash (it reads sk_players as owner).
-create or replace view sk_secret_ok as
-  select id from sk_players
-  where id = nullif(current_setting('sk.player', true), '')::uuid
-    and secret_hash = encode(digest(coalesce(nullif(current_setting('sk.secret', true), ''), gen_random_uuid()::text), 'sha256'), 'hex');;
-revoke all on sk_secret_ok from public;;
-grant select on sk_secret_ok to anon, authenticated;;
+-- No view or RLS policy with the player secret: the platform doesn't allow views that run with the owner's
+-- privileges (security_invoker gets turned on), and then such a policy can't read sk_players. sk_async_inbox
+-- therefore checks the secret itself (see there).
 drop policy if exists sk_async_read_secret on sk_async;;
-create policy sk_async_read_secret on sk_async for select to anon, authenticated
-  using (exists (select 1 from sk_secret_ok v where v.id in (p0, p1)));;
+drop view if exists sk_secret_ok;;
 drop policy if exists sk_async_insert on sk_async;;
 create policy sk_async_insert on sk_async for insert to authenticated
   with check (exists (select 1 from sk_players p where p.id = p0 and p.owner_id = (select auth.uid())));;
@@ -422,7 +416,7 @@ drop policy if exists sk_async_delete on sk_async;;
 create policy sk_async_delete on sk_async for delete to authenticated
   using (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
 revoke all on sk_async from anon, authenticated;;
-grant select on sk_async to anon, authenticated;;
+grant select on sk_async to authenticated;;
 grant insert, update, delete on sk_async to authenticated;;
 
 -- view of a game for player p (without moves). Exposed in the API (harmless: only what you may already see),
@@ -546,20 +540,22 @@ begin
 end $$;;
 
 -- light: how many games are waiting for me (for notifications, also from the service worker, which has no token).
--- With id and secret: the RLS policy sk_async_read_secret only shows that player's games.
+-- With id and secret, without a token: hence SECURITY DEFINER, with the secret check inside the function itself.
+-- Only returns counts, game ids and the opponent's name.
 create or replace function sk_async_inbox(p_id uuid, p_secret text) returns json
-language plpgsql security invoker set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
 declare v json;
 begin
-  perform set_config('sk.player', coalesce(p_id::text, ''), true);
-  perform set_config('sk.secret', coalesce(p_secret, ''), true);
+  if p_id is null or coalesce(p_secret, '') = ''
+    or not exists (select 1 from sk_players where id = p_id and secret_hash = encode(digest(p_secret, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
   select json_build_object('my_turn', count(*) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
     'latest', max(updated_at) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
     'games', coalesce(json_agg(json_build_object('id', id, 'game', game, 'updated_at', updated_at,
       'from', (select name from sk_players where id = case when p0 = p_id then p1 else p0 end)))
       filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))), '[]'::json))
   into v from sk_async where (p0 = p_id or p1 = p_id) and status <> 'done';
-  perform set_config('sk.secret', '', true);
   return v;
 end $$;;
 
@@ -685,3 +681,137 @@ grant execute on function sk_cloud_info() to authenticated;;
 grant execute on function sk_cloud_pull(bigint) to authenticated;;
 grant execute on function sk_cloud_push(jsonb) to authenticated;;
 grant execute on function sk_cloud_reset() to authenticated;;
+
+-- ---------- Push notifications (Web Push), also when the app is closed, also on iPhone ----------
+-- The app registers a push subscription (sk_push_subscribe). When it becomes someone's turn, a trigger on
+-- sk_async puts a message in sk_push_queue. The edge function server/functions/turn-push fetches the queue
+-- every minute (sk_push_take, with its own token of which only the hash is stored here) and sends the notifications.
+create table if not exists sk_push_subs (
+  endpoint text not null check (endpoint ~ '^https://' and char_length(endpoint) <= 1024),
+  player_id uuid not null references sk_players(id) on delete cascade,
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now(),
+  primary key (endpoint, player_id)
+);;
+create index if not exists sk_push_subs_player on sk_push_subs (player_id);;
+
+create table if not exists sk_push_queue (
+  id bigserial primary key,
+  player_id uuid not null references sk_players(id) on delete cascade,
+  game_id uuid not null,
+  game text not null,
+  kind text not null check (kind in ('challenge', 'join', 'turn', 'resign', 'end')),
+  from_name text,
+  result smallint, -- for 'end': 1 won, 0 draw, -1 lost (for the recipient)
+  created_at timestamptz not null default now()
+);;
+
+create table if not exists sk_push_config (k text primary key, v text not null);;
+
+alter table sk_push_subs enable row level security;;
+alter table sk_push_queue enable row level security;;
+alter table sk_push_config enable row level security;;
+
+-- subscribe and unsubscribe: as the signed-in owner of the player (sk_me), RLS only shows your own devices
+drop function if exists sk_push_subscribe(uuid, text, text, text, text);;
+drop function if exists sk_push_unsubscribe(uuid, text, text);;
+drop function if exists sk_push_check(text);;
+drop policy if exists sk_push_subs_own on sk_push_subs;;
+create policy sk_push_subs_own on sk_push_subs for all to authenticated
+  using (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())))
+  with check (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
+revoke all on sk_push_subs from anon, authenticated;;
+grant select, insert, update, delete on sk_push_subs to authenticated;;
+revoke all on sk_push_queue, sk_push_config from anon, authenticated;;
+
+create or replace function sk_push_subscribe(p_id uuid, p_endpoint text, p_p256dh text, p_auth text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_id uuid := sk_me(p_id);
+begin
+  insert into sk_push_subs (endpoint, player_id, p256dh, auth) values (p_endpoint, v_id, p_p256dh, p_auth)
+  on conflict (endpoint, player_id) do update set p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
+  -- at most 10 devices per player: the oldest drop off
+  delete from sk_push_subs where player_id = v_id and endpoint not in
+    (select endpoint from sk_push_subs where player_id = v_id order by created_at desc limit 10);
+  return json_build_object('ok', true);
+end $$;;
+revoke all on function sk_push_subscribe(uuid, text, text, text) from public, anon;;
+grant execute on function sk_push_subscribe(uuid, text, text, text) to authenticated;;
+
+create or replace function sk_push_unsubscribe(p_id uuid, p_endpoint text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_id uuid := sk_me(p_id);
+begin
+  delete from sk_push_subs where player_id = v_id and endpoint = p_endpoint;
+  return json_build_object('ok', true);
+end $$;;
+revoke all on function sk_push_unsubscribe(uuid, text) from public, anon;;
+grant execute on function sk_push_unsubscribe(uuid, text) to authenticated;;
+
+-- Only for the edge function (no user, but the token): SECURITY DEFINER, because they read everyone's queue and
+-- subscriptions. The token is checked inside the function itself (no internal helper function: the platform
+-- revokes privileges on functions that are not in the API).
+-- fetch and empty the queue: one row per message per device
+create or replace function sk_push_take(p_token text, p_limit integer default 200) returns json
+language plpgsql security definer set search_path = public as $$
+declare v json; ids bigint[];
+begin
+  if p_token is null or not exists (select 1 from sk_push_config c where c.k = 'token_sha256' and c.v = encode(digest(p_token, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  delete from sk_push_queue where created_at < now() - interval '1 day';
+  select array_agg(id) into ids from (select id from sk_push_queue order by id limit least(coalesce(p_limit, 200), 500) for update skip locked) q;
+  if ids is null then return '[]'::json; end if;
+  select coalesce(json_agg(json_build_object('id', q.id, 'game_id', q.game_id, 'game', q.game, 'kind', q.kind, 'from', q.from_name, 'result', q.result,
+    'endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth) order by q.id), '[]'::json)
+    into v from sk_push_queue q join sk_push_subs s on s.player_id = q.player_id where q.id = any(ids);
+  delete from sk_push_queue where id = any(ids);
+  return v;
+end $$;;
+
+-- forget a device that no longer exists (404/410 from the push service)
+create or replace function sk_push_forget(p_token text, p_endpoint text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_token is null or not exists (select 1 from sk_push_config c where c.k = 'token_sha256' and c.v = encode(digest(p_token, 'sha256'), 'hex')) then
+    raise exception 'unauthorized' using errcode = '28000';
+  end if;
+  delete from sk_push_subs where endpoint = p_endpoint;
+end $$;;
+
+-- trigger: who needs to hear about a change in a game?
+create or replace function sk_push_enqueue() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare who uuid; other uuid; k text; res smallint; mover smallint;
+begin
+  if tg_op = 'INSERT' then
+    if new.status = 'active' and new.p1 is not null then
+      insert into sk_push_queue (player_id, game_id, game, kind, from_name) select new.p1, new.id, new.game, 'challenge', name from sk_players where id = new.p0;
+    end if;
+    return new;
+  end if;
+  if old.status = 'open' and new.status = 'active' then
+    who := case when new.turn = 0 then new.p0 else new.p1 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name) select who, new.id, new.game, 'join', name from sk_players where id = new.p1;
+  elsif old.status = 'active' and new.status = 'done' then
+    if new.resigned is not null then
+      mover := new.resigned; k := 'resign';
+    else
+      mover := old.turn; k := 'end';
+    end if;
+    who := case when mover = 0 then new.p1 else new.p0 end;
+    other := case when mover = 0 then new.p0 else new.p1 end;
+    res := case when new.winner = -1 then 0 when new.winner = 1 - mover then 1 else -1 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name, result) select who, new.id, new.game, k, name, res from sk_players where id = other;
+  elsif new.status = 'active' and new.n > old.n and new.turn <> old.turn then
+    who := case when new.turn = 0 then new.p0 else new.p1 end;
+    other := case when new.turn = 0 then new.p1 else new.p0 end;
+    insert into sk_push_queue (player_id, game_id, game, kind, from_name) select who, new.id, new.game, 'turn', name from sk_players where id = other;
+  end if;
+  return new;
+end $$;;
+revoke all on function sk_push_enqueue() from public;;
+
+drop trigger if exists sk_async_push on sk_async;;
+create trigger sk_async_push after insert or update on sk_async for each row execute function sk_push_enqueue();;

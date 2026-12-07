@@ -8,6 +8,7 @@ test('English is the default language', async ({ page }) => {
 });
 
 test('language can be switched to Dutch in Settings and back', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('playdeck:welcome', 'true')); // returning player: the app, not the welcome page
   await page.goto('./');
   await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
   await page.locator('.settings-row', { hasText: 'Language' }).getByRole('button', { name: 'Nederlands' }).click();

@@ -23,7 +23,7 @@ export function siteFiles() {
 export function siteVersion() {
   const hash = createHash('sha256');
   siteFiles().sort().forEach((f) => hash.update(relative(root, f)).update(readFileSync(f)));
-  return 'sk-' + hash.digest('hex').slice(0, 10);
+  return 'pd-' + hash.digest('hex').slice(0, 10);
 }
 
 /** sw.js as it is published: with the computed version. */

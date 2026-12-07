@@ -10,13 +10,12 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { root, siteFiles, siteVersion } from './version.mjs';
+import { games, renderIndex } from './seo.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
 
-// over/ (the landing page) doesn't count towards the cache version: the service worker doesn't cache it
-const overFiles = readdirSync(join(root, 'over')).map((f) => join(root, 'over', f));
-for (const f of files.concat(overFiles).filter((f) => f.endsWith('.js'))) {
+for (const f of files.concat(readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => join(root, 'tools', f))).filter((f) => /\.m?js$/.test(f))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }
@@ -37,6 +36,16 @@ const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' from index.html is not in SHELL`));
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
+
+// welcome page: the markers must be there, empty in the repository (the build fills them), and every game must be readable
+for (const m of ['games', 'tiles', 'jsonld']) {
+  if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> is missing or not empty (the build fills it)`);
+}
+try {
+  const seen = games().map((g) => g.id);
+  ids.filter((id) => !seen.includes(id)).forEach((id) => errors.push(`welcome page: ${id}.js could not be read (tools/seo.mjs)`));
+  renderIndex(html);
+} catch (e) { errors.push('welcome page: ' + e.message); }
 
 // a committed hash causes a conflict on every pull request again; the build fills it in
 if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: set VERSION back to 'dev'. The cache version is added automatically in the build (tools/version.mjs).");

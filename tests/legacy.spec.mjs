@@ -10,6 +10,7 @@ const OLD = {
   'speelkamer:activeProfile': '"p1"',
   'speelkamer:favs': JSON.stringify(['galgje', 'sudoku']),
   'speelkamer:filter': '"Woord"',
+  'speelkamer:welkom': 'true',
   'speelkamer:seen:galgje': 'true',
   'speelkamer:meta': JSON.stringify({ galgje: { plays: 3, wins: 2 } }),
   'speelkamer:p:p1:stats': JSON.stringify({ played: 5, wins: 3, xp: 120, perGame: { galgje: { played: 3, wins: 2 } }, cats: { Woord: 3, Logica: 2 } }),
@@ -31,6 +32,7 @@ test('stored progress from before the rename is migrated', async ({ page }) => {
   expect(JSON.parse(s['playdeck:favs'])).toEqual(['hangman', 'sudoku']);
   expect(JSON.parse(s['playdeck:filter'])).toBe('words');
   expect(s['playdeck:seen:hangman']).toBe('true');
+  expect(s['playdeck:welcome']).toBe('true');
   expect(JSON.parse(s['playdeck:meta'])).toEqual({ hangman: { plays: 3, wins: 2 } });
   const stats = JSON.parse(s['playdeck:p:p1:stats']);
   expect(stats.perGame).toEqual({ hangman: { played: 3, wins: 2 } });
@@ -49,6 +51,9 @@ test('stored progress from before the rename is migrated', async ({ page }) => {
 test('old links and duel codes still work', async ({ page }) => {
   await page.goto('./#/galgje');
   await expect(page).toHaveURL(/#\/hangman$/);
+  await page.goto('./#/welkom');
+  await expect(page).toHaveURL(/#\/welcome$/);
+  await expect(page.locator('#welcome')).toBeVisible();
   await page.goto('./#/beurten/nieuw/vieropeenrij');
   await expect(page).toHaveURL(/#\/turns\/new\/four-in-a-row$/);
   // a duel code made before the rename: Dutch game id and option value

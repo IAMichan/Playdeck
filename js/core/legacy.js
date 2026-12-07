@@ -24,7 +24,7 @@
   const KEYS = {'hangman': {'best:all:streng': 'best:all:strict', 'best:short:streng': 'best:short:strict', 'best:long:streng': 'best:long:strict'}, 'minesweeper': {'stat:nogok': 'stat:noguess'}, 'word-duel': {'best:pts:lang': 'best:pts:long'}};
   /** Games whose saved in-progress round can't be converted; it is discarded once. */
   const DROP_SAVE = ['murderdoku'];
-  const ROUTES = [[/^#\/beurten\/nieuw(?=\/|$)/, '#/turns/new'], [/^#\/beurten\/doe-mee(?=\/|$)/, '#/turns/join'], [/^#\/beurten(?=\/|$)/, '#/turns'], [/^#\/beurt(?=\/|$)/, '#/turn']];
+  const ROUTES = [[/^#\/beurten\/nieuw(?=\/|$)/, '#/turns/new'], [/^#\/beurten\/doe-mee(?=\/|$)/, '#/turns/join'], [/^#\/beurten(?=\/|$)/, '#/turns'], [/^#\/beurt(?=\/|$)/, '#/turn'], [/^#\/welkom$/, '#/welcome']];
 
   const OLD_PREFIX = 'speelkamer:', PREFIX = 'playdeck:';
   const OLD_OF = Object.fromEntries(Object.entries(GAMES).map(([o, n]) => [n, o]));
@@ -134,6 +134,7 @@
     if (k === 'meta') return [k, mapKeys(v, gameId)];
     if (k === 'favs' && Array.isArray(v)) return [k, v.map(gameId)];
     if (k === 'filter') return [k, FILTERS[v] || cat(v)];
+    if (k === 'welkom') return ['welcome', v]; // seen the welcome page
     if (k === 'party:last' && v && Array.isArray(v.games)) return [k, Object.assign({}, v, { games: v.games.map(gameId) })];
     return [k, v];
   }
