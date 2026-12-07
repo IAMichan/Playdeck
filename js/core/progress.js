@@ -52,6 +52,7 @@
     { id: 'rivals5', name: 'Gewild', desc: 'Speel duels tegen 5 verschillende mensen.', icon: 'users', test: () => Object.keys(App.progress.rivals()).length >= 5 },
     { id: 'party', name: 'Spelavond', desc: 'Speel een spelavond uit.', icon: 'party', test: (e, s) => s.parties >= 1 },
     { id: 'party6', name: 'Huis vol', desc: 'Spelavond met 6 of meer spelers.', icon: 'party', test: (e) => e.mode === 'party-end' && e.players >= 6 },
+    { id: 'async', name: 'Rustig aan', desc: 'Speel een potje Op je gemak uit.', icon: 'clock', test: (e, s) => s.modes.async >= 1 },
     { id: 'nearby', name: 'Zonder internet', desc: 'Speel een potje via Dichtbij.', icon: 'wifi', test: (e, s) => s.modes.nearby >= 1 },
     { id: 'online1', name: 'Wereldburger', desc: 'Speel een online potje.', icon: 'globe', test: (e, s) => s.modes.online >= 1 },
     { id: 'night', name: 'Nachtuil', desc: 'Win een potje tussen 0:00 en 5:00.', icon: 'moon', test: (e) => e.win && new Date().getHours() < 5 },
@@ -105,7 +106,7 @@
     if (ev.mode === 'daily') xp += 25;
     if (ev.mode === 'level') xp += 5 * (ev.newStars || 0) + (ev.win ? 5 : 0);
     if (ev.mode === 'duel') xp += ev.duelResult > 0 ? 30 : 10;
-    if (ev.mode === 'nearby' || ev.mode === 'online') xp += 15;
+    if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
     if (ev.record) xp += 10;
     if (ev.win && ev.hints === 0 && game && game.cat === 'Logica') xp += 10;
     const lv = ev.options && (ev.options.level || ev.options.lvl);

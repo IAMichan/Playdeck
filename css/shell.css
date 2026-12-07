@@ -50,7 +50,14 @@
 .ps-dots i.lose { background: var(--bad); }
 .mt-ic { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent); }
 .mt-ic svg { width: 20px; height: 20px; }
-.mode-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mode-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.mode-tile { position: relative; }
+.mt-badge { position: absolute; top: 8px; right: 8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.turn-alert { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 2px solid var(--accent); background: var(--accent-soft); cursor: pointer; text-align: left; color: var(--ink); }
+.turn-alert .ui-art { width: 40px; height: 40px; flex: none; }
+.turn-alert > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.turn-alert small { color: var(--ink-2); font-size: 13px; }
+.turn-alert .chev { width: 18px; height: 18px; color: var(--muted); }
 .mode-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; transition: border-color .15s, transform .1s; box-shadow: var(--shadow-sm); }
 .mode-tile:hover { border-color: var(--line-2); }
 .mode-tile .mt-ic { margin-bottom: 8px; }
@@ -59,6 +66,7 @@
 @media (max-width: 720px) {
   .ps-top { grid-template-columns: 1fr; }
   .mode-tiles { grid-template-columns: repeat(2, 1fr); }
+  .mode-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 
 /* dagelijkse uitdaging */
@@ -317,3 +325,22 @@
 .ach-game > summary b { font-size: 14px; font-weight: 600; }
 .ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .ach-game .ach-grid { padding: 0 14px 14px; }
+
+/* Op je gemak */
+.tn-rows { display: flex; flex-direction: column; gap: 8px; }
+.tn-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; color: var(--ink); }
+.tn-row:hover { border-color: var(--line-2); }
+.tn-row.mine { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tn-row.done { opacity: .75; }
+.tn-row .gi.sm { width: 34px; height: 34px; border-radius: 10px; flex: none; }
+.tn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tn-main b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tn-main small { color: var(--muted); font-size: 12.5px; }
+.tn-row .chev { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.tn-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: none; }
+.tn-list { display: flex; flex-direction: column; gap: 4px; }
+.tn-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); }
+.tn-card .ui-art { width: 40px; height: 40px; flex: none; }
+.tn-card > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.tn-card small { color: var(--muted); font-size: 13px; }
+.mode-banner.async .btn { margin-left: auto; flex: none; }

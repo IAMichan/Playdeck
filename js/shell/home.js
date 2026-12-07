@@ -50,8 +50,9 @@
     const p = App.profile.active(), PR = App.progress;
     const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();
     const daily = PR.dailyGames(), done = PR.dailyDoneCount();
-    const tile = (ic, title, sub, hash, color) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
-      S.art(ic, 'mt-art'), h('b', null, title), h('small', null, sub));
+    const tile = (ic, title, sub, hash, color, n) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
+      S.art(ic, 'mt-art'), n ? h('span', { class: 'mt-badge', 'aria-label': n + ' keer aan zet' }, n) : null, h('b', null, title), h('small', null, sub));
+    const turns = S.turns ? S.turns.count() : 0;
     return h('div', { class: 'play-strip' },
       h('div', { class: 'ps-top' },
         h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
@@ -64,10 +65,13 @@
           S.art('calendar', 'mt-art'),
           h('div', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? 'Alles voltooid. Morgen weer!' : done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels')),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
+      turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/beurten') }, S.art('bell', 'mt-art', '#F2C641'),
+        h('div', null, h('b', null, 'Jij bent aan zet'), h('small', null, turns === 1 ? 'In 1 potje Op je gemak' : 'In ' + turns + ' potjes Op je gemak')), icon('arrowR', 'chev')) : null,
       h('div', { class: 'mode-tiles' },
         tile('trophy', 'Spelavond', '2 tot 8 spelers', '#/party', 'var(--c-kaart)'),
         tile('nearby', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
         tile('online', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
+        tile('clock', 'Op je gemak', turns ? 'Jij bent aan zet' : 'Om de beurt, wanneer het uitkomt', '#/beurten', 'var(--c-bord)', turns),
         tile('friends', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
   }
 

@@ -240,3 +240,157 @@ declare p sk_players := sk_auth(p_id, p_secret);
 begin
   update sk_rooms set status = 'closed' where id = p_room and (host_id = p.id or guest_id = p.id);
 end $$;;
+
+-- ---------- Op je gemak: beurtspellen zonder dat je tegelijk online hoeft te zijn ----------
+-- Een potje bewaart alleen de zettenlijst; de spelregels draaien in de app (zetten worden opnieuw
+-- afgespeeld vanaf de seed). De server bewaakt wie aan zet is en de volgorde van de zetten.
+create table if not exists sk_async (
+  id uuid primary key default gen_random_uuid(),
+  code text,
+  game text not null check (game ~ '^[a-z0-9-]{1,40}$'),
+  options jsonb not null default '{}'::jsonb,
+  seed bigint not null,
+  p0 uuid not null references sk_players(id) on delete cascade,
+  p1 uuid references sk_players(id) on delete cascade,
+  turn smallint not null default 0 check (turn in (0, 1)),
+  n integer not null default 0,
+  moves jsonb not null default '[]'::jsonb check (pg_column_size(moves) < 65536),
+  status text not null default 'open' check (status in ('open', 'active', 'done')),
+  winner smallint check (winner in (-1, 0, 1)),
+  resigned smallint check (resigned in (0, 1)),
+  seen0 integer not null default 0,
+  seen1 integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);;
+create unique index if not exists sk_async_code on sk_async (code) where status = 'open';;
+create index if not exists sk_async_p0 on sk_async (p0, status, updated_at);;
+create index if not exists sk_async_p1 on sk_async (p1, status, updated_at);;
+alter table sk_async enable row level security;;
+
+-- interne weergave van een potje voor speler p (zonder zetten)
+create or replace function sk_async_row(a sk_async, p uuid) returns json
+language sql security definer set search_path = public stable as $$
+  select json_build_object(
+    'id', a.id, 'code', a.code, 'game', a.game, 'options', a.options, 'seed', a.seed,
+    'seat', case when a.p0 = p then 0 else 1 end, 'turn', a.turn, 'n', a.n, 'status', a.status,
+    'winner', a.winner, 'resigned', a.resigned, 'updated_at', a.updated_at,
+    'my_turn', a.status = 'active' and ((a.turn = 0 and a.p0 = p) or (a.turn = 1 and a.p1 = p)),
+    'unseen', greatest(0, a.n - case when a.p0 = p then a.seen0 else a.seen1 end),
+    'players', json_build_array(
+      (select json_build_object('name', name, 'avatar', avatar, 'friend_code', friend_code) from sk_players where id = a.p0),
+      (select json_build_object('name', name, 'avatar', avatar, 'friend_code', friend_code) from sk_players where id = a.p1)))
+$$;;
+revoke all on function sk_async_row(sk_async, uuid) from public;;
+
+-- nieuw potje: tegen een vriend (p_friend = vriendcode) of met een uitnodigingscode (p_friend leeg)
+create or replace function sk_async_create(p_id uuid, p_secret text, p_game text, p_options jsonb, p_friend text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); f sk_players; a sk_async; v_code text;
+begin
+  if (select count(*) from sk_async where (p0 = p.id or p1 = p.id) and status <> 'done') >= 50 then raise exception 'too many games'; end if;
+  if coalesce(trim(p_friend), '') <> '' then
+    select * into f from sk_players where friend_code = upper(trim(p_friend));
+    if not found then raise exception 'unknown code'; end if;
+    if f.id = p.id then raise exception 'own code'; end if;
+    insert into sk_async (game, options, seed, p0, p1, status)
+    values (p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, f.id, 'active') returning * into a;
+  else
+    loop
+      v_code := upper(substr(translate(encode(gen_random_bytes(6), 'base64'), '+/=0O1Il', 'XYZABCDE'), 1, 6));
+      exit when not exists (select 1 from sk_async where code = v_code and status = 'open');
+    end loop;
+    insert into sk_async (code, game, options, seed, p0, status)
+    values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, 'open') returning * into a;
+  end if;
+  return sk_async_row(a, p.id);
+end $$;;
+
+create or replace function sk_async_join(p_id uuid, p_secret text, p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); a sk_async;
+begin
+  select * into a from sk_async where code = upper(trim(p_code)) and status = 'open' for update;
+  if not found then
+    -- al meegedaan: geef het bestaande potje terug
+    select * into a from sk_async where code = upper(trim(p_code)) and (p0 = p.id or p1 = p.id) order by created_at desc limit 1;
+    if found then return sk_async_row(a, p.id); end if;
+    raise exception 'game not found';
+  end if;
+  if a.p0 = p.id then return sk_async_row(a, p.id); end if;
+  update sk_async set p1 = p.id, status = 'active', updated_at = now() where id = a.id returning * into a;
+  insert into sk_friends values (a.p0, p.id) on conflict do nothing;
+  insert into sk_friends values (p.id, a.p0) on conflict do nothing;
+  return sk_async_row(a, p.id);
+end $$;;
+
+-- mijn potjes: lopend en de laatste afgelopen
+create or replace function sk_async_list(p_id uuid, p_secret text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  return coalesce((select json_agg(sk_async_row(a, p.id) order by a.updated_at desc) from sk_async a
+    where (a.p0 = p.id or a.p1 = p.id) and (a.status <> 'done' or a.id in (
+      select d.id from sk_async d where (d.p0 = p.id or d.p1 = p.id) and d.status = 'done' order by d.updated_at desc limit 20))), '[]'::json);
+end $$;;
+
+-- één potje met zetten (vanaf zet p_after); markeert ze als gezien
+create or replace function sk_async_get(p_id uuid, p_secret text, p_game uuid, p_after integer) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); a sk_async; v json;
+begin
+  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id);
+  if not found then raise exception 'game not found'; end if;
+  if a.p0 = p.id then update sk_async set seen0 = a.n where id = a.id; else update sk_async set seen1 = a.n where id = a.id; end if;
+  v := sk_async_row(a, p.id);
+  return (v::jsonb || jsonb_build_object('moves',
+    (select coalesce(jsonb_agg(e order by i), '[]'::jsonb) from jsonb_array_elements(a.moves) with ordinality t(e, i) where i > greatest(coalesce(p_after, 0), 0))))::json;
+end $$;;
+
+-- een zet: alleen de speler aan zet, en alleen als zet nummer p_n (voorkomt dubbel versturen)
+-- p_next = wie daarna aan zet is; p_winner = null (loopt nog), -1 (gelijk), 0 of 1
+create or replace function sk_async_move(p_id uuid, p_secret text, p_game uuid, p_n integer, p_move jsonb, p_next integer, p_winner integer) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); a sk_async; seat int;
+begin
+  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id) for update;
+  if not found then raise exception 'game not found'; end if;
+  if a.status <> 'active' then raise exception 'game not active'; end if;
+  seat := case when a.p0 = p.id then 0 else 1 end;
+  if a.turn <> seat then raise exception 'not your turn'; end if;
+  if p_n <> a.n then raise exception 'out of sync'; end if;
+  if pg_column_size(p_move) > 2048 then raise exception 'move too large'; end if;
+  if p_next not in (0, 1) or (p_winner is not null and p_winner not in (-1, 0, 1)) then raise exception 'invalid'; end if;
+  update sk_async set moves = moves || jsonb_build_array(p_move), n = n + 1, turn = p_next,
+    status = case when p_winner is null then 'active' else 'done' end, winner = p_winner, updated_at = now(),
+    seen0 = case when seat = 0 then n + 1 else seen0 end, seen1 = case when seat = 1 then n + 1 else seen1 end
+  where id = a.id returning * into a;
+  return sk_async_row(a, p.id);
+end $$;;
+
+-- opgeven (of een open uitnodiging intrekken)
+create or replace function sk_async_resign(p_id uuid, p_secret text, p_game uuid) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); a sk_async; seat int;
+begin
+  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id) for update;
+  if not found then raise exception 'game not found'; end if;
+  if a.status = 'open' then delete from sk_async where id = a.id; return json_build_object('deleted', true); end if;
+  if a.status = 'done' then return sk_async_row(a, p.id); end if;
+  seat := case when a.p0 = p.id then 0 else 1 end;
+  update sk_async set status = 'done', winner = 1 - seat, resigned = seat, updated_at = now() where id = a.id returning * into a;
+  return sk_async_row(a, p.id);
+end $$;;
+
+-- licht: hoeveel potjes wachten op mij (voor meldingen, ook vanuit de service worker)
+create or replace function sk_async_inbox(p_id uuid, p_secret text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  return (select json_build_object('my_turn', count(*) filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))),
+    'latest', max(updated_at) filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))),
+    'games', coalesce(json_agg(json_build_object('id', id, 'game', game, 'updated_at', updated_at,
+      'from', (select name from sk_players where id = case when p0 = p.id then p1 else p0 end)))
+      filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))), '[]'::json))
+    from sk_async where (p0 = p.id or p1 = p.id) and status <> 'done');
+end $$;;
