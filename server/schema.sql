@@ -163,7 +163,8 @@ grant select, insert on sk_messages to authenticated;;
 grant usage on sequence sk_messages_id_seq to authenticated;;
 
 -- ---------- functies ----------
--- je eigen speler, of een fout; houdt last_seen bij
+-- je eigen speler, of een fout; houdt last_seen bij. Staat ook in de API (onschadelijk): het platform haalt
+-- rechten weg op functies die er niet in staan, en de andere functies roepen hem aan.
 create or replace function sk_me(p_id uuid) returns uuid
 language plpgsql security invoker set search_path = public as $$
 begin
@@ -412,20 +413,14 @@ create policy sk_cloud_own on sk_cloud for all to authenticated
 grant select, insert, update, delete on sk_cloud to authenticated;;
 grant usage on sequence sk_cloud_rev to authenticated;;
 
--- de ingelogde gebruiker, of een fout
-create or replace function sk_cloud_user() returns uuid
-language plpgsql stable security invoker set search_path = public as $$
-declare v uuid := auth.uid();
-begin
-  if v is null then raise exception 'unauthorized' using errcode = '28000'; end if;
-  return v;
-end $$;;
+-- (geen interne hulpfunctie: het platform haalt rechten weg op functies die niet in de API staan)
+drop function if exists sk_cloud_user();;
 
 -- hoeveel er in de cloud staat (voor de keuze bij de eerste keer koppelen)
 create or replace function sk_cloud_info() returns json
 language sql security invoker set search_path = public stable as $$
   select json_build_object('keys', count(*) filter (where value is not null), 'rev', coalesce(max(rev), 0), 'updated_at', max(updated_at))
-  from sk_cloud where user_id = sk_cloud_user()
+  from sk_cloud where user_id = (select auth.uid())
 $$;;
 
 -- wijzigingen na p_after, oudste eerst, per 500
@@ -433,15 +428,16 @@ create or replace function sk_cloud_pull(p_after bigint)
 returns table (key text, value jsonb, rev bigint)
 language sql security invoker set search_path = public stable as $$
   select c.key, c.value, c.rev from sk_cloud c
-  where c.user_id = sk_cloud_user() and c.rev > coalesce(p_after, 0)
+  where c.user_id = (select auth.uid()) and c.rev > coalesce(p_after, 0)
   order by c.rev limit 500
 $$;;
 
 -- p_items = [{ "k": sleutel, "v": waarde of null }]; geeft de hoogste rev terug
 create or replace function sk_cloud_push(p_items jsonb) returns bigint
 language plpgsql security invoker set search_path = public as $$
-declare v_user uuid := sk_cloud_user(); v_rev bigint := 0;
+declare v_user uuid := auth.uid(); v_rev bigint := 0;
 begin
+  if v_user is null then raise exception 'unauthorized' using errcode = '28000'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 500 then raise exception 'invalid items'; end if;
   insert into sk_cloud as c (user_id, key, value)
   select v_user, i->>'k', nullif(i->'v', 'null'::jsonb) from jsonb_array_elements(p_items) i where coalesce(i->>'k', '') <> ''
@@ -454,15 +450,13 @@ end $$;;
 -- alles van deze gebruiker weg (dit toestel naar de cloud zetten, of cloudgegevens verwijderen)
 create or replace function sk_cloud_reset() returns void
 language sql security invoker set search_path = public as $$
-  delete from sk_cloud where user_id = sk_cloud_user()
+  delete from sk_cloud where user_id = (select auth.uid())
 $$;;
 
-revoke all on function sk_cloud_user() from public, anon;;
 revoke all on function sk_cloud_info() from public, anon;;
 revoke all on function sk_cloud_pull(bigint) from public, anon;;
 revoke all on function sk_cloud_push(jsonb) from public, anon;;
 revoke all on function sk_cloud_reset() from public, anon;;
-grant execute on function sk_cloud_user() to authenticated;;
 grant execute on function sk_cloud_info() to authenticated;;
 grant execute on function sk_cloud_pull(bigint) to authenticated;;
 grant execute on function sk_cloud_push(jsonb) to authenticated;;
