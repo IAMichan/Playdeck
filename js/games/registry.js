@@ -44,6 +44,8 @@ self.PLAYDECK_GAMES = [
   'four-in-a-row',
   'reversi',
   'chess',
+  'checkers',
+  'mancala',
   'dots-and-boxes',
   'sea-battle',
   'pool',
