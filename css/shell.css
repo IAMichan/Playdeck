@@ -306,7 +306,6 @@
 .lv-nums b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .lv-nums span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
 @media (max-width: 520px) { .lv-head { grid-template-columns: auto 1fr; } .lv-head > .btn { grid-column: 1 / -1; } .lv-nums { gap: 14px; } }
-.lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
 .lv-tile { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); cursor: pointer; padding: 0; font: inherit; transition: border-color .15s, transform .15s; }
 .lv-tile b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 .lv-tile:hover:not(:disabled) { border-color: var(--ink-2); }

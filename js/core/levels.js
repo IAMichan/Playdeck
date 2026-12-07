@@ -10,7 +10,8 @@
                                                     // data = what the game passed as ctx.finish({ data })
          stars?: [one, two, three] | (res) → 0..3,  // thresholds for res.score in the direction of game.score.better
        },
-       worlds?: [['Start', 1], ['Advanced', 21]],   // optional chapters on the level map
+       worlds?: [['Start', 1], ['Advanced', 21, 'attic']], // optional chapters on the level map; the third item picks
+                                                    // a scene for the path (see SCENES in js/shell/levels.js)
      }
    In a level the game gets ctx.mode === 'level', ctx.session.level = n and a fixed ctx.rng (seed per level),
    and finishes with the usual ctx.finish({ win, score, hints }). The shell handles stars, unlocking and XP. */
