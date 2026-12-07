@@ -16,7 +16,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
   const RACE = { 8: 120, 10: 180, 12: 270 };
 
   // Levels: grotere rasters, meer woorden, alleen schuin en achterstevoren, een geheime lijst en tot slot tegen de klok.
@@ -297,7 +297,7 @@
       ctx.on(gridEl, 'pointerup', up);
       ctx.on(gridEl, 'pointercancel', (e) => { if (e.pointerId !== pid) return; pid = null; start = -1; cur = null; showDrag(null); });
 
-      root.append(...[seg ? h('div', { class: 'g-row' }, seg) : null, modeSeg ? h('div', { class: 'g-row' }, modeSeg) : null, bar, head, gridEl, list].filter(Boolean));
+      root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, bar, head, gridEl, list].filter(Boolean));
       timer.start();
     },
   });

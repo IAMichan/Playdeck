@@ -134,5 +134,18 @@
       const info = await call('sk_quickmatch', { p_game: game.id, p_options: options || {} });
       return { info, transport: roomTransport(info.room) };
     },
+
+    /** Op je gemak: beurtspellen die je elk op je eigen moment speelt. De server bewaart de zetten. */
+    async: {
+      /** friend = vriendcode, of leeg voor een uitnodigingscode. */
+      create: (game, options, friend) => call('sk_async_create', { p_game: game.id, p_options: options || {}, p_friend: friend || '' }),
+      join: (code) => call('sk_async_join', { p_code: String(code || '').trim().toUpperCase() }),
+      list: () => call('sk_async_list', {}),
+      get: (id, after) => call('sk_async_get', { p_game: id, p_after: after || 0 }),
+      move: (id, n, move, next, winner) => call('sk_async_move', { p_game: id, p_n: n, p_move: move, p_next: next, p_winner: winner == null ? null : winner }),
+      resign: (id) => call('sk_async_resign', { p_game: id }),
+      /** Met id en geheim, zonder token: zo kan de service worker het ook (js/shell/turns.js, sw.js). */
+      async inbox() { const a = await account(); return rpc('sk_async_inbox', { p_id: a.id, p_secret: a.secret }); },
+    },
   };
 })(window.App);

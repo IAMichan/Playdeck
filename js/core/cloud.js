@@ -97,7 +97,7 @@
       catch (e) { if (e.status !== 400 && e.status !== 401) throw e; setAnon(null); }
     }
     let altcha = null;
-    try { altcha = await solvePow(await authRequest('/challenge', undefined, null, 'GET')); } catch (e) { if (e.status) throw e; }
+    try { altcha = await solvePow(await authRequest('/challenge', undefined, null, 'GET')); } catch (e) { if (e.status && e.status !== 404) throw e; } // 404: botbescherming uit
     setAnon(await authRequest('/signup/anonymous', altcha ? { altcha } : {}));
     return anon.access_token;
   }

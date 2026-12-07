@@ -107,7 +107,7 @@
       const secret = uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
       const rows = []; let cur = Array(len).fill(-1), over = false;
       const seg = isLevel ? null : ctx.optionSeg('len', [[4, '4 pinnen'], [5, '5 pinnen']], 4);
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const list = h('div', { class: 'ck' });
       const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': 'kleur ' + (i + 1), onclick: () => add(i) })));
       const submit = h('button', { class: 'btn primary', onclick: guess }, 'Controleer');

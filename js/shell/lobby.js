@@ -33,6 +33,7 @@
     });
     return out;
   }
+  S.gamePrefs = prefs;
   const meMeta = () => { const p = App.profile.active(); return { n: p.name, a: p.avatar }; };
 
   /* ---------- het spel starten zodra er een verbinding is ---------- */

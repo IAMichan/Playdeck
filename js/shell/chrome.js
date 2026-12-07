@@ -37,8 +37,9 @@
     if (hs === '#/party') return '#/party';
     const lv = /^#\/([a-z0-9-]+)\/level\//.exec(hs);
     if (lv) return '#/' + lv[1] + '/levels';
+    if (hs.startsWith('#/beurt')) return '#/beurten';
     const m = /^#\/(nearby|online|join)/.exec(hs);
     return m ? '#/' + (m[1] === 'join' ? 'online' : m[1]) : '#/';
   }
-  const noRestart = (s) => !!(s && /^(nearby|online|race|party)$/.test(s.mode));
+  const noRestart = (s) => !!(s && /^(nearby|online|race|party|async)$/.test(s.mode));
 })(window.App);

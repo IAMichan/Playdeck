@@ -15,8 +15,8 @@
 
   /* ---------- router ----------
      #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
-     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> */
-  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online' };
+     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id> */
+  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online', beurten: 'Op je gemak', beurt: 'Op je gemak' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     const path = location.hash.replace(/^#\/?/, '');
@@ -24,6 +24,7 @@
     const param = rest.join('/') || null;
     S.unmount();
     S.lobbyCleanup && S.lobbyCleanup();
+    S.turnsCleanup && S.turnsCleanup();
     const game = App.byId[head];
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
     document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Playdeck';
