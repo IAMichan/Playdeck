@@ -49,6 +49,7 @@
 
   App.register({
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Drop blocks on the board and clear full rows and columns.', 'Zet blokken op het bord en maak rijen en kolommen vol.'),
     tags: 'blokken puzzel rijen kolommen blocks grid lines combo',
     daily: true,

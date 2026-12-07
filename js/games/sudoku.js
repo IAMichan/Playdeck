@@ -102,6 +102,7 @@
 
   App.register({
     id: 'sudoku', name: 'Sudoku', cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },

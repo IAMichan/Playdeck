@@ -51,6 +51,7 @@
 
   App.register({
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),
     tags: 'match 3 drie op een rij edelstenen wisselen gems swap combo cascade',
     daily: true,

@@ -36,14 +36,24 @@
     art: 'string', // illustrated game icon, SVG content for viewBox 0 0 48 48 (otherwise App.GAME_ART[id] or icon)
     levels: 'object', // { count, get(n) → { options, goal?, pass?, stars? }, worlds? }, see js/core/levels.js
     achievements: 'object', // [{ id, name, desc, test(ev, stats) }] the game's own achievements
+    by: 'any', // who made the game: a GitHub username, or a list of them (credits, changelog and the help dialog)
+    added: 'string', // when the game was added, 'YYYY-MM-DD' (changelog in Settings)
+    credits: 'string', // optional thanks: inspiration, sounds, word lists or other work by others
   };
+  const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+  /** The makers of a game as a list of GitHub usernames (empty if unknown). */
+  App.authors = (g) => (g && g.by ? [].concat(g.by) : []);
+  /** Link to a maker's GitHub profile. */
+  App.authorUrl = (name) => 'https://github.com/' + encodeURIComponent(name);
 
   /** Checks a game against the contract. Returns a list of errors (empty = OK). */
   App.validateGame = function (g) {
     const errors = [];
     if (!g || typeof g !== 'object') return ['register() expects an object'];
     for (const [k, t] of Object.entries(REQUIRED)) if (typeof g[k] !== t) errors.push(`"${k}" is missing or not a ${t}`);
-    for (const [k, t] of Object.entries(OPTIONAL)) if (g[k] != null && typeof g[k] !== t) errors.push(`"${k}" must be a ${t}`);
+    for (const [k, t] of Object.entries(OPTIONAL)) if (g[k] != null && t !== 'any' && typeof g[k] !== t) errors.push(`"${k}" must be a ${t}`);
+    if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
+    if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');
     if (g.cat && !App.CATS[g.cat]) errors.push(`unknown category "${g.cat}" (choose from ${Object.keys(App.CATS).join(', ')})`);

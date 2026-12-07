@@ -63,6 +63,7 @@
   })();
   App.register({
     id: 'double-up', name: T('Double Up', 'Verdubbel'), cat: 'puzzle',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
     tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,

@@ -73,6 +73,7 @@
 
   App.register({
     id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,

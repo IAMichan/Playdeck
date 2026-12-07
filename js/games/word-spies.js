@@ -140,6 +140,7 @@
 
   App.register({
     id: 'word-spies',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Word Spies', 'Woordspionnen'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'

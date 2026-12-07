@@ -477,6 +477,7 @@
 
   const game = App.registerBoardGame({
     id: 'chess', name: T('Chess', 'Schaken'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('The classic strategy game: checkmate the other king.', 'Het klassieke denkspel: zet de koning van de ander mat.'),
     tags: 'chess schaak koning dame toren loper paard pion mat king queen rook bishop knight pawn checkmate',
     icon: '<path d="M7 20.5h11"/><path d="M8.6 20.5c0-3.6 1.6-5.6 3.4-7.1-1.6.7-3.4.9-4.3-.1-.8-1.1-.2-2.3 1-3.3C10.4 8.3 11.4 6.6 12 4.5l1.4 1.6c3.5.3 5.6 3.2 5.6 7.4 0 2.8-.5 5-1 7"/><path d="M12.6 9.1h.01"/>',

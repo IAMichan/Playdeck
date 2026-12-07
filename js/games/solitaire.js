@@ -142,6 +142,7 @@
 
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Classic Klondike: build up every suit in order.', 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.'),
     tags: 'solitaire klondike kaarten patience spider spin vegas',
     daily: true,

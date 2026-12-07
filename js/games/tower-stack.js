@@ -14,6 +14,7 @@
 
   App.register({
     id: 'tower-stack', name: T('Tower Stack', 'Torenbouwer'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Tap at the right moment and stack your tower to the clouds.', 'Tik op het goede moment en bouw je toren tot in de wolken.'),
     tags: 'toren stapelen timing tik tower stack tap timing blocks',
     daily: true,

@@ -237,6 +237,7 @@
 
   App.register({
     id: 'draw-guess',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'

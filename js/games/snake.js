@@ -67,6 +67,7 @@
 
   App.register({
     id: 'snake', name: T('Snake', 'Slang'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T("Eat, grow and don't hit yourself. Faster and faster.", 'Eet, groei en raak jezelf niet. Steeds sneller.'),
     tags: 'snake worm',
     daily: true,

@@ -231,6 +231,7 @@
 
   App.registerBoardGame({
     id: 'pool', name: T('Pool', 'Pool'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Eight-ball on a felt table. Pocket your group, then the black.', 'Eight-ball op een groen laken. Pot je groep, daarna de zwarte.'),
     tags: 'pool billiards biljart eight ball 8-ball snooker keu cue',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M11 10.6h2l-1 3"/>',

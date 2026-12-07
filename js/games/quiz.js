@@ -1278,6 +1278,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
 
   App.register({
     id: 'quiz', name: 'Quiz', cat: 'trivia',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
     badge: T('New', 'Nieuw'),

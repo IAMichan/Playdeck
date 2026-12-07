@@ -61,6 +61,7 @@
 
   App.register({
     id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
     daily: true,

@@ -173,6 +173,7 @@
 
   App.register({
     id: 'scrap-climb', name: T('Scrap Climb', 'Schroottoren'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Climb a wobbly tower of junk with nothing but a plunger on a stick.', 'Beklim een wankele toren van schroot met alleen een ontstopper aan een stok.'),
     tags: 'klimmen physics ontstopper robot frustrerend climb plunger hard funny',
     score: { unit: 'time', better: 'min' },

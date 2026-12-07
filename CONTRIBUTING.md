@@ -18,7 +18,10 @@ The app itself has no build step and no dependencies: plain JavaScript files in 
 node tools/new-game.mjs spaceship "Spaceship" arcade
 ```
 
-That creates `js/games/spaceship.js` and adds the game to the registry. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
+That creates `js/games/spaceship.js` and adds the game to the registry. Your GitHub username goes into `by`
+(pass `--by <username>` or set `git config github.user`) and today's date into `added`: that is how you get the
+credits with your game, in the changelog and on the credits page. Built on someone else's work (sounds, a word list,
+a game idea)? Thank them in `credits`. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
 
 ## Languages
 

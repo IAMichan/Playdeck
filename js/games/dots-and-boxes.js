@@ -144,6 +144,7 @@
 
   const game = App.registerBoardGame({
     id: 'dots-and-boxes', name: T('Dots and Boxes', 'Kamertje verhuren'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Draw lines and close the most boxes.', 'Trek lijntjes en sluit de meeste vakjes.'),
     tags: 'dots and boxes stippen lijnen hokjes',
     icon: '<circle cx="5" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="19" cy="5" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><circle cx="19" cy="19" r="1.2" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',

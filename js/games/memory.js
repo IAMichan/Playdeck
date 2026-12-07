@@ -280,6 +280,7 @@
 
   App.register({
     id: 'memory', name: 'Memory', cat: 'puzzle',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
     tags: 'geheugen paren kaarten pairs cards concentration',
     daily: true,

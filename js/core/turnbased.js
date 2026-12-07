@@ -109,6 +109,7 @@
     const game = {
       id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
+      by: def.by, added: def.added, credits: def.credits,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, setup: true,
       async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
