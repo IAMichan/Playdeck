@@ -71,3 +71,20 @@ test('a player from before accounts is taken over with its secret', async ({ pag
   const online = await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:p:p1:online')));
   expect(online).toMatchObject({ id: 'oud-id', owner: ANON_USER });
 });
+
+test('friends list keeps names readable on a narrow phone', async ({ page, context }) => {
+  await fakeServer(context);
+  // registered later, so it takes precedence over the empty friends list of fakeServer
+  await context.route(/\/rest\/v1\/rpc\/sk_friends/, (route) => route.request().method() === 'OPTIONS'
+    ? route.fulfill({ status: 204, headers: cors })
+    : route.fulfill({ headers: cors, json: [{ friend_code: 'NIEUW1', name: 'Player', avatar: '🦊', level: 1, xp: 0, last_seen: new Date().toISOString(), today: {} }] }));
+  await page.setViewportSize({ width: 320, height: 700 });
+  await skipIntros(page);
+  await page.goto('./#/friends');
+  const name = page.locator('.friend .fr-main b');
+  await expect(name).toHaveText(/Player/);
+  // the daily squares go under the name instead of squeezing it into a narrow column
+  const box = await name.boundingBox();
+  expect(box.height).toBeLessThan(30);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});

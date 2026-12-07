@@ -161,9 +161,11 @@
 .pf-lv { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .pf-lv span { color: var(--muted); }
 .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.pf-stats .stat { display: flex; flex-direction: column; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
-.pf-stats .stat span { color: var(--muted); font-size: 12px; }
+.pf-stats .stat { display: flex; flex-direction: column; min-width: 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.pf-stats .stat span { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .pf-stats .stat b { font-size: 19px; font-variant-numeric: tabular-nums; }
+/* on the narrowest phones a label like "Achievements" does not fit in a third of the width */
+@media (max-width: 360px) { .pf-stats { grid-template-columns: repeat(2, 1fr); } }
 .pf-list, .pp-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 560; transition: border-color .15s, background .15s; }
 .pf-chip:hover { border-color: var(--line-2); }
@@ -196,12 +198,15 @@
 .fc-card { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .fc-card small { display: block; color: var(--muted); font-size: 12px; }
 .fc { font: 700 24px var(--mono); letter-spacing: .18em; }
-.friend { grid-template-columns: auto 1fr auto; align-items: center; }
+.friend { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .friend.me { background: var(--accent-soft); }
 .friends > .pg-note { padding: 14px; }
 .fr-main { display: flex; flex-direction: column; min-width: 0; }
+.fr-main b { overflow-wrap: anywhere; }
 .fr-main small { color: var(--muted); font-size: 12px; }
-.fr-daily { display: flex; gap: 3px; }
+/* the daily squares go on their own line under the name, so they never squeeze it (one square per daily game) */
+.fr-daily { grid-column: 2; display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.fr-daily:empty { display: none; }
 .fd { width: 9px; height: 9px; border-radius: 3px; background: var(--surface-3); }
 .fd.win { background: var(--ok); }
 .fd.lose { background: var(--bad); }
