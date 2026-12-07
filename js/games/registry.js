@@ -13,6 +13,7 @@ self.PLAYDECK_GAMES = [
   'transit',
   'double-up',
   'block-fit',
+  'merge-tiles',
   'gem-swap',
   'minesweeper',
   'sliding-puzzle',
@@ -46,6 +47,7 @@ self.PLAYDECK_GAMES = [
   'dots-and-boxes',
   'sea-battle',
   'pool',
+  'dice-five',
   'crazy-eights',
   'solitaire',
 ];
