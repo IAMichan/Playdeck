@@ -4,6 +4,6 @@
 
 ## Gecontroleerd
 
-- [ ] `node tools/check.mjs` gedraaid en `sw.js` meegecommit
+- [ ] Bijgewerkt met `main` en `node tools/check.mjs` slaagt
 - [ ] `npm run lint` en `npm test` slagen lokaal (of ik laat CI het controleren)
 - [ ] Werkt offline en op een telefoonscherm
