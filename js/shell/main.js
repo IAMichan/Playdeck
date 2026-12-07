@@ -80,7 +80,7 @@
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           nw && nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Restart the app to update.', 'Nieuwe versie geladen. Herstart de app om bij te werken.'), 4000);
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Reload to update.', 'Nieuwe versie geladen. Herlaad om bij te werken.'), Infinity, { label: T('Reload', 'Herladen'), run: () => location.reload() });
           });
         });
       }).catch((e) => console.warn('[Playdeck] service worker not registered', e));

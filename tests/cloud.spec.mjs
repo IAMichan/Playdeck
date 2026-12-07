@@ -78,7 +78,7 @@ async function signIn(page) {
   await page.goto('./#/profile');
   await enterCode(page);
   await expect(page.locator('.cloud-card')).toContainText('speler@example.nl');
-  await expect(page.locator('.cloud-card')).toContainText('Synced on');
+  await expect(page.locator('.cloud-card')).toContainText('Automatic sync on · last synced');
 }
 
 test('signing in is optional and syncs progress to a second device', async ({ browser }) => {
@@ -149,7 +149,7 @@ test('with progress on both sides you choose which one to keep', async ({ browse
   await enterCode(page);
   await expect(page.getByRole('dialog')).toContainText('Your account already has progress');
   await page.getByRole('button', { name: 'Use the progress from the cloud' }).click();
-  await expect(page.locator('.cloud-card')).toContainText('Synced on');
+  await expect(page.locator('.cloud-card')).toContainText('Automatic sync on · last synced');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:profiles'))[0].name)).toBe('Cloud');
   expect(await page.evaluate(() => localStorage.getItem('playdeck:p:p1:g:memory:best:normal'))).toBeNull();
   await ctx.close();
