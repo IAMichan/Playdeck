@@ -470,3 +470,33 @@
 .fb-trap { position: absolute !important; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .fb-error { margin: 10px 0 0 !important; color: var(--bad) !important; font-size: 13px; font-weight: 600; }
 .fb-error:empty { display: none; }
+
+/* ---------- Daily: friends ---------- */
+.friends-note { color: var(--ink-2); cursor: pointer; background: none; border: 0; font: inherit; font-weight: 620; width: 100%; padding: 0; }
+.friends-note[hidden] { display: none; }
+.lb-waiting { border-top: 1px solid var(--line); }
+.lb > .btn { margin: 0 14px 14px; align-self: flex-start; }
+
+/* ---------- Surprise me ---------- */
+.surprise-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); cursor: pointer; text-align: left; color: var(--ink); transition: border-color .15s, transform .1s; }
+.surprise-btn:hover { border-color: var(--line-2); }
+.surprise-btn:active { transform: scale(.985); }
+.surprise-btn .ui-art { width: 40px; height: 40px; flex: none; }
+.surprise-btn > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.surprise-btn b { font-weight: 620; }
+.surprise-btn small { color: var(--muted); font-size: 13px; }
+.surprise-btn .chev { width: 18px; height: 18px; color: var(--muted); }
+.mode-banner.surprise .btn { margin-left: auto; }
+.surprise-note { text-align: center; margin-top: 6px; }
+
+/* ---------- Ghost duel ---------- */
+.ghost-hud { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+.gh-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.gh-av { font-size: 18px; line-height: 1; flex: none; }
+.gh-line { min-width: 0; font-variant-numeric: tabular-nums; }
+.gh-track { position: relative; height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.gh-track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 99px; transition: width .2s linear; }
+.gh-them { background: color-mix(in srgb, var(--ink) 22%, transparent); }
+.gh-me { background: var(--accent); top: 2px !important; bottom: 2px !important; }
+.ghost-hud[data-state="ahead"] .gh-line { color: var(--ok); }
+.ghost-hud[data-state="behind"] .gh-line { color: var(--bad); }

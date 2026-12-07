@@ -51,6 +51,7 @@
     id: 'schwazi',
     name: 'Schwazi',
     cat: 'arcade',
+    surprise: false, // a picker for a group, not a round you finish: not for 'Surprise me'
     desc: T('Everyone puts a finger on the screen: who gets picked?', 'Iedereen een vinger op het scherm: wie wordt er gekozen?'),
     tags: 'kiezer finger chooser vinger kiezen wie begint who starts teams volgorde order random willekeurig party feest',
     badge: T('New', 'Nieuw'),

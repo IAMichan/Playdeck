@@ -68,18 +68,41 @@
     const games = PR.dailyGames();
     return 'Playdeck #' + App.dayNumber() + '\n' + games.map((g) => { const r = PR.dailyResult(g.id); return (r ? (r.win ? '🟩' : '🟥') : '⬜') + ' ' + g.name + (r && r.win ? ' ' + PR.formatScore(g, r.score) : ''); }).join('\n') + '\n🔥 ' + PR.currentStreak();
   }
+  /** Today's leaderboards per game: among your friends (once you have an online player) or the whole world. */
   function boardTabs(games) {
     const wrap = h('div', { class: 'board-wrap' });
     const body = h('div', { class: 'lb' });
-    const load = (g) => {
-      body.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+    const hasPlayer = !!App.profile.get('online', null);
+    let scope = hasPlayer ? App.store.get('dailyScope', 'friends') : 'world', game = games[0];
+    const note = (text) => h('p', { class: 'pg-note' }, text);
+    const row = (r, g) => h('div', { class: 'lb-row' + (r.me ? ' me' : '') }, h('span', { class: 'lb-rank' }, r.rank), h('span', { class: 'lb-av' }, r.avatar), h('b', null, r.name + (r.me ? T(' (you)', ' (jij)') : '')), h('span', { class: 'lb-sc' }, PR.formatScore(g, r.score)));
+    const load = () => {
+      const g = game, want = scope;
+      if (!g) return;
+      body.replaceChildren(note(T('Loading…', 'Laden…')));
+      const stale = () => g !== game || want !== scope;
+      if (scope === 'friends') {
+        App.online.friendsDaily(g).then((f) => {
+          if (stale()) return;
+          if (!f || f.total <= 1) {
+            body.replaceChildren(note(T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.')), h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')));
+            return;
+          }
+          const rows = f.done.map((r) => row({ rank: r.rank, avatar: r.avatar, name: r.name, score: r.res.score, me: r.me }, g));
+          const waiting = f.waiting.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + f.waiting.map((r) => r.avatar + ' ' + r.name + (r.me ? T(' (you)', ' (jij)') : '')).join(', ')) : null;
+          body.replaceChildren(...(rows.length ? rows : [note(T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.'))]), waiting);
+        }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
+        return;
+      }
       App.online.dailyBoard(g).then((rows) => {
+        if (stale()) return;
         const me = App.online.friendCode();
-        body.replaceChildren(...(rows && rows.length ? rows.map((r) => h('div', { class: 'lb-row' + (r.friend_code === me ? ' me' : '') }, h('span', { class: 'lb-rank' }, r.rank), h('span', { class: 'lb-av' }, r.avatar), h('b', null, r.name), h('span', { class: 'lb-sc' }, PR.formatScore(g, r.score)))) : [h('p', { class: 'pg-note' }, T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]));
-      }).catch(() => body.replaceChildren(h('p', { class: 'pg-note' }, T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))));
+        body.replaceChildren(...(rows && rows.length ? rows.map((r) => row({ rank: r.rank, avatar: r.avatar, name: r.name, score: r.score, me: r.friend_code === me }, g)) : [note(T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]));
+      }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
     };
-    wrap.append(S.seg(games.map((g) => [g.id, g.name]), games[0] && games[0].id, (id) => load(App.byId[id])), body);
-    if (games[0]) load(games[0]);
+    if (hasPlayer) wrap.append(S.seg([['friends', T('Friends', 'Vrienden')], ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); }));
+    wrap.append(S.seg(games.map((g) => [g.id, g.name]), game && game.id, (id) => { game = App.byId[id]; load(); }), body);
+    load();
     return wrap;
   }
 

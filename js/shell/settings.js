@@ -204,6 +204,33 @@
     return h('div', { class: 'settings-row' }, h('div', null, h('b', null, T('App update', 'App-update')), label), btn);
   };
 
+  /** Streak reminder: push notification in the evening while the streak is at risk (js/core/online.js reminder). */
+  S.reminderRow = function () {
+    const R = App.online.reminder;
+    const cur = R.get();
+    const hours = [17, 18, 19, 20, 21];
+    const pickHour = h('select', { class: 'remind-hour', 'aria-label': T('Time of the reminder', 'Tijdstip van de herinnering'), hidden: !cur,
+      onchange: () => R.set(true, +pickHour.value).catch(() => App.toast(T('Saving failed, please try again', 'Opslaan lukte niet, probeer het opnieuw'))) },
+      hours.map((x) => h('option', { value: x, selected: (cur ? cur.hour : 19) === x }, String(x).padStart(2, '0') + ':00')));
+    const input = h('input', { type: 'checkbox', checked: !!cur, onchange: async () => {
+      const on = input.checked;
+      input.disabled = true;
+      try {
+        await R.set(on, +pickHour.value);
+        pickHour.hidden = !on;
+        if (on) App.toast(T('We will remind you when your streak is at risk', 'We herinneren je als je reeks in gevaar is'));
+      } catch (e) {
+        input.checked = !on;
+        App.toast(e.message === 'denied' ? T('Notifications are off for Playdeck. Turn them on in your browser settings.', 'Meldingen staan uit voor Playdeck. Zet ze aan in de instellingen van je browser.')
+          : e.message === 'unsupported' ? (S.turns && S.turns.iosBrowser() ? T('On iPhone: add Playdeck to your Home Screen first.', 'Op iPhone: zet Playdeck eerst op je beginscherm.') : T('This browser does not support notifications.', 'Deze browser ondersteunt geen meldingen.'))
+            : T('No connection to the server.', 'Geen verbinding met de server.'));
+      }
+      input.disabled = false;
+    } });
+    return row(T('Streak reminder', 'Reeksherinnering'), T('A notification in the evening if you have not played the daily challenge yet', "'s Avonds een melding als je de dagelijkse uitdaging nog niet gespeeld hebt"),
+      h('div', { class: 'remind-ctrl' }, pickHour, h('label', { class: 'toggle' }, input, h('i'))));
+  };
+
   S.openSettings = function () {
     const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
@@ -217,6 +244,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        App.online.enabled() || App.online.reminder.get() ? S.reminderRow() : null,
         offlineRow(),
         row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
         S.update && S.update.available() ? updateRow() : null,

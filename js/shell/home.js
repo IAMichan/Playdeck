@@ -72,6 +72,8 @@
           S.art('calendar', 'mt-art'),
           h('div', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? T('All done. See you tomorrow!', 'Alles voltooid. Morgen weer!') : T(`${done} of ${daily.length} done · same puzzles for everyone`, done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels'))),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
+      h('button', { class: 'surprise-btn', onclick: () => S.surprise() }, S.art('dice', 'mt-art'),
+        h('div', null, h('b', null, T('Surprise me', 'Verras me')), h('small', null, T(`A random game, +${PR.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${PR.SURPRISE_XP} XP bonus`))), icon('arrowR', 'chev')),
       turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
         h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
       h('div', { class: 'mode-tiles' },
@@ -81,6 +83,22 @@
         tile('clock', T('At your pace', 'Op je gemak'), turns ? T('Your move', 'Jij bent aan zet') : T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), '#/turns', 'var(--c-board)', turns),
         tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)')));
   }
+
+  /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.
+      The round earns a bonus (js/shell/view.js, js/core/progress.js). Math.random is fine here: it picks a game,
+      not game content. */
+  S.surprise = function () {
+    const meta = S.meta.all();
+    const last = Object.keys(meta).sort((a, b) => (meta[b].last || 0) - (meta[a].last || 0))[0];
+    const cur = S.current && S.current() ? S.current().game.id : null;
+    let pool = App.games.filter((g) => g.surprise !== false && g.id !== last && g.id !== cur);
+    if (!pool.length) pool = App.games.filter((g) => g.surprise !== false);
+    const w = pool.map((g) => 1 / (1 + ((meta[g.id] && meta[g.id].plays) || 0)));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+    while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
+    S.pendingSurprise = pool[i].id;
+    if (location.hash === '#/' + pool[i].id) S.go('#/' + pool[i].id); else location.hash = '#/' + pool[i].id;
+  };
 
   S.renderHome = function () {
     const games = App.games, meta = S.meta.all(), favs = S.favs.all();

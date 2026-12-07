@@ -65,6 +65,8 @@ sw.js         precache from registry.js, stale-while-revalidate
 
 **Duel code**: `SPK-<game>-<level>-<seed>-<score>-<name>` in base32 with a check digit, as a link `…/#/duel/<code>` or as a QR code. Without a server cheating can't be ruled out. Among friends that's fine; the online leaderboard gets server-side validation.
 
+**Ghost duels**: for arcade games the duel code also carries the challenger's score over time (at most 24 samples). While you play, their "ghost" runs alongside: their score at the same moment, or for puzzles against the clock their finishing time.
+
 ## 5. Phases
 
 1. **Phase 1, foundation and solo fun**: all 23 games, seeded rng, daily challenge, profiles, XP, streaks, achievements and duel codes.

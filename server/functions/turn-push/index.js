@@ -1,4 +1,4 @@
-/* turn-push: sends the turn notifications of At your pace as Web Push.
+/* turn-push: sends the turn notifications of At your pace and the streak reminders as Web Push.
    Private edge function (Deno) on Infaris Hosting. Hosting calls it every minute (see infaris.toml);
    a private function is only reachable with Hosting's signature, not by visitors.
    It fetches the queue with sk_push_take (Data API, public key + own token) and sends an encrypted
@@ -26,6 +26,14 @@ export function message(item, lang = 'en') {
   const game = NAMES[nl ? 'nl' : 'en'][OLD_IDS[item.game] || item.game] || T('a game', 'een potje'), from = item.from || T('Your opponent', 'Je tegenstander');
   const url = '#/turn/' + item.game_id;
   switch (item.kind) {
+    case 'streak': {
+      const n = item.streak || 0;
+      return {
+        title: T('Keep your streak alive', 'Houd je reeks vast'),
+        body: T('Your ' + n + '-day streak ends at midnight. Today\'s daily challenge takes just a few minutes.', 'Je reeks van ' + n + (n === 1 ? ' dag' : ' dagen') + ' stopt om middernacht. De uitdaging van vandaag kost maar een paar minuten.'),
+        url: '#/daily',
+      };
+    }
     case 'challenge': return { title: T('New challenge', 'Nieuwe uitdaging'), body: T(from + ' challenges you to ' + game + '. ' + from + ' goes first.', from + ' daagt je uit voor ' + game + '. ' + from + ' begint.'), url };
     case 'join': return { title: T('Your move', 'Jij bent aan zet'), body: T(from + ' joined ' + game + '. You go first.', from + ' doet mee met ' + game + '. Jij begint.'), url };
     case 'resign': return { title: T('You won!', 'Gewonnen!'), body: T(from + ' resigned in ' + game + '.', from + ' heeft opgegeven in ' + game + '.'), url };
@@ -51,17 +59,20 @@ async function rpc(env, fn, args) {
   return text ? JSON.parse(text) : null; // sk_push_forget returns nothing
 }
 
-/** One round: empty the queue. Returns { sent, gone, failed }. */
+/** One round: queue the streak reminders that are due, then empty the queue. Returns { sent, gone, failed, reminders }. */
 export async function drain(env, opts = {}) {
   const vapid = await importVapid(JSON.parse(env.VAPID_PRIVATE_JWK));
-  const out = { sent: 0, gone: 0, failed: 0 };
+  const out = { sent: 0, gone: 0, failed: 0, reminders: 0 };
+  // an older database without sk_push_remind keeps sending the turn notifications
+  try { out.reminders = (await rpc(env, 'sk_push_remind', { p_token: env.PUSH_TOKEN })) || 0; } catch (e) { console.warn('turn-push: reminders skipped', String(e).slice(0, 200)); }
   for (let round = 0; round < 5; round++) {
     const items = await rpc(env, 'sk_push_take', { p_token: env.PUSH_TOKEN, p_limit: 200 });
     if (!items.length) break;
     await Promise.all(items.map(async (it) => {
       const m = message(it), d = message(it, 'nl');
       try {
-        const status = await sendPush(it, { title: m.title, body: m.body, url: m.url, tag: 'turn-' + it.game_id, nl: { title: d.title, body: d.body } }, vapid, { fetch: opts.fetch, topic: 'b' + String(it.game_id).replace(/-/g, '').slice(0, 30) });
+        const streak = it.kind === 'streak';
+        const status = await sendPush(it, { title: m.title, body: m.body, url: m.url, tag: streak ? 'streak' : 'turn-' + it.game_id, nl: { title: d.title, body: d.body } }, vapid, { fetch: opts.fetch, topic: streak ? 'streak' : 'b' + String(it.game_id).replace(/-/g, '').slice(0, 30) });
         if (status === 404 || status === 410) { out.gone++; await rpc(env, 'sk_push_forget', { p_token: env.PUSH_TOKEN, p_endpoint: it.endpoint }); }
         else if (status >= 200 && status < 300) out.sent++;
         else { out.failed++; console.warn('turn-push: push service returned ' + status + ' for ' + new URL(it.endpoint).host); }
@@ -79,7 +90,7 @@ export default {
     if (!env.PUSH_TOKEN || !env.VAPID_PRIVATE_JWK || !env.DATA_URL) return Response.json({ error: 'not configured' }, { status: 500 });
     try {
       const r = await drain(env);
-      if (r.sent || r.gone || r.failed) console.log('turn-push', JSON.stringify(r));
+      if (r.sent || r.gone || r.failed || r.reminders) console.log('turn-push', JSON.stringify(r));
       return Response.json(r);
     } catch (e) {
       console.error('turn-push', String(e).slice(0, 300));

@@ -497,6 +497,7 @@
     id: 'escape-room',
     name: T('Escape room', 'Escaperoom'),
     cat: 'logic',
+    surprise: false, // needs 2 to 6 devices: not for 'Surprise me'
     desc: T('2 to 6 players, each on their own phone. Split up, share clues, escape in time. Is one of you a saboteur?', '2 tot 6 spelers, ieder op een eigen telefoon. Verspreid je, deel aanwijzingen en ontsnap op tijd. Is een van jullie een saboteur?'),
     tags: 'escape room escaperoom party multiplayer saboteur team coop nearby online verraders samen',
     badge: T('New', 'Nieuw'),
