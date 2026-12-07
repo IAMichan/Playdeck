@@ -4,7 +4,7 @@
   'use strict';
   const T = App.T;
   const P = App.profile;
-  const DAILY_COUNT = 5; // games in the daily challenge
+  const DAILY_COUNT = 3; // games in the daily challenge
 
   /* ---------- levels ---------- */
   const TITLES = T(
@@ -172,17 +172,17 @@
     /* ---------- daily challenge ---------- */
     /** Every game that can take part in the daily challenge. */
     dailyPool: () => App.games.filter((g) => g.daily),
-    /** Today's selection: DAILY_COUNT games, the same for everyone on a given date. One logic, puzzle,
-        arcade and word game plus one wildcard, so the day stays varied and doable. The pick has its own
-        seed, so the puzzles themselves (App.dailySeed per game) do not change. */
+    /** Today's selection: DAILY_COUNT games, the same for everyone on a given date. Each comes from a
+        different category (logic, puzzle, arcade, words; which ones rotates daily), so the day stays
+        varied and short. The pick has its own seed, so the puzzles themselves (App.dailySeed) do not change. */
     dailyGames(date) {
       const pool = App.progress.dailyPool();
       if (pool.length <= DAILY_COUNT) return pool;
       const r = App.makeRng(App.hash('playdeck:daily-pick:' + (date || App.today())));
       const picked = [];
-      for (const cat of ['logic', 'puzzle', 'arcade', 'words']) {
+      for (const cat of r.shuffle(['logic', 'puzzle', 'arcade', 'words'])) {
         const inCat = pool.filter((g) => g.cat === cat);
-        if (inCat.length) picked.push(r.pick(inCat));
+        if (inCat.length && picked.length < DAILY_COUNT) picked.push(r.pick(inCat));
       }
       const rest = r.shuffle(pool.filter((g) => !picked.includes(g)));
       while (picked.length < DAILY_COUNT && rest.length) picked.push(rest.shift());
