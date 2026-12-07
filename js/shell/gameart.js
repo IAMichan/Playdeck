@@ -318,5 +318,37 @@
     line('M16 17.2l1.7-4.6 1.7 4.6M16.7 15.6h2', C.navy, 1.4) +
     line('M32 31.8l-1.7 4.6-1.7-4.6M31.3 33.4h-2', C.navy, 1.4);
 
+  /* Block Fit: a board with a block dropping into the last gap. */
+  const sq = (x, y, col) => `<rect x="${x}" y="${y}" width="7" height="7" rx="1.6" fill="${col}" ${T}/><path d="M${x + 1.6} ${y + 1.8}h2.2" stroke="${HL}" stroke-width="1.1" stroke-linecap="round"/>`;
+  A['block-fit'] = tile('puzzle') + shadow(24, 41, 15) +
+    `<rect x="8" y="15" width="32" height="24" rx="3" fill="${C.navy}" ${O}/>` +
+    sq(10, 31, C.yellow) + sq(17.5, 31, C.yellow) + sq(32.5, 31, C.red) + sq(10, 23.5, C.green) + sq(32.5, 23.5, C.red) + sq(32.5, 16.5, C.teal) +
+    sq(25, 6, C.pink) + sq(25, 13.5, C.pink) + sq(17.5, 6, C.pink);
+
+  A['gem-swap'] = tile('puzzle') + shadow(24, 41.5, 15) +
+    `<path d="M15 7l8 9-8 9-8-9z" fill="${C.red}" ${O}/>` + glint('M11.5 14l3-3') +
+    `<circle cx="33" cy="16" r="7.6" fill="${C.blue}" ${O}/>` + glint('M29.5 13.5a4 4 0 0 1 2.4-2') +
+    `<rect x="8" y="27" width="13" height="13" rx="3" fill="${C.green}" ${O}/>` + glint('M11 30.5h3.4') +
+    `<path d="M33 26.5l7.5 13.5h-15z" fill="${C.yellow}" ${O}/>` + glint('M31.6 31.5l1.4-2.4') +
+    line('M22.5 22.5c2.2-2.4 4.2-2.6 6-1.6M28.5 20.9l-.4 2.4M28.5 20.9l-2.4-.4', C.cream, 1.6);
+
+  A['tower-stack'] = tile('arcade') + shadow(24, 41, 13) +
+    `<rect x="11" y="33.5" width="26" height="6" rx="1.2" fill="${C.teal}" ${O}/>` +
+    `<rect x="12.5" y="27.5" width="23" height="6" rx="1.2" fill="${C.green}" ${O}/>` +
+    `<rect x="14" y="21.5" width="20" height="6" rx="1.2" fill="${C.yellow}" ${O}/>` +
+    `<rect x="16" y="15.5" width="17" height="6" rx="1.2" fill="${C.orange}" ${O}/>` +
+    `<rect x="21" y="6.5" width="17" height="6" rx="1.2" fill="${C.pink}" ${O}/>` +
+    glint('M15 36.5h4') + glint('M16.5 30.5h4') + glint('M18 24.5h4') + glint('M20 18.5h3.4') + glint('M24.5 9.5h3.4') +
+    line('M40.5 13.5l2 2.6M38.5 15.5l.6 2.6', C.cream, 1.4);
+
+  A['sky-hopper'] = tile('arcade') + shadow(24, 41.5, 10) +
+    `<rect x="31" y="5" width="9" height="11" fill="${C.woodD}" ${O}/><rect x="29.5" y="13" width="12" height="4.6" rx="1" fill="${C.wood}" ${O}/>` +
+    `<rect x="31" y="31" width="9" height="11" fill="${C.woodD}" ${O}/><rect x="29.5" y="29" width="12" height="4.6" rx="1" fill="${C.wood}" ${O}/>` +
+    `<path d="M10 23l-5.5-3.2.8 6.2z" fill="${C.red}" ${O}/>` +
+    `<ellipse cx="18" cy="24" rx="9" ry="7.4" fill="${C.yellow}" ${O}/>` +
+    `<ellipse cx="21" cy="22.4" rx="3.6" ry="3" fill="#BFE3F2" ${T}/>` + glint('M13.5 20.5h3') +
+    line('M18 16.6v-3', K, 1.8) + `<rect x="10.5" y="11.4" width="15" height="2.6" rx="1.3" fill="${K}" ${N}/>` +
+    `<path d="${star(24, 36, 5, 2.2)}" fill="${C.yellow}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>`;
+
   App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);
