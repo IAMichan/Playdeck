@@ -26,3 +26,44 @@ test('the daily challenge is a small, varied selection that is the same for ever
   await expect(page).toHaveURL(/#\/daily$/);
   expect(errors).toEqual([]);
 });
+
+test('a daily attempt counts once: quitting and starting again does not give a fresh try', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/daily');
+  await expect(page.locator('.daily-row')).toHaveCount(3);
+  // a game without a saved position, so starting again cannot continue the attempt
+  const id = await page.evaluate(() => App.progress.dailyGames().map((g) => g.id).find((x) => !['sudoku', 'murderdoku', 'word-hunt', 'block-fit', 'double-up'].includes(x)));
+  test.skip(!id, 'every daily game today saves its progress');
+  await page.goto('./#/daily/' + id);
+  await expect(page.locator('.mode-banner.daily')).toContainText('only your first attempt counts');
+  // no restart during a counted attempt
+  await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(0);
+  await page.goto('./#/daily');
+  await page.goto('./#/daily/' + id);
+  await expect(page.locator('.mode-banner.daily')).toContainText('practice');
+  await expect(page.getByRole('button', { name: 'Restart' })).toHaveCount(1);
+  const r = await page.evaluate((g) => App.progress.dailyResult(g), id);
+  expect(r).toMatchObject({ win: false, abandoned: true });
+  await page.goto('./#/daily');
+  await expect(page.locator('.daily-row.done')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('resuming a saved daily attempt keeps its clock', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./#/daily');
+  const ctxTime = await page.evaluate(() => {
+    const game = App.byId.sudoku;
+    const hooks = { session: { mode: 'daily', timeFloor: 95 }, restart() {}, finish() {} };
+    const ctx = App.makeContext(game, document.createElement('div'), hooks);
+    const t = ctx.timer();
+    t.reset(12); // the game's own save says 0:12, but you had already played 1:35
+    const a = t.get();
+    t.reset(0); // a later reset (a new round) is not affected
+    const b = t.get();
+    ctx._cleanup();
+    return [a, b];
+  });
+  expect(ctxTime).toEqual([95, 0]);
+});
