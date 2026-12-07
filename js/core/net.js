@@ -194,19 +194,57 @@
     }
   }
 
-  function waitIce(pc, ms) {
+  /* Waits until the candidates worth putting in the code are there, instead of until gathering is fully
+     complete: that can take seconds when the device thinks it is online but the STUN server can't be
+     reached (a hotspot without data, Wi-Fi without internet). Nearby needs the local (host) addresses;
+     a public (srflx) one only gets a short extra moment. */
+  function waitIce(pc) {
     return new Promise((res) => {
       if (pc.iceGatheringState === 'complete') return res();
-      const done = () => { pc.removeEventListener('icegatheringstatechange', check); res(); };
-      const check = () => pc.iceGatheringState === 'complete' && done();
-      pc.addEventListener('icegatheringstatechange', check);
-      setTimeout(done, ms || 2500);
+      let host = false, timer = null, finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer); clearTimeout(cap);
+        pc.removeEventListener('icecandidate', onCand); pc.removeEventListener('icegatheringstatechange', onState);
+        res();
+      };
+      const sdpHas = (re) => re.test((pc.localDescription && pc.localDescription.sdp) || '');
+      const onState = () => pc.iceGatheringState === 'complete' && done();
+      const onCand = (e) => {
+        if (!e.candidate) return done();
+        const typ = / typ (\w+)/.exec(e.candidate.candidate);
+        if (!typ) return;
+        if (typ[1] === 'srflx' && host) return done();
+        if (typ[1] === 'host' && !host) {
+          host = true;
+          // a moment for the other network interfaces, a bit longer when a STUN server may still answer
+          clearTimeout(timer);
+          timer = setTimeout(done, navigator.onLine ? 400 : 150);
+        }
+      };
+      pc.addEventListener('icecandidate', onCand);
+      pc.addEventListener('icegatheringstatechange', onState);
+      // candidates that arrived before we started listening (pre-gathered via the candidate pool)
+      if (sdpHas(/ typ host/)) onCand({ candidate: { candidate: ' typ host' } });
+      if (host && sdpHas(/ typ srflx/)) done();
+      const cap = setTimeout(done, 2500); // nothing usable yet: don't wait forever
     });
   }
 
   function rtcConfig() {
     // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
-    return { iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [] };
+    // The candidate pool starts gathering addresses as soon as the connection object exists.
+    return { iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [], iceCandidatePoolSize: 1 };
+  }
+
+  // A guest's connection object, made while the camera is still scanning, so its addresses are ready.
+  let warmPc = null;
+  function takePc() {
+    const pc = warmPc && warmPc.signalingState === 'stable' && warmPc.connectionState === 'new' && Date.now() - warmPc._t < 60000 ? warmPc : null;
+    if (warmPc && !pc) { try { warmPc.close(); } catch (e) {} }
+    warmPc = null;
+    return pc || new RTCPeerConnection(rtcConfig());
   }
 
   function wireChannel(pc, ch) {
@@ -257,7 +295,7 @@
       async join(offerCode, meta) {
         const sig = await unpackSignal(offerCode);
         if (sig.type !== 'offer') throw new Error(T("This is an answer code; scan the host's code", 'Dit is een antwoordcode; scan de code van de gastheer'));
-        const pc = new RTCPeerConnection(rtcConfig());
+        const pc = takePc();
         const chP = new Promise((res) => (pc.ondatachannel = (e) => res(e.channel)));
         await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });
         await pc.setLocalDescription(await pc.createAnswer());
@@ -266,6 +304,13 @@
         const ready = chP.then(async (ch) => { await opened(ch); const t = wireChannel(pc, ch); t.peer = sig.meta; return t; });
         return { code, meta: sig.meta, ready, cancel() { try { pc.close(); } catch (e) {} } };
       },
+      /** Guest: start preparing a connection now (call when the scanner opens); join() uses it. */
+      warm() {
+        if (!('RTCPeerConnection' in window) || warmPc) return;
+        try { warmPc = new RTCPeerConnection(rtcConfig()); warmPc._t = Date.now(); } catch (e) { warmPc = null; }
+      },
+      /** Drops a prepared connection that won't be used (scanning was cancelled). */
+      cool() { if (warmPc) { try { warmPc.close(); } catch (e) {} warmPc = null; } },
       _pack: packSignal, _unpack: unpackSignal,
     },
     makeTransport,
