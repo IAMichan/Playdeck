@@ -48,7 +48,10 @@
   const recent = new Set();
 
   /* ---------- tilt ---------- */
-  const TILT = 30, REARM = 14; // degrees from neutral to count, and back within this to re-arm
+  // degrees from neutral to count a tilt, and back within this to re-arm; the player picks how big the movement is
+  const SENS = { high: [20, 9], normal: [30, 14], low: [40, 18] };
+  const SENS_LABEL = [['high', T('Small tilt', 'Kleine beweging')], ['normal', T('Normal', 'Normaal')], ['low', T('Big tilt', 'Grote beweging')]];
+  let TILT = 30, REARM = 14;
   /** Angle of the screen normal above the horizon (-90 screen to the floor … 90 screen to the ceiling).
       From the gravity vector, so it's continuous whichever way the phone is held. */
   function pitch(e) {
@@ -117,6 +120,17 @@
   .who-am-i-list li.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; font-weight: 650; }
   .who-am-i-list li.pass { color: var(--muted); text-decoration: line-through; }
   .who-am-i-list li.time { color: var(--muted); font-style: italic; }
+  .who-am-i-test summary { cursor: pointer; font-weight: 650; }
+  .who-am-i-test[open] { display: flex; flex-direction: column; gap: 10px; }
+  .who-am-i-sens { align-self: stretch; }
+  .who-am-i-sens button { flex: 1; }
+  .who-am-i-gauge { position: relative; display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 10px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); font-size: 12px; font-weight: 650; color: var(--muted); transition: background-color .15s; }
+  .who-am-i-gauge[hidden] { display: none; }
+  .who-am-i-gauge[data-hit="ok"] { background: var(--ok-soft); color: var(--ok); }
+  .who-am-i-gauge[data-hit="pass"] { background: var(--bad-soft, var(--surface-3)); color: var(--bad); }
+  .who-am-i-th { position: absolute; top: 6px; bottom: 6px; width: 2px; margin-left: -1px; background: var(--ink-2); opacity: .5; }
+  .who-am-i-dot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--ink); transition: left .08s linear; }
+  .who-am-i-tmsg { min-height: 1.3em; }
   .who-am-i-play { position: fixed; inset: 0; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: calc(10px + var(--safe-t)) 14px calc(12px + var(--safe-b)); background: var(--bg); color: var(--ink); touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: background-color .15s; }
   .who-am-i-play.ok { background: var(--ok); color: var(--bg); }
   .who-am-i-play.pass { background: var(--bad); color: var(--bg); }
@@ -214,7 +228,9 @@
       ctx.cleanup(() => wake(false));
 
       /* ---------- tilt tracking ---------- */
-      const tilt = { live: false, base: null, armed: true, calibrating: false, samples: [], onTilt: null, onNeutral: null };
+      const setSens = (k) => { [TILT, REARM] = SENS[k] || SENS.normal; };
+      setSens(ctx.setting('sens', 'normal'));
+      const tilt = { live: false, base: null, armed: true, calibrating: false, samples: [], onTilt: null, onNeutral: null, onMove: null };
       ctx.on(window, 'deviceorientation', (e) => {
         const p = pitch(e);
         if (p == null) return;
@@ -223,6 +239,7 @@
         if (!tilt.onTilt) return;
         if (tilt.base == null) { tilt.base = p; tilt.armed = true; return; }
         const d = p - tilt.base;
+        if (tilt.onMove) tilt.onMove(d);
         // near the end of the range (phone held almost flat) the threshold shrinks so both ways stay reachable
         const up = Math.min(TILT, Math.max(12, (90 - tilt.base) * 0.7)), down = Math.min(TILT, Math.max(12, (tilt.base + 90) * 0.7));
         if (!tilt.armed) {
@@ -401,6 +418,53 @@
           go();
         } }, ico('play'), label);
       }
+      /** Try tilting before playing: a live gauge, and the size of the movement that counts. */
+      function tester() {
+        const dot = h('i', { class: 'who-am-i-dot' });
+        const lines = [h('i', { class: 'who-am-i-th' }), h('i', { class: 'who-am-i-th' })];
+        const gauge = h('div', { class: 'who-am-i-gauge', hidden: true }, h('span', null, T('↓ Correct', '↓ Goed')), ...lines, dot, h('span', null, T('Pass ↑', 'Pas ↑')));
+        const msg = h('p', { class: 'who-am-i-tmsg' }, T('Hold the phone against your forehead and tap Test.', 'Houd de telefoon tegen je voorhoofd en tik op Test.'));
+        const RANGE = 60;
+        const pos = (deg) => 50 + (Math.max(-RANGE, Math.min(RANGE, deg)) / RANGE) * 50;
+        const place = () => { lines[0].style.left = pos(-TILT) + '%'; lines[1].style.left = pos(TILT) + '%'; };
+        let running = false;
+        const stop = () => { running = false; tilt.onTilt = null; tilt.onNeutral = null; tilt.onMove = null; tilt.calibrating = false; };
+        ctx.cleanup(stop);
+        const go = () => {
+          askMotion().then((r) => {
+            if (r === 'denied') { msg.textContent = T('No motion access: tap or use the buttons instead.', 'Geen toegang tot beweging: tik of gebruik de knoppen.'); return; }
+            running = true; tilt.live = false;
+            tilt.onTilt = null; tilt.calibrating = true; tilt.samples = []; tilt.base = null;
+            msg.textContent = T('Hold still…', 'Even stilhouden…');
+            ctx.timeout(() => {
+              if (!running) return;
+              tilt.calibrating = false;
+              if (!tilt.live) { stop(); msg.textContent = T('No motion sensor found on this device. Tap or use the buttons while playing.', 'Geen bewegingssensor gevonden op dit toestel. Tik of gebruik de knoppen tijdens het spelen.'); return; }
+              tilt.base = tilt.samples.reduce((a, b) => a + b, 0) / tilt.samples.length;
+              tilt.armed = true;
+              gauge.hidden = false; place();
+              msg.textContent = T('Tilt down for correct, up for pass.', 'Kantel omlaag voor goed, omhoog voor pas.');
+              tilt.onMove = (d) => { dot.style.left = pos(d) + '%'; };
+              tilt.onTilt = (kind) => {
+                gauge.dataset.hit = kind;
+                ctx.vibrate(kind === 'ok' ? 30 : [15, 40, 15]);
+                if (kind === 'ok') ctx.sfx.good(); else ctx.sfx.tap();
+                msg.textContent = kind === 'ok' ? T('Correct! Back to the middle…', 'Goed! Terug naar het midden…') : T('Pass! Back to the middle…', 'Pas! Terug naar het midden…');
+              };
+              tilt.onNeutral = () => { delete gauge.dataset.hit; msg.textContent = T('Ready for the next one.', 'Klaar voor de volgende.'); };
+            }, 900);
+          });
+        };
+        const segEl = h('div', { class: 'seg who-am-i-sens' }, SENS_LABEL.map(([k, label]) => h('button', { type: 'button', class: ctx.setting('sens', 'normal') === k ? 'active' : '', onclick: (e) => {
+          ctx.setSetting('sens', k); setSens(k); place();
+          segEl.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.currentTarget));
+        } }, label)));
+        return h('details', { class: 'who-am-i-card who-am-i-test' },
+          h('summary', null, T('Test tilting', 'Kantelen testen')),
+          h('p', null, T('How far do you need to tilt? Choose what feels right.', 'Hoe ver moet je kantelen? Kies wat goed voelt.')),
+          segEl, gauge, msg,
+          h('button', { class: 'btn block', type: 'button', onclick: go }, T('Test', 'Test')));
+      }
       const roundStats = (list) => ({ ok: list.filter((x) => x.r === 'ok').length, pass: list.filter((x) => x.r === 'pass').length });
 
       /* ---------- the game ---------- */
@@ -480,7 +544,8 @@
           h('p', null, T(ps.length + ' players take turns. Pick a category and the time per turn.', ps.length + ' spelers zijn om de beurt. Kies een categorie en de tijd per beurt.')),
           optRow(true),
           h('div', { class: 'who-am-i-scores' }, ps.map((p) => h('div', { class: 'who-am-i-sc' }, h('span', null, (p.avatar ? p.avatar + ' ' : '') + p.name)))),
-          h('button', { class: 'btn primary block lg', type: 'button', onclick: () => game(ps, false) }, ico('play'), T("Let's go", 'Beginnen'))));
+          h('button', { class: 'btn primary block lg', type: 'button', onclick: () => game(ps, false) }, ico('play'), T("Let's go", 'Beginnen'))),
+        tester());
         return;
       }
       app.append(
@@ -494,7 +559,8 @@
             if (cur && cur.ctx === ctx) { App.shell.unmount(); App.shell.mount(cur.game, cur.root, { mode: 'local', players: pl }); } else game(pl, false);
           }) }, ico('users'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players take turns, most words wins', '2 tot 8 spelers om de beurt, de meeste woorden wint')))),
           h('button', { class: 'who-am-i-mode', type: 'button', onclick: () => game([{ name: (App.profile && App.profile.active && App.profile.active().name) || T('You', 'Jij') }], true) },
-            ico('user'), h('div', null, h('b', null, T('Practice alone', 'Alleen oefenen')), h('small', null, T('One round, see how many you get', 'Eén ronde, kijk hoeveel je er haalt'))))));
+            ico('user'), h('div', null, h('b', null, T('Practice alone', 'Alleen oefenen')), h('small', null, T('One round, see how many you get', 'Eén ronde, kijk hoeveel je er haalt'))))),
+        tester());
     },
   });
 })(window.App);

@@ -181,3 +181,35 @@ test('time runs out and the round ends by itself', async ({ page }) => {
   await expect(page.locator('.who-am-i-list li.time')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('tilt tester: live gauge, sensitivity setting, one hit per tilt', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo' });
+  const card = page.locator('.who-am-i-test');
+  await card.locator('summary').click();
+  await card.getByRole('button', { name: 'Small tilt' }).click();
+  expect(await page.evaluate(() => App.profile.get('g:who-am-i:set:sens'))).toBe('high');
+  await card.getByRole('button', { name: 'Test', exact: true }).click();
+  for (let i = 0; i < 4; i++) { await orient(page, 90); await page.waitForTimeout(100); }
+  await page.waitForTimeout(600);
+  const gauge = page.locator('.who-am-i-gauge');
+  await expect(gauge).toBeVisible();
+  await orient(page, 105); // 15° down: not enough, even with a small tilt (20°)
+  await expect(gauge).not.toHaveAttribute('data-hit', /.+/);
+  await orient(page, 115); // 25° down → correct with small tilt
+  await expect(gauge).toHaveAttribute('data-hit', 'ok');
+  await orient(page, 90);
+  await expect(gauge).not.toHaveAttribute('data-hit', /.+/);
+  await orient(page, 65); // 25° up → pass
+  await expect(gauge).toHaveAttribute('data-hit', 'pass');
+  expect(errors).toEqual([]);
+});
+
+test('tilt tester without a sensor says so', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo' });
+  await page.locator('.who-am-i-test summary').click();
+  await page.locator('.who-am-i-test').getByRole('button', { name: 'Test', exact: true }).click();
+  await expect(page.locator('.who-am-i-tmsg')).toContainText('No motion sensor', { timeout: 3000 });
+  expect(errors).toEqual([]);
+});
