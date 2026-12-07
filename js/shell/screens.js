@@ -124,15 +124,7 @@
         stat(T('Games', 'Potjes'), st.played), stat(T('Won', 'Gewonnen'), st.wins), stat(T('Streak', 'Reeks'), PR.currentStreak() + ' 🔥'), stat(T('Best streak', 'Beste reeks'), st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat(T('Achievements', 'Prestaties'), Object.keys(got).length + '/' + all.length), stat('Levels', App.levels.totalsAll().passed), stat(T('Stars', 'Sterren'), App.levels.totalsAll().stars + ' ★')),
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
       profilesSection(root),
-      section(T('Achievements', 'Prestaties'), achGrid(all.filter((a) => !a.game), got)),
-      section(T('Achievements per game', 'Prestaties per spel'), h('div', { class: 'ach-games' }, App.games.map((g) => {
-        const list = all.filter((a) => a.game === g.id);
-        if (!list.length) return null;
-        const n = list.filter((a) => got[a.id]).length;
-        return h('details', { class: 'ach-game' },
-          h('summary', null, S.gameIcon(g), h('b', null, g.name), h('small', null, n + '/' + list.length)),
-          achGrid(list.map((a) => Object.assign({}, a, { name: a.name.replace(g.name + ': ', '') })), got));
-      }))),
+      section(T('Achievements', 'Prestaties'), achSummary(all, got)),
       rivals.length ? section(T('Rivals', 'Rivalen'), h('div', { class: 'rivals' }, rivals.map(([name, r]) => h('div', { class: 'rival' },
         h('b', null, name), h('span', { class: 'rv-score ' + (r.w > r.l ? 'win' : r.w < r.l ? 'lose' : '') }, r.w + ' – ' + r.l), h('small', null, Object.keys(r.games).map((g) => (App.byId[g] || {}).name).filter(Boolean).join(', ')))))) : null,
       fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'rivals' }, fav.map(([id, x]) => App.byId[id] ? h('div', { class: 'rival', onclick: () => S.go('#/' + id), style: { cursor: 'pointer' } }, h('b', null, App.byId[id].name), h('span', { class: 'rv-score' }, x.played + '×'), h('small', null, x.wins + T(' won', ' gewonnen'))) : null))) : null,
@@ -141,6 +133,98 @@
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
   const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
     S.medal(a.icon || 'medal', !!got[a.id]), h('div', null, h('b', null, a.name), h('small', null, a.desc)))));
+  const pct = (n, of) => (of ? (n / of) * 100 : 0) + '%';
+  const count = (list, got) => list.filter((a) => got[a.id]).length;
+  /** Unlocked first (most recent on top), then the rest in their own order. */
+  const sorted = (list, got) => list.filter((a) => got[a.id]).sort((a, b) => got[b.id] - got[a.id]).concat(list.filter((a) => !got[a.id]));
+  const shortName = (g, list) => list.map((a) => { const n = a.name.replace(g.name + ': ', ''); return Object.assign({}, a, { name: n.charAt(0).toUpperCase() + n.slice(1) }); });
+
+  /** Compact block on the profile: overall progress, the latest medals and links to the full overview. */
+  function achSummary(all, got) {
+    const gen = all.filter((a) => !a.game), per = all.filter((a) => a.game);
+    const n = count(all, got);
+    const recent = all.filter((a) => got[a.id]).sort((a, b) => got[b.id] - got[a.id]).slice(0, 6);
+    const link = (label, sub, hash) => h('button', { class: 'ach-link', onclick: () => S.go(hash) }, h('b', null, label), h('small', null, sub), icon('arrowR'));
+    return h('div', { class: 'ach-sum' },
+      h('button', { class: 'ach-sum-head', onclick: () => S.go('#/achievements') },
+        h('div', { class: 'ach-sum-n' }, h('b', null, n), h('span', null, ' / ' + all.length)),
+        h('div', { class: 'progress' }, h('i', { style: { width: pct(n, all.length) } })),
+        recent.length
+          ? h('div', { class: 'ach-recent', 'aria-label': T('Latest achievements', 'Laatste prestaties') }, recent.map((a) => h('span', { title: a.name }, S.medal(a.icon || 'medal', true))))
+          : h('small', { class: 'pg-note' }, T('Play a game to earn your first medal.', 'Speel een potje om je eerste medaille te verdienen.'))),
+      h('div', { class: 'ach-links' },
+        link(T('General', 'Algemeen'), count(gen, got) + ' / ' + gen.length, '#/achievements'),
+        link(T('Per game', 'Per spel'), count(per, got) + ' / ' + per.length, '#/achievements/games')));
+  }
+
+  /* ---------- achievements ----------
+     #/achievements (general) · #/achievements/games (per game) · #/achievements/<game id> (one game) */
+  let achFilter = 'all';
+  S.screens.achievements = function (root, param) {
+    const got = PR.unlocked(), all = PR.allAchievements();
+    const game = param && App.byId[param];
+    const filterSeg = (render) => S.seg([['all', T('All', 'Alles')], ['got', T('Earned', 'Behaald')], ['open', T('To earn', 'Nog te halen')]], achFilter, (v) => { achFilter = v; render(); });
+    const filtered = (list) => (achFilter === 'got' ? list.filter((a) => got[a.id]) : achFilter === 'open' ? list.filter((a) => !got[a.id]) : list);
+    const listBox = (list) => {
+      const box = h('div');
+      const render = () => {
+        const shown = filtered(sorted(list, got));
+        box.replaceChildren(shown.length ? achGrid(shown, got) : h('p', { class: 'pg-note' }, achFilter === 'got' ? T('Nothing earned here yet.', 'Hier nog niets behaald.') : T('Everything earned. Well done!', 'Alles behaald. Goed gedaan!')));
+      };
+      render();
+      return [filterSeg(render), box];
+    };
+    const head = (n, of, label) => h('div', { class: 'ach-head' },
+      h('div', { class: 'ach-sum-n' }, h('b', null, n), h('span', null, ' / ' + of), label ? h('small', null, label) : null),
+      h('div', { class: 'progress' }, h('i', { style: { width: pct(n, of) } })));
+
+    if (game) {
+      const list = shortName(game, all.filter((a) => a.game === game.id));
+      return S.page(root, game.name, T('Achievements', 'Prestaties'), [
+        head(count(list, got), list.length),
+        ...listBox(list),
+        h('button', { class: 'btn primary block', onclick: () => S.go('#/' + game.id) }, T('Play ', 'Speel ') + game.name),
+      ], { back: () => S.go('#/achievements/games') });
+    }
+
+    const tab = param === 'games' ? 'games' : 'general';
+    const n = count(all, got);
+    let body;
+    if (tab === 'general') {
+      const gen = all.filter((a) => !a.game);
+      body = [h('p', { class: 'pg-note' }, T(`${count(gen, got)} of ${gen.length} general achievements earned.`, count(gen, got) + ' van ' + gen.length + ' algemene prestaties behaald.')), ...listBox(gen)];
+    } else {
+      const rows = App.games.map((g) => {
+        const list = all.filter((a) => a.game === g.id);
+        return { g, list, n: count(list, got) };
+      }).filter((r) => r.list.length);
+      const byProgress = (a, b) => b.n / b.list.length - a.n / a.list.length || a.g.name.localeCompare(b.g.name, App.locale);
+      const started = rows.filter((r) => r.n).sort(byProgress), rest = rows.filter((r) => !r.n).sort(byProgress);
+      const row = (r) => h('button', { class: 'ach-row' + (r.n === r.list.length ? ' done' : ''), 'data-name': r.g.name.toLowerCase(), onclick: () => S.go('#/achievements/' + r.g.id) },
+        S.gameIcon(r.g),
+        h('div', { class: 'ach-row-main' }, h('b', null, r.g.name), h('div', { class: 'progress' }, h('i', { style: { width: pct(r.n, r.list.length) } }))),
+        h('small', null, r.n + ' / ' + r.list.length), icon('arrowR'));
+      const groups = [
+        started.length ? h('div', { class: 'ach-group' }, h('h3', { class: 'ach-gh' }, T('In progress', 'Bezig')), h('div', { class: 'ach-rows' }, started.map(row))) : null,
+        rest.length ? h('div', { class: 'ach-group' }, h('h3', { class: 'ach-gh' }, started.length ? T('Not started yet', 'Nog niet begonnen') : T('All games', 'Alle spellen')), h('div', { class: 'ach-rows' }, rest.map(row))) : null,
+      ];
+      const search = h('input', { class: 'input', type: 'search', placeholder: T('Search a game', 'Zoek een spel'), 'aria-label': T('Search a game', 'Zoek een spel'), oninput: () => {
+        const q = search.value.trim().toLowerCase();
+        groups.forEach((gr) => {
+          if (!gr) return;
+          let any = false;
+          gr.querySelectorAll('.ach-row').forEach((el) => { const hit = !q || el.dataset.name.includes(q); el.hidden = !hit; any = any || hit; });
+          gr.hidden = !any;
+        });
+      } });
+      body = [search, ...groups];
+    }
+    S.page(root, T('Achievements', 'Prestaties'), n + ' / ' + all.length, [
+      head(n, all.length, T('earned', 'behaald')),
+      S.seg([['general', T('General', 'Algemeen')], ['games', T('Per game', 'Per spel')]], tab, (v) => S.go(v === 'games' ? '#/achievements/games' : '#/achievements')),
+      ...body,
+    ], { back: () => S.go('#/profile') });
+  };
 
   function profilesSection(root) {
     const list = App.profile.list(), act = App.profile.active();
