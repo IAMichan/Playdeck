@@ -36,7 +36,7 @@ jobs:
       - name: Wachten op de deploy van deze commit
         if: github.event_name == 'push'
         run: |
-          want=$(grep -o "sk-[0-9a-f]*" sw.js | head -1)
+          want=$(node tools/version.mjs)
           for i in $(seq 1 60); do
             live=$(curl -fsS "${BASE_URL}sw.js?ci=$i" | grep -o "sk-[0-9a-f]*" | head -1 || true)
             if [ "$live" = "$want" ]; then echo "Live: $live"; exit 0; fi

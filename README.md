@@ -24,7 +24,7 @@ Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren
 
 ```bash
 npm start                   # lokaal draaien op http://localhost:3000 (of: npx serve .)
-node tools/check.mjs        # syntax, registry, offline-cache en cacheversie
+node tools/check.mjs        # syntax, registry en offline-cache
 npm ci && npm test          # Playwright-tests (ontwikkeltools, de app zelf heeft geen dependencies)
 node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ```
@@ -51,7 +51,7 @@ js/games/<id>.js         één bestand per spel
 js/shell/                schermen: home, spel, resultaten, dagelijks, duel, profiel, spelavond, lobby
 sw.js                    service worker; leest js/games/registry.js voor de offline-cache
 server/                  databaseschema en functies voor het online deel
-tools/                   new-game.mjs, check.mjs
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie)
 ```
 
 ## Een spel toevoegen
@@ -146,8 +146,9 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 ## Publiceren
 
 Merge naar `main`: Infaris Hosting bouwt en zet https://playdeck.infaris.app automatisch live, en de workflow
-[Live](.github/workflows/live.yml) controleert daarna de echte site. Draai vooraf `node tools/check.mjs` zodat de
-cacheversie in `sw.js` klopt (CI faalt anders).
+[Live](.github/workflows/live.yml) controleert daarna de echte site. De cacheversie van de service worker is een hash
+van alle sitebestanden die `tools/build.mjs` in `dist/sw.js` zet; in de repository blijft hij `'dev'`, zodat pull requests
+daar niet op botsen.
 
 ## Zelf hosten
 
@@ -160,7 +161,7 @@ URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen 
 
 | Workflow | Wanneer | Wat |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
+| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
 | Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` live zodra CI groen is (controle, Chromium en WebKit); elke pull request krijgt een preview-link |
 | [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |
