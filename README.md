@@ -137,7 +137,7 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 
 - Inloggen is nooit verplicht: zonder account blijft alles lokaal, precies zoals altijd.
 - Wie wil synchroniseren logt in (of maakt een account aan) via de gehoste loginpagina van Infaris Auth, project `playdeck` (code per e-mail of passkey). De app gebruikt PKCE zonder SDK: `js/core/cloud.js`.
-- Met een access token draait de Data API als rol `authenticated` en is `auth.uid()` de gebruiker. De `sk_cloud_*`-functies uit `server/schema.sql` zijn alleen voor die rol; anon kan er niet bij.
+- Met een access token draait de Data API als rol `authenticated` en is `auth.uid()` de gebruiker. De `sk_cloud_*`-functies uit `server/schema.sql` zijn SECURITY INVOKER: RLS op `sk_cloud` laat iedere gebruiker alleen zijn eigen rijen zien, en anon kan er niet bij.
 - Wat er synchroniseert: alles onder `speelkamer:` behalve thema, geluid, trillen, actieve speler en het filter op het startscherm (die blijven per toestel). Per sleutel wint de laatste wijziging.
 - Eerste keer inloggen op een toestel met eigen voortgang terwijl de cloud ook voortgang heeft: de app vraagt welke blijft.
 - Uitloggen laat de voortgang op het toestel staan. Onder Instellingen kan de speler de cloudgegevens zelf verwijderen.
