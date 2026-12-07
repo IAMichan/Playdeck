@@ -15,7 +15,9 @@ concurrency:
 
 jobs:
   quality:
-    name: Check and lint
+    # Keep this exact name: Infaris Hosting only deploys to production once the checks it requires
+    # by name have passed ("Controle en lint" and the two test jobs). Renaming it blocks every deploy.
+    name: Controle en lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
