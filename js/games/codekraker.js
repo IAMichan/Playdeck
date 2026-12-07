@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const COLS = ['var(--p-red)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-paper)', 'var(--p-wood-d)'];
   const css = `
   .ck { --ck-sh: var(--ill-shadow); --ck-grain: repeating-linear-gradient(92deg, transparent 0 9px, rgba(110, 62, 20, .09) 9px 11px, transparent 11px 23px, rgba(255, 240, 210, .12) 23px 25px);
@@ -27,11 +28,11 @@
   .ck-secret.open { background: color-mix(in srgb, var(--p-cream) 55%, var(--p-wood)); box-shadow: none; }
   .ck-info { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
-  /* Varianten (solo): klassiek, geen dubbele kleuren, krappe beurten en meer kleuren. */
-  const VARS = [['std', 'Klassiek'], ['uniek', 'Geen dubbele'], ['krap', 'Minder beurten'], ['rijk', 'Meer kleuren']];
+  /* Variants (solo): classic, no duplicate colours, tight turns and more colours. */
+  const VARS = [['std', T('Classic', 'Klassiek')], ['uniek', T('No repeats', 'Geen dubbele')], ['krap', T('Fewer turns', 'Minder beurten')], ['rijk', T('More colours', 'Meer kleuren')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
-  /** Instellingen voor een variant: pinnen, kleuren, beurten en of kleuren mogen herhalen. */
+  /** Settings for a variant: pegs, colours, turns and whether colours may repeat. */
   function setupOf(len, v) {
     const base = len === 4 ? 6 : 8;
     if (v === 'uniek') return { len, nc: base, tries: 10, uniq: true };
@@ -43,37 +44,44 @@
   const LEVELS = (() => {
     const out = [];
     const add = (len, nc, tries, uniq) => out.push({ len, nc, tries, uniq });
-    // Kluisje: 3 pinnen
+    // Locker: 3 pegs
     [[4, 8, 1], [4, 8, 1], [5, 8, 1], [5, 8, 1], [5, 8, 0], [5, 8, 0], [6, 8, 1], [6, 8, 0], [6, 7, 0], [6, 6, 0]].forEach(([nc, t, u]) => add(3, nc, t, !!u));
-    // Brandkast: 4 pinnen zonder dubbele kleuren
+    // Safe: 4 pegs without duplicate colours
     [[5, 10], [5, 10], [5, 9], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [7, 8]].forEach(([nc, t]) => add(4, nc, t, true));
-    // Bankkluis: 4 pinnen met dubbele kleuren, steeds minder beurten
+    // Bank vault: 4 pegs with duplicate colours, fewer and fewer turns
     [[6, 12], [6, 11], [6, 10], [6, 10], [6, 9], [6, 9], [7, 10], [7, 9], [6, 8], [6, 7]].forEach(([nc, t]) => add(4, nc, t, false));
-    // Schatkamer: 5 pinnen
+    // Treasury: 5 pegs
     [[6, 12, 1], [7, 12, 1], [7, 11, 0], [8, 12, 0], [8, 11, 0], [8, 10, 0], [8, 10, 0], [8, 10, 1], [8, 9, 0], [8, 9, 0]].forEach(([nc, t, u]) => add(5, nc, t, !!u));
-    // Kleurenkluis: veel kleuren
+    // Colour vault: many colours
     [[4, 9, 12, 0], [4, 10, 12, 0], [4, 10, 11, 0], [5, 9, 12, 0], [5, 10, 12, 1], [5, 10, 12, 0], [5, 10, 11, 0], [4, 10, 9, 0], [5, 10, 11, 0], [5, 10, 10, 0]].forEach(([l, nc, t, u]) => add(l, nc, t, !!u));
-    // Meesterkraker: 6 pinnen
+    // Master cracker: 6 pegs
     [[6, 12, 1], [7, 12, 1], [7, 12, 0], [8, 12, 0], [8, 12, 0], [8, 11, 0], [9, 12, 0], [9, 12, 0], [10, 12, 0], [10, 11, 0]].forEach(([nc, t, u]) => add(6, nc, t, !!u));
     return out;
   })();
 
   App.register({
-    id: 'codekraker', name: 'Codekraker', cat: 'Logica',
-    desc: 'Kraak de geheime kleurencode in zo min mogelijk pogingen.',
+    id: 'codekraker', name: T('Codebreaker', 'Codekraker'), cat: 'Logica',
+    desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
     daily: true,
     score: { unit: 'moves', better: 'min' },
     icon: '<circle cx="6" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="18" cy="12" r="2.5"/><path d="M4 6h16M4 18h16"/>',
-    bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? v + ' pogingen' : null; },
-    help: `<p>De computer kiest een geheime code van gekleurde pinnen. Raad de code.</p><ul>
+    bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? T(v === 1 ? '1 guess' : v + ' guesses', v + ' pogingen') : null; },
+    help: T(`<p>The computer picks a secret code of coloured pegs. Guess the code.</p><ul>
+      <li>A <b>filled</b> dot: right colour in the right spot.</li><li>An <b>open</b> dot: right colour in the wrong spot.</li>
+      <li>Colours can repeat. You have 10 guesses.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>No repeats</b>: each colour appears at most once in the code.</li>
+      <li><b>Fewer turns</b>: 7 guesses with 4 pegs, 8 with 5 pegs.</li>
+      <li><b>More colours</b>: two extra colours and 12 guesses.</li></ul>
+      <p>In the <b>levels</b> it builds up from 3 to 6 pegs. The fewer guesses, the more stars.</p>`, `<p>De computer kiest een geheime code van gekleurde pinnen. Raad de code.</p><ul>
       <li>Een <b>dichte</b> stip: goede kleur op de goede plek.</li><li>Een <b>open</b> stip: goede kleur op de verkeerde plek.</li>
       <li>Kleuren kunnen vaker voorkomen. Je hebt 10 pogingen.</li></ul>
       <h3>Varianten</h3><ul>
       <li><b>Geen dubbele</b>: elke kleur komt hoogstens één keer in de code voor.</li>
       <li><b>Minder beurten</b>: 7 pogingen bij 4 pinnen, 8 bij 5 pinnen.</li>
       <li><b>Meer kleuren</b>: twee kleuren extra en 12 pogingen.</li></ul>
-      <p>In de <b>levels</b> loopt het op van 3 tot 6 pinnen. Hoe minder pogingen, hoe meer sterren.</p>`,
+      <p>In de <b>levels</b> loopt het op van 3 tot 6 pinnen. Hoe minder pogingen, hoe meer sterren.</p>`),
     css,
     levels: {
       count: LEVELS.length,
@@ -81,20 +89,20 @@
         const L = LEVELS[k - 1], t3 = three(L);
         return {
           options: { len: L.len, nc: L.nc, tries: L.tries, uniq: L.uniq ? 1 : 0 },
-          goal: 'Kraak ' + L.len + ' pinnen, ' + L.nc + ' kleuren' + (L.uniq ? ', geen dubbele' : '') + ' in ' + L.tries + ' pogingen',
+          goal: T('Crack ' + L.len + ' pegs, ' + L.nc + ' colours' + (L.uniq ? ', no repeats' : '') + ' in ' + L.tries + ' guesses', 'Kraak ' + L.len + ' pinnen, ' + L.nc + ' kleuren' + (L.uniq ? ', geen dubbele' : '') + ' in ' + L.tries + ' pogingen'),
           stars: [L.tries, Math.min(L.tries, t3 + 2), t3],
         };
       },
-      worlds: [['Kluisje', 1], ['Brandkast', 11], ['Bankkluis', 21], ['Schatkamer', 31], ['Kleurenkluis', 41], ['Meesterkraker', 51]],
+      worlds: [[T('Lockbox', 'Kluisje'), 1], [T('Safe', 'Brandkast'), 11], [T('Bank vault', 'Bankkluis'), 21], [T('Treasure room', 'Schatkamer'), 31], [T('Colour vault', 'Kleurenkluis'), 41], [T('Master cracker', 'Meesterkraker'), 51]],
     },
     achievements: [
-      { id: 'twee', name: 'Helderziende', desc: 'Kraak een code van 4 pinnen of meer in 2 pogingen.', icon: 'bulb', test: (e) => e.win && e.data && e.data.len >= 4 && e.data.used <= 2 },
-      { id: 'scherp', name: 'Scherpe blik', desc: 'Kraak 4 pinnen met dubbele kleuren in 4 pogingen of minder.', icon: 'bolt', test: (e) => e.win && e.data && e.data.len === 4 && !e.data.uniq && e.data.used <= 4 },
-      { id: 'nippertje', name: 'Op het nippertje', desc: 'Kraak een code met je allerlaatste poging.', icon: 'flame', test: (e) => e.win && e.data && e.data.used === e.data.tries },
-      { id: 'krap', name: 'Krappe kluis', desc: 'Win de variant met minder beurten.', icon: 'lock', test: (e) => e.win && e.data && e.data.var === 'krap' },
-      { id: 'regenboog', name: 'Regenboog', desc: 'Kraak een code met 10 kleuren.', icon: 'star', test: (e) => e.win && e.data && e.data.nc >= 10 },
-      { id: 'zes', name: 'Zespinner', desc: 'Kraak een code van 6 pinnen.', icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
-      { id: 'w50', name: 'Inbreker', desc: 'Kraak 50 codes.', icon: 'crown', test: () => App.records('codekraker').get('stat:cracked', 0) >= 50 },
+      { id: 'twee', name: T('Clairvoyant', 'Helderziende'), desc: T('Crack a code of 4 or more pegs in 2 guesses.', 'Kraak een code van 4 pinnen of meer in 2 pogingen.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.len >= 4 && e.data.used <= 2 },
+      { id: 'scherp', name: T('Sharp eye', 'Scherpe blik'), desc: T('Crack 4 pegs with repeated colours in 4 guesses or fewer.', 'Kraak 4 pinnen met dubbele kleuren in 4 pogingen of minder.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.len === 4 && !e.data.uniq && e.data.used <= 4 },
+      { id: 'nippertje', name: T('Just in time', 'Op het nippertje'), desc: T('Crack a code with your very last guess.', 'Kraak een code met je allerlaatste poging.'), icon: 'flame', test: (e) => e.win && e.data && e.data.used === e.data.tries },
+      { id: 'krap', name: T('Tight vault', 'Krappe kluis'), desc: T('Win the Fewer turns variant.', 'Win de variant met minder beurten.'), icon: 'lock', test: (e) => e.win && e.data && e.data.var === 'krap' },
+      { id: 'regenboog', name: T('Rainbow', 'Regenboog'), desc: T('Crack a code with 10 colours.', 'Kraak een code met 10 kleuren.'), icon: 'star', test: (e) => e.win && e.data && e.data.nc >= 10 },
+      { id: 'zes', name: T('Six-pegger', 'Zespinner'), desc: T('Crack a code of 6 pegs.', 'Kraak een code van 6 pinnen.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
+      { id: 'w50', name: T('Burglar', 'Inbreker'), desc: T('Crack 50 codes.', 'Kraak 50 codes.'), icon: 'crown', test: () => App.records('codekraker').get('stat:cracked', 0) >= 50 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -106,12 +114,12 @@
       const { len, nc, tries, uniq } = cfg;
       const secret = uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
       const rows = []; let cur = Array(len).fill(-1), over = false;
-      const seg = isLevel ? null : ctx.optionSeg('len', [[4, '4 pinnen'], [5, '5 pinnen']], 4);
+      const seg = isLevel ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
       const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const list = h('div', { class: 'ck' });
-      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': 'kleur ' + (i + 1), onclick: () => add(i) })));
-      const submit = h('button', { class: 'btn primary', onclick: guess }, 'Controleer');
-      const info = h('div', { class: 'ck-info' }, len + ' pinnen · ' + nc + ' kleuren · ' + tries + ' pogingen' + (uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen'));
+      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
+      const submit = h('button', { class: 'btn primary', onclick: guess }, T('Check', 'Controleer'));
+      const info = h('div', { class: 'ck-info' }, T(len + ' pegs · ' + nc + ' colours · ' + tries + ' guesses' + (uniq ? ' · no repeated colours' : ' · colours can repeat'), len + ' pinnen · ' + nc + ' kleuren · ' + tries + ' pogingen' + (uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen')));
       function score(g) {
         let b = 0, w = 0; const s = Array(nc).fill(0), q = Array(nc).fill(0);
         g.forEach((x, i) => { if (x === secret[i]) b++; else { s[secret[i]]++; q[x]++; } });
@@ -120,7 +128,7 @@
       }
       function add(c) { if (over) return; const i = cur.indexOf(-1); if (i < 0) return; cur[i] = c; ctx.sfx.tap(); render(); }
       function guess() {
-        if (over || cur.includes(-1)) { ctx.toast('Vul eerst alle pinnen'); return; }
+        if (over || cur.includes(-1)) { ctx.toast(T('Fill in all the pegs first', 'Vul eerst alle pinnen')); return; }
         const sc = score(cur); rows.push({ g: cur, ...sc }); cur = Array(len).fill(-1);
         const data = { len, nc, tries, uniq, var: v, used: rows.length };
         if (sc.b === len) {
@@ -128,11 +136,11 @@
           const nb = !isLevel && v === 'std' && ctx.setBest(len, rows.length, 'min');
           ctx.setStat('cracked', ctx.stat('cracked', 0) + 1);
           render();
-          ctx.finish({ win: true, score: rows.length, data, title: 'Code gekraakt', stats: [['Pogingen', rows.length, nb]] });
+          ctx.finish({ win: true, score: rows.length, data, title: T('Code cracked', 'Code gekraakt'), stats: [[T('Guesses', 'Pogingen'), rows.length, nb]] });
           return;
         }
         ctx.sfx.soft();
-        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, data, title: 'Niet gekraakt', text: 'De code staat hieronder het spelbord.' }); return; }
+        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, data, title: T('Not cracked', 'Niet gekraakt'), text: T('The code is shown below the board.', 'De code staat hieronder het spelbord.') }); return; }
         render();
       }
       function pegs(g, editable) {
@@ -146,7 +154,7 @@
           const fb = h('div', { class: 'ck-fb', style: { gridTemplateColumns: len === 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)' } }, ctx.range(len).map((k) => h('i', { class: row ? (k < row.b ? 'b' : k < row.b + row.w ? 'w' : '') : '' })));
           list.appendChild(h('div', { class: 'ck-row' + (isCur ? ' cur' : ''), style: { opacity: row || isCur ? 1 : 0.45 } }, h('span', { class: 'no' }, r + 1), pegs(g, isCur), fb));
         }
-        list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? 'Geheime code' : 'Verborgen code' }, pegs(over ? secret : Array(len).fill(-1))));
+        list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? T('Secret code', 'Geheime code') : T('Hidden code', 'Verborgen code') }, pegs(over ? secret : Array(len).fill(-1))));
         submit.disabled = over;
       }
       root.append(seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', info, list, palette, submit);

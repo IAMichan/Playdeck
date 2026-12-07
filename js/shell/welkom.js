@@ -1,14 +1,69 @@
-/* Welkomstpagina: de eerste pagina voor nieuwe bezoekers en zoekmachines (#welkom in index.html).
-   De inhoud staat als gewone HTML in index.html (tools/seo.mjs vult de spellen in bij de build);
-   dit bestand maakt hem interactief met de bouwstenen van de app en regelt wisselen naar de app.
-   - <html data-view="welkom|app"> bepaalt wat zichtbaar is; het inlinescript in index.html kiest bij het laden.
-   - #/welkom opent hem opnieuw; "Speel nu" en elk spel gaan naar de app. */
+/* Welcome page: the first page for new visitors and search engines (#welkom in index.html).
+   The content is plain HTML in index.html, in English (tools/seo.mjs fills in the games at build time);
+   this file makes it interactive with the app's building blocks, switches it to Dutch and handles going to the app.
+   - <html data-view="welkom|app"> decides what is visible; the inline script in index.html picks one on load.
+   - #/welkom opens it again; "Play now" and every game go to the app. */
 (function (App) {
   'use strict';
   const { h, icon, store } = App;
+  const T = App.T;
   const S = App.shell;
   const el = document.getElementById('welkom');
   const html = document.documentElement;
+
+  /* ---------- language: English in the HTML, Dutch from this table (same setting as the app) ---------- */
+  const NL = {
+    skip: 'Naar de inhoud', nav: 'Hoofdmenu', 'nav.games': 'Spellen', 'nav.play': 'Zo speel je',
+    lang: 'English', source: 'Broncode op GitHub', theme: 'Thema', 'theme.toggle': 'Thema wisselen', play: 'Speel nu',
+    'hero.pill': 'Open source · iedereen kan spellen toevoegen',
+    'hero.title': '<span class="lp-n"><span data-count>28</span> gratis spellen.</span><br>Eén app.<br><span>Ook zonder internet.</span>',
+    'hero.text': 'Puzzels, woordspellen, arcade, bord- en kaartspellen. Speel alleen, samen op één toestel, met iemand naast je zonder internet of online tegen vrienden. Direct in je browser, zonder downloaden.',
+    'hero.play': 'Speel nu, gratis', 'hero.build': 'Bouw mee', 'hero.art': 'Uitgelichte spellen',
+    'fact.account': 'Geen account nodig', 'fact.ads': 'Geen advertenties', 'fact.offline': 'Werkt offline',
+    'mode.solo': 'Niveaus, records, levels met sterren en tientallen prestaties', daily: 'Dagelijkse uitdaging',
+    'mode.daily': 'Elke dag dezelfde puzzels voor iedereen, met een reeks', 'mode.duel': 'Daag iemand uit met een link of QR-code, met exact dezelfde puzzel',
+    party: 'Spelavond', 'mode.party': '2 tot 8 spelers op één toestel, met rondes en een podium', nearby: 'Dichtbij',
+    'mode.nearby': 'Twee toestellen via een QR-code, ook zonder internet', 'mode.online': 'Vrienden toevoegen, live potjes en ranglijsten',
+    'games.title': 'Alle spellen', 'games.more': '<span data-count>28</span> en er komen er meer bij', 'games.filter': 'Filter op categorie',
+    'add.title': 'Jouw spel hier?', 'add.text': 'Playdeck is open source. Voeg je eigen spel toe met één bestand.',
+    'oss.tag': 'MIT-licentie · voor iedereen', 'oss.title': 'Van iedereen, voor iedereen. Bouw mee.',
+    'oss.text': 'Alle code van Playdeck staat openbaar op GitHub. Je mag hem lezen, aanpassen, zelf hosten en verbeteren. Nieuwe spellen, levels, verbeteringen en bugfixes zijn welkom.',
+    'oss.code': 'Bekijk de code', term: "Terminal met de commando's om een spel toe te voegen",
+    'term.1': '# 1. Haal de code op en start lokaal', 'term.2': '# 2. Maak je eigen spel', 'term.3': '# 3. Controleer en klaar',
+    'term.ok': 'ok · <span data-count>28</span> spellen',
+    'steps.title': 'Een spel toevoegen in drie stappen',
+    'steps.1': 'Maak het spel aan', 'steps.1t': 'Eén commando maakt <code>js/games/&lt;id&gt;.js</code> en zet het in de lijst.',
+    'steps.2': 'Bouw het in <code>mount(root, ctx)</code>', 'steps.2t': 'Gewone JavaScript, zonder framework of build-stap. <code>ctx</code> geeft je knoppen, timers, canvas, geluid en seeded toeval.',
+    'steps.3': 'Open een pull request', 'steps.3t': 'Na de merge staat je spel live, voor iedereen.',
+    'free.title': 'Dit krijgt je spel automatisch', 'free.home': 'Plek op het startscherm', 'free.xp': 'XP, niveaus en records',
+    'free.ach': 'Prestaties', 'free.duel': 'Duels via link of QR', 'free.lb': 'Ranglijsten', 'free.theme': 'Licht en donker',
+    'join.title': 'Doe mee', 'join.game': 'Voeg een spel toe', 'join.gamet': 'Lees de handleiding en het spelcontract',
+    'join.idea': 'Deel een idee', 'join.ideat': 'Geen programmeur? Stel een spel of level voor',
+    'join.bug': 'Meld een bug', 'join.bugt': 'Iets klopt niet? Laat het weten',
+    'join.host': 'Host het zelf', 'join.hostt': 'Een statische site, geen server nodig',
+    'faq.title': 'Goed om te weten',
+    'faq.1q': 'Wat kost Playdeck?', 'faq.1a': 'Niets. Playdeck is gratis, zonder advertenties en zonder aankopen in de app.',
+    'faq.2q': 'Hoe installeer ik het als app?', 'faq.2a': 'Open Playdeck in je browser. Op iPhone en iPad kies je Delen en dan Zet op beginscherm. Op Android en in Chrome of Edge op de computer kies je Installeren in het menu.',
+    'faq.3q': 'Werkt het echt zonder internet?', 'faq.3a': 'Ja. Na het eerste bezoek staan alle spellen op je toestel. Alleen Online en Vrienden hebben internet nodig. Dichtbij werkt via hetzelfde wifi-netwerk of de hotspot van een telefoon, ook zonder internet.',
+    'faq.4q': 'Wat gebeurt er met mijn gegevens?', 'faq.4a': 'Zonder account staan je voortgang en profielen alleen op je eigen toestel. Log je in met een Infaris-account, dan wordt je voortgang ook in de cloud bewaard en tussen je apparaten gesynchroniseerd. Die cloudgegevens verwijder je zelf onder Instellingen. Er zijn geen trackers. Speel je Online zonder in te loggen, dan wordt een anoniem account aangemaakt, zonder e-mail of wachtwoord.',
+    'faq.5q': 'Mag ik de code gebruiken voor mijn eigen project?', 'faq.5a': 'Ja. Playdeck valt onder de MIT-licentie: je mag de code gebruiken, aanpassen en verspreiden, zolang de licentietekst erbij blijft.',
+    'final.aria': 'Begin met spelen', 'final.title': 'Klaar voor een potje?', 'final.text': '<span data-count>28</span> spellen, direct in je browser',
+    foot: 'Playdeck · open source onder de <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT-licentie</a>',
+    'foot.contrib': 'Bijdragen', 'foot.sec': 'Beveiliging', 'foot.app': 'Naar de app',
+    title: 'Playdeck: gratis spellen online en offline | Puzzels, woordspellen, bord- en kaartspellen',
+    desc: 'Speel tientallen gratis spellen in je browser: Moorddoku, Sudoku, Patience, Pesten, Vier op een rij en meer. Alleen, samen, zonder internet of online. Geen account nodig, geen advertenties, open source.',
+  };
+  if (el && App.lang === 'nl') {
+    // static, trusted strings from the table above
+    el.querySelectorAll('[data-i18n]').forEach((n) => { const v = NL[n.dataset.i18n]; if (v != null) n.innerHTML = v; });
+    el.querySelectorAll('[data-i18n-attr]').forEach((n) => n.dataset.i18nAttr.split(';').forEach((pair) => {
+      const [attr, key] = pair.split(':');
+      if (NL[key] != null) n.setAttribute(attr, NL[key]);
+    }));
+    document.title = NL.title;
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', NL.desc);
+  }
   const TITLE = document.title;
   let built = false;
 
@@ -20,7 +75,7 @@
       document.title = TITLE;
       window.scrollTo(0, 0);
     },
-    /** Naar de app; daarna slaat het startscherm de welkomstpagina voortaan over. */
+    /** To the app; from then on the home screen skips the welcome page. */
     hide() {
       if (!S.welkom.active()) return;
       html.dataset.view = 'app';
@@ -30,27 +85,28 @@
   };
   if (!el) return;
 
-  /* ---------- opbouwen met de bouwstenen van de app ---------- */
-  let filter = 'Alles';
+  /* ---------- built with the app's building blocks ---------- */
+  const ALL = 'Alles'; // internal filter value, like in the app
+  let filter = ALL;
   const grid = el.querySelector('#wk-games');
   const chips = el.querySelector('#wk-cats');
 
   const card = (g) => h('a', { class: 'card', href: '#/' + g.id, dataset: { cat: g.cat } },
     S.gameIcon(g),
     h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
-    h('div', { class: 'meta' }, h('span', { class: 'lp-cat', style: { '--c': App.CATS[g.cat].color } }, g.cat)));
+    h('div', { class: 'meta' }, h('span', { class: 'lp-cat', style: { '--c': App.CATS[g.cat].color } }, App.catLabel(g.cat))));
 
   function renderChips() {
-    const counts = { Alles: App.games.length };
+    const counts = { [ALL]: App.games.length };
     App.games.forEach((g) => { counts[g.cat] = (counts[g.cat] || 0) + 1; });
-    const cats = ['Alles', ...Object.keys(App.CATS).filter((c) => counts[c])];
+    const cats = [ALL, ...Object.keys(App.CATS).filter((c) => counts[c])];
     chips.replaceChildren(...cats.map((c) => h('button', {
       class: 'chip' + (filter === c ? ' active' : ''), type: 'button', 'aria-pressed': String(filter === c),
       onclick: () => { filter = c; renderChips(); renderGames(); },
-    }, App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c, h('span', { class: 'n' }, counts[c]))));
+    }, App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c === ALL ? T('All', 'Alles') : App.catLabel(c), h('span', { class: 'n' }, counts[c]))));
   }
   function renderGames() {
-    grid.replaceChildren(...App.games.filter((g) => filter === 'Alles' || g.cat === filter).map(card));
+    grid.replaceChildren(...App.games.filter((g) => filter === ALL || g.cat === filter).map(card));
   }
   const paintTheme = () => el.querySelector('#wk-theme').replaceChildren(icon(S.theme.current() === 'dark' ? 'sun' : 'moon'));
 
@@ -59,12 +115,17 @@
     built = true;
     el.querySelectorAll('[data-art]').forEach((n) => n.replaceChildren(...S.art(n.dataset.art).childNodes));
     el.querySelectorAll('[data-count]').forEach((n) => { n.textContent = App.games.length; });
+    // the hero tiles come from tools/seo.mjs in English: give them the names in the active language
+    el.querySelectorAll('.lp-tile-link').forEach((a) => {
+      const g = App.byId[a.getAttribute('href').replace(/^#\//, '')];
+      if (g) { a.title = g.name; a.setAttribute('aria-label', T(`Play ${g.name}`, `Speel ${g.name}`)); }
+    });
     renderChips();
     renderGames();
     paintTheme();
   }
 
-  /* ---------- interactie ---------- */
+  /* ---------- interaction ---------- */
   el.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
     if (a && a.hasAttribute('data-play')) {
@@ -73,7 +134,7 @@
       S.go('#/');
       return;
     }
-    // ankers binnen de pagina: scrollen zonder de router (die luistert naar de hash)
+    // anchors within the page: scroll without the router (which listens to the hash)
     const href = a && a.getAttribute('href');
     if (href && /^#wk-/.test(href)) {
       e.preventDefault();
@@ -82,6 +143,13 @@
     }
   });
   el.querySelector('#wk-theme').addEventListener('click', () => { S.theme.toggle(); paintTheme(); S.render(); });
+  const langBtn = el.querySelector('#wk-lang');
+  langBtn.textContent = App.lang === 'nl' ? 'EN' : 'NL';
+  langBtn.addEventListener('click', () => {
+    // come back to the welcome page after the reload (by then the app has stored data, so it would otherwise open the home screen)
+    history.replaceState(null, '', '#/welkom');
+    App.setLang(App.lang === 'nl' ? 'en' : 'nl');
+  });
 
   App.ready.then(() => { if (S.welkom.active()) build(); });
 })(window.App);

@@ -1,12 +1,12 @@
-/* Geïllustreerde spelicons: één tegel per spel (viewBox 0 0 48 48), in dezelfde platte
-   illustratiestijl als de spellen. Een spel zonder tegel valt terug op zijn lijnicoon (game.icon).
-   Een spel kan ook zelf een tegel meegeven met het veld `art`.
-   Opbouw van elke tegel: gekleurde tegel per categorie, lichte diagonale highlight, een zachte
-   grondschaduw en één groot voorwerp met donkere omlijning (#231F2A, 2px). */
+/* Illustrated game icons: one tile per game (viewBox 0 0 48 48), in the same flat
+   illustration style as the games. A game without a tile falls back to its line icon (game.icon).
+   A game can also supply its own tile via the `art` field.
+   Structure of each tile: a tile coloured per category, a light diagonal highlight, a soft
+   ground shadow and one large object with a dark outline (#231F2A, 2px). */
 (function (App) {
   'use strict';
 
-  /* ---------- kleuren ---------- */
+  /* ---------- colours ---------- */
   const K = '#231F2A';
   const C = {
     red: '#D6453D', orange: '#EE8E33', yellow: '#F2C641', green: '#4E9F5E', teal: '#2E9C9A',
@@ -15,17 +15,17 @@
   };
   const CAT = { Logica: '#7B5CC8', Puzzel: '#3A78C9', Woord: '#4E9F5E', Arcade: '#D6453D', Bord: '#EE8E33', Kaart: '#2E9C9A', Kennis: '#E0679A' };
 
-  /* ---------- bouwstenen ---------- */
+  /* ---------- building blocks ---------- */
   const O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
   const T = `stroke="${K}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
   const N = 'stroke="none"';
   const HL = 'rgba(255,255,255,.55)';
-  /** Tegel met highlight. */
+  /** Tile with highlight. */
   const tile = (cat) => `<rect x="1" y="1" width="46" height="46" rx="11" fill="${CAT[cat]}" ${O}/>` +
     `<path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)" ${N}/>`;
-  /** Platte grondschaduw onder het voorwerp. */
+  /** Flat ground shadow under the object. */
   const shadow = (cx, cy, rx) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="2.6" fill="rgba(35,31,42,.24)" ${N}/>`;
-  /** Lijn met omlijning: eerst inkt, dan kleur erover. */
+  /** Outlined line: ink first, then colour on top. */
   const dbl = (d, col, w) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w + 3.6}" stroke-linecap="round" stroke-linejoin="round"/>` +
     `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
   const line = (d, col, w, extra) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra ? ' ' + extra : ''}/>`;
@@ -40,11 +40,11 @@
     }
     return 'M' + p.join('L') + 'z';
   }
-  /* Kaartsymbolen rond (x, y). */
+  /* Card suits around (x, y). */
   const heart = (x, y) => `M${x} ${y + 3.2}c-3-2.2-4.4-3.8-4.4-5.6 0-1.4 1-2.4 2.3-2.4.9 0 1.6.5 2.1 1.3.5-.8 1.2-1.3 2.1-1.3 1.3 0 2.3 1 2.3 2.4 0 1.8-1.4 3.4-4.4 5.6z`;
   const spade = (x, y) => `M${x} ${y - 3.8}c3 2.2 4.4 3.8 4.4 5.4 0 1.4-1 2.3-2.2 2.3-.9 0-1.6-.5-2.2-1.3-.6.8-1.3 1.3-2.2 1.3-1.2 0-2.2-.9-2.2-2.3 0-1.6 1.4-3.2 4.4-5.4zM${x} ${y + 1.6}l-1.5 3h3z`;
   const diamond = (x, y) => `M${x} ${y - 4}l3 4-3 4-3-4z`;
-  /* Kleine lettertjes (hoogte 3,6) voor de woordzoeker. */
+  /* Tiny letters (height 3.6) for the word search. */
   const GL = {
     A: (x, y) => `M${x - 1.5} ${y + 1.8}L${x} ${y - 1.8}L${x + 1.5} ${y + 1.8}M${x - .8} ${y + .6}h1.6`,
     E: (x, y) => `M${x + 1.3} ${y - 1.8}h-2.6v3.6h2.6M${x - 1.3} ${y}h2`,
@@ -57,18 +57,18 @@
     S: (x, y) => `M${x + 1.2} ${y - 1.3}c-.4-.4-.8-.5-1.3-.5-1.5 0-1.7 1.6-.1 1.9 1.6.3 1.5 1.9-.1 1.9-.6 0-1.1-.2-1.4-.6`,
     R: (x, y) => `M${x - 1.2} ${y + 1.8}v-3.6h1.3c1.6 0 1.6 2 0 2h-1.3M${x} ${y + .2}l1.3 1.6`,
   };
-  /** Speelknop met zijkant: eerst de donkere onderrand, dan de bovenkant. */
+  /** Game piece with a side: the dark bottom edge first, then the top. */
   const button = (x, y, r, top, side) => `<circle cx="${x}" cy="${y + 2.6}" r="${r}" fill="${side}" ${O}/><circle cx="${x}" cy="${y}" r="${r}" fill="${top}" ${O}/>`;
-  /** Speelkaart (voorkant en achterkant). */
+  /** Playing card (front and back). */
   const card = (x, y, w, hgt, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="2.6" fill="${fill}" ${O}/>`;
   const cardBack = (x, y, w, hgt, col) => card(x, y, w, hgt, col) +
     `<rect x="${x + 2.4}" y="${y + 2.4}" width="${w - 4.8}" height="${hgt - 4.8}" rx="1.2" fill="none" stroke="${C.cream}" stroke-width="1.2"/>` +
     `<path d="${diamond(x + w / 2, y + hgt / 2)}" fill="${C.cream}" ${N}/>`;
-  /** Houten lettertegel met dikte. */
+  /** Wooden letter tile with thickness. */
   const lt = (x, y, s, fill) => `<rect x="${x}" y="${y + 2}" width="${s}" height="${s}" rx="2.6" fill="${C.woodD}" ${O}/><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="2.6" fill="${fill}" ${O}/>`;
   const bigA = (x, y, s) => `M${x - 3.6 * s} ${y + 4.4 * s}L${x} ${y - 4.4 * s}L${x + 3.6 * s} ${y + 4.4 * s}M${x - 2.1 * s} ${y + 1 * s}h${4.2 * s}`;
 
-  /* ---------- de tegels ---------- */
+  /* ---------- the tiles ---------- */
   const A = {};
 
   A.moorddoku = tile('Logica') + shadow(22, 39, 15) +

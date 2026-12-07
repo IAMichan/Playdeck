@@ -1,11 +1,11 @@
--- Playdeck online: schema voor Guard Hosting (managed PostgreSQL + Data API).
--- Principe: elke speler heeft een Infaris Auth-identiteit (een anoniem account, of het account waarmee hij
--- inlogt voor de cloud). Met dat token draait de Data API als rol "authenticated" en is auth.uid() de gebruiker.
--- Alle sk_*-functies zijn SECURITY INVOKER: ze draaien met de rechten van de aanroeper en RLS bepaalt wat die mag.
--- Een speler (profiel) is van één gebruiker (owner_id). Het geheim van een speler dient alleen nog om hem naar een
--- andere gebruiker te verhuizen (sk_claim), bijvoorbeeld na inloggen of op een nieuw toestel; het staat gehasht.
--- Alleen ranglijsten en tellingen zijn ook voor anon (zonder token) te lezen.
--- Elk statement staat los (gescheiden door een regel met ";;") voor `hosting db change`; alles is opnieuw uit te voeren.
+-- Playdeck online: schema for Guard Hosting (managed PostgreSQL + Data API).
+-- Principle: every player has an Infaris Auth identity (an anonymous account, or the account they sign in
+-- with for the cloud). With that token the Data API runs as role "authenticated" and auth.uid() is the user.
+-- All sk_* functions are SECURITY INVOKER: they run with the caller's rights and RLS decides what the caller may do.
+-- A player (profile) belongs to one user (owner_id). A player's secret now only serves to move it to another
+-- user (sk_claim), for example after signing in or on a new device; it is stored hashed.
+-- Only leaderboards and counts can also be read by anon (without a token).
+-- Each statement stands alone (separated by a line with ";;") for `hosting db change`; everything can be re-run.
 
 create extension if not exists pgcrypto;;
 
@@ -73,12 +73,12 @@ alter table sk_rooms enable row level security;;
 alter table sk_messages enable row level security;;
 
 
--- ---------- eigenaar per speler (Infaris Auth) ----------
+-- ---------- owner per player (Infaris Auth) ----------
 alter table sk_players add column if not exists owner_id uuid;;
 alter table sk_players alter column secret_hash drop not null;;
 create index if not exists sk_players_owner on sk_players (owner_id);;
 
--- de oude SECURITY DEFINER-functies met (id, geheim) verdwijnen
+-- the old SECURITY DEFINER functions with (id, secret) are dropped
 drop function if exists sk_register(text, text);;
 drop function if exists sk_update_profile(uuid, text, text, text, integer, integer);;
 drop function if exists sk_submit_daily(uuid, text, text, date, boolean, integer, integer);;
@@ -92,13 +92,13 @@ drop function if exists sk_room_poll(uuid, text, uuid, bigint);;
 drop function if exists sk_room_leave(uuid, text, uuid);;
 drop function if exists sk_auth(uuid, text);;
 
--- ---------- rechten en RLS ----------
--- spelers: openbare velden voor iedereen leesbaar (ranglijsten, vrienden); het geheim nooit
+-- ---------- privileges and RLS ----------
+-- players: public fields readable by everyone (leaderboards, friends); never the secret
 drop policy if exists sk_players_read on sk_players;;
 create policy sk_players_read on sk_players for select to anon, authenticated using (true);;
 drop policy if exists sk_players_insert on sk_players;;
 create policy sk_players_insert on sk_players for insert to authenticated with check (owner_id = (select auth.uid()));;
--- bijwerken: je eigen speler, of een speler waarvan je het geheim kent (sk_claim zet het in sk.claim)
+-- update: your own player, or a player whose secret you know (sk_claim puts it in sk.claim)
 drop policy if exists sk_players_update on sk_players;;
 create policy sk_players_update on sk_players for update to authenticated
   using (owner_id = (select auth.uid()) or secret_hash = encode(digest(coalesce(nullif(current_setting('sk.claim', true), ''), gen_random_uuid()::text), 'sha256'), 'hex'))
@@ -109,7 +109,7 @@ grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, o
 grant insert (id, secret_hash, name, avatar, friend_code, owner_id) on sk_players to authenticated;;
 grant update (name, avatar, xp, level, last_seen, owner_id) on sk_players to authenticated;;
 
--- vrienden: je ziet de vriendschappen van je eigen spelers; toevoegen gaat in beide richtingen
+-- friends: you see the friendships of your own players; adding goes both ways
 drop policy if exists sk_friends_read on sk_friends;;
 create policy sk_friends_read on sk_friends for select to authenticated
   using (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
@@ -119,7 +119,7 @@ create policy sk_friends_insert on sk_friends for insert to authenticated
 revoke all on sk_friends from anon, authenticated;;
 grant select, insert on sk_friends to authenticated;;
 
--- dagelijkse uitdaging: uitslagen zijn openbaar, alleen je eigen speler kan inzenden
+-- daily challenge: results are public, only your own player can submit
 drop policy if exists sk_daily_read on sk_daily;;
 create policy sk_daily_read on sk_daily for select to anon, authenticated using (true);;
 drop policy if exists sk_daily_insert on sk_daily;;
@@ -129,14 +129,14 @@ revoke all on sk_daily from anon, authenticated;;
 grant select on sk_daily to anon, authenticated;;
 grant insert on sk_daily to authenticated;;
 
--- kamers: je eigen kamers, plus open kamers (meedoen met een code of snel spel)
+-- rooms: your own rooms, plus open rooms (joining with a code or quick match)
 drop policy if exists sk_rooms_read on sk_rooms;;
 create policy sk_rooms_read on sk_rooms for select to authenticated using (
   status = 'open' or exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid())));;
 drop policy if exists sk_rooms_insert on sk_rooms;;
 create policy sk_rooms_insert on sk_rooms for insert to authenticated
   with check (exists (select 1 from sk_players p where p.id = host_id and p.owner_id = (select auth.uid())));;
--- bijwerken: je eigen kamer, een open kamer zonder gast (meedoen), of een verlaten kamer (sluiten)
+-- update: your own room, an open room without a guest (joining), or an abandoned room (closing)
 drop policy if exists sk_rooms_update on sk_rooms;;
 create policy sk_rooms_update on sk_rooms for update to authenticated
   using (
@@ -149,7 +149,7 @@ create policy sk_rooms_update on sk_rooms for update to authenticated
 revoke all on sk_rooms from anon, authenticated;;
 grant select, insert, update on sk_rooms to authenticated;;
 
--- berichten: alleen binnen een kamer waar een van je spelers in zit
+-- messages: only within a room one of your players is in
 drop policy if exists sk_messages_read on sk_messages;;
 create policy sk_messages_read on sk_messages for select to authenticated using (exists (
   select 1 from sk_rooms r join sk_players p on p.id in (r.host_id, r.guest_id)
@@ -162,9 +162,9 @@ revoke all on sk_messages from anon, authenticated;;
 grant select, insert on sk_messages to authenticated;;
 grant usage on sequence sk_messages_id_seq to authenticated;;
 
--- ---------- functies ----------
--- je eigen speler, of een fout; houdt last_seen bij. Staat ook in de API (onschadelijk): het platform haalt
--- rechten weg op functies die er niet in staan, en de andere functies roepen hem aan.
+-- ---------- functions ----------
+-- your own player, or an error; keeps last_seen up to date. Also exposed in the API (harmless): the platform revokes
+-- privileges on functions that are not in it, and the other functions call it.
 create or replace function sk_me(p_id uuid) returns uuid
 language plpgsql security invoker set search_path = public as $$
 begin
@@ -188,7 +188,7 @@ begin
   return json_build_object('id', v_id, 'secret', v_secret, 'friend_code', v_code);
 end $$;;
 
--- een speler overnemen met zijn geheim (nieuw toestel, ingelogd, of een speler van voor de accounts)
+-- take over a player with its secret (new device, signed in, or a player from before accounts)
 create or replace function sk_claim(p_id uuid, p_secret text) returns json
 language plpgsql security invoker set search_path = public as $$
 declare v_code text;
@@ -226,7 +226,7 @@ begin
   return json_build_object('ok', true);
 end $$;;
 
--- ranglijst van een dagelijkse uitdaging; p_better = 'min' of 'max'
+-- leaderboard of a daily challenge; p_better = 'min' or 'max'
 create or replace function sk_daily_board(p_game text, p_day date, p_better text, p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, score integer, hints integer, friend_code text)
 language sql security invoker set search_path = public stable as $$
@@ -279,7 +279,7 @@ language sql security invoker set search_path = public stable as $$
   order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
 $$;;
 
--- kamers: privé (met code) of openbaar (snel spel)
+-- rooms: private (with a code) or public (quick match)
 create or replace function sk_room_create(p_id uuid, p_game text, p_options jsonb, p_public boolean) returns json
 language plpgsql security invoker set search_path = public as $$
 declare v_code text; r sk_rooms;
@@ -311,7 +311,7 @@ begin
   return json_build_object('room', r.id, 'code', r.code, 'game', r.game, 'seed', r.seed, 'options', r.options, 'host', false, 'opponent', h.name, 'opponentAvatar', h.avatar);
 end $$;;
 
--- snel spel: neem een wachtende openbare kamer voor dit spel, of maak er een
+-- quick match: take a waiting public room for this game, or create one
 create or replace function sk_quickmatch(p_id uuid, p_game text, p_options jsonb) returns json
 language plpgsql security invoker set search_path = public as $$
 declare r sk_rooms;
@@ -335,7 +335,7 @@ begin
   return v;
 end $$;;
 
--- berichten van de tegenstander na p_after; houdt ook een wachtende kamer levend
+-- the opponent's messages after p_after; also keeps a waiting room alive
 create or replace function sk_room_poll(p_id uuid, p_room uuid, p_after bigint)
 returns table (id bigint, body jsonb, status text)
 language plpgsql security invoker set search_path = public as $$
@@ -356,11 +356,11 @@ begin
   update sk_rooms set status = 'closed' where id = p_room and (host_id = p_id or guest_id = p_id);
 end $$;;
 
--- ---------- Op je gemak: beurtspellen zonder dat je tegelijk online hoeft te zijn ----------
--- Een potje bewaart alleen de zettenlijst; de spelregels draaien in de app (zetten worden opnieuw
--- afgespeeld vanaf de seed). De server bewaakt wie aan zet is en de volgorde van de zetten.
--- Net als de rest SECURITY INVOKER met RLS; alleen sk_async_inbox werkt ook met id en geheim zonder token
--- (de service worker kijkt daarmee op de achtergrond of je aan zet bent).
+-- ---------- At your pace: turn-based games without having to be online at the same time ----------
+-- A game only stores the list of moves; the game rules run in the app (moves are replayed
+-- from the seed). The server guards whose turn it is and the order of the moves.
+-- Like the rest SECURITY INVOKER with RLS; only sk_async_inbox also works with id and secret without a token
+-- (the service worker uses it in the background to check whether it is your turn).
 create table if not exists sk_async (
   id uuid primary key default gen_random_uuid(),
   code text,
@@ -386,7 +386,7 @@ create index if not exists sk_async_p1 on sk_async (p1, status, updated_at);;
 alter table sk_async enable row level security;;
 
 
--- de oude SECURITY DEFINER-functies met (id, geheim) verdwijnen
+-- the old SECURITY DEFINER functions with (id, secret) are dropped
 drop function if exists sk_async_row(sk_async, uuid);;
 drop function if exists sk_async_create(uuid, text, text, jsonb, text);;
 drop function if exists sk_async_join(uuid, text, text);;
@@ -395,19 +395,19 @@ drop function if exists sk_async_get(uuid, text, uuid, integer);;
 drop function if exists sk_async_move(uuid, text, uuid, integer, jsonb, integer, integer);;
 drop function if exists sk_async_resign(uuid, text, uuid);;
 
--- je eigen potjes (en open uitnodigingen, om mee te doen met een code)
+-- your own games (and open invitations, to join with a code)
 drop policy if exists sk_async_read on sk_async;;
 create policy sk_async_read on sk_async for select to authenticated using (
   status = 'open' or exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
--- Geen view of RLS-regel met het spelersgeheim: het platform staat geen views toe die met de rechten van de
--- eigenaar draaien (security_invoker gaat aan), en dan kan zo'n regel sk_players niet lezen. sk_async_inbox
--- controleert het geheim daarom zelf (zie daar).
+-- No view or RLS policy with the player secret: the platform doesn't allow views that run with the owner's
+-- privileges (security_invoker gets turned on), and then such a policy can't read sk_players. sk_async_inbox
+-- therefore checks the secret itself (see there).
 drop policy if exists sk_async_read_secret on sk_async;;
 drop view if exists sk_secret_ok;;
 drop policy if exists sk_async_insert on sk_async;;
 create policy sk_async_insert on sk_async for insert to authenticated
   with check (exists (select 1 from sk_players p where p.id = p0 and p.owner_id = (select auth.uid())));;
--- bijwerken: je eigen potje, of een open uitnodiging zonder tweede speler (meedoen)
+-- update: your own game, or an open invitation without a second player (joining)
 drop policy if exists sk_async_update on sk_async;;
 create policy sk_async_update on sk_async for update to authenticated
   using (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())) or (status = 'open' and p1 is null))
@@ -419,8 +419,8 @@ revoke all on sk_async from anon, authenticated;;
 grant select on sk_async to authenticated;;
 grant insert, update, delete on sk_async to authenticated;;
 
--- weergave van een potje voor speler p (zonder zetten). Staat in de API (onschadelijk: alleen wat je al mag zien),
--- omdat het platform rechten weghaalt op functies die er niet in staan.
+-- view of a game for player p (without moves). Exposed in the API (harmless: only what you may already see),
+-- because the platform revokes privileges on functions that are not in it.
 create or replace function sk_async_row(p_game uuid, p uuid) returns json
 language sql security invoker set search_path = public stable as $$
   select json_build_object(
@@ -435,7 +435,7 @@ language sql security invoker set search_path = public stable as $$
   from sk_async a where a.id = p_game
 $$;;
 
--- nieuw potje: tegen een vriend (p_friend = vriendcode) of met een uitnodigingscode (p_friend leeg)
+-- new game: against a friend (p_friend = friend code) or with an invitation code (p_friend empty)
 create or replace function sk_async_create(p_id uuid, p_game text, p_options jsonb, p_friend text) returns json
 language plpgsql security invoker set search_path = public as $$
 declare v_friend uuid; v_id uuid; v_code text;
@@ -466,7 +466,7 @@ begin
   perform sk_me(p_id);
   select * into a from sk_async where code = upper(trim(p_code)) and status = 'open' for update;
   if not found then
-    -- al meegedaan: geef het bestaande potje terug
+    -- already joined: return the existing game
     select * into a from sk_async where code = upper(trim(p_code)) and (p0 = p_id or p1 = p_id) order by created_at desc limit 1;
     if found then return sk_async_row(a.id, p_id); end if;
     raise exception 'game not found';
@@ -478,7 +478,7 @@ begin
   return sk_async_row(a.id, p_id);
 end $$;;
 
--- mijn potjes: lopend en de laatste afgelopen
+-- my games: ongoing and the most recent finished ones
 create or replace function sk_async_list(p_id uuid) returns json
 language plpgsql security invoker set search_path = public as $$
 begin
@@ -488,7 +488,7 @@ begin
       select d.id from sk_async d where (d.p0 = p_id or d.p1 = p_id) and d.status = 'done' order by d.updated_at desc limit 20))), '[]'::json);
 end $$;;
 
--- één potje met zetten (vanaf zet p_after); markeert ze als gezien
+-- one game with moves (from move p_after); marks them as seen
 create or replace function sk_async_get(p_id uuid, p_game uuid, p_after integer) returns json
 language plpgsql security invoker set search_path = public as $$
 declare a sk_async; v json;
@@ -502,8 +502,8 @@ begin
     (select coalesce(jsonb_agg(e order by i), '[]'::jsonb) from jsonb_array_elements(a.moves) with ordinality t(e, i) where i > greatest(coalesce(p_after, 0), 0))))::json;
 end $$;;
 
--- een zet: alleen de speler aan zet, en alleen als zet nummer p_n (voorkomt dubbel versturen)
--- p_next = wie daarna aan zet is; p_winner = null (loopt nog), -1 (gelijk), 0 of 1
+-- a move: only by the player whose turn it is, and only as move number p_n (prevents double sending)
+-- p_next = whose turn it is next; p_winner = null (still running), -1 (draw), 0 or 1
 create or replace function sk_async_move(p_id uuid, p_game uuid, p_n integer, p_move jsonb, p_next integer, p_winner integer) returns json
 language plpgsql security invoker set search_path = public as $$
 declare a sk_async; seat int;
@@ -524,7 +524,7 @@ begin
   return sk_async_row(a.id, p_id);
 end $$;;
 
--- opgeven (of een open uitnodiging intrekken)
+-- resign (or withdraw an open invitation)
 create or replace function sk_async_resign(p_id uuid, p_game uuid) returns json
 language plpgsql security invoker set search_path = public as $$
 declare a sk_async; seat int;
@@ -539,9 +539,9 @@ begin
   return sk_async_row(a.id, p_id);
 end $$;;
 
--- licht: hoeveel potjes wachten op mij (voor meldingen, ook vanuit de service worker, die geen token heeft).
--- Met id en geheim, zonder token: daarom SECURITY DEFINER, met de controle van het geheim in de functie zelf.
--- Geeft alleen tellingen, spel-id's en de naam van de tegenstander terug.
+-- light: how many games are waiting for me (for notifications, also from the service worker, which has no token).
+-- With id and secret, without a token: hence SECURITY DEFINER, with the secret check inside the function itself.
+-- Only returns counts, game ids and the opponent's name.
 create or replace function sk_async_inbox(p_id uuid, p_secret text) returns json
 language plpgsql security definer set search_path = public as $$
 declare v json;
@@ -576,7 +576,7 @@ grant execute on function sk_async_resign(uuid, uuid) to authenticated;;
 revoke all on function sk_async_inbox(uuid, text) from public;;
 grant execute on function sk_async_inbox(uuid, text) to anon, authenticated;;
 
--- wie wat mag aanroepen: lezen ook zonder token, de rest alleen met een Infaris Auth-token
+-- who may call what: reading also without a token, the rest only with an Infaris Auth token
 revoke all on function sk_me(uuid) from public, anon;;
 grant execute on function sk_me(uuid) to authenticated;;
 revoke all on function sk_register(text, text) from public, anon;;
@@ -607,12 +607,12 @@ grant execute on function sk_daily_board(text, date, text, integer) to anon, aut
 grant execute on function sk_daily_count(text, date) to anon, authenticated;;
 grant execute on function sk_top_players(integer) to anon, authenticated;;
 
--- ---------- cloud: voortgang bewaren bij een Infaris-account ----------
--- Optioneel. Wie inlogt (Infaris Auth, project "playdeck") krijgt een access token; de Data API draait dan als
--- rol "authenticated" en auth.uid() is de gebruiker. Anders dan de sk_*-functies hierboven zijn de sk_cloud_*-functies
--- SECURITY INVOKER: ze draaien met de rechten van de aanroeper en RLS laat iedere gebruiker alleen zijn eigen rijen zien.
--- anon heeft er geen rechten op. Per gebruiker een sleutel-waardelijst (de localStorage van de app); value null =
--- verwijderd. rev komt uit één reeks, zodat een toestel "alles na rev X" kan ophalen.
+-- ---------- cloud: keeping progress with an Infaris account ----------
+-- Optional. Anyone who signs in (Infaris Auth, project "playdeck") gets an access token; the Data API then runs as
+-- role "authenticated" and auth.uid() is the user. Like the sk_* functions above, the sk_cloud_* functions are
+-- SECURITY INVOKER: they run with the caller's rights and RLS lets every user see only their own rows.
+-- anon has no privileges on them. Per user a key-value list (the app's localStorage); value null =
+-- deleted. rev comes from a single sequence, so a device can fetch "everything after rev X".
 
 create sequence if not exists sk_cloud_rev;;
 
@@ -633,17 +633,17 @@ create policy sk_cloud_own on sk_cloud for all to authenticated
 grant select, insert, update, delete on sk_cloud to authenticated;;
 grant usage on sequence sk_cloud_rev to authenticated;;
 
--- (geen interne hulpfunctie: het platform haalt rechten weg op functies die niet in de API staan)
+-- (no internal helper function: the platform revokes privileges on functions that are not in the API)
 drop function if exists sk_cloud_user();;
 
--- hoeveel er in de cloud staat (voor de keuze bij de eerste keer koppelen)
+-- how much is in the cloud (for the choice on the first link)
 create or replace function sk_cloud_info() returns json
 language sql security invoker set search_path = public stable as $$
   select json_build_object('keys', count(*) filter (where value is not null), 'rev', coalesce(max(rev), 0), 'updated_at', max(updated_at))
   from sk_cloud where user_id = (select auth.uid())
 $$;;
 
--- wijzigingen na p_after, oudste eerst, per 500
+-- changes after p_after, oldest first, 500 at a time
 create or replace function sk_cloud_pull(p_after bigint)
 returns table (key text, value jsonb, rev bigint)
 language sql security invoker set search_path = public stable as $$
@@ -652,7 +652,7 @@ language sql security invoker set search_path = public stable as $$
   order by c.rev limit 500
 $$;;
 
--- p_items = [{ "k": sleutel, "v": waarde of null }]; geeft de hoogste rev terug
+-- p_items = [{ "k": key, "v": value or null }]; returns the highest rev
 create or replace function sk_cloud_push(p_items jsonb) returns bigint
 language plpgsql security invoker set search_path = public as $$
 declare v_user uuid := auth.uid(); v_rev bigint := 0;
@@ -667,7 +667,7 @@ begin
   return v_rev;
 end $$;;
 
--- alles van deze gebruiker weg (dit toestel naar de cloud zetten, of cloudgegevens verwijderen)
+-- everything of this user gone (put this device in the cloud, or delete cloud data)
 create or replace function sk_cloud_reset() returns void
 language sql security invoker set search_path = public as $$
   delete from sk_cloud where user_id = (select auth.uid())
@@ -682,10 +682,10 @@ grant execute on function sk_cloud_pull(bigint) to authenticated;;
 grant execute on function sk_cloud_push(jsonb) to authenticated;;
 grant execute on function sk_cloud_reset() to authenticated;;
 
--- ---------- Pushmeldingen (Web Push), ook als de app dicht is, ook op iPhone ----------
--- De app meldt een pushabonnement aan (sk_push_subscribe). Als iemand aan zet komt, zet een trigger op
--- sk_async een bericht in sk_push_queue. De edge function server/functions/beurtpush haalt de wachtrij
--- elke minuut op (sk_push_take, met een eigen token waarvan hier alleen de hash staat) en verstuurt de meldingen.
+-- ---------- Push notifications (Web Push), also when the app is closed, also on iPhone ----------
+-- The app registers a push subscription (sk_push_subscribe). When it becomes someone's turn, a trigger on
+-- sk_async puts a message in sk_push_queue. The edge function server/functions/beurtpush fetches the queue
+-- every minute (sk_push_take, with its own token of which only the hash is stored here) and sends the notifications.
 create table if not exists sk_push_subs (
   endpoint text not null check (endpoint ~ '^https://' and char_length(endpoint) <= 1024),
   player_id uuid not null references sk_players(id) on delete cascade,
@@ -703,7 +703,7 @@ create table if not exists sk_push_queue (
   game text not null,
   kind text not null check (kind in ('challenge', 'join', 'turn', 'resign', 'end')),
   from_name text,
-  result smallint, -- bij 'end': 1 gewonnen, 0 gelijk, -1 verloren (voor de ontvanger)
+  result smallint, -- for 'end': 1 won, 0 draw, -1 lost (for the recipient)
   created_at timestamptz not null default now()
 );;
 
@@ -713,7 +713,7 @@ alter table sk_push_subs enable row level security;;
 alter table sk_push_queue enable row level security;;
 alter table sk_push_config enable row level security;;
 
--- aan- en afmelden: als ingelogde eigenaar van de speler (sk_me), RLS laat alleen je eigen toestellen zien
+-- subscribe and unsubscribe: as the signed-in owner of the player (sk_me), RLS only shows your own devices
 drop function if exists sk_push_subscribe(uuid, text, text, text, text);;
 drop function if exists sk_push_unsubscribe(uuid, text, text);;
 drop function if exists sk_push_check(text);;
@@ -731,7 +731,7 @@ declare v_id uuid := sk_me(p_id);
 begin
   insert into sk_push_subs (endpoint, player_id, p256dh, auth) values (p_endpoint, v_id, p_p256dh, p_auth)
   on conflict (endpoint, player_id) do update set p256dh = excluded.p256dh, auth = excluded.auth, created_at = now();
-  -- hooguit 10 toestellen per speler: de oudste vallen af
+  -- at most 10 devices per player: the oldest drop off
   delete from sk_push_subs where player_id = v_id and endpoint not in
     (select endpoint from sk_push_subs where player_id = v_id order by created_at desc limit 10);
   return json_build_object('ok', true);
@@ -749,10 +749,10 @@ end $$;;
 revoke all on function sk_push_unsubscribe(uuid, text) from public, anon;;
 grant execute on function sk_push_unsubscribe(uuid, text) to authenticated;;
 
--- Alleen voor de edge function (geen gebruiker, wel het token): SECURITY DEFINER, omdat ze de wachtrij en de
--- abonnementen van iedereen lezen. Het token wordt in de functie zelf gecontroleerd (geen interne hulpfunctie:
--- het platform haalt rechten weg op functies die niet in de API staan).
--- wachtrij ophalen en leegmaken: één regel per bericht per toestel
+-- Only for the edge function (no user, but the token): SECURITY DEFINER, because they read everyone's queue and
+-- subscriptions. The token is checked inside the function itself (no internal helper function: the platform
+-- revokes privileges on functions that are not in the API).
+-- fetch and empty the queue: one row per message per device
 create or replace function sk_push_take(p_token text, p_limit integer default 200) returns json
 language plpgsql security definer set search_path = public as $$
 declare v json; ids bigint[];
@@ -770,7 +770,7 @@ begin
   return v;
 end $$;;
 
--- een toestel dat niet meer bestaat (404/410 van de pushdienst) vergeten
+-- forget a device that no longer exists (404/410 from the push service)
 create or replace function sk_push_forget(p_token text, p_endpoint text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -780,7 +780,7 @@ begin
   delete from sk_push_subs where endpoint = p_endpoint;
 end $$;;
 
--- trigger: wie moet er iets horen na een wijziging in een potje?
+-- trigger: who needs to hear about a change in a game?
 create or replace function sk_push_enqueue() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare who uuid; other uuid; k text; res smallint; mover smallint;

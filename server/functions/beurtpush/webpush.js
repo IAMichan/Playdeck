@@ -1,7 +1,7 @@
-/* Web Push zonder dependencies, alleen WebCrypto (werkt in Deno, Node 20+ en browsers).
-   - VAPID (RFC 8292): een ES256-JWT per pushdienst, ondertekend met de privésleutel van de server.
-   - Versleuteling (RFC 8291, aes128gcm): ECDH met de sleutel van het toestel, HKDF, AES-128-GCM.
-   sendPush() geeft de HTTP-status van de pushdienst terug; 404 en 410 betekenen: dit toestel bestaat niet meer. */
+/* Web Push without dependencies, WebCrypto only (works in Deno, Node 20+ and browsers).
+   - VAPID (RFC 8292): an ES256 JWT per push service, signed with the server's private key.
+   - Encryption (RFC 8291, aes128gcm): ECDH with the device's key, HKDF, AES-128-GCM.
+   sendPush() returns the push service's HTTP status; 404 and 410 mean: this device no longer exists. */
 
 const enc = new TextEncoder();
 
@@ -27,14 +27,14 @@ async function hkdf(salt, ikm, info, length) {
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8));
 }
 
-/** VAPID-sleutel uit een JWK ({ kty, crv, d, x, y }). Geeft { privateKey, publicKey (65 bytes, base64url) }. */
+/** VAPID key from a JWK ({ kty, crv, d, x, y }). Returns { privateKey, publicKey (65 bytes, base64url) }. */
 export async function importVapid(jwk) {
   const privateKey = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', d: jwk.d, x: jwk.x, y: jwk.y, ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
   const publicKey = b64url(concat(new Uint8Array([4]), unb64url(jwk.x), unb64url(jwk.y)));
   return { privateKey, publicKey };
 }
 
-/** Authorization-header voor de pushdienst van endpoint. */
+/** Authorization header for the push service of endpoint. */
 export async function vapidHeader(endpoint, vapid, subject) {
   const aud = new URL(endpoint).origin;
   const header = b64url(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -43,7 +43,7 @@ export async function vapidHeader(endpoint, vapid, subject) {
   return 'vapid t=' + header + '.' + claims + '.' + b64url(sig) + ', k=' + vapid.publicKey;
 }
 
-/** Versleutel payload voor een toestel (p256dh en auth zoals de browser ze geeft, base64url). */
+/** Encrypt payload for a device (p256dh and auth as the browser provides them, base64url). */
 export async function encrypt(payload, p256dh, auth) {
   const uaPublic = unb64url(p256dh), authSecret = unb64url(auth);
   const ua = await crypto.subtle.importKey('raw', uaPublic, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
@@ -55,14 +55,14 @@ export async function encrypt(payload, p256dh, auth) {
   const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
   const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
   const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
-  const plain = concat(typeof payload === 'string' ? enc.encode(payload) : payload, new Uint8Array([2])); // 2 = laatste record
+  const plain = concat(typeof payload === 'string' ? enc.encode(payload) : payload, new Uint8Array([2])); // 2 = last record
   const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, plain));
   const rs = 4096;
   const head = concat(salt, new Uint8Array([(rs >>> 24) & 255, (rs >>> 16) & 255, (rs >>> 8) & 255, rs & 255, asPublic.length]), asPublic);
   return concat(head, cipher);
 }
 
-/** Verstuur één melding. sub = { endpoint, p256dh, auth }. Geeft de HTTP-status terug. */
+/** Send one notification. sub = { endpoint, p256dh, auth }. Returns the HTTP status. */
 export async function sendPush(sub, payload, vapid, opts = {}) {
   const body = await encrypt(JSON.stringify(payload), sub.p256dh, sub.auth);
   const res = await (opts.fetch || fetch)(sub.endpoint, {

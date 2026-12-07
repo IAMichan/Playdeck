@@ -1,30 +1,34 @@
-/* Pesten: het Nederlandse kaartspel voor 2 tot 4 spelers.
-   Kaarten zijn strings: rang + kleur ('10h', 'Bs', 'Ar') of een joker ('X1', 'X2').
-   Kleuren: h harten, r ruiten, s schoppen, k klaveren. Rangen: 2-10, B(oer), V(rouw), H(eer), A(as).
-   Zetten: { card }, { card, suit } (boer), { draw: true }, { pass: true } (na pakken).
-   Alles wat toevallig is (schudden bij een lege stapel) loopt via state.seed, zodat apply puur blijft. */
+/* Pesten: the Dutch card game (similar to Crazy Eights) for 2 to 4 players.
+   Cards are strings: rank + suit ('10h', 'Bs', 'Ar') or a joker ('X1', 'X2').
+   Suits (Dutch initials): h hearts, r diamonds, s spades, k clubs. Ranks: 2-10, B (jack), V (queen), H (king), A (ace).
+   Moves: { card }, { card, suit } (jack), { draw: true }, { pass: true } (after drawing).
+   Anything random (shuffling when the pile is empty) goes through state.seed, so apply stays pure. */
 (function () {
+  const T = App.T;
   const SUITS = ['h', 'r', 's', 'k'];
   const SUIT_SYM = { h: '♥', r: '♦', s: '♠', k: '♣' };
-  const SUIT_NAME = { h: 'harten', r: 'ruiten', s: 'schoppen', k: 'klaveren' };
+  const SUIT_NAME = { h: T('hearts', 'harten'), r: T('diamonds', 'ruiten'), s: T('spades', 'schoppen'), k: T('clubs', 'klaveren') };
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H', 'A'];
-  const RANK_NAME = { B: 'boer', V: 'vrouw', H: 'heer', A: 'aas' };
+  const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'heer'), A: T('ace', 'aas') };
+  /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
+  const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
+  const showRank = (r) => RANK_SHOW[r] || r;
   const isJoker = (c) => c[0] === 'X';
   const rank = (c) => (isJoker(c) ? 'X' : c.slice(0, -1));
   const suit = (c) => (isJoker(c) ? null : c.slice(-1));
   const red = (c) => suit(c) === 'h' || suit(c) === 'r';
   const SPECIAL = new Set(['2', '7', '8', 'B', 'A', 'X']);
-  const cardName = (c) => (isJoker(c) ? 'joker' : SUIT_NAME[suit(c)] + ' ' + (RANK_NAME[rank(c)] || rank(c)));
-  const cardShort = (c) => (isJoker(c) ? 'joker' : SUIT_SYM[suit(c)] + rank(c));
+  const cardName = (c) => (isJoker(c) ? 'joker' : T((RANK_NAME[rank(c)] || rank(c)) + ' of ' + SUIT_NAME[suit(c)], SUIT_NAME[suit(c)] + ' ' + (RANK_NAME[rank(c)] || rank(c))));
+  const cardShort = (c) => (isJoker(c) ? 'joker' : SUIT_SYM[suit(c)] + showRank(rank(c)));
 
-  /* deterministische rng in de state (mulberry32) */
+  /* deterministic rng in the state (mulberry32) */
   function srng(seed) {
     let s = seed >>> 0;
     const next = () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     return { next, get seed() { return s; } };
   }
 
-  /* ---------- kaarttekeningen (eigen stijl, platte illustratie) ---------- */
+  /* ---------- card drawings (custom style, flat illustration) ---------- */
   const INK = '#231F2A';
   const SUIT_SVG = {
     h: '<path d="M12 21C5 15.6 2.5 12.2 2.5 8.6 2.5 5.7 4.7 3.5 7.4 3.5c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 2.7 0 4.9 2.2 4.9 5.1 0 3.6-2.5 7-9.5 12.4z"/>',
@@ -61,7 +65,7 @@
   const nextSeat = (s, from, steps = 1) => { let t = from; for (let i = 0; i < steps; i++) t = (t + s.dir + s.n) % s.n; return t; };
 
   function canPlay(s, c) {
-    // Streng: je mag niet uitgaan met een pestkaart
+    // Strict: you may not go out on an action card
     if (s.rule === 'streng' && s.hands[s.turn].length === 1 && SPECIAL.has(rank(c))) return false;
     if (s.pending > 0) return rank(c) === '2' || isJoker(c);
     if (isJoker(c) || rank(c) === 'B') return true;
@@ -74,7 +78,7 @@
   function clone(s) {
     return { rule: s.rule, n: s.n, hands: s.hands.map((h) => h.slice()), stock: s.stock.slice(), discard: s.discard.slice(), turn: s.turn, dir: s.dir, pending: s.pending, suit: s.suit, free: s.free, drawn: s.drawn, seed: s.seed, dry: s.dry, log: s.log };
   }
-  /** Pak k kaarten voor speler p; is de stapel op, dan wordt de aflegstapel (behalve de bovenste) geschud. */
+  /** Draw k cards for player p; if the pile runs out, the discard pile (except the top card) is shuffled. */
   function take(s, p, k) {
     const got = [];
     for (let i = 0; i < k; i++) {
@@ -106,7 +110,7 @@
       rng.shuffle(deck);
       const hands = Array.from({ length: n }, () => []);
       for (let k = 0; k < per; k++) for (let p = 0; p < n; p++) hands[p].push(deck.pop());
-      // de beginkaart is nooit een pestkaart: leg die onderop
+      // the starting card is never an action card: put it at the bottom
       let start = deck.pop(), guard = 0;
       while (SPECIAL.has(rank(start)) && guard++ < 60) { deck.unshift(start); start = deck.pop(); }
       return { rule, n, hands, stock: deck, discard: [start], turn: 0, dir: 1, pending: 0, suit: null, free: false, drawn: null, seed: (rng.int(2147483647) + 1) >>> 0, dry: 0, log: null };
@@ -164,7 +168,7 @@
     result(s) {
       const w = s.hands.findIndex((h) => h.length === 0);
       if (w >= 0) return { winner: w };
-      // vastgelopen (geen kaarten meer te pakken en niemand kan): wie de minste kaarten heeft wint
+      // stuck (no cards left to draw and nobody can play): whoever has the fewest cards wins
       if (s.dry >= s.n * 2) {
         const min = Math.min(...s.hands.map((h) => h.length)), who = s.hands.map((h, i) => (h.length === min ? i : -1)).filter((i) => i >= 0);
         return { winner: who.length === 1 ? who[0] : -1 };
@@ -198,16 +202,16 @@
         const c = m.card, r = rank(c);
         let v = 0;
         const rest = hand.filter((x) => x !== c);
-        if (s.pending > 0) v += r === '2' ? 6 : 3; // liever een 2 dan je joker
+        if (s.pending > 0) v += r === '2' ? 6 : 3; // prefer a 2 over your joker
         if (r === 'X') v += danger ? 9 : level === 2 && rest.length > 2 ? -4 : 1;
         if (r === '2') v += danger ? 6 : 2;
         if (r === '8') v += danger ? 5 : 1.5;
         if (r === 'B') v += rest.length <= 1 ? 4 : -5;
-        if (s.rule === 'streng' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // speel je laatste pestkaart niet als laatste
+        if (s.rule === 'streng' && rest.length === 1 && SPECIAL.has(rank(rest[0]))) v += 3; // don't play your last action card as your final card
         if (s.rule === 'streng' && SPECIAL.has(r) && rest.length <= 2) v += 2;
         if (r === '7' || (r === 'H' && s.rule === 'heer') || (r === 'A' && s.n === 2)) v += rest.some((x) => x !== c && (suit(x) === suit(c) || rank(x) === r || isJoker(x) || rank(x) === 'B')) ? 4 : -1;
         if (r === 'A' && s.n > 2) v += danger ? 3 : 0.5;
-        // kleur waar je er veel van hebt: dan kun je straks weer
+        // a suit you hold many of: then you can play again later
         if (!isJoker(c)) v += rest.filter((x) => suit(x) === suit(c)).length * 0.8;
         v += RANKS.indexOf(r) * 0.05;
         if (level === 1) v += rng.next() * 3;
@@ -220,41 +224,41 @@
     },
   };
 
-  /* ---------- tegen meer computers ---------- */
-  let cpuLevel = 1; // niveau van de computers als de motor geen niveau meegeeft (spel met meerdere computers)
+  /* ---------- against more computers ---------- */
+  let cpuLevel = 1; // computer level when the engine passes none (game with multiple computers)
   const CPU = [['Computer', '🤖'], ['Robbie', '🦾'], ['Pixel', '👾']];
   const RIVALS = ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33', '#7B5CC8'];
 
   /* ---------- levels ---------- */
-  // [computers, niveau, handkaarten, regels, doel] met doel 'win' of 'top2' (winnen of tweede worden)
+  // [computers, level, hand size, rules, goal] with goal 'win' or 'top2' (win or finish second)
   const LV = [];
   const add = (n, cpus, ai, hand, rule, need) => { for (let i = 0; i < n; i++) LV.push([cpus, ai, hand, rule, need || 'win']); };
   add(4, 1, '0', 7, 'klassiek'); add(2, 1, '0', 5, 'klassiek'); add(4, 1, '1', 7, 'klassiek'); add(2, 1, '1', 7, 'streng');
   add(3, 2, '0', 7, 'klassiek'); add(2, 2, '1', 7, 'klassiek', 'top2'); add(2, 2, '1', 7, 'klassiek'); add(2, 2, '1', 7, 'heer'); add(2, 2, '1', 5, 'streng'); add(1, 2, '2', 7, 'klassiek');
   add(3, 3, '0', 7, 'klassiek', 'top2'); add(3, 3, '1', 7, 'klassiek', 'top2'); add(2, 3, '1', 7, 'klassiek'); add(2, 3, '1', 7, 'heer'); add(2, 3, '2', 7, 'klassiek', 'top2');
   add(2, 1, '2', 7, 'klassiek'); add(2, 2, '2', 7, 'klassiek'); add(1, 2, '2', 7, 'streng'); add(2, 3, '2', 7, 'klassiek'); add(1, 3, '2', 5, 'klassiek'); add(1, 3, '2', 7, 'heer');
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
-  const RULE_TXT = { klassiek: '', streng: ', streng', heer: ', heer nog eens' };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
+  const RULE_TXT = { klassiek: '', streng: T(', strict', ', streng'), heer: T(', king again', ', heer nog eens') };
   const levels = {
     count: LV.length,
-    worlds: [['Eén tegen één', 1], ['Drie aan tafel', 13], ['Volle tafel', 25], ['Kaarthaai', 37]],
+    worlds: [[T('One on one', 'Eén tegen één'), 1], [T('Three at the table', 'Drie aan tafel'), 13], [T('Full table', 'Volle tafel'), 25], [T('Card shark', 'Kaarthaai'), 37]],
     get(n) {
       const [cpus, ai, hand, rule, need] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const who = cpus === 1 ? 'de ' + AI_TXT[ai] + ' computer' : cpus + ' ' + AI_TXT[ai] + ' computers';
-      const extra = (hand === 5 ? ', 5 kaarten' : '') + RULE_TXT[rule];
+      const who = cpus === 1 ? T('the ', 'de ') + AI_TXT[ai] + ' computer' : cpus + ' ' + AI_TXT[ai] + ' computers';
+      const extra = (hand === 5 ? T(', 5 cards', ', 5 kaarten') : '') + RULE_TXT[rule];
       const c = {
         options: { cpus, ai, hand, rule },
-        goal: (need === 'top2' ? 'Win of word tweede tegen ' : 'Win van ') + who + (extra ? ' (' + extra.slice(2) + ')' : ''),
+        goal: (need === 'top2' ? T('Win or come second against ', 'Win of word tweede tegen ') : T('Beat ', 'Win van ')) + who + (extra ? ' (' + extra.slice(2) + ')' : ''),
         stars: (r) => (!r.win ? 1 : r.data && r.data.drawn <= 4 ? 3 : 2),
-        starsText: 'Drie sterren: win en pak hoogstens 4 kaarten.' + (need === 'top2' ? ' Tweede worden: 1 ster.' : ''),
+        starsText: T('Three stars: win and draw at most 4 cards.', 'Drie sterren: win en pak hoogstens 4 kaarten.') + (need === 'top2' ? T(' Coming second: 1 star.', ' Tweede worden: 1 ster.') : ''),
       };
       if (need === 'top2') c.pass = (r) => !!(r.win || (r.data && r.data.rank <= 2));
       return c;
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
-  let track = null; // per potje: { me, drawn, maxHand, stack, last }
+  /* ---------- extra facts for levels and achievements ---------- */
+  let track = null; // per game: { me, drawn, maxHand, stack, last }
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function follow(prev, s, info) {
     const me = seatOf(info);
@@ -282,31 +286,39 @@
 
   const game = App.registerBoardGame({
     undo: false,
-    id: 'pesten', name: 'Pesten', cat: 'Kaart',
-    desc: 'Het klassieke kaartspel: wie is als eerste door zijn kaarten heen?',
-    tags: 'kaarten pestkaarten uno eenentwintigen',
+    id: 'pesten', name: T('Crazy Eights', 'Pesten'), cat: 'Kaart',
+    desc: T('The classic card game: who gets rid of their cards first?', 'Het klassieke kaartspel: wie is als eerste door zijn kaarten heen?'),
+    tags: 'kaarten pestkaarten uno eenentwintigen cards crazy eights pesten',
     icon: '<rect x="3.5" y="5" width="10" height="14" rx="1.8" transform="rotate(-10 8.5 12)"/><rect x="10" y="4.5" width="10" height="14" rx="1.8" transform="rotate(8 15 11.5)"/><path d="M15.2 9.3c-.6-.8-2-.4-1.7.7.2.8 1.7 1.8 1.7 1.8s1.5-1 1.7-1.8c.3-1.1-1.1-1.5-1.7-.7z"/>',
-    help: '<p>Iedereen krijgt 7 kaarten. Om de beurt leg je een kaart op de stapel met dezelfde <b>kleur</b> of dezelfde <b>waarde</b>. Kun of wil je niet, dan pak je een kaart; past die, dan mag je hem meteen opleggen. Wie als eerste geen kaarten meer heeft, wint.</p>'
-      + '<p><b>Pestkaarten</b><br>2: de volgende pakt 2 kaarten.<br>Joker: de volgende pakt 5 kaarten, en daarna mag alles.<br>Een 2 of joker kun je doorgeven met een eigen 2 of joker; de straf telt dan op.<br>7: je bent nog een keer.<br>8: de volgende slaat een beurt over.<br>Boer: mag altijd, en je kiest de kleur.<br>Aas: de speelrichting draait om (met z\'n tweeën ben je nog een keer).</p>'
-      + '<h3>Varianten</h3><ul><li><b>5 kaarten</b>: iedereen begint met 5 in plaats van 7 kaarten. Korter en feller.</li>'
-      + '<li><b>Streng</b>: je mag niet uitgaan met een pestkaart (2, 7, 8, boer, aas of joker). Houd dus een gewone kaart over.</li>'
-      + '<li><b>Heer nog eens</b>: ook met een heer ben je nog een keer.</li>'
-      + '<li><b>Meer computers</b>: speel met z\'n drieën of vieren aan tafel tegen 2 of 3 computers.</li></ul>'
-      + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat niemand elkaars kaarten ziet.</p>',
+    help: T(
+      '<p>Everyone gets 7 cards. Take turns playing a card onto the pile with the same <b>suit</b> or the same <b>value</b>. If you can\'t or don\'t want to, draw a card; if it fits, you can play it straight away. The first to run out of cards wins.</p>'
+      + '<p><b>Action cards</b><br>2: the next player draws 2 cards.<br>Joker: the next player draws 5 cards, and after that anything goes.<br>You can pass on a 2 or joker with a 2 or joker of your own; the penalty then adds up.<br>7: you go again.<br>8: the next player skips a turn.<br>Jack: can always be played, and you pick the suit.<br>Ace: the direction of play reverses (with two players you go again).</p>'
+      + '<h3>Variants</h3><ul><li><b>5 cards</b>: everyone starts with 5 cards instead of 7. Shorter and fiercer.</li>'
+      + '<li><b>Strict</b>: you may not go out on an action card (2, 7, 8, jack, ace or joker). So keep a plain card for last.</li>'
+      + '<li><b>King again</b>: a king also lets you go again.</li>'
+      + '<li><b>More computers</b>: play with three or four at the table against 2 or 3 computers.</li></ul>'
+      + '<p>Playing together on one device, hand the device over after your turn so nobody sees anyone else\'s cards.</p>',
+      '<p>Iedereen krijgt 7 kaarten. Om de beurt leg je een kaart op de stapel met dezelfde <b>kleur</b> of dezelfde <b>waarde</b>. Kun of wil je niet, dan pak je een kaart; past die, dan mag je hem meteen opleggen. Wie als eerste geen kaarten meer heeft, wint.</p>'
+        + '<p><b>Pestkaarten</b><br>2: de volgende pakt 2 kaarten.<br>Joker: de volgende pakt 5 kaarten, en daarna mag alles.<br>Een 2 of joker kun je doorgeven met een eigen 2 of joker; de straf telt dan op.<br>7: je bent nog een keer.<br>8: de volgende slaat een beurt over.<br>Boer: mag altijd, en je kiest de kleur.<br>Aas: de speelrichting draait om (met z\'n tweeën ben je nog een keer).</p>'
+        + '<h3>Varianten</h3><ul><li><b>5 kaarten</b>: iedereen begint met 5 in plaats van 7 kaarten. Korter en feller.</li>'
+        + '<li><b>Streng</b>: je mag niet uitgaan met een pestkaart (2, 7, 8, boer, aas of joker). Houd dus een gewone kaart over.</li>'
+        + '<li><b>Heer nog eens</b>: ook met een heer ben je nog een keer.</li>'
+        + '<li><b>Meer computers</b>: speel met z\'n drieën of vieren aan tafel tegen 2 of 3 computers.</li></ul>'
+        + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat niemand elkaars kaarten ziet.</p>'),
     players: { min: 2, max: 4 },
     options: [
-      { key: 'hand', label: 'Kaarten', choices: [[7, '7 kaarten'], [5, '5 kaarten']], def: 7 },
-      { key: 'rule', label: 'Regels', choices: [['klassiek', 'Klassiek'], ['streng', 'Streng'], ['heer', 'Heer nog eens']], def: 'klassiek' },
+      { key: 'hand', label: T('Cards', 'Kaarten'), choices: [[7, T('7 cards', '7 kaarten')], [5, T('5 cards', '5 kaarten')]], def: 7 },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['klassiek', T('Classic', 'Klassiek')], ['streng', T('Strict', 'Streng')], ['heer', T('King again', 'Heer nog eens')]], def: 'klassiek' },
     ],
     levels,
     achievements: [
-      { id: 'tafel', name: 'Tafelkoning', desc: 'Win van drie computers tegelijk.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.players === 4) },
-      { id: 'schoon', name: 'Schone handen', desc: 'Win zonder één kaart te pakken.', icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.drawn === 0) },
-      { id: 'stapel', name: 'Stapelaar', desc: 'Laat de volgende 7 of meer kaarten pakken of doorgeven.', icon: 'flame', test: (e) => !!(e.data && e.data.stack >= 7) },
-      { id: 'boer', name: 'Laatste boer', desc: 'Ga uit met een boer.', icon: 'medal', test: (e) => !!(e.data && e.data.won && e.data.last === 'B') },
-      { id: 'comeback', name: 'Wederopstanding', desc: 'Win nadat je 12 of meer kaarten in je hand had.', icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.maxHand >= 12) },
-      { id: 'streng', name: 'Streng maar eerlijk', desc: 'Win een strenge pot van de computer.', icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'streng') },
-      { id: 'reeks', name: 'Pestkop', desc: 'Win drie keer op rij van de computer.', icon: 'trophy', test: () => App.records('pesten').get('stat:streak', 0) >= 3 },
+      { id: 'tafel', name: T('King of the table', 'Tafelkoning'), desc: T('Beat three computers at once.', 'Win van drie computers tegelijk.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.players === 4) },
+      { id: 'schoon', name: T('Clean hands', 'Schone handen'), desc: T('Win without drawing a single card.', 'Win zonder één kaart te pakken.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.drawn === 0) },
+      { id: 'stapel', name: T('Stacker', 'Stapelaar'), desc: T('Make the next player draw or pass on 7 or more cards.', 'Laat de volgende 7 of meer kaarten pakken of doorgeven.'), icon: 'flame', test: (e) => !!(e.data && e.data.stack >= 7) },
+      { id: 'boer', name: T('Last jack', 'Laatste boer'), desc: T('Go out with a jack.', 'Ga uit met een boer.'), icon: 'medal', test: (e) => !!(e.data && e.data.won && e.data.last === 'B') },
+      { id: 'comeback', name: T('Comeback', 'Wederopstanding'), desc: T('Win after having 12 or more cards in your hand.', 'Win nadat je 12 of meer kaarten in je hand had.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.maxHand >= 12) },
+      { id: 'streng', name: T('Strict but fair', 'Streng maar eerlijk'), desc: T('Beat the computer in a Strict game.', 'Win een strenge pot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'streng') },
+      { id: 'reeks', name: T('Troublemaker', 'Pestkop'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'trophy', test: () => App.records('pesten').get('stat:streak', 0) >= 3 },
     ],
     rules,
     css: `
@@ -396,8 +408,8 @@
         const { h, toast } = api.ctx;
         track = null; final = null;
         const wrap = h('div', { class: 'pe' + (api.players.length > 2 ? ' crowd' : '') });
-        const stockBtn = h('button', { class: 'pe-stock', 'aria-label': 'Pak een kaart', onclick: () => doMove({ draw: true }) });
-        const discardEl = h('div', { class: 'pe-pile pe-discard', 'aria-label': 'Aflegstapel' });
+        const stockBtn = h('button', { class: 'pe-stock', 'aria-label': T('Draw a card', 'Pak een kaart'), onclick: () => doMove({ draw: true }) });
+        const discardEl = h('div', { class: 'pe-pile pe-discard', 'aria-label': T('Discard pile', 'Aflegstapel') });
         const status = h('div', { class: 'pe-status' });
         const table = h('div', { class: 'pe-table' }, stockBtn, discardEl, status);
         const note = h('div', { class: 'pe-note', 'aria-live': 'polite' });
@@ -413,9 +425,9 @@
           if (isJoker(c)) return h('div', { class: 'pe-card joker', 'aria-label': 'Joker' }, h('span', { class: 'tl' }, '★'), h('span', { class: 'pip', html: faceSvg('X') }), h('span', { class: 'br' }, '★'));
           const r = rank(c), su = suit(c), face = 'BVH'.includes(r);
           return h('div', { class: 'pe-card' + (red(c) ? ' red' : '') + (face ? ' face' : ''), 'aria-label': cardName(c) },
-            h('span', { class: 'tl', html: r + suitSvg(su) }),
+            h('span', { class: 'tl', html: showRank(r) + suitSvg(su) }),
             h('span', { class: 'pip', html: face ? faceSvg(r, su) : suitSvg(su, 'big') }),
-            h('span', { class: 'br', html: r + suitSvg(su) }));
+            h('span', { class: 'br', html: showRank(r) + suitSvg(su) }));
         }
         const back = () => h('div', { class: 'pe-card back' });
         const order = (c) => (isJoker(c) ? 100 : SUITS.indexOf(suit(c)) * 20 + RANKS.indexOf(rank(c)));
@@ -437,9 +449,9 @@
 
         function pickSuit(c) {
           const box = h('div', { class: 'pe-suits', onclick: (e) => { if (e.target === box) box.remove(); } },
-            h('div', null, h('b', null, 'Welke kleur wordt het?'),
+            h('div', null, h('b', null, T('Which suit will it be?', 'Welke kleur wordt het?')),
               h('div', { class: 'row' }, SUITS.map((su) => h('button', { class: su === 'h' || su === 'r' ? 'red' : '', 'aria-label': SUIT_NAME[su], onclick: () => { box.remove(); doMove({ card: c, suit: su }); }, html: suitSvg(su) + '<small>' + SUIT_NAME[su] + '</small>' }))),
-              h('button', { class: 'btn sm ghost', onclick: () => box.remove() }, 'Annuleren')));
+              h('button', { class: 'btn sm ghost', onclick: () => box.remove() }, T('Cancel', 'Annuleren'))));
           wrap.appendChild(box);
         }
 
@@ -447,15 +459,15 @@
           const L = s.log;
           if (!L) return '';
           const who = name(L.p);
-          if (L.a === 'pass') return who + ' past.';
-          if (L.a === 'penalty') return who + ' pakt ' + L.n + (L.n === 1 ? ' kaart.' : ' kaarten.');
-          if (L.a === 'draw') return L.n ? who + ' pakt een kaart.' : 'De stapel is op.';
-          let t = who + ' legt ' + cardShort(L.card) + ' op';
-          if (L.to != null) t += '. ' + name(L.to) + ' moet ' + L.n + ' pakken of doorgeven';
-          else if (L.suit) t += ' en kiest ' + SUIT_NAME[L.suit];
-          else if (L.skip != null) t += '. ' + name(L.skip) + ' slaat een beurt over';
-          else if (L.rev && !L.again) t += ' en draait de richting om';
-          if (L.again) t += ' en is nog een keer';
+          if (L.a === 'pass') return who + T(' passes.', ' past.');
+          if (L.a === 'penalty') return who + T(' draws ', ' pakt ') + L.n + (L.n === 1 ? T(' card.', ' kaart.') : T(' cards.', ' kaarten.'));
+          if (L.a === 'draw') return L.n ? who + T(' draws a card.', ' pakt een kaart.') : T('The pile is empty.', 'De stapel is op.');
+          let t = T(who + ' plays ' + cardShort(L.card), who + ' legt ' + cardShort(L.card) + ' op');
+          if (L.to != null) t += '. ' + T(name(L.to) + ' must draw ' + L.n + ' or pass it on', name(L.to) + ' moet ' + L.n + ' pakken of doorgeven');
+          else if (L.suit) t += T(' and picks ', ' en kiest ') + SUIT_NAME[L.suit];
+          else if (L.skip != null) t += '. ' + name(L.skip) + T(' skips a turn', ' slaat een beurt over');
+          else if (L.rev && !L.again) t += T(' and reverses the direction', ' en draait de richting om');
+          if (L.again) t += T(' and goes again', ' en is nog een keer');
           return t + '.';
         }
 
@@ -464,9 +476,9 @@
           handEl.className = 'pe-hand';
           handEl.replaceChildren(h('div', { class: 'pe-cover', style: { '--pc': p.color } },
             h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
-            h('h3', null, 'Geef het toestel aan ' + p.name),
-            h('p', null, 'Alleen ' + p.name + ' mag nu kijken.'),
-            h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; shownHand = null; draw(); } }, 'Toon mijn kaarten')));
+            h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
+            h('p', null, T('Only ' + p.name + ' may look now.', 'Alleen ' + p.name + ' mag nu kijken.')),
+            h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; shownHand = null; draw(); } }, T('Show my cards', 'Toon mijn kaarten'))));
           actions.replaceChildren();
           shownSeat = null;
         }
@@ -476,20 +488,20 @@
           if (!info) return;
           const over = !!info.result;
           wrap.querySelectorAll('.pe-suits').forEach((x) => x.remove());
-          // tafel
-          stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card empty' })), h('small', null, s.stock.length + ' over'));
+          // table
+          stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card empty' })), h('small', null, s.stock.length + T(' left', ' over')));
           const shown = s.discard.slice(-3);
           const topChanged = !prevS || top(prevS) !== top(s) || prevS.discard.length !== s.discard.length;
           discardEl.replaceChildren(...shown.map((c, i) => { const e = cardEl(c); e.style.setProperty('--rot', rot(c, s.discard.length - shown.length + i)); if (i === shown.length - 1 && topChanged && prevS && s.log && s.log.a === 'play') e.classList.add('in'); return e; }));
           const chips = [];
-          if (s.pending) chips.push(h('span', { class: 'pe-chip bad' }, 'Pakken: ' + s.pending));
-          if (s.suit) chips.push(h('span', { class: 'pe-chip' }, 'Kleur ', h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : ''), html: suitSvg(s.suit), 'aria-label': SUIT_NAME[s.suit] })));
-          if (s.free && !s.pending) chips.push(h('span', { class: 'pe-chip' }, 'Alles mag'));
-          if (s.n > 2) chips.push(h('span', { class: 'pe-chip' }, s.dir > 0 ? 'Richting →' : 'Richting ←'));
-          s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'pe-chip bad' }, info.players[i].name + ': laatste kaart')); });
+          if (s.pending) chips.push(h('span', { class: 'pe-chip bad' }, T('Draw: ', 'Pakken: ') + s.pending));
+          if (s.suit) chips.push(h('span', { class: 'pe-chip' }, T('Suit ', 'Kleur '), h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : ''), html: suitSvg(s.suit), 'aria-label': SUIT_NAME[s.suit] })));
+          if (s.free && !s.pending) chips.push(h('span', { class: 'pe-chip' }, T('Anything goes', 'Alles mag')));
+          if (s.n > 2) chips.push(h('span', { class: 'pe-chip' }, s.dir > 0 ? T('Direction →', 'Richting →') : T('Direction ←', 'Richting ←')));
+          s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'pe-chip bad' }, info.players[i].name + T(': last card', ': laatste kaart'))); });
           status.replaceChildren(...chips);
 
-          // wie mag kijken?
+          // who may look?
           let seat = seatFixed(info);
           if (seat == null) {
             if (!over && viewer !== s.turn) {
@@ -524,19 +536,19 @@
           }));
           shownHand = hand; shownSeat = seat;
 
-          // knoppen en uitleg
+          // buttons and explanation
           const btns = [];
           if (canActNow) {
-            if (s.drawn) btns.push(h('button', { class: 'btn sm', onclick: () => doMove({ pass: true }) }, 'Passen'));
-            else btns.push(h('button', { class: 'btn sm', onclick: () => doMove({ draw: true }) }, s.pending ? 'Pak ' + s.pending + ' kaarten' : 'Pak een kaart'));
+            if (s.drawn) btns.push(h('button', { class: 'btn sm', onclick: () => doMove({ pass: true }) }, T('Pass', 'Passen')));
+            else btns.push(h('button', { class: 'btn sm', onclick: () => doMove({ draw: true }) }, s.pending ? T('Draw ' + s.pending + ' cards', 'Pak ' + s.pending + ' kaarten') : T('Draw a card', 'Pak een kaart')));
           }
           actions.replaceChildren(...btns);
           const what = describe(s);
           if (over) note.textContent = what;
           else if (canActNow) {
-            let todo = s.drawn ? (playable.size ? 'Leg de gepakte kaart op of pas.' : 'Pas.') : s.pending ? 'Leg een 2 of joker op, of pak ' + s.pending + '.' : playable.size ? 'Jij bent aan zet.' : 'Je kunt niet: pak een kaart.';
+            let todo = s.drawn ? (playable.size ? T('Play the card you drew or pass.', 'Leg de gepakte kaart op of pas.') : T('Pass.', 'Pas.')) : s.pending ? T('Play a 2 or joker, or draw ' + s.pending + '.', 'Leg een 2 of joker op, of pak ' + s.pending + '.') : playable.size ? T('Your turn.', 'Jij bent aan zet.') : T('You can\'t play: draw a card.', 'Je kunt niet: pak een kaart.');
             note.replaceChildren(what ? what + ' ' : '', h('b', null, todo));
-          } else note.replaceChildren(what ? what + ' ' : '', h('b', null, info.players[s.turn].name), ' is aan zet.');
+          } else note.replaceChildren(what ? what + ' ' : '', h('b', null, info.players[s.turn].name), T('\'s turn.', ' is aan zet.'));
         }
         api.ctx.cleanup(() => clearTimeout(coverTimer));
 
@@ -546,7 +558,7 @@
             follow(prevS, s, info);
             if (info.over) final = { s, info };
             if (prevS && s !== prevS && !info.over) {
-              s.hands.forEach((hd, i) => { if (hd.length === 1 && prevS.hands[i] && prevS.hands[i].length !== 1) toast(info.players[i].name + ': Laatste kaart!'); });
+              s.hands.forEach((hd, i) => { if (hd.length === 1 && prevS.hands[i] && prevS.hands[i].length !== 1) toast(info.players[i].name + T(': Last card!', ': Laatste kaart!')); });
             }
             draw();
             prevS = s;
@@ -556,9 +568,9 @@
     },
   });
 
-  /* Eigen afronding (data voor levels en prestaties) en spelen tegen 2 of 3 computers. De motor kent
-     tegen de computer alleen één tegenstander; met meer computers start het spel als 'samen' met
-     computerspelers, en hier wordt het resultaat weer vanuit de speler bekeken. */
+  /* Custom finish (data for levels and achievements) and playing against 2 or 3 computers. The engine only
+     knows one opponent against the computer; with more computers the game starts as 'together' with
+     computer players, and here the result is viewed from the player's side again. */
   const mount0 = game.mount;
   function crowd(root, c, ctx, cpus, lvl) {
     const me = App.profile.active();
@@ -577,11 +589,11 @@
       o = Object.assign({}, o);
       const data = collect(ctx, final);
       if (c.__crowd != null) {
-        // spel met meer computers: gewonnen = de speler wint
+        // game with more computers: won = the player wins
         const w = o.winnerPlayer;
         o.win = o.winner === -1 ? undefined : !!(w && !w.ai);
-        o.title = !w ? 'Gelijkspel' : o.win ? 'Gewonnen!' : w.name + ' wint';
-        o.text = o.win ? '' : data.rank ? 'Jij eindigt als ' + data.rank + 'e.' : '';
+        o.title = !w ? T('Draw', 'Gelijkspel') : o.win ? T('You won!', 'Gewonnen!') : w.name + T(' wins', ' wint');
+        o.text = o.win ? '' : data.rank ? T('You finish ' + data.rank + (['', 'st', 'nd', 'rd'][data.rank] || 'th') + '.', 'Jij eindigt als ' + data.rank + 'e.') : '';
         o.options = Object.assign({}, o.options, { ai: String(c.__crowd), cpus: c.players.length - 1 });
         if (o.win) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
       }
@@ -594,7 +606,7 @@
     }
     const out = mount0.call(this, root, c);
     if (ctx.mode === 'solo') {
-      // extra keuze op het startscherm: tegen 2 of 3 computers
+      // extra choice on the start screen: against 2 or 3 computers
       const setup = root.querySelector('.tb-setup'), first = setup && setup.querySelector('.tb-mode');
       if (setup && first) {
         const { h, icon } = App;
@@ -602,8 +614,8 @@
         const pick = ctx.seg([[2, '2 computers'], [3, '3 computers']], n, (v) => { ctx.setSetting('cpus', v); ctx.restart(); });
         const btn = h('button', { class: 'tb-mode', onclick: () => { root.replaceChildren(); crowd(root, c, ctx, n, +ctx.option('ai', '1')); } },
           App.shell.art ? App.shell.art('robot', 'tb-art') : h('div', { class: 'gi', style: { '--c': 'var(--c-kaart)' } }, icon('users')),
-          h('div', null, h('b', null, 'Tegen meer computers'), h('small', null, 'Jij en ' + n + ' computers aan tafel')), icon('arrowR', 'chev'));
-        first.after(h('div', { class: 'tb-opts' }, h('label', null, 'Aan tafel'), pick), btn);
+          h('div', null, h('b', null, T('Against more computers', 'Tegen meer computers')), h('small', null, T('You and ' + n + ' computers at the table', 'Jij en ' + n + ' computers aan tafel'))), icon('arrowR', 'chev'));
+        first.after(h('div', { class: 'tb-opts' }, h('label', null, T('At the table', 'Aan tafel')), pick), btn);
       }
     }
     return out;

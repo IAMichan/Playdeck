@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { skipIntros, watchErrors } from './helpers.mjs';
 
-/* Online spelen met een nagebootste Infaris Auth (anoniem account met botcontrole) en Data API.
-   Zonder service worker: WebKit laat verzoeken van een pagina onder een service worker niet nabootsen. */
+/* Online play with a simulated Infaris Auth (anonymous account with bot check) and Data API.
+   Without service worker: WebKit cannot simulate requests from a page under a service worker. */
 test.use({ serviceWorkers: 'block' });
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
@@ -42,7 +42,7 @@ async function fakeServer(context) {
   return calls;
 }
 
-test('online spelen maakt een anoniem account aan en een speler', async ({ page, context }) => {
+test('online play creates an anonymous account and a player', async ({ page, context }) => {
   const calls = await fakeServer(context);
   const errors = watchErrors(page);
   await skipIntros(page);
@@ -58,7 +58,7 @@ test('online spelen maakt een anoniem account aan en een speler', async ({ page,
   expect(errors).toEqual([]);
 });
 
-test('een speler van voor de accounts wordt met zijn geheim overgenomen', async ({ page, context }) => {
+test('a player from before accounts is taken over with its secret', async ({ page, context }) => {
   const calls = await fakeServer(context);
   await skipIntros(page);
   await page.addInitScript(() => {

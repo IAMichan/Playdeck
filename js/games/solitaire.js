@@ -1,9 +1,13 @@
 (function () {
-  const SUITS = ['♠︎', '♥︎', '♦︎', '♣︎']; // schoppen, harten, ruiten, klaveren
+  const T = App.T;
+  const SUITS = ['♠︎', '♥︎', '♦︎', '♣︎']; // spades, hearts, diamonds, clubs
   const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H'];
+  /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
+  const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
+  const showRank = (r) => RANK_SHOW[r] || r;
   const suitOf = (id) => (id / 13) | 0, rankOf = (id) => (id % 13) + 1, red = (id) => suitOf(id) === 1 || suitOf(id) === 2;
 
-  /* ---------- kaarttekeningen (eigen stijl, platte illustratie) ---------- */
+  /* ---------- card drawings (custom style, flat illustration) ---------- */
   const INK = '#231F2A';
   const SUIT_SVG = {
     h: '<path d="M12 21C5 15.6 2.5 12.2 2.5 8.6 2.5 5.7 4.7 3.5 7.4 3.5c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 2.7 0 4.9 2.2 4.9 5.1 0 3.6-2.5 7-9.5 12.4z"/>',
@@ -72,12 +76,12 @@
   @media (max-width: 520px) { .sl-felt { padding: 7px; border-width: 6px; border-radius: 14px; } .sl-card { border-width: 1.2px; } }
   `;
 
-  /* ---------- varianten ---------- */
-  const KINDS = [['klondike', 'Klondike'], ['vegas', 'Vegas'], ['spin1', 'Spin 1 kleur'], ['spin2', 'Spin 2 kleuren']];
+  /* ---------- variants ---------- */
+  const KINDS = [['klondike', 'Klondike'], ['vegas', 'Vegas'], ['spin1', T('Spider 1 suit', 'Spin 1 kleur')], ['spin2', T('Spider 2 suits', 'Spin 2 kleuren')]];
 
   /* ---------- levels ---------- */
-  // [soort, trek, doel, n, limiet in seconden, vast spel (seed), max. zetten]
-  // De vaste spellen zijn vooraf met een oplosser gecontroleerd: het doel is in dat spel haalbaar.
+  // [kind, draw, goal, n, limit in seconds, fixed deal (seed), max moves]
+  // The fixed deals were checked beforehand with a solver: the goal is achievable in that deal.
   const LV = [
     ['klondike', 1, 'af', 8, 0, 1006], ['klondike', 1, 'af', 12, 0, 1008], ['klondike', 1, 'af', 16, 0, 1011], ['klondike', 1, 'af', 20, 0, 1012],
     ['klondike', 1, 'los', 0, 0, 1013], ['klondike', 1, 'af', 26, 0, 1015], ['klondike', 1, 'los', 0, 0, 1016], ['klondike', 1, 'los', 0, 0, 1017],
@@ -99,21 +103,21 @@
   const mmss = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   const levels = {
     count: LV.length,
-    worlds: [['Eerste kaarten', 1], ['Spin', 11], ['Trek drie', 21], ['Vegas', 31], ['Zettenmeester', 41], ['Spinnenweb', 51]],
+    worlds: [[T('First cards', 'Eerste kaarten'), 1], [T('Spider', 'Spin'), 11], [T('Draw three', 'Trek drie'), 21], ['Vegas', 31], [T('Move master', 'Zettenmeester'), 41], [T('Spider\'s web', 'Spinnenweb'), 51]],
     get(n) {
       const [kind, draw, doel, num, limit, deal, maxMoves] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       const spin = kind.startsWith('spin'), two = kind === 'spin2';
       const options = { kind, doel, n: num, limit: limit || 0, deal: deal || 0, zetten: maxMoves || 0 };
       if (!spin) options.draw = draw;
       let goal;
-      if (doel === 'af') goal = 'Leg ' + num + ' kaarten af';
-      else if (doel === 'vegas') goal = 'Haal ' + num + ' Vegas-punten';
-      else if (doel === 'reeks') goal = num >= 8 ? 'Los Spin op' : 'Maak ' + num + (num === 1 ? ' complete reeks' : ' complete reeksen');
-      else goal = kind === 'vegas' ? 'Los op in één ronde' : 'Los het spel op';
-      if (maxMoves) goal += ' in hoogstens ' + maxMoves + ' zetten';
-      if (limit) goal += ' binnen ' + mmss(limit);
-      goal += spin ? (two ? ' (2 kleuren)' : ' (1 kleur)') : ' (trek ' + draw + ')';
-      // sterren op tijd (of op zetten bij een zettendoel)
+      if (doel === 'af') goal = T('Move ' + num + ' cards to the foundations', 'Leg ' + num + ' kaarten af');
+      else if (doel === 'vegas') goal = T('Score ' + num + ' Vegas points', 'Haal ' + num + ' Vegas-punten');
+      else if (doel === 'reeks') goal = num >= 8 ? T('Solve Spider', 'Los Spin op') : T('Complete ' + num + (num === 1 ? ' run' : ' runs'), 'Maak ' + num + (num === 1 ? ' complete reeks' : ' complete reeksen'));
+      else goal = kind === 'vegas' ? T('Solve it in one round', 'Los op in één ronde') : T('Solve the game', 'Los het spel op');
+      if (maxMoves) goal += T(' in at most ' + maxMoves + ' moves', ' in hoogstens ' + maxMoves + ' zetten');
+      if (limit) goal += T(' within ', ' binnen ') + mmss(limit);
+      goal += spin ? (two ? T(' (2 suits)', ' (2 kleuren)') : T(' (1 suit)', ' (1 kleur)')) : T(' (draw ', ' (trek ') + draw + ')';
+      // stars by time (or by moves for a move goal)
       let t2, t3;
       if (limit) { t2 = Math.round(limit * 0.8); t3 = Math.round(limit * 0.55); }
       else if (doel === 'af') { t2 = num * 12; t3 = Math.max(60, num * 7); }
@@ -125,54 +129,69 @@
           options, goal,
           pass: (r) => !!(r.win && r.data && r.data.moves <= maxMoves),
           stars: (r) => (r.data.moves <= maxMoves - 15 && !r.hints ? 3 : 2),
-          starsText: 'Drie sterren: hoogstens ' + (maxMoves - 15) + ' zetten zonder Ongedaan.',
+          starsText: T('Three stars: at most ' + (maxMoves - 15) + ' moves without Undo.', 'Drie sterren: hoogstens ' + (maxMoves - 15) + ' zetten zonder Ongedaan.'),
         };
       }
       return {
         options, goal,
         stars: (r) => (r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-        starsText: 'Sterren: 2★ binnen ' + mmss(t2) + ', 3★ binnen ' + mmss(t3) + '.',
+        starsText: T('Stars: 2★ within ' + mmss(t2) + ', 3★ within ' + mmss(t3) + '.', 'Sterren: 2★ binnen ' + mmss(t2) + ', 3★ binnen ' + mmss(t3) + '.'),
       };
     },
   };
 
   App.register({
-    id: 'solitaire', name: 'Patience', cat: 'Kaart',
-    desc: 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.',
+    id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'Kaart',
+    desc: T('Classic Klondike: build up every suit in order.', 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.'),
     tags: 'solitaire klondike kaarten patience spider spin vegas',
     daily: true,
     score: { unit: 'time', better: 'min' },
     icon: '<rect x="4" y="3.5" width="11" height="15" rx="2"/><path d="M9 21h8.5a2 2 0 0 0 2-2V8"/><path d="M9.5 8.3c-1.4 1.2-2.3 2-2.3 3a1.3 1.3 0 0 0 2.3.8 1.3 1.3 0 0 0 2.3-.8c0-1-.9-1.8-2.3-3zM9.5 12v2"/>',
     bestLabel: (rec) => { const v = rec.get('rec:draw=1', null) ?? rec.get('rec:draw=3', null); return v != null ? App.fmtTime(v) : null; },
-    help: `<p>Leg alle kaarten op de vier stapels rechtsboven, per kleur oplopend van aas tot heer.</p>
-      <h3>Regels</h3><ul>
-      <li>In de zeven kolommen leg je kaarten aflopend en om en om rood en zwart. Je mag ook een hele open reeks verplaatsen.</li>
-      <li>Op een lege kolom mag alleen een heer (H).</li>
-      <li>Tik op de dichte stapel linksboven om kaarten te trekken. Is hij leeg, tik dan om opnieuw te beginnen.</li></ul>
-      <h3>Varianten</h3><ul>
-      <li><b>Trek 1 of Trek 3</b>: hoeveel kaarten je per keer van de stapel trekt.</li>
-      <li><b>Vegas</b>: Klondike met punten. Je begint op -52 en krijgt 5 punten voor elke kaart op de stapels (haal je er een terug, dan gaan er 5 af). Bij Trek 1 mag je de stapel maar één keer doorlopen, bij Trek 3 drie keer. Stop wanneer je wilt.</li>
-      <li><b>Spin</b>: tien kolommen met twee spellen kaarten (104). Leg kaarten aflopend op elkaar, de kleur maakt niet uit. Een reeks van dezelfde kleur mag je in zijn geheel verplaatsen. Een complete reeks van heer tot aas verdwijnt vanzelf. Tik op de stapel om op elke kolom een kaart te delen (alleen als er geen kolom leeg is). Met 1 kleur is het goed te doen, met 2 kleuren is het pittiger.</li></ul>
-      <h3>Bediening</h3><ul>
-      <li><b>Tik</b> op een kaart om hem automatisch naar de beste plek te verplaatsen.</li>
-      <li>Of <b>sleep</b> een kaart of reeks naar de gewenste plek.</li>
-      <li>Ongedaan maken kan altijd. Zodra alles open ligt, rondt Klondike zichzelf af.</li></ul>
-      <p>In de levels speel je vaste spellen met een doel, zoals een aantal kaarten afleggen, een puntendoel in Vegas, een tijdlimiet of een maximum aantal zetten.</p>`,
+    help: T(
+      `<p>Move all the cards onto the four piles at the top right, one suit per pile, in order from ace to king.</p>
+      <h3>Rules</h3><ul>
+      <li>In the seven columns you build down in alternating red and black. You can also move a whole face-up run.</li>
+      <li>Only a king (K) can go on an empty column.</li>
+      <li>Tap the face-down pile at the top left to draw cards. When it's empty, tap to start over.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>Draw 1 or Draw 3</b>: how many cards you draw from the pile at a time.</li>
+      <li><b>Vegas</b>: Klondike with points. You start at -52 and get 5 points for every card on the foundations (take one back and you lose 5). With Draw 1 you can go through the pile only once, with Draw 3 three times. Stop whenever you like.</li>
+      <li><b>Spider</b>: ten columns with two decks of cards (104). Build down regardless of suit. A run of the same suit can be moved as a whole. A complete run from king to ace disappears automatically. Tap the pile to deal one card onto every column (only when no column is empty). With 1 suit it's quite doable, with 2 suits it's tougher.</li></ul>
+      <h3>Controls</h3><ul>
+      <li><b>Tap</b> a card to move it to the best spot automatically.</li>
+      <li>Or <b>drag</b> a card or run to where you want it.</li>
+      <li>You can always undo. Once every card is face up, Klondike finishes itself.</li></ul>
+      <p>In the levels you play fixed deals with a goal, such as moving a number of cards to the foundations, a points target in Vegas, a time limit or a maximum number of moves.</p>`,
+      `<p>Leg alle kaarten op de vier stapels rechtsboven, per kleur oplopend van aas tot heer.</p>
+        <h3>Regels</h3><ul>
+        <li>In de zeven kolommen leg je kaarten aflopend en om en om rood en zwart. Je mag ook een hele open reeks verplaatsen.</li>
+        <li>Op een lege kolom mag alleen een heer (H).</li>
+        <li>Tik op de dichte stapel linksboven om kaarten te trekken. Is hij leeg, tik dan om opnieuw te beginnen.</li></ul>
+        <h3>Varianten</h3><ul>
+        <li><b>Trek 1 of Trek 3</b>: hoeveel kaarten je per keer van de stapel trekt.</li>
+        <li><b>Vegas</b>: Klondike met punten. Je begint op -52 en krijgt 5 punten voor elke kaart op de stapels (haal je er een terug, dan gaan er 5 af). Bij Trek 1 mag je de stapel maar één keer doorlopen, bij Trek 3 drie keer. Stop wanneer je wilt.</li>
+        <li><b>Spin</b>: tien kolommen met twee spellen kaarten (104). Leg kaarten aflopend op elkaar, de kleur maakt niet uit. Een reeks van dezelfde kleur mag je in zijn geheel verplaatsen. Een complete reeks van heer tot aas verdwijnt vanzelf. Tik op de stapel om op elke kolom een kaart te delen (alleen als er geen kolom leeg is). Met 1 kleur is het goed te doen, met 2 kleuren is het pittiger.</li></ul>
+        <h3>Bediening</h3><ul>
+        <li><b>Tik</b> op een kaart om hem automatisch naar de beste plek te verplaatsen.</li>
+        <li>Of <b>sleep</b> een kaart of reeks naar de gewenste plek.</li>
+        <li>Ongedaan maken kan altijd. Zodra alles open ligt, rondt Klondike zichzelf af.</li></ul>
+        <p>In de levels speel je vaste spellen met een doel, zoals een aantal kaarten afleggen, een puntendoel in Vegas, een tijdlimiet of een maximum aantal zetten.</p>`),
     css,
     levels,
     achievements: [
-      { id: 'snel', name: 'Bliksemleggen', desc: 'Los Klondike op binnen 3 minuten.', icon: 'bolt', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.score <= 180) },
-      { id: 'trek3', name: 'Drie tegelijk', desc: 'Los Klondike op met Trek 3.', icon: 'starFill', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind !== 'spin1' && e.data.kind !== 'spin2' && e.data.draw === 3) },
-      { id: 'zuinig', name: 'Zuinig', desc: 'Los Klondike op in hoogstens 115 zetten.', icon: 'medal', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.data.moves <= 115) },
-      { id: 'puur', name: 'Zonder spieken', desc: 'Los een spel op zonder Ongedaan.', icon: 'bulb', test: (e) => !!(e.win && e.data && e.data.full && !e.data.undos) },
-      { id: 'vegas', name: 'Winst in Vegas', desc: 'Eindig een Vegas-spel met meer dan 0 punten.', icon: 'trophy', test: (e) => !!(e.data && e.data.kind === 'vegas' && e.data.vegas > 0) },
-      { id: 'spin1', name: 'Spinnenvanger', desc: 'Los Spin met 1 kleur op.', icon: 'flag', test: (e) => !!(e.win && e.data && e.data.kind === 'spin1' && e.data.runs >= 8) },
-      { id: 'spin2', name: 'Tweekleurige spin', desc: 'Los Spin met 2 kleuren op.', icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spin2' && e.data.runs >= 8) },
+      { id: 'snel', name: T('Lightning hands', 'Bliksemleggen'), desc: T('Solve Klondike within 3 minutes.', 'Los Klondike op binnen 3 minuten.'), icon: 'bolt', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.score <= 180) },
+      { id: 'trek3', name: T('Three at a time', 'Drie tegelijk'), desc: T('Solve Klondike with Draw 3.', 'Los Klondike op met Trek 3.'), icon: 'starFill', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind !== 'spin1' && e.data.kind !== 'spin2' && e.data.draw === 3) },
+      { id: 'zuinig', name: T('Thrifty', 'Zuinig'), desc: T('Solve Klondike in at most 115 moves.', 'Los Klondike op in hoogstens 115 zetten.'), icon: 'medal', test: (e) => !!(e.win && e.data && e.data.full && e.data.kind === 'klondike' && e.data.moves <= 115) },
+      { id: 'puur', name: T('No peeking', 'Zonder spieken'), desc: T('Solve a game without Undo.', 'Los een spel op zonder Ongedaan.'), icon: 'bulb', test: (e) => !!(e.win && e.data && e.data.full && !e.data.undos) },
+      { id: 'vegas', name: T('Vegas winnings', 'Winst in Vegas'), desc: T('Finish a Vegas game with more than 0 points.', 'Eindig een Vegas-spel met meer dan 0 punten.'), icon: 'trophy', test: (e) => !!(e.data && e.data.kind === 'vegas' && e.data.vegas > 0) },
+      { id: 'spin1', name: T('Spider catcher', 'Spinnenvanger'), desc: T('Solve Spider with 1 suit.', 'Los Spin met 1 kleur op.'), icon: 'flag', test: (e) => !!(e.win && e.data && e.data.kind === 'spin1' && e.data.runs >= 8) },
+      { id: 'spin2', name: T('Two-tone spider', 'Tweekleurige spin'), desc: T('Solve Spider with 2 suits.', 'Los Spin met 2 kleuren op.'), icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spin2' && e.data.runs >= 8) },
     ],
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.mode === 'level';
-      // soort: Klondike blijft zonder extra optie, zodat bestaande records en de dagelijkse uitdaging gelijk blijven
+      // kind: Klondike stays without an extra option, so existing records and the daily challenge stay the same
       const lockedKind = !!(ctx.session.options && 'kind' in ctx.session.options);
       let kind = ctx.mode === 'daily' ? 'klondike' : lockedKind ? ctx.option('kind', 'klondike') : ctx.setting('kind', 'klondike');
       if (!KINDS.some((k) => k[0] === kind)) kind = 'klondike';
@@ -180,14 +199,14 @@
       const spin = kind === 'spin1' || kind === 'spin2', vegas = kind === 'vegas';
       let draw = spin ? 1 : +ctx.option('draw', 1);
       if (draw !== 1 && draw !== 3) draw = 1;
-      // leveldoelen
+      // level goals
       const L = level ? { doel: ctx.option('doel', 'los'), n: +ctx.option('n', 0), limit: +ctx.option('limit', 0), deal: +ctx.option('deal', 0), zetten: +ctx.option('zetten', 0) } : null;
 
       const NC = spin ? 10 : 7, NF = spin ? 8 : 4, NCARD = spin ? 104 : 52;
       const suitOf = spin ? (kind === 'spin1' ? () => 0 : (id) => (((id / 13) | 0) % 2 ? 1 : 0)) : (id) => (id / 13) | 0;
       const rankOf = (id) => (id % 13) + 1, red = (id) => suitOf(id) === 1 || suitOf(id) === 2;
 
-      // ----- staat -----
+      // ----- state -----
       const deck = L && L.deal ? App.makeRng(L.deal).shuffle(ctx.range(NCARD)) : ctx.shuffle(ctx.range(NCARD));
       let S = { stock: [], waste: [], found: ctx.range(NF).map(() => []), tab: ctx.range(NC).map(() => []), up: Array(NCARD).fill(false), moves: 0, vegas: -52, rc: 0 };
       let k = 0;
@@ -204,9 +223,9 @@
       let busy = false, done = false, undos = 0;
 
       // ----- UI -----
-      const items = [{ key: 't', label: L && L.limit ? 'Nog' : 'Tijd', value: L && L.limit ? mmss(L.limit) : '0:00', hl: true }, { key: 'm', label: 'Zetten', value: 0 }];
-      items.push(spin ? { key: 'f', label: 'Reeksen', value: '0/8' } : { key: 'f', label: 'Afgelegd', value: '0/52' });
-      if (vegas) items.push({ key: 'v', label: 'Punten', value: -52 });
+      const items = [{ key: 't', label: L && L.limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: L && L.limit ? mmss(L.limit) : '0:00', hl: true }, { key: 'm', label: T('Moves', 'Zetten'), value: 0 }];
+      items.push(spin ? { key: 'f', label: T('Runs', 'Reeksen'), value: '0/8' } : { key: 'f', label: T('Foundations', 'Afgelegd'), value: '0/52' });
+      if (vegas) items.push({ key: 'v', label: T('Points', 'Punten'), value: -52 });
       const bar = ctx.bar(items);
       const timer = ctx.timer((sec) => {
         if (L && L.limit) {
@@ -219,15 +238,15 @@
         if (lockedKind) segs.push(ctx.optionSeg('kind', KINDS, 'klondike'));
         else segs.push(ctx.choice(KINDS, kind, (nv) => { ctx.setSetting('kind', nv); ctx.restart(); }, 'kind'));
       }
-      if (!spin) segs.push(ctx.optionSeg('draw', [[1, 'Trek 1'], [3, 'Trek 3']], 1));
+      if (!spin) segs.push(ctx.optionSeg('draw', [[1, T('Draw 1', 'Trek 1')], [3, T('Draw 3', 'Trek 3')]], 1));
       const board = h('div', { class: 'sl board' + (spin ? ' spin' : '') });
       const recycle = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v4.5h4.5"/></svg>';
       const cross = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       const slots = {
-        stock: h('div', { class: 'sl-slot stock', html: spin ? '' : recycle, 'aria-label': spin ? 'Delen' : 'Stapel' }),
+        stock: h('div', { class: 'sl-slot stock', html: spin ? '' : recycle, 'aria-label': spin ? T('Deal', 'Delen') : T('Stock', 'Stapel') }),
         waste: h('div', { class: 'sl-slot' }),
-        found: ctx.range(NF).map(() => h('div', { class: 'sl-slot' }, spin ? 'H' : 'A')),
-        tab: ctx.range(NC).map(() => h('div', { class: 'sl-slot' }, spin ? '' : 'H')),
+        found: ctx.range(NF).map(() => h('div', { class: 'sl-slot' }, spin ? showRank('H') : 'A')),
+        tab: ctx.range(NC).map(() => h('div', { class: 'sl-slot' }, spin ? '' : showRank('H'))),
       };
       const dealCount = spin ? h('span', { class: 'cnt' }) : null;
       board.append(slots.stock, slots.waste, ...slots.found, ...slots.tab);
@@ -236,17 +255,17 @@
       const SUITS = ['♠︎', '♥︎', '♦︎', '♣︎'];
       const els = ctx.range(NCARD).map((id) => {
         const r = RANKS[rankOf(id)], su = SU[suitOf(id)], face = 'BVH'.includes(r);
-        const el = h('div', { class: 'sl-card' + (red(id) ? ' red' : ''), dataset: { id }, 'aria-label': r + ' ' + SUITS[suitOf(id)] },
-          h('span', { class: 'c', html: r + suitSvg(su) }), h('span', { class: 'm', html: face ? faceSvg(r, su) : suitSvg(su, 'big') }), h('span', { class: 'b' }, r));
+        const el = h('div', { class: 'sl-card' + (red(id) ? ' red' : ''), dataset: { id }, 'aria-label': showRank(r) + ' ' + SUITS[suitOf(id)] },
+          h('span', { class: 'c', html: showRank(r) + suitSvg(su) }), h('span', { class: 'm', html: face ? faceSvg(r, su) : suitSvg(su, 'big') }), h('span', { class: 'b' }, showRank(r)));
         board.appendChild(el);
         return el;
       });
-      const undoBtn = ctx.btn('Ongedaan', undo, '', 'undo');
+      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), undo, '', 'undo');
       const right = h('div', { class: 'g-row' }, undoBtn);
-      if (vegas) right.prepend(ctx.btn('Stoppen', () => stopVegas(), 'ghost', 'flag'));
-      const tools = h('div', { class: 'sl-tools' }, ctx.btn('Nieuw spel', () => ctx.restart(), 'ghost', 'restart'), right);
+      if (vegas) right.prepend(ctx.btn(T('Stop', 'Stoppen'), () => stopVegas(), 'ghost', 'flag'));
+      const tools = h('div', { class: 'sl-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
 
-      // ----- geometrie -----
+      // ----- geometry -----
       let G = null;
       const pos = {}; // id → { x, y, z }
       function geom() {
@@ -319,7 +338,7 @@
       const foundCount = () => S.found.reduce((s, p) => s + p.length, 0);
       const runs = () => S.found.filter((p) => p.length).length;
 
-      // ----- regels -----
+      // ----- rules -----
       function where(id) {
         let i = S.stock.indexOf(id); if (i >= 0) return { t: 'stock', i };
         i = S.waste.indexOf(id); if (i >= 0) return { t: 'waste', i, top: i === S.waste.length - 1 };
@@ -334,7 +353,7 @@
         const t = col[col.length - 1];
         return S.up[t] && (spin || red(t) !== red(id)) && rankOf(t) === rankOf(id) + 1;
       };
-      /** Spin: een reeks mag alleen in zijn geheel mee als hij aflopend is en van één kleur. */
+      /** Spider: a run may only move as a whole if it is descending and of one suit. */
       function movable(c, i) {
         const col = S.tab[c];
         if (!S.up[col[i]]) return false;
@@ -351,7 +370,7 @@
       }
       function flipTop(c) { const col = S.tab[c]; if (col.length && !S.up[col[col.length - 1]]) S.up[col[col.length - 1]] = true; }
       function afterMove(w) { if (w.t === 'tab') flipTop(w.p); }
-      /** Spin: complete reeksen (heer tot aas, één kleur) gaan vanzelf weg. */
+      /** Spider: complete runs (king to ace, one suit) are removed automatically. */
       function clearRuns() {
         if (!spin) return false;
         let any = false;
@@ -369,7 +388,7 @@
         if (any) ctx.sfx.good();
         return any;
       }
-      /** Probeert kaart id (met alles erboven) naar doel te verplaatsen. dest = { t: 'found'|'tab', p } */
+      /** Tries to move card id (with everything on top) to the destination. dest = { t: 'found'|'tab', p } */
       function tryMove(id, dest) {
         const w = where(id);
         if (!w || w.t === 'stock' || !S.up[id]) return false;
@@ -398,7 +417,7 @@
         if (w.t !== 'tab' && !isTop) return false;
         if (w.t === 'tab' && !movable(w.p, w.i)) return false;
         if (isTop && w.t !== 'found') { const f = foundFor(id); if (f >= 0 && tryMove(id, { t: 'found', p: f })) return true; }
-        // tableau: liefst op een kaart (bij Spin van dezelfde kleur), anders een lege kolom (geen zinloze verplaatsing)
+        // tableau: preferably onto a card (in Spider of the same suit), otherwise an empty column (no pointless moves)
         const cands = ctx.range(NC).filter((c) => !(w.t === 'tab' && w.p === c) && canTab(id, c));
         const nonEmpty = cands.filter((c) => S.tab[c].length);
         const same = nonEmpty.filter((c) => suitOf(S.tab[c][S.tab[c].length - 1]) === suitOf(id));
@@ -410,7 +429,7 @@
         if (busy || done) return;
         if (spin) {
           if (!S.stock.length) return;
-          if (S.tab.some((col) => !col.length)) { ctx.toast('Leg eerst een kaart in elke lege kolom'); ctx.sfx.bad(); return; }
+          if (S.tab.some((col) => !col.length)) { ctx.toast(T('First put a card in every empty column', 'Leg eerst een kaart in elke lege kolom')); ctx.sfx.bad(); return; }
           history.push(snap());
           for (let c = 0; c < NC && S.stock.length; c++) { const id = S.stock.pop(); S.up[id] = true; S.tab[c].push(id); }
           S.moves++;
@@ -421,7 +440,7 @@
           return;
         }
         if (!S.stock.length && !S.waste.length) return;
-        if (!S.stock.length && S.rc >= maxRc) { ctx.toast(draw === 1 ? 'Bij Vegas met Trek 1 ga je maar één keer door de stapel' : 'Je hebt de stapel al drie keer doorlopen'); return; }
+        if (!S.stock.length && S.rc >= maxRc) { ctx.toast(draw === 1 ? T('In Vegas with Draw 1 you only go through the pile once', 'Bij Vegas met Trek 1 ga je maar één keer door de stapel') : T('You\'ve already been through the pile three times', 'Je hebt de stapel al drie keer doorlopen')); return; }
         history.push(snap());
         if (S.stock.length) {
           const n = Math.min(draw, S.stock.length);
@@ -476,32 +495,32 @@
       }
       const data = () => ({ kind, draw: spin ? 0 : draw, found: foundCount(), runs: spin ? runs() : 0, vegas: vegas ? S.vegas : null, moves: S.moves, undos, full: full() });
       const statsOf = (t) => {
-        const st = [['Tijd', ctx.fmtTime(t)], ['Zetten', S.moves]];
-        if (vegas) st.push(['Vegas-punten', S.vegas]);
-        if (spin) st.push(['Reeksen', runs() + ' van 8']);
-        else if (!full()) st.push(['Afgelegd', foundCount() + ' van 52']);
+        const st = [[T('Time', 'Tijd'), ctx.fmtTime(t)], [T('Moves', 'Zetten'), S.moves]];
+        if (vegas) st.push([T('Vegas points', 'Vegas-punten'), S.vegas]);
+        if (spin) st.push([T('Runs', 'Reeksen'), runs() + T(' of 8', ' van 8')]);
+        else if (!full()) st.push([T('Foundations', 'Afgelegd'), foundCount() + T(' of 52', ' van 52')]);
         return st;
       };
-      const kindName = () => (spin ? 'Spin' : vegas ? 'Vegas' : 'Patience');
+      const kindName = () => (spin ? T('Spider', 'Spin') : vegas ? 'Vegas' : T('Solitaire', 'Patience'));
       function win() {
         if (done) return;
         done = true; timer.stop(); layout();
         const t = Math.max(1, timer.get());
-        const text = full() ? (spin ? 'Alle acht reeksen zijn compleet.' : 'Alle kaarten liggen op volgorde (trek ' + draw + ').') : 'Doel gehaald.';
-        ctx.timeout(() => ctx.finish({ win: true, score: t, hints: undos, title: full() ? kindName() + ' opgelost' : 'Doel gehaald', text, stats: statsOf(t), data: data() }), 450);
+        const text = full() ? (spin ? T('All eight runs are complete.', 'Alle acht reeksen zijn compleet.') : T('All cards are in order (draw ' + draw + ').', 'Alle kaarten liggen op volgorde (trek ' + draw + ').')) : T('Goal reached.', 'Doel gehaald.');
+        ctx.timeout(() => ctx.finish({ win: true, score: t, hints: undos, title: full() ? T(kindName() + ' solved', kindName() + ' opgelost') : T('Goal reached', 'Doel gehaald'), text, stats: statsOf(t), data: data() }), 450);
       }
       function timeUp() {
         if (done) return;
         done = true; timer.stop(); layout();
-        ctx.finish({ win: false, hints: undos, title: 'De tijd is op', text: 'Probeer het nog eens: hetzelfde spel ligt weer klaar.', stats: statsOf(timer.get()), data: data() });
+        ctx.finish({ win: false, hints: undos, title: T('Time\'s up', 'De tijd is op'), text: T('Try again: the same deal is ready for you.', 'Probeer het nog eens: hetzelfde spel ligt weer klaar.'), stats: statsOf(timer.get()), data: data() });
       }
       function stopVegas() {
         if (done || busy) return;
         done = true; timer.stop(); layout();
-        ctx.finish({ win: false, hints: undos, title: S.vegas > 0 ? 'Met winst gestopt' : 'Gestopt', text: 'Je eindigt met ' + S.vegas + ' Vegas-punten.', stats: statsOf(timer.get()), data: data() });
+        ctx.finish({ win: false, hints: undos, title: S.vegas > 0 ? T('Stopped with a profit', 'Met winst gestopt') : T('Stopped', 'Gestopt'), text: T('You finish with ' + S.vegas + ' Vegas points.', 'Je eindigt met ' + S.vegas + ' Vegas-punten.'), stats: statsOf(timer.get()), data: data() });
       }
 
-      // ----- invoer: tikken en slepen -----
+      // ----- input: tap and drag -----
       let drag = null;
       function dropTarget(px, py) {
         const r = board.getBoundingClientRect();
@@ -524,7 +543,7 @@
         if (w.t === 'tab' && !movable(w.p, w.i)) { nope(id); return; }
         const group = w.t === 'tab' ? S.tab[w.p].slice(w.i) : [id];
         drag = { id, group, sx: e.clientX, sy: e.clientY, moved: false, pid: e.pointerId };
-        try { board.setPointerCapture(e.pointerId); } catch (_) { /* geen capture */ }
+        try { board.setPointerCapture(e.pointerId); } catch (_) { /* no capture */ }
       });
       ctx.on(board, 'pointermove', (e) => {
         if (!drag || e.pointerId !== drag.pid) return;
@@ -539,7 +558,7 @@
         d.group.forEach((id) => els[id].classList.remove('drag'));
         if (cancel) { layout(); return; }
         if (!d.moved) { if (!bestMove(d.id)) { nope(d.id); } return; }
-        // middelpunt van de bovenste gesleepte kaart bepaalt het doel
+        // the centre of the top dragged card determines the target
         const r = els[d.id].getBoundingClientRect();
         const t = dropTarget(r.left + r.width / 2, r.top + Math.min(r.height / 2, G.cw * 0.4));
         if (!t || !tryMove(d.id, t)) layout();
@@ -555,7 +574,7 @@
 
       root.append(bar, h('div', { class: 'g-row sl-kind' }, segs), h('div', { class: 'sl-felt' }, board), tools);
       geom(); layout();
-      // lettertypes of scrollbalk kunnen de breedte nog wijzigen
+      // fonts or scrollbar may still change the width
       ctx.timeout(() => { geom(); layout(); }, 60);
     },
   });

@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Beveiligingsprobleem
+  - name: Security problem
     url: https://github.com/IAMichan/playdeck/security/advisories/new
-    about: Meld beveiligingsproblemen privé, niet in een openbare issue.
+    about: Report security problems privately, not in a public issue.

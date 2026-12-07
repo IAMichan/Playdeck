@@ -1,17 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, skipIntros } from './helpers.mjs';
 
-/* Op je gemak: twee spelers spelen om de beurt, elk op een eigen moment.
-   De server (sk_async_* in server/schema.sql) wordt hier in Node nagebootst, zodat de test
-   geen echte database nodig heeft. Beide browsercontexten praten met dezelfde nepserver.
-   Net als in het echt krijgt elk toestel een anoniem Infaris Auth-account; de server herkent een speler aan
-   het token (eigenaar), en alleen de inbox (service worker) werkt met id en geheim. */
+/* At your pace ("Op je gemak"): two players take turns, each at their own moment.
+   The server (sk_async_* in server/schema.sql) is simulated here in Node, so the test
+   needs no real database. Both browser contexts talk to the same fake server.
+   As in real life, each device gets an anonymous Infaris Auth account; the server recognises a player by
+   the token (owner), and only the inbox (service worker) works with id and secret. */
 
 function fakeServer() {
   const players = new Map(), games = new Map();
   let seq = 0;
   const err = (message) => ({ status: 400, body: { message } });
-  let user = null; // de gebruiker van het token van het huidige verzoek
+  let user = null; // the user of the token of the current request
   const auth = (a) => { const p = players.get(a.p_id); if (!p || p.owner !== user) throw err('not owner'); return p; };
   const bySecret = (a) => { const p = players.get(a.p_id); if (!p || p.secret !== a.p_secret) throw err('unauthorized'); return p; };
   const row = (g, pid) => {
@@ -52,7 +52,7 @@ function fakeServer() {
   };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type' };
   let users = 0;
-  /** Infaris Auth: een anoniem account per browsercontext (zonder botcontrole). */
+  /** Infaris Auth: one anonymous account per browser context (no bot check). */
   const authRoute = async (route) => {
     const url = route.request().url();
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
@@ -78,8 +78,8 @@ function fakeServer() {
   };
 }
 
-test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () => {
-  test('uitdagen, om de beurt zetten, melding en uitslag', async ({ browser }) => {
+test.describe('At your pace (turn by turn, simulated server) @local', () => {
+  test('challenge, take turns, notification and result', async ({ browser }) => {
     const server = fakeServer();
     async function player(name) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
@@ -93,47 +93,47 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
       return { page, context, errors };
     }
     const A = await player('Anna'), B = await player('Bram');
-    // Bram heeft een account (vriendcode) nodig om uitgedaagd te kunnen worden
+    // Bram needs an account (friend code) to be challenged
     const code = await B.page.evaluate(() => App.online.account().then((a) => a.friend_code));
 
-    // Anna kiest Boter, kaas en eieren en daagt Bram uit met zijn vriendcode
+    // Anna picks Tic-Tac-Toe and challenges Bram with his friend code
     await A.page.goto('./#/beurten/nieuw/bke');
     await A.page.locator('input.input').fill(code);
-    await A.page.getByRole('button', { name: 'Daag uit' }).click();
+    await A.page.getByRole('button', { name: 'Challenge' }).click();
     await expect(A.page).toHaveURL(/#\/beurt\/g\d+/);
-    await expect(A.page.locator('.mode-banner.async')).toContainText('Op je gemak');
+    await expect(A.page.locator('.mode-banner.async')).toContainText('At your pace');
     const cell = (p, i) => p.locator('.bke.board button').nth(i);
     await expect(cell(A.page, 0)).toBeEnabled();
     await cell(A.page, 0).click();
-    await expect(A.page.locator('.toast', { hasText: 'krijgt een melding' })).toBeVisible();
+    await expect(A.page.locator('.toast', { hasText: 'gets a notification' })).toBeVisible();
     await expect(cell(A.page, 4)).toBeDisabled();
 
-    // Bram ziet op het startscherm dat hij aan zet is
+    // Bram sees on the home screen that it's his move
     await B.page.evaluate(() => App.shell.turns.poll());
     await B.page.goto('./#/');
-    await expect(B.page.locator('.turn-alert')).toContainText('Jij bent aan zet');
+    await expect(B.page.locator('.turn-alert')).toContainText('Your move');
     await B.page.locator('.turn-alert').click();
     await expect(B.page.locator('.tn-row.mine')).toContainText('Anna');
     await B.page.locator('.tn-row.mine').click();
-    await expect(cell(B.page, 0).locator('svg')).toHaveCount(1); // de zet van Anna is opnieuw afgespeeld
+    await expect(cell(B.page, 0).locator('svg')).toHaveCount(1); // Anna's move has been replayed
     await cell(B.page, 4).click();
 
-    // Anna heeft het potje nog open: de zet van Bram komt vanzelf binnen
+    // Anna still has the game open: Bram's move arrives by itself
     await expect(cell(A.page, 4).locator('svg')).toHaveCount(1, { timeout: 30_000 });
     await cell(A.page, 1).click();
     await expect(cell(B.page, 1).locator('svg')).toHaveCount(1, { timeout: 30_000 });
     await cell(B.page, 8).click();
     await expect(cell(A.page, 8).locator('svg')).toHaveCount(1, { timeout: 30_000 });
-    await cell(A.page, 2).click(); // drie op een rij: Anna wint
-    await expect(A.page.locator('.g-msg')).toContainText('Anna wint');
-    await expect(B.page.locator('.g-msg')).toContainText('Anna wint', { timeout: 30_000 });
+    await cell(A.page, 2).click(); // three in a row: Anna wins
+    await expect(A.page.locator('.g-msg')).toContainText('Anna wins');
+    await expect(B.page.locator('.g-msg')).toContainText('Anna wins', { timeout: 30_000 });
 
-    // opnieuw openen geeft geen tweede uitslag (en geen dubbele XP)
+    // reopening gives no second result (and no double XP)
     await B.page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     await B.page.goto('./#/beurten');
-    await expect(B.page.locator('.tn-row.done')).toContainText('Verloren');
+    await expect(B.page.locator('.tn-row.done')).toContainText('Lost');
     await B.page.locator('.tn-row.done').click();
-    await expect(B.page.locator('.g-msg')).toContainText('Anna wint');
+    await expect(B.page.locator('.g-msg')).toContainText('Anna wins');
     await B.page.waitForTimeout(1000);
     await expect(B.page.locator('.modal-bg')).toHaveCount(0);
 
@@ -141,7 +141,7 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
     await A.context.close(); await B.context.close();
   });
 
-  test('uitnodigingslink en opgeven', async ({ browser }) => {
+  test('invite link and resign', async ({ browser }) => {
     const server = fakeServer();
     const ctxs = [];
     async function player(name) {
@@ -159,8 +159,8 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
     const A = await player('Anna'), B = await player('Bram');
     await A.page.evaluate(() => { App.share = (o) => { window.__shared = o; return Promise.resolve(); }; });
     await A.page.goto('./#/beurten/nieuw/vieropeenrij');
-    await A.page.getByRole('button', { name: 'Maak een uitnodigingslink' }).click();
-    await A.page.getByRole('button', { name: 'Deel link' }).click();
+    await A.page.getByRole('button', { name: 'Create an invite link' }).click();
+    await A.page.getByRole('button', { name: 'Share link' }).click();
     const url = await A.page.evaluate(() => window.__shared.url);
     expect(url).toMatch(/#\/beurten\/doe-mee\/INV\d+$/);
 
@@ -171,14 +171,14 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
     const overflow = await B.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(overflow).toBeLessThanOrEqual(1);
 
-    await B.page.getByRole('button', { name: 'Opgeven' }).click();
-    await B.page.locator('.modal').getByRole('button', { name: 'Opgeven' }).click();
-    await expect(B.page.locator('.g-msg')).toContainText('Bram heeft opgegeven');
+    await B.page.getByRole('button', { name: 'Resign' }).click();
+    await B.page.locator('.modal').getByRole('button', { name: 'Resign' }).click();
+    await expect(B.page.locator('.g-msg')).toContainText('Bram resigned');
 
     await A.page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     await A.page.goto('./#/');
     await A.page.goto('./#/beurten');
-    await expect(A.page.locator('.tn-row.done')).toContainText('Gewonnen, Bram gaf op');
+    await expect(A.page.locator('.tn-row.done')).toContainText('Won, Bram resigned');
     expect(A.errors.concat(B.errors)).toEqual([]);
     for (const c of ctxs) await c.close();
   });

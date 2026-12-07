@@ -2,7 +2,7 @@
   "name": "playdeck",
   "version": "1.0.0",
   "private": true,
-  "description": "Playdeck: een PWA met tientallen spellen, solo, samen, Dichtbij (WebRTC) en online.",
+  "description": "Playdeck: a PWA with dozens of games, solo, together, Nearby (WebRTC) and online.",
   "homepage": "https://playdeck.infaris.app",
   "repository": {
     "type": "git",

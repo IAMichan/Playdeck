@@ -2,9 +2,9 @@ changelog:
   exclude:
     authors: [dependabot]
   categories:
-    - title: Nieuwe spellen en functies
-      labels: [spel, functie]
-    - title: Opgelost
+    - title: New games and features
+      labels: [enhancement]
+    - title: Fixed
       labels: [bug]
-    - title: Overig
+    - title: Other
       labels: ['*']

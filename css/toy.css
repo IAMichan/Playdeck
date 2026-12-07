@@ -1,6 +1,6 @@
-/* ---------- Speelgoedstijl voor de hele schil ----------
-   Dezelfde taal als de spelicons: donkere omlijning (--edge), harde schaduw eronder (--toy),
-   verzadigde kleuren uit het illustratiepalet en papier als ondergrond. Knoppen zakken in als je drukt. */
+/* ---------- Toy style for the whole shell ----------
+   The same language as the game icons: dark outline (--edge), hard shadow underneath (--toy),
+   saturated colours from the illustration palette and paper as the background. Buttons sink in when pressed. */
 :root {
   --bg: #F4ECDD;
   --surface: #FFFCF5;
@@ -66,7 +66,7 @@
 body { background: var(--bg) var(--dots); background-size: 18px 18px; background-attachment: fixed; }
 h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .fc, .room-code b, .card h3, .mode-tile b { font-family: var(--round); }
 
-/* ---------- geïllustreerde iconen ---------- */
+/* ---------- illustrated icons ---------- */
 .ui-art { display: inline-block; flex: none; width: 40px; height: 40px; line-height: 0; }
 .ui-art svg { width: 100%; height: 100%; stroke-width: initial; filter: drop-shadow(0 2px 0 rgba(35, 31, 42, .28)); }
 [data-theme="dark"] .ui-art svg, [data-theme="dark"] .gi.art svg { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .6)); }
@@ -74,7 +74,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .brand-mark.ui-art { width: 32px; height: 32px; }
 .brand { font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
 
-/* ---------- topbalk ---------- */
+/* ---------- top bar ---------- */
 .topbar { background: color-mix(in srgb, var(--bg) 88%, transparent); }
 .topbar.scrolled { border-bottom: 2px solid var(--edge); }
 .icon-btn, .icon-btn.bordered { border: 2px solid var(--edge); background: var(--surface); color: var(--ink); box-shadow: var(--toy-sm); border-radius: 12px; transition: transform .1s, box-shadow .1s, background .15s; }
@@ -82,7 +82,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .icon-btn:active { transform: translateY(2px); box-shadow: none; }
 .icon-btn svg { stroke-width: 2.2; }
 
-/* ---------- knoppen ---------- */
+/* ---------- buttons ---------- */
 .btn { height: 42px; border: 2px solid var(--edge); border-radius: 13px; background: var(--surface); color: var(--ink); font-weight: 750; box-shadow: var(--toy);
   transition: transform .1s, box-shadow .1s, background .15s, filter .15s; }
 .btn:hover { border-color: var(--edge); transform: translateY(-1px); box-shadow: var(--toy-up); }
@@ -98,7 +98,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .btn.on { background: var(--accent-soft); border-color: var(--edge); color: var(--ink); }
 .btn:disabled { box-shadow: none; }
 
-/* ---------- vlakken: kaarten, tegels, panelen ---------- */
+/* ---------- surfaces: cards, tiles, panels ---------- */
 .card, .feature, .ps-profile, .ps-daily, .mode-tile, .stat, .lv-head, .ach, .ach-games, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
 .pf-head, .pf-stats .stat, .rivals, .friends, .fc-card, .party-hero, .party-g, .party-board, .party-next, .pn-game.big, .lb-step, .room-code,
 .recent-item, .mode-banner, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score {
@@ -115,7 +115,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
   transform: translateY(3px); box-shadow: none;
 }
 
-/* startscherm */
+/* home screen */
 .hero h1 { font-weight: 850; letter-spacing: -.03em; }
 .hero h1 span { color: var(--c-logica) !important; }
 [data-theme="dark"] .hero h1 span { color: #A78BF0 !important; }
@@ -152,7 +152,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 [data-theme="dark"] .chip .n { background: rgba(255, 255, 255, .1); }
 .chip.active .n { background: color-mix(in srgb, var(--edge) 16%, transparent); }
 
-/* uitgelicht en spelkaarten */
+/* featured and game cards */
 .feature .f-art { background: color-mix(in srgb, var(--c-logica) 16%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
 @media (max-width: 640px) { .feature .f-art { border-left: 0; border-top: 0; border-bottom: 2px solid var(--edge); } }
 .cat-tag { border: 2px solid var(--edge); font-family: var(--round); font-weight: 800; box-shadow: var(--toy-sm); }
@@ -173,7 +173,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .recent-item { border-radius: 14px; }
 .foot { border-top: 2px dashed var(--line-2); }
 
-/* ---------- in een spel ---------- */
+/* ---------- in a game ---------- */
 .stat { border-radius: 13px; box-shadow: var(--toy-sm); }
 .stat b { font-weight: 800; }
 .stat span { color: var(--muted); font-weight: 750; }
@@ -213,7 +213,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .kb button.miss { background: var(--surface-3); color: var(--muted); opacity: .7; }
 .overlay { background: color-mix(in srgb, var(--surface) 86%, transparent); }
 
-/* ---------- modals en meldingen ---------- */
+/* ---------- modals and notifications ---------- */
 .modal-bg { background: rgba(35, 31, 42, .5); }
 .modal { border: 2.5px solid var(--edge); border-radius: 22px; box-shadow: var(--shadow-lg); }
 .modal h2 { font-weight: 850; }
@@ -231,7 +231,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .streak-note .ui-art { width: 24px; height: 24px; }
 .settings-row { border-bottom: 2px dashed var(--line); }
 
-/* ---------- pagina's ---------- */
+/* ---------- pages ---------- */
 .pg-h { color: var(--ink); font-weight: 800; font-family: var(--round); }
 .ach { opacity: 1; border-radius: 13px; box-shadow: var(--toy-sm); padding: 9px 12px 9px 9px; }
 .ach:not(.got) { background: var(--surface-2); border-style: dashed; box-shadow: none; }
@@ -275,7 +275,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .qr-box svg { border: 2px solid var(--edge); border-radius: 12px; box-shadow: var(--toy); }
 .input:focus { border-color: var(--edge); box-shadow: 0 0 0 4px var(--accent-soft), var(--toy); }
 
-/* ---------- levelkaart ---------- */
+/* ---------- level map ---------- */
 .lv-head .gi.lg { width: 60px; height: 60px; }
 .lv-nums b { font-weight: 850; }
 .lv-nums span { color: var(--muted); font-weight: 750; }
@@ -308,7 +308,7 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 @keyframes lv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .lv-tile.cur { animation: none; } }
 
-/* ---------- speelvormkeuze in bordspellen ---------- */
+/* ---------- play mode choice in board games ---------- */
 .tb-mode { border: 2px solid var(--edge); border-radius: var(--r); box-shadow: var(--toy); transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
 .tb-mode:hover { border-color: var(--edge); transform: translateY(-2px); box-shadow: var(--toy-up); }
 .tb-mode:active { transform: translateY(3px); box-shadow: none; }

@@ -1,7 +1,7 @@
-/* De lijst met spellen. Dit is de enige plek die je aanpast om een spel toe te voegen.
-   Elk id verwijst naar js/games/<id>.js. De volgorde hier is de volgorde op het startscherm.
-   De loader (js/core/loader.js) en de service worker (sw.js) lezen allebei deze lijst.
-   Nieuw spel? Gebruik: node tools/new-game.mjs <id> "<Naam>" <Categorie> */
+/* The list of games. This is the only place you edit to add a game.
+   Each id refers to js/games/<id>.js. The order here is the order on the home screen.
+   The loader (js/core/loader.js) and the service worker (sw.js) both read this list.
+   New game? Use: node tools/new-game.mjs <id> "<Name>" <Category> */
 self.PLAYDECK_GAMES = [
   'moorddoku',
   'sudoku',

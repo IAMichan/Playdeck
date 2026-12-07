@@ -1,9 +1,10 @@
 (function () {
-  const LV = { easy: [9, 9, 10, 'Makkelijk'], normal: [12, 12, 24, 'Normaal'], hard: [16, 16, 48, 'Moeilijk'] };
+  const T = App.T;
+  const LV = { easy: [9, 9, 10, T('Easy', 'Makkelijk')], normal: [12, 12, 24, T('Normal', 'Normaal')], hard: [16, 16, 48, T('Hard', 'Moeilijk')] };
   const INK = '#231F2A';
   const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="11" cy="20.2" rx="6.2" ry="2" fill="#8A5A33" stroke="' + INK + '" stroke-width="1.4"/><path d="M8.6 20V4.2" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/><path d="M9.2 4.4h9.4l-2.5 3.6 2.5 3.6H9.2z" fill="#D6453D" stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 6.2h3.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".55"/></svg>';
   const MINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M5.4 18.6l2.2-2.2M16.4 7.6l2.2-2.2"/></g><circle cx="12" cy="12" r="6.4" fill="#3B3546" stroke="' + INK + '" stroke-width="1.6"/><circle cx="9.8" cy="9.8" r="1.7" fill="#fff" opacity=".8"/></svg>';
-  // Een paar grasplukjes op dichte vakjes (vaste spreiding, puur decoratief).
+  // A few tufts of grass on closed cells (fixed spread, purely decorative).
   const TUFT = "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 17l-1.4-4M11 17l.2-5M14 17l1.6-4" stroke="#2F7140" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>') + "\")";
 
   const css = `
@@ -48,7 +49,7 @@
   .mv-race.low i { background-color: var(--p-red); }
   `;
 
-  // Varianten die solo kiesbaar zijn. De standaard telt niet mee in de recordsleutel, zodat oude records blijven gelden.
+  // Variants selectable in solo. The default is not part of the record key, so old records stay valid.
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
     if (lk && k in lk) return ctx.option(k, d);
@@ -58,8 +59,8 @@
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
-  const SHAPES = { rect: 'Rechthoek', ruit: 'Ruit', kruis: 'Kruis', donut: 'Donut', rooster: 'Rooster' };
-  /** Vakjes die niet bestaan (1) voor een vorm. */
+  const SHAPES = { rect: T('Rectangle', 'Rechthoek'), ruit: T('Diamond', 'Ruit'), kruis: T('Cross', 'Kruis'), donut: 'Donut', rooster: T('Grid', 'Rooster') };
+  /** Cells that do not exist (1) for a shape. */
   function shapeMask(shape, W, H) {
     const m = new Uint8Array(W * H);
     const cr = (H - 1) / 2, cc = (W - 1) / 2;
@@ -74,8 +75,8 @@
   }
   const RACE = { easy: 60, normal: 150, hard: 330 };
 
-  // Levels: vijf werelden met groeiende velden, meer mijnen, vormen en tijdraces. Altijd zonder gokken.
-  const WORLDS = [['Weiland', 1], ['Boomgaard', 13], ['Duinen', 25], ['Moeras', 37], ['Vulkaan', 49]];
+  // Levels: five worlds with growing fields, more mines, shapes and time races. Never any guessing.
+  const WORLDS = [[T('Meadow', 'Weiland'), 1], [T('Orchard', 'Boomgaard'), 13], [T('Dunes', 'Duinen'), 25], [T('Swamp', 'Moeras'), 37], [T('Volcano', 'Vulkaan'), 49]];
   function levelCfg(n) {
     const t = (n - 1) / 59;
     const size = Math.min(16, 8 + Math.round(t * 8 + (n % 3 === 0 ? 1 : 0)));
@@ -90,23 +91,33 @@
     const race = n >= 25 && n % 4 === 1;
     const limit = race ? Math.ceil(safe * 1.1 / 5) * 5 : 0;
     const t3 = Math.ceil(safe * 0.45), t2 = Math.ceil(safe * 0.9);
-    const word = shape === 'rect' ? 'het veld' : 'het ' + SHAPES[shape].toLowerCase() + 'veld';
+    const word = shape === 'rect' ? T('the field', 'het veld') : T('the ' + SHAPES[shape].toLowerCase() + ' field', 'het ' + SHAPES[shape].toLowerCase() + 'veld');
     return {
       options: { level: 'custom', w: W, h: H, mines, shape, mode: race ? 'race' : 'nogok', limit },
-      goal: race ? 'Ruim ' + word + ' binnen ' + App.fmtTime(limit) : 'Ruim ' + word + ' (' + mines + ' mijnen)',
+      goal: race ? T('Clear ' + word + ' within ' + App.fmtTime(limit), 'Ruim ' + word + ' binnen ' + App.fmtTime(limit)) : T('Clear ' + word + ' (' + mines + ' mines)', 'Ruim ' + word + ' (' + mines + ' mijnen)'),
       stars: [99999, t2, t3],
     };
   }
 
   App.register({
-    id: 'mijnenveger', name: 'Mijnenveger', cat: 'Logica',
-    desc: 'Ontwijk de mijnen met de cijfers als aanwijzing.',
+    id: 'mijnenveger', name: T('Minesweeper', 'Mijnenveger'), cat: 'Logica',
+    desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
     bestLabel: (rec) => { const v = rec.get('rec:level=normal', null) ?? rec.get('rec:level=easy', null); return v != null ? App.fmtTime(v) : null; },
-    help: `<p>Open alle vakjes zonder mijn. Een cijfer zegt hoeveel mijnen er in de acht vakjes eromheen liggen. Je eerste vakje is altijd veilig.</p>
+    help: T(`<p>Open every square without a mine. A number tells you how many mines are in the eight squares around it. Your first square is always safe.</p>
+      <h3>Controls</h3><ul>
+      <li><b>Tap</b> or click to open a square.</li>
+      <li><b>Long press</b>, <b>right-click</b> or the <b>Flag</b> button puts a flag on a suspected mine.</li>
+      <li>Tap a number with as many flags around it to open the other neighbours in one go.</li>
+      <li>Keyboard: arrows, Space or Enter to open, F for a flag.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>No guessing</b>: the field can always be solved with logic, without guessing.</li>
+      <li><b>Time race</b>: clear the field before the clock hits zero.</li>
+      <li><b>Shape</b>: play on a diamond, cross, donut or grid instead of a rectangle.</li></ul>
+      <h3>Levels</h3><p>Sixty levels in five worlds, from a small meadow to a volcano full of mines. Levels can always be solved without guessing. Finishing fast earns more stars.</p>`, `<p>Open alle vakjes zonder mijn. Een cijfer zegt hoeveel mijnen er in de acht vakjes eromheen liggen. Je eerste vakje is altijd veilig.</p>
       <h3>Bediening</h3><ul>
       <li><b>Tik</b> of klik om een vakje te openen.</li>
       <li><b>Lang drukken</b>, <b>rechtsklik</b> of de knop <b>Vlag</b> zet een vlag op een vermoedelijke mijn.</li>
@@ -116,17 +127,17 @@
       <li><b>Geen gok</b>: het veld is altijd op te lossen met logica, zonder te gokken.</li>
       <li><b>Tijdrace</b>: ruim het veld voordat de klok op nul staat.</li>
       <li><b>Vorm</b>: speel op een ruit, kruis, donut of rooster in plaats van een rechthoek.</li></ul>
-      <h3>Levels</h3><p>Zestig levels in vijf werelden, van een klein weiland tot een vulkaan vol mijnen. Levels zijn altijd zonder gokken op te lossen. Snel klaar geeft meer sterren.</p>`,
+      <h3>Levels</h3><p>Zestig levels in vijf werelden, van een klein weiland tot een vulkaan vol mijnen. Levels zijn altijd zonder gokken op te lossen. Snel klaar geeft meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'snel', name: 'Bliksemveger', desc: 'Ruim een makkelijk veld binnen 20 seconden.', icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
-      { id: 'hard', name: 'Mijnenmeester', desc: 'Ruim een moeilijk veld van 16 bij 16.', icon: 'crown', test: (e) => e.win && e.options && e.options.level === 'hard' },
-      { id: 'novlag', name: 'Zonder vlaggen', desc: 'Ruim een veld met minstens 20 mijnen zonder één vlag.', icon: 'flag', test: (e) => e.win && e.data && e.data.flags === 0 && e.data.mines >= 20 },
-      { id: 'race', name: 'Tegen de klok', desc: 'Win een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.mode === 'race' },
-      { id: 'vormen', name: 'Vormvast', desc: 'Ruim een veld in alle vier de vormen.', icon: 'star', test: () => App.records('mijnenveger').get('stat:shapes', []).length >= 4 },
-      { id: 'logica', name: 'Geen gokker', desc: 'Ruim 10 velden zonder gokken.', icon: 'bulb', test: () => App.records('mijnenveger').get('stat:nogok', 0) >= 10 },
-      { id: 'duizend', name: 'Grote schoonmaak', desc: 'Open in totaal 5000 veilige vakjes.', icon: 'medal', test: () => App.records('mijnenveger').get('stat:opened', 0) >= 5000 },
+      { id: 'snel', name: T('Lightning sweeper', 'Bliksemveger'), desc: T('Clear an easy field within 20 seconds.', 'Ruim een makkelijk veld binnen 20 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
+      { id: 'hard', name: T('Mine master', 'Mijnenmeester'), desc: T('Clear a hard 16 by 16 field.', 'Ruim een moeilijk veld van 16 bij 16.'), icon: 'crown', test: (e) => e.win && e.options && e.options.level === 'hard' },
+      { id: 'novlag', name: T('No flags', 'Zonder vlaggen'), desc: T('Clear a field with at least 20 mines without a single flag.', 'Ruim een veld met minstens 20 mijnen zonder één vlag.'), icon: 'flag', test: (e) => e.win && e.data && e.data.flags === 0 && e.data.mines >= 20 },
+      { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.mode === 'race' },
+      { id: 'vormen', name: T('Shape shifter', 'Vormvast'), desc: T('Clear a field in all four shapes.', 'Ruim een veld in alle vier de vormen.'), icon: 'star', test: () => App.records('mijnenveger').get('stat:shapes', []).length >= 4 },
+      { id: 'logica', name: T('No gambler', 'Geen gokker'), desc: T('Clear 10 fields without guessing.', 'Ruim 10 velden zonder gokken.'), icon: 'bulb', test: () => App.records('mijnenveger').get('stat:nogok', 0) >= 10 },
+      { id: 'duizend', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Open 5,000 safe squares in total.', 'Open in totaal 5000 veilige vakjes.'), icon: 'medal', test: () => App.records('mijnenveger').get('stat:opened', 0) >= 5000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -157,7 +168,7 @@
         return out;
       };
 
-      const bar = ctx.bar([{ key: 'm', label: 'Mijnen', value: M, hl: true }, { key: 't', label: limit ? 'Over' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'lv', label: 'Veld', value: W + '×' + H }]);
+      const bar = ctx.bar([{ key: 'm', label: T('Mines', 'Mijnen'), value: M, hl: true }, { key: 't', label: limit ? T('Left', 'Over') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'lv', label: T('Field', 'Veld'), value: W + '×' + H }]);
       const raceEl = limit ? h('div', { class: 'mv-race' }, h('i', { style: { width: '100%' } })) : null;
       const timer = ctx.timer((s) => {
         if (!limit) return bar.set('t', ctx.fmtTime(s));
@@ -167,25 +178,25 @@
         raceEl.classList.toggle('low', left <= 10);
         if (left <= 0 && !over) timeUp();
       });
-      const seg = custom ? null : ctx.optionSeg('level', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'easy');
-      const modeSeg = variantSeg(ctx, 'mode', [['classic', 'Klassiek'], ['nogok', 'Geen gok'], ['race', 'Tijdrace']], 'classic');
+      const seg = custom ? null : ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'easy');
+      const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['nogok', T('No guessing', 'Geen gok')], ['race', T('Time race', 'Tijdrace')]], 'classic');
       const shapeSeg = variantSeg(ctx, 'shape', Object.entries(SHAPES), 'rect');
-            const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': 'Mijnenveld ' + W + ' bij ' + H, style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
+            const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
       const cells = ctx.range(total).map((i) => {
         const r = (i / W) | 0, c = i % W, ds = { i, k: (r + c) % 2 };
         if ((r * r * 5 + c * c * 3 + r * c * 7 + c) % 7 === 0) ds.g = 1;
         if (hole[i]) { const v = h('button', { class: 'void', tabindex: '-1', 'aria-hidden': 'true', dataset: { i } }); board.appendChild(v); return v; }
-        const b = h('button', { 'aria-label': 'Dicht', dataset: ds });
+        const b = h('button', { 'aria-label': T('Closed', 'Dicht'), dataset: ds });
         if (ds.g) b.style.setProperty('--mv-gp', (30 + (r * 17 + c * 29) % 40) + '% ' + (40 + (r * 11 + c * 5) % 30) + '%');
         board.appendChild(b); return b;
       });
-      const flagBtn = ctx.btn('Vlag', () => setFlagMode(!flagMode), '', 'flag');
+      const flagBtn = ctx.btn(T('Flag', 'Vlag'), () => setFlagMode(!flagMode), '', 'flag');
       flagBtn.setAttribute('aria-pressed', 'false');
       const wrap = h('div', { class: 'mv-wrap', style: { '--mv-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--mv-pad': (W > 12 ? 7 : 10) + 'px' } },
         raceEl,
         h('div', { class: 'mv-frame' }, board),
-        h('div', { class: 'mv-tools' }, ctx.btn('Nieuw', () => ctx.restart(), 'ghost', 'restart'), flagBtn),
-        h('div', { class: 'mv-hint' }, 'Lang drukken of rechtsklik zet een vlag'));
+        h('div', { class: 'mv-tools' }, ctx.btn(T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
+        h('div', { class: 'mv-hint' }, T('Long press or right-click to place a flag', 'Lang drukken of rechtsklik zet een vlag')));
 
       function setFlagMode(v) { flagMode = v; flagBtn.classList.toggle('on', v); flagBtn.setAttribute('aria-pressed', String(v)); }
 
@@ -204,9 +215,9 @@
         }
         placed = true;
       }
-      // Lost het veld op met alleen logica (enkelvoudige regels en deelverzamelingen) vanaf het eerste vakje.
+      // Solves the field with logic only (single-cell rules and subsets) from the first cell.
       function solvable(start) {
-        const st = new Uint8Array(total); // 0 onbekend, 1 open, 2 mijn
+        const st = new Uint8Array(total); // 0 unknown, 1 open, 2 mine
         let known = 0;
         const openAt = (k0) => {
           const stack = [k0];
@@ -256,10 +267,10 @@
         if (open[i]) {
           b.className = 'open' + (num[i] ? ' n' + num[i] : '');
           b.textContent = num[i] ? String(num[i]) : '';
-          b.setAttribute('aria-label', num[i] ? num[i] + ' mijnen in de buurt' : 'Leeg');
+          b.setAttribute('aria-label', num[i] ? T(num[i] + (num[i] === 1 ? ' mine nearby' : ' mines nearby'), num[i] + ' mijnen in de buurt') : T('Empty', 'Leeg'));
         } else if (flag[i]) {
-          b.className = 'flag'; b.innerHTML = FLAG; b.setAttribute('aria-label', 'Vlag');
-        } else { b.className = ''; b.textContent = ''; b.setAttribute('aria-label', 'Dicht'); }
+          b.className = 'flag'; b.innerHTML = FLAG; b.setAttribute('aria-label', T('Flag', 'Vlag'));
+        } else { b.className = ''; b.textContent = ''; b.setAttribute('aria-label', T('Closed', 'Dicht')); }
         if (i === cur) b.classList.add('cur');
       }
 
@@ -314,15 +325,15 @@
         const sh = ctx.stat('shapes', []);
         if (shape !== 'rect' && !sh.includes(shape)) ctx.setStat('shapes', sh.concat(shape));
         if (fair) ctx.setStat('nogok', ctx.stat('nogok', 0) + 1);
-        const where = custom ? label : 'niveau ' + label.toLowerCase();
-        ctx.timeout(() => ctx.finish({ win: true, score: t, title: 'Veld geruimd', text: 'Alle mijnen ontweken in ' + where + (shape !== 'rect' ? ', op een ' + SHAPES[shape].toLowerCase() : '') + '.', data: { flags: flagsUsed, mines: M, mode, shape }, stats: [['Tijd', ctx.fmtTime(t)], ['Veld', W + '×' + H], ['Mijnen', M]] }), 350);
+        const where = custom ? label : T(label, 'niveau ' + label.toLowerCase());
+        ctx.timeout(() => ctx.finish({ win: true, score: t, title: T('Field cleared', 'Veld geruimd'), text: T('All mines avoided on ' + where + (shape !== 'rect' ? ', on a ' + SHAPES[shape].toLowerCase() : '') + '.', 'Alle mijnen ontweken in ' + where + (shape !== 'rect' ? ', op een ' + SHAPES[shape].toLowerCase() : '') + '.'), data: { flags: flagsUsed, mines: M, mode, shape }, stats: [[T('Time', 'Tijd'), ctx.fmtTime(t)], [T('Field', 'Veld'), W + '×' + H], [T('Mines', 'Mijnen'), M]] }), 350);
       }
       function timeUp() {
         over = true; timer.stop(); board.classList.add('lost');
         for (let k = 0; k < total; k++) if (mine[k] && !flag[k]) { cells[k].className = 'mine'; cells[k].innerHTML = MINE; }
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
         countOpened();
-        ctx.timeout(() => ctx.finish({ win: false, title: 'Tijd is om', text: 'Nog ' + (safeTotal - opened) + ' veilige vakjes te gaan.', data: { mode, shape }, stats: [['Geopend', Math.round((opened / safeTotal) * 100) + '%']] }), 900);
+        ctx.timeout(() => ctx.finish({ win: false, title: T("Time's up", 'Tijd is om'), text: T((safeTotal - opened) + ' safe squares to go.', 'Nog ' + (safeTotal - opened) + ' veilige vakjes te gaan.'), data: { mode, shape }, stats: [[T('Opened', 'Geopend'), Math.round((opened / safeTotal) * 100) + '%']] }), 900);
       }
 
       function lose(i) {
@@ -336,7 +347,7 @@
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
         const left = safeTotal - opened;
         countOpened();
-        ctx.timeout(() => ctx.finish({ win: false, title: 'Boem', text: 'Je raakte een mijn. Nog ' + left + ' veilige vakjes te gaan.', data: { mode, shape }, stats: [['Tijd', ctx.fmtTime(timer.get())], ['Geopend', Math.round((opened / safeTotal) * 100) + '%']] }), 1100);
+        ctx.timeout(() => ctx.finish({ win: false, title: T('Boom', 'Boem'), text: T('You hit a mine. ' + left + (left === 1 ? ' safe square to go.' : ' safe squares to go.'), 'Je raakte een mijn. Nog ' + left + ' veilige vakjes te gaan.'), data: { mode, shape }, stats: [[T('Time', 'Tijd'), ctx.fmtTime(timer.get())], [T('Opened', 'Geopend'), Math.round((opened / safeTotal) * 100) + '%']] }), 1100);
       }
 
       function act(i, asFlag) {
@@ -345,7 +356,7 @@
         else reveal(i);
       }
 
-      // pointer: tik = openen (of vlag in vlagmodus), lang drukken = vlag
+      // pointer: tap = open (or flag in flag mode), long press = flag
       let press = null, lastLong = 0;
       const idx = (e) => { const b = e.target.closest('.mv > button'); return b ? +b.dataset.i : -1; };
       ctx.on(board, 'pointerdown', (e) => {

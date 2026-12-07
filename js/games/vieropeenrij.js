@@ -1,8 +1,9 @@
-/* Vier op een rij: standaard 7 kolommen, 6 rijen. Eigen AI met iteratieve verdieping (negamax + alpha-beta).
-   Varianten: bordformaat (7×6, 8×7, 5×5, 9×7) en vijf op een rij. Breedte, hoogte en rijlengte staan in de state. */
+/* Connect Four: standard 7 columns, 6 rows. Custom AI with iterative deepening (negamax + alpha-beta).
+   Variants: board size (7×6, 8×7, 5×5, 9×7) and five in a row. Width, height and line length live in the state. */
 (function () {
+  const T = App.T;
   const GEOS = {};
-  /** Geometrie voor een bord van w×h met rijen van k: vensters, vensters per vak, kolomvolgorde en middenwaarde. */
+  /** Geometry for a w×h board with lines of k: windows, windows per cell, column order and centre value. */
   function geo(w, h, k) {
     const key = w + 'x' + h + 'x' + k;
     if (GEOS[key]) return GEOS[key];
@@ -29,7 +30,7 @@
   const winLine = (g, b) => g.WINDOWS.find((win) => b[win[0]] != null && win.every((i) => b[i] === b[win[0]]));
   const dropRow = (g, b, c) => { for (let r = g.H - 1; r >= 0; r--) if (b[r * g.W + c] == null) return r; return -1; };
 
-  /** Heuristische score voor speler p (positief = goed voor p). */
+  /** Heuristic score for player p (positive = good for p). */
   function evaluate(g, b, p) {
     let s = 0;
     for (let i = 0; i < g.N; i++) if (b[i] != null) s += (b[i] === p ? 1 : -1) * g.CENTER[i % g.W] * 3;
@@ -42,7 +43,7 @@
     return s;
   }
 
-  /* ---------- snelle zoekfunctie op een veranderlijk bord ---------- */
+  /* ---------- fast search on a mutable board ---------- */
   function search(state, maxDepth, budget) {
     const g = G(state), { W, N, ORDER, BY_CELL, K } = g;
     const b = state.b.slice(), me = state.turn;
@@ -52,7 +53,7 @@
     function negamax(p, depth, alpha, beta, ply, filled) {
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
       if (filled === N) return 0;
-      // directe winst?
+      // immediate win?
       for (const c of ORDER) { const r = dropRow(g, b, c); if (r < 0) continue; const i = r * W + c; b[i] = p; const w = wins(i, p); b[i] = null; if (w) return 100000 - ply; }
       if (depth === 0) return evaluate(g, b, p);
       let best = -Infinity;
@@ -91,7 +92,7 @@
   }
 
   /* ---------- levels ---------- */
-  // [bord, rijlengte, computer, extra] met extra: null, of { moves: n } = win binnen n eigen zetten
+  // [board, line length, computer, extra] with extra: null, or { moves: n } = win within n own moves
   const LV = [];
   const add = (n, board, k, ai, extra) => { for (let i = 0; i < n; i++) LV.push([board, k, ai, extra || null]); };
   add(4, '76', '4', '0'); add(2, '55', '4', '0'); add(2, '76', '4', '0', { moves: 12 });
@@ -100,31 +101,31 @@
   add(2, '76', '4', '1', { moves: 14 }); add(2, '87', '4', '1', { moves: 14 }); add(2, '55', '4', '2'); add(2, '97', '5', '2');
   add(3, '76', '4', '2'); add(3, '87', '4', '2'); add(2, '87', '5', '2'); add(1, '97', '4', '2');
   const BNAME = { '76': '7×6', '87': '8×7', '55': '5×5', '97': '9×7' };
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const levels = {
     count: LV.length,
-    worlds: [['Eerste schijven', 1], ['Rekwerk', 9], ['Vijf op een rij', 17], ['Tempo en tactiek', 27], ['Meester van het rek', 35]],
+    worlds: [[T('First discs', 'Eerste schijven'), 1], [T('Rack work', 'Rekwerk'), 9], [T('Five in a row', 'Vijf op een rij'), 17], [T('Tempo and tactics', 'Tempo en tactiek'), 27], [T('Master of the rack', 'Meester van het rek'), 35]],
     get(n) {
       const [board, k, ai, extra] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       const opts = { board, rij: k, ai };
-      const where = ' (' + BNAME[board] + (k === '5' ? ', vijf op een rij' : '') + ')';
+      const where = ' (' + BNAME[board] + (k === '5' ? T(', five in a row', ', vijf op een rij') : '') + ')';
       if (extra && extra.moves) {
         return {
-          options: opts, goal: 'Win binnen ' + extra.moves + ' zetten van de ' + AI_TXT[ai] + ' computer' + where,
+          options: opts, goal: T('Beat the ' + AI_TXT[ai] + ' computer within ' + extra.moves + ' moves' + where, 'Win binnen ' + extra.moves + ' zetten van de ' + AI_TXT[ai] + ' computer' + where),
           pass: (r) => !!(r.win && r.data && r.data.myMoves <= extra.moves),
           stars: (r) => (r.hints ? 1 : r.data.myMoves <= extra.moves - 3 ? 3 : 2),
-          starsText: 'Drie sterren: win binnen ' + (extra.moves - 3) + ' zetten zonder Ongedaan.',
+          starsText: T('Three stars: win within ' + (extra.moves - 3) + ' moves without Undo.', 'Drie sterren: win binnen ' + (extra.moves - 3) + ' zetten zonder Ongedaan.'),
         };
       }
       return {
-        options: opts, goal: 'Win van de ' + AI_TXT[ai] + ' computer' + where,
+        options: opts, goal: T('Beat the ' + AI_TXT[ai] + ' computer' + where, 'Win van de ' + AI_TXT[ai] + ' computer' + where),
         stars: (r) => (r.hints ? 1 : r.data && r.data.myMoves <= (k === '5' ? 16 : 13) ? 3 : 2),
-        starsText: 'Drie sterren: win zonder Ongedaan binnen ' + (k === '5' ? 16 : 13) + ' zetten.',
+        starsText: T('Three stars: win without Undo within ' + (k === '5' ? 16 : 13) + ' moves.', 'Drie sterren: win zonder Ongedaan binnen ' + (k === '5' ? 16 : 13) + ' zetten.'),
       };
     },
   };
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   function collect(ctx) {
@@ -140,29 +141,34 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'vieropeenrij', name: 'Vier op een rij', cat: 'Bord',
-    desc: 'Laat schijven vallen en maak er vier op een rij.',
-    tags: 'connect four 4 op een rij',
+    id: 'vieropeenrij', name: T('Four in a Row', 'Vier op een rij'), cat: 'Bord',
+    desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
+    tags: 'connect four 4 in a row op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
-    help: '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
-      + '<h3>Varianten</h3><ul><li><b>Rek</b>: speel op het klassieke rek van 7×6, een groot rek van 8×7 of 9×7, of een klein rek van 5×5 waar alles snel vol zit.</li>'
-      + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li></ul>'
-      + '<p>In de levels zijn er ook snelheidsopdrachten: win binnen een aantal zetten.</p>',
+    help: T(
+      '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins.</p><p>Tap a column to drop your disc.</p>'
+      + '<h3>Variants</h3><ul><li><b>Rack</b>: play on the classic 7×6 rack, a big 8×7 or 9×7 rack, or a small 5×5 rack that fills up fast.</li>'
+      + '<li><b>Five in a row</b>: you need five discs in a row. That takes more patience and works best on a big rack.</li></ul>'
+      + '<p>The levels also include speed challenges: win within a set number of moves.</p>',
+      '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
+        + '<h3>Varianten</h3><ul><li><b>Rek</b>: speel op het klassieke rek van 7×6, een groot rek van 8×7 of 9×7, of een klein rek van 5×5 waar alles snel vol zit.</li>'
+        + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li></ul>'
+        + '<p>In de levels zijn er ook snelheidsopdrachten: win binnen een aantal zetten.</p>'),
     players: { min: 2, max: 2 },
     options: [
-      { key: 'board', label: 'Rek', choices: [['76', '7×6'], ['87', '8×7'], ['97', '9×7'], ['55', '5×5']], def: '76' },
-      { key: 'rij', label: 'Op een rij', choices: [['4', 'Vier'], ['5', 'Vijf']], def: '4' },
+      { key: 'board', label: T('Rack', 'Rek'), choices: [['76', '7×6'], ['87', '8×7'], ['97', '9×7'], ['55', '5×5']], def: '76' },
+      { key: 'rij', label: T('In a row', 'Op een rij'), choices: [['4', T('Four', 'Vier')], ['5', T('Five', 'Vijf')]], def: '4' },
     ],
     levels,
     achievements: [
-      { id: 'schuin', name: 'Scheve schaats', desc: 'Win van de computer met een schuine rij.', icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
-      { id: 'snel', name: 'Raketstart', desc: 'Win van de computer binnen 7 zetten.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
-      { id: 'vijf', name: 'Handvol', desc: 'Win een potje vijf op een rij van de computer.', icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.k === 5) },
-      { id: 'groot', name: 'Grote rekken', desc: 'Win op het rek van 9×7 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 9) },
-      { id: 'klein', name: 'Krap behuisd', desc: 'Win op het rek van 5×5 van de normale of moeilijke computer.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
-      { id: 'meester', name: 'Rekmeester', desc: 'Win van de moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'reeks', name: 'Niet te stoppen', desc: 'Win vijf keer op rij van de computer.', icon: 'flag', test: () => App.records('vieropeenrij').get('stat:streak', 0) >= 5 },
-      { id: 'vol', name: 'Tot de rand', desc: 'Speel een potje tot het rek helemaal vol is.', icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
+      { id: 'schuin', name: T('Slant shot', 'Scheve schaats'), desc: T('Beat the computer with a diagonal row.', 'Win van de computer met een schuine rij.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
+      { id: 'snel', name: T('Rocket start', 'Raketstart'), desc: T('Beat the computer within 7 moves.', 'Win van de computer binnen 7 zetten.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
+      { id: 'vijf', name: T('Handful', 'Handvol'), desc: T('Beat the computer in a game of five in a row.', 'Win een potje vijf op een rij van de computer.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.k === 5) },
+      { id: 'groot', name: T('Big racks', 'Grote rekken'), desc: T('Beat the computer on the 9×7 rack.', 'Win op het rek van 9×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 9) },
+      { id: 'klein', name: T('Tight squeeze', 'Krap behuisd'), desc: T('Beat the normal or hard computer on the 5×5 rack.', 'Win op het rek van 5×5 van de normale of moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'meester', name: T('Rack master', 'Rekmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'reeks', name: T('Unstoppable', 'Niet te stoppen'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'flag', test: () => App.records('vieropeenrij').get('stat:streak', 0) >= 5 },
+      { id: 'vol', name: T('To the brim', 'Tot de rand'), desc: T('Play a game until the rack is completely full.', 'Speel een potje tot het rek helemaal vol is.'), icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
     ],
     rules: {
       setup(rng, o) {
@@ -186,13 +192,13 @@
     .v4 { width: min(100%, 440px); display: flex; flex-direction: column; gap: 4px; padding-bottom: 18px; }
     .v4-grid { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; padding: 8px; border-radius: 16px; aspect-ratio: 7 / 6.1;
       background: #2A3D63; border: 2px solid var(--ill-ink); box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 5px 0 #172440, 0 5px 0 2px var(--ill-ink); }
-    /* poten van het rek */
+    /* legs of the rack */
     .v4-grid::before, .v4-grid::after { content: ""; position: absolute; bottom: -20px; width: 15%; height: 14px; border: 2px solid var(--ill-ink); border-radius: 4px 4px 6px 6px; background: #2A3D63; box-shadow: inset 0 3px 0 rgba(255,255,255,.12), 0 3px 0 var(--ill-shadow); z-index: -1; }
     .v4-grid::before { left: -3%; transform: skewX(-8deg); } .v4-grid::after { right: -3%; transform: skewX(8deg); }
     .v4-col { display: grid; grid-template-rows: repeat(6, 1fr); border: 0; background: none; padding: 0; cursor: pointer; border-radius: 0; position: relative; min-width: 0; background: #0C1322; }
     .v4-col:disabled { cursor: default; }
     .v4-cell { position: relative; display: grid; place-items: center; }
-    /* voorkant van het rek met gaten: ligt over de schijven heen */
+    /* front of the rack with holes: lies over the discs */
     .v4-cell::after { content: ""; position: absolute; inset: -1px; z-index: 2; pointer-events: none;
       background: radial-gradient(circle at 50% 56%, transparent 0 39%, rgba(0,0,0,.28) 39.5% 44%, transparent 44.5%),
         radial-gradient(circle at 50% 44%, transparent 0 39%, rgba(255,255,255,.2) 39.5% 43%, transparent 43.5%), #2A3D63;
@@ -223,10 +229,10 @@
         final = null;
         const head = h('div', { class: 'v4-head', style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)' } });
         const arrows = api.ctx.range(W).map(() => head.appendChild(h('i')));
-        const grid = h('div', { class: 'v4-grid board', role: 'grid', 'aria-label': 'Speelbord', style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)', aspectRatio: W + ' / ' + (H + 0.1) } });
+        const grid = h('div', { class: 'v4-grid board', role: 'grid', 'aria-label': T('Game board', 'Speelbord'), style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)', aspectRatio: W + ' / ' + (H + 0.1) } });
         const cols = api.ctx.range(W).map((c) => {
           const col = h('button', {
-            class: 'v4-col', 'aria-label': 'Kolom ' + (c + 1),
+            class: 'v4-col', 'aria-label': T('Column ', 'Kolom ') + (c + 1),
             onclick: () => api.move(c),
             onpointerenter: () => { hover = c; paintHead(); },
             onpointerleave: () => { if (hover === c) hover = -1; paintHead(); },
@@ -237,7 +243,7 @@
           return col;
         });
         const s0 = api.state;
-        if ((s0.k || 4) !== 4 || W !== 7 || H !== 6) el.appendChild(h('p', { class: 'v4-rule' }, 'Rek van ' + W + '×' + H + ((s0.k || 4) === 5 ? ', vijf op een rij wint.' : ', vier op een rij wint.')));
+        if ((s0.k || 4) !== 4 || W !== 7 || H !== 6) el.appendChild(h('p', { class: 'v4-rule' }, T(W + '×' + H + ' rack' + ((s0.k || 4) === 5 ? ', five in a row wins.' : ', four in a row wins.'), 'Rek van ' + W + '×' + H + ((s0.k || 4) === 5 ? ', vijf op een rij wint.' : ', vier op een rij wint.'))));
         el.appendChild(h('div', { class: 'v4' + (W > 7 ? ' wide' : '') }, head, grid));
         api.ctx.keys((e) => {
           if (e.key === 'ArrowLeft') { focusCol = Math.max(0, focusCol - 1); hover = focusCol; paintHead(); }
@@ -266,7 +272,7 @@
                   if (d) d.remove();
                   d = h('div', { class: 'v4-disc' });
                   d._v = v;
-                  // nieuwe schijf: valt vanaf boven
+                  // new disc: drops from the top
                   if (lastB && lastB[i] == null) {
                     d.classList.add('drop');
                     d.style.setProperty('--from', 'calc(' + -(r + 1) * 100 + '% - ' + (r + 1) * 25 + '%)');
@@ -287,7 +293,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

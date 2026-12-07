@@ -5,5 +5,5 @@ dist/
 playwright-report/
 test-results/
 
-# koppeling met Hosting (infaris-guard hosting dev link)
+# link to Hosting (infaris-guard hosting dev link)
 .infaris/

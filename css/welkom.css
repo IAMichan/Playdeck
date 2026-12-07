@@ -1,7 +1,7 @@
-/* Welkomstpagina (#welkom in index.html, zie js/shell/welkom.js). De basis komt uit app.css, shell.css en
-   toy.css; hier staat alleen wat de app zelf niet heeft, in dezelfde speelgoedstijl (--edge, --toy, --hi, --round). */
+/* Welcome page (#welkom in index.html, see js/shell/welkom.js). The basics come from app.css, shell.css and
+   toy.css; this file only has what the app itself doesn't, in the same toy style (--edge, --toy, --hi, --round). */
 
-/* welkomstpagina of app: het inlinescript in index.html zet <html data-view> */
+/* welcome page or app: the inline script in index.html sets <html data-view> */
 [data-view="welkom"] #app, [data-view="app"] #welkom { display: none; }
 #welkom { min-height: 100%; overflow-x: clip; }
 #wk-inhoud:focus { outline: none; }
@@ -13,7 +13,8 @@
 .lp-sec { scroll-margin-top: 72px; }
 .lp .grid { margin-top: 12px; }
 
-/* ---------- topbalk ---------- */
+/* ---------- top bar ---------- */
+.lp-lang { font: 800 13px var(--round); }
 .lp .topbar .wrap { gap: 10px; }
 .lp .brand { text-decoration: none; }
 .lp .brand .ui-art img { width: 100%; height: 100%; }
@@ -62,7 +63,7 @@
   .lp-hero-art { max-width: 440px; width: 100%; margin: 8px auto 0; }
 }
 
-/* ---------- tegels: modi, stappen, meedoen ---------- */
+/* ---------- tiles: modes, steps, join in ---------- */
 .lp-modes { grid-template-columns: repeat(3, 1fr); }
 .lp-ways { grid-template-columns: repeat(4, 1fr); }
 .lp .mode-tile { text-decoration: none; color: var(--ink); }
@@ -84,7 +85,7 @@
 .lp-free .ach-chip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; font: 700 14px var(--round); }
 .lp-free .ui-art { width: 30px; height: 30px; }
 
-/* ---------- spellen ---------- */
+/* ---------- games ---------- */
 .lp .card { text-decoration: none; color: var(--ink); }
 .lp-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
 .lp-cat::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1.5px var(--edge); }
@@ -113,7 +114,7 @@
 .lp-term .ok { color: #8FE09D; }
 @media (max-width: 760px) { .lp-term.f-art { border-left: 0; border-top: 2px solid var(--edge); } }
 
-/* ---------- vragen ---------- */
+/* ---------- questions ---------- */
 .lp-faq { display: grid; gap: 10px; }
 .lp-faq details { border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--toy-sm); }
 .lp-faq summary { list-style: none; cursor: pointer; padding: 15px 48px 15px 16px; font: 800 15.5px var(--round); position: relative; }
@@ -125,7 +126,7 @@
 .lp-faq details[open] summary::after { content: "−"; }
 .lp-faq details p { margin: 0; padding: 0 16px 16px; color: var(--ink-2); max-width: 64ch; }
 
-/* ---------- afsluiter en voet ---------- */
+/* ---------- closing and footer ---------- */
 .lp-final { margin-top: 36px; cursor: default; }
 .lp-final:hover, .lp-final:active { transform: none; box-shadow: var(--toy); }
 .lp-final b { font: 850 18px var(--round); }

@@ -1,6 +1,7 @@
-/* Main: router, PWA-installatie, service worker en opstarten. */
+/* Main: router, PWA install, service worker and startup. */
 (function (App) {
   'use strict';
+  const T = App.T;
   const S = App.shell;
   const root = document.getElementById('app');
 
@@ -11,13 +12,13 @@
     async install() { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; S.render(); },
   };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; S.render(); });
-  window.addEventListener('appinstalled', () => { deferred = null; App.toast('Playdeck is geïnstalleerd'); S.render(); });
+  window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
+     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id>
-     #/welkom (welkomstpagina, zie welkom.js) */
-  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online', beurten: 'Op je gemak', beurt: 'Op je gemak' };
+     #/welkom (welcome page, see welkom.js) */
+  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', beurten: T('At your pace', 'Op je gemak'), beurt: T('At your pace', 'Op je gemak') };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     const path = location.hash.replace(/^#\/?/, '');
@@ -27,7 +28,7 @@
     S.lobbyCleanup && S.lobbyCleanup();
     S.turnsCleanup && S.turnsCleanup();
     if (head === 'welkom') { S.welkom.show(); root.replaceChildren(S.topbar(null), S.renderHome()); return; }
-    // de welkomstpagina blijft staan bij het openen zonder hash; elke andere route gaat naar de app
+    // the welcome page stays when opened without a hash; every other route goes to the app
     if (!(S.welkom.active() && path === '')) S.welkom.hide();
     const game = App.byId[head];
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
@@ -36,17 +37,17 @@
       if (game && rest[0] === 'levels' && App.levels.has(game)) S.screens.levels(root, game);
       else if (game && rest[0] === 'level' && App.levels.has(game)) {
         const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
-        if (n > App.levels.unlocked(game)) { App.toast('Dit level is nog op slot'); S.go('#/' + game.id + '/levels'); }
+        if (n > App.levels.unlocked(game)) { App.toast(T('This level is still locked', 'Dit level is nog op slot')); S.go('#/' + game.id + '/levels'); }
         else S.mount(game, root, App.levels.session(game, n));
       } else if (game) S.mount(game, root);
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {
-      console.error('[Playdeck] scherm ' + head + ' faalde', e);
+      console.error('[Playdeck] screen ' + head + ' failed', e);
       root.replaceChildren(S.topbar(null), S.renderHome());
     }
   }
-  /** Herteken het startscherm (doet niets als er een spel open is). */
+  /** Redraw the home screen (does nothing while a game is open). */
   S.render = function () {
     if (S.current() || !/^#?\/?$/.test(location.hash)) return;
     const y = scrollY;
@@ -77,10 +78,10 @@
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           nw && nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast('Nieuwe versie geladen. Herstart de app om bij te werken.', 4000);
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Restart the app to update.', 'Nieuwe versie geladen. Herstart de app om bij te werken.'), 4000);
           });
         });
-      }).catch((e) => console.warn('[Playdeck] service worker niet geregistreerd', e));
+      }).catch((e) => console.warn('[Playdeck] service worker not registered', e));
     });
   }
 })(window.App);

@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .sb-wrap { max-width: 440px; cursor: none; border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 4px 0 var(--sb-sh); background: var(--p-navy); --sb-sh: var(--ill-shadow); }
   [data-theme="dark"] .sb-wrap { --sb-sh: rgba(0, 0, 0, .6); }
@@ -11,22 +12,22 @@
   const BW = (W - SIDE * 2 - GAP * (COLS - 1)) / COLS;
   const PY = 462, PH = 10, R = 6;
 
-  /* ---------- ontworpen levels ----------
-     Getekende plaatjes ('.' leeg, '1' gewoon, '2' stevig, '#' staal) en vormen met vaste regels.
-     Alles is deterministisch: level n ziet er voor iedereen hetzelfde uit. */
+  /* ---------- designed levels ----------
+     Drawn pictures ('.' empty, '1' normal, '2' sturdy, '#' steel) and shapes with fixed rules.
+     Everything is deterministic: level n looks the same for everyone. */
   const PICS = [
-    ['.11....11.', '1221..1221', '1111111111', '1111111111', '.11111111.', '..111111..', '...1111...', '....11....'], // hart
-    ['..222222..', '.21111112.', '2111111112', '21#1111#12', '2111111112', '21#1111#12', '.21####12.', '..222222..'], // lachebek
-    ['2.2.22.2.2', '2222222222', '.11111111.', '.11#11#11.', '.11111111.', '.111..111.', '.111..111.'], // kasteel
-    ['....22....', '...2112...', '..211112..', '.21111112.', '2222222222', '.11111111.', '.11#11.11.', '.11#11.11.'], // huis
-    ['....1.....', '....11....', '1111111...', '11111111..', '111111111.', '11111111..', '1111111...', '....11....', '....1.....'], // pijl
-    ['1...11...1', '11.1111.11', '1111111111', '2222222222', '1#1#11#1#1', '2222222222'], // kroon
-    ['...1111...', '.11111111.', '1.1111111.', '1111111111', '.11111111.', '...1111..1', '........11'], // vis
-    ['...2222...', '.22122122.', '2212222122', '2222222222', '...1111...', '...1111...', '...1111...'], // paddenstoel
-    ['....1.....', '....11....', '....111...', '....1111..', '....1.....', '2222222222', '.22222222.', '..222222..'], // boot
+    ['.11....11.', '1221..1221', '1111111111', '1111111111', '.11111111.', '..111111..', '...1111...', '....11....'], // heart
+    ['..222222..', '.21111112.', '2111111112', '21#1111#12', '2111111112', '21#1111#12', '.21####12.', '..222222..'], // smiley
+    ['2.2.22.2.2', '2222222222', '.11111111.', '.11#11#11.', '.11111111.', '.111..111.', '.111..111.'], // castle
+    ['....22....', '...2112...', '..211112..', '.21111112.', '2222222222', '.11111111.', '.11#11.11.', '.11#11.11.'], // house
+    ['....1.....', '....11....', '1111111...', '11111111..', '111111111.', '11111111..', '1111111...', '....11....', '....1.....'], // arrow
+    ['1...11...1', '11.1111.11', '1111111111', '2222222222', '1#1#11#1#1', '2222222222'], // crown
+    ['...1111...', '.11111111.', '1.1111111.', '1111111111', '.11111111.', '...1111..1', '........11'], // fish
+    ['...2222...', '.22122122.', '2212222122', '2222222222', '...1111...', '...1111...', '...1111...'], // mushroom
+    ['....1.....', '....11....', '....111...', '....1111..', '....1.....', '2222222222', '.22222222.', '..222222..'], // boat
     ['..1....1..', '...1..1...', '..111111..', '.11#11#11.', '1111111111', '1.111111.1', '1.1....1.1', '...11.11..'], // monster
-    ['....22....', '...2222...', '..222222..', '.22222222.', '2222222222', '....##....', '....##....'], // boom
-    ['...2222...', '...2112...', '...2112...', '...2112...', '..222222..', '#1111111#.', '#22222222#'], // hoed
+    ['....22....', '...2222...', '..222222..', '.22222222.', '2222222222', '....##....', '....##....'], // tree
+    ['...2222...', '...2112...', '...2112...', '...2112...', '..222222..', '#1111111#.', '#22222222#'], // hat
   ];
   const SHAPES = [
     (r, c, R) => true,
@@ -42,7 +43,7 @@
     (r, c, R) => c < 2 || c > 7 || r === 0 || r === R - 1 || (r % 2 === 1 && c > 2 && c < 7),
     (r, c, R) => (Math.floor(c / 2) + r) % 2 === 0,
   ];
-  // stevige stenen: welke vakjes twee tikken nodig hebben
+  // sturdy bricks: which cells need two hits
   const TOUGH = [
     () => false,
     (r) => r === 0,
@@ -52,7 +53,7 @@
     (r) => r < 2,
     (r, c) => c % 2 === 0,
   ];
-  // staal (onbreekbaar), altijd met openingen zodat elke steen bereikbaar blijft
+  // steel (unbreakable), always with gaps so every brick stays reachable
   const STEEL = [
     (r, c, R) => r === R - 1 && (c === 1 || c === 8),
     (r, c, R) => r === Math.floor(R / 2) && (c === 0 || c === 3 || c === 6 || c === 9),
@@ -73,38 +74,41 @@
     const o = { stage: n, lives: n > 50 ? 1 : 3, fast: n > 40 ? 1 : 0, caps: n > 50 ? 0.18 : 0.12 };
     return {
       options: o,
-      goal: 'Ruim alle stenen op' + (o.lives === 1 ? ' met één leven' : '') + (o.fast ? ', snelle bal' : ''),
+      goal: T('Clear all the bricks' + (o.lives === 1 ? ' with one life' : '') + (o.fast ? ', fast ball' : ''), 'Ruim alle stenen op' + (o.lives === 1 ? ' met één leven' : '') + (o.fast ? ', snelle bal' : '')),
       stars: (r) => { const lost = r.data ? r.data.lost : 3; return lost === 0 ? 3 : lost === 1 ? 2 : 1; },
-      starsText: o.lives === 1 ? 'Met één leven is elke overwinning drie sterren waard.' : 'Sterren: 3★ zonder een leven te verliezen · 2★ met één verloren leven',
+      starsText: o.lives === 1 ? T('With one life, every win is worth three stars.', 'Met één leven is elke overwinning drie sterren waard.') : T('Stars: 3★ without losing a life · 2★ with one life lost', 'Sterren: 3★ zonder een leven te verliezen · 2★ met één verloren leven'),
     };
   }
 
   App.register({
-    id: 'steenbreker', name: 'Steenbreker', cat: 'Arcade',
-    desc: 'Kaats de bal tegen de stenen en ruim elk level op.',
+    id: 'steenbreker', name: T('Brick Breaker', 'Steenbreker'), cat: 'Arcade',
+    desc: T('Bounce the ball off the bricks and clear every level.', 'Kaats de bal tegen de stenen en ruim elk level op.'),
     tags: 'breakout arkanoid bricks',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3" y="4" width="5" height="3" rx="1"/><rect x="9.5" y="4" width="5" height="3" rx="1"/><rect x="16" y="4" width="5" height="3" rx="1"/><rect x="6" y="9" width="5" height="3" rx="1"/><rect x="13" y="9" width="5" height="3" rx="1"/><circle cx="12" cy="15.5" r="1.5"/><path d="M8 20h8"/>',
-    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + ' punten' : null; },
-    help: `<p>Beweeg de peddel en houd de bal in het spel. Elke steen die breekt levert punten op; stenen met klinknagels moet je twee keer raken. Grijze stalen stenen breken nooit.</p>
+    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
+    help: T(`<p>Move the paddle and keep the ball in play. Every brick you break scores points; bricks with rivets need two hits. Grey steel bricks never break.</p>
+      <ul><li>Drag across the field or use the arrow keys. Tap or space launches the ball.</li><li>Catch falling capsules: <b>W</b> makes the paddle wider, <b>3</b> gives three balls, <b>S</b> slows the ball down, <b>F</b> is a fireball that smashes straight through bricks and <b>+</b> gives an extra life.</li><li>You have three lives. The further the level, the more points per brick.</li></ul>
+      <p><b>Variants</b>: <b>One life</b> (one miss and it's over), <b>Fast</b> (the ball flies hard right away) and <b>Designs</b> (the 60 hand-drawn levels in a row).</p>
+      <p>In the <b>levels</b> you clear one design. You get three stars without losing a life.</p>`, `<p>Beweeg de peddel en houd de bal in het spel. Elke steen die breekt levert punten op; stenen met klinknagels moet je twee keer raken. Grijze stalen stenen breken nooit.</p>
       <ul><li>Sleep over het veld of gebruik de pijltjes. Tik of spatie lanceert de bal.</li><li>Vang vallende capsules: <b>B</b> maakt de peddel breder, <b>3</b> geeft drie ballen, <b>T</b> maakt de bal trager, <b>V</b> is een vuurbal die dwars door stenen gaat en <b>+</b> geeft een extra leven.</li><li>Je hebt drie levens. Hoe verder het level, hoe meer punten per steen.</li></ul>
       <p><b>Varianten</b>: <b>Eén leven</b> (één misser en het is voorbij), <b>Snel</b> (de bal vliegt meteen hard) en <b>Ontwerpen</b> (de 60 getekende levels achter elkaar).</p>
-      <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`,
+      <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`),
     css,
     levels: {
       count: 60,
       get: sbLevel,
-      worlds: [['Bakstenen', 1], ['Stevige muren', 11], ['Bouwwerken', 21], ['Staal', 31], ['Sneltrein', 41], ['Eén leven', 51]],
+      worlds: [[T('Bricks', 'Bakstenen'), 1], [T('Sturdy Walls', 'Stevige muren'), 11], [T('Buildings', 'Bouwwerken'), 21], [T('Steel', 'Staal'), 31], [T('Express Train', 'Sneltrein'), 41], [T('One Life', 'Eén leven'), 51]],
     },
     achievements: [
-      { id: 'p5000', name: 'Sloopkogel', desc: 'Haal 5.000 punten in één potje.', icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 5000 },
-      { id: 'lv8', name: 'Volhouder', desc: 'Haal level 8 in één potje.', icon: 'flag', test: (e) => e.mode !== 'level' && e.data && e.data.stage >= 8 },
-      { id: 'vuur', name: 'Vuurspuwer', desc: 'Breek 15 stenen met één vuurbal.', icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
-      { id: 'ballen5', name: 'Ballenbak', desc: 'Heb 5 ballen tegelijk in het spel.', icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
-      { id: 'eenleven', name: 'Op het randje', desc: 'Ruim een veld op bij Eén leven.', icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
-      { id: 'snel3', name: 'Supersonisch', desc: 'Ruim 3 velden op bij Snel.', icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
-      { id: 'stenen5000', name: 'Steenhouwer', desc: 'Breek in totaal 5.000 stenen.', icon: 'crown', test: () => App.records('steenbreker').get('stat:bricks', 0) >= 5000 },
+      { id: 'p5000', name: T('Wrecking Ball', 'Sloopkogel'), desc: T('Score 5,000 points in one game.', 'Haal 5.000 punten in één potje.'), icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 5000 },
+      { id: 'lv8', name: T('Stayer', 'Volhouder'), desc: T('Reach level 8 in one game.', 'Haal level 8 in één potje.'), icon: 'flag', test: (e) => e.mode !== 'level' && e.data && e.data.stage >= 8 },
+      { id: 'vuur', name: T('Fire Breather', 'Vuurspuwer'), desc: T('Break 15 bricks with one fireball.', 'Breek 15 stenen met één vuurbal.'), icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
+      { id: 'ballen5', name: T('Ball Pit', 'Ballenbak'), desc: T('Have 5 balls in play at once.', 'Heb 5 ballen tegelijk in het spel.'), icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
+      { id: 'eenleven', name: T('On the Edge', 'Op het randje'), desc: T('Clear a field in One life.', 'Ruim een veld op bij Eén leven.'), icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
+      { id: 'snel3', name: T('Supersonic', 'Supersonisch'), desc: T('Clear 3 fields in Fast.', 'Ruim 3 velden op bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
+      { id: 'stenen5000', name: T('Stonemason', 'Steenhouwer'), desc: T('Break 5,000 bricks in total.', 'Breek in totaal 5.000 stenen.'), icon: 'crown', test: () => App.records('steenbreker').get('stat:bricks', 0) >= 5000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -118,13 +122,13 @@
       const startLives = lvl ? opt('lives', 3) : variant === 'one' ? 1 : 3;
       const capChance = lvl ? opt('caps', 0.12) : 0.12;
       const dots3 = (n) => '●'.repeat(Math.max(0, n)) || '–';
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: lvl ? stageOpt : 1 }, { key: 'l', label: 'Levens', value: dots3(startLives) }, lvl ? { key: 'b', label: 'Stenen', value: '–' } : { key: 'b', label: 'Record', value: best || '–' }]);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: lvl ? stageOpt : 1 }, { key: 'l', label: T('Lives', 'Levens'), value: dots3(startLives) }, lvl ? { key: 'b', label: T('Bricks', 'Stenen'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', 'Klassiek'], ['one', 'Eén leven'], ['fast', 'Snel'], ['design', 'Ontwerpen']], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['one', T('One life', 'Eén leven')], ['fast', T('Fast', 'Snel')], ['design', T('Designs', 'Ontwerpen')]], 'classic')));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('sb-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'sb-hint' }, touch ? 'Sleep om te bewegen · tik om te lanceren' : 'Muis of pijltjes · spatie lanceert · P pauzeert'));
+      root.appendChild(h('div', { class: 'sb-hint' }, touch ? T('Drag to move · tap to launch', 'Sleep om te bewegen · tik om te lanceren') : T('Mouse or arrow keys · space launches · P pauses', 'Muis of pijltjes · spatie lanceert · P pauzeert')));
 
       let pal = null, palTheme = null;
       const colors = () => {
@@ -198,19 +202,19 @@
       }
       buildLevel(); resetBall();
 
-      /* ---------- overlay en pauze ---------- */
+      /* ---------- overlay and pause ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay('Tik om te starten', touch ? 'Sleep de peddel, tik om te lanceren' : 'Muis of pijltjes, spatie lanceert');
+      showOverlay(T('Tap to start', 'Tik om te starten'), touch ? T('Drag the paddle, tap to launch', 'Sleep de peddel, tik om te lanceren') : T('Mouse or arrow keys, space launches', 'Muis of pijltjes, spatie lanceert'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function start() {
         if (state === 'ready' || state === 'paused') { ov.remove(); const was = state; state = 'play'; if (was === 'ready') ctx.timeout(launch, 250); }
       }
-      function pause() { if (state === 'play') { state = 'paused'; showOverlay('Pauze', 'Tik om verder te gaan'); } }
+      function pause() { if (state === 'play') { state = 'paused'; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } }
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
 
-      /* ---------- invoer ---------- */
+      /* ---------- input ---------- */
       const aim = (e) => { target = pt(e).x; };
       ctx.on(cv, 'pointermove', aim);
       ctx.on(cv, 'pointerdown', (e) => { aim(e); if (state === 'play') launch(); });
@@ -226,7 +230,7 @@
         if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keyR = false;
       });
 
-      /* ---------- fysica ---------- */
+      /* ---------- physics ---------- */
       const overlaps = (b, x, y, w, hh) => b.x + R > x && b.x - R < x + w && b.y + R > y && b.y - R < y + hh;
       function hitBrick(br, fire) {
         br.hit = 1;
@@ -239,7 +243,7 @@
           if (lvl) bar.set('b', left());
           score += 10 * pts() * br.max;
           ctx.tone(440 + (8 - br.r) * 40, 0.05, 'triangle', 0.05);
-          // rng-gebruik gelijk aan vroeger (6 × 2 trekkingen), extra scherven met Math.random
+          // rng use same as before (6 × 2 draws), extra shards with Math.random
           for (let i = 0; i < 9; i++) {
             const vx = i < 6 ? (ctx.rng.next() - 0.5) * 200 : (Math.random() - 0.5) * 200, vy = i < 6 ? (ctx.rng.next() - 0.75) * 180 : (Math.random() - 0.75) * 180;
             parts.push({ x: br.x + 4 + Math.random() * (BW - 8), y: br.y + BH / 2, vx, vy, t: 0.6, c: br.r, a: Math.random() * 6, va: (Math.random() - 0.5) * 14, s: 3 + Math.random() * 3 });
@@ -252,16 +256,16 @@
         const speed = Math.hypot(b.vx, b.vy);
         const n = Math.max(1, Math.ceil((speed * dt) / 3)), sdt = dt / n;
         for (let i = 0; i < n; i++) {
-          // x-as
+          // x axis
           b.x += b.vx * sdt;
           if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx); }
           if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx); }
           for (const br of bricks.slice()) if (overlaps(b, br.x, br.y, BW, BH)) { if (fireT > 0 && !br.steel) { hitBrick(br, true); continue; } b.x -= b.vx * sdt; b.vx = -b.vx; hitBrick(br); break; }
-          // y-as
+          // y axis
           b.y += b.vy * sdt;
           if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); }
           for (const br of bricks.slice()) if (overlaps(b, br.x, br.y, BW, BH)) { if (fireT > 0 && !br.steel) { hitBrick(br, true); continue; } b.y -= b.vy * sdt; b.vy = -b.vy; hitBrick(br); break; }
-          // peddel
+          // paddle
           if (b.vy > 0 && overlaps(b, px - pw / 2, PY, pw, PH) && b.y < PY + PH / 2) {
             const off = Math.max(-1, Math.min(1, (b.x - px) / (pw / 2 + R)));
             const s = Math.min(Math.hypot(b.vx, b.vy) * 1.012, 560), a = off * 1.05;
@@ -270,7 +274,7 @@
           }
           if (b.y > H + R) { b.dead = true; return; }
         }
-        // voorkom te vlakke banen
+        // avoid paths that are too flat
         if (Math.abs(b.vy) < 70) { const s = Math.hypot(b.vx, b.vy); b.vy = (b.vy < 0 ? -1 : 1) * 70; b.vx = Math.sign(b.vx) * Math.sqrt(Math.max(0, s * s - 4900)); }
       }
 
@@ -314,7 +318,7 @@
           level++; ctx.sfx.win(); bar.set('lv', level);
           buildLevel(); resetBall();
           state = 'ready';
-          showOverlay('Level ' + level, 'Tik om verder te gaan');
+          showOverlay('Level ' + level, T('Tap to continue', 'Tik om verder te gaan'));
         }
       }
       const data = () => ({ lost, cleared, fireBest, maxBalls, stage: level, lives1: startLives === 1 });
@@ -323,19 +327,19 @@
         state = 'over'; tally();
         ctx.timeout(() => ctx.finish({
           win: true, score, data: data(),
-          title: 'Veld leeg',
-          text: lost ? 'Opgeruimd, met ' + lost + (lost === 1 ? ' verloren leven.' : ' verloren levens.') : 'Opgeruimd zonder een leven te verliezen.',
-          stats: [['Score', score], ['Verloren levens', lost]],
+          title: T('Field cleared', 'Veld leeg'),
+          text: lost ? T('Cleared, with ' + lost + (lost === 1 ? ' life lost.' : ' lives lost.'), 'Opgeruimd, met ' + lost + (lost === 1 ? ' verloren leven.' : ' verloren levens.')) : T('Cleared without losing a life.', 'Opgeruimd zonder een leven te verliezen.'),
+          stats: [['Score', score], [T('Lives lost', 'Verloren levens'), lost]],
         }), 500);
       }
       function gameOver() {
         state = 'over'; tally();
-        if (lvl) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: 'Geen ballen meer', text: 'Nog ' + left() + ' stenen te gaan.', stats: [['Score', score], ['Stenen over', left()]] }), 700);
+        if (lvl) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: T('Out of balls', 'Geen ballen meer'), text: T(left() + (left() === 1 ? ' brick' : ' bricks') + ' to go.', 'Nog ' + left() + ' stenen te gaan.'), stats: [['Score', score], [T('Bricks left', 'Stenen over'), left()]] }), 700);
         ctx.setBest('score', score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0, score, data: data(),
-          title: score > best && best ? 'Nieuw record' : 'Geen ballen meer',
-          text: 'Je haalde level ' + level + '.',
+          title: score > best && best ? T('New best', 'Nieuw record') : T('Out of balls', 'Geen ballen meer'),
+          text: T('You reached level ' + level + '.', 'Je haalde level ' + level + '.'),
           stats: [['Score', score], ['Level', level]],
         }), 700);
       }
@@ -350,21 +354,21 @@
         draw();
       });
 
-      /* ---------- tekenen ---------- */
+      /* ---------- drawing ---------- */
       const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
-      // achtergrond: donkere muur met vaste sterretjes/stippen
+      // background: dark wall with fixed stars/dots
       const dots = Array.from({ length: 40 }, (_, i) => ({ x: (i * 131) % W, y: (i * 197) % (H - 60) + 10, r: (i % 3) * 0.4 + 0.6 }));
       function drawBrick(br, P) {
         const c = br.steel ? '#9AA3B2' : P.rows[br.r % P.rows.length];
         const x = br.x, y = br.y;
         g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, y + 3, BW, BH, 3); g.fill();
         g.fillStyle = c; rr(x, y, BW, BH, 3); g.fill();
-        // onderrand iets donkerder, bovenrand een highlight
+        // bottom edge slightly darker, top edge a highlight
         g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(x + 1, y + BH - 4, BW - 2, 3);
         g.fillStyle = 'rgba(255, 255, 255, .45)'; rr(x + 3, y + 2.5, BW * 0.45, 2.5, 1.2); g.fill();
         g.fillStyle = 'rgba(255, 255, 255, .45)'; g.fillRect(x + BW * 0.45 + 5, y + 2.5, 2.5, 2.5);
         if (br.max === 2) {
-          // stevige steen: klinknagels; na één tik een barst
+          // sturdy brick: rivets; a crack after one hit
           g.fillStyle = P.ink;
           for (const sx of [5, BW - 5]) { g.beginPath(); g.arc(x + sx, y + BH / 2 + 1, 1.7, 0, Math.PI * 2); g.fill(); }
           if (br.hp === 1) {
@@ -380,13 +384,13 @@
         g.strokeStyle = P.ink; g.lineWidth = 1.6; rr(x, y, BW, BH, 3); g.stroke();
         if (br.hit) { g.globalAlpha = br.hit * 0.7; g.fillStyle = '#fff'; rr(x, y, BW, BH, 3); g.fill(); g.globalAlpha = 1; }
       }
-      const CAPS = { wide: [(P) => P.green, 'B'], multi: [(P) => P.orange, '3'], slow: [() => '#3A78C9', 'T'], fire: [(P) => P.red, 'V'], life: [() => '#D9669B', '+'] };
+      const CAPS = { wide: [(P) => P.green, T('W', 'B')], multi: [(P) => P.orange, '3'], slow: [() => '#3A78C9', T('S', 'T')], fire: [(P) => P.red, T('F', 'V')], life: [() => '#D9669B', '+'] };
       function draw() {
         const P = colors();
         g.fillStyle = P.navy; g.fillRect(0, 0, W, H);
         g.fillStyle = 'rgba(255, 255, 255, .07)';
         for (const d of dots) { g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill(); }
-        // vloer onder de peddel
+        // floor under the paddle
         g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(0, PY + PH + 8, W, H - PY);
         g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, PY + PH + 8); g.lineTo(W, PY + PH + 8); g.stroke(); g.setLineDash([]);
         if (flash) { g.fillStyle = P.red; g.globalAlpha = flash * 0.25; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
@@ -409,7 +413,7 @@
           g.fillStyle = '#fff'; g.font = '800 10px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.fillText(CAPS[c.kind][1], c.x, c.y + 0.5);
         }
-        // peddel: houten plank met gekleurde uiteinden
+        // paddle: wooden plank with coloured ends
         {
           const x = px - pw / 2;
           g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, PY + 3.5, pw, PH + 1, 5); g.fill();
@@ -420,7 +424,7 @@
           g.strokeStyle = P.ink; g.lineWidth = 1.8; rr(x, PY, pw, PH + 1, 5); g.stroke();
           g.beginPath(); g.moveTo(x + 13, PY); g.lineTo(x + 13, PY + PH + 1); g.moveTo(x + pw - 13, PY); g.lineTo(x + pw - 13, PY + PH + 1); g.stroke();
         }
-        // ballen
+        // balls
         for (const b of balls) {
           g.fillStyle = 'rgba(0, 0, 0, .3)'; g.beginPath(); g.arc(b.x + 1, b.y + 3, R, 0, Math.PI * 2); g.fill();
           if (fireT > 0) { g.fillStyle = 'rgba(242, 140, 51, .45)'; g.beginPath(); g.arc(b.x - b.vx * 0.02, b.y - b.vy * 0.02, R + 3, 0, Math.PI * 2); g.fill(); }
