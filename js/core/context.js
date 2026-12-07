@@ -43,14 +43,15 @@
       setSetting(k, v) { App.store.set(key('set:' + k), v); },
       /** Optie die in dagelijks/duel vastligt; anders de bewaarde voorkeur. */
       option(k, d) {
-        const v = locked && k in locked ? locked[k] : App.store.get(key('set:' + k), d);
+        // vergrendeld (dagelijks/duel/level): wat niet vastligt krijgt de standaardwaarde, zodat iedereen hetzelfde speelt
+        const v = locked ? (k in locked ? locked[k] : d) : App.store.get(key('set:' + k), d);
         usedOptions[k] = v;
         return v;
       },
       /** Segmented control voor een optie. Vergrendeld: een vast label. Wijzigen herstart het spel. */
       optionSeg(k, options, d) {
         const v = ctx.option(k, d);
-        if (locked && k in locked) {
+        if (locked) {
           const o = options.find((x) => (Array.isArray(x) ? x[0] : x) === v);
           return h('div', { class: 'seg locked' }, h('button', { class: 'active', disabled: true }, App.icon('lock'), Array.isArray(o) ? o[1] : String(v)));
         }

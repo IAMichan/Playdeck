@@ -1,7 +1,322 @@
 /* Geïllustreerde spelicons: één tegel per spel (viewBox 0 0 48 48), in dezelfde platte
    illustratiestijl als de spellen. Een spel zonder tegel valt terug op zijn lijnicoon (game.icon).
-   Een spel kan ook zelf een tegel meegeven met het veld `art`. */
+   Een spel kan ook zelf een tegel meegeven met het veld `art`.
+   Opbouw van elke tegel: gekleurde tegel per categorie, lichte diagonale highlight, een zachte
+   grondschaduw en één groot voorwerp met donkere omlijning (#231F2A, 2px). */
 (function (App) {
   'use strict';
-  App.GAME_ART = App.GAME_ART || {};
+
+  /* ---------- kleuren ---------- */
+  const K = '#231F2A';
+  const C = {
+    red: '#D6453D', orange: '#EE8E33', yellow: '#F2C641', green: '#4E9F5E', teal: '#2E9C9A',
+    blue: '#3A78C9', purple: '#7B5CC8', pink: '#E0679A', cream: '#F6EBD3', paper: '#FBF6EA',
+    wood: '#D9A86C', woodD: '#A8743F', woodL: '#EBC48E', felt: '#2F6B4F', feltD: '#24553E', navy: '#22324F',
+  };
+  const CAT = { Logica: '#7B5CC8', Puzzel: '#3A78C9', Woord: '#4E9F5E', Arcade: '#D6453D', Bord: '#EE8E33', Kaart: '#2E9C9A', Kennis: '#E0679A' };
+
+  /* ---------- bouwstenen ---------- */
+  const O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+  const T = `stroke="${K}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const N = 'stroke="none"';
+  const HL = 'rgba(255,255,255,.55)';
+  /** Tegel met highlight. */
+  const tile = (cat) => `<rect x="1" y="1" width="46" height="46" rx="11" fill="${CAT[cat]}" ${O}/>` +
+    `<path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)" ${N}/>`;
+  /** Platte grondschaduw onder het voorwerp. */
+  const shadow = (cx, cy, rx) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="2.6" fill="rgba(35,31,42,.24)" ${N}/>`;
+  /** Lijn met omlijning: eerst inkt, dan kleur erover. */
+  const dbl = (d, col, w) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w + 3.6}" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const line = (d, col, w, extra) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${extra ? ' ' + extra : ''}/>`;
+  const glint = (d) => line(d, HL, 1.6);
+  const rot = (a, x, y, s) => `<g transform="rotate(${a} ${x} ${y})">${s}</g>`;
+  const fx = (n) => +n.toFixed(2);
+  function star(cx, cy, R, r) {
+    const p = [];
+    for (let i = 0; i < 10; i++) {
+      const a = (-90 + i * 36) * Math.PI / 180, q = i % 2 ? r : R;
+      p.push(fx(cx + q * Math.cos(a)) + ' ' + fx(cy + q * Math.sin(a)));
+    }
+    return 'M' + p.join('L') + 'z';
+  }
+  /* Kaartsymbolen rond (x, y). */
+  const heart = (x, y) => `M${x} ${y + 3.2}c-3-2.2-4.4-3.8-4.4-5.6 0-1.4 1-2.4 2.3-2.4.9 0 1.6.5 2.1 1.3.5-.8 1.2-1.3 2.1-1.3 1.3 0 2.3 1 2.3 2.4 0 1.8-1.4 3.4-4.4 5.6z`;
+  const spade = (x, y) => `M${x} ${y - 3.8}c3 2.2 4.4 3.8 4.4 5.4 0 1.4-1 2.3-2.2 2.3-.9 0-1.6-.5-2.2-1.3-.6.8-1.3 1.3-2.2 1.3-1.2 0-2.2-.9-2.2-2.3 0-1.6 1.4-3.2 4.4-5.4zM${x} ${y + 1.6}l-1.5 3h3z`;
+  const diamond = (x, y) => `M${x} ${y - 4}l3 4-3 4-3-4z`;
+  /* Kleine lettertjes (hoogte 3,6) voor de woordzoeker. */
+  const GL = {
+    A: (x, y) => `M${x - 1.5} ${y + 1.8}L${x} ${y - 1.8}L${x + 1.5} ${y + 1.8}M${x - .8} ${y + .6}h1.6`,
+    E: (x, y) => `M${x + 1.3} ${y - 1.8}h-2.6v3.6h2.6M${x - 1.3} ${y}h2`,
+    L: (x, y) => `M${x - 1.1} ${y - 1.8}v3.6h2.4`,
+    T: (x, y) => `M${x - 1.5} ${y - 1.8}h3M${x} ${y - 1.8}v3.6`,
+    K: (x, y) => `M${x - 1.3} ${y - 1.8}v3.6M${x + 1.3} ${y - 1.8}L${x - 1.2} ${y}L${x + 1.4} ${y + 1.8}`,
+    N: (x, y) => `M${x - 1.4} ${y + 1.8}v-3.6l2.8 3.6v-3.6`,
+    I: (x, y) => `M${x} ${y - 1.8}v3.6`,
+    O: (x, y) => `M${x} ${y - 1.8}c-1.9 0-1.9 3.6 0 3.6s1.9-3.6 0-3.6z`,
+    S: (x, y) => `M${x + 1.2} ${y - 1.3}c-.4-.4-.8-.5-1.3-.5-1.5 0-1.7 1.6-.1 1.9 1.6.3 1.5 1.9-.1 1.9-.6 0-1.1-.2-1.4-.6`,
+    R: (x, y) => `M${x - 1.2} ${y + 1.8}v-3.6h1.3c1.6 0 1.6 2 0 2h-1.3M${x} ${y + .2}l1.3 1.6`,
+  };
+  /** Speelknop met zijkant: eerst de donkere onderrand, dan de bovenkant. */
+  const button = (x, y, r, top, side) => `<circle cx="${x}" cy="${y + 2.6}" r="${r}" fill="${side}" ${O}/><circle cx="${x}" cy="${y}" r="${r}" fill="${top}" ${O}/>`;
+  /** Speelkaart (voorkant en achterkant). */
+  const card = (x, y, w, hgt, fill) => `<rect x="${x}" y="${y}" width="${w}" height="${hgt}" rx="2.6" fill="${fill}" ${O}/>`;
+  const cardBack = (x, y, w, hgt, col) => card(x, y, w, hgt, col) +
+    `<rect x="${x + 2.4}" y="${y + 2.4}" width="${w - 4.8}" height="${hgt - 4.8}" rx="1.2" fill="none" stroke="${C.cream}" stroke-width="1.2"/>` +
+    `<path d="${diamond(x + w / 2, y + hgt / 2)}" fill="${C.cream}" ${N}/>`;
+  /** Houten lettertegel met dikte. */
+  const lt = (x, y, s, fill) => `<rect x="${x}" y="${y + 2}" width="${s}" height="${s}" rx="2.6" fill="${C.woodD}" ${O}/><rect x="${x}" y="${y}" width="${s}" height="${s}" rx="2.6" fill="${fill}" ${O}/>`;
+  const bigA = (x, y, s) => `M${x - 3.6 * s} ${y + 4.4 * s}L${x} ${y - 4.4 * s}L${x + 3.6 * s} ${y + 4.4 * s}M${x - 2.1 * s} ${y + 1 * s}h${4.2 * s}`;
+
+  /* ---------- de tegels ---------- */
+  const A = {};
+
+  A.moorddoku = tile('Logica') + shadow(22, 39, 15) +
+    `<rect x="7" y="8" width="28" height="28" rx="2" fill="${C.paper}" ${O}/>` +
+    `<rect x="8" y="9" width="13" height="13" fill="${C.wood}" ${N}/>` +
+    line('M8.5 13h12M8.5 17.5h12', 'rgba(122,78,36,.4)', 1) +
+    `<rect x="21" y="9" width="13" height="13" fill="${C.cream}" ${N}/>` +
+    `<rect x="8" y="22" width="26" height="13" fill="#9CC9B0" ${N}/>` +
+    `<rect x="10.5" y="25" width="8" height="7" rx="1" fill="${C.red}" ${T}/>` +
+    `<circle cx="29" cy="13.5" r="2.4" fill="${C.green}" ${T}/>` +
+    line('M21 8v5M21 17v5M7 22h5M16 22h19', K, 1.8) +
+    `<rect x="7" y="8" width="28" height="28" rx="2" fill="none" ${O}/>` +
+    line('M12.5 13.5l4 4M16.5 13.5l-4 4', C.red, 2) +
+    dbl('M34.5 33.5l5 5', C.woodD, 3.2) +
+    `<circle cx="28" cy="27" r="8" fill="rgba(222,241,248,.5)" stroke="${K}" stroke-width="5.4"/>` +
+    `<circle cx="28" cy="27" r="8" fill="none" stroke="${C.yellow}" stroke-width="1.8"/>` +
+    glint('M23.6 25.2a4.8 4.8 0 0 1 2.8-2.8');
+
+  const digit = {
+    1: (x, y) => `M${x - 1} ${y - 1.4}l1.3-1v5`,
+    7: (x, y) => `M${x - 1.6} ${y - 2.3}h3.3l-2 4.8`,
+    3: (x, y) => `M${x - 1.6} ${y - 2.3}h3.1l-1.6 1.9c1.2 0 1.9.6 1.9 1.4 0 .9-.8 1.5-1.8 1.5-.7 0-1.3-.3-1.7-.8`,
+    5: (x, y) => `M${x + 1.5} ${y - 2.3}h-3v2.1c.4-.3 1-.4 1.5-.4 1 0 1.7.6 1.7 1.5s-.8 1.6-1.8 1.6c-.6 0-1.1-.2-1.5-.6`,
+  };
+  const cellC = (i) => 12 + i * 8 + 4;
+  const block = (i, j, col) => `<rect x="${12 + i * 8 + 1.3}" y="${12 + j * 8 + 1.3}" width="5.4" height="5.4" rx="1.3" fill="${col}" ${T}/>`;
+  A.sudoku = tile('Logica') + shadow(24, 40, 15) + rot(-4, 24, 24,
+    `<rect x="8.5" y="8" width="31" height="32" rx="2.5" fill="${C.paper}" ${O}/>` +
+    line('M20 12v24M28 12v24M12 20h24M12 28h24', 'rgba(35,31,42,.55)', 1.1) +
+    `<rect x="12" y="12" width="24" height="24" rx="1" fill="none" ${T}/>` +
+    block(0, 0, C.blue) + block(1, 1, C.yellow) + block(2, 2, C.red) + block(2, 0, C.green) +
+    line(digit[7](cellC(1), cellC(0)) + digit[3](cellC(0), cellC(2)) + digit[1](cellC(2), cellC(1)) + digit[5](cellC(0), cellC(1)) + digit[1](cellC(1), cellC(2)), C.navy, 1.5));
+
+  A.binairo = tile('Logica') + shadow(24, 39.5, 15) +
+    `<circle cx="17.5" cy="20" r="9.5" fill="${C.yellow}" ${O}/>` + glint('M12.5 17.5a5.6 5.6 0 0 1 3.4-3.6') +
+    `<circle cx="30.5" cy="28" r="9.5" fill="${C.navy}" ${O}/>` + glint('M25.5 25.5a5.6 5.6 0 0 1 3.4-3.6');
+
+  const heartPx = ['.........', '.11...11.', '1111.1111', '111111111', '.1111111.', '..11111..', '...111...', '....1....'];
+  A.nonogram = tile('Logica') + shadow(24, 40, 15) + rot(3, 24, 24,
+    `<rect x="8" y="9" width="32" height="30" rx="2.5" fill="${C.paper}" ${O}/>` +
+    line(Array.from({ length: 8 }, (_, i) => `M${13.5 + i * 3} 12v24`).join('') + Array.from({ length: 7 }, (_, i) => `M10.5 ${15 + i * 3}h27`).join(''), 'rgba(58,120,201,.28)', .7) +
+    heartPx.map((row, j) => row.split('').map((v, i) => v === '1'
+      ? `<rect x="${10.5 + i * 3}" y="${12 + j * 3}" width="3" height="3" fill="${C.red}" stroke="rgba(35,31,42,.4)" stroke-width=".6"/>` : '').join('')).join('') +
+    `<rect x="13.5" y="18" width="3" height="3" fill="#F28C82" ${N}/>` +
+    `<path d="M10.5 12h27v24h-27z" fill="none" stroke="${K}" stroke-width="1.2"/>` +
+    line('M11.2 12.7l1.6 1.6M12.8 12.7l-1.6 1.6M35.2 33.7l1.6 1.6M36.8 33.7l-1.6 1.6M32.2 12.7l1.6 1.6M33.8 12.7l-1.6 1.6', 'rgba(35,31,42,.5)', .8));
+
+  const peg = (x, y, col) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${col}" ${O}/><circle cx="${x - 1.1}" cy="${y - 1.1}" r=".9" fill="#fff" ${N}/>`;
+  const hole = (x, y) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#7A4E24" ${N}/>`;
+  A.codekraker = tile('Logica') + shadow(24, 37.5, 17) +
+    `<rect x="6" y="12" width="36" height="24" rx="5" fill="${C.wood}" ${O}/>` +
+    line('M9 24h20M12 32.5h14', 'rgba(122,78,36,.35)', 1) +
+    `<path d="M31 14v20" stroke="rgba(122,78,36,.45)" stroke-width="1.2"/>` +
+    peg(11.5, 19, C.red) + peg(18.5, 19, C.yellow) + peg(25.5, 19, C.blue) +
+    peg(11.5, 28.5, C.green) + hole(18.5, 28.5) + hole(25.5, 28.5) +
+    `<g ${T}><circle cx="34.6" cy="17.2" r="1.5" fill="#fff"/><circle cx="38.4" cy="17.2" r="1.5" fill="${K}"/><circle cx="34.6" cy="21" r="1.5" fill="#fff"/></g>` + hole(38.4, 21) +
+    hole(34.6, 26.8) + hole(38.4, 26.8) + hole(34.6, 30.6) + hole(38.4, 30.6) +
+    glint('M9 15.5h4');
+
+  const LIT = ['010', '111', '010'];
+  const lpos = (i) => 9.5 + i * 10.5;
+  A.lichtjes = tile('Logica') + shadow(24, 40.5, 16) +
+    `<rect x="7" y="7" width="34" height="33" rx="5" fill="${C.navy}" ${O}/>` +
+    LIT.map((r, j) => r.split('').map((v, i) => {
+      const x = lpos(i), y = lpos(j);
+      return v === '1'
+        ? `<rect x="${x}" y="${y}" width="9" height="8" rx="2" fill="${C.yellow}" stroke="${K}" stroke-width="1.8"/><rect x="${x + 1.6}" y="${y + 1.5}" width="3" height="1.5" rx=".75" fill="#fff" ${N}/>`
+        : `<rect x="${x}" y="${y}" width="9" height="8" rx="2" fill="#4A4F7A" stroke="${K}" stroke-width="1.8"/><rect x="${x + 1.6}" y="${y + 1.5}" width="3" height="1.5" rx=".75" fill="rgba(255,255,255,.18)" ${N}/>`;
+    }).join('')).join('');
+
+  const two = (x, y) => `M${x - 2.6} ${y - 1.6}c0-1.8 1.2-2.8 2.7-2.8s2.6 1 2.6 2.4c0 2.4-5.3 4-5.3 6.6h5.4`;
+  const stone = (x, y, top, side) => `<rect x="${x}" y="${y + 2.2}" width="14" height="13" rx="3" fill="${side}" ${O}/><rect x="${x}" y="${y}" width="14" height="13" rx="3" fill="${top}" ${O}/><rect x="${x + 2.2}" y="${y + 2}" width="4.5" height="1.6" rx=".8" fill="${HL}" ${N}/>`;
+  A.verdubbel = tile('Puzzel') + shadow(24, 41, 16) +
+    `<rect x="6.5" y="6.5" width="35" height="35" rx="6" fill="${C.navy}" ${O}/>` +
+    stone(9.5, 8.5, C.cream, '#CDBF9F') + stone(24.5, 8.5, C.yellow, '#C99A1E') +
+    stone(9.5, 23.5, C.orange, '#B9621B') + stone(24.5, 23.5, C.red, '#97281F') +
+    line(two(16.5, 15.4), C.navy, 2) + line(two(31.5, 15.4), C.navy, 2);
+
+  A.mijnenveger = tile('Logica') + shadow(24, 39, 17) +
+    `<path d="M7 38c0-6.5 7.5-10.5 17-10.5S41 31.5 41 38z" fill="${C.green}" ${O}/>` +
+    line('M11.5 32.5c3-2 7-3 12.5-3', 'rgba(255,255,255,.35)', 1.6) +
+    line('M13 37.5l-.6-2.6M16 37.5l.4-3M30 37.5l.6-2.8M33.5 37.5l-.4-2.4', '#2F6E3D', 1.3) +
+    `<rect x="21.6" y="8" width="3" height="24" rx="1.5" fill="${C.cream}" ${O}/>` +
+    `<path d="M24.6 9.2L37 14.2l-12.4 5z" fill="${C.red}" ${O}/>` + glint('M27 12.2l4 1.6') +
+    `<ellipse cx="23.1" cy="31.8" rx="4.5" ry="1.8" fill="#3D8550" ${T}/>`;
+
+  const sp = (i) => 10 + i * 9.6;
+  const sTile = (x, y) => `<rect x="${x}" y="${y}" width="8.8" height="8.8" rx="2" fill="${C.woodL}" ${T}/><path d="M${x + 1.8} ${y + 2.2}h3.4" stroke="${HL}" stroke-width="1.4" stroke-linecap="round"/><circle cx="${x + 4.4}" cy="${y + 5.2}" r="1.1" fill="${C.woodD}" ${N}/>`;
+  A.schuif = tile('Puzzel') + shadow(24, 41, 16) +
+    `<rect x="6.5" y="6.5" width="35" height="35" rx="5.5" fill="${C.woodD}" ${O}/>` +
+    `<rect x="9.2" y="9.2" width="29.6" height="29.6" rx="2.5" fill="#5E3B22" ${N}/>` +
+    [0, 1, 2].map((j) => [0, 1, 2].map((i) => (j === 2 && i > 0) ? '' : sTile(sp(i), sp(j))).join('')).join('') +
+    sTile(sp(1) + 4.6, sp(2));
+
+  A.memory = tile('Puzzel') + shadow(24, 40, 16) +
+    rot(-9, 16, 23, cardBack(7.5, 10.5, 17, 24, C.purple)) +
+    rot(8, 31, 23, card(23, 10, 17, 24, C.cream) + `<path d="${star(31.5, 22, 6.2, 2.7)}" fill="${C.yellow}" ${T}/>` +
+      `<circle cx="26.2" cy="13.6" r="1.1" fill="${C.yellow}" ${N}/><circle cx="36.8" cy="30.6" r="1.1" fill="${C.yellow}" ${N}/>`);
+
+  A.woordjacht = tile('Woord') + shadow(24, 40.5, 16) +
+    rot(-12, 14, 18, lt(7, 10, 13, C.cream) + `<circle cx="17" cy="19.6" r="1" fill="${K}" ${N}/>`) +
+    rot(12, 34, 18, lt(27.5, 9.5, 13, C.cream) + `<circle cx="37.6" cy="19.2" r="1" fill="${K}" ${N}/>`) +
+    lt(15, 18, 18, C.woodL) + line(bigA(24, 26.5, 1), K, 2.4) +
+    `<circle cx="29.6" cy="32.2" r="1.1" fill="${K}" ${N}/>` + glint('M17.6 20.8h4');
+
+  A.galgje = tile('Woord') + shadow(22, 40, 15) +
+    `<rect x="12.5" y="8" width="4.5" height="30" rx="1" fill="${C.wood}" ${O}/>` +
+    dbl('M16.5 19l6.5-6.5', C.wood, 2.2) +
+    `<rect x="12.5" y="8" width="21" height="4.5" rx="1" fill="${C.wood}" ${O}/>` +
+    `<rect x="8" y="35.5" width="24" height="4.5" rx="1.2" fill="${C.woodD}" ${O}/>` +
+    line('M14.8 14v20', 'rgba(122,78,36,.4)', 1) +
+    line('M30.5 12.5v4', C.cream, 1.6) +
+    line('M30.5 23.5v6.5M26.5 25.8l4-1.8 4 1.8M27.3 34.6l3.2-4.6 3.2 4.6', K, 2) +
+    `<circle cx="30.5" cy="19.8" r="3.6" fill="${C.cream}" ${O}/>`;
+
+  const wz = ['KATS', 'OLER', 'NIEA', 'TROL'];
+  A.woordzoeker = tile('Woord') + shadow(24, 40, 15) + rot(-3, 24, 24,
+    `<rect x="8" y="8" width="32" height="32" rx="2.5" fill="${C.paper}" ${O}/>` +
+    `<path d="M14.5 14.5L33.5 33.5" stroke="${K}" stroke-width="8" stroke-linecap="round"/>` +
+    `<path d="M14.5 14.5L33.5 33.5" stroke="#F7D768" stroke-width="5" stroke-linecap="round"/>` +
+    line(wz.map((r, j) => r.split('').map((ch, i) => GL[ch](14.5 + i * 6.33, 14.5 + j * 6.33)).join('')).join(''), C.navy, 1.15));
+
+  A.woordduel = tile('Woord') + shadow(24, 40.5, 17) +
+    `<path d="M18.5 10.5h11c0 6-4 8-4 13.5s4 7.5 4 13.5h-11c0-6 4-8 4-13.5s-4-7.5-4-13.5z" fill="#DDEFF0" ${O}/>` +
+    `<path d="M20 13h8c-.6 3-2.4 5-4 7.6-1.6-2.6-3.4-4.6-4-7.6z" fill="${C.yellow}" ${T}/>` +
+    `<path d="M20.2 36c.8-3 2.2-4.4 3.8-4.4s3 1.4 3.8 4.4z" fill="${C.yellow}" ${T}/>` +
+    line('M24 21v9', C.yellow, 1.2) +
+    `<rect x="16" y="7.5" width="16" height="3.6" rx="1.4" fill="${C.woodD}" ${O}/><rect x="16" y="36.5" width="16" height="3.6" rx="1.4" fill="${C.woodD}" ${O}/>` +
+    rot(-12, 10.5, 30, lt(4.5, 23.5, 12, C.cream) + line(bigA(10.5, 29.4, .62), K, 2)) +
+    rot(12, 37.5, 30, lt(31.5, 23.5, 12, C.woodL) + line('M34 27.5h7M34 30.5h5', 'rgba(122,78,36,.45)', 1));
+
+  const qMark = (x, y) => `M${x - 3.4} ${y - 4.6}c0-2.6 1.6-4 3.6-4s3.6 1.3 3.6 3.4c0 2.8-3.6 3.2-3.6 6.4`;
+  A.quiz = tile('Kennis') + shadow(24, 40.5, 15) +
+    rot(11, 27, 23, card(16.5, 9.5, 21, 28, C.teal) + `<rect x="19" y="12" width="16" height="23" rx="1.4" fill="none" stroke="${C.cream}" stroke-width="1.2"/>`) +
+    rot(-6, 21, 24, card(10.5, 10, 21, 28, C.cream) + dbl(qMark(21, 23.5), C.purple, 3) +
+    `<circle cx="21" cy="30" r="2.2" fill="${C.purple}" ${T}/>`) +
+    `<path d="${star(37.5, 10.5, 4.4, 1.9)}" fill="${C.yellow}" ${T}/>`;
+
+  const ring = 'M11 31.5a11 6 0 1 0 22 0a11 6 0 1 0 -22 0';
+  A.slang = tile('Arcade') + shadow(23, 39.5, 15) +
+    `<path d="${ring}" fill="#3D8550" ${N}/>` +
+    dbl(ring, C.green, 5) +
+    line(ring, C.yellow, 1.3, 'stroke-dasharray="1.6 3.4"') +
+    dbl('M32.5 30C35 25 28 22.5 29 17.5', C.green, 5) +
+    line('M33.4 14.8l3.2-.4M36.6 14.4l1.4-1.4M36.6 14.4l1.6.8', C.red, 1.2) +
+    `<ellipse cx="29.5" cy="15.2" rx="5" ry="4" fill="${C.green}" ${O}/>` +
+    `<circle cx="30.8" cy="13.8" r="1.4" fill="#fff" stroke="${K}" stroke-width="1"/><circle cx="31.1" cy="13.9" r=".6" fill="${K}" ${N}/>` +
+    `<circle cx="12.5" cy="17" r="5.2" fill="${C.yellow}" ${O}/>` + line('M12.5 11.8c0-1.4.6-2.4 1.6-3', K, 1.6) +
+    `<path d="M14 10.5c1.6-1.6 3.6-1.8 4.8-1-1 1.6-2.8 2.2-4.8 1z" fill="${C.green}" ${T}/>` + glint('M9.8 15.4a3 3 0 0 1 1.4-1.6');
+
+  const brick = (x, y, w, col) => `<rect x="${x}" y="${y}" width="${w}" height="6" rx="1.4" fill="${col}" ${T}/><path d="M${x + 1.6} ${y + 1.6}h3" stroke="${HL}" stroke-width="1.2" stroke-linecap="round"/>`;
+  A.steenbreker = tile('Arcade') + shadow(24, 40.5, 12) +
+    brick(7, 8, 10.5, C.yellow) + brick(18.75, 8, 10.5, C.cream) + brick(30.5, 8, 10.5, C.teal) +
+    brick(7, 15.5, 5, C.blue) + brick(13, 15.5, 10.5, C.purple) + brick(30.5, 15.5, 10.5, C.yellow) +
+    line('M18.5 29.5l-3 3M21 31.5l-2 2', 'rgba(255,255,255,.55)', 1.4) +
+    `<circle cx="25" cy="26" r="3.4" fill="${C.cream}" ${O}/>` +
+    `<rect x="13" y="33.5" width="22" height="5.5" rx="2.75" fill="${C.navy}" ${O}/>` + glint('M16 35.6h6');
+
+  A.tafeltennis = tile('Arcade') + shadow(24, 41, 17) +
+    `<rect x="9" y="33" width="3.6" height="7" rx="1" fill="${C.navy}" ${O}/><rect x="35.4" y="33" width="3.6" height="7" rx="1" fill="${C.navy}" ${O}/>` +
+    `<path d="M11 21.5h26l5 12.5H6z" fill="${C.blue}" ${O}/>` +
+    line('M24 22.5v10.5M8.6 32.5h30.8M12.4 23h23.2', 'rgba(255,255,255,.85)', 1.1) +
+    `<rect x="7.4" y="24.5" width="33.2" height="4.4" rx="1" fill="${C.cream}" ${T}/>` +
+    line('M11.5 25v3.4M15.5 25v3.4M19.5 25v3.4M23.5 25v3.4M27.5 25v3.4M31.5 25v3.4M35.5 25v3.4M8 26.7h32', 'rgba(35,31,42,.3)', .8) +
+    rot(-35, 13.5, 13, `<rect x="11.6" y="15.5" width="3.8" height="7.5" rx="1.6" fill="${C.woodD}" ${O}/>` +
+      `<circle cx="13.5" cy="11.5" r="6.4" fill="${C.woodL}" ${O}/><circle cx="13.5" cy="11.5" r="4.6" fill="#F0705F" stroke="${K}" stroke-width="1.2"/>` +
+      line('M10.6 10.2a3.4 3.4 0 0 1 1.6-1.8', 'rgba(255,255,255,.65)', 1.4)) +
+    line('M21.5 13c3-4.6 6.4-6 9.6-5', 'rgba(255,255,255,.7)', 1.4, 'stroke-dasharray="1.6 2.6"') +
+    `<circle cx="35" cy="10" r="3.6" fill="${C.cream}" ${O}/>` + `<circle cx="33.9" cy="8.9" r=".9" fill="#fff" ${N}/>`;
+
+  A.reeks = tile('Arcade') + shadow(24, 40.5, 15) +
+    `<circle cx="24" cy="24" r="15.5" fill="${C.navy}" ${O}/>` +
+    `<circle cx="24" cy="14.5" r="5.4" fill="${C.green}" ${O}/><circle cx="33.5" cy="24" r="5.4" fill="${C.red}" ${O}/>` +
+    `<circle cx="24" cy="33.5" r="5.4" fill="${C.yellow}" ${O}/><circle cx="14.5" cy="24" r="5.4" fill="${C.blue}" ${O}/>` +
+    `<circle cx="24" cy="24" r="2.6" fill="${C.cream}" ${T}/>` +
+    `<g fill="${HL}" ${N}><circle cx="22.4" cy="12.9" r="1.1"/><circle cx="31.9" cy="22.4" r="1.1"/><circle cx="22.4" cy="31.9" r="1.3"/><circle cx="12.9" cy="22.4" r="1.1"/></g>`;
+
+  A.reflex = tile('Arcade') + shadow(24, 40.5, 15) +
+    button(24, 22.5, 12.5, C.yellow, '#C99A1E') +
+    `<circle cx="24" cy="22.5" r="9.4" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="1.4"/>` +
+    `<path d="M26 13l-7.2 11h5l-2.6 9.4 8.6-12h-5.2z" fill="${C.red}" ${T}/>` +
+    glint('M14.2 19a10 10 0 0 1 3.6-4.6') +
+    line('M39 9.5l-2.2 2.2M41.5 15.5h-3M33.5 7l-.6 3', C.yellow, 1.8);
+
+  A.reactieduel = tile('Arcade') + shadow(24, 40.5, 17) +
+    `<rect x="5" y="23" width="38" height="14" rx="7" fill="${C.navy}" ${O}/>` +
+    button(14.5, 25.5, 7.6, C.blue, '#24508C') + button(33.5, 25.5, 7.6, C.yellow, '#C99A1E') +
+    glint('M10.6 24a4.6 4.6 0 0 1 2.4-2.6') + glint('M29.6 24a4.6 4.6 0 0 1 2.4-2.6') +
+    `<path d="M25.6 6.5l-5.4 7.8h3.6l-1.6 6.8 6.4-8.6h-3.8z" fill="${C.cream}" ${T}/>`;
+
+  const bc = (i) => 13.3 + i * 10.7;
+  const X = (i, j) => `<path d="M${bc(i) - 2.4} ${bc(j) - 2.4}l4.8 4.8M${bc(i) + 2.4} ${bc(j) - 2.4}l-4.8 4.8" fill="none" stroke="${K}" stroke-width="5.6" stroke-linecap="round"/><path d="M${bc(i) - 2.4} ${bc(j) - 2.4}l4.8 4.8M${bc(i) + 2.4} ${bc(j) - 2.4}l-4.8 4.8" fill="none" stroke="${C.red}" stroke-width="2.6" stroke-linecap="round"/>`;
+  const Oo = (i, j) => `<circle cx="${bc(i)}" cy="${bc(j)}" r="4" fill="${C.blue}" stroke="${K}" stroke-width="1.6"/><circle cx="${bc(i)}" cy="${bc(j)}" r="1.5" fill="${C.woodL}" stroke="${K}" stroke-width="1.2"/>`;
+  A.bke = tile('Bord') + shadow(24, 41, 16) +
+    `<rect x="7" y="7" width="34" height="34" rx="5" fill="${C.woodL}" ${O}/>` +
+    line('M18.65 10.5v27M29.35 10.5v27M10.5 18.65h27M10.5 29.35h27', '#8A5A35', 2.4) +
+    X(0, 0) + X(1, 1) + Oo(2, 0) + Oo(1, 2);
+
+  const vc = [13.5, 20.5, 27.5, 34.5], vr = [18, 24.5, 31];
+  const V4 = ['..y.', '.yr.', 'yrry'];
+  A.vieropeenrij = tile('Bord') + shadow(24, 41, 16) +
+    `<rect x="8.5" y="33" width="4.5" height="7" rx="1.2" fill="${C.navy}" ${O}/><rect x="35" y="33" width="4.5" height="7" rx="1.2" fill="${C.navy}" ${O}/>` +
+    `<rect x="8" y="12.5" width="32" height="24" rx="3.5" fill="${C.blue}" ${O}/>` +
+    line('M10.5 15h27', HL, 1.2) +
+    V4.map((r, j) => r.split('').map((v, i) => `<circle cx="${vc[i]}" cy="${vr[j]}" r="2.7" fill="${v === 'y' ? C.yellow : v === 'r' ? C.red : C.navy}" stroke="${K}" stroke-width="1.4"/>`).join('')).join('') +
+    line('M18.5 3.8v2M22.5 3.8v2', 'rgba(255,255,255,.6)', 1.2) +
+    `<circle cx="20.5" cy="8.6" r="2.9" fill="${C.red}" stroke="${K}" stroke-width="1.6"/>`;
+
+  const rc = (i) => 13.3 + i * 10.7;
+  const disc = (i, j, dark) => `<circle cx="${rc(i)}" cy="${rc(j) + 1.6}" r="4.3" fill="${dark ? '#100D16' : '#CFC3A8'}" ${O}/><circle cx="${rc(i)}" cy="${rc(j)}" r="4.3" fill="${dark ? C.navy : C.paper}" ${O}/><circle cx="${rc(i) - 1.4}" cy="${rc(j) - 1.4}" r="1" fill="${dark ? 'rgba(255,255,255,.35)' : '#fff'}" ${N}/>`;
+  A.reversi = tile('Bord') + shadow(24, 41, 16) +
+    `<rect x="7" y="7" width="34" height="34" rx="5" fill="${C.felt}" ${O}/>` +
+    line('M18.65 9.5v29M29.35 9.5v29M9.5 18.65h29M9.5 29.35h29', C.feltD, 1.6) +
+    disc(1, 0, true) + disc(0, 1, true) + disc(1, 1, false) + disc(2, 1, false) + disc(1, 2, true) + disc(2, 2, false);
+
+  const kd = [12.5, 22.5, 32.5], kr = [13.5, 23.5, 33.5];
+  A.kamertje = tile('Bord') + shadow(24, 40.5, 15) + rot(-3, 24, 24,
+    `<rect x="7" y="7.5" width="31" height="32" rx="2.5" fill="${C.paper}" ${O}/>` +
+    `<rect x="12.5" y="13.5" width="10" height="10" fill="#9DBCE6" ${N}/>` +
+    line('M15 21l5-5M15.5 17.5l2-2M18 21l2.5-2.5', C.blue, 1.1) +
+    line('M12.5 13.5h10v10h-10z', C.blue, 2) +
+    line('M22.5 13.5h10v10M12.5 23.5v10', C.red, 2) +
+    kd.map((x) => kr.map((y) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${K}" ${N}/>`).join('')).join('')) +
+    `<g transform="translate(28.5 32.5) rotate(-45)"><path d="M0 0l4.6-2.4v4.8z" fill="${C.woodL}" ${T}/><path d="M0 0l1.6-.85v1.7z" fill="${K}" ${N}/><rect x="4.6" y="-2.4" width="10.5" height="4.8" fill="${C.yellow}" ${T}/><rect x="15.1" y="-2.4" width="3.4" height="4.8" rx="1" fill="${C.pink}" ${T}/></g>`;
+
+  A.zeeslag = tile('Bord') + shadow(24, 41, 16) +
+    line('M26 8v8', K, 1.6) + `<path d="M26 8.2l5 1.8-5 1.8z" fill="${C.red}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>` +
+    `<rect x="20.5" y="14.5" width="4.5" height="7" rx="1" fill="${C.red}" ${O}/>` +
+    `<rect x="15" y="19.5" width="17" height="7" rx="1.2" fill="${C.cream}" ${O}/>` +
+    line('M18.2 22.5h2M23 22.5h2M27.6 22.5h2', C.blue, 1.8) +
+    `<path d="M7 26h34l-4.5 8.5H12z" fill="#5D6B80" ${O}/>` +
+    line('M9.5 28.6h29', 'rgba(255,255,255,.3)', 1.2) +
+    `<path d="M5.5 34.5c2.2-1.8 4.4-1.8 6.6 0s4.4 1.8 6.6 0 4.4-1.8 6.6 0 4.4 1.8 6.6 0 4.4-1.8 6.6 0 2.6 1.3 4.2.8V38a3.2 3.2 0 0 1-3.2 3.2H8.7A3.2 3.2 0 0 1 5.5 38z" fill="${C.blue}" ${O}/>` +
+    line('M10 38h3.5M22 38.5h4M33 38h3', 'rgba(255,255,255,.5)', 1.2);
+
+  const mini = (d, x, y, col) => `<path d="${d}" transform="translate(${x} ${y}) scale(.4) translate(${-x} ${-y})" fill="${col}" ${N}/>`;
+  A.pesten = tile('Kaart') + shadow(24, 41, 15) +
+    rot(-24, 24, 40, cardBack(17, 9, 14, 21, C.red)) +
+    rot(0, 24, 40, card(17, 8.5, 14, 21, C.cream) + `<path d="${spade(24, 18.5)}" fill="${C.navy}" ${T}/>` + mini(spade(20, 12.6), 20, 12.6, C.navy)) +
+    rot(24, 24, 40, card(17, 9, 14, 21, C.cream) + `<path d="${heart(24, 18.8)}" fill="${C.red}" ${T}/>` + mini(heart(20, 12.6), 20, 12.6, C.red));
+
+  A.solitaire = tile('Kaart') + shadow(24, 41.5, 15) +
+    rot(9, 24, 24, cardBack(14, 9, 21, 29, C.red)) +
+    rot(-5, 24, 24, cardBack(13, 9.5, 21, 29, C.navy)) +
+    card(13.5, 9.5, 21, 29, C.cream) +
+    `<path d="${spade(0, 0)}" transform="translate(24 24.5) scale(1.45)" fill="${C.navy}" stroke="${K}" stroke-width="1.1" stroke-linejoin="round"/>` +
+    line('M16 17.2l1.7-4.6 1.7 4.6M16.7 15.6h2', C.navy, 1.4) +
+    line('M32 31.8l-1.7 4.6-1.7-4.6M31.3 33.4h-2', C.navy, 1.4);
+
+  App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);

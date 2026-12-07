@@ -15,7 +15,31 @@
   .lo button.on::before { background: var(--p-yellow); box-shadow: inset 0 -4px 0 var(--p-orange), 0 0 0 4px color-mix(in srgb, var(--p-yellow) 30%, transparent), 0 0 22px 6px color-mix(in srgb, var(--p-yellow) 55%, transparent); animation: lo-on .22s var(--ease); }
   .lo button.on::after { background: rgba(255, 255, 255, .85); }
   @keyframes lo-on { 0% { transform: scale(.85); filter: brightness(1.4); } 100% { transform: none; filter: none; } }
+  .lo button.s2 { background: color-mix(in srgb, var(--p-red) 22%, var(--p-navy)); }
+  .lo button.s2::before { background: var(--p-red); box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--ill-ink) 35%, var(--p-red)), 0 0 0 4px color-mix(in srgb, var(--p-red) 30%, transparent), 0 0 22px 6px color-mix(in srgb, var(--p-red) 50%, transparent); animation: lo-on .22s var(--ease); }
+  .lo button.s2::after { background: rgba(255, 255, 255, .8); }
+  .lo.diag button::before { border-radius: 30%; transform: rotate(45deg); }
+  .lo-legend { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 420px; }
   `;
+  /* Varianten: klassiek (plus), schuin (diagonaal), drie standen (uit → geel → rood → uit) en groot (7×7). */
+  const VARS = [['std', 'Klassiek'], ['diag', 'Schuin'], ['tri', 'Drie standen'], ['big', '7×7']];
+  const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
+  const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
+
+  /* Levels: vaste puzzels per level (zelfde seed = zelfde bord), steeds groter en met meer zetten. */
+  const LEVELS = (() => {
+    const out = [];
+    const add = (n, presses, v, extra) => out.push(Object.assign({ n, presses, var: v }, extra || {}));
+    [[3, 1], [3, 2], [3, 2], [3, 3], [4, 2], [4, 3], [4, 3], [4, 4], [4, 4], [4, 5]].forEach(([n, p]) => add(n, p, 'std'));
+    [4, 5, 5, 6, 6, 7, 7, 8, 9, 10].forEach((p) => add(5, p, 'std'));
+    [[4, 2], [4, 3], [5, 3], [5, 4], [5, 4], [5, 5], [5, 6], [5, 6], [5, 7], [5, 8]].forEach(([n, p]) => add(n, p, 'diag'));
+    [[3, 2], [3, 3], [4, 3], [4, 4], [4, 5], [5, 4], [5, 5], [5, 6], [5, 7], [5, 8]].forEach(([n, p]) => add(n, p, 'tri'));
+    [[6, 6], [6, 7], [6, 8], [6, 9], [6, 10], [7, 8], [7, 9], [7, 10], [7, 12], [7, 14]].forEach(([n, p]) => add(n, p, 'std'));
+    [[5, 8, 'std'], [6, 8, 'diag'], [6, 6, 'tri'], [6, 11, 'std'], [7, 10, 'diag'], [6, 8, 'tri'], [7, 14, 'std'], [7, 12, 'diag'], [7, 9, 'tri'], [7, 16, 'std']].forEach(([n, p, v]) => add(n, p, v, { limit: Math.round(p * 1.5) + 2 }));
+    return out;
+  })();
+  const VNAME = { std: '', diag: ' schuin', tri: ' met drie standen' };
+
   App.register({
     id: 'lichtjes', name: 'Lichtjes uit', cat: 'Logica',
     desc: 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.',
@@ -24,27 +48,77 @@
     score: { unit: 'moves', better: 'min' },
     icon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? v + ' opgelost' : null; },
-    help: '<p>Tik op een lamp om die lamp en de lampen erboven, eronder, links en rechts om te schakelen. Doe alle lampen uit in zo weinig mogelijk zetten.</p>',
+    help: `<p>Tik op een lamp om die lamp en de lampen erboven, eronder, links en rechts om te schakelen. Doe alle lampen uit in zo weinig mogelijk zetten.</p>
+      <h3>Varianten</h3><ul>
+      <li><b>Klassiek</b>: een tik schakelt de lamp en zijn vier buren (boven, onder, links, rechts).</li>
+      <li><b>Schuin</b>: een tik schakelt de lamp en zijn vier schuine buren.</li>
+      <li><b>Drie standen</b>: elke lamp gaat van uit naar geel naar rood en weer uit. Alles moet uit.</li>
+      <li><b>7×7</b>: het klassieke spel op een groot bord.</li></ul>
+      <p>In de <b>levels</b> los je vaste puzzels op. Sterren krijg je door binnen het doel te blijven; sommige levels hebben een maximum aantal zetten.</p>`,
     css,
+    levels: {
+      count: LEVELS.length,
+      get(k) {
+        const L = LEVELS[k - 1];
+        const options = { n: L.n, presses: L.presses, var: L.var };
+        if (L.limit) options.limit = L.limit;
+        const par = L.presses;
+        return {
+          options,
+          goal: L.limit ? 'Alles uit in hoogstens ' + L.limit + ' zetten' : 'Alles uit' + VNAME[L.var] + ', doel ' + par + ' zetten',
+          pass: (r) => r.win && (!L.limit || r.score <= L.limit),
+          stars: [L.limit || par * 3, Math.round(par * 1.5), par],
+        };
+      },
+      worlds: [['Waakvlam', 1], ['Kaarslicht', 11], ['Schuine schaduw', 21], ['Drie standen', 31], ['Grote zaal', 41], ['Vuurwerk', 51]],
+    },
+    achievements: [
+      { id: 'zuinig', name: 'Zuinig', desc: 'Los Moeilijk op in minder zetten dan het doel.', icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.lvl === 2 && e.data.var === 'std' && e.score < e.data.par },
+      { id: 'diag', name: 'Schuin denken', desc: 'Los de variant Schuin op.', icon: 'star', test: (e) => e.win && e.data && e.data.var === 'diag' },
+      { id: 'tri', name: 'Stoplicht', desc: 'Los een puzzel met drie standen op.', icon: 'flame', test: (e) => e.win && e.data && e.data.var === 'tri' },
+      { id: 'big', name: 'Grote schoonmaak', desc: 'Los een bord van 7×7 op.', icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 7 },
+      { id: 'snel', name: 'Lichtflits', desc: 'Doe alle lampen uit binnen 10 seconden.', icon: 'bolt', test: (e) => e.win && e.data && e.data.time < 10 && e.data.n >= 5 },
+      { id: 'precies', name: 'Precisiewerk', desc: 'Los een level met zettenlimiet op met drie sterren.', icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
+      { id: 'w100', name: 'Netbeheerder', desc: 'Los 100 puzzels op.', icon: 'crown', test: () => App.records('lichtjes').get('stat:wins', 0) >= 100 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
-      const lvl = ctx.option('lvl', 1), n = 5, presses = [5, 9, 14][lvl];
+      const isLevel = ctx.mode === 'level';
+      const lvl = isLevel ? 1 : ctx.option('lvl', 1);
+      const v = isLevel ? lvOpt(ctx, 'var', 'std') : vOpt(ctx, 'var', 'std');
+      const kind = v === 'big' ? 'std' : v;
+      const n = isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
+      const presses = isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
+      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : 0;
+      const mod = kind === 'tri' ? 3 : 2;
+      const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
       const g = Array(n * n).fill(0);
-      const flip = (i) => { const r = (i / n) | 0, c = i % n; [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] ^= 1; }); };
-      ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach(flip);
-      if (!g.includes(1)) flip(12);
-      let moves = 0, done = false;
-      const bar = ctx.bar([{ key: 'm', label: 'Zetten', value: 0 }, { key: 'par', label: 'Doel', value: '≤ ' + presses }, { key: 'on', label: 'Aan', value: '' }]);
-      const seg = ctx.optionSeg('lvl', [[0, 'Makkelijk'], [1, 'Normaal'], [2, 'Moeilijk']], 1);
-      const board = h('div', { class: 'lo board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)` } });
+      const flip = (i, d) => { const r = (i / n) | 0, c = i % n; dirs.forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] = (g[rr * n + cc] + (d || 1)) % mod; }); };
+      // schudden: tikken 'achteruit', zodat precies dezelfde tikken het bord weer uit zetten
+      ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach((i) => flip(i, mod - 1));
+      if (!g.some(Boolean)) flip((n * n) >> 1, mod - 1);
+      let moves = 0, done = false, t0 = 0;
+      const bar = ctx.bar([{ key: 'm', label: 'Zetten', value: 0 }, { key: 'par', label: limit ? 'Maximaal' : 'Doel', value: limit ? limit : '≤ ' + presses }, { key: 'on', label: 'Aan', value: '' }]);
+      const seg = isLevel ? null : ctx.optionSeg('lvl', [[0, 'Makkelijk'], [1, 'Normaal'], [2, 'Moeilijk']], 1);
+      const vseg = isLevel ? null : ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const board = h('div', { class: 'lo board' + (kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
       const cells = g.map((_, i) => { const b = h('button', { 'aria-label': 'lamp', onclick: () => tap(i) }); board.appendChild(b); return b; });
-      function render() { cells.forEach((b, i) => b.classList.toggle('on', !!g[i])); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }
+      function render() { cells.forEach((b, i) => { b.classList.toggle('on', g[i] === 1); b.classList.toggle('s2', g[i] === 2); }); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }
       function tap(i) {
         if (done) return;
+        if (!t0) t0 = performance.now();
         flip(i); moves++; ctx.tone(g[i] ? 880 : 520, 0.06, 'sine', 0.04); render();
-        if (!g.includes(1)) { done = true; ctx.setStat('wins', ctx.stat('wins', 0) + 1); ctx.finish({ win: true, score: moves, title: 'Alles donker', text: moves <= presses ? 'Binnen het doel, knap.' : 'Opgelost! Lukt het ook binnen ' + presses + ' zetten?', stats: [['Zetten', moves], ['Doel', presses]] }); }
+        const data = { var: kind, n, par: presses, lvl, limit, time: (performance.now() - t0) / 1000 };
+        if (!g.some(Boolean)) {
+          done = true; ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+          ctx.finish({ win: true, score: moves, data, title: 'Alles donker', text: moves <= presses ? 'Binnen het doel, knap.' : 'Opgelost! Lukt het ook binnen ' + presses + ' zetten?', stats: [['Zetten', moves], ['Doel', presses]] });
+        } else if (limit && moves >= limit) {
+          done = true;
+          ctx.finish({ win: false, score: moves, data, title: 'Zetten op', text: 'Je had maximaal ' + limit + ' zetten. Probeer het nog eens.', stats: [['Zetten', moves], ['Nog aan', g.filter(Boolean).length]] });
+        }
       }
-      root.append(bar, h('div', { class: 'g-row' }, seg), board);
+      const legend = kind === 'tri' ? 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.' : kind === 'diag' ? 'Een tik schakelt de lamp en zijn schuine buren.' : null;
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, legend ? h('div', { class: 'lo-legend' }, legend) : '');
       render();
     },
   });

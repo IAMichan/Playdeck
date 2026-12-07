@@ -1,6 +1,31 @@
 (function () {
-  const CATS = { "Dieren": "olifant giraffe krokodil kangoeroe pinguin dolfijn eekhoorn schildpad vlinder libelle egeltje nijlpaard neushoorn zeehond flamingo papegaai struisvogel chimpansee luipaard jaguar hamster konijn kameel dromedaris wasbeer stinkdier vleermuis kikker salamander hagedis octopus kwallen zeepaardje walrus ijsbeer pelikaan ooievaar kolibrie spinnen sprinkhaan", "Eten en drinken": "pannenkoek stroopwafel boterham hagelslag bitterbal frikandel appeltaart chocolade spaghetti lasagne erwtensoep stamppot hutspot oliebol poffertjes ontbijt aardappel komkommer courgette paprika champignon spinazie broccoli bloemkool spruitjes avocado ananas framboos aardbei watermeloen mandarijn sinaasappel citroen pistache hazelnoot pindakaas yoghurt havermout croissant", "In huis": "slaapkamer badkamer keukentafel woonkamer zolder kelder trapleuning schoorsteen vensterbank gordijnen kussen dekbed matras boekenkast wasmachine koelkast vriezer magnetron stofzuiger strijkijzer vaatwasser kapstok voordeur brievenbus deurbel radiator spiegel klerenkast bureau", "Beroepen": "bakker slager timmerman loodgieter elektricien schilder kapper tandarts dokter apotheker brandweerman politieagent leraar juffrouw professor journalist fotograaf architect advocaat rechter piloot stewardess kapitein matroos boerin tuinman postbode chauffeur programmeur ingenieur", "Natuur": "regenboog onweer bliksem donder sneeuwvlok hagelsteen zonsopgang waterval vulkaan woestijn oerwoud gletsjer rivier beekje heuvel bergtop eilanden strand duinen paddenstoel eikenboom kastanje dennenboom zonnebloem madeliefje lavendel brandnetel klaproos", "Vrije tijd": "voetbal hockey tennis zwemmen schaatsen fietsen wandelen kamperen picknick vakantie dierentuin pretpark bioscoop museum theater concert gitaar trompet saxofoon drumstel schaakbord dammen kaartspel puzzelen tekenen knutselen voorlezen", "School": "schooltas potlood liniaal passer rekenmachine schrift woordenboek krijtje schoolbord gymzaal speelplaats klaslokaal huiswerk proefwerk rapport diploma tekenles", "Vervoer": "bromfiets motorfiets autobus vrachtwagen tractor vliegtuig helikopter zeilboot roeiboot veerpont luchtballon caravan camper ambulance skateboard", "Kleding": "spijkerbroek trainingspak regenjas winterjas sjaaltje handschoen sokken pantoffels laarzen sandalen sneakers stropdas overhemd blouse vestje pyjama badpak zwembroek ochtendjas capuchon riempje zonnebril horloge armband halsketting oorbellen", "Lichaam": "schouder elleboog vingers knieschijf wenkbrauw wimpers neusgat tandvlees hersenen longen nieren ruggengraat enkels voetzool duimnagel kuiten bovenarm", "Landen": "nederland frankrijk duitsland spanje portugal oostenrijk zwitserland denemarken zweden noorwegen finland ierland engeland schotland hongarije griekenland turkije marokko egypte canada mexico australie" };
+  const CATS = {"Dieren": "olifant giraffe krokodil kangoeroe pinguin dolfijn eekhoorn schildpad vlinder libelle egeltje nijlpaard neushoorn zeehond flamingo papegaai struisvogel chimpansee luipaard jaguar hamster konijn kameel dromedaris wasbeer stinkdier vleermuis kikker salamander hagedis octopus kwallen zeepaardje walrus ijsbeer pelikaan ooievaar kolibrie spinnen sprinkhaan gorilla leeuwin tijger panter antilope stekelvarken goudvis parkiet kanarie zwaluw roodborstje specht buizerd adelaar reiger kalkoen kuiken kievit zeemeeuw zeester inktvis garnaal kreeft mossel oester makreel karper paling regenworm duizendpoot mestkever hommel kameleon leguaan alligator alpaca luiaard miereneter gordeldier stokstaartje tekkel poedel dalmatier labrador veulen buffel", "Eten en drinken": "pannenkoek stroopwafel boterham hagelslag bitterbal frikandel appeltaart chocolade spaghetti lasagne erwtensoep stamppot hutspot oliebol poffertjes ontbijt aardappel komkommer courgette paprika champignon spinazie broccoli bloemkool spruitjes avocado ananas framboos aardbei watermeloen mandarijn sinaasappel citroen pistache hazelnoot pindakaas yoghurt havermout croissant kroket zuurkool boerenkool rookworst kibbeling mayonaise ketchup mosterd appelmoes speculaas pepernoot kruidnoot ontbijtkoek tompoes muisjes pudding griesmeel beschuit krentenbol macaroni ravioli risotto couscous tortilla limonade karnemelk koffie cappuccino smoothie milkshake kippensoep groentesoep doperwten wortel radijs pompoen aubergine artisjok asperge rabarber bosbessen grapefruit perzik abrikoos pruimen druiven kersen meloen", "In huis": "slaapkamer badkamer keukentafel woonkamer zolder kelder trapleuning schoorsteen vensterbank gordijnen kussen dekbed matras boekenkast wasmachine koelkast vriezer magnetron stofzuiger strijkijzer vaatwasser kapstok voordeur brievenbus deurbel radiator spiegel klerenkast bureau theepot vloerkleed lampenkap bankstel fauteuil schilderij fotolijst wekker stopcontact lichtknop afzuigkap gootsteen douchekop handdoek zeepbakje wasmand droogrek strijkplank broodrooster waterkoker koffiezetter kookplaat schemerlamp nachtkastje kledingkast speelkamer werkkamer", "Beroepen": "bakker slager timmerman loodgieter elektricien schilder kapper tandarts dokter apotheker brandweerman politieagent leraar juffrouw professor journalist fotograaf architect advocaat rechter piloot stewardess kapitein matroos boerin tuinman postbode chauffeur programmeur ingenieur verpleger dierenarts boswachter vuilnisman glazenwasser schoonmaker secretaresse accountant muzikant danseres acteur schrijver kunstenaar ontwerper monteur stratenmaker metselaar dakdekker visser bloemist opticien kleermaker schoenmaker conducteur machinist verkoper makelaar notaris burgemeester", "Natuur": "regenboog onweer bliksem donder sneeuwvlok hagelsteen zonsopgang waterval vulkaan woestijn oerwoud gletsjer rivier beekje heuvel bergtop eilanden strand duinen paddenstoel eikenboom kastanje dennenboom zonnebloem madeliefje lavendel brandnetel klaproos moeras vijver polder weiland heideveld grotten stalactiet oceaan getijden zandbank regenwoud savanne toendra mistbank dauwdruppel windhoos orkaan tornado aardbeving tsunami dennenappel boomstronk varens", "Vrije tijd": "voetbal hockey tennis zwemmen schaatsen fietsen wandelen kamperen picknick vakantie dierentuin pretpark bioscoop museum theater concert gitaar trompet saxofoon drumstel schaakbord dammen kaartspel puzzelen tekenen knutselen voorlezen dansles zingen breien fotograferen vissen tuinieren bowlen minigolf bordspel speurtocht", "School": "schooltas potlood liniaal passer rekenmachine schrift woordenboek krijtje schoolbord gymzaal speelplaats klaslokaal huiswerk proefwerk rapport diploma tekenles kleurpotlood plakboek agenda boekentas rekenles taalles geschiedenis schoolreisje schoolplein meester klasgenoot leesboek dictee spreekbeurt", "Vervoer": "bromfiets motorfiets autobus vrachtwagen tractor vliegtuig helikopter zeilboot roeiboot veerpont luchtballon caravan camper ambulance skateboard motorboot zeppelin onderzeeboot stoomtrein sneltrein taxibus bakfiets tandem scooter driewieler speedboot cruiseschip vrachtschip", "Kleding": "spijkerbroek trainingspak regenjas winterjas sjaaltje handschoen sokken pantoffels laarzen sandalen sneakers stropdas overhemd blouse vestje pyjama badpak zwembroek ochtendjas capuchon riempje zonnebril horloge armband halsketting oorbellen bodywarmer colbert coltrui legging pantalon tuinbroek onderbroek bretels klompen regenlaarzen oorwarmers wanten zonnehoed bolhoed jurkje", "Lichaam": "schouder elleboog vingers knieschijf wenkbrauw wimpers neusgat tandvlees hersenen longen nieren ruggengraat enkels voetzool duimnagel kuiten bovenarm voorhoofd oorlel wangen hielen polsen knokkels nekwervel schedel spieren darmen bloedvaten zenuwen", "Landen": "nederland frankrijk duitsland spanje portugal oostenrijk zwitserland denemarken zweden noorwegen finland ierland engeland schotland hongarije griekenland turkije marokko egypte canada mexico luxemburg slowakije bulgarije rusland litouwen letland estland ijsland thailand vietnam filipijnen colombia nigeria tanzania", "Muziekinstrumenten": "altviool contrabas klarinet dwarsfluit blokfluit trombone harmonica accordeon xylofoon tamboerijn triangel castagnetten keyboard ukelele mandoline kerkorgel trommel bekken pauken doedelzak panfluit didgeridoo marimba piccolo basgitaar synthesizer", "Sport": "basketbal volleybal handbal korfbal honkbal softbal badminton tafeltennis squash boksen judoka karate taekwondo worstelen turnen atletiek hoogspringen verspringen marathon triathlon wielrennen mountainbike snowboarden surfen zeilen roeien kanovaren waterpolo duiken golfen biljarten darten schermen paardrijden klimmen boulderen", "Gereedschap": "handzaag beitel nijptang waterpas duimstok rolmaat boormachine schuurpapier spijkers schroeven moersleutel inbussleutel verfkwast verfroller ladder kruiwagen schoffel snoeischaar grasmaaier heggenschaar gieter tuinslang plamuurmes breekijzer zaklamp plakband lijmpistool nietmachine", "Feest": "verjaardag slingers ballonnen cadeautje kaarsjes confetti feestmuts uitnodiging sinterklaas pepernoten kerstboom kerstman kerstballen oliebollen vuurwerk nieuwjaar carnaval koningsdag vrijmarkt paashaas paaseieren bruiloft bruidstaart polonaise karaoke discobal feestje cadeaupapier", "Ruimte": "astronaut ruimteschip planeet melkweg zonnestelsel mercurius jupiter saturnus neptunus uranus telescoop satelliet komeet meteoriet sterrenbeeld maanlanding lichtjaar supernova heelal universum zonnevlek eclips ruimtepak aftellen buitenaards", "Steden": "amsterdam rotterdam utrecht eindhoven groningen tilburg almere nijmegen apeldoorn haarlem arnhem enschede amersfoort zaandam maastricht leiden dordrecht zoetermeer zwolle deventer alkmaar leeuwarden hilversum antwerpen brussel brugge leuven mechelen oostende hasselt kortrijk", "Planten en bloemen": "narcis hyacint krokus sneeuwklokje margriet orchidee chrysant pioenroos geranium begonia cactus klimop paardenbloem boterbloem korenbloem waterlelie clematis hortensia rododendron rozenstruik treurwilg berkenboom beukenboom lindeboom palmboom bonsai", "Sprookjes": "sneeuwwitje assepoester doornroosje roodkapje tovenaar heksenketel toverstaf eenhoorn kabouter zeemeermin prinses kroonprins kasteel kerker schatkist toverdrank betoverd heksenhoed sprookjesbos trollen weerwolf vampier spookhuis pompoenkoets", "Computer": "toetsenbord beeldscherm muismat printer laptop tablet smartphone internet website wachtwoord download software computer koptelefoon oortjes oplader stekker batterij webcam microfoon luidspreker spelcomputer zoekmachine programma bestand prullenbak bureaublad", "Speelgoed": "knikkers springtouw vlieger bouwblokken knuffelbeer poppenhuis teddybeer treinbaan trampoline schommel glijbaan zandbak wipwap hobbelpaard skelter waterpistool ballenbak puzzelstuk kleurboek stoepkrijt bellenblaas marionet dobbelsteen poppenwagen"};
   const MAX = 10;
+  const variant = (ctx, k, d, ok) => {
+    const lk = ctx.session && ctx.session.options;
+    if (lk && k in lk) return ctx.option(k, d);
+    if (ctx.mode !== 'solo') return d;
+    const v = ctx.setting(k, d);
+    return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
+  };
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const RACE = 60;
+
+  // Levels: langere woorden, minder levens, geen categorie als hint en tot slot tegen de klok.
+  const WORLDS = [['Oefenen', 1], ['Gevorderd', 13], ['Lange woorden', 25], ['Blind', 37], ['Tegen de klok', 49]];
+  function levelCfg(n) {
+    const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
+    const o = [
+      { min: 6, max: 7, lives: k < 6 ? 10 : 9 },
+      { min: 7, max: 9, lives: k < 6 ? 9 : 8 },
+      { min: 9, max: 12, lives: k < 4 ? 8 : k < 8 ? 7 : 6 },
+      { min: 6, max: 10, lives: k < 4 ? 9 : k < 8 ? 8 : 7, blind: 1 },
+      { min: 7, max: 12, lives: k < 6 ? 8 : 7, time: 75 - Math.floor(k / 3) * 10, blind: k >= 8 ? 1 : 0 },
+    ][w];
+    const options = { minLen: o.min, maxLen: o.max, lives: o.lives, blind: o.blind || 0, time: o.time || 0 };
+    const goal = 'Raad een woord van ' + o.min + ' tot ' + o.max + ' letters met ' + o.lives + ' levens' + (o.blind ? ', zonder categorie' : '') + (o.time ? ', binnen ' + o.time + ' seconden' : '');
+    return { options, goal, stars: [o.lives - 1, Math.floor(o.lives * 0.5), Math.floor(o.lives * 0.2)] };
+  }
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
   // Galg als platte illustratie: één onderdeel per fout (10 stuks), elk een <g>.
   const K = '#231F2A', WD = '#D9A86C', WDD = '#A8743F';
@@ -69,19 +94,43 @@
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? w + ' geraden' : null; },
     help: `<p>Raad het woord door letters te kiezen. Elke letter die niet in het woord zit, tekent een lijn aan de galg. Na <b>10 fouten</b> is het spel voorbij.</p>
       <ul><li>De categorie staat boven de galg als hint.</li><li>Je score is het aantal fouten: hoe minder, hoe beter.</li>
-      <li>Samen spelen: speler 1 bedenkt een woord, speler 2 raadt.</li><li>Typ met je toetsenbord of tik op de letters.</li></ul>`,
+      <li>Samen spelen: speler 1 bedenkt een woord, speler 2 raadt.</li><li>Typ met je toetsenbord of tik op de letters.</li></ul>
+      <h3>Varianten</h3><ul>
+      <li><b>Blind</b>: je ziet de categorie niet.</li>
+      <li><b>Streng</b>: maar zes fouten in plaats van tien.</li>
+      <li><b>Tijdrace</b>: raad het woord binnen 60 seconden.</li></ul>
+      <p>Ruim 800 woorden in 21 categorieën, van dieren en sport tot sprookjes en gereedschap.</p>
+      <h3>Levels</h3><p>Zestig levels: langere woorden, minder levens, geen hint en tot slot tegen de klok. Minder fouten geeft meer sterren.</p>`,
     css,
+    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    achievements: [
+      { id: 'foutloos', name: 'Foutloos lang', desc: 'Raad een woord van 10 letters of meer zonder fout.', icon: 'bulb', test: (e) => e.win && e.score === 0 && e.data && e.data.len >= 10 },
+      { id: 'blind', name: 'Gedachtelezer', desc: 'Raad een woord zonder de categorie te zien.', icon: 'scan', test: (e) => e.win && e.data && e.data.blind },
+      { id: 'streng', name: 'Ontsnapt', desc: 'Win met de strenge galg van zes fouten.', icon: 'flag', test: (e) => e.win && e.data && e.data.lives <= 6 },
+      { id: 'race', name: 'Snelle denker', desc: 'Raad een woord tegen de klok.', icon: 'clock', test: (e) => e.win && e.data && e.data.time > 0 },
+      { id: 'nippertje', name: 'Aan een zijden draadje', desc: 'Win met nog maar één leven over.', icon: 'flame', test: (e) => e.win && e.data && e.data.lives - e.score === 1 },
+      { id: 'cats', name: 'Wereldwijs', desc: 'Raad woorden uit 10 verschillende categorieën.', icon: 'globe', test: () => App.records('galgje').get('stat:cats', []).length >= 10 },
+      { id: 'honderd', name: 'Woordenkenner', desc: 'Raad in totaal 100 woorden.', icon: 'trophy', test: () => App.records('galgje').get('stat:wins', 0) >= 100 },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
       const duo = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
-      const lvl = duo ? 'all' : ctx.option('lvl', 'all');
+      const isLevel = ctx.mode === 'level';
+      const lvl = duo || isLevel ? 'all' : ctx.option('lvl', 'all');
+      const mode = duo || isLevel ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'blind', 'streng', 'race']);
+      const LIVES = isLevel ? ctx.option('lives', MAX) : mode === 'streng' ? 6 : MAX;
+      const BLIND = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
+      const TIME = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE : 0;
+      const minL = isLevel ? ctx.option('minLen', 6) : 0, maxL = isLevel ? ctx.option('maxLen', 12) : 99;
       const pool = [];
       for (const cat in CATS) for (const w of CATS[cat].split(' ')) {
         if (lvl === 'short' && w.length > 8) continue;
         if (lvl === 'long' && w.length < 9) continue;
+        if (w.length < minL || w.length > maxL) continue;
         pool.push([w, cat]);
       }
-      const seg = duo ? null : ctx.optionSeg('lvl', [['all', 'Alle woorden'], ['short', 'Kort'], ['long', 'Lang']], 'all');
+      const seg = duo || isLevel ? null : ctx.optionSeg('lvl', [['all', 'Alle woorden'], ['short', 'Kort'], ['long', 'Lang']], 'all');
+      const modeSeg = duo ? null : variantSeg(ctx, 'mode', [['classic', 'Klassiek'], ['blind', 'Blind'], ['streng', 'Streng'], ['race', 'Tijdrace']], 'classic');
 
       if (duo) setup(); else play(...ctx.pick(pool));
 
@@ -114,9 +163,12 @@
         const svg = ctx.svg(PARTS.map((p) => p.replace('<g', '<g class="base"')).join('') + '<g class="parts"></g>', 'gg-svg', '0 0 112 126');
         const pic = h('div', { class: 'gg-pic' }, svg);
         const parts = svg.querySelector('.parts');
-        const lives = h('div', { class: 'gg-lives' }, ctx.range(MAX).map(() => h('i')));
-        const info = h('div', { class: 'gg-info' }, h('div', { class: 'gg-cat' }, cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
-        const bar = ctx.bar([{ key: 'f', label: 'Fouten', value: '0 / ' + MAX }, { key: 'l', label: 'Te gaan', value: '', hl: true }]);
+        const lives = h('div', { class: 'gg-lives' }, ctx.range(LIVES).map(() => h('i')));
+        const info = h('div', { class: 'gg-info' }, h('div', { class: 'gg-cat' }, BLIND ? 'Geen hint' : cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
+        const bar = ctx.bar([{ key: 'f', label: 'Fouten', value: '0 / ' + LIVES }, TIME ? { key: 't', label: 'Tijd', value: TIME + 's' } : null, { key: 'l', label: 'Te gaan', value: '', hl: true }].filter(Boolean));
+        let drawn = 0;
+        const clock = TIME ? ctx.timer((sec) => { const left = Math.max(0, TIME - sec); bar.set('t', left + 's'); if (left <= 0 && !over) { miss = LIVES; drawTo(MAX); render(false); end(false, true); } }) : null;
+        function drawTo(n) { while (drawn < n) { parts.insertAdjacentHTML('beforeend', PARTS[drawn].replace(/^<(\w+)/, '<$1 class="on"')); drawn++; } }
         const wordEl = h('div', { class: 'gg-word board', style: { '--n': word.length } }, word.split('').map(() => h('span')));
         const keyEls = {};
         const kb = h('div', { class: 'kb' }, ROWS.map((row) => h('div', { class: 'r' }, row.split('').map((c) => (keyEls[c] = h('button', { onclick: () => guess(c) }, c))))));
@@ -128,7 +180,7 @@
             if (show && !s.textContent) { s.textContent = c; if (fresh) s.classList.add('show'); }
           });
           lives.querySelectorAll('i').forEach((el, i) => el.classList.toggle('used', i < miss));
-          bar.set('f', miss + ' / ' + MAX);
+          bar.set('f', miss + ' / ' + LIVES);
           const left = letters.filter((c) => !guessed.has(c)).length; bar.set('l', left + (left === 1 ? ' letter' : ' letters'));
         }
         function guess(c) {
@@ -137,14 +189,17 @@
           if (word.includes(c)) { keyEls[c].classList.add('hit'); ctx.sfx.good(); }
           else {
             keyEls[c].classList.add('miss'); miss++; ctx.sfx.bad(); ctx.vibrate(20);
-            parts.insertAdjacentHTML('beforeend', PARTS[miss - 1].replace(/^<(\w+)/, '<$1 class="on"'));
+            drawTo(Math.round((miss * MAX) / LIVES));
           }
           render(true);
+          if (clock && !clock.running) clock.start();
           if (letters.every((l) => guessed.has(l))) end(true);
-          else if (miss >= MAX) end(false);
+          else if (miss >= LIVES) end(false);
         }
-        function end(won) {
+        function end(won, timeUp) {
           over = true;
+          if (clock) clock.stop();
+          const data = { len: word.length, lives: LIVES, blind: BLIND, time: TIME, cat };
           if (!won) { svg.classList.add('lost'); word.split('').forEach((c, i) => { const s = wordEl.children[i]; if (!s.textContent) { s.textContent = c; s.classList.add('missed'); } }); }
           else wordEl.classList.add('won');
           const W = word.toUpperCase();
@@ -155,13 +210,16 @@
           }
           if (won) {
             ctx.setStat('wins', ctx.stat('wins', 0) + 1);
-            const nb = ctx.best(lvl) != null & ctx.setBest(lvl, miss, 'min');
-            ctx.timeout(() => ctx.finish({ win: true, score: miss, title: miss === 0 ? 'Foutloos' : 'Geraden', text: 'Het woord was <b>' + W + '</b>.', stats: [['Fouten', miss + ' / ' + MAX, nb], ['Categorie', cat]] }), 700);
-          } else ctx.timeout(() => ctx.finish({ win: false, score: MAX, title: 'Opgehangen', text: 'Het woord was <b>' + W + '</b>.', stats: [['Categorie', cat]] }), 700);
+            const cs = ctx.stat('cats', []); if (!cs.includes(cat)) ctx.setStat('cats', cs.concat(cat));
+            const bk = mode === 'classic' ? lvl : lvl + ':' + mode;
+            const nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, miss, 'min');
+            ctx.timeout(() => ctx.finish({ win: true, score: miss, title: miss === 0 ? 'Foutloos' : 'Geraden', text: 'Het woord was <b>' + W + '</b>.', data, stats: [['Fouten', miss + ' / ' + LIVES, nb], ['Categorie', cat]] }), 700);
+          } else ctx.timeout(() => ctx.finish({ win: false, score: LIVES, title: timeUp ? 'Tijd is om' : 'Opgehangen', text: 'Het woord was <b>' + W + '</b>.', data, stats: [['Categorie', cat]] }), 700);
         }
         ctx.keys((e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^[a-zA-Z]$/.test(e.key)) guess(e.key.toLowerCase()); });
-        root.append(...[seg ? h('div', { class: 'g-row' }, seg) : null, turn, bar, h('div', { class: 'gg-wrap' }, pic, info), wordEl, kb].filter(Boolean));
+        root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, turn, bar, h('div', { class: 'gg-wrap' }, pic, info), wordEl, kb].filter(Boolean));
         render(false);
+        if (clock) clock.start();
       }
     },
   });
