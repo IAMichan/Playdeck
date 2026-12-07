@@ -119,6 +119,7 @@
           h('small', null, lv.into + ' / ' + lv.need + ' XP naar niveau ' + (lv.level + 1)))),
       h('div', { class: 'pf-stats' },
         stat('Potjes', st.played), stat('Gewonnen', st.wins), stat('Reeks', PR.currentStreak() + ' 🔥'), stat('Beste reeks', st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat('Prestaties', Object.keys(got).length + '/' + all.length), stat('Levels', App.levels.totalsAll().passed), stat('Sterren', App.levels.totalsAll().stars + ' ★')),
+      App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
       profilesSection(root),
       section('Prestaties', achGrid(all.filter((a) => !a.game), got)),
       section('Prestaties per spel', h('div', { class: 'ach-games' }, App.games.map((g) => {
