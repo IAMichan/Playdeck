@@ -10,9 +10,13 @@
   const PR = App.progress;
   const T = App.T;
   let active = null; // { net, cancel }
+  let awake = null; // releases the screen wake lock while a code is shown
+  const sleep = () => { if (awake) awake(); awake = null; };
+  const stayAwake = () => { sleep(); awake = App.qr.keepAwake(); };
 
   /** Closes an open connection (called by the router on every screen change). */
   S.lobbyCleanup = function () {
+    sleep();
     if (!active) return;
     try { active.cancel && active.cancel(); } catch (e) {}
     try { active.net && active.net.close(); } catch (e) {}
@@ -82,6 +86,7 @@
 
   /* ---------- start the game as soon as there is a connection ---------- */
   function launch(root, game, net, o) {
+    sleep();
     active = { net };
     const base = { net, host: o.host, seed: o.seed, options: o.options && Object.keys(o.options).length ? o.options : null, opponent: o.opponent, opponentAvatar: o.opponentAvatar };
     if (versus(game)) {
@@ -210,6 +215,7 @@
       host = await App.net.webrtc.host(Object.assign(meMeta(), { g: game.id, s: seed, o: options }));
     } catch (e) { return err(e); }
     active = { cancel: host.cancel };
+    stayAwake();
     if (host.noNetwork) status.replaceWith(noNetwork(game));
     box.innerHTML = App.qr.svg(host.code, 4) || '';
     box.append(h('button', { class: 'btn sm', onclick: () => App.share({ text: host.code }) }, icon('copy'), T('Copy code', 'Kopieer code')));
@@ -233,6 +239,7 @@
     let j;
     try { j = await App.net.webrtc.join(code, meMeta()); } catch (e) { return err(e); }
     active = { cancel: j.cancel };
+    stayAwake();
     // an escape room host (several players): the escape room takes over the connection
     if (j.meta && j.meta.er && App.byId['escape-room']) { active = null; App.escapeJoin = { nearby: j }; return S.go('#/escape-room'); }
     const game = App.byId[j.meta.g];

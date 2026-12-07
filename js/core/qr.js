@@ -17,10 +17,14 @@
     /** SVG string of a QR code; null if the vendor library is missing. */
     svg(text, cell) {
       if (typeof window.qrcode !== 'function') return null;
-      const q = window.qrcode(0, text.length > 600 ? 'L' : 'M');
-      q.addData(text, 'Byte');
+      // Codes in capitals, digits and ':' (Nearby) use the compact alphanumeric mode: fewer, bigger modules.
+      const alnum = /^[0-9A-Z $%*+\-./:]+$/.test(text);
+      // A screen has no dirt or creases: for those codes the lowest error correction is enough, again bigger modules.
+      const q = window.qrcode(0, alnum || text.length > 600 ? 'L' : 'M');
+      q.addData(text, alnum ? 'Alphanumeric' : 'Byte');
       q.make();
-      const n = q.getModuleCount(), c = cell || 4, m = 2;
+      // a white margin of 4 modules, as the standard asks: cameras find the code much faster
+      const n = q.getModuleCount(), c = cell || 4, m = 4;
       let d = '';
       for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k + m} ${r + m}h1v1h-1z`;
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" width="${(n + 2 * m) * c}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
@@ -54,7 +58,12 @@
 
         (async () => {
           try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            // a sharper picture reads a code on another screen from further away
+            const want = { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } };
+            stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false })
+              .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }));
+            const track = stream.getVideoTracks()[0];
+            try { if (track && track.getCapabilities && (track.getCapabilities().focusMode || []).includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) {}
             if (stopped) return stream.getTracks().forEach((t) => t.stop());
             video.srcObject = stream;
             await video.play().catch(() => {});
@@ -72,11 +81,13 @@
                     const codes = await detector.detect(video);
                     if (codes && codes.length) return finish(codes[0].rawValue);
                   } else if (window.jsQR) {
-                    const w = Math.min(640, video.videoWidth), hh = Math.round(w * video.videoHeight / video.videoWidth);
-                    cv.width = w; cv.height = hh;
-                    g.drawImage(video, 0, 0, w, hh);
-                    const img = g.getImageData(0, 0, w, hh);
-                    const r = window.jsQR(img.data, w, hh, { inversionAttempts: 'dontInvert' });
+                    // the square in the middle (where the corners point), at up to 720 px: sharp enough
+                    // for a dense code, small enough to read several times a second
+                    const vw = video.videoWidth, vh = video.videoHeight, side = Math.min(vw, vh), w = Math.min(720, side);
+                    cv.width = w; cv.height = w;
+                    g.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, w, w);
+                    const img = g.getImageData(0, 0, w, w);
+                    const r = window.jsQR(img.data, w, w, { inversionAttempts: 'dontInvert' });
                     if (r && r.data) return finish(r.data);
                   }
                 } catch (e) {}
@@ -90,6 +101,14 @@
         })();
       });
     },
+  };
+  /** Keeps the screen on while a code is shown (so it doesn't dim while the other player aims). Returns release(). */
+  App.qr.keepAwake = function () {
+    let lock = null, done = false;
+    const get = () => { if (!done && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').then((l) => { if (done) l.release(); else lock = l; }).catch(() => {}); };
+    get();
+    document.addEventListener('visibilitychange', get);
+    return () => { done = true; document.removeEventListener('visibilitychange', get); if (lock) lock.release().catch(() => {}); lock = null; };
   };
   App.qr.icon = icon;
 })(window.App);

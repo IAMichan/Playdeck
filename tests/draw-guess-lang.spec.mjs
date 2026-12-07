@@ -27,13 +27,13 @@ test.describe('Draw & Guess across languages @local @chromium-only', () => {
     const A = await player(browser, 'Noord', 'nl'), B = await player(browser, 'Zuid', 'en');
     await A.page.goto('./#/nearby/draw-guess');
     await A.page.getByText('Ik start: toon mijn code').click();
-    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^SPKO1:/);
+    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^PDO2:/);
     const offer = await A.page.evaluate(() => window.__qr);
 
     await B.page.goto('./#/nearby');
     await B.page.getByText("Join: scan the other player's code").click();
     await B.page.evaluate((c) => window.__scan(c), offer);
-    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^SPKA1:/);
+    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^PDA2:/);
     const answer = await B.page.evaluate(() => window.__qr);
     await A.page.locator('#lb-scan').click();
     await A.page.evaluate((c) => window.__scan(c), answer);

@@ -39,13 +39,13 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
     const A = await player(browser, 'Noord'), B = await player(browser, 'Zuid');
     await A.page.goto('./#/nearby/four-in-a-row');
     await A.page.getByText("I'll host: show my code").click();
-    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^SPKO1:/);
+    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^PDO2:/);
     const offer = await A.page.evaluate(() => window.__qr);
 
     await B.page.goto('./#/nearby');
     await B.page.getByText("Join: scan the other player's code").click();
     await B.page.evaluate((c) => window.__scan(c), offer);
-    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^SPKA1:/);
+    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^PDA2:/);
     const answer = await B.page.evaluate(() => window.__qr);
 
     await A.page.locator('#lb-scan').click();
@@ -69,4 +69,36 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
     expect(A.errors.concat(B.errors)).toEqual([]);
     await A.context.close(); await B.context.close();
   });
+});
+
+/* Pairing must be quick: the Nearby code is small (alphanumeric QR, about 50 modules instead of about 100)
+   and a camera still reads it when the picture is a bit blurry. */
+test('Nearby codes are small and read well by a camera @chromium-only', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'WebRTC codes are only tested in Chromium');
+  await skipIntros(page);
+  await page.goto('./');
+  await page.addScriptTag({ url: 'js/vendor/jsqr.js' });
+  const r = await page.evaluate(async () => {
+    const h = await App.net.webrtc.host({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
+    const j = await App.net.webrtc.join(h.code, { n: 'Zuid', a: '🐼' });
+    const modules = (t) => { const svg = App.qr.svg(t, 1); return +/viewBox="0 0 (\d+)/.exec(svg)[1] - 8; };
+    const read = async (text) => {
+      const img = new Image();
+      img.src = 'data:image/svg+xml,' + encodeURIComponent(App.qr.svg(text, 4));
+      await img.decode();
+      const c = document.createElement('canvas'); c.width = c.height = 320;
+      const g = c.getContext('2d');
+      g.filter = 'blur(2px)'; g.fillStyle = '#fff'; g.fillRect(0, 0, 320, 320); g.drawImage(img, 0, 0, 320, 320);
+      const q = window.jsQR(g.getImageData(0, 0, 320, 320).data, 320, 320);
+      return q && q.data;
+    };
+    const back = await App.net.webrtc._unpack(await read(h.code));
+    const out = { offer: modules(h.code), answer: modules(j.code), offerRead: (await read(h.code)) === h.code, answerRead: (await read(j.code)) === j.code, meta: back.meta };
+    h.cancel(); j.cancel();
+    return out;
+  });
+  expect(r.offer).toBeLessThanOrEqual(57);
+  expect(r.answer).toBeLessThanOrEqual(45);
+  expect(r.offerRead && r.answerRead).toBe(true);
+  expect(r.meta).toMatchObject({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
 });

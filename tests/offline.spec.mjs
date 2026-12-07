@@ -71,13 +71,13 @@ test.describe('airplane mode @local @chromium-only', () => {
 
     await A.page.goto('./#/nearby/four-in-a-row');
     await A.page.getByText("I'll host: show my code").click();
-    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^SPKO1:/);
+    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^PDO2:/);
     const offer = await A.page.evaluate(() => window.__qr);
     await expect(A.page.locator('.lb-warn')).toHaveCount(0);
 
     await B.page.getByText("Join: scan the other player's code").click();
     await B.page.evaluate((c) => window.__scan(c), offer);
-    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^SPKA1:/);
+    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^PDA2:/);
     const answer = await B.page.evaluate(() => window.__qr);
 
     await A.page.locator('#lb-scan').click();
