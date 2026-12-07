@@ -4,6 +4,7 @@
   'use strict';
   const { h, icon, store } = App;
   const S = App.shell;
+  const T = App.T;
   let filter = store.get('filter', 'Alles');
   let query = '';
 
@@ -11,13 +12,13 @@
     const fav = S.favs.has(g.id);
     const best = g.bestLabel ? safe(() => g.bestLabel(App.records(g.id))) : null;
     const m = meta[g.id];
-    const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten',
+    const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? T('Remove from favourites', 'Verwijder uit favorieten') : T('Add to favourites', 'Voeg toe aan favorieten'),
       onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
     const lt = App.levels.has(g) ? App.levels.totals(g) : null;
     const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
-      : best ? [h('span', null, 'Beste'), h('b', null, best)]
-      : m && m.plays ? [h('b', null, m.plays), h('span', null, 'keer gespeeld')]
-      : h('span', null, g.cat);
+      : best ? [h('span', null, T('Best', 'Beste')), h('b', null, best)]
+      : m && m.plays ? [h('b', null, m.plays), h('span', null, T(m.plays === 1 ? 'play' : 'plays', 'keer gespeeld'))]
+      : h('span', null, App.catLabel(g.cat));
     return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },
       onclick: () => S.go('#/' + g.id), onkeydown: (e) => { if (e.key === 'Enter') S.go('#/' + g.id); } },
       favBtn,
@@ -26,22 +27,24 @@
       h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
+  /** Filterwaarden ('Alles', 'Favorieten', categoriesleutels) blijven intern; dit is de getoonde tekst. */
+  const chipLabel = (c) => (c === 'Alles' ? T('All', 'Alles') : c === 'Favorieten' ? T('Favourites', 'Favorieten') : App.catLabel(c));
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
     const q = query.trim().toLowerCase();
     if (filter === 'Favorieten' && !favs.includes(g.id)) return false;
     if (App.CATS[filter] && g.cat !== filter) return false;
-    return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + (g.tags || '')).toLowerCase().includes(q);
+    return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + App.catLabel(g.cat) + ' ' + (g.tags || '')).toLowerCase().includes(q);
   }
 
   function featuredCard(g) {
     return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
       h('div', { class: 'f-body' },
-        h('span', { class: 'f-tag', style: { color: App.CATS[g.cat].color } }, App.svg(g.icon), g.cat + (g.badge ? ' · ' + g.badge : '')),
+        h('span', { class: 'f-tag', style: { color: App.CATS[g.cat].color } }, App.svg(g.icon), App.catLabel(g.cat) + (g.badge ? ' · ' + g.badge : '')),
         h('h3', null, g.name),
         h('p', null, g.desc),
-        h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, 'Speel nu', icon('arrowR')))),
+        h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, T('Play now', 'Speel nu'), icon('arrowR')))),
       h('div', { class: 'f-art' }, g.preview ? safe(g.preview) : S.gameIcon(g)));
   }
 
@@ -57,18 +60,18 @@
         h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
           App.profile.avatar(p, 44),
           h('div', { class: 'ps-main' },
-            h('div', { class: 'ps-name' }, h('b', null, p.name), h('span', null, 'Niveau ' + lv.level + ' · ' + lv.title)),
+            h('div', { class: 'ps-name' }, h('b', null, p.name), h('span', null, T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title)),
             h('div', { class: 'progress' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } }))),
-          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: 'Dagelijkse reeks' }, S.art('flame'), streak)),
+          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: T('Daily streak', 'Dagelijkse reeks') }, S.art('flame'), streak)),
         h('button', { class: 'ps-daily' + (done >= daily.length && daily.length ? ' done' : ''), onclick: () => S.go('#/daily') },
           S.art('calendar', 'mt-art'),
-          h('div', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? 'Alles voltooid. Morgen weer!' : done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels')),
+          h('div', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? T('All done. See you tomorrow!', 'Alles voltooid. Morgen weer!') : T(`${done} of ${daily.length} done · same puzzles for everyone`, done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels'))),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
       h('div', { class: 'mode-tiles' },
-        tile('trophy', 'Spelavond', '2 tot 8 spelers', '#/party', 'var(--c-kaart)'),
-        tile('nearby', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
-        tile('online', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
-        tile('friends', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
+        tile('trophy', T('Game night', 'Spelavond'), T('2 to 8 players', '2 tot 8 spelers'), '#/party', 'var(--c-kaart)'),
+        tile('nearby', T('Nearby', 'Dichtbij'), T('No internet needed', 'Zonder internet'), '#/nearby', 'var(--c-woord)'),
+        tile('online', 'Online', App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden'), '#/online', 'var(--c-logica)'),
+        tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)')));
   }
 
   S.renderHome = function () {
@@ -81,40 +84,40 @@
     const gridEl = h('div', { class: 'grid' });
     const fill = () => {
       const list = games.filter((g) => matches(g, favs));
-      gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, 'Geen spellen gevonden.')]));
+      gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, T('No games found.', 'Geen spellen gevonden.'))]));
     };
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
       h('button', { class: 'chip' + (filter === c ? ' active' : ''), onclick: () => { filter = c; store.set('filter', c); S.render(); } },
-        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c, h('span', { class: 'n' }, counts[c] || 0))));
+        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);
     const featured = games.find((g) => g.featured);
     const hr = new Date().getHours();
-    const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
+    const greet = hr < 6 ? T('Good night', 'Goedenacht') : hr < 12 ? T('Good morning', 'Goedemorgen') : hr < 18 ? T('Good afternoon', 'Goedemiddag') : T('Good evening', 'Goedenavond');
     const showExtras = !query && filter === 'Alles';
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
-        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? 'Klaar voor offline gebruik' : 'Offline, alles werkt gewoon'),
-        h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, 'Wat spelen we?')),
-        h('p', null, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.')),
+        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? T('Ready for offline use', 'Klaar voor offline gebruik') : T('Offline, everything still works', 'Offline, alles werkt gewoon')),
+        h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, T('What shall we play?', 'Wat spelen we?'))),
+        h('p', null, T(`${games.length} games. No account, no ads, no internet needed.`, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.'))),
       showExtras ? playStrip() : null,
       h('div', { class: 'search' }, icon('search'),
-        h('input', { type: 'search', placeholder: 'Zoek een spel…', value: query, 'aria-label': 'Zoek een spel', oninput: (e) => { query = e.target.value; fill(); } }),
+        h('input', { type: 'search', placeholder: T('Search for a game…', 'Zoek een spel…'), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: (e) => { query = e.target.value; fill(); } }),
         h('kbd', null, '/')),
-      showExtras && featured ? [h('div', { class: 'section-h' }, h('h2', null, 'Uitgelicht')), featuredCard(featured)] : null,
+      showExtras && featured ? [h('div', { class: 'section-h' }, h('h2', null, T('Featured', 'Uitgelicht'))), featuredCard(featured)] : null,
       showExtras && recent.length ? [
-        h('div', { class: 'section-h' }, h('h2', null, 'Verder spelen')),
+        h('div', { class: 'section-h' }, h('h2', null, T('Continue playing', 'Verder spelen'))),
         h('div', { class: 'recent' }, recent.map((g) => h('div', { class: 'recent-item', onclick: () => S.go('#/' + g.id) }, S.gameIcon(g), h('b', null, g.name)))),
       ] : null,
-      h('div', { class: 'section-h' }, h('h2', null, 'Alle spellen')),
+      h('div', { class: 'section-h' }, h('h2', null, T('All games', 'Alle spellen'))),
       chips,
       h('div', { style: { height: '12px' } }),
       gridEl,
       h('footer', { class: 'foot' },
-        h('span', null, 'Playdeck · werkt volledig offline · voortgang blijft op dit apparaat'),
-        h('button', { onclick: S.openSettings }, 'Instellingen'))));
+        h('span', null, T('Playdeck · works fully offline · progress stays on this device', 'Playdeck · werkt volledig offline · voortgang blijft op dit apparaat')),
+        h('button', { onclick: S.openSettings }, T('Settings', 'Instellingen')))));
   };
 })(window.App);

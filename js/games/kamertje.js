@@ -1,5 +1,6 @@
 /* Kamertje verhuren (dots and boxes) voor 2 tot 4 spelers. Wie een vakje sluit, is nog een keer. */
 (function () {
+  const T = App.T;
   /* Lijnen: eerst de horizontale ((n+1) rijen × n), dan de verticale (n rijen × (n+1)).
      Vakje k = r*n + c heeft boven h(r,c), onder h(r+1,c), links v(r,c), rechts v(r,c+1). */
   const geo = (n) => {
@@ -111,18 +112,18 @@
   add(2, 6, 'gewoon', '0'); add(3, 6, 'gewoon', '1'); add(2, 6, 'goud', '1'); add(1, 6, 'eenmaal', '1');
   add(2, 4, 'gewoon', '2'); add(2, 5, 'gewoon', '2'); add(2, 5, 'goud', '2'); add(1, 5, 'eenmaal', '2');
   add(2, 7, 'gewoon', '1'); add(2, 7, 'goud', '1'); add(2, 6, 'gewoon', '2'); add(1, 7, 'eenmaal', '2'); add(2, 7, 'gewoon', '2'); add(1, 7, 'goud', '2');
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
-  const RULE_TXT = { gewoon: '', goud: ', gouden vakjes', eenmaal: ', geen extra beurt' };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
+  const RULE_TXT = { gewoon: '', goud: T(', golden boxes', ', gouden vakjes'), eenmaal: T(', no extra turn', ', geen extra beurt') };
   const levels = {
     count: LV.length,
-    worlds: [['Schoolschrift', 1], ['Goud en geduld', 11], ['Groot ruitjespapier', 21], ['Kettingreactie', 29], ['Huisbaas', 36]],
+    worlds: [[T('Exercise book', 'Schoolschrift'), 1], [T('Gold and patience', 'Goud en geduld'), 11], [T('Big graph paper', 'Groot ruitjespapier'), 21], [T('Chain reaction', 'Kettingreactie'), 29], [T('Landlord', 'Huisbaas'), 36]],
     get(n) {
       const [size, rule, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       return {
         options: { size, rule, ai },
-        goal: 'Win van de ' + AI_TXT[ai] + ' computer (' + size + '×' + size + RULE_TXT[rule] + ')',
+        goal: T('Beat the ' + AI_TXT[ai] + ' computer (', 'Win van de ' + AI_TXT[ai] + ' computer (') + size + '×' + size + RULE_TXT[rule] + ')',
         stars: (r) => (r.hints ? 1 : r.data && r.data.share >= 0.6 ? 3 : 2),
-        starsText: 'Drie sterren: win zonder Ongedaan met minstens 60% van de punten.',
+        starsText: T('Three stars: win without Undo with at least 60% of the points.', 'Drie sterren: win zonder Ongedaan met minstens 60% van de punten.'),
       };
     },
   };
@@ -142,28 +143,33 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'kamertje', name: 'Kamertje verhuren', cat: 'Bord',
-    desc: 'Trek lijntjes en sluit de meeste vakjes.',
+    id: 'kamertje', name: T('Dots and Boxes', 'Kamertje verhuren'), cat: 'Bord',
+    desc: T('Draw lines and close the most boxes.', 'Trek lijntjes en sluit de meeste vakjes.'),
     tags: 'dots and boxes stippen lijnen hokjes',
     icon: '<circle cx="5" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="19" cy="5" r="1.2" fill="currentColor"/><circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/><circle cx="19" cy="19" r="1.2" fill="currentColor"/><path d="M5 5h7v7H5zM12 12h7"/>',
-    help: '<p>Om de beurt trek je een lijntje tussen twee stippen die naast elkaar liggen. Maak je de vierde zijde van een vakje, dan is dat vakje van jou en ben je nog een keer.</p><p>Als alle vakjes vol zijn, wint wie de meeste heeft. Pas op met de derde zijde: dan kan de ander het vakje pakken.</p>'
-      + '<h3>Varianten</h3><ul><li><b>Formaat</b>: van een snel 3×3 tot een groot 7×7.</li>'
-      + '<li><b>Gouden vakjes</b>: een paar vakjes zijn 3 punten waard. Wie de meeste punten heeft, wint.</li>'
-      + '<li><b>Geen extra beurt</b>: ook als je een vakje sluit, is daarna de volgende aan de beurt. Lange ketens pak je dan niet meer in één keer.</li></ul>',
+    help: T(
+      '<p>Take turns drawing a line between two neighbouring dots. If you draw the fourth side of a box, that box is yours and you go again.</p><p>When all boxes are filled, whoever has the most wins. Watch out for the third side: then the other player can take the box.</p>'
+      + '<h3>Variants</h3><ul><li><b>Size</b>: from a quick 3×3 to a big 7×7.</li>'
+      + '<li><b>Golden boxes</b>: a few boxes are worth 3 points. Whoever has the most points wins.</li>'
+      + '<li><b>No extra turn</b>: even when you close a box, it\'s the next player\'s turn. You can no longer grab long chains in one go.</li></ul>',
+      '<p>Om de beurt trek je een lijntje tussen twee stippen die naast elkaar liggen. Maak je de vierde zijde van een vakje, dan is dat vakje van jou en ben je nog een keer.</p><p>Als alle vakjes vol zijn, wint wie de meeste heeft. Pas op met de derde zijde: dan kan de ander het vakje pakken.</p>'
+        + '<h3>Varianten</h3><ul><li><b>Formaat</b>: van een snel 3×3 tot een groot 7×7.</li>'
+        + '<li><b>Gouden vakjes</b>: een paar vakjes zijn 3 punten waard. Wie de meeste punten heeft, wint.</li>'
+        + '<li><b>Geen extra beurt</b>: ook als je een vakje sluit, is daarna de volgende aan de beurt. Lange ketens pak je dan niet meer in één keer.</li></ul>'),
     players: { min: 2, max: 4 },
     options: [
-      { key: 'size', label: 'Formaat', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']], def: 4 },
-      { key: 'rule', label: 'Regels', choices: [['gewoon', 'Gewoon'], ['goud', 'Gouden vakjes'], ['eenmaal', 'Geen extra beurt']], def: 'gewoon' },
+      { key: 'size', label: T('Size', 'Formaat'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']], def: 4 },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['gewoon', T('Normal', 'Gewoon')], ['goud', T('Golden boxes', 'Gouden vakjes')], ['eenmaal', T('No extra turn', 'Geen extra beurt')]], def: 'gewoon' },
     ],
     levels,
     achievements: [
-      { id: 'goud', name: 'Goudzoeker', desc: 'Pak drie gouden vakjes in één potje.', icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
-      { id: 'keten', name: 'Kettingreactie', desc: 'Sluit vijf vakjes achter elkaar in één beurt.', icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },
-      { id: 'groot', name: 'Groot verhuurder', desc: 'Win op 7×7 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 7) },
-      { id: 'ruim', name: 'Huisjesmelker', desc: 'Win van de computer met minstens 75% van de punten.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.share >= 0.75) },
-      { id: 'eenmaal', name: 'Rustig aan', desc: 'Win een potje Geen extra beurt van de computer.', icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'eenmaal') },
-      { id: 'meester', name: 'Lijntjesmeester', desc: 'Win van de moeilijke computer op 5×5 of groter.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size >= 5 && String(e.options && e.options.ai) === '2') },
-      { id: 'feest', name: 'Volle tafel', desc: 'Speel een potje met vier spelers op één toestel.', icon: 'users', test: (e) => !!(e.data && e.data.players === 4) },
+      { id: 'goud', name: T('Gold digger', 'Goudzoeker'), desc: T('Take three golden boxes in one game.', 'Pak drie gouden vakjes in één potje.'), icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
+      { id: 'keten', name: T('Chain reaction', 'Kettingreactie'), desc: T('Close five boxes in a row in one turn.', 'Sluit vijf vakjes achter elkaar in één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },
+      { id: 'groot', name: T('Property tycoon', 'Groot verhuurder'), desc: T('Beat the computer on 7×7.', 'Win op 7×7 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 7) },
+      { id: 'ruim', name: T('Slumlord', 'Huisjesmelker'), desc: T('Beat the computer with at least 75% of the points.', 'Win van de computer met minstens 75% van de punten.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.share >= 0.75) },
+      { id: 'eenmaal', name: T('Easy does it', 'Rustig aan'), desc: T('Beat the computer in a game of No extra turn.', 'Win een potje Geen extra beurt van de computer.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'eenmaal') },
+      { id: 'meester', name: T('Line master', 'Lijntjesmeester'), desc: T('Beat the hard computer on 5×5 or bigger.', 'Win van de moeilijke computer op 5×5 of groter.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size >= 5 && String(e.options && e.options.ai) === '2') },
+      { id: 'feest', name: T('Full table', 'Volle tafel'), desc: T('Play a game with four players on one device.', 'Speel een potje met vier spelers op één toestel.'), icon: 'users', test: (e) => !!(e.data && e.data.players === 4) },
     ],
     rules,
     css: `
@@ -212,7 +218,7 @@
         let run = 0, prevS = null;
         const NS = 'http://www.w3.org/2000/svg', pad = 0.35;
         const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
-        const svg = mk('svg', { viewBox: [-pad, -pad, g.n + 2 * pad, g.n + 2 * pad].join(' '), role: 'group', 'aria-label': 'Speelveld' });
+        const svg = mk('svg', { viewBox: [-pad, -pad, g.n + 2 * pad, g.n + 2 * pad].join(' '), role: 'group', 'aria-label': T('Playing field', 'Speelveld') });
         const defs = mk('defs', {}, svg);
         const pat = mk('pattern', { id: 'km-hatch', width: 0.09, height: 0.09, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
         mk('line', { x1: 0, y1: 0, x2: 0, y2: 0.09, stroke: 'rgba(35,31,42,.16)', 'stroke-width': 0.025 }, pat);
@@ -240,7 +246,7 @@
           else { const k = l - g.H, r = Math.floor(k / (g.n + 1)), c = k % (g.n + 1); x1 = c; y1 = r; x2 = c; y2 = r + 1; }
           const s = 0.16; // hit-area niet tot in de stip, anders overlappen ze
           const hx1 = x1 + (x2 - x1) * s, hy1 = y1 + (y2 - y1) * s, hx2 = x2 - (x2 - x1) * s, hy2 = y2 - (y2 - y1) * s;
-          const hit = mk('line', { class: 'km-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': 'Lijn ' + (l + 1) }, lineLayer);
+          const hit = mk('line', { class: 'km-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': T('Line ', 'Lijn ') + (l + 1) }, lineLayer);
           hit.addEventListener('click', () => api.move(l));
           hit.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.move(l); } });
           const ink = mk('line', { class: 'km-ink', x1, y1, x2, y2, pathLength: 1 }, lineLayer);

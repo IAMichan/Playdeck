@@ -3,6 +3,7 @@
    Accounts zijn anoniem: per profiel een id + geheim, lokaal bewaard; geen e-mail of wachtwoord. */
 (function (App) {
   'use strict';
+  const T = App.T;
   const P = App.profile;
   const cfg = () => (App.config && App.config.online) || {};
 
@@ -45,7 +46,7 @@
     const t = App.net.makeTransport(async (s) => {
       active = Date.now();
       try { await rpc('sk_room_send', Object.assign(await auth(), { p_room: room, p_body: JSON.parse(s) })); }
-      catch (e) { App.toast('Zet niet verstuurd, controleer je verbinding'); }
+      catch (e) { App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); }
     });
     async function poll() {
       if (!alive || busy) return;
@@ -58,7 +59,7 @@
           if (r.body) { active = Date.now(); t._receive(r.body); }
           if (r.status === 'closed' && alive) { alive = false; t._closed(); }
         });
-      } catch (e) { if (++fails === 8) App.toast('Verbinding met de server is weg'); }
+      } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
       busy = false;
       if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
     }

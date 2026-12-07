@@ -1,6 +1,7 @@
 /* Main: router, PWA-installatie, service worker en opstarten. */
 (function (App) {
   'use strict';
+  const T = App.T;
   const S = App.shell;
   const root = document.getElementById('app');
 
@@ -11,12 +12,12 @@
     async install() { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; S.render(); },
   };
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; S.render(); });
-  window.addEventListener('appinstalled', () => { deferred = null; App.toast('Playdeck is geïnstalleerd'); S.render(); });
+  window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
      #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> */
-  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online' };
+  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     const path = location.hash.replace(/^#\/?/, '');
@@ -31,7 +32,7 @@
       if (game && rest[0] === 'levels' && App.levels.has(game)) S.screens.levels(root, game);
       else if (game && rest[0] === 'level' && App.levels.has(game)) {
         const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
-        if (n > App.levels.unlocked(game)) { App.toast('Dit level is nog op slot'); S.go('#/' + game.id + '/levels'); }
+        if (n > App.levels.unlocked(game)) { App.toast(T('This level is still locked', 'Dit level is nog op slot')); S.go('#/' + game.id + '/levels'); }
         else S.mount(game, root, App.levels.session(game, n));
       } else if (game) S.mount(game, root);
       else if (screen && TITLES[head]) screen(root, param);
@@ -72,7 +73,7 @@
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           nw && nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast('Nieuwe versie geladen. Herstart de app om bij te werken.', 4000);
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Restart the app to update.', 'Nieuwe versie geladen. Herstart de app om bij te werken.'), 4000);
           });
         });
       }).catch((e) => console.warn('[Playdeck] service worker niet geregistreerd', e));

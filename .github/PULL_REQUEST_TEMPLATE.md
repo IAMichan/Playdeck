@@ -1,9 +1,9 @@
-## Wat verandert er?
+## What changes?
 
-<!-- Kort: wat en waarom. Bij UI: een screenshot (telefoon en desktop). -->
+<!-- Briefly: what and why. For UI: a screenshot (phone and desktop). -->
 
-## Gecontroleerd
+## Checked
 
-- [ ] `node tools/check.mjs` gedraaid en `sw.js` meegecommit
-- [ ] `npm run lint` en `npm test` slagen lokaal (of ik laat CI het controleren)
-- [ ] Werkt offline en op een telefoonscherm
+- [ ] Ran `node tools/check.mjs` and committed `sw.js`
+- [ ] `npm run lint` and `npm test` pass locally (or I'll let CI check it)
+- [ ] Works offline and on a phone screen

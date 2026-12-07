@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { gameIds, watchErrors, skipIntros } from './helpers.mjs';
 
-test('startscherm laadt en toont alle spellen', async ({ page }) => {
+test('home screen loads and shows all games', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('./');
   await expect(page.locator('.topbar')).toBeVisible();
@@ -10,7 +10,7 @@ test('startscherm laadt en toont alle spellen', async ({ page }) => {
 });
 
 for (const id of gameIds) {
-  test(`spel ${id} start zonder fouten`, async ({ page }) => {
+  test(`game ${id} starts without errors`, async ({ page }) => {
     const errors = watchErrors(page);
     await skipIntros(page);
     await page.goto('./');
@@ -27,7 +27,7 @@ for (const id of gameIds) {
     for (const route of routes) {
       await page.goto('./' + route);
       await page.waitForTimeout(300);
-      await expect(page.locator('.empty', { hasText: 'kon niet starten' }), route).toHaveCount(0);
+      await expect(page.locator('.empty', { hasText: "couldn't start" }), route).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow, `${route} schuift horizontaal`).toBeLessThanOrEqual(1);
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));

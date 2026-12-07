@@ -1,5 +1,6 @@
 (function () {
   const { range } = App;
+  const T = App.T;
   let R = App.makeRng(App.randomSeed());
   const rand = (n) => R.int(n), pick = (a) => R.pick(a), shuffle = (a) => R.shuffle(a), random = () => R.next();
 
@@ -95,7 +96,7 @@
   `;
 
   /* Varianten: klassiek, tijdrace (binnen een tijdslimiet) en zonder vangnet (geen foutmarkering, geen hints). */
-  const VARS = [['std', 'Klassiek'], ['race', 'Tijdrace'], ['blind', 'Zonder vangnet']];
+  const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['blind', T('No safety net', 'Zonder vangnet')]];
   const RACE = { 4: 30, 6: 90, 8: 240, 10: 480 };
   const BASE = { 4: 20, 6: 60, 8: 150, 10: 300 };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
@@ -114,19 +115,25 @@
 
   App.register({
     id: 'binairo', name: 'Binairo', cat: 'Logica',
-    desc: 'Vul het raster met nullen en enen volgens drie regels.',
+    desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3" fill="currentColor"/><circle cx="7.5" cy="16.5" r="3" fill="currentColor"/><circle cx="16.5" cy="16.5" r="3"/>',
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
-    help: `<p>Vul elk vakje met een open of dichte rondje.</p><h3>Regels</h3><ul>
+    help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
+      <li>Never more than two identical circles next to or below each other.</li>
+      <li>Every row and column has as many open as filled circles.</li>
+      <li>No two rows or two columns are the same.</li></ul><p>Tap to cycle: empty, open, filled.</p>
+      <h3>Variants</h3><ul><li><b>Time race</b>: solve it before time runs out (30 seconds on 4×4 up to 8 minutes on 10×10).</li>
+      <li><b>No safety net</b>: mistakes aren’t marked and there are no hints.</li></ul>
+      <p>In the <b>levels</b> you get extra squares filled in for free at first; later you have to make do with the minimum.</p>`, `<p>Vul elk vakje met een open of dichte rondje.</p><h3>Regels</h3><ul>
       <li>Nooit meer dan twee gelijke rondjes naast of onder elkaar.</li>
       <li>Elke rij en kolom bevat evenveel open als dichte rondjes.</li>
       <li>Geen twee rijen of twee kolommen zijn gelijk.</li></ul><p>Tik om te wisselen: leeg, open, dicht.</p>
       <h3>Varianten</h3><ul><li><b>Tijdrace</b>: los op voor de tijd om is (30 seconden bij 4×4 tot 8 minuten bij 10×10).</li>
       <li><b>Zonder vangnet</b>: fouten worden niet gemarkeerd en er zijn geen hints.</li></ul>
-      <p>In de <b>levels</b> krijg je eerst extra cijfers cadeau; later moet je het met het minimum doen.</p>`,
+      <p>In de <b>levels</b> krijg je eerst extra cijfers cadeau; later moet je het met het minimum doen.</p>`),
     css,
     levels: {
       count: LEVELS.length,
@@ -138,21 +145,22 @@
         const t3 = Math.round(BASE[L.size] * (1 - L.extra * 0.6)), t2 = t3 * 2;
         return {
           options,
-          goal: 'Los ' + L.size + '×' + L.size + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.blind ? ', zonder vangnet' : ''),
+          goal: T('Solve ' + L.size + '×' + L.size + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.blind ? ', with no safety net' : ''),
+            'Los ' + L.size + '×' + L.size + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.blind ? ', zonder vangnet' : '')),
           stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: 'Sterren zonder hints: 3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
         };
       },
-      worlds: [['Eerste rondjes', 1], ['Zes bij zes', 11], ['Acht bij acht', 21], ['Onder druk', 31], ['Tien bij tien', 41], ['Meester', 51]],
+      worlds: [[T('First circles', 'Eerste rondjes'), 1], [T('Six by six', 'Zes bij zes'), 11], [T('Eight by eight', 'Acht bij acht'), 21], [T('Under pressure', 'Onder druk'), 31], [T('Ten by ten', 'Tien bij tien'), 41], [T('Master', 'Meester'), 51]],
     },
     achievements: [
-      { id: 'snel6', name: 'Bliksemsnel', desc: 'Los een 6×6 op binnen 45 seconden.', icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 6 && !e.data.extra && e.score <= 45 },
-      { id: 'vlot8', name: 'Vlotte denker', desc: 'Los een 8×8 op binnen 3 minuten.', icon: 'clock', test: (e) => e.win && e.data && e.data.n === 8 && !e.data.extra && e.score <= 180 },
-      { id: 'tien', name: 'Eigen kracht', desc: 'Los een 10×10 op zonder hints.', icon: 'bulb', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 10 },
-      { id: 'race', name: 'Klokvast', desc: 'Win een tijdrace.', icon: 'flame', test: (e) => e.win && e.data && e.data.limit > 0 },
-      { id: 'blind', name: 'Zonder vangnet', desc: 'Los een 8×8 of groter op zonder foutmarkering.', icon: 'flag', test: (e) => e.win && e.data && e.data.blind && e.data.n >= 8 },
-      { id: 'race10', name: 'Spurt', desc: 'Win een tijdrace op 10×10.', icon: 'trophy', test: (e) => e.win && e.data && e.data.limit > 0 && e.data.n === 10 },
-      { id: 'w50', name: 'Binaire held', desc: 'Los 50 binairo’s op.', icon: 'crown', test: () => App.records('binairo').get('stat:solved', 0) >= 50 },
+      { id: 'snel6', name: T('Lightning fast', 'Bliksemsnel'), desc: T('Solve a 6×6 within 45 seconds.', 'Los een 6×6 op binnen 45 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 6 && !e.data.extra && e.score <= 45 },
+      { id: 'vlot8', name: T('Quick thinker', 'Vlotte denker'), desc: T('Solve an 8×8 within 3 minutes.', 'Los een 8×8 op binnen 3 minuten.'), icon: 'clock', test: (e) => e.win && e.data && e.data.n === 8 && !e.data.extra && e.score <= 180 },
+      { id: 'tien', name: T('On your own', 'Eigen kracht'), desc: T('Solve a 10×10 without hints.', 'Los een 10×10 op zonder hints.'), icon: 'bulb', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 10 },
+      { id: 'race', name: T('Beat the clock', 'Klokvast'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'flame', test: (e) => e.win && e.data && e.data.limit > 0 },
+      { id: 'blind', name: T('No safety net', 'Zonder vangnet'), desc: T('Solve an 8×8 or larger without mistake marking.', 'Los een 8×8 of groter op zonder foutmarkering.'), icon: 'flag', test: (e) => e.win && e.data && e.data.blind && e.data.n >= 8 },
+      { id: 'race10', name: T('Sprint', 'Spurt'), desc: T('Win a time race on 10×10.', 'Win een tijdrace op 10×10.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.limit > 0 && e.data.n === 10 },
+      { id: 'w50', name: T('Binary hero', 'Binaire held'), desc: T('Solve 50 binairos.', 'Los 50 binairo’s op.'), icon: 'crown', test: () => App.records('binairo').get('stat:solved', 0) >= 50 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -169,7 +177,7 @@
       }
       const g = puzzle.slice();
       let done = false, hints = 0;
-      const bar = ctx.bar([{ key: 'size', label: 'Raster', value: n + '×' + n }, { key: 'time', label: limit ? 'Nog' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'left', label: 'Open', value: '' }]);
+      const bar = ctx.bar([{ key: 'size', label: T('Grid', 'Raster'), value: n + '×' + n }, { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'left', label: T('Empty', 'Open'), value: '' }]);
       const timer = ctx.timer((s) => {
         if (!limit) { bar.set('time', ctx.fmtTime(s)); return; }
         bar.set('time', ctx.fmtTime(Math.max(0, limit - s)));
@@ -179,7 +187,7 @@
       const seg = isLevel ? null : ctx.optionSeg('size', [[4, '4×4'], [6, '6×6'], [8, '8×8'], [10, '10×10']], 6);
       const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
       const board = h('div', { class: 'bn board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '5px' } });
-      const cells = range(n * n).map((i) => { const b = h('button', { onclick: () => tap(i), 'aria-label': 'vak' }); board.appendChild(b); return b; });
+      const cells = range(n * n).map((i) => { const b = h('button', { onclick: () => tap(i), 'aria-label': T('square', 'vak') }); board.appendChild(b); return b; });
       let showErr = !blind && ctx.setting('err', true);
       const data = () => ({ n, limit, blind, extra, var: v });
 
@@ -207,7 +215,7 @@
       }
       function timeUp() {
         done = true; timer.stop();
-        ctx.finish({ win: false, score: limit, hints, data: data(), title: 'Tijd is op', text: 'Je had ' + ctx.fmtTime(limit) + '. Nog ' + g.filter((x) => x < 0).length + ' vakjes open.', stats: [['Raster', n + '×' + n]] });
+        ctx.finish({ win: false, score: limit, hints, data: data(), title: T('Time’s up', 'Tijd is op'), text: (() => { const k = g.filter((x) => x < 0).length; return T('You had ' + ctx.fmtTime(limit) + '. ' + k + (k === 1 ? ' square' : ' squares') + ' still empty.', 'Je had ' + ctx.fmtTime(limit) + '. Nog ' + k + ' vakjes open.'); })(), stats: [[T('Grid', 'Raster'), n + '×' + n]] });
       }
       function check() {
         if (!g.includes(-1)) {
@@ -217,12 +225,12 @@
             done = true; timer.stop();
             const t = timer.get(), nb = !isLevel && v === 'std' && !hints && ctx.setBest(n, t, 'min');
             ctx.setStat('solved', ctx.stat('solved', 0) + 1);
-            ctx.finish({ win: true, score: t, hints, data: data(), title: 'Opgelost', stats: [['Raster', n + '×' + n], ['Tijd', ctx.fmtTime(t), nb], ['Hints', hints]] });
-          } else ctx.toast('Nog niet helemaal goed');
+            ctx.finish({ win: true, score: t, hints, data: data(), title: T('Solved', 'Opgelost'), stats: [[T('Grid', 'Raster'), n + '×' + n], [T('Time', 'Tijd'), ctx.fmtTime(t), nb], ['Hints', hints]] });
+          } else ctx.toast(T('Not quite right yet', 'Nog niet helemaal goed'));
         }
       }
-      const tools = blind ? h('div', { class: 'bn-note' }, 'Zonder vangnet: geen foutmarkering en geen hints.')
-        : h('div', { class: 'g-row' }, ctx.toggle('Fouten tonen', showErr, (x) => { showErr = x; ctx.setSetting('err', x); render(); }),
+      const tools = blind ? h('div', { class: 'bn-note' }, T('No safety net: no mistake marking and no hints.', 'Zonder vangnet: geen foutmarkering en geen hints.'))
+        : h('div', { class: 'g-row' }, ctx.toggle(T('Show mistakes', 'Fouten tonen'), showErr, (x) => { showErr = x; ctx.setSetting('err', x); render(); }),
           ctx.btn('Hint', () => {
             if (done) return;
             const wrong = range(n * n).filter((i) => g[i] >= 0 && g[i] !== solution[i]);

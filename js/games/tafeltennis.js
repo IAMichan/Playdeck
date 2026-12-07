@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .tt-wrap { max-width: 720px; border: 2px solid var(--ill-ink); border-radius: 10px; background: #2B5F9E; box-shadow: 0 5px 0 var(--tt-sh); --tt-sh: var(--ill-shadow); }
   [data-theme="dark"] .tt-wrap { --tt-sh: rgba(0, 0, 0, .6); }
@@ -24,41 +25,44 @@
     };
     if (w === 0) o.var = 'classic';
     const third = Math.floor(o.goal / 3);
-    const names = { classic: '', fast: ', snelle bal', two: ', twee ballen', shrink: ', krimpende batjes' };
+    const names = { classic: '', fast: T(', fast ball', ', snelle bal'), two: T(', two balls', ', twee ballen'), shrink: T(', shrinking bats', ', krimpende batjes') };
     return {
       options: o,
-      goal: 'Win tot ' + o.goal + names[o.var],
+      goal: T('First to ' + o.goal + ' points', 'Win tot ' + o.goal) + names[o.var],
       stars: [1, o.goal - 2 * third, o.goal - third],
     };
   }
 
   App.register({
-    id: 'tafeltennis', name: 'Tafeltennis', cat: 'Arcade',
-    desc: 'Snel heen en weer. Tegen de computer of samen op één scherm.',
+    id: 'tafeltennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'Arcade',
+    desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
     duel: false,
     players: { min: 2, max: 2 },
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
-    bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? v + '× gewonnen' : null; },
-    help: `<p>Sla de bal langs je tegenstander. Wie het eerst ${GOAL} punten heeft, wint.</p>
+    bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
+    help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>
+      <ul><li>Where the ball hits your bat decides the angle. The ball gets a little faster every time.</li><li>Solo: drag across the field, or use W/S or the arrow keys.</li><li>Together: the left player uses the left half of the screen or W/S, the right player the right half or the arrow keys.</li></ul>
+      <p><b>Variants</b>: <b>Two balls</b> (two balls in play at once), <b>Shrinking</b> (each bat gets a little smaller with every hit, until the next point) and <b>Fast</b> (the ball starts hard and speeds up faster).</p>
+      <p>In the <b>levels</b> you play against a computer that keeps getting better. The fewer points it scores, the more stars.</p>`, `<p>Sla de bal langs je tegenstander. Wie het eerst ${GOAL} punten heeft, wint.</p>
       <ul><li>Waar de bal je batje raakt, bepaalt de hoek. De bal gaat steeds iets sneller.</li><li>Alleen: sleep over het veld, of gebruik W/S of de pijltjes.</li><li>Samen: de linkerspeler gebruikt de linkerhelft van het scherm of W/S, de rechterspeler de rechterhelft of de pijltjes.</li></ul>
       <p><b>Varianten</b>: <b>Twee ballen</b> (twee ballen tegelijk in het spel), <b>Krimpend</b> (elk batje wordt bij iedere slag iets kleiner, tot het volgende punt) en <b>Snel</b> (de bal start hard en versnelt sneller).</p>
-      <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`,
+      <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`),
     css,
     levels: {
       count: 50,
       get: ttLevel,
-      worlds: [['Zolder', 1], ['Buurthuis', 11], ['Clubkampioenschap', 21], ['Regio', 31], ['Nationaal', 41]],
+      worlds: [[T('Attic', 'Zolder'), 1], [T('Community Centre', 'Buurthuis'), 11], [T('Club Championship', 'Clubkampioenschap'), 21], [T('Regional', 'Regio'), 31], [T('National', 'Nationaal'), 41]],
     },
     achievements: [
-      { id: 'nul', name: 'Brilstand', desc: 'Win zonder dat de computer één punt maakt.', icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
-      { id: 'rally20', name: 'Eindeloze rally', desc: 'Speel een rally van 20 slagen.', icon: 'restart', test: (e) => e.data && e.data.longest >= 20 },
-      { id: 'hard', name: 'Topspin', desc: 'Versla de computer op Moeilijk.', icon: 'trophy', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.ai === 'hard' },
-      { id: 'twee', name: 'Jongleur', desc: 'Win een potje met twee ballen.', icon: 'starFill', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'two' },
-      { id: 'krimp', name: 'Klein maar dapper', desc: 'Win een potje met krimpende batjes.', icon: 'medal', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'shrink' },
-      { id: 'comeback', name: 'Comeback', desc: 'Win na een achterstand van 4 punten.', icon: 'flame', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.maxBehind >= 4 },
-      { id: 'snel', name: 'Snelle handen', desc: 'Win een potje met de snelle bal op Moeilijk.', icon: 'bolt', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.var === 'fast' && e.options.ai === 'hard' },
+      { id: 'nul', name: T('Clean Sheet', 'Brilstand'), desc: T('Win without the computer scoring a single point.', 'Win zonder dat de computer één punt maakt.'), icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
+      { id: 'rally20', name: T('Endless Rally', 'Eindeloze rally'), desc: T('Play a rally of 20 hits.', 'Speel een rally van 20 slagen.'), icon: 'restart', test: (e) => e.data && e.data.longest >= 20 },
+      { id: 'hard', name: 'Topspin', desc: T('Beat the computer on Hard.', 'Versla de computer op Moeilijk.'), icon: 'trophy', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.ai === 'hard' },
+      { id: 'twee', name: T('Juggler', 'Jongleur'), desc: T('Win a game with two balls.', 'Win een potje met twee ballen.'), icon: 'starFill', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'two' },
+      { id: 'krimp', name: T('Small but Brave', 'Klein maar dapper'), desc: T('Win a game with shrinking bats.', 'Win een potje met krimpende batjes.'), icon: 'medal', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'shrink' },
+      { id: 'comeback', name: 'Comeback', desc: T('Win after being 4 points behind.', 'Win na een achterstand van 4 punten.'), icon: 'flame', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.maxBehind >= 4 },
+      { id: 'snel', name: T('Quick Hands', 'Snelle handen'), desc: T('Win a game with the fast ball on Hard.', 'Win een potje met de snelle bal op Moeilijk.'), icon: 'bolt', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.var === 'fast' && e.options.ai === 'hard' },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -71,20 +75,20 @@
       const variant = opt('var', 'classic');
       const two = variant === 'two', shrinking = variant === 'shrink', fastBall = variant === 'fast';
       const GOAL_N = inLevel ? opt('goal', GOAL) : GOAL;
-      const names = local ? [ctx.players[0], ctx.players[1]] : [{ name: 'Jij' }, { name: 'Computer' }];
+      const names = local ? [ctx.players[0], ctx.players[1]] : [{ name: T('You', 'Jij') }, { name: 'Computer' }];
 
-      const bar = ctx.bar([{ key: 'a', label: names[0].name, value: 0, hl: true }, { key: 'b', label: names[1].name, value: 0 }, { key: 'g', label: 'Doel', value: GOAL_N }]);
+      const bar = ctx.bar([{ key: 'a', label: names[0].name, value: 0, hl: true }, { key: 'b', label: names[1].name, value: 0 }, { key: 'g', label: T('Target', 'Doel'), value: GOAL_N }]);
       root.appendChild(bar);
       if (!inLevel) {
         const segs = [];
-        if (!local) segs.push(ctx.optionSeg('ai', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'normal'));
-        if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', 'Klassiek'], ['two', 'Twee ballen'], ['shrink', 'Krimpend'], ['fast', 'Snel']], 'classic'));
+        if (!local) segs.push(ctx.optionSeg('ai', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal'));
+        if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['two', T('Two balls', 'Twee ballen')], ['shrink', T('Shrinking', 'Krimpend')], ['fast', T('Fast', 'Snel')]], 'classic'));
         root.appendChild(h('div', { class: 'g-row tt-opts' }, segs));
       }
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('tt-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'tt-hint' }, local ? (touch ? 'Ieder sleept op de eigen helft' : 'Links W/S · rechts pijltjes') : touch ? 'Sleep om je batje te bewegen' : 'W/S, pijltjes of muis'));
+      root.appendChild(h('div', { class: 'tt-hint' }, local ? (touch ? T('Each player drags on their own half', 'Ieder sleept op de eigen helft') : T('Left W/S · right arrow keys', 'Links W/S · rechts pijltjes')) : touch ? T('Drag to move your bat', 'Sleep om je batje te bewegen') : T('W/S, arrow keys or mouse', 'W/S, pijltjes of muis')));
 
       let pal = null, palTheme = null;
       const colors = () => {
@@ -119,10 +123,10 @@
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay('Tik om te starten', local ? names[0].name + ' links, ' + names[1].name + ' rechts' : 'Eerst tot ' + GOAL_N + ' punten');
+      showOverlay(T('Tap to start', 'Tik om te starten'), local ? T(names[0].name + ' left, ' + names[1].name + ' right', names[0].name + ' links, ' + names[1].name + ' rechts') : T('First to ' + GOAL_N + ' points', 'Eerst tot ' + GOAL_N + ' punten'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function start() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
-      function pause() { if (state === 'play') { state = 'paused'; showOverlay('Pauze', 'Tik om verder te gaan'); } }
+      function pause() { if (state === 'play') { state = 'paused'; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } }
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
 
@@ -206,12 +210,12 @@
         state = 'over';
         balls.forEach((b) => (b.vx = b.vy = 0));
         const data = { opp: score[1], longest, maxBehind };
-        const stats = [[names[0].name, score[0]], [names[1].name, score[1]], ['Langste rally', longest]];
+        const stats = [[names[0].name, score[0]], [names[1].name, score[1]], [T('Longest rally', 'Langste rally'), longest]];
         ctx.timeout(() => {
-          if (local) return ctx.finish({ win: true, winner, ranking: [winner, 1 - winner], points: score.slice(), title: names[winner].name + ' wint', text: score[0] + ' tegen ' + score[1] + '.', stats, data });
+          if (local) return ctx.finish({ win: true, winner, ranking: [winner, 1 - winner], points: score.slice(), title: T(names[winner].name + ' wins', names[winner].name + ' wint'), text: T(score[0] + ' to ' + score[1] + '.', score[0] + ' tegen ' + score[1] + '.'), stats, data });
           const win = winner === 0;
           if (win && !inLevel) ctx.setStat('wins', ctx.stat('wins', 0) + 1);
-          ctx.finish({ win, score: score[0] - score[1], data, title: win ? 'Gewonnen' : 'Verloren', text: score[0] + ' tegen ' + score[1] + (win ? '. Mooi gespeeld.' : '. Probeer het nog eens.'), stats });
+          ctx.finish({ win, score: score[0] - score[1], data, title: win ? T('You won', 'Gewonnen') : T('You lost', 'Verloren'), text: T(score[0] + ' to ' + score[1] + (win ? '. Well played.' : '. Give it another go.'), score[0] + ' tegen ' + score[1] + (win ? '. Mooi gespeeld.' : '. Probeer het nog eens.')), stats });
         }, 600);
       }
       function update(dt) {

@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .lo { --lo-sh: var(--ill-shadow); --lo-screw: radial-gradient(circle, color-mix(in srgb, var(--p-cream) 60%, var(--p-navy)) 0 3px, var(--ill-ink) 3px 4.5px, transparent 5px);
     display: grid; gap: clamp(7px, 2.2vw, 11px); width: min(100%, 420px); aspect-ratio: 1; padding: clamp(16px, 5vw, 24px); box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 16px;
@@ -22,7 +23,7 @@
   .lo-legend { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 420px; }
   `;
   /* Varianten: klassiek (plus), schuin (diagonaal), drie standen (uit → geel → rood → uit) en groot (7×7). */
-  const VARS = [['std', 'Klassiek'], ['diag', 'Schuin'], ['tri', 'Drie standen'], ['big', '7×7']];
+  const VARS = [['std', T('Classic', 'Klassiek')], ['diag', T('Diagonal', 'Schuin')], ['tri', T('Three states', 'Drie standen')], ['big', '7×7']];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
 
@@ -38,23 +39,29 @@
     [[5, 8, 'std'], [6, 8, 'diag'], [6, 6, 'tri'], [6, 11, 'std'], [7, 10, 'diag'], [6, 8, 'tri'], [7, 14, 'std'], [7, 12, 'diag'], [7, 9, 'tri'], [7, 16, 'std']].forEach(([n, p, v]) => add(n, p, v, { limit: Math.round(p * 1.5) + 2 }));
     return out;
   })();
-  const VNAME = { std: '', diag: ' schuin', tri: ' met drie standen' };
+  const VNAME = { std: '', diag: T(' diagonal', ' schuin'), tri: T(' with three states', ' met drie standen') };
 
   App.register({
-    id: 'lichtjes', name: 'Lichtjes uit', cat: 'Logica',
-    desc: 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.',
+    id: 'lichtjes', name: T('Lights Out', 'Lichtjes uit'), cat: 'Logica',
+    desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
     daily: true,
     score: { unit: 'moves', better: 'min' },
     icon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
-    bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? v + ' opgelost' : null; },
-    help: `<p>Tik op een lamp om die lamp en de lampen erboven, eronder, links en rechts om te schakelen. Doe alle lampen uit in zo weinig mogelijk zetten.</p>
+    bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    help: T(`<p>Tap a light to toggle it and the lights above, below, left and right of it. Turn all the lights off in as few moves as possible.</p>
+      <h3>Variants</h3><ul>
+      <li><b>Classic</b>: a tap toggles the light and its four neighbours (above, below, left, right).</li>
+      <li><b>Diagonal</b>: a tap toggles the light and its four diagonal neighbours.</li>
+      <li><b>Three states</b>: each light goes from off to yellow to red and back to off. Everything must be off.</li>
+      <li><b>7×7</b>: the classic game on a big board.</li></ul>
+      <p>In the <b>levels</b> you solve fixed puzzles. Stay within the target to earn stars; some levels have a maximum number of moves.</p>`, `<p>Tik op een lamp om die lamp en de lampen erboven, eronder, links en rechts om te schakelen. Doe alle lampen uit in zo weinig mogelijk zetten.</p>
       <h3>Varianten</h3><ul>
       <li><b>Klassiek</b>: een tik schakelt de lamp en zijn vier buren (boven, onder, links, rechts).</li>
       <li><b>Schuin</b>: een tik schakelt de lamp en zijn vier schuine buren.</li>
       <li><b>Drie standen</b>: elke lamp gaat van uit naar geel naar rood en weer uit. Alles moet uit.</li>
       <li><b>7×7</b>: het klassieke spel op een groot bord.</li></ul>
-      <p>In de <b>levels</b> los je vaste puzzels op. Sterren krijg je door binnen het doel te blijven; sommige levels hebben een maximum aantal zetten.</p>`,
+      <p>In de <b>levels</b> los je vaste puzzels op. Sterren krijg je door binnen het doel te blijven; sommige levels hebben een maximum aantal zetten.</p>`),
     css,
     levels: {
       count: LEVELS.length,
@@ -65,21 +72,21 @@
         const par = L.presses;
         return {
           options,
-          goal: L.limit ? 'Alles uit in hoogstens ' + L.limit + ' zetten' : 'Alles uit' + VNAME[L.var] + ', doel ' + par + ' zetten',
+          goal: L.limit ? T('All off in at most ' + L.limit + ' moves', 'Alles uit in hoogstens ' + L.limit + ' zetten') : T('All off' + VNAME[L.var] + ', target ' + par + (par === 1 ? ' move' : ' moves'), 'Alles uit' + VNAME[L.var] + ', doel ' + par + ' zetten'),
           pass: (r) => r.win && (!L.limit || r.score <= L.limit),
           stars: [L.limit || par * 3, Math.round(par * 1.5), par],
         };
       },
-      worlds: [['Waakvlam', 1], ['Kaarslicht', 11], ['Schuine schaduw', 21], ['Drie standen', 31], ['Grote zaal', 41], ['Vuurwerk', 51]],
+      worlds: [[T('Pilot light', 'Waakvlam'), 1], [T('Candlelight', 'Kaarslicht'), 11], [T('Slanted shadow', 'Schuine schaduw'), 21], [T('Three states', 'Drie standen'), 31], [T('Great hall', 'Grote zaal'), 41], [T('Fireworks', 'Vuurwerk'), 51]],
     },
     achievements: [
-      { id: 'zuinig', name: 'Zuinig', desc: 'Los Moeilijk op in minder zetten dan het doel.', icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.lvl === 2 && e.data.var === 'std' && e.score < e.data.par },
-      { id: 'diag', name: 'Schuin denken', desc: 'Los de variant Schuin op.', icon: 'star', test: (e) => e.win && e.data && e.data.var === 'diag' },
-      { id: 'tri', name: 'Stoplicht', desc: 'Los een puzzel met drie standen op.', icon: 'flame', test: (e) => e.win && e.data && e.data.var === 'tri' },
-      { id: 'big', name: 'Grote schoonmaak', desc: 'Los een bord van 7×7 op.', icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 7 },
-      { id: 'snel', name: 'Lichtflits', desc: 'Doe alle lampen uit binnen 10 seconden.', icon: 'bolt', test: (e) => e.win && e.data && e.data.time < 10 && e.data.n >= 5 },
-      { id: 'precies', name: 'Precisiewerk', desc: 'Los een level met zettenlimiet op met drie sterren.', icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
-      { id: 'w100', name: 'Netbeheerder', desc: 'Los 100 puzzels op.', icon: 'crown', test: () => App.records('lichtjes').get('stat:wins', 0) >= 100 },
+      { id: 'zuinig', name: T('Thrifty', 'Zuinig'), desc: T('Solve Hard in fewer moves than the target.', 'Los Moeilijk op in minder zetten dan het doel.'), icon: 'bulb', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.lvl === 2 && e.data.var === 'std' && e.score < e.data.par },
+      { id: 'diag', name: T('Thinking sideways', 'Schuin denken'), desc: T('Solve the Diagonal variant.', 'Los de variant Schuin op.'), icon: 'star', test: (e) => e.win && e.data && e.data.var === 'diag' },
+      { id: 'tri', name: T('Traffic light', 'Stoplicht'), desc: T('Solve a three-state puzzle.', 'Los een puzzel met drie standen op.'), icon: 'flame', test: (e) => e.win && e.data && e.data.var === 'tri' },
+      { id: 'big', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Solve a 7×7 board.', 'Los een bord van 7×7 op.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.n >= 7 },
+      { id: 'snel', name: T('Flash', 'Lichtflits'), desc: T('Turn all the lights off within 10 seconds.', 'Doe alle lampen uit binnen 10 seconden.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.time < 10 && e.data.n >= 5 },
+      { id: 'precies', name: T('Precision work', 'Precisiewerk'), desc: T('Solve a level with a move limit with three stars.', 'Los een level met zettenlimiet op met drie sterren.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
+      { id: 'w100', name: T('Grid operator', 'Netbeheerder'), desc: T('Solve 100 puzzles.', 'Los 100 puzzels op.'), icon: 'crown', test: () => App.records('lichtjes').get('stat:wins', 0) >= 100 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -98,11 +105,11 @@
       ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach((i) => flip(i, mod - 1));
       if (!g.some(Boolean)) flip((n * n) >> 1, mod - 1);
       let moves = 0, done = false, t0 = 0;
-      const bar = ctx.bar([{ key: 'm', label: 'Zetten', value: 0 }, { key: 'par', label: limit ? 'Maximaal' : 'Doel', value: limit ? limit : '≤ ' + presses }, { key: 'on', label: 'Aan', value: '' }]);
-      const seg = isLevel ? null : ctx.optionSeg('lvl', [[0, 'Makkelijk'], [1, 'Normaal'], [2, 'Moeilijk']], 1);
+      const bar = ctx.bar([{ key: 'm', label: T('Moves', 'Zetten'), value: 0 }, { key: 'par', label: limit ? T('Max', 'Maximaal') : T('Target', 'Doel'), value: limit ? limit : '≤ ' + presses }, { key: 'on', label: T('On', 'Aan'), value: '' }]);
+      const seg = isLevel ? null : ctx.optionSeg('lvl', [[0, T('Easy', 'Makkelijk')], [1, T('Normal', 'Normaal')], [2, T('Hard', 'Moeilijk')]], 1);
       const vseg = isLevel ? null : ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
       const board = h('div', { class: 'lo board' + (kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
-      const cells = g.map((_, i) => { const b = h('button', { 'aria-label': 'lamp', onclick: () => tap(i) }); board.appendChild(b); return b; });
+      const cells = g.map((_, i) => { const b = h('button', { 'aria-label': T('light', 'lamp'), onclick: () => tap(i) }); board.appendChild(b); return b; });
       function render() { cells.forEach((b, i) => { b.classList.toggle('on', g[i] === 1); b.classList.toggle('s2', g[i] === 2); }); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }
       function tap(i) {
         if (done) return;
@@ -111,13 +118,13 @@
         const data = { var: kind, n, par: presses, lvl, limit, time: (performance.now() - t0) / 1000 };
         if (!g.some(Boolean)) {
           done = true; ctx.setStat('wins', ctx.stat('wins', 0) + 1);
-          ctx.finish({ win: true, score: moves, data, title: 'Alles donker', text: moves <= presses ? 'Binnen het doel, knap.' : 'Opgelost! Lukt het ook binnen ' + presses + ' zetten?', stats: [['Zetten', moves], ['Doel', presses]] });
+          ctx.finish({ win: true, score: moves, data, title: T('All dark', 'Alles donker'), text: moves <= presses ? T('Within the target, nice.', 'Binnen het doel, knap.') : T('Solved! Can you do it in ' + presses + (presses === 1 ? ' move?' : ' moves?'), 'Opgelost! Lukt het ook binnen ' + presses + ' zetten?'), stats: [[T('Moves', 'Zetten'), moves], [T('Target', 'Doel'), presses]] });
         } else if (limit && moves >= limit) {
           done = true;
-          ctx.finish({ win: false, score: moves, data, title: 'Zetten op', text: 'Je had maximaal ' + limit + ' zetten. Probeer het nog eens.', stats: [['Zetten', moves], ['Nog aan', g.filter(Boolean).length]] });
+          ctx.finish({ win: false, score: moves, data, title: T('Out of moves', 'Zetten op'), text: T('You had at most ' + limit + ' moves. Try again.', 'Je had maximaal ' + limit + ' zetten. Probeer het nog eens.'), stats: [[T('Moves', 'Zetten'), moves], [T('Still on', 'Nog aan'), g.filter(Boolean).length]] });
         }
       }
-      const legend = kind === 'tri' ? 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.' : kind === 'diag' ? 'Een tik schakelt de lamp en zijn schuine buren.' : null;
+      const legend = kind === 'tri' ? T('Off, yellow, red and off again: each tap moves the lights one step on.', 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.') : kind === 'diag' ? T('A tap toggles the light and its diagonal neighbours.', 'Een tik schakelt de lamp en zijn schuine buren.') : null;
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, legend ? h('div', { class: 'lo-legend' }, legend) : '');
       render();
     },

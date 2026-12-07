@@ -1,7 +1,11 @@
 (function () {
-  const THEMES = {"Dieren": "hond kat paard koe schaap geit varken kip eend gans muis rat konijn haas vos wolf beer leeuw tijger zebra giraffe olifant aap egel uil mol das otter zalm haai walvis dolfijn kikker slang", "Fruit": "appel peer banaan kiwi mango druif citroen limoen meloen ananas pruim perzik kers aardbei framboos braam bes vijg dadel papaja lychee abrikoos mandarijn kokosnoot grapefruit", "Beroepen": "bakker slager kapper dokter leraar piloot boer visser kok ober schilder smid tuinman notaris rechter advocaat zanger acteur danser agent soldaat koster dominee monteur", "Landen": "spanje frankrijk duitsland polen zweden noorwegen finland ierland portugal turkije egypte marokko china japan india peru chili cuba canada mexico rusland kenia", "Sport": "voetbal hockey tennis golf judo karate boksen zwemmen roeien zeilen surfen turnen rugby honkbal korfbal handbal darten biljart schaken atletiek wielrennen polo squash", "Keuken": "pan pot mes vork lepel bord kom kopje schaal oven fornuis zeef garde rasp kurk kraan aanrecht koelkast pollepel trechter deegrol schort mixer theedoek", "Muziek": "piano gitaar viool cello harp fluit trommel drum bas orgel tuba hoorn banjo koor zang noot ritme maat akkoord melodie refrein concert dirigent opera trompet", "Natuur": "bos boom blad tak wortel bloem gras mos heide duin strand zee rivier beek meer berg heuvel dal rots grot wolk regen wind zon maan ster vulkaan", "Vervoer": "auto bus tram trein metro fiets step boot schip kano jacht pont taxi vrachtwagen tractor scooter brommer vliegtuig raket ballon zeppelin kar slee camper", "Kleding": "jas broek rok jurk trui vest blouse sok schoen laars sandaal pet hoed muts sjaal das riem pyjama badpak shirt colbert handschoen overall poncho", "Kleuren": "rood geel blauw groen oranje paars roze bruin zwart wit grijs beige goud zilver brons turquoise indigo violet magenta karmijn oker olijf azuur zalm", "Lichaam": "hoofd haar oog oor neus mond tand tong kin nek arm hand vinger duim buik rug been knie voet teen hiel hart long maag lever nier", "Vogels": "mus merel spreeuw duif valk arend havik reiger ooievaar zwaan gans haan kraai ekster specht pinguin papegaai kanarie meeuw zwaluw kievit fazant pauw struisvogel flamingo kolibrie", "Groente": "kool prei sla tomaat wortel komkommer paprika spinazie andijvie biet radijs bonen erwten courgette aubergine pompoen broccoli bloemkool asperge selderij knoflook champignon venkel witlof spruitjes", "Weer": "regen zon wind storm hagel sneeuw mist wolk onweer bliksem donder ijzel dauw vorst hitte bui orkaan tornado regenboog motregen windstil hagelbui zonneschijn", "In huis": "bank stoel tafel bed kast lamp deur raam trap muur vloer dak zolder kelder gang douche bad spiegel kussen deken gordijn tapijt plant klok", "School": "pen potlood gum schrift boek tas schaar lijm liniaal bord krijt les klas juf meester toets rapport pauze gym rekenen dictee agenda etui passer", "Vakantie": "koffer tent camping strand hotel paspoort ticket kaart vliegveld zwembad ijsje slippers duiken snorkel bergen wandelen foto souvenir caravan zonnebril", "Feest": "taart slinger ballon cadeau kaars muziek dansen gast confetti hoed toeter limonade chips spel verjaardag lampion polonaise karaoke disco feestmuts", "Ruimte": "maan ster aarde mars venus jupiter saturnus uranus neptunus komeet planeet raket heelal baan krater meteoor satelliet astronaut telescoop melkweg nevel ufo eclips lichtjaar", "Gereedschap": "hamer zaag boor tang schroef spijker moer bout beitel vijl schaaf ladder emmer kwast verf lijm waterpas duimstok rolmaat schep hark bijl zaklamp", "Zee": "golf zand schelp krab vis kwal zeester zeehond boot zeil anker vuurtoren eb vloed meeuw koraal wier oester mossel garnaal haring zeewier", "Snoep en gebak": "drop snoep lolly koek cake wafel donut muffin kaneel suiker room chocolade marsepein spekje zuurtje toffee praline noga speculaas gebak tompoes soes pepernoot oliebol stroopwafel", "Spelletjes": "schaak dammen domino puzzel galgje bingo ganzenbord pion koning dame toren loper hinkelen tikkertje knikkers jojo tol kwartet pesten dobbelsteen kiekeboe", "Computer": "muis scherm toets laptop tablet code app chip data server router kabel printer webcam modem wifi website link menu icoon cursor bestand map wachtwoord download internet software", "Kriebelbeestjes": "mier bij wesp vlieg mug vlinder rups kever krekel sprinkhaan libelle mot luis vlo spin slak worm pissebed oorworm hommel termiet kakkerlak wants teek duizendpoot", "Bloemen": "roos tulp lelie iris narcis krokus orchidee zonnebloem madeliefje klaproos lavendel margriet viooltje dahlia anjer hyacint aster papaver begonia geranium petunia fresia gerbera hortensia kamille korenbloem"};
-  // Opvulletters met ongeveer Nederlandse letterfrequenties.
-  const FILL = 'eeeeeeeeeennnnnnaaaaaatttttiiiiirrrrroooooddddsssslllggggkkkvvhhhmmmuuubbppwwjjzzcfy';
+  const T = App.T;
+  // Thema's per taal. Engels is de standaard.
+  const THEMES_NL = {"Dieren": "hond kat paard koe schaap geit varken kip eend gans muis rat konijn haas vos wolf beer leeuw tijger zebra giraffe olifant aap egel uil mol das otter zalm haai walvis dolfijn kikker slang", "Fruit": "appel peer banaan kiwi mango druif citroen limoen meloen ananas pruim perzik kers aardbei framboos braam bes vijg dadel papaja lychee abrikoos mandarijn kokosnoot grapefruit", "Beroepen": "bakker slager kapper dokter leraar piloot boer visser kok ober schilder smid tuinman notaris rechter advocaat zanger acteur danser agent soldaat koster dominee monteur", "Landen": "spanje frankrijk duitsland polen zweden noorwegen finland ierland portugal turkije egypte marokko china japan india peru chili cuba canada mexico rusland kenia", "Sport": "voetbal hockey tennis golf judo karate boksen zwemmen roeien zeilen surfen turnen rugby honkbal korfbal handbal darten biljart schaken atletiek wielrennen polo squash", "Keuken": "pan pot mes vork lepel bord kom kopje schaal oven fornuis zeef garde rasp kurk kraan aanrecht koelkast pollepel trechter deegrol schort mixer theedoek", "Muziek": "piano gitaar viool cello harp fluit trommel drum bas orgel tuba hoorn banjo koor zang noot ritme maat akkoord melodie refrein concert dirigent opera trompet", "Natuur": "bos boom blad tak wortel bloem gras mos heide duin strand zee rivier beek meer berg heuvel dal rots grot wolk regen wind zon maan ster vulkaan", "Vervoer": "auto bus tram trein metro fiets step boot schip kano jacht pont taxi vrachtwagen tractor scooter brommer vliegtuig raket ballon zeppelin kar slee camper", "Kleding": "jas broek rok jurk trui vest blouse sok schoen laars sandaal pet hoed muts sjaal das riem pyjama badpak shirt colbert handschoen overall poncho", "Kleuren": "rood geel blauw groen oranje paars roze bruin zwart wit grijs beige goud zilver brons turquoise indigo violet magenta karmijn oker olijf azuur zalm", "Lichaam": "hoofd haar oog oor neus mond tand tong kin nek arm hand vinger duim buik rug been knie voet teen hiel hart long maag lever nier", "Vogels": "mus merel spreeuw duif valk arend havik reiger ooievaar zwaan gans haan kraai ekster specht pinguin papegaai kanarie meeuw zwaluw kievit fazant pauw struisvogel flamingo kolibrie", "Groente": "kool prei sla tomaat wortel komkommer paprika spinazie andijvie biet radijs bonen erwten courgette aubergine pompoen broccoli bloemkool asperge selderij knoflook champignon venkel witlof spruitjes", "Weer": "regen zon wind storm hagel sneeuw mist wolk onweer bliksem donder ijzel dauw vorst hitte bui orkaan tornado regenboog motregen windstil hagelbui zonneschijn", "In huis": "bank stoel tafel bed kast lamp deur raam trap muur vloer dak zolder kelder gang douche bad spiegel kussen deken gordijn tapijt plant klok", "School": "pen potlood gum schrift boek tas schaar lijm liniaal bord krijt les klas juf meester toets rapport pauze gym rekenen dictee agenda etui passer", "Vakantie": "koffer tent camping strand hotel paspoort ticket kaart vliegveld zwembad ijsje slippers duiken snorkel bergen wandelen foto souvenir caravan zonnebril", "Feest": "taart slinger ballon cadeau kaars muziek dansen gast confetti hoed toeter limonade chips spel verjaardag lampion polonaise karaoke disco feestmuts", "Ruimte": "maan ster aarde mars venus jupiter saturnus uranus neptunus komeet planeet raket heelal baan krater meteoor satelliet astronaut telescoop melkweg nevel ufo eclips lichtjaar", "Gereedschap": "hamer zaag boor tang schroef spijker moer bout beitel vijl schaaf ladder emmer kwast verf lijm waterpas duimstok rolmaat schep hark bijl zaklamp", "Zee": "golf zand schelp krab vis kwal zeester zeehond boot zeil anker vuurtoren eb vloed meeuw koraal wier oester mossel garnaal haring zeewier", "Snoep en gebak": "drop snoep lolly koek cake wafel donut muffin kaneel suiker room chocolade marsepein spekje zuurtje toffee praline noga speculaas gebak tompoes soes pepernoot oliebol stroopwafel", "Spelletjes": "schaak dammen domino puzzel galgje bingo ganzenbord pion koning dame toren loper hinkelen tikkertje knikkers jojo tol kwartet pesten dobbelsteen kiekeboe", "Computer": "muis scherm toets laptop tablet code app chip data server router kabel printer webcam modem wifi website link menu icoon cursor bestand map wachtwoord download internet software", "Kriebelbeestjes": "mier bij wesp vlieg mug vlinder rups kever krekel sprinkhaan libelle mot luis vlo spin slak worm pissebed oorworm hommel termiet kakkerlak wants teek duizendpoot", "Bloemen": "roos tulp lelie iris narcis krokus orchidee zonnebloem madeliefje klaproos lavendel margriet viooltje dahlia anjer hyacint aster papaver begonia geranium petunia fresia gerbera hortensia kamille korenbloem"};
+  const THEMES_EN = {"Animals": "dog cat horse cow sheep goat pig hen duck goose mouse rat rabbit hare fox wolf bear lion tiger zebra giraffe elephant monkey hedgehog owl mole badger otter salmon shark whale dolphin frog snake", "Fruit": "apple pear banana kiwi mango grape lemon lime melon pineapple plum peach cherry strawberry raspberry blackberry berry fig date papaya lychee apricot tangerine coconut grapefruit", "Jobs": "baker butcher barber doctor teacher pilot farmer fisher cook waiter painter smith gardener lawyer judge nurse singer actor dancer officer soldier vicar mechanic plumber vet", "Countries": "spain france germany poland sweden norway finland ireland portugal turkey egypt morocco china japan india peru chile cuba canada mexico russia kenya italy greece", "Sport": "football hockey tennis golf judo karate boxing swimming rowing sailing surfing rugby baseball handball darts snooker chess athletics cycling polo squash cricket skiing", "Kitchen": "pan pot knife fork spoon plate bowl cup dish oven stove sieve whisk grater cork tap sink fridge ladle funnel apron mixer teatowel kettle toaster", "Music": "piano guitar violin cello harp flute drum bass organ tuba horn banjo choir song note rhythm beat chord melody chorus concert opera trumpet tempo", "Nature": "forest tree leaf branch root flower grass moss heath dune beach sea river stream lake mountain hill valley rock cave cloud rain wind sun moon star volcano", "Transport": "car bus tram train metro bike scooter boat ship canoe yacht ferry taxi lorry tractor moped plane rocket balloon zeppelin cart sledge van", "Clothing": "coat trousers skirt dress jumper vest blouse sock shoe boot sandal cap hat beanie scarf tie belt pyjamas swimsuit shirt blazer glove overalls poncho", "Colours": "red yellow blue green orange purple pink brown black white grey beige gold silver bronze turquoise indigo violet magenta crimson ochre olive azure salmon", "Body": "head hair eye ear nose mouth tooth tongue chin neck arm hand finger thumb belly back leg knee foot toe heel heart lung stomach liver kidney", "Birds": "sparrow blackbird starling pigeon falcon eagle hawk heron stork swan goose cockerel crow magpie woodpecker penguin parrot canary seagull swallow robin pheasant peacock ostrich flamingo", "Vegetables": "cabbage leek lettuce tomato carrot cucumber pepper spinach endive beetroot radish beans peas courgette aubergine pumpkin broccoli cauliflower asparagus celery garlic mushroom fennel onion sprouts", "Weather": "rain sun wind storm hail snow fog cloud thunder lightning sleet dew frost heat shower hurricane tornado rainbow drizzle breeze sunshine mist gale", "At home": "sofa chair table bed cupboard lamp door window stairs wall floor roof attic cellar hall shower bath mirror cushion blanket curtain carpet plant clock", "School": "pen pencil eraser notebook book bag scissors glue ruler board chalk lesson class teacher test report break gym maths spelling diary compass desk", "Holiday": "suitcase tent campsite beach hotel passport ticket map airport pool lolly sandals diving snorkel mountains hiking photo souvenir caravan sunglasses sunscreen", "Party": "cake streamer balloon present candle music dancing guest confetti hat lemonade crisps game birthday lantern karaoke disco cupcake pinata", "Space": "moon star earth mars venus jupiter saturn uranus neptune comet planet rocket universe orbit crater meteor satellite astronaut telescope galaxy nebula ufo eclipse alien", "Tools": "hammer saw drill pliers screw nail nut bolt chisel file plane ladder bucket brush paint glue level tape spade rake axe torch spanner", "Sea": "wave sand shell crab fish jellyfish starfish seal boat sail anchor lighthouse tide coral seaweed oyster mussel shrimp herring dolphin whale gull harbour", "Sweets and cakes": "liquorice sweets lollipop biscuit cake waffle doughnut muffin cinnamon sugar cream chocolate marzipan toffee fudge praline nougat gingerbread pastry eclair brownie cookie tart flapjack", "Games": "chess draughts dominoes puzzle hangman bingo pawn king queen rook bishop knight hopscotch tag marbles yoyo cards dice snap ludo charades", "Computer": "mouse screen key laptop tablet code app chip data server router cable printer webcam modem wifi website link menu icon cursor file folder password download internet software", "Creepy crawlies": "ant bee wasp fly mosquito butterfly caterpillar beetle cricket grasshopper dragonfly moth louse flea spider snail worm woodlouse earwig bumblebee termite cockroach ladybird tick centipede", "Flowers": "rose tulip lily iris daffodil crocus orchid sunflower daisy poppy lavender violet dahlia carnation hyacinth aster begonia geranium petunia freesia gerbera hydrangea camomile cornflower bluebell"};
+  // Opvulletters met ongeveer Nederlandse en Engelse letterfrequenties.
+  const FILL_NL = 'eeeeeeeeeennnnnnaaaaaatttttiiiiirrrrroooooddddsssslllggggkkkvvhhhmmmuuubbppwwjjzzcfy';
+  const FILL_EN = 'eeeeeeeeeeeetttttttttaaaaaaaaooooooooiiiiiiinnnnnnnsssssshhhhhhrrrrrrddddllllccccuuummmwwffggyyppbbvkjxqz';
   const DIRS = { e: [0, 1], s: [1, 0], se: [1, 1], ne: [-1, 1], w: [0, -1], n: [-1, 0], nw: [-1, -1], sw: [1, -1] };
   const SETS = { 8: ['e', 's', 'se', 'ne'], 10: ['e', 's', 'se', 'ne', 'w', 'n'], 12: Object.keys(DIRS) };
   const COUNT = { 8: 8, 10: 10, 12: 12 };
@@ -20,7 +24,7 @@
   const RACE = { 8: 120, 10: 180, 12: 270 };
 
   // Levels: grotere rasters, meer woorden, alleen schuin en achterstevoren, een geheime lijst en tot slot tegen de klok.
-  const WORLDS = [['Instap', 1], ['Kriskras', 13], ['Spiegelbeeld', 25], ['Geheimschrift', 37], ['Sprint', 49]];
+  const WORLDS = [[T('Warm-up', 'Instap'), 1], [T('Criss-cross', 'Kriskras'), 13], [T('Mirror image', 'Spiegelbeeld'), 25], [T('Secret code', 'Geheimschrift'), 37], [T('Sprint', 'Sprint'), 49]];
   function levelCfg(n) {
     const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
     const o = [
@@ -34,12 +38,13 @@
     const time = w === 4 ? Math.round(o.count * per * (1.6 - k * 0.03) / 5) * 5 : 0;
     const t3 = o.count * per, t2 = Math.round(t3 * 1.8);
     const options = { size: o.size, count: o.count, dirs: o.dirs, blind: o.blind || 0, time };
-    const what = { plus: 'recht', fwd: 'vooruit en schuin', all: 'in alle richtingen', diag: 'alleen schuin en achterstevoren' }[o.dirs];
-    const goal = 'Vind ' + o.count + ' woorden, ' + what + (o.blind ? ', met een geheime lijst' : '') + (time ? ', binnen ' + App.fmtTime(time) : '');
+    const what = { plus: T('straight', 'recht'), fwd: T('forwards and diagonal', 'vooruit en schuin'), all: T('in all directions', 'in alle richtingen'), diag: T('only diagonal and backwards', 'alleen schuin en achterstevoren') }[o.dirs];
+    const goal = T('Find ' + o.count + ' words, ' + what + (o.blind ? ', with a secret list' : '') + (time ? ', within ' + App.fmtTime(time) : ''),
+      'Vind ' + o.count + ' woorden, ' + what + (o.blind ? ', met een geheime lijst' : '') + (time ? ', binnen ' + App.fmtTime(time) : ''));
     return { options, goal, stars: [time || 99999, Math.max(t2, t3 + 1), t3] };
   }
 
-  function build(n, theme, ctx, dirSet, count) {
+  function build(THEMES, FILL, n, theme, ctx, dirSet, count) {
     const dirs = DIRSETS[dirSet] || SETS[n] || DIRSETS.all;
     const want = count || COUNT[n] || n;
     for (let attempt = 0; attempt < 40; attempt++) {
@@ -121,14 +126,22 @@
   `;
 
   App.register({
-    id: 'woordzoeker', name: 'Woordzoeker', cat: 'Woord',
-    desc: 'Vind alle verstopte woorden rond een thema.',
-    tags: 'woordzoeker zoekwoorden puzzel thema',
+    id: 'woordzoeker', name: T('Word Search', 'Woordzoeker'), cat: 'Woord',
+    desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
+    tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
     score: { unit: 'time', better: 'min' },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 8.5l9 7" stroke-width="3.2" opacity=".35"/><path d="M8 13h.01M12 8h.01M16 12h.01M12 16h.01"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
-    help: `<p>Zoek alle woorden uit de lijst in het raster. Woorden staan horizontaal, verticaal of schuin, en bij grotere rasters ook achterstevoren.</p>
+    help: T(`<p>Find all the words from the list in the grid. Words run horizontally, vertically or diagonally, and in bigger grids also backwards.</p>
+      <ul><li><b>Drag</b> across the letters from the first to the last letter of a word.</li><li>Or <b>tap</b> the first letter and then the last.</li>
+      <li>The clock is running: find everything as fast as you can.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>Diagonal and back</b>: words only run diagonally or backwards, never simply left to right or top to bottom.</li>
+      <li><b>Secret list</b>: you only see the first letter and the length of each word.</li>
+      <li><b>Time race</b>: find everything before the clock hits zero.</li></ul>
+      <p>With 27 themes, from birds and flowers to space and tools.</p>
+      <h3>Levels</h3><p>Sixty levels with bigger grids, more words, trickier directions and a secret list. Finishing faster earns more stars.</p>`, `<p>Zoek alle woorden uit de lijst in het raster. Woorden staan horizontaal, verticaal of schuin, en bij grotere rasters ook achterstevoren.</p>
       <ul><li><b>Sleep</b> over de letters van het eerste tot het laatste teken van een woord.</li><li>Of <b>tik</b> op de eerste letter en daarna op de laatste.</li>
       <li>Je tijd telt: vind alles zo snel mogelijk.</li></ul>
       <h3>Varianten</h3><ul>
@@ -136,16 +149,16 @@
       <li><b>Geheime lijst</b>: je ziet alleen de eerste letter en de lengte van elk woord.</li>
       <li><b>Tijdrace</b>: vind alles voordat de klok op nul staat.</li></ul>
       <p>Met 27 thema's, van vogels en bloemen tot ruimte en gereedschap.</p>
-      <h3>Levels</h3><p>Zestig levels met grotere rasters, meer woorden, lastigere richtingen en een geheime lijst. Sneller klaar geeft meer sterren.</p>`,
+      <h3>Levels</h3><p>Zestig levels met grotere rasters, meer woorden, lastigere richtingen en een geheime lijst. Sneller klaar geeft meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'snel', name: 'Arendsoog', desc: 'Vind alles in een 10×10-raster binnen 90 seconden.', icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },
-      { id: 'groot', name: 'Speurneus', desc: 'Maak een raster van 12×12 of groter vol.', icon: 'scan', test: (e) => e.win && e.data && e.data.size >= 12 },
-      { id: 'blind', name: 'Geheimagent', desc: 'Vind alles met een geheime lijst.', icon: 'lock', test: (e) => e.win && e.data && e.data.blind },
-      { id: 'race', name: 'Tegen de klok', desc: 'Win een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.time > 0 },
-      { id: 'themas', name: 'Thema-expert', desc: 'Maak puzzels in 15 verschillende thema\'s af.', icon: 'starFill', test: () => App.records('woordzoeker').get('stat:themes', []).length >= 15 },
-      { id: 'woorden', name: 'Woordenvanger', desc: 'Vind in totaal 500 woorden.', icon: 'medal', test: () => App.records('woordzoeker').get('stat:words', 0) >= 500 },
+      { id: 'snel', name: T('Eagle eye', 'Arendsoog'), desc: T('Find everything in a 10×10 grid within 90 seconds.', 'Vind alles in een 10×10-raster binnen 90 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },
+      { id: 'groot', name: T('Sleuth', 'Speurneus'), desc: T('Complete a grid of 12×12 or bigger.', 'Maak een raster van 12×12 of groter vol.'), icon: 'scan', test: (e) => e.win && e.data && e.data.size >= 12 },
+      { id: 'blind', name: T('Secret agent', 'Geheimagent'), desc: T('Find everything with a secret list.', 'Vind alles met een geheime lijst.'), icon: 'lock', test: (e) => e.win && e.data && e.data.blind },
+      { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.time > 0 },
+      { id: 'themas', name: T('Theme expert', 'Thema-expert'), desc: T('Finish puzzles in 15 different themes.', 'Maak puzzels in 15 verschillende thema\'s af.'), icon: 'starFill', test: () => App.records('woordzoeker').get('stat:themes', []).length >= 15 },
+      { id: 'woorden', name: T('Word catcher', 'Woordenvanger'), desc: T('Find 500 words in total.', 'Vind in totaal 500 woorden.'), icon: 'medal', test: () => App.records('woordzoeker').get('stat:words', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -156,24 +169,27 @@
       const count = isLevel ? ctx.option('count', 10) : null;
       const blind = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
       const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE[n] || 180 : 0;
+      // De taal ligt vast in dagelijks/duel, zodat iedereen dezelfde puzzel krijgt.
+      const nl = ctx.option('lang', App.lang) === 'nl';
+      const THEMES = nl ? THEMES_NL : THEMES_EN, FILL = nl ? FILL_NL : FILL_EN;
       const themeNames = Object.keys(THEMES);
-      let theme = ctx.pick(themeNames), data = build(n, theme, ctx, dirSet, count);
-      for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(n, theme, ctx, dirSet, count); }
+      let theme = ctx.pick(themeNames), data = build(THEMES, FILL, n, theme, ctx, dirSet, count);
+      for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(THEMES, FILL, n, theme, ctx, dirSet, count); }
       const { grid, words } = data;
       words.forEach((w, i) => { w.hue = HUES[i % HUES.length]; });
       const found = new Set();
       let done = false;
 
       const seg = isLevel ? null : ctx.optionSeg('size', [[8, '8 × 8'], [10, '10 × 10'], [12, '12 × 12']], 10);
-      const modeSeg = variantSeg(ctx, 'mode', [['std', 'Standaard'], ['diag', 'Schuin en terug'], ['blind', 'Geheime lijst'], ['race', 'Tijdrace']], 'std');
-      const bar = ctx.bar([{ key: 't', label: limit ? 'Over' : 'Tijd', value: ctx.fmtTime(limit || 0) }, { key: 'f', label: 'Gevonden', value: '0 / ' + words.length, hl: true }]);
+      const modeSeg = variantSeg(ctx, 'mode', [['std', T('Standard', 'Standaard')], ['diag', T('Diagonal and back', 'Schuin en terug')], ['blind', T('Secret list', 'Geheime lijst')], ['race', T('Time race', 'Tijdrace')]], 'std');
+      const bar = ctx.bar([{ key: 't', label: limit ? T('Left', 'Over') : T('Time', 'Tijd'), value: ctx.fmtTime(limit || 0) }, { key: 'f', label: T('Found', 'Gevonden'), value: '0 / ' + words.length, hl: true }]);
       const timer = ctx.timer((s) => {
         if (!limit) return bar.set('t', ctx.fmtTime(s));
         const left = Math.max(0, limit - s);
         bar.set('t', ctx.fmtTime(left));
         if (left <= 0 && !done) timeUp();
       });
-      const head = h('div', { class: 'wz-head' }, h('span', null, 'Thema'), h('b', null, theme));
+      const head = h('div', { class: 'wz-head' }, h('span', null, T('Theme', 'Thema')), h('b', null, theme));
       const cellsEl = h('div', { class: 'wz-cells', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, '--wz-fs': `clamp(14px, ${(68 / n).toFixed(1)}vw, ${Math.round(250 / n)}px)` } });
       const cells = grid.map((ch) => { const d = h('div', null, ch); cellsEl.appendChild(d); return d; });
       const svg = ctx.svg('', 'wz-svg', `0 0 ${n} ${n}`);
@@ -183,7 +199,7 @@
       svg.appendChild(dragLine);
       const gridEl = h('div', { class: 'wz-grid board', style: { '--wz-n': n } }, svg, cellsEl);
       const masked = (w) => w[0] + ' ' + '·'.repeat(w.length - 1).split('').join(' ');
-      const list = h('div', { class: 'wz-list' + (blind ? ' blind' : '') }, words.map((w) => (w.el = h('span', { 'aria-label': blind ? 'Woord van ' + w.w.length + ' letters, begint met ' + w.w[0] : null }, h('i'), h('b', null, blind ? masked(w.w) : w.w)))));
+      const list = h('div', { class: 'wz-list' + (blind ? ' blind' : '') }, words.map((w) => (w.el = h('span', { 'aria-label': blind ? T('Word of ' + w.w.length + ' letters, starts with ' + w.w[0], 'Woord van ' + w.w.length + ' letters, begint met ' + w.w[0]) : null }, h('i'), h('b', null, blind ? masked(w.w) : w.w)))));
 
       const rc = (i) => [(i / n) | 0, i % n];
       function cellAt(e) {
@@ -244,14 +260,14 @@
         ctx.setStat('wins', ctx.stat('wins', 0) + 1);
         ctx.setStat('words', ctx.stat('words', 0) + words.length);
         const ts = ctx.stat('themes', []); if (!ts.includes(theme)) ctx.setStat('themes', ts.concat(theme));
-        ctx.timeout(() => ctx.finish({ win: true, score: t, title: 'Alles gevonden', text: 'Thema: ' + theme.toLowerCase() + '.', data: data2(), stats: [['Tijd', ctx.fmtTime(t), nb], ['Woorden', words.length], ['Raster', n + ' × ' + n]] }), 500);
+        ctx.timeout(() => ctx.finish({ win: true, score: t, title: T('All found', 'Alles gevonden'), text: T('Theme: ', 'Thema: ') + theme.toLowerCase() + '.', data: data2(), stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Words', 'Woorden'), words.length], [T('Grid', 'Raster'), n + ' × ' + n]] }), 500);
       }
       function timeUp() {
         done = true; timer.stop();
         ctx.setStat('words', ctx.stat('words', 0) + found.size);
         words.filter((w) => !found.has(w.w)).forEach((w) => { addLine(w, true); w.el.lastChild.textContent = w.w; w.el.style.opacity = '.55'; });
         ctx.sfx.bad();
-        ctx.timeout(() => ctx.finish({ win: false, title: 'Tijd is om', text: found.size + ' van de ' + words.length + ' woorden gevonden. Thema: ' + theme.toLowerCase() + '.', data: data2(), stats: [['Gevonden', found.size + ' / ' + words.length], ['Raster', n + ' × ' + n]] }), 900);
+        ctx.timeout(() => ctx.finish({ win: false, title: T("Time's up", 'Tijd is om'), text: T('Found ' + found.size + ' of ' + words.length + ' words. Theme: ', found.size + ' van de ' + words.length + ' woorden gevonden. Thema: ') + theme.toLowerCase() + '.', data: data2(), stats: [[T('Found', 'Gevonden'), found.size + ' / ' + words.length], [T('Grid', 'Raster'), n + ' × ' + n]] }), 900);
       }
 
       let start = -1, cur = null, moved = false, tapStart = -1, pid = null;

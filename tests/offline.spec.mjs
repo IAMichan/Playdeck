@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { skipIntros } from './helpers.mjs';
 
-test('werkt offline en na herladen dankzij de service worker @chromium-only', async ({ page, context, browserName }) => {
+test('works offline and after reload thanks to the service worker @chromium-only', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'offline-emulatie met service worker is alleen betrouwbaar in Chromium');
   await skipIntros(page);
   await page.goto('./');

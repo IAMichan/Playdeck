@@ -25,8 +25,9 @@
   /** Kleur voor de tegenstander: helder en duidelijk anders dan de eigen profielkleur. */
   const rival = (mine) => ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33'].find((c) => c.toLowerCase() !== String(mine || '').toLowerCase());
   const { h, icon } = App;
+  const T = App.T;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const AI_LEVELS = [['0', 'Makkelijk'], ['1', 'Normaal'], ['2', 'Moeilijk']];
+  const AI_LEVELS = [['0', T('Easy', 'Makkelijk')], ['1', T('Normal', 'Normaal')], ['2', T('Hard', 'Moeilijk')]];
 
   /* ---------- standaard-AI: minimax met alpha-beta ---------- */
   function minimaxAI(rules, state, level, rng) {
@@ -86,13 +87,13 @@
     const opts = def.options || [];
     return {
       count: 30,
-      worlds: [['Oefenen', 1], ['Uitdaging', 9], ['Meesterklasse', 21]],
+      worlds: [[T('Practice', 'Oefenen'), 1], [T('Challenge', 'Uitdaging'), 9], [T('Masterclass', 'Meesterklasse'), 21]],
       get(n) {
         const ai = n <= 8 ? '0' : n <= 20 ? '1' : '2';
         const options = { ai };
         const labels = [];
         opts.forEach((o, k) => { const c = o.choices[(n - 1 + k) % o.choices.length]; options[o.key] = c[0]; if (o.choices.length > 1) labels.push(c[1]); });
-        return { options, goal: 'Win van de computer (' + AI_LEVELS.find((l) => l[0] === ai)[1].toLowerCase() + (labels.length ? ', ' + labels.join(', ') : '') + ')' };
+        return { options, goal: T('Beat the computer (', 'Win van de computer (') + AI_LEVELS.find((l) => l[0] === ai)[1].toLowerCase() + (labels.length ? ', ' + labels.join(', ') : '') + ')' };
       },
     };
   }
@@ -104,14 +105,14 @@
       help: def.help, tags: def.tags, badge: def.badge, order: def.order,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, setup: true,
       css: css + (def.css || ''),
-      bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + '× gewonnen van de computer' : null; },
+      bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + T('× beaten the computer', '× gewonnen van de computer') : null; },
       achievements: def.achievements,
       levels: def.levels === false ? undefined : def.levels || defaultLevels(def),
       mount(root, ctx) {
         const mode = ctx.mode;
         if (mode === 'level') {
           const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
-          return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
+          return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
@@ -137,15 +138,15 @@
         App.shell.art ? App.shell.art(TB_ART[ic] || ic, 'tb-art') : h('div', { class: 'gi', style: { '--c': color || 'var(--accent)' } }, icon(ic)), h('div', null, h('b', null, title), h('small', null, sub)), icon('arrowR', 'chev'));
       root.append(h('div', { class: 'tb-setup' },
         ...optionControls(ctx),
-        h('div', { class: 'tb-opts' }, h('label', null, 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')),
-        modeBtn('bolt', 'Tegen de computer', 'Niveau ' + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
+        h('div', { class: 'tb-opts' }, h('label', null, T('Computer', 'Computer')), ctx.optionSeg('ai', AI_LEVELS, '1')),
+        modeBtn('bolt', T('Against the computer', 'Tegen de computer'), T('Difficulty: ', 'Niveau ') + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
           root.replaceChildren();
           const lv = +level;
-          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
+          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }, 'var(--c-arcade)'),
-        modeBtn('users', 'Samen op dit toestel', 'Om de beurt, ' + (game.players.max > 2 ? game.players.min + ' tot ' + game.players.max + ' spelers' : 'met z\'n tweeën'), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
-        game.online ? modeBtn('wifi', 'Dichtbij', 'Twee toestellen, geen internet nodig', () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
-        game.online ? modeBtn('globe', 'Online', 'Speel tegen een vriend op afstand', () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null));
+        modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
+        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
+        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null));
     }
 
     /* ---------- een potje ---------- */
@@ -190,7 +191,7 @@
       function render() {
         chips.forEach((c, i) => {
           c.classList.toggle('turn', !over && state.turn === i);
-          c._sub.textContent = over ? '' : state.turn === i ? (players[i].ai ? 'denkt na…' : players[i].remote ? 'is aan zet' : 'aan zet') : '';
+          c._sub.textContent = over ? '' : state.turn === i ? (players[i].ai ? T('thinking…', 'denkt na…') : players[i].remote ? T('to move', 'is aan zet') : T('your move', 'aan zet')) : '';
           if (rules.score) c._sc.textContent = rules.score(state, i);
         });
         v.render(state, info());
@@ -210,7 +211,7 @@
           const who = players[state.turn].name;
           state = rules.pass ? rules.pass(state) : Object.assign({}, state, { turn: (state.turn + 1) % players.length });
           history.push(state);
-          App.toast(who + ' kan niet en past');
+          App.toast(who + T(' cannot move and passes', ' kan niet en past'));
           const r2 = rules.result(state);
           if (r2) return end(r2);
         }
@@ -233,16 +234,16 @@
         const winner = r.winner >= 0 ? players[r.winner] : null;
         if (winner) score[r.winner] = (score[r.winner] || 0) + 1;
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
-        msg.replaceChildren(winner ? h('span', null, h('b', null, winner.name), ' wint!') : 'Gelijkspel');
-        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? 'Opnieuw' : 'Nog een potje'));
+        msg.replaceChildren(winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
+        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
         let pending = null;
         const show = () => {
           pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
-          const text = cfg.kind === 'local' ? (winner ? winner.name + ' wint dit potje.' : 'Niemand wint dit potje.') : '';
-          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
+          const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
+          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
         // start de tegenstander al een revanche voor het eindscherm er is: uitslag nu vastleggen, scherm niet tonen
@@ -268,7 +269,7 @@
 
       if (cfg.kind === 'ai' && def.undo !== false) {
         tools.append(
-          ctx.btn('Ongedaan', () => {
+          ctx.btn(T('Undo', 'Ongedaan'), () => {
             if (over || busy) return;
             // terug tot het weer jouw beurt is
             undos++;
@@ -288,9 +289,9 @@
             } else if (msg.t === 'rematch') {
               // beide spelers kunnen tegelijk op revanche drukken: alleen een nieuwere ronde telt
               if ((msg.r == null ? round + 1 : msg.r) > round) doRematch();
-            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + ' heeft het spel verlaten');
+            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + T(' has left the game', ' heeft het spel verlaten'));
           },
-          close() { if (!over) App.toast('Verbinding verbroken'); },
+          close() { if (!over) App.toast(T('Connection lost', 'Verbinding verbroken')); },
         };
         if (!net._tbBound) {
           net._tbBound = true;
@@ -305,10 +306,10 @@
     /* ---------- Dichtbij / Online: de transport komt van de lobby ---------- */
     function startNet(root, ctx) {
       const net = ctx.net, s = ctx.session;
-      if (!net) { root.append(h('p', { class: 'g-msg' }, 'Geen verbinding.')); return; }
+      if (!net) { root.append(h('p', { class: 'g-msg' }, T('No connection.', 'Geen verbinding.'))); return; }
       const me = App.profile.active();
       const meP = { name: me.name, avatar: me.avatar, color: me.color, local: true };
-      const them = { name: s.opponent || 'Tegenstander', avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };
+      const them = { name: s.opponent || T('Opponent', 'Tegenstander'), avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };
       const players = s.host ? [meP, them] : [them, meP];
       startMatch(root, ctx, { kind: 'net', net, seed: s.seed, options: s.options || readOptions(ctx), players, seat: s.host ? 0 : 1 });
       ctx.cleanup(() => { try { net.send({ t: 'bye' }); } catch (e) {} });

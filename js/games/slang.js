@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .sl-wrap { max-width: 460px; padding: 9px; border: 2px solid var(--ill-ink); border-radius: 16px; box-shadow: 0 4px 0 var(--sl-sh);
     background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(120, 72, 30, .14) 7px 9px, transparent 9px 17px), var(--p-wood); --sl-sh: var(--ill-shadow); }
@@ -39,7 +40,7 @@
     stippen: (x, y) => (x + y * 2) % 5 === 0 && y % 3 === 1 && x > 0 && x < 16,
   };
   const MAZE_IDS = Object.keys(MAZES);
-  const MAZE_NAMES = { pilaren: 'Pilaren', balken: 'Balken', kader: 'Kader', hoeken: 'Hoeken', planken: 'Planken', kruis: 'Kruis', kamers: 'Kamers', kam: 'Kam', ringen: 'Ringen', stippen: 'Stippen' };
+  const MAZE_NAMES = { pilaren: T('Pillars', 'Pilaren'), balken: T('Beams', 'Balken'), kader: T('Frame', 'Kader'), hoeken: T('Corners', 'Hoeken'), planken: T('Planks', 'Planken'), kruis: T('Cross', 'Kruis'), kamers: T('Rooms', 'Kamers'), kam: T('Comb', 'Kam'), ringen: T('Rings', 'Ringen'), stippen: T('Dots', 'Stippen') };
   const PORTALS = [[{ x: 3, y: 3 }, { x: 13, y: 13 }], [{ x: 13, y: 3 }, { x: 3, y: 13 }]];
 
   /* 60 levels in zes werelden. Alles is vast per level: geen toeval in de opbouw. */
@@ -54,43 +55,47 @@
     else { o.var = ['gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold'][i]; o.maze = ['kader', 'pilaren', '', 'kamers', 'kruis', 'stippen', 'ringen', 'kam', 'planken', 'balken'][i]; o.target = 15 + i * 2; o.speed = 4 + Math.floor(i / 4); o.walls = i % 2; }
     let par = Math.round(o.target * (2.4 - o.speed * 0.15) * (o.maze ? 1.25 : 1) * (o.var === 'gold' ? 0.8 : 1) + 3);
     if (w === 5) o.limit = par * 2;
-    const parts = ['Haal ' + o.target + ' punten'];
-    if (o.limit) parts.push('binnen ' + o.limit + ' s');
+    const parts = [T('Score ' + o.target + ' points', 'Haal ' + o.target + ' punten')];
+    if (o.limit) parts.push(T('within ' + o.limit + ' s', 'binnen ' + o.limit + ' s'));
     return {
       options: o,
       goal: parts.join(' ') + (o.maze ? ' · ' + MAZE_NAMES[o.maze] : ''),
       stars: (r) => (r.data && r.data.time <= par ? 3 : r.data && r.data.time <= par * 1.5 ? 2 : 1),
-      starsText: 'Sterren: 3★ binnen ' + par + ' s · 2★ binnen ' + Math.round(par * 1.5) + ' s',
+      starsText: T('Stars: 3★ within ' + par + ' s · 2★ within ' + Math.round(par * 1.5) + ' s', 'Sterren: 3★ binnen ' + par + ' s · 2★ binnen ' + Math.round(par * 1.5) + ' s'),
     };
   }
 
   App.register({
-    id: 'slang', name: 'Slang', cat: 'Arcade',
-    desc: 'Eet, groei en raak jezelf niet. Steeds sneller.',
+    id: 'slang', name: T('Snake', 'Slang'), cat: 'Arcade',
+    desc: T("Eat, grow and don't hit yourself. Faster and faster.", 'Eet, groei en raak jezelf niet. Steeds sneller.'),
     tags: 'snake worm',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<path d="M4 17.5h8.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H17"/><circle cx="19.5" cy="5.5" r="1.4"/><circle cx="4" cy="17.5" r=".6"/>',
-    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + ' punten' : null; },
-    help: `<p>Stuur de slang naar het eten. Elke hap levert een punt op en maakt de slang langer en sneller.</p>
+    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
+    help: T(`<p>Steer the snake to the food. Every bite scores a point and makes the snake longer and faster.</p>
+      <ul><li>Swipe across the field, or use the arrow keys or WASD.</li><li>With <b>Walls</b> you're out if you hit the edge; with <b>Wrap</b> you come out on the other side. <b>Maze</b> puts stone walls in the field.</li><li>Space or P pauses.</li></ul>
+      <p><b>Variants</b></p>
+      <ul><li><b>Gold</b>: sometimes a golden apple appears. It's worth 3 points, but disappears quickly.</li><li><b>Portals</b>: step into a coloured ring and you come out at the ring of the same colour.</li><li><b>Shrink</b>: every 6 points, a border of stones grows inwards.</li></ul>
+      <p>In the <b>levels</b> you need to reach a set number of points. The faster, the more stars.</p>`, `<p>Stuur de slang naar het eten. Elke hap levert een punt op en maakt de slang langer en sneller.</p>
       <ul><li>Swipe over het veld, of gebruik de pijltjes of WASD.</li><li>Met <b>Muren</b> ben je af als je de rand raakt; bij <b>Doorlopend</b> kom je aan de andere kant weer tevoorschijn. <b>Doolhof</b> zet er stenen muurtjes in het veld.</li><li>Spatie of P pauzeert.</li></ul>
       <p><b>Varianten</b></p>
       <ul><li><b>Goud</b>: soms verschijnt een gouden appel. Die is 3 punten waard, maar verdwijnt snel weer.</li><li><b>Portalen</b>: stap in een gekleurde ring en je komt uit bij de ring met dezelfde kleur.</li><li><b>Krimp</b>: na elke 6 punten groeit er een rand van stenen naar binnen.</li></ul>
-      <p>In de <b>levels</b> haal je een vast aantal punten. Hoe sneller, hoe meer sterren.</p>`,
+      <p>In de <b>levels</b> haal je een vast aantal punten. Hoe sneller, hoe meer sterren.</p>`),
     css,
     levels: {
       count: 60,
       get: slangLevel,
-      worlds: [['Moestuin', 1], ['Heggendoolhof', 11], ['Goudkoorts', 21], ['Portalenpark', 31], ['Krimpveld', 41], ['Meesterslang', 51]],
+      worlds: [[T('Vegetable Patch', 'Moestuin'), 1], [T('Hedge Maze', 'Heggendoolhof'), 11], [T('Gold Rush', 'Goudkoorts'), 21], [T('Portal Park', 'Portalenpark'), 31], [T('Shrinking Field', 'Krimpveld'), 41], [T('Master Snake', 'Meesterslang'), 51]],
     },
     achievements: [
-      { id: 'lang30', name: 'Lange slang', desc: 'Laat je slang 30 vakjes lang worden.', icon: 'chart', test: (e) => e.data && e.data.length >= 30 },
-      { id: 's50', name: 'Halve eeuw', desc: 'Haal 50 punten in één potje.', icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 50 },
-      { id: 'goud5', name: 'Goudzoeker', desc: 'Eet 5 gouden appels in één potje.', icon: 'starFill', test: (e) => e.data && e.data.gold >= 5 },
-      { id: 'portaal10', name: 'Portaalspringer', desc: 'Ga 10 keer door een portaal in één potje.', icon: 'bolt', test: (e) => e.data && e.data.portals >= 10 },
-      { id: 'krimp3', name: 'Nauwe ruimte', desc: 'Overleef tot het veld drie keer is gekrompen.', icon: 'lock', test: (e) => e.data && e.data.shrinks >= 3 },
-      { id: 'rond25', name: 'Rondje om', desc: 'Haal 25 punten bij Doorlopend.', icon: 'restart', test: (e) => e.options && e.options.walls === 0 && e.score >= 25 },
-      { id: 'appels500', name: 'Appelboer', desc: 'Eet in totaal 500 appels.', icon: 'crown', test: () => App.records('slang').get('stat:apples', 0) >= 500 },
+      { id: 'lang30', name: T('Long Snake', 'Lange slang'), desc: T('Grow your snake to 30 squares long.', 'Laat je slang 30 vakjes lang worden.'), icon: 'chart', test: (e) => e.data && e.data.length >= 30 },
+      { id: 's50', name: T('Half Century', 'Halve eeuw'), desc: T('Score 50 points in one game.', 'Haal 50 punten in één potje.'), icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 50 },
+      { id: 'goud5', name: T('Gold Digger', 'Goudzoeker'), desc: T('Eat 5 golden apples in one game.', 'Eet 5 gouden appels in één potje.'), icon: 'starFill', test: (e) => e.data && e.data.gold >= 5 },
+      { id: 'portaal10', name: T('Portal Hopper', 'Portaalspringer'), desc: T('Go through a portal 10 times in one game.', 'Ga 10 keer door een portaal in één potje.'), icon: 'bolt', test: (e) => e.data && e.data.portals >= 10 },
+      { id: 'krimp3', name: T('Tight Squeeze', 'Nauwe ruimte'), desc: T('Survive until the field has shrunk three times.', 'Overleef tot het veld drie keer is gekrompen.'), icon: 'lock', test: (e) => e.data && e.data.shrinks >= 3 },
+      { id: 'rond25', name: T('Round the Block', 'Rondje om'), desc: T('Score 25 points in Wrap mode.', 'Haal 25 punten bij Doorlopend.'), icon: 'restart', test: (e) => e.options && e.options.walls === 0 && e.score >= 25 },
+      { id: 'appels500', name: T('Apple Farmer', 'Appelboer'), desc: T('Eat 500 apples in total.', 'Eet in totaal 500 appels.'), icon: 'crown', test: () => App.records('slang').get('stat:apples', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -106,11 +111,11 @@
       if (!mazeId && wallOpt === 2) mazeId = ctx.pick(MAZE_IDS);
       const target = opt('target', 0), speed = opt('speed', 0), limit = opt('limit', 0);
       const best = ctx.best('score') || 0;
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: target ? '0/' + target : 0, hl: true }, { key: 'l', label: 'Lengte', value: 3 }, lvl ? { key: 'b', label: limit ? 'Tijd over' : 'Tijd', value: limit ? limit + ' s' : '0 s' } : { key: 'b', label: 'Record', value: best || '–' }]);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: target ? '0/' + target : 0, hl: true }, { key: 'l', label: T('Length', 'Lengte'), value: 3 }, lvl ? { key: 'b', label: limit ? T('Time left', 'Tijd over') : T('Time', 'Tijd'), value: limit ? limit + ' s' : '0 s' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
       if (!lvl) {
-        const segs = [ctx.optionSeg('walls', [[1, 'Muren'], [0, 'Doorlopend'], [2, 'Doolhof']], 1)];
-        if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', 'Klassiek'], ['gold', 'Goud'], ['portal', 'Portalen'], ['shrink', 'Krimp']], 'classic'));
+        const segs = [ctx.optionSeg('walls', [[1, T('Walls', 'Muren')], [0, T('Wrap', 'Doorlopend')], [2, T('Maze', 'Doolhof')]], 1)];
+        if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['gold', T('Gold', 'Goud')], ['portal', T('Portals', 'Portalen')], ['shrink', T('Shrink', 'Krimp')]], 'classic'));
         root.appendChild(h('div', { class: 'g-row sl-opts' }, segs));
       }
       const { wrap, cv, g } = ctx.canvas(W, W);
@@ -169,7 +174,7 @@
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (Math.min(x, y, N - 1 - x, N - 1 - y) === d) { const c = cell(x, y); if (!blocks.has(c)) pending.add(c); }
         if (food && pending.has(cell(food.x, food.y))) placeFood();
         if (gold && pending.has(cell(gold.x, gold.y))) gold = null;
-        ctx.toast('Het veld krimpt');
+        ctx.toast(T('The field is shrinking', 'Het veld krimpt'));
         ctx.tone(200, 0.15, 'triangle', 0.05);
       }
       // wachtende randstenen worden pas muur als de slang er niet meer op ligt
@@ -182,7 +187,7 @@
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
       const hideOverlay = () => ov.remove();
       const touch = matchMedia('(pointer: coarse)').matches;
-      showOverlay('Tik om te starten', touch ? 'Swipe om te sturen' : 'Pijltjes of WASD om te sturen');
+      showOverlay(T('Tap to start', 'Tik om te starten'), touch ? T('Swipe to steer', 'Swipe om te sturen') : T('Arrow keys or WASD to steer', 'Pijltjes of WASD om te sturen'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); go(); });
 
       function go() {
@@ -191,7 +196,7 @@
       function pause() {
         if (state !== 'play') return;
         state = 'paused';
-        showOverlay('Pauze', 'Tik om verder te gaan');
+        showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan'));
       }
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
@@ -227,13 +232,13 @@
       if (touch) {
         const arrow = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' };
         const pad = h('div', { class: 'sl-pad' }, Object.keys(arrow).map((d) => {
-          const b = h('button', { class: d, 'aria-label': { up: 'Omhoog', down: 'Omlaag', left: 'Links', right: 'Rechts' }[d], html: `<svg viewBox="0 0 24 24"><path d="${arrow[d]}"/></svg>` });
+          const b = h('button', { class: d, 'aria-label': { up: T('Up', 'Omhoog'), down: T('Down', 'Omlaag'), left: T('Left', 'Links'), right: T('Right', 'Rechts') }[d], html: `<svg viewBox="0 0 24 24"><path d="${arrow[d]}"/></svg>` });
           ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); turn(d); });
           return b;
         }));
         root.appendChild(pad);
       } else {
-        root.appendChild(h('div', { class: 'sl-hint' }, 'Pijltjes of WASD · spatie pauzeert'));
+        root.appendChild(h('div', { class: 'sl-hint' }, T('Arrow keys or WASD · space pauses', 'Pijltjes of WASD · spatie pauzeert')));
       }
 
       const showScore = () => bar.set('s', target ? Math.min(score, target) + '/' + target : score);
@@ -276,21 +281,21 @@
         ctx.setStat('apples', ctx.stat('apples', 0) + apples);
         ctx.timeout(() => {
           const data = { length: snake.length, gold: goldEaten, portals: portalUses, shrinks, time: Math.round(playT) };
-          const stats = [['Score', score], ['Lengte', snake.length]];
+          const stats = [['Score', score], [T('Length', 'Lengte'), snake.length]];
           if (lvl) {
-            stats.push(['Tijd', Math.round(playT) + ' s']);
+            stats.push([T('Time', 'Tijd'), Math.round(playT) + ' s']);
             const timeUp = limit && playT >= limit;
             return ctx.finish({
               win: !!won, score, data, stats,
-              title: won ? 'Gehaald' : timeUp ? 'Tijd op' : 'Botsing',
-              text: won ? 'Je haalde ' + target + ' punten in ' + Math.round(playT) + ' seconden.' : 'Je had ' + score + ' van de ' + target + ' punten.',
+              title: won ? T('Made it', 'Gehaald') : timeUp ? T("Time's up", 'Tijd op') : T('Crash', 'Botsing'),
+              text: won ? T('You scored ' + target + ' points in ' + Math.round(playT) + ' seconds.', 'Je haalde ' + target + ' punten in ' + Math.round(playT) + ' seconden.') : T('You had ' + score + ' of the ' + target + ' points.', 'Je had ' + score + ' van de ' + target + ' punten.'),
             });
           }
           ctx.setBest('score', score, 'max');
           ctx.finish({
             win: score > 0, score, data,
-            title: full ? 'Het veld is vol!' : score > best && best ? 'Nieuw record' : 'Botsing',
-            text: score ? 'Je slang werd ' + snake.length + ' lang.' : 'Probeer het eten te pakken.',
+            title: full ? T('The field is full!', 'Het veld is vol!') : score > best && best ? T('New best', 'Nieuw record') : T('Crash', 'Botsing'),
+            text: score ? T('Your snake grew to ' + snake.length + ' squares long.', 'Je slang werd ' + snake.length + ' lang.') : T('Try to grab the food.', 'Probeer het eten te pakken.'),
             stats,
           });
         }, won ? 500 : 900);

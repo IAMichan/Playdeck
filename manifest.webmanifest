@@ -1,8 +1,8 @@
 {
   "name": "Playdeck",
   "short_name": "Playdeck",
-  "description": "Tientallen spellen die volledig offline werken, met dagelijkse uitdagingen, duels, spelavonden en multiplayer zonder internet.",
-  "lang": "nl",
+  "description": "Dozens of games that work fully offline, with daily challenges, duels, game nights and multiplayer without internet.",
+  "lang": "en",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
@@ -17,8 +17,8 @@
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Dagelijkse uitdaging", "url": "./#/daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Spelavond", "url": "./#/party", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Dichtbij spelen", "url": "./#/nearby", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Daily challenge", "url": "./#/daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Game night", "url": "./#/party", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Play nearby", "url": "./#/nearby", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

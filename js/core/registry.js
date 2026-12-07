@@ -7,15 +7,18 @@
   App.byId = {};
 
   /** Categorieën. Een nieuwe categorie toevoegen = één regel hier + een kleur in css/app.css. */
+  /* De sleutel (Logica, Puzzel, ...) is intern en blijft Nederlands; toon altijd App.catLabel(cat). */
+  const T = App.T;
   App.CATS = {
-    Logica: { color: 'var(--c-logica)' },
-    Puzzel: { color: 'var(--c-puzzel)' },
-    Woord: { color: 'var(--c-woord)' },
-    Arcade: { color: 'var(--c-arcade)' },
-    Bord: { color: 'var(--c-bord)' },
-    Kaart: { color: 'var(--c-kaart)' },
-    Kennis: { color: 'var(--c-kennis)' },
+    Logica: { color: 'var(--c-logica)', label: T('Logic', 'Logica') },
+    Puzzel: { color: 'var(--c-puzzel)', label: T('Puzzle', 'Puzzel') },
+    Woord: { color: 'var(--c-woord)', label: T('Words', 'Woord') },
+    Arcade: { color: 'var(--c-arcade)', label: T('Arcade', 'Arcade') },
+    Bord: { color: 'var(--c-bord)', label: T('Board', 'Bord') },
+    Kaart: { color: 'var(--c-kaart)', label: T('Cards', 'Kaart') },
+    Kennis: { color: 'var(--c-kennis)', label: T('Trivia', 'Kennis') },
   };
+  App.catLabel = (c) => (App.CATS[c] ? App.CATS[c].label : c);
 
   const REQUIRED = { id: 'string', name: 'string', cat: 'string', desc: 'string', icon: 'string', mount: 'function' };
   const OPTIONAL = {

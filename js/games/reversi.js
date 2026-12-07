@@ -2,6 +2,7 @@
    Varianten: bord 6×6, 8×8 of 10×10, en de startopstelling (kruis, naast elkaar of met gaten in het bord).
    Bordgrootte staat in de state (s.S); een gat in het bord is -1. */
 (function () {
+  const T = App.T;
   const DIRS = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
   const GEOS = {};
   /** Gewichten per vak voor een bord van S×S: hoeken goud, X- en C-velden gevaarlijk. */
@@ -168,20 +169,20 @@
   add(2, 6, 'gaten', '1'); add(2, 10, 'gaten', '1'); add(2, 6, 'kruis', '2'); add(2, 6, 'gaten', '2');
   add(2, 10, 'kruis', '0'); add(4, 10, 'kruis', '1'); add(2, 10, 'rij', '1'); add(2, 10, 'kruis', '2');
   add(3, 8, 'kruis', '2'); add(2, 8, 'rij', '2'); add(1, 8, 'gaten', '2'); add(1, 10, 'gaten', '2');
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
-  const START_TXT = { kruis: '', rij: ', naast elkaar', gaten: ', met gaten' };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
+  const START_TXT = { kruis: '', rij: T(', side by side', ', naast elkaar'), gaten: T(', with holes', ', met gaten') };
   const ruim = (size) => (size === 6 ? 6 : size === 8 ? 10 : 16);
   const levels = {
     count: LV.length,
-    worlds: [['Klein bord', 1], ['Het echte werk', 11], ['Gatenkaas', 23], ['Groot veld', 31], ['Meesterzet', 41]],
+    worlds: [[T('Small board', 'Klein bord'), 1], [T('The real deal', 'Het echte werk'), 11], [T('Swiss cheese', 'Gatenkaas'), 23], [T('Wide field', 'Groot veld'), 31], [T('Master move', 'Meesterzet'), 41]],
     get(n) {
       const [size, start, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       const need = ruim(size);
       return {
         options: { size, start, ai },
-        goal: 'Win van de ' + AI_TXT[ai] + ' computer (' + size + '×' + size + START_TXT[start] + ')',
+        goal: T('Beat the ' + AI_TXT[ai] + ' computer (', 'Win van de ' + AI_TXT[ai] + ' computer (') + size + '×' + size + START_TXT[start] + ')',
         stars: (r) => (r.hints ? 1 : r.data && r.data.margin >= need ? 3 : 2),
-        starsText: 'Drie sterren: win zonder Ongedaan met minstens ' + need + ' schijven verschil.',
+        starsText: T('Three stars: win without Undo by at least ' + need + ' discs.', 'Drie sterren: win zonder Ongedaan met minstens ' + need + ' schijven verschil.'),
       };
     },
   };
@@ -200,26 +201,30 @@
 
   const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'Bord',
-    desc: 'Sluit schijven in en draai ze om naar jouw kleur.',
-    tags: 'othello',
+    desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
+    tags: 'othello flip discs',
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="9" r="2.3" fill="currentColor"/><circle cx="9" cy="15" r="2.3" fill="currentColor"/><circle cx="15" cy="15" r="2.3"/>',
-    help: '<p>Leg een schijf zo dat je een of meer schijven van de ander insluit tussen jouw nieuwe schijf en een andere schijf van jou, recht of schuin. Die ingesloten schijven worden van jou.</p><p>De stipjes tonen waar je mag zetten. Kun je niet, dan ben je de beurt kwijt. Als niemand meer kan, wint wie de meeste schijven heeft.</p>'
-      + '<h3>Varianten</h3><ul><li><b>Bord</b>: 6×6 voor een snel potje, 8×8 klassiek of 10×10 voor een lange strijd.</li>'
-      + '<li><b>Start</b>: het klassieke kruis, de vier schijven naast elkaar (elke kleur in een eigen kolom), of een bord met gaten waar niemand mag liggen. Over een gat kun je niet insluiten.</li></ul>',
+    help: T(
+      '<p>Place a disc so that you trap one or more of your opponent\'s discs between your new disc and another of your discs, in a straight or diagonal line. The trapped discs become yours.</p><p>The dots show where you can move. If you can\'t move, you lose your turn. When nobody can move any more, whoever has the most discs wins.</p>'
+      + '<h3>Variants</h3><ul><li><b>Board</b>: 6×6 for a quick game, classic 8×8, or 10×10 for a long battle.</li>'
+      + '<li><b>Start</b>: the classic cross, the four discs side by side (each colour in its own column), or a board with holes where nobody can play. You can\'t trap across a hole.</li></ul>',
+      '<p>Leg een schijf zo dat je een of meer schijven van de ander insluit tussen jouw nieuwe schijf en een andere schijf van jou, recht of schuin. Die ingesloten schijven worden van jou.</p><p>De stipjes tonen waar je mag zetten. Kun je niet, dan ben je de beurt kwijt. Als niemand meer kan, wint wie de meeste schijven heeft.</p>'
+        + '<h3>Varianten</h3><ul><li><b>Bord</b>: 6×6 voor een snel potje, 8×8 klassiek of 10×10 voor een lange strijd.</li>'
+        + '<li><b>Start</b>: het klassieke kruis, de vier schijven naast elkaar (elke kleur in een eigen kolom), of een bord met gaten waar niemand mag liggen. Over een gat kun je niet insluiten.</li></ul>'),
     players: { min: 2, max: 2 },
     options: [
-      { key: 'size', label: 'Bord', choices: [[6, '6×6'], [8, '8×8'], [10, '10×10']], def: 8 },
-      { key: 'start', label: 'Start', choices: [['kruis', 'Kruis'], ['rij', 'Naast elkaar'], ['gaten', 'Met gaten']], def: 'kruis' },
+      { key: 'size', label: T('Board', 'Bord'), choices: [[6, '6×6'], [8, '8×8'], [10, '10×10']], def: 8 },
+      { key: 'start', label: T('Start', 'Start'), choices: [['kruis', T('Cross', 'Kruis')], ['rij', T('Side by side', 'Naast elkaar')], ['gaten', T('With holes', 'Met gaten')]], def: 'kruis' },
     ],
     levels,
     achievements: [
-      { id: 'hoeken', name: 'Vier hoeken', desc: 'Win van de computer met alle vier de hoeken.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
-      { id: 'leeg', name: 'Schoon schip', desc: 'Win zo dat de computer geen enkele schijf meer heeft.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
-      { id: 'ruim', name: 'Overmacht', desc: 'Win van de computer met minstens 30 schijven verschil.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin >= 30) },
-      { id: 'nipt', name: 'Op het nippertje', desc: 'Win van de computer met 2 schijven verschil of minder.', icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
-      { id: 'groot', name: 'Grootgrondbezitter', desc: 'Win op 10×10 van de computer.', icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
-      { id: 'gaten', name: 'Gatenkaas', desc: 'Win een potje met gaten van de computer.', icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
-      { id: 'meester', name: 'Omdraaimeester', desc: 'Win op 8×8 van de moeilijke computer.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
+      { id: 'hoeken', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
+      { id: 'leeg', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
+      { id: 'ruim', name: T('Overwhelming', 'Overmacht'), desc: T('Beat the computer by at least 30 discs.', 'Win van de computer met minstens 30 schijven verschil.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin >= 30) },
+      { id: 'nipt', name: T('By a whisker', 'Op het nippertje'), desc: T('Beat the computer by 2 discs or fewer.', 'Win van de computer met 2 schijven verschil of minder.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
+      { id: 'groot', name: T('Landowner', 'Grootgrondbezitter'), desc: T('Beat the computer on 10×10.', 'Win op 10×10 van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
+      { id: 'gaten', name: T('Swiss cheese', 'Gatenkaas'), desc: T('Beat the computer in a game with holes.', 'Win een potje met gaten van de computer.'), icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
+      { id: 'meester', name: T('Flip master', 'Omdraaimeester'), desc: T('Beat the hard computer on 8×8.', 'Win op 8×8 van de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `
@@ -257,8 +262,8 @@
         const { h } = api.ctx;
         const S = sz(api.state.b), N = S * S;
         final = null;
-        const grid = h('div', { class: 'rv-grid board s' + S, role: 'grid', 'aria-label': 'Speelbord', style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
-        const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell' + (api.state.b[i] === -1 ? ' hole' : ''), 'aria-label': 'Vak ' + 'ABCDEFGHIJ'[i % S] + (Math.floor(i / S) + 1) + (api.state.b[i] === -1 ? ', gat' : ''), onclick: () => api.move(i) })));
+        const grid = h('div', { class: 'rv-grid board s' + S, role: 'grid', 'aria-label': T('Game board', 'Speelbord'), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
+        const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell' + (api.state.b[i] === -1 ? ' hole' : ''), 'aria-label': T('Square ', 'Vak ') + 'ABCDEFGHIJ'[i % S] + (Math.floor(i / S) + 1) + (api.state.b[i] === -1 ? T(', hole', ', gat') : ''), onclick: () => api.move(i) })));
         el.appendChild(h('div', { class: 'rv' + (S > 8 ? ' wide' : '') }, grid));
         let prev = null;
         return {

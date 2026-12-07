@@ -5,9 +5,10 @@
   const { h, icon } = App;
   const S = App.shell;
   const PR = App.progress;
+  const T = App.T;
 
-  const optKey = (o) => Object.keys(o || {}).sort().map((k) => k + '=' + o[k]).join('&') || 'std';
-  const optLabel = (o) => Object.values(o || {}).map((v) => ({ easy: 'Makkelijk', normal: 'Normaal', medium: 'Normaal', hard: 'Moeilijk', expert: 'Expert' }[v] || v)).join(' · ');
+  const optKey = (o) => Object.keys((o = App.withoutLang(o))).sort().map((k) => k + '=' + o[k]).join('&') || 'std';
+  const optLabel = (o) => Object.values(App.withoutLang(o)).map((v) => ({ easy: T('Easy', 'Makkelijk'), normal: T('Normal', 'Normaal'), medium: T('Normal', 'Normaal'), hard: T('Hard', 'Moeilijk'), expert: 'Expert' }[v] || v)).join(' · ');
 
   /** Deeltekst voor de dagelijkse uitdaging, in de stijl van een emoji-uitslag. */
   function dailyText(game, res) {
@@ -21,9 +22,9 @@
     const code = App.duel.encode({ game: game.id, seed, options, score: res.score, win: res.win, name: p.name, avatar: p.avatar });
     const lv = optLabel(options);
     const text = res.win
-      ? `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Kun jij dat verslaan?`
-      : `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}. Lukt het jou wel?`;
-    S.shareSheet({ title: 'Daag iemand uit', sub: 'Je tegenstander speelt exact dezelfde puzzel. Na afloop zien jullie allebei wie er wint.', text, url: App.duel.link(code), code });
+      ? T(`${p.avatar} ${p.name} challenges you to ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Can you beat that?`, `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Kun jij dat verslaan?`)
+      : T(`${p.avatar} ${p.name} challenges you to ${game.name}${lv ? ' (' + lv + ')' : ''}. Can you do it?`, `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}. Lukt het jou wel?`);
+    S.shareSheet({ title: T('Challenge someone', 'Daag iemand uit'), sub: T('Your opponent plays exactly the same puzzle. Afterwards you both see who won.', 'Je tegenstander speelt exact dezelfde puzzel. Na afloop zien jullie allebei wie er wint.'), text, url: App.duel.link(code), code });
   };
 
   /** Deelvenster met link, QR-code en kopieerknop. */
@@ -37,8 +38,8 @@
         qr ? h('div', { class: 'qr-box', html: qr }) : null,
         h('div', { class: 'code-box' }, h('code', null, o.url)),
         h('div', { class: 'actions' },
-          h('button', { class: 'btn', onclick: () => App.share({ text: o.text, url: o.url }).then((r) => r === 'copied' || r === 'shared' ? close() : 0) }, icon('copy'), 'Kopieer'),
-          h('button', { class: 'btn primary', onclick: () => App.share({ text: o.text, url: o.url, title: o.title }) }, icon('share'), 'Deel')),
+          h('button', { class: 'btn', onclick: () => App.share({ text: o.text, url: o.url }).then((r) => r === 'copied' || r === 'shared' ? close() : 0) }, icon('copy'), T('Copy', 'Kopieer')),
+          h('button', { class: 'btn primary', onclick: () => App.share({ text: o.text, url: o.url, title: o.title }) }, icon('share'), T('Share', 'Deel'))),
       ];
     });
   };
@@ -82,41 +83,41 @@
     const won = duelResult != null ? duelResult > 0 : res.win;
     const lost = duelResult != null ? duelResult < 0 : o.win === false;
     if (won) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else if (lost) { App.sfx.lose(); App.vibrate(30); } else App.sfx.good();
-    if (prog.after.level > prog.before.level) setTimeout(() => App.toast('Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title), 900);
+    if (prog.after.level > prog.before.level) setTimeout(() => App.toast(T(`Reached level ${prog.after.level} · ${prog.after.title}`, 'Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title)), 900);
 
     const stats = (o.stats || []).slice();
-    if (hasScore && prevBest != null && !stats.some((s) => s[0] === 'Record')) stats.push(['Record', PR.formatScore(game, record ? o.score : prevBest), record]);
+    if (hasScore && prevBest != null && !stats.some((s) => s[0] === 'Record' || s[0] === T('Best', 'Record'))) stats.push([T('Best', 'Record'), PR.formatScore(game, record ? o.score : prevBest), record]);
 
     const me = App.profile.active();
     App.modal((close) => {
-      const title = duelResult != null ? (duelResult > 0 ? 'Duel gewonnen' : duelResult < 0 ? 'Duel verloren' : 'Gelijkspel') : o.title || (res.win ? 'Gewonnen!' : o.win === false ? 'Helaas' : 'Klaar');
+      const title = duelResult != null ? (duelResult > 0 ? T('Duel won', 'Duel gewonnen') : duelResult < 0 ? T('Duel lost', 'Duel verloren') : T('Draw', 'Gelijkspel')) : o.title || (res.win ? T('You won!', 'Gewonnen!') : o.win === false ? T('Too bad', 'Helaas') : T('Done', 'Klaar'));
       const actions = [h('button', { class: 'btn', onclick: () => { close(); hooks.home(); } }, 'Menu')];
-      if (mode === 'daily') actions.push(h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/daily'); } }, 'Uitdagingen'));
-      else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? 'Speel solo' : o.again || 'Nog een keer'));
+      if (mode === 'daily') actions.push(h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/daily'); } }, T('Challenges', 'Uitdagingen')));
+      else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? T('Play solo', 'Speel solo') : o.again || T('Play again', 'Nog een keer')));
       const extra = [];
       if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
-        extra.push(h('button', { class: 'btn accent block', onclick: () => S.challenge(game, ctx.seed, o.options, res) }, icon('swords'), 'Daag iemand uit met deze puzzel'));
+        extra.push(h('button', { class: 'btn accent block', onclick: () => S.challenge(game, ctx.seed, o.options, res) }, icon('swords'), T('Challenge someone with this puzzle', 'Daag iemand uit met deze puzzel')));
       if (mode === 'daily') {
         const r = PR.dailyResult(game.id);
-        extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), 'Deel je uitslag'));
+        extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
       }
       if (mode === 'duel' && session.duel)
-        extra.push(h('button', { class: 'btn accent block', onclick: () => { close(); S.go('#/' + game.id); App.toast('Speel een potje en daag ' + session.duel.name + ' terug uit'); } }, icon('swords'), 'Revanche: daag ' + session.duel.name + ' terug uit'));
+        extra.push(h('button', { class: 'btn accent block', onclick: () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); } }, icon('swords'), T(`Rematch: challenge ${session.duel.name} back`, 'Revanche: daag ' + session.duel.name + ' terug uit')));
 
       return [
         S.art(won ? 'trophy' : lost ? 'x' : 'check', 'ico-art'),
         h('h2', null, title),
         o.text ? h('p', { class: 'sub', html: o.text }) : null,
         duelResult != null ? h('div', { class: 'vs' },
-          h('div', { class: 'vs-side' + (duelResult > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, res.win ? PR.formatScore(game, res.score) : 'niet gehaald')),
+          h('div', { class: 'vs-side' + (duelResult > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, res.win ? PR.formatScore(game, res.score) : T('not completed', 'niet gehaald'))),
           h('div', { class: 'vs-mid' }, 'vs'),
-          h('div', { class: 'vs-side' + (duelResult < 0 ? ' win' : '') }, h('span', { class: 'avatar', style: { background: 'var(--surface-3)', width: '40px', height: '40px', fontSize: '22px' } }, session.duel.avatar), h('b', null, session.duel.name), h('span', null, session.duel.win ? PR.formatScore(game, session.duel.score) : 'niet gehaald'))) : null,
-        rival ? h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, `Onderlinge stand: jij ${rival.w} – ${rival.l} ${session.duel.name}` + (rival.d ? ` (${rival.d} gelijk)` : '')) : null,
-        mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.') : null,
-        stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? ' · nieuw' : '')), h('b', null, s[1])))) : null,
+          h('div', { class: 'vs-side' + (duelResult < 0 ? ' win' : '') }, h('span', { class: 'avatar', style: { background: 'var(--surface-3)', width: '40px', height: '40px', fontSize: '22px' } }, session.duel.avatar), h('b', null, session.duel.name), h('span', null, session.duel.win ? PR.formatScore(game, session.duel.score) : T('not completed', 'niet gehaald')))) : null,
+        rival ? h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, T(`Head to head: you ${rival.w} – ${rival.l} ${session.duel.name}`, `Onderlinge stand: jij ${rival.w} – ${rival.l} ${session.duel.name}`) + (rival.d ? T(` (${rival.d} ${rival.d === 1 ? 'draw' : 'draws'})`, ` (${rival.d} gelijk)`) : '')) : null,
+        mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, T('You already played this challenge today; only your first attempt counts.', 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.')) : null,
+        stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? T(' · new', ' · nieuw') : '')), h('b', null, s[1])))) : null,
         xpBar(prog),
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
-        mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`) : null,
+        mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), T(`Streak: ${prog.streak} ${prog.streak === 1 ? 'day' : 'days'}`, `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`)) : null,
         h('div', { class: 'actions' }, actions),
         extra.length ? h('div', { class: 'actions col' }, extra) : null,
       ];
@@ -130,7 +131,7 @@
     setTimeout(() => (fill.style.width = (lvlUp ? 100 : Math.round(prog.after.pct * 100)) + '%'), 120);
     if (lvlUp) setTimeout(() => { fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = Math.round(prog.after.pct * 100) + '%'; }, 900);
     return h('div', { class: 'xp' },
-      h('div', { class: 'xp-top' }, h('b', null, '+' + prog.xp + ' XP'), h('span', null, 'Niveau ' + prog.after.level + ' · ' + prog.after.title)),
+      h('div', { class: 'xp-top' }, h('b', null, '+' + prog.xp + ' XP'), h('span', null, T('Level ', 'Niveau ') + prog.after.level + ' · ' + prog.after.title)),
       h('div', { class: 'xp-bar' }, fill));
   }
 })(window.App);

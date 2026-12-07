@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .sb-wrap { max-width: 440px; cursor: none; border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 4px 0 var(--sb-sh); background: var(--p-navy); --sb-sh: var(--ill-shadow); }
   [data-theme="dark"] .sb-wrap { --sb-sh: rgba(0, 0, 0, .6); }
@@ -73,38 +74,41 @@
     const o = { stage: n, lives: n > 50 ? 1 : 3, fast: n > 40 ? 1 : 0, caps: n > 50 ? 0.18 : 0.12 };
     return {
       options: o,
-      goal: 'Ruim alle stenen op' + (o.lives === 1 ? ' met één leven' : '') + (o.fast ? ', snelle bal' : ''),
+      goal: T('Clear all the bricks' + (o.lives === 1 ? ' with one life' : '') + (o.fast ? ', fast ball' : ''), 'Ruim alle stenen op' + (o.lives === 1 ? ' met één leven' : '') + (o.fast ? ', snelle bal' : '')),
       stars: (r) => { const lost = r.data ? r.data.lost : 3; return lost === 0 ? 3 : lost === 1 ? 2 : 1; },
-      starsText: o.lives === 1 ? 'Met één leven is elke overwinning drie sterren waard.' : 'Sterren: 3★ zonder een leven te verliezen · 2★ met één verloren leven',
+      starsText: o.lives === 1 ? T('With one life, every win is worth three stars.', 'Met één leven is elke overwinning drie sterren waard.') : T('Stars: 3★ without losing a life · 2★ with one life lost', 'Sterren: 3★ zonder een leven te verliezen · 2★ met één verloren leven'),
     };
   }
 
   App.register({
-    id: 'steenbreker', name: 'Steenbreker', cat: 'Arcade',
-    desc: 'Kaats de bal tegen de stenen en ruim elk level op.',
+    id: 'steenbreker', name: T('Brick Breaker', 'Steenbreker'), cat: 'Arcade',
+    desc: T('Bounce the ball off the bricks and clear every level.', 'Kaats de bal tegen de stenen en ruim elk level op.'),
     tags: 'breakout arkanoid bricks',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3" y="4" width="5" height="3" rx="1"/><rect x="9.5" y="4" width="5" height="3" rx="1"/><rect x="16" y="4" width="5" height="3" rx="1"/><rect x="6" y="9" width="5" height="3" rx="1"/><rect x="13" y="9" width="5" height="3" rx="1"/><circle cx="12" cy="15.5" r="1.5"/><path d="M8 20h8"/>',
-    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + ' punten' : null; },
-    help: `<p>Beweeg de peddel en houd de bal in het spel. Elke steen die breekt levert punten op; stenen met klinknagels moet je twee keer raken. Grijze stalen stenen breken nooit.</p>
+    bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
+    help: T(`<p>Move the paddle and keep the ball in play. Every brick you break scores points; bricks with rivets need two hits. Grey steel bricks never break.</p>
+      <ul><li>Drag across the field or use the arrow keys. Tap or space launches the ball.</li><li>Catch falling capsules: <b>W</b> makes the paddle wider, <b>3</b> gives three balls, <b>S</b> slows the ball down, <b>F</b> is a fireball that smashes straight through bricks and <b>+</b> gives an extra life.</li><li>You have three lives. The further the level, the more points per brick.</li></ul>
+      <p><b>Variants</b>: <b>One life</b> (one miss and it's over), <b>Fast</b> (the ball flies hard right away) and <b>Designs</b> (the 60 hand-drawn levels in a row).</p>
+      <p>In the <b>levels</b> you clear one design. You get three stars without losing a life.</p>`, `<p>Beweeg de peddel en houd de bal in het spel. Elke steen die breekt levert punten op; stenen met klinknagels moet je twee keer raken. Grijze stalen stenen breken nooit.</p>
       <ul><li>Sleep over het veld of gebruik de pijltjes. Tik of spatie lanceert de bal.</li><li>Vang vallende capsules: <b>B</b> maakt de peddel breder, <b>3</b> geeft drie ballen, <b>T</b> maakt de bal trager, <b>V</b> is een vuurbal die dwars door stenen gaat en <b>+</b> geeft een extra leven.</li><li>Je hebt drie levens. Hoe verder het level, hoe meer punten per steen.</li></ul>
       <p><b>Varianten</b>: <b>Eén leven</b> (één misser en het is voorbij), <b>Snel</b> (de bal vliegt meteen hard) en <b>Ontwerpen</b> (de 60 getekende levels achter elkaar).</p>
-      <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`,
+      <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`),
     css,
     levels: {
       count: 60,
       get: sbLevel,
-      worlds: [['Bakstenen', 1], ['Stevige muren', 11], ['Bouwwerken', 21], ['Staal', 31], ['Sneltrein', 41], ['Eén leven', 51]],
+      worlds: [[T('Bricks', 'Bakstenen'), 1], [T('Sturdy Walls', 'Stevige muren'), 11], [T('Buildings', 'Bouwwerken'), 21], [T('Steel', 'Staal'), 31], [T('Express Train', 'Sneltrein'), 41], [T('One Life', 'Eén leven'), 51]],
     },
     achievements: [
-      { id: 'p5000', name: 'Sloopkogel', desc: 'Haal 5.000 punten in één potje.', icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 5000 },
-      { id: 'lv8', name: 'Volhouder', desc: 'Haal level 8 in één potje.', icon: 'flag', test: (e) => e.mode !== 'level' && e.data && e.data.stage >= 8 },
-      { id: 'vuur', name: 'Vuurspuwer', desc: 'Breek 15 stenen met één vuurbal.', icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
-      { id: 'ballen5', name: 'Ballenbak', desc: 'Heb 5 ballen tegelijk in het spel.', icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
-      { id: 'eenleven', name: 'Op het randje', desc: 'Ruim een veld op bij Eén leven.', icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
-      { id: 'snel3', name: 'Supersonisch', desc: 'Ruim 3 velden op bij Snel.', icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
-      { id: 'stenen5000', name: 'Steenhouwer', desc: 'Breek in totaal 5.000 stenen.', icon: 'crown', test: () => App.records('steenbreker').get('stat:bricks', 0) >= 5000 },
+      { id: 'p5000', name: T('Wrecking Ball', 'Sloopkogel'), desc: T('Score 5,000 points in one game.', 'Haal 5.000 punten in één potje.'), icon: 'trophy', test: (e) => e.mode !== 'level' && e.score >= 5000 },
+      { id: 'lv8', name: T('Stayer', 'Volhouder'), desc: T('Reach level 8 in one game.', 'Haal level 8 in één potje.'), icon: 'flag', test: (e) => e.mode !== 'level' && e.data && e.data.stage >= 8 },
+      { id: 'vuur', name: T('Fire Breather', 'Vuurspuwer'), desc: T('Break 15 bricks with one fireball.', 'Breek 15 stenen met één vuurbal.'), icon: 'flame', test: (e) => e.data && e.data.fireBest >= 15 },
+      { id: 'ballen5', name: T('Ball Pit', 'Ballenbak'), desc: T('Have 5 balls in play at once.', 'Heb 5 ballen tegelijk in het spel.'), icon: 'starFill', test: (e) => e.data && e.data.maxBalls >= 5 },
+      { id: 'eenleven', name: T('On the Edge', 'Op het randje'), desc: T('Clear a field in One life.', 'Ruim een veld op bij Eén leven.'), icon: 'medal', test: (e) => e.data && e.data.lives1 && e.data.cleared >= 1 },
+      { id: 'snel3', name: T('Supersonic', 'Supersonisch'), desc: T('Clear 3 fields in Fast.', 'Ruim 3 velden op bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.data && e.data.cleared >= 3 },
+      { id: 'stenen5000', name: T('Stonemason', 'Steenhouwer'), desc: T('Break 5,000 bricks in total.', 'Breek in totaal 5.000 stenen.'), icon: 'crown', test: () => App.records('steenbreker').get('stat:bricks', 0) >= 5000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -118,13 +122,13 @@
       const startLives = lvl ? opt('lives', 3) : variant === 'one' ? 1 : 3;
       const capChance = lvl ? opt('caps', 0.12) : 0.12;
       const dots3 = (n) => '●'.repeat(Math.max(0, n)) || '–';
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: lvl ? stageOpt : 1 }, { key: 'l', label: 'Levens', value: dots3(startLives) }, lvl ? { key: 'b', label: 'Stenen', value: '–' } : { key: 'b', label: 'Record', value: best || '–' }]);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: lvl ? stageOpt : 1 }, { key: 'l', label: T('Lives', 'Levens'), value: dots3(startLives) }, lvl ? { key: 'b', label: T('Bricks', 'Stenen'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', 'Klassiek'], ['one', 'Eén leven'], ['fast', 'Snel'], ['design', 'Ontwerpen']], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['one', T('One life', 'Eén leven')], ['fast', T('Fast', 'Snel')], ['design', T('Designs', 'Ontwerpen')]], 'classic')));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('sb-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'sb-hint' }, touch ? 'Sleep om te bewegen · tik om te lanceren' : 'Muis of pijltjes · spatie lanceert · P pauzeert'));
+      root.appendChild(h('div', { class: 'sb-hint' }, touch ? T('Drag to move · tap to launch', 'Sleep om te bewegen · tik om te lanceren') : T('Mouse or arrow keys · space launches · P pauses', 'Muis of pijltjes · spatie lanceert · P pauzeert')));
 
       let pal = null, palTheme = null;
       const colors = () => {
@@ -201,12 +205,12 @@
       /* ---------- overlay en pauze ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay('Tik om te starten', touch ? 'Sleep de peddel, tik om te lanceren' : 'Muis of pijltjes, spatie lanceert');
+      showOverlay(T('Tap to start', 'Tik om te starten'), touch ? T('Drag the paddle, tap to launch', 'Sleep de peddel, tik om te lanceren') : T('Mouse or arrow keys, space launches', 'Muis of pijltjes, spatie lanceert'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function start() {
         if (state === 'ready' || state === 'paused') { ov.remove(); const was = state; state = 'play'; if (was === 'ready') ctx.timeout(launch, 250); }
       }
-      function pause() { if (state === 'play') { state = 'paused'; showOverlay('Pauze', 'Tik om verder te gaan'); } }
+      function pause() { if (state === 'play') { state = 'paused'; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } }
       ctx.on(document, 'visibilitychange', () => { if (document.hidden) pause(); });
       ctx.on(window, 'blur', pause);
 
@@ -314,7 +318,7 @@
           level++; ctx.sfx.win(); bar.set('lv', level);
           buildLevel(); resetBall();
           state = 'ready';
-          showOverlay('Level ' + level, 'Tik om verder te gaan');
+          showOverlay('Level ' + level, T('Tap to continue', 'Tik om verder te gaan'));
         }
       }
       const data = () => ({ lost, cleared, fireBest, maxBalls, stage: level, lives1: startLives === 1 });
@@ -323,19 +327,19 @@
         state = 'over'; tally();
         ctx.timeout(() => ctx.finish({
           win: true, score, data: data(),
-          title: 'Veld leeg',
-          text: lost ? 'Opgeruimd, met ' + lost + (lost === 1 ? ' verloren leven.' : ' verloren levens.') : 'Opgeruimd zonder een leven te verliezen.',
-          stats: [['Score', score], ['Verloren levens', lost]],
+          title: T('Field cleared', 'Veld leeg'),
+          text: lost ? T('Cleared, with ' + lost + (lost === 1 ? ' life lost.' : ' lives lost.'), 'Opgeruimd, met ' + lost + (lost === 1 ? ' verloren leven.' : ' verloren levens.')) : T('Cleared without losing a life.', 'Opgeruimd zonder een leven te verliezen.'),
+          stats: [['Score', score], [T('Lives lost', 'Verloren levens'), lost]],
         }), 500);
       }
       function gameOver() {
         state = 'over'; tally();
-        if (lvl) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: 'Geen ballen meer', text: 'Nog ' + left() + ' stenen te gaan.', stats: [['Score', score], ['Stenen over', left()]] }), 700);
+        if (lvl) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: T('Out of balls', 'Geen ballen meer'), text: T(left() + (left() === 1 ? ' brick' : ' bricks') + ' to go.', 'Nog ' + left() + ' stenen te gaan.'), stats: [['Score', score], [T('Bricks left', 'Stenen over'), left()]] }), 700);
         ctx.setBest('score', score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0, score, data: data(),
-          title: score > best && best ? 'Nieuw record' : 'Geen ballen meer',
-          text: 'Je haalde level ' + level + '.',
+          title: score > best && best ? T('New best', 'Nieuw record') : T('Out of balls', 'Geen ballen meer'),
+          text: T('You reached level ' + level + '.', 'Je haalde level ' + level + '.'),
           stats: [['Score', score], ['Level', level]],
         }), 700);
       }
@@ -380,7 +384,7 @@
         g.strokeStyle = P.ink; g.lineWidth = 1.6; rr(x, y, BW, BH, 3); g.stroke();
         if (br.hit) { g.globalAlpha = br.hit * 0.7; g.fillStyle = '#fff'; rr(x, y, BW, BH, 3); g.fill(); g.globalAlpha = 1; }
       }
-      const CAPS = { wide: [(P) => P.green, 'B'], multi: [(P) => P.orange, '3'], slow: [() => '#3A78C9', 'T'], fire: [(P) => P.red, 'V'], life: [() => '#D9669B', '+'] };
+      const CAPS = { wide: [(P) => P.green, T('W', 'B')], multi: [(P) => P.orange, '3'], slow: [() => '#3A78C9', T('S', 'T')], fire: [(P) => P.red, T('F', 'V')], life: [() => '#D9669B', '+'] };
       function draw() {
         const P = colors();
         g.fillStyle = P.navy; g.fillRect(0, 0, W, H);

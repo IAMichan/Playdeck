@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .rf { --rf-sh: var(--ill-shadow); --lamp: var(--p-yellow); width: min(100%, 520px); aspect-ratio: 4 / 5; max-height: 62vh; box-sizing: border-box; border-radius: 26px; border: 2px solid var(--ill-ink); background: var(--p-navy); color: var(--p-paper);
     box-shadow: 0 6px 0 var(--rf-sh), inset 0 -8px 0 rgba(0, 0, 0, .2); display: grid; place-items: center; text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none; transition: background .12s, transform .06s, box-shadow .06s; padding: 20px; outline-offset: 4px; }
@@ -42,7 +43,7 @@
   `;
   const ROUNDS = 5, PENALTY = 100;
   // doelkleuren voor 'Kleur kiezen' (naam, kleur)
-  const HUES = [['groen', '#4E9F5E'], ['blauw', '#3A78C9'], ['paars', '#8B5FBF'], ['oranje', '#EE8E33'], ['roze', '#E0679A']];
+  const HUES = [[T('green', 'groen'), '#4E9F5E'], [T('blue', 'blauw'), '#3A78C9'], [T('purple', 'paars'), '#8B5FBF'], [T('orange', 'oranje'), '#EE8E33'], [T('pink', 'roze'), '#E0679A']];
   const DECOY = ['#EE8E33', '#3A78C9', '#8B5FBF', '#E0679A'];
 
   /* 50 levels: haal een doelgemiddelde. Later met afleiders, kleuren kiezen en doelen in een raster. */
@@ -56,10 +57,10 @@
     else if (w === 3) { o.var = 'grid'; o.decoys = i < 5 ? 0 : 1; t = 760 - i * 22; }
     else { o.var = ['classic', 'color', 'grid'][i % 3]; o.decoys = 2; o.rounds = 7; t = { classic: 400, color: 470, grid: 560 }[o.var] - i * 6; }
     o.target = Math.round(t / 10) * 10;
-    const names = { classic: '', color: ' · kleur kiezen', grid: ' · doelen' };
+    const names = { classic: '', color: T(' · pick the colour', ' · kleur kiezen'), grid: T(' · targets', ' · doelen') };
     return {
       options: o,
-      goal: 'Gemiddeld ' + o.target + ' ms of sneller in ' + o.rounds + ' rondes' + names[o.var] + (o.decoys && o.var !== 'color' ? ' · met afleiders' : ''),
+      goal: T('Average ' + o.target + ' ms or faster over ' + o.rounds + ' rounds', 'Gemiddeld ' + o.target + ' ms of sneller in ' + o.rounds + ' rondes') + names[o.var] + (o.decoys && o.var !== 'color' ? T(' · with decoys', ' · met afleiders') : ''),
       pass: (r) => r.score != null && r.score <= o.target,
       stars: [o.target, o.target - 40, o.target - 80],
     };
@@ -67,30 +68,34 @@
 
   App.register({
     id: 'reflex', name: 'Reflex', cat: 'Arcade',
-    desc: 'Wacht op groen en tik zo snel als je kunt.',
+    desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
     daily: true,
     score: { unit: 'points', better: 'min' },
     icon: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     bestLabel: (s) => { const v = s.get('best:avg', null); return v ? v + ' ms' : null; },
-    help: `<p>Het vlak wordt na een willekeurige tijd groen. Tik dan zo snel mogelijk. Na ${ROUNDS} rondes zie je je gemiddelde reactietijd in milliseconden: hoe lager, hoe beter.</p>
+    help: T(`<p>After a random wait, the panel turns green. Tap it as fast as you can. After ${ROUNDS} rounds you'll see your average reaction time in milliseconds: the lower, the better.</p>
+      <ul><li>Tapped too early? Then you redo that round and ${PENALTY} ms is added to your total.</li><li>Space or Enter works too.</li></ul>
+      <p><b>Variants</b></p>
+      <ul><li><b>Pick the colour</b>: each round you get a target colour. The panel changes colour first; only tap on the right one.</li><li><b>Targets</b>: nine lights. Tap the light that turns green as fast as you can. The wrong light counts as too early.</li></ul>
+      <p>In the <b>levels</b> your average has to stay under a target time. Sometimes a decoy lights up first: don't tap that one.</p>`, `<p>Het vlak wordt na een willekeurige tijd groen. Tik dan zo snel mogelijk. Na ${ROUNDS} rondes zie je je gemiddelde reactietijd in milliseconden: hoe lager, hoe beter.</p>
       <ul><li>Te vroeg getikt? Dan doe je die ronde opnieuw en komt er ${PENALTY} ms bij je totaal.</li><li>Spatie of Enter werkt ook.</li></ul>
       <p><b>Varianten</b></p>
       <ul><li><b>Kleur kiezen</b>: elke ronde krijg je een doelkleur. Het vlak wisselt eerst van kleur; tik pas bij de goede.</li><li><b>Doelen</b>: negen lampjes. Tik zo snel mogelijk op het lampje dat groen wordt. Het verkeerde lampje telt als te vroeg.</li></ul>
-      <p>In de <b>levels</b> moet je gemiddelde onder een doeltijd blijven. Soms licht eerst een afleider op: daar niet op tikken.</p>`,
+      <p>In de <b>levels</b> moet je gemiddelde onder een doeltijd blijven. Soms licht eerst een afleider op: daar niet op tikken.</p>`),
     css,
     levels: {
       count: 50,
       get: rfLevel,
-      worlds: [['Wakker worden', 1], ['Afleiding', 11], ['Kleurenkenner', 21], ['Doelzoeker', 31], ['Reflexkoning', 41]],
+      worlds: [[T('Waking Up', 'Wakker worden'), 1], [T('Distraction', 'Afleiding'), 11], [T('Colour Expert', 'Kleurenkenner'), 21], [T('Target Seeker', 'Doelzoeker'), 31], [T('Reflex King', 'Reflexkoning'), 41]],
     },
     achievements: [
-      { id: 'sub250', name: 'Bliksem', desc: 'Gemiddeld onder 250 ms in de klassieke variant.', icon: 'bolt', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 250 },
-      { id: 'sub200', name: 'Supersonisch', desc: 'Gemiddeld onder 200 ms in de klassieke variant.', icon: 'flame', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 200 },
-      { id: 'flits', name: 'Flits', desc: 'Reageer in één ronde binnen 180 ms.', icon: 'clock', test: (e) => e.data && e.data.fastest < 180 },
-      { id: 'ijskoud', name: 'IJskoud', desc: 'Speel Kleur kiezen uit zonder één keer te vroeg te tikken.', icon: 'check', test: (e) => e.data && e.data.var === 'color' && e.data.early === 0 && e.data.rounds >= 5 },
-      { id: 'scherp', name: 'Scherpschutter', desc: 'Doelen gemiddeld onder 400 ms.', icon: 'flag', test: (e) => e.data && e.data.var === 'grid' && e.data.rounds >= 5 && e.score < 400 },
-      { id: 'honderd', name: 'Honderd flitsen', desc: 'Reageer in totaal 100 keer.', icon: 'chart', test: () => App.records('reflex').get('stat:taps', 0) >= 100 },
+      { id: 'sub250', name: T('Lightning', 'Bliksem'), desc: T('Average under 250 ms in the classic variant.', 'Gemiddeld onder 250 ms in de klassieke variant.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 250 },
+      { id: 'sub200', name: T('Supersonic', 'Supersonisch'), desc: T('Average under 200 ms in the classic variant.', 'Gemiddeld onder 200 ms in de klassieke variant.'), icon: 'flame', test: (e) => e.mode !== 'level' && e.data && e.data.var === 'classic' && e.score < 200 },
+      { id: 'flits', name: T('Flash', 'Flits'), desc: T('React within 180 ms in a single round.', 'Reageer in één ronde binnen 180 ms.'), icon: 'clock', test: (e) => e.data && e.data.fastest < 180 },
+      { id: 'ijskoud', name: T('Ice Cold', 'IJskoud'), desc: T('Finish Pick the colour without tapping too early even once.', 'Speel Kleur kiezen uit zonder één keer te vroeg te tikken.'), icon: 'check', test: (e) => e.data && e.data.var === 'color' && e.data.early === 0 && e.data.rounds >= 5 },
+      { id: 'scherp', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Average under 400 ms in Targets.', 'Doelen gemiddeld onder 400 ms.'), icon: 'flag', test: (e) => e.data && e.data.var === 'grid' && e.data.rounds >= 5 && e.score < 400 },
+      { id: 'honderd', name: T('Hundred Flashes', 'Honderd flitsen'), desc: T('React 100 times in total.', 'Reageer in totaal 100 keer.'), icon: 'chart', test: () => App.records('reflex').get('stat:taps', 0) >= 100 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -102,11 +107,11 @@
       const target = lvl ? opt('target', 500) : 0;
       const isGrid = variant === 'grid', isColor = variant === 'color';
       const best = ctx.best(variant === 'classic' ? 'avg' : 'avg:' + variant);
-      const bar = ctx.bar([{ key: 'r', label: 'Ronde', value: '1/' + ROUNDS_N }, { key: 'a', label: 'Gemiddeld', value: '–', hl: true }, lvl ? { key: 'b', label: 'Doel', value: '≤ ' + target + ' ms' } : { key: 'b', label: 'Record', value: best ? best + ' ms' : '–' }]);
+      const bar = ctx.bar([{ key: 'r', label: T('Round', 'Ronde'), value: '1/' + ROUNDS_N }, { key: 'a', label: T('Average', 'Gemiddeld'), value: '–', hl: true }, lvl ? { key: 'b', label: T('Target', 'Doel'), value: '≤ ' + target + ' ms' } : { key: 'b', label: T('Best', 'Record'), value: best ? best + ' ms' : '–' }]);
       const panel = h('div', { class: 'rf' + (isGrid ? ' grid' : ''), role: 'button', tabindex: 0 });
       const dots = h('div', { class: 'rf-dots' });
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row rf-opts' }, ctx.optionSeg('var', [['classic', 'Klassiek'], ['color', 'Kleur kiezen'], ['grid', 'Doelen']], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row rf-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['color', T('Pick the colour', 'Kleur kiezen')], ['grid', T('Targets', 'Doelen')]], 'classic')));
       root.append(panel, dots);
 
       const times = [];
@@ -122,21 +127,21 @@
         } else top = h('div', { class: 'rf-lamp', html: ic ? `<svg viewBox="0 0 24 24">${ICON[ic]}</svg>` : '' });
         panel.replaceChildren(h('div', null, top, h('h3', null, title), text ? h('p', null, text) : null, extra || null));
       };
-      const wantTag = () => (want ? h('p', null, 'Tik bij ', h('span', { class: 'rf-want', style: { '--want': want[1] } }, want[0])) : null);
+      const wantTag = () => (want ? h('p', null, T('Tap on ', 'Tik bij '), h('span', { class: 'rf-want', style: { '--want': want[1] } }, want[0])) : null);
       const renderDots = () => {
         dots.replaceChildren(...Array.from({ length: ROUNDS_N }, (_, i) => h('span', { class: i < times.length ? 'done' : i === times.length && state !== 'ready' ? 'cur' : '' }, i < times.length ? times[i] + ' ms' : String(i + 1))));
         bar.set('r', Math.min(times.length + 1, ROUNDS_N) + '/' + ROUNDS_N);
         if (times.length) bar.set('a', Math.round(times.reduce((a, b) => a + b, 0) / times.length) + ' ms');
       };
-      const intro = isGrid ? 'Tik op het lampje dat groen wordt.' : isColor ? 'Tik pas als het vlak de gevraagde kleur krijgt.' : decoys ? 'Tik alleen bij groen, niet bij een andere kleur.' : 'Wacht tot het vlak groen wordt en tik dan meteen.';
-      set('', 'Tik om te starten', intro, 'bolt');
+      const intro = isGrid ? T('Tap the light that turns green.', 'Tik op het lampje dat groen wordt.') : isColor ? T('Only tap when the panel turns the requested colour.', 'Tik pas als het vlak de gevraagde kleur krijgt.') : decoys ? T('Only tap on green, not on any other colour.', 'Tik alleen bij groen, niet bij een andere kleur.') : T('Wait for the panel to turn green, then tap right away.', 'Wacht tot het vlak groen wordt en tik dan meteen.');
+      set('', T('Tap to start', 'Tik om te starten'), intro, 'bolt');
       renderDots();
 
       function arm() {
         state = 'wait';
         want = isColor ? ctx.pick(HUES) : null;
-        const waitText = isColor ? null : isGrid ? 'Nog niet tikken' : 'Nog niet tikken';
-        const showWait = () => { set('wait' + (want ? ' tint' : ''), isColor ? 'Wacht…' : 'Wacht op groen…', waitText, null, wantTag()); if (want) panel.style.setProperty('--want', want[1]); };
+        const waitText = isColor ? null : T('Don\'t tap yet', 'Nog niet tikken');
+        const showWait = () => { set('wait' + (want ? ' tint' : ''), isColor ? T('Wait…', 'Wacht…') : T('Wait for green…', 'Wacht op groen…'), waitText, null, wantTag()); if (want) panel.style.setProperty('--want', want[1]); };
         showWait();
         renderDots();
         // afleiders: korte flitsen in een andere kleur (of een oranje lampje in het raster)
@@ -157,8 +162,8 @@
         waitId = ctx.timeout(() => {
           state = 'go';
           if (isGrid) { goCell = ctx.rand(9); panel.className = 'rf grid go'; cells[goCell].classList.add('on'); }
-          else if (isColor) { set('go', 'Tik!', null, 'tap'); panel.style.background = want[1]; }
-          else set('go', 'Tik!', null, 'tap');
+          else if (isColor) { set('go', T('Tap!', 'Tik!'), null, 'tap'); panel.style.background = want[1]; }
+          else set('go', T('Tap!', 'Tik!'), null, 'tap');
           requestAnimationFrame(() => (goAt = performance.now()));
           goAt = performance.now();
         }, delay);
@@ -170,7 +175,7 @@
         state = 'early';
         panel.style.background = '';
         ctx.sfx.bad(); ctx.vibrate([20, 30, 20]);
-        set('early', cell ? 'Mis' : 'Te vroeg', '+' + PENALTY + ' ms straftijd · tik om deze ronde opnieuw te doen', 'hand');
+        set('early', cell ? T('Miss', 'Mis') : T('Too early', 'Te vroeg'), T('+' + PENALTY + ' ms penalty · tap to redo this round', '+' + PENALTY + ' ms straftijd · tik om deze ronde opnieuw te doen'), 'hand');
       }
 
       function tap(cellIdx) {
@@ -184,7 +189,7 @@
           ctx.tone(ms < 250 ? 990 : ms < 350 ? 770 : 560, 0.08, 'sine', 0.06);
           if (times.length >= ROUNDS_N) return done();
           state = 'res';
-          set('res', ms + ' ms', ms < 220 ? 'Bliksemsnel! Tik voor de volgende ronde.' : ms < 300 ? 'Snel. Tik voor de volgende ronde.' : 'Tik voor de volgende ronde.', 'check');
+          set('res', ms + ' ms', ms < 220 ? T('Lightning fast! Tap for the next round.', 'Bliksemsnel! Tik voor de volgende ronde.') : ms < 300 ? T('Fast. Tap for the next round.', 'Snel. Tik voor de volgende ronde.') : T('Tap for the next round.', 'Tik voor de volgende ronde.'), 'check');
           renderDots();
         }
       }
@@ -195,7 +200,7 @@
         const sum = times.reduce((a, b) => a + b, 0) + early * PENALTY;
         const avg = Math.round(sum / ROUNDS_N);
         const fastest = Math.min(...times);
-        set('res', avg + ' ms', 'gemiddeld over ' + ROUNDS_N + ' rondes', 'check');
+        set('res', avg + ' ms', T('average over ' + ROUNDS_N + ' rounds', 'gemiddeld over ' + ROUNDS_N + ' rondes'), 'check');
         bar.set('a', avg + ' ms');
         ctx.setStat('taps', ctx.stat('taps', 0) + taps);
         const data = { var: variant, fastest, early, rounds: ROUNDS_N };
@@ -203,17 +208,17 @@
           const ok = avg <= target;
           return ctx.timeout(() => ctx.finish({
             win: ok, score: avg, data,
-            title: avg + ' ms gemiddeld',
-            text: ok ? 'Onder de doeltijd van ' + target + ' ms.' : 'Net te langzaam: het doel was ' + target + ' ms.',
-            stats: [['Gemiddeld', avg + ' ms'], ['Snelste', fastest + ' ms'], ['Te vroeg', early]],
+            title: T(avg + ' ms average', avg + ' ms gemiddeld'),
+            text: ok ? T('Under the target time of ' + target + ' ms.', 'Onder de doeltijd van ' + target + ' ms.') : T('Just too slow: the target was ' + target + ' ms.', 'Net te langzaam: het doel was ' + target + ' ms.'),
+            stats: [[T('Average', 'Gemiddeld'), avg + ' ms'], [T('Fastest', 'Snelste'), fastest + ' ms'], [T('Too early', 'Te vroeg'), early]],
           }), 700);
         }
         ctx.setBest(variant === 'classic' ? 'avg' : 'avg:' + variant, avg, 'min');
         ctx.timeout(() => ctx.finish({
           win: true, score: avg, data,
-          title: avg + ' ms gemiddeld',
-          text: avg < 230 ? 'Razendsnelle reflexen.' : avg < 300 ? 'Mooi snel.' : avg < 400 ? 'Netjes. Lukt het nog sneller?' : 'Probeer het nog eens, met volle focus.',
-          stats: [['Gemiddeld', avg + ' ms'], ['Snelste', fastest + ' ms'], ['Te vroeg', early]],
+          title: T(avg + ' ms average', avg + ' ms gemiddeld'),
+          text: avg < 230 ? T('Lightning reflexes.', 'Razendsnelle reflexen.') : avg < 300 ? T('Nice and fast.', 'Mooi snel.') : avg < 400 ? T('Not bad. Can you go even faster?', 'Netjes. Lukt het nog sneller?') : T('Try again, with full focus.', 'Probeer het nog eens, met volle focus.'),
+          stats: [[T('Average', 'Gemiddeld'), avg + ' ms'], [T('Fastest', 'Snelste'), fastest + ' ms'], [T('Too early', 'Te vroeg'), early]],
         }), 700);
       }
 
@@ -225,7 +230,7 @@
       ctx.keys((e) => { if (!isGrid && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); if (!e.repeat) tap(-1); } else if (isGrid && (e.key === ' ' || e.key === 'Enter') && state !== 'wait' && state !== 'go') { e.preventDefault(); tap(-1); } else if (isGrid && /^[1-9]$/.test(e.key)) { const k = +e.key - 1; tap([6, 7, 8, 3, 4, 5, 0, 1, 2][k]); } });
       // tab wisselen tijdens wachten: ronde opnieuw zonder straf
       ctx.on(document, 'visibilitychange', () => {
-        if (document.hidden && (state === 'wait' || state === 'go')) { clearTimeout(waitId); state = 'ready'; panel.style.background = ''; set('', 'Gepauzeerd', 'Tik om deze ronde opnieuw te doen', 'bolt'); }
+        if (document.hidden && (state === 'wait' || state === 'go')) { clearTimeout(waitId); state = 'ready'; panel.style.background = ''; set('', T('Paused', 'Gepauzeerd'), T('Tap to redo this round', 'Tik om deze ronde opnieuw te doen'), 'bolt'); }
       });
     },
   });

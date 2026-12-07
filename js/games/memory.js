@@ -1,6 +1,7 @@
 (function () {
+  const T = App.T;
   // Plaatjes: platte illustraties met donkere omlijning (viewBox 48). Elk uniek; volgorde = identiteit.
-  const R = '#D6453D', O = '#EE8E33', Y = '#F2C641', G = '#4E9F5E', T = '#2E9C9A', B = '#3A78C9', P = '#7B5CC8', K = '#E0679A', C = '#F6EBD3', WD = '#D9A86C', WDD = '#A8743F', TC = '#C8643B';
+  const R = '#D6453D', O = '#EE8E33', Y = '#F2C641', G = '#4E9F5E', TE = '#2E9C9A', B = '#3A78C9', P = '#7B5CC8', K = '#E0679A', C = '#F6EBD3', WD = '#D9A86C', WDD = '#A8743F', TC = '#C8643B';
   const HL = (d) => '<path d="' + d + '" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>';
   const SYM = [
     // appel
@@ -45,12 +46,12 @@
     '<path d="M12 14l3 6M36 14l-3 6" fill="none"/><path d="M12 13l5 4h14l5-4v19c0 6-5 10-12 10s-12-4-12-10z" fill="' + WD + '"/><path d="M17 33c2 4 5 5 7 5s5-1 7-5c-2-2-5-3-7-3s-5 1-7 3z" fill="' + C + '" stroke="none"/><circle cx="19" cy="24" r="5" fill="#fff"/><circle cx="29" cy="24" r="5" fill="#fff"/><circle cx="19.5" cy="24.5" r="2.2" fill="#231F2A" stroke="none"/><circle cx="28.5" cy="24.5" r="2.2" fill="#231F2A" stroke="none"/><path d="M22.5 28.5h3L24 31z" fill="' + O + '"/>',
   ];
   // Zachte achtergrondplaat per plaatje.
-  const TINTS = [R, G, R, Y, K, P, G, O, B, Y, R, R, G, B, Y, B, T, K, Y, WD];
+  const TINTS = [R, G, R, Y, K, P, G, O, B, Y, R, R, G, B, Y, B, TE, K, Y, WD];
   // Extra themasets in dezelfde stijl (viewBox 48, donkere omlijning). Elk thema heeft 18 plaatjes (genoeg voor 6×6).
   const DK = '#231F2A', SK = '#F2C9A0', GR = '#9AA3AE', NV = '#22324F', BR = '#8A5A33', WH = '#FBF6EA';
   const eye = (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + (r || 1.8) + '" fill="' + DK + '" stroke="none"/>';
   const THEMES = {
-    dieren: { name: 'Dieren', sym: [
+    dieren: { name: T('Animals', 'Dieren'), sym: [
       // kat
       '<path d="M10 22L9 7l10 7h10l10-7-1 15c3 4 3 9 1 12-3 6-9 8-15 8s-12-2-15-8c-2-3-2-8 1-12z" fill="' + O + '"/><path d="M12 11l2 6M36 11l-2 6" fill="none"/>' + eye(18, 26) + eye(30, 26) + '<path d="M22 31h4l-2 2.5zM24 33.5v2M24 35.5c-1.5 1.5-3.5 1.5-5 0M24 35.5c1.5 1.5 3.5 1.5 5 0M8 30l7 1M8 35l7-1M40 30l-7 1M40 35l-7-1" fill="' + K + '"/>',
       // hond
@@ -88,7 +89,7 @@
       // egel
       '<path d="M6 34L4 27l5-1-2-6 6 0-1-6 6 2 1-6 5 4 3-5 3 5 5-3 0 6 6-1-2 6 5 2-4 5 2 6z" fill="' + WDD + '"/><path d="M28 34c0-7 4-12 9-12 4 0 7 4 8 8l-3 2c-2 3-5 4-8 4z" fill="' + C + '"/><path d="M4 34h40" fill="none"/>' + eye(37, 27) + '<circle cx="44.5" cy="30.5" r="1.8" fill="' + DK + '"/>',
     ], tint: [O, WD, B, K, GR, WD, O, G, G, Y, Y, P, B, GR, B, G, Y, WD] },
-    eten: { name: 'Eten', sym: [
+    eten: { name: T('Food', 'Eten'), sym: [
       // pizzapunt
       '<path d="M6 12c11-5 25-5 36 0L24 44z" fill="' + Y + '"/><path d="M6 12c11-5 25-5 36 0l-2 4c-10-4-22-4-32 0z" fill="' + WD + '"/><g fill="' + R + '"><circle cx="18" cy="20" r="3.2"/><circle cx="29" cy="21" r="3.2"/><circle cx="24" cy="31" r="3"/></g><path d="M15 27l2 1M31 28l-1 2" fill="none" stroke="' + G + '" stroke-width="2"/>',
       // ijshoorn
@@ -126,7 +127,7 @@
       // peper
       '<path d="M30 12c-6 0-10 4-12 12-2 9-6 14-11 17 9 1 17-3 21-11 3-6 5-12 2-18z" fill="' + R + '"/><path d="M30 12c1-4 4-6 7-6M28 13c2-2 5-2 7 0-1 2-4 3-7 2z" fill="' + G + '"/>' + HL('M22 22c-1 4-3 8-6 11'),
     ], tint: [Y, K, K, WD, O, Y, Y, B, K, WD, R, K, WD, R, G, Y, B, R] },
-    ruimte: { name: 'Ruimte', sym: [
+    ruimte: { name: T('Space', 'Ruimte'), sym: [
       // raket
       '<path d="M24 4c7 5 10 14 9 26H15c-1-12 2-21 9-26z" fill="' + WH + '"/><path d="M15 26l-6 8 2 5 5-5zM33 26l6 8-2 5-5-5z" fill="' + R + '"/><circle cx="24" cy="18" r="4.5" fill="' + B + '"/><path d="M18 30h12l-2 5h-8z" fill="' + GR + '"/><path d="M20 35l4 10 4-10z" fill="' + O + '"/><path d="M22 36l2 5 2-5z" fill="' + Y + '" stroke="none"/>',
       // ringplaneet
@@ -164,7 +165,7 @@
       // vallende ster
       '<path d="M4 40l18-14M8 44l16-12M12 46l14-11" fill="none" stroke="' + O + '" stroke-width="2.6"/><path d="M33 6l3.6 7.6 8.4 1-6.2 5.8 1.6 8.2L33 24.6l-7.4 4 1.6-8.2-6.2-5.8 8.4-1z" fill="' + Y + '"/>',
     ], tint: [R, O, Y, Y, O, B, B, NV, Y, B, G, GR, G, TC, B, Y, P, O] },
-    verkeer: { name: 'Verkeer', sym: [
+    verkeer: { name: T('Traffic', 'Verkeer'), sym: [
       // auto
       '<path d="M5 31v-6l5-2 5-8h16l6 8 6 2v6z" fill="' + R + '"/><path d="M17 17h6v6h-9zM26 17h4l5 6h-9z" fill="#CFE6EE"/><circle cx="14" cy="33" r="5" fill="' + DK + '"/><circle cx="34" cy="33" r="5" fill="' + DK + '"/><circle cx="14" cy="33" r="2" fill="' + GR + '" stroke="none"/><circle cx="34" cy="33" r="2" fill="' + GR + '" stroke="none"/><path d="M41 26h2" fill="none" stroke="' + Y + '" stroke-width="2.6"/>',
       // fiets
@@ -219,7 +220,7 @@
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
 
   // Levels: vijf werelden, elk met een eigen thema. Steeds grotere borden, minder zetten, drietallen en schuivende kaarten.
-  const WORLDS = [['Fruitmand', 1], ['Dierentuin', 13], ['Keuken', 25], ['Sterrenwacht', 37], ['Spitsuur', 49]];
+  const WORLDS = [[T('Fruit basket', 'Fruitmand'), 1], [T('Zoo', 'Dierentuin'), 13], [T('Kitchen', 'Keuken'), 25], [T('Observatory', 'Sterrenwacht'), 37], [T('Rush hour', 'Spitsuur'), 49]];
   function levelCfg(n) {
     const w = Math.min(4, Math.floor((n - 1) / 12)), k = (n - 1) % 12;
     const theme = THEME_ORDER[w];
@@ -235,10 +236,10 @@
     const base = mode === 'trio' ? 3.4 : mode === 'shuffle' ? 2.5 : 2.3;
     const limit = Math.ceil(G * base * tight);
     const t2 = Math.min(limit - 1, Math.ceil(G * (mode === 'trio' ? 2.7 : 1.8))), t3 = Math.min(t2 - 1, Math.ceil(G * (mode === 'trio' ? 2.2 : 1.45)));
-    const what = mode === 'trio' ? 'drietallen' : 'paren';
+    const what = mode === 'trio' ? T('triples', 'drietallen') : T('pairs', 'paren');
     return {
       options: { size, mode, theme, limit },
-      goal: 'Vind alle ' + G + ' ' + what + ' in hoogstens ' + limit + ' zetten' + (mode === 'shuffle' ? ', terwijl kaarten schuiven' : ''),
+      goal: T('Find all ' + G + ' ' + what + ' in at most ' + limit + ' moves' + (mode === 'shuffle' ? ', while cards move around' : ''), 'Vind alle ' + G + ' ' + what + ' in hoogstens ' + limit + ' zetten' + (mode === 'shuffle' ? ', terwijl kaarten schuiven' : '')),
       stars: [limit, t2, t3],
     };
   }
@@ -279,14 +280,22 @@
 
   App.register({
     id: 'memory', name: 'Memory', cat: 'Puzzel',
-    desc: 'Draai kaarten om en vind alle paren.',
-    tags: 'geheugen paren kaarten',
+    desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
+    tags: 'geheugen paren kaarten pairs cards concentration',
     daily: true,
     score: { unit: 'moves', better: 'min' },
     players: { min: 1, max: 4 },
     icon: '<rect x="3" y="5" width="8" height="13" rx="1.8"/><rect x="13" y="5" width="8" height="13" rx="1.8"/><path d="M7 9.5l1.2 2-1.2 2-1.2-2zM17 9.5l1.2 2-1.2 2-1.2-2z"/>',
-    bestLabel: (rec) => { const v = rec.get('rec:size=4x4', null); return v != null ? 'Record ' + v + ' zetten' : null; },
-    help: `<p>Alle kaarten liggen omgekeerd. Draai er steeds twee om. Zijn ze gelijk, dan blijven ze open liggen; anders draaien ze terug. Onthoud waar alles ligt.</p>
+    bestLabel: (rec) => { const v = rec.get('rec:size=4x4', null); return v != null ? T('Best ' + v + (v === 1 ? ' move' : ' moves'), 'Record ' + v + ' zetten') : null; },
+    help: T(`<p>All the cards lie face down. Turn over two at a time. If they match, they stay face up; otherwise they turn back. Remember where everything is.</p>
+      <h3>Solo</h3><p>Find all the pairs in as few moves as possible. Every two cards you turn over count as one move.</p>
+      <h3>Together</h3><p>Take turns. Find a pair and you go again. Whoever has the most pairs wins.</p>
+      <h3>Themes</h3><p>Choose pictures from Mix, Animals, Food, Space or Traffic.</p>
+      <h3>Variants</h3><ul>
+      <li><b>Triples</b>: find three matching cards. Keep turning until you make a mistake or the triple is complete; that's one move.</li>
+      <li><b>Limited</b>: you have a fixed number of moves. When they're gone, they're gone.</li>
+      <li><b>Shuffle</b>: after every second miss, two face-down cards swap places. Watch closely which ones.</li></ul>
+      <h3>Levels</h3><p>Sixty levels in five themed worlds. Stay within the number of moves; fewer moves earn more stars.</p>`, `<p>Alle kaarten liggen omgekeerd. Draai er steeds twee om. Zijn ze gelijk, dan blijven ze open liggen; anders draaien ze terug. Onthoud waar alles ligt.</p>
       <h3>Solo</h3><p>Vind alle paren in zo weinig mogelijk zetten. Elke twee omgedraaide kaarten zijn één zet.</p>
       <h3>Samen</h3><p>Om de beurt draaien. Vind je een paar, dan mag je nog een keer. Wie de meeste paren heeft, wint.</p>
       <h3>Thema's</h3><p>Kies plaatjes uit Mix, Dieren, Eten, Ruimte of Verkeer.</p>
@@ -294,17 +303,17 @@
       <li><b>Drietallen</b>: zoek drie gelijke kaarten. Draai door tot je een fout maakt of het drietal compleet is; dat is één zet.</li>
       <li><b>Beperkt</b>: je hebt een vast aantal zetten. Op is op.</li>
       <li><b>Schuiven</b>: na elke tweede misser wisselen twee dichte kaarten van plek. Let goed op welke.</li></ul>
-      <h3>Levels</h3><p>Zestig levels in vijf themawerelden. Blijf binnen het aantal zetten; met minder zetten haal je meer sterren.</p>`,
+      <h3>Levels</h3><p>Zestig levels in vijf themawerelden. Blijf binnen het aantal zetten; met minder zetten haal je meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'foutloos', name: 'Fotografisch geheugen', desc: 'Vind alle paren van een 4×4-bord zonder één misser.', icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },
-      { id: 'groot', name: 'Olifantengeheugen', desc: 'Speel een 6×6-bord uit in hoogstens 30 zetten.', icon: 'crown', test: (e) => e.win && e.data && e.data.cards === 36 && e.data.mode !== 'trio' && e.score <= 30 },
-      { id: 'trio', name: 'Drietalkampioen', desc: 'Win een potje drietallen.', icon: 'star', test: (e) => e.win && e.data && e.data.mode === 'trio' },
-      { id: 'schuif', name: 'Niet van de wijs', desc: 'Win een potje met schuivende kaarten.', icon: 'restart', test: (e) => e.win && e.data && e.data.mode === 'shuffle' },
-      { id: 'krap', name: 'Op het nippertje', desc: 'Win met precies nul zetten over.', icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 && e.score === e.data.limit },
-      { id: 'themas', name: 'Verzamelaar', desc: 'Speel met alle vijf de thema\'s.', icon: 'starFill', test: () => App.records('memory').get('stat:themes', []).length >= 5 },
-      { id: 'paren', name: 'Parenjager', desc: 'Vind in totaal 500 paren of drietallen.', icon: 'medal', test: () => App.records('memory').get('stat:found', 0) >= 500 },
+      { id: 'foutloos', name: T('Photographic memory', 'Fotografisch geheugen'), desc: T('Find all pairs on a 4×4 board without a single miss.', 'Vind alle paren van een 4×4-bord zonder één misser.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },
+      { id: 'groot', name: T('Memory like an elephant', 'Olifantengeheugen'), desc: T('Clear a 6×6 board in at most 30 moves.', 'Speel een 6×6-bord uit in hoogstens 30 zetten.'), icon: 'crown', test: (e) => e.win && e.data && e.data.cards === 36 && e.data.mode !== 'trio' && e.score <= 30 },
+      { id: 'trio', name: T('Triple champion', 'Drietalkampioen'), desc: T('Win a game of triples.', 'Win een potje drietallen.'), icon: 'star', test: (e) => e.win && e.data && e.data.mode === 'trio' },
+      { id: 'schuif', name: T('Unshaken', 'Niet van de wijs'), desc: T('Win a game with shuffling cards.', 'Win een potje met schuivende kaarten.'), icon: 'restart', test: (e) => e.win && e.data && e.data.mode === 'shuffle' },
+      { id: 'krap', name: T('Just in time', 'Op het nippertje'), desc: T('Win with exactly zero moves left.', 'Win met precies nul zetten over.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 && e.score === e.data.limit },
+      { id: 'themas', name: T('Collector', 'Verzamelaar'), desc: T('Play with all five themes.', 'Speel met alle vijf de thema\'s.'), icon: 'starFill', test: () => App.records('memory').get('stat:themes', []).length >= 5 },
+      { id: 'paren', name: T('Pair hunter', 'Parenjager'), desc: T('Find 500 pairs or triples in total.', 'Vind in totaal 500 paren of drietallen.'), icon: 'medal', test: () => App.records('memory').get('stat:found', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -325,19 +334,19 @@
 
       const syms = ctx.shuffle(ctx.range(TH.sym.length)).slice(0, pairs);
       const deck = ctx.shuffle(group === 3 ? syms.concat(syms, syms) : syms.concat(syms));
-      const what = group === 3 ? 'drietallen' : 'paren';
+      const what = group === 3 ? T('triples', 'drietallen') : T('pairs', 'paren');
 
       let first = -1, second = -1, lock = false, moves = 0, found = 0, turn = 0, done = false, misses = 0, openSet = [];
       const points = multi ? players.map(() => 0) : null;
       const got = new Uint8Array(deck.length);
 
       const bar = multi
-        ? ctx.bar([{ key: 'm', label: 'Zetten', value: 0 }, { key: 'p', label: 'Paren', value: '0/' + pairs, hl: true }])
-        : ctx.bar([{ key: 'm', label: limit ? 'Zetten over' : 'Zetten', value: limit || 0, hl: true }, { key: 'p', label: group === 3 ? 'Drietallen' : 'Paren', value: '0/' + pairs }, { key: 't', label: 'Tijd', value: '0:00' }]);
+        ? ctx.bar([{ key: 'm', label: T('Moves', 'Zetten'), value: 0 }, { key: 'p', label: T('Pairs', 'Paren'), value: '0/' + pairs, hl: true }])
+        : ctx.bar([{ key: 'm', label: limit ? T('Moves left', 'Zetten over') : T('Moves', 'Zetten'), value: limit || 0, hl: true }, { key: 'p', label: group === 3 ? T('Triples', 'Drietallen') : T('Pairs', 'Paren'), value: '0/' + pairs }, { key: 't', label: T('Time', 'Tijd'), value: '0:00' }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
       const showMoves = () => bar.set('m', limit ? limit - moves : moves);
       const seg = isLevel && !['4x4', '4x6', '6x6'].includes(ctx.option('size', '4x4')) ? null : ctx.optionSeg('size', [['4x4', '4×4'], ['4x6', '4×6'], ['6x6', '6×6']], '4x4');
-      const modeSeg = variantSeg(ctx, 'mode', [['classic', 'Klassiek'], ['trio', 'Drietallen'], ['limit', 'Beperkt'], ['shuffle', 'Schuiven']], 'classic');
+      const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['trio', T('Triples', 'Drietallen')], ['limit', T('Limited', 'Beperkt')], ['shuffle', T('Shuffle', 'Schuiven')]], 'classic');
       const themeSeg = ctx.mode === 'solo' || multi ? ctx.seg(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }) : null;
 
       const plEls = multi ? players.map((p, i) => h('div', { class: 'mm-p', style: { '--pc': p.color || 'var(--accent)' } }, h('i', null, p.avatar || (p.name || '?')[0]), h('span', null, p.name), h('b', null, '0'))) : null;
@@ -346,7 +355,7 @@
       const board = h('div', { class: 'mm board' + (multi ? '' : ' solo'), style: { gridTemplateColumns: `repeat(${cols}, 1fr)`, '--mm-gap': cols > 4 ? 'clamp(6px, 1.8vw, 10px)' : 'clamp(8px, 2.4vw, 14px)', '--mm-pat': cols > 4 ? '18px' : '24px', '--mm-max': `max(280px, min(${cols > 4 ? 560 : rows > 4 ? 400 : 440}px, calc((100svh - ${multi ? 300 : 250}px) * ${(cols / rows).toFixed(3)})))` } });
       const face = (s) => '<svg viewBox="0 0 48 48" stroke="#231F2A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + TH.sym[s] + '</svg>';
       const cards = deck.map((s, i) => {
-        const c = h('button', { class: 'mm-c', 'aria-label': 'Kaart ' + (i + 1) + ', dicht', onclick: () => flip(i) },
+        const c = h('button', { class: 'mm-c', 'aria-label': T('Card ' + (i + 1) + ', face down', 'Kaart ' + (i + 1) + ', dicht'), onclick: () => flip(i) },
           h('div', { class: 'mm-in' }, h('div', { class: 'mm-b' }), h('div', { class: 'mm-f', style: { '--tint': TH.tint[s] }, html: face(s) })));
         board.appendChild(c);
         return c;
@@ -372,7 +381,7 @@
       function flipTrio(i) {
         if (done || lock || got[i] || openSet.includes(i)) return;
         cards[i].classList.add('up');
-        cards[i].setAttribute('aria-label', 'Kaart ' + (i + 1) + ', open');
+        cards[i].setAttribute('aria-label', T('Card ' + (i + 1) + ', face up', 'Kaart ' + (i + 1) + ', open'));
         ctx.tone(620, 0.03, 'sine', 0.025);
         timer.start();
         openSet.push(i);
@@ -382,7 +391,7 @@
           const set = openSet.slice(); openSet = [];
           ctx.timeout(() => set.forEach((k) => cards[k].classList.add('miss')), 380);
           ctx.timeout(() => {
-            set.forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', 'Kaart ' + (k + 1) + ', dicht'); });
+            set.forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', T('Card ' + (k + 1) + ', face down', 'Kaart ' + (k + 1) + ', dicht')); });
             lock = false;
             if (limit && moves >= limit) return out();
             if (mode === 'shuffle' && misses % 2 === 0) slide();
@@ -401,13 +410,13 @@
         done = true; timer.stop();
         ctx.sfx.bad();
         ctx.setStat('found', ctx.stat('found', 0) + found);
-        ctx.timeout(() => ctx.finish({ win: false, title: 'Geen zetten meer', text: found + ' van de ' + pairs + ' ' + what + ' gevonden.', data: { mode, cards: deck.length, limit, theme: themeId }, stats: [['Gevonden', found + ' / ' + pairs], ['Tijd', ctx.fmtTime(timer.get())]] }), 500);
+        ctx.timeout(() => ctx.finish({ win: false, title: T('No moves left', 'Geen zetten meer'), text: T('Found ' + found + ' of the ' + pairs + ' ' + what + '.', found + ' van de ' + pairs + ' ' + what + ' gevonden.'), data: { mode, cards: deck.length, limit, theme: themeId }, stats: [[T('Found', 'Gevonden'), found + ' / ' + pairs], [T('Time', 'Tijd'), ctx.fmtTime(timer.get())]] }), 500);
       }
       function flip(i) {
         if (group === 3) return flipTrio(i);
         if (done || lock || got[i] || i === first) return;
         cards[i].classList.add('up');
-        cards[i].setAttribute('aria-label', 'Kaart ' + (i + 1) + ', open');
+        cards[i].setAttribute('aria-label', T('Card ' + (i + 1) + ', face up', 'Kaart ' + (i + 1) + ', open'));
         ctx.tone(620, 0.03, 'sine', 0.025);
         if (first < 0) { first = i; if (!multi) timer.start(); return; }
         second = i; moves++; if (multi) bar.set('m', moves); else showMoves();
@@ -426,7 +435,7 @@
           const a = first, b = second;
           ctx.timeout(() => { cards[a].classList.add('miss'); cards[b].classList.add('miss'); }, 380);
           ctx.timeout(() => {
-            [a, b].forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', 'Kaart ' + (k + 1) + ', dicht'); });
+            [a, b].forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', T('Card ' + (k + 1) + ', face down', 'Kaart ' + (k + 1) + ', dicht')); });
             first = second = -1; lock = false;
             if (multi) { turn = (turn + 1) % players.length; renderPlayers(); }
             if (limit && moves >= limit) return out();
@@ -444,9 +453,9 @@
           ctx.setStat('found', ctx.stat('found', 0) + found);
           const th = ctx.stat('themes', []);
           if (!th.includes(themeId)) ctx.setStat('themes', th.concat(themeId));
-          const st = [['Zetten', moves], ['Tijd', ctx.fmtTime(t)], [group === 3 ? 'Drietallen' : 'Paren', pairs]];
-          if (limit) st.push(['Over', limit - moves]);
-          ctx.timeout(() => ctx.finish({ win: true, score: moves, title: perfect ? 'Foutloos' : 'Alle ' + what + ' gevonden', text: pairs + ' ' + what + ' in ' + moves + ' zetten.', data: { perfect, mode, cards: deck.length, limit, theme: themeId }, stats: st }), 600);
+          const st = [[T('Moves', 'Zetten'), moves], [T('Time', 'Tijd'), ctx.fmtTime(t)], [group === 3 ? T('Triples', 'Drietallen') : T('Pairs', 'Paren'), pairs]];
+          if (limit) st.push([T('Left', 'Over'), limit - moves]);
+          ctx.timeout(() => ctx.finish({ win: true, score: moves, title: perfect ? T('Flawless', 'Foutloos') : T('All ' + what + ' found', 'Alle ' + what + ' gevonden'), text: T(pairs + ' ' + what + ' in ' + moves + (moves === 1 ? ' move.' : ' moves.'), pairs + ' ' + what + ' in ' + moves + ' zetten.'), data: { perfect, mode, cards: deck.length, limit, theme: themeId }, stats: st }), 600);
           return;
         }
         const ranking = players.map((_, i) => i).sort((a, b) => points[b] - points[a] || a - b);
@@ -454,13 +463,13 @@
         const tied = ranking.filter((i) => points[i] === top);
         const winner = tied.length > 1 ? -1 : ranking[0];
         const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-        const title = winner < 0 ? 'Gelijkspel' : players[winner].name + ' wint';
+        const title = winner < 0 ? T("It's a draw", 'Gelijkspel') : T(players[winner].name + ' wins', players[winner].name + ' wint');
         const text = winner < 0
-          ? tied.map((i) => esc(players[i].name)).join(' en ') + ' vonden elk ' + top + ' paren.'
-          : esc(players[winner].name) + ' vond ' + top + ' van de ' + pairs + ' paren.';
+          ? T(tied.map((i) => esc(players[i].name)).join(' and ') + ' each found ' + top + (top === 1 ? ' pair.' : ' pairs.'), tied.map((i) => esc(players[i].name)).join(' en ') + ' vonden elk ' + top + ' paren.')
+          : T(esc(players[winner].name) + ' found ' + top + ' of the ' + pairs + ' pairs.', esc(players[winner].name) + ' vond ' + top + ' van de ' + pairs + ' paren.');
         ctx.timeout(() => ctx.finish({
           win: true, winner, ranking, points: points.slice(), title, text,
-          stats: ranking.map((i) => [players[i].name, points[i] + (points[i] === 1 ? ' paar' : ' paren')]),
+          stats: ranking.map((i) => [players[i].name, points[i] + (points[i] === 1 ? T(' pair', ' paar') : T(' pairs', ' paren'))]),
         }), 600);
       }
 

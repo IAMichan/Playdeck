@@ -6,6 +6,7 @@
    - App.online.room():  Online (js/core/online.js), zelfde interface via de server. */
 (function (App) {
   'use strict';
+  const T = App.T;
 
   function makeTransport(sendRaw) {
     const handlers = [], closers = [];
@@ -48,7 +49,7 @@
   async function unpackSignal(code) {
     code = String(code || '').trim();
     const mm = /^SPK([OA])1:(.+)$/.exec(code);
-    if (!mm) throw new Error('Dit is geen Playdeck-code');
+    if (!mm) throw new Error(T('This is not a Playdeck code', 'Dit is geen Playdeck-code'));
     const o = JSON.parse(await inflate(mm[2]));
     return { type: mm[1] === 'O' ? 'offer' : 'answer', sdp: o.s.split('\n').join('\r\n') + '\r\n', meta: o.m };
   }
@@ -79,7 +80,7 @@
   const opened = (ch, ms) => new Promise((res, rej) => {
     if (ch.readyState === 'open') return res();
     ch.addEventListener('open', () => res(), { once: true });
-    setTimeout(() => rej(new Error('Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?')), ms || 30000);
+    setTimeout(() => rej(new Error(T('Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'))), ms || 30000);
   });
 
   App.net = {
@@ -102,7 +103,7 @@
           code,
           async accept(answerCode) {
             const sig = await unpackSignal(answerCode);
-            if (sig.type !== 'answer') throw new Error('Scan de code van het andere toestel (het antwoord), niet je eigen code');
+            if (sig.type !== 'answer') throw new Error(T("Scan the other device's code (the answer), not your own code", 'Scan de code van het andere toestel (het antwoord), niet je eigen code'));
             await pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
             await opened(ch);
             const t = wireChannel(pc, ch);
@@ -115,7 +116,7 @@
       /** Gast: leest de code van de gastheer. Geeft { code (antwoord), meta, ready: Promise<transport> }. */
       async join(offerCode, meta) {
         const sig = await unpackSignal(offerCode);
-        if (sig.type !== 'offer') throw new Error('Dit is een antwoordcode; scan de code van de gastheer');
+        if (sig.type !== 'offer') throw new Error(T("This is an answer code; scan the host's code", 'Dit is een antwoordcode; scan de code van de gastheer'));
         const pc = new RTCPeerConnection(rtcConfig());
         const chP = new Promise((res) => (pc.ondatachannel = (e) => res(e.channel)));
         await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });

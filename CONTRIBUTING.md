@@ -1,48 +1,66 @@
-# Bijdragen aan Playdeck
+# Contributing to Playdeck
 
-Leuk dat je wilt helpen! Nieuwe spellen, levels, verbeteringen en bugfixes zijn welkom.
+Great that you want to help! New games, levels, improvements and bug fixes are welcome.
 
-## Zo begin je
+## Getting started
 
 ```bash
 git clone https://github.com/IAMichan/playdeck.git && cd playdeck
-npm ci                      # alleen ontwikkeltools: Biome en Playwright
+npm ci                      # dev tools only: Biome and Playwright
 npm start                   # http://localhost:3000
 ```
 
-De app zelf heeft geen build-stap en geen dependencies: gewone JavaScript-bestanden in de browser.
+The app itself has no build step and no dependencies: plain JavaScript files in the browser.
 
-## Een nieuw spel
+## A new game
 
 ```bash
 node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade
 ```
 
-Dat maakt `js/games/ruimteschip.js` en zet het spel in de registry. Het spelcontract staat in `js/core/registry.js`, en `ctx` (de enige API die een spel gebruikt) in `js/core/context.js`.
+That creates `js/games/ruimteschip.js` and adds the game to the registry. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
 
-## Voor je een pull request opent
+## Languages
+
+English is the default language and Dutch can be selected in Settings. All UI text is written as
+`App.T('English', 'Nederlands')` (see `js/core/i18n.js`), so every text sits next to its translation:
+
+```js
+const T = App.T;
+ctx.toast(T('Well done!', 'Goed gedaan!'));
+ctx.finish({ win: true, score, title: T(`${n} solved`, `${n} opgelost`) });
+```
+
+- Wrap every user-visible string, including help, achievements, level goals, labels, toasts and aria-labels.
+- Don't translate ids, storage keys, CSS classes or option values; category keys (`Logica`, `Puzzel`, …) stay
+  Dutch and are shown with `App.catLabel(cat)`.
+- Use `App.locale` for numbers and dates.
+- Word games and quizzes need real content in both languages, chosen by `App.lang`.
+
+## Before you open a pull request
 
 ```bash
-node tools/check.mjs        # syntax, registry, offline-cache; werkt de cacheversie in sw.js bij
+node tools/check.mjs        # syntax, registry, offline cache; updates the cache version in sw.js
 npm run lint                # Biome
 npx playwright install chromium && npm test -- --project=chromium
 ```
 
-Commit `sw.js` mee als `check.mjs` de versie heeft bijgewerkt. Anders krijgen geïnstalleerde apps de update niet; CI controleert dit.
+Commit `sw.js` as well if `check.mjs` has updated the version. Otherwise installed apps won't get the update; CI checks this.
 
-CI draait voor elke pull request:
+CI runs for every pull request:
 
-- controle en lint
-- elk spel op desktop (Chromium) en telefoon (WebKit, iPhone)
-- een Dichtbij-wedstrijd tussen twee browsers zonder internet
-- de offline-modus
+- check and lint
+- every game on desktop (Chromium) and phone (WebKit, iPhone)
+- a Nearby match between two browsers without internet
+- offline mode
 - CodeQL
 
-Na de merge zet Infaris Hosting `main` automatisch live. De workflow **Live** test daarna de echte site.
+After the merge, Infaris Hosting deploys `main` automatically. The **Live** workflow then tests the real site.
 
-## Afspraken
+## Guidelines
 
-- Teksten in de app zijn Nederlands.
-- Geen externe scripts, trackers of CDN's: de app moet volledig offline werken.
-- Kleine, gerichte pull requests met een korte uitleg en bij UI-wijzigingen een screenshot.
-- Door bij te dragen ga je akkoord met de [MIT-licentie](LICENSE) en de [gedragscode](CODE_OF_CONDUCT.md).
+- UI text is in English and Dutch via `App.T`.
+- Commit messages, pull requests, issues and release notes are written in English.
+- No external scripts, trackers or CDNs: the app must work fully offline.
+- Small, focused pull requests with a short explanation and, for UI changes, a screenshot.
+- By contributing you agree to the [MIT license](LICENSE) and the [code of conduct](CODE_OF_CONDUCT.md).

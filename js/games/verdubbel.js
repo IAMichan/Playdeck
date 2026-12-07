@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const GOAL = 2048;
 
   const css = `
@@ -43,12 +44,12 @@
   `;
 
   /* Varianten: bordgrootte 3×3, 5×5 en 6×6, en een 5×5-bord met keien die niet bewegen. */
-  const VARS = [['std', '4×4'], ['v3', '3×3'], ['v5', '5×5'], ['v6', '6×6'], ['blok', 'Keien']];
+  const VARS = [['std', '4×4'], ['v3', '3×3'], ['v5', '5×5'], ['v6', '6×6'], ['blok', T('Boulders', 'Keien')]];
   const VSET = { std: { n: 4, goal: 2048, stones: 0 }, v3: { n: 3, goal: 256, stones: 0 }, v5: { n: 5, goal: 2048, stones: 0 }, v6: { n: 6, goal: 4096, stones: 0 }, blok: { n: 5, goal: 1024, stones: 3 } };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   /** Zetten waarin een tegel van waarde T haalbaar is (ongeveer 2,2 punten nieuwe tegels per zet). */
-  const par = (T) => Math.round(T / 2.2);
+  const par = (t) => Math.round(t / 2.2);
   const LEVELS = (() => {
     const out = [];
     const add = (n, goal, stones, limit) => out.push({ n, goal, stones: stones || 0, limit: limit || 0 });
@@ -61,13 +62,13 @@
     return out;
   })();
   App.register({
-    id: 'verdubbel', name: 'Verdubbel', cat: 'Puzzel',
-    desc: 'Schuif gelijke tegels samen tot je 2048 haalt.',
-    tags: '2048 schuiven tegels getallen',
+    id: 'verdubbel', name: T('Double Up', 'Verdubbel'), cat: 'Puzzel',
+    desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
+    tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M14 17h6M17.5 14.5L20 17l-2.5 2.5"/>',
-    bestLabel: (rec) => { const v = rec.get('rec:std', null); return v != null ? 'Record ' + App.fmtNum(v) : null; },
+    bestLabel: (rec) => { const v = rec.get('rec:std', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -76,28 +77,33 @@
         if (L.limit) options.limit = L.limit;
         return {
           options,
-          goal: 'Maak een tegel van ' + L.goal + (L.limit ? ' in hoogstens ' + L.limit + ' zetten' : '') + (L.stones ? ' tussen ' + L.stones + (L.stones === 1 ? ' kei' : ' keien') : ''),
+          goal: T('Make a ' + L.goal + ' tile' + (L.limit ? ' in at most ' + L.limit + ' moves' : '') + (L.stones ? ' among ' + L.stones + (L.stones === 1 ? ' boulder' : ' boulders') : ''), 'Maak een tegel van ' + L.goal + (L.limit ? ' in hoogstens ' + L.limit + ' zetten' : '') + (L.stones ? ' tussen ' + L.stones + (L.stones === 1 ? ' kei' : ' keien') : '')),
           stars: (r) => { const m = r.data && r.data.moves; return m <= t3 ? 3 : m <= t2 ? 2 : 1; },
-          starsText: 'Sterren: 3★ ≤ ' + t3 + ' zetten · 2★ ≤ ' + t2 + ' zetten',
+          starsText: T('Stars: 3★ ≤ ' + t3 + ' moves · 2★ ≤ ' + t2 + ' moves', 'Sterren: 3★ ≤ ' + t3 + ' zetten · 2★ ≤ ' + t2 + ' zetten'),
         };
       },
-      worlds: [['Eerste tegels', 1], ['Klein bord', 11], ['Ruim baan', 21], ['Keien', 31], ['Zuinig', 41], ['Grootmeester', 51]],
+      worlds: [[T('First tiles', 'Eerste tegels'), 1], [T('Small board', 'Klein bord'), 11], [T('Room to move', 'Ruim baan'), 21], [T('Boulders', 'Keien'), 31], [T('Thrifty', 'Zuinig'), 41], [T('Grandmaster', 'Grootmeester'), 51]],
     },
     achievements: [
-      { id: 't2048', name: 'Tweeduizendachtenveertig', desc: 'Maak een tegel van 2048.', icon: 'trophy', test: (e) => e.data && e.data.top >= 2048 },
-      { id: 't4096', name: 'Dubbel zo goed', desc: 'Maak een tegel van 4096.', icon: 'crown', test: (e) => e.data && e.data.top >= 4096 },
-      { id: 'klein', name: 'Klein maar dapper', desc: 'Maak een tegel van 256 op 3×3.', icon: 'medal', test: (e) => e.data && e.data.n === 3 && e.data.top >= 256 },
-      { id: 'keien', name: 'Om de keien heen', desc: 'Maak een tegel van 1024 op een bord met keien.', icon: 'flag', test: (e) => e.data && e.data.stones > 0 && e.data.top >= 1024 },
-      { id: 'punten', name: 'Puntenjager', desc: 'Scoor 20.000 punten in één potje.', icon: 'bolt', test: (e) => e.mode !== 'level' && e.score >= 20000 },
-      { id: 'ruim', name: 'Ruim baan', desc: 'Maak een tegel van 2048 op 6×6.', icon: 'star', test: (e) => e.data && e.data.n === 6 && e.data.top >= 2048 },
-      { id: 'terug', name: 'Geen weg terug', desc: 'Maak 2048 op 4×4 zonder ongedaan maken.', icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
+      { id: 't2048', name: T('Twenty forty-eight', 'Tweeduizendachtenveertig'), desc: T('Make a 2048 tile.', 'Maak een tegel van 2048.'), icon: 'trophy', test: (e) => e.data && e.data.top >= 2048 },
+      { id: 't4096', name: T('Twice as good', 'Dubbel zo goed'), desc: T('Make a 4096 tile.', 'Maak een tegel van 4096.'), icon: 'crown', test: (e) => e.data && e.data.top >= 4096 },
+      { id: 'klein', name: T('Small but brave', 'Klein maar dapper'), desc: T('Make a 256 tile on 3×3.', 'Maak een tegel van 256 op 3×3.'), icon: 'medal', test: (e) => e.data && e.data.n === 3 && e.data.top >= 256 },
+      { id: 'keien', name: T('Around the boulders', 'Om de keien heen'), desc: T('Make a 1024 tile on a board with boulders.', 'Maak een tegel van 1024 op een bord met keien.'), icon: 'flag', test: (e) => e.data && e.data.stones > 0 && e.data.top >= 1024 },
+      { id: 'punten', name: T('Point hunter', 'Puntenjager'), desc: T('Score 20,000 points in one game.', 'Scoor 20.000 punten in één potje.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.score >= 20000 },
+      { id: 'ruim', name: T('Room to move', 'Ruim baan'), desc: T('Make a 2048 tile on 6×6.', 'Maak een tegel van 2048 op 6×6.'), icon: 'star', test: (e) => e.data && e.data.n === 6 && e.data.top >= 2048 },
+      { id: 'terug', name: T('No way back', 'Geen weg terug'), desc: T('Make 2048 on 4×4 without using undo.', 'Maak 2048 op 4×4 zonder ongedaan maken.'), icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
     ],
-    help: `<p>Veeg of gebruik de pijltjestoetsen om alle tegels tegelijk te schuiven. Twee gelijke tegels die tegen elkaar botsen worden één tegel met de dubbele waarde, en dat levert die waarde aan punten op.</p>
+    help: T(`<p>Swipe or use the arrow keys to slide all the tiles at once. Two equal tiles that bump into each other become one tile with double the value, and you score that value in points.</p>
+      <p>After every move a new tile appears (usually a 2, sometimes a 4). Reach the <b>2048</b> tile, or keep playing for the highest score you can. The game is over when no move is possible.</p>
+      <h3>Tips</h3><ul><li>Keep your highest tile in a corner.</li><li>You can undo your last move once.</li><li>Your game is saved automatically.</li></ul>
+      <h3>Variants</h3><ul><li><b>3×3</b>: little room, reach 256.</li><li><b>5×5</b> and <b>6×6</b>: more room; on 6×6 the goal is 4096.</li>
+      <li><b>Boulders</b>: a 5×5 board with three boulders that never move. Tiles can't slide past them. Reach 1024.</li></ul>
+      <p>In the <b>levels</b> you make a specific tile. The fewer moves, the more stars.</p>`, `<p>Veeg of gebruik de pijltjestoetsen om alle tegels tegelijk te schuiven. Twee gelijke tegels die tegen elkaar botsen worden één tegel met de dubbele waarde, en dat levert die waarde aan punten op.</p>
       <p>Na elke zet verschijnt er een nieuwe tegel (meestal een 2, soms een 4). Haal de tegel <b>2048</b>, of speel door voor een zo hoog mogelijke score. Het spel is voorbij als er geen zet meer mogelijk is.</p>
       <h3>Tips</h3><ul><li>Houd je hoogste tegel in een hoek.</li><li>Je kunt je laatste zet één keer ongedaan maken.</li><li>Je spel wordt automatisch bewaard.</li></ul>
       <h3>Varianten</h3><ul><li><b>3×3</b>: weinig ruimte, haal 256.</li><li><b>5×5</b> en <b>6×6</b>: meer ruimte; op 6×6 is het doel 4096.</li>
       <li><b>Keien</b>: een 5×5-bord met drie keien die nooit bewegen. Tegels schuiven er niet langs. Haal 1024.</li></ul>
-      <p>In de <b>levels</b> maak je een bepaalde tegel. Hoe minder zetten, hoe meer sterren.</p>`,
+      <p>In de <b>levels</b> maak je een bepaalde tegel. Hoe minder zetten, hoe meer sterren.</p>`),
     css,
     mount(root, ctx) {
       const { h } = ctx;
@@ -128,13 +134,13 @@
       const recKey = v === 'std' ? 'rec:std' : 'rec:var=' + v;
       const best = () => Math.max(isLevel ? 0 : App.records('verdubbel').get(recKey, 0) || 0, st.score);
 
-      const bar = ctx.bar([{ key: 'score', label: 'Score', value: 0, hl: true }, isLevel ? { key: 'best', label: limit ? 'Zetten / max' : 'Zetten', value: 0 } : { key: 'best', label: 'Record', value: 0 }, { key: 'top', label: 'Hoogste', value: 2 }]);
-      const undoBtn = ctx.btn('Ongedaan', doUndo, '', 'undo');
-      const newBtn = ctx.btn(isLevel ? 'Opnieuw' : 'Nieuw spel', () => { if (isLevel) { ctx.clearSave(); ctx.restart(); } else if (st.moves && !over) stop(); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
+      const bar = ctx.bar([{ key: 'score', label: 'Score', value: 0, hl: true }, isLevel ? { key: 'best', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0 } : { key: 'best', label: T('Best', 'Record'), value: 0 }, { key: 'top', label: T('Highest', 'Hoogste'), value: 2 }]);
+      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo');
+      const newBtn = ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('New game', 'Nieuw spel'), () => { if (isLevel) { ctx.clearSave(); ctx.restart(); } else if (st.moves && !over) stop(); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
       const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { if (nv === v) return; ctx.setSetting('var', nv); ctx.restart(); });
       const cellsEl = h('div', { class: 'vd-cells' }, ctx.range(N * N).map((i) => h('i', { class: isStone(i) ? 'stone' : null })));
       const tilesEl = h('div', { class: 'vd-tiles' });
-      const board = h('div', { class: 'vd board', style: { '--n': N, '--g': N >= 6 ? 'clamp(5px, 1.6vw, 8px)' : N === 5 ? 'clamp(6px, 2vw, 9px)' : null }, role: 'application', 'aria-label': 'Speelveld, gebruik pijltjestoetsen' }, cellsEl, tilesEl);
+      const board = h('div', { class: 'vd board', style: { '--n': N, '--g': N >= 6 ? 'clamp(5px, 1.6vw, 8px)' : N === 5 ? 'clamp(6px, 2vw, 9px)' : null }, role: 'application', 'aria-label': T('Board, use the arrow keys', 'Speelveld, gebruik pijltjestoetsen') }, cellsEl, tilesEl);
 
       function cls(t) {
         const d = String(t.v).length;
@@ -236,8 +242,8 @@
         const top = Math.max(...st.grid);
         if (isLevel) {
           if (top >= GOALV) { over = true; ctx.timeout(() => levelEnd(true), 300); return; }
-          if (limit && st.moves >= limit) { over = true; ctx.timeout(() => levelEnd(false, 'Zetten op'), 300); return; }
-          if (!canMove()) { over = true; ctx.timeout(() => levelEnd(false, 'Geen zetten meer'), 420); }
+          if (limit && st.moves >= limit) { over = true; ctx.timeout(() => levelEnd(false, T('Out of moves', 'Zetten op')), 300); return; }
+          if (!canMove()) { over = true; ctx.timeout(() => levelEnd(false, T('No moves left', 'Geen zetten meer')), 420); }
           return;
         }
         if (!st.won && top >= GOALV) { st.won = true; ctx.save(st); ctx.timeout(showWin, 260); return; }
@@ -267,13 +273,13 @@
       function hideOverlay() { if (overlay) overlay.remove(); overlay = null; }
       function showWin() {
         ctx.sfx.good(); ctx.vibrate([10, 30, 10]);
-        showOverlay(GOALV + ' gehaald', 'Mooi werk. Speel door voor een hogere score of stop hier.', [
-          ctx.btn('Stoppen', () => { hideOverlay(); stop(); }),
-          ctx.btn('Doorspelen', () => { hideOverlay(); st.cont = true; ctx.save(st); if (!canMove()) gameOver(); }, 'primary'),
+        showOverlay(T(GOALV + ' reached', GOALV + ' gehaald'), T('Nice work. Keep playing for a higher score or stop here.', 'Mooi werk. Speel door voor een hogere score of stop hier.'), [
+          ctx.btn(T('Stop', 'Stoppen'), () => { hideOverlay(); stop(); }),
+          ctx.btn(T('Keep playing', 'Doorspelen'), () => { hideOverlay(); st.cont = true; ctx.save(st); if (!canMove()) gameOver(); }, 'primary'),
         ]);
       }
-      function stop() { end('Gestopt'); }
-      function gameOver() { end('Geen zetten meer'); }
+      function stop() { end(T('Stopped', 'Gestopt')); }
+      function gameOver() { end(T('No moves left', 'Geen zetten meer')); }
       function end(title) {
         if (over) return;
         flush();
@@ -284,9 +290,9 @@
           win: st.won ? true : undefined,
           score: st.score,
           data: { n: N, top, moves: st.moves, var: v, undos: st.undos || 0, stones: nStones },
-          title: st.won ? (top > GOALV ? 'Voorbij ' + GOALV : GOALV + ' gehaald') : title,
-          text: st.won ? 'Je hoogste tegel was ' + App.fmtNum(top) + '.' : 'Je hoogste tegel was ' + App.fmtNum(top) + '. Lukt ' + GOALV + ' de volgende keer?',
-          stats: [['Score', App.fmtNum(st.score)], ['Hoogste tegel', App.fmtNum(top)], ['Zetten', st.moves]],
+          title: st.won ? (top > GOALV ? T('Beyond ' + GOALV, 'Voorbij ' + GOALV) : T(GOALV + ' reached', GOALV + ' gehaald')) : title,
+          text: st.won ? T('Your highest tile was ' + App.fmtNum(top) + '.', 'Je hoogste tegel was ' + App.fmtNum(top) + '.') : T('Your highest tile was ' + App.fmtNum(top) + '. Can you reach ' + GOALV + ' next time?', 'Je hoogste tegel was ' + App.fmtNum(top) + '. Lukt ' + GOALV + ' de volgende keer?'),
+          stats: [['Score', App.fmtNum(st.score)], [T('Highest tile', 'Hoogste tegel'), App.fmtNum(top)], [T('Moves', 'Zetten'), st.moves]],
         });
       }
       function levelEnd(win, title) {
@@ -297,9 +303,9 @@
         ctx.finish({
           win, score: st.score,
           data: { n: N, top, moves: st.moves, goal: GOALV, limit, undos: st.undos || 0, stones: nStones },
-          title: win ? GOALV + ' gehaald' : title,
-          text: win ? 'Tegel ' + GOALV + ' in ' + st.moves + ' zetten.' : 'Je hoogste tegel was ' + App.fmtNum(top) + '. Het doel was ' + GOALV + '.',
-          stats: [['Zetten', st.moves], ['Hoogste tegel', App.fmtNum(top)], ['Score', App.fmtNum(st.score)]],
+          title: win ? T(GOALV + ' reached', GOALV + ' gehaald') : title,
+          text: win ? T('Tile ' + GOALV + ' in ' + st.moves + (st.moves === 1 ? ' move.' : ' moves.'), 'Tegel ' + GOALV + ' in ' + st.moves + ' zetten.') : T('Your highest tile was ' + App.fmtNum(top) + '. The goal was ' + GOALV + '.', 'Je hoogste tegel was ' + App.fmtNum(top) + '. Het doel was ' + GOALV + '.'),
+          stats: [[T('Moves', 'Zetten'), st.moves], [T('Highest tile', 'Hoogste tegel'), App.fmtNum(top)], ['Score', App.fmtNum(st.score)]],
         });
       }
 
@@ -311,13 +317,13 @@
         else if ((e.key === 'z' && (e.metaKey || e.ctrlKey)) || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); doUndo(); }
       });
 
-      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' ? h('div', { class: 'vd-goal' }, 'Doel: maak een tegel van ', h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'vd-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'vd-hint' }, 'Veeg over het bord of gebruik de pijltjestoetsen')));
+      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' ? h('div', { class: 'vd-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'vd-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'vd-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
       if (fresh) { spawn(); spawn(); }
       else rebuild();
       update();
       ctx.save(st);
       // hervat spel waarbij 2048 al gehaald was maar nog niet gekozen
-      if (isLevel) { if (!fresh && Math.max(...st.grid) >= GOALV) levelEnd(true); else if (!fresh && !canMove()) levelEnd(false, 'Geen zetten meer'); }
+      if (isLevel) { if (!fresh && Math.max(...st.grid) >= GOALV) levelEnd(true); else if (!fresh && !canMove()) levelEnd(false, T('No moves left', 'Geen zetten meer')); }
       else if (!fresh && st.won && !st.cont) showWin();
       else if (!fresh && !canMove()) gameOver();
     },

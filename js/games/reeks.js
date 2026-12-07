@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .rk { --rk-sh: var(--ill-shadow); position: relative; width: min(100%, 420px); aspect-ratio: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 16px 16px 20px; box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none;
     border: 2px solid var(--ill-ink); border-radius: 26px; box-shadow: 0 5px 0 var(--rk-sh);
@@ -58,40 +59,43 @@
     else if (w === 2) { o.pads = 6; o.target = 5 + Math.floor(i * 0.7); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
     else if (w === 3) { o.rev = 1; o.target = 4 + Math.floor(i * 0.6); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
     else { o.pads = i % 2 ? 6 : 4; o.rev = i % 3 === 2 ? 1 : 0; o.target = (o.rev ? 8 : 10) + Math.floor(i / 2); o.speed = Math.round((1.2 + i * 0.04) * 100) / 100; }
-    const extra = [o.pads === 6 ? 'zes knoppen' : '', o.rev ? 'achterstevoren' : '', o.speed >= 1.3 ? 'snel' : ''].filter(Boolean);
+    const extra = [o.pads === 6 ? T('six buttons', 'zes knoppen') : '', o.rev ? T('backwards', 'achterstevoren') : '', o.speed >= 1.3 ? T('fast', 'snel') : ''].filter(Boolean);
     return {
       options: o,
-      goal: 'Haal een reeks van ' + o.target + (extra.length ? ' · ' + extra.join(', ') : ''),
+      goal: T('Reach a sequence of ' + o.target, 'Haal een reeks van ' + o.target) + (extra.length ? ' · ' + extra.join(', ') : ''),
       stars: (r) => { const m = r.data ? r.data.misses : 2; return m === 0 ? 3 : m === 1 ? 2 : 1; },
-      starsText: 'Sterren: 3★ zonder fout · 2★ met één fout',
+      starsText: T('Stars: 3★ with no mistakes · 2★ with one mistake', 'Sterren: 3★ zonder fout · 2★ met één fout'),
     };
   }
 
   App.register({
-    id: 'reeks', name: 'Reeks', cat: 'Arcade',
-    desc: 'Onthoud de reeks van licht en toon. Elke ronde één langer.',
+    id: 'reeks', name: T('Sequence', 'Reeks'), cat: 'Arcade',
+    desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<path d="M11 3.5A8.5 8.5 0 0 0 3.5 11H11z"/><path d="M13 3.5a8.5 8.5 0 0 1 7.5 7.5H13z"/><path d="M11 20.5A8.5 8.5 0 0 1 3.5 13H11z"/><path d="M13 20.5a8.5 8.5 0 0 0 7.5-7.5H13z"/>',
-    bestLabel: (s) => { const v = s.get('best:score', null); return v ? 'reeks van ' + v : null; },
-    help: `<p>Kijk en luister: de vlakken lichten één voor één op. Tik daarna dezelfde reeks na. Elke ronde komt er één bij en gaat het iets sneller.</p>
+    bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('sequence of ' + v, 'reeks van ' + v) : null; },
+    help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
+      <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D.</li><li>The daily challenge has the same sequence for everyone.</li></ul>
+      <p><b>Variants</b>: <b>6 buttons</b> (more colours and tones), <b>Backwards</b> (tap the sequence back from last to first) and <b>Fast</b> (everything goes at a higher tempo).</p>
+      <p>In the <b>levels</b> you need to reach a set length. You get three chances: after a mistake you see the same sequence again.</p>`, `<p>Kijk en luister: de vlakken lichten één voor één op. Tik daarna dezelfde reeks na. Elke ronde komt er één bij en gaat het iets sneller.</p>
       <ul><li>Eén fout en het is voorbij. Je score is de langste reeks die je foutloos nadeed.</li><li>Op een toetsenbord: 1 tot 4, of Q, W, A en S. Met zes knoppen: 1 tot 6, of Q, W, E, A, S en D.</li><li>De dagelijkse uitdaging heeft voor iedereen dezelfde reeks.</li></ul>
       <p><b>Varianten</b>: <b>6 knoppen</b> (meer kleuren en tonen), <b>Achterstevoren</b> (tik de reeks van achter naar voren na) en <b>Snel</b> (alles gaat in een hoger tempo).</p>
-      <p>In de <b>levels</b> haal je een vaste lengte. Je hebt drie kansen: na een fout zie je dezelfde reeks nog een keer.</p>`,
+      <p>In de <b>levels</b> haal je een vaste lengte. Je hebt drie kansen: na een fout zie je dezelfde reeks nog een keer.</p>`),
     css,
     levels: {
       count: 50,
       get: rkLevel,
-      worlds: [['Opwarmen', 1], ['Tempo', 11], ['Zes knoppen', 21], ['Achterstevoren', 31], ['Geheugenmeester', 41]],
+      worlds: [[T('Warm-up', 'Opwarmen'), 1], ['Tempo', 11], [T('Six Buttons', 'Zes knoppen'), 21], [T('Backwards', 'Achterstevoren'), 31], [T('Memory Master', 'Geheugenmeester'), 41]],
     },
     achievements: [
-      { id: 'r10', name: 'Tien op een rij', desc: 'Doe een reeks van 10 foutloos na.', icon: 'star', test: (e) => e.score >= 10 },
-      { id: 'r20', name: 'Olifantengeheugen', desc: 'Doe een reeks van 20 foutloos na.', icon: 'crown', test: (e) => e.score >= 20 },
-      { id: 'six12', name: 'Zesklapper', desc: 'Haal een reeks van 12 met zes knoppen.', icon: 'starFill', test: (e) => e.data && e.data.pads === 6 && e.score >= 12 },
-      { id: 'rev10', name: 'Achteruitkijker', desc: 'Haal een reeks van 10 achterstevoren.', icon: 'undo', test: (e) => e.data && e.data.rev && e.score >= 10 },
-      { id: 'fast15', name: 'Bliksemgeheugen', desc: 'Haal een reeks van 15 bij Snel.', icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.score >= 15 },
-      { id: 'taps1000', name: 'Lichtshow', desc: 'Tik in totaal 1.000 vlakken goed.', icon: 'flame', test: () => App.records('reeks').get('stat:taps', 0) >= 1000 },
+      { id: 'r10', name: T('Ten in a Row', 'Tien op een rij'), desc: T('Repeat a sequence of 10 without a mistake.', 'Doe een reeks van 10 foutloos na.'), icon: 'star', test: (e) => e.score >= 10 },
+      { id: 'r20', name: T('Memory of an Elephant', 'Olifantengeheugen'), desc: T('Repeat a sequence of 20 without a mistake.', 'Doe een reeks van 20 foutloos na.'), icon: 'crown', test: (e) => e.score >= 20 },
+      { id: 'six12', name: T('Six Shooter', 'Zesklapper'), desc: T('Reach a sequence of 12 with six buttons.', 'Haal een reeks van 12 met zes knoppen.'), icon: 'starFill', test: (e) => e.data && e.data.pads === 6 && e.score >= 12 },
+      { id: 'rev10', name: T('Rear-view Mirror', 'Achteruitkijker'), desc: T('Reach a sequence of 10 backwards.', 'Haal een reeks van 10 achterstevoren.'), icon: 'undo', test: (e) => e.data && e.data.rev && e.score >= 10 },
+      { id: 'fast15', name: T('Lightning Memory', 'Bliksemgeheugen'), desc: T('Reach a sequence of 15 in Fast.', 'Haal een reeks van 15 bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.score >= 15 },
+      { id: 'taps1000', name: T('Light Show', 'Lichtshow'), desc: T('Tap 1,000 pads correctly in total.', 'Tik in totaal 1.000 vlakken goed.'), icon: 'flame', test: () => App.records('reeks').get('stat:taps', 0) >= 1000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -105,21 +109,21 @@
       const target = lvl ? opt('target', 8) : 0;
       let lives = lvl ? opt('lives', 3) : 1, misses = 0, taps = 0;
       const COLS = NP === 6 ? COLORS6 : COLORS, FRQ = NP === 6 ? FREQ6 : FREQ, KMAP = NP === 6 ? KEYS6 : KEYS;
-      const items = [{ key: 'l', label: 'Reeks', value: target ? '0/' + target : 0, hl: true }];
-      if (lvl) items.push({ key: 'k', label: 'Kansen', value: '●'.repeat(lives) });
-      else items.push({ key: 'b', label: 'Record', value: best || '–' });
+      const items = [{ key: 'l', label: T('Sequence', 'Reeks'), value: target ? '0/' + target : 0, hl: true }];
+      if (lvl) items.push({ key: 'k', label: T('Chances', 'Kansen'), value: '●'.repeat(lives) });
+      else items.push({ key: 'b', label: T('Best', 'Record'), value: best || '–' });
       const bar = ctx.bar(items);
-      const msg = h('div', { class: 'g-msg' }, rev ? 'Tik op Start. Daarna tik je de reeks achterstevoren na.' : 'Tik op Start en kijk goed.');
-      const hub = h('div', { class: 'rk-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, 'tik hier')));
+      const msg = h('div', { class: 'g-msg' }, rev ? T('Tap Start. Then tap the sequence back in reverse.', 'Tik op Start. Daarna tik je de reeks achterstevoren na.') : T('Tap Start and watch closely.', 'Tik op Start en kijk goed.'));
+      const hub = h('div', { class: 'rk-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, T('tap here', 'tik hier'))));
       const pads = COLS.map((c, i) => {
-        const b = h('button', { class: 'rk-pad', 'aria-label': 'Vlak ' + (i + 1) });
+        const b = h('button', { class: 'rk-pad', 'aria-label': T('Pad ', 'Vlak ') + (i + 1) });
         b.style.setProperty('--c', 'var(' + c + ')');
         ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); press(i); });
         return b;
       });
       const board = h('div', { class: 'rk' + (NP === 6 ? ' six' : '') }, pads, hub);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row rk-opts' }, ctx.optionSeg('var', [['classic', 'Klassiek'], ['six', '6 knoppen'], ['reverse', 'Achterstevoren'], ['fast', 'Snel']], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row rk-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['six', T('6 buttons', '6 knoppen')], ['reverse', T('Backwards', 'Achterstevoren')], ['fast', T('Fast', 'Snel')]], 'classic')));
       root.append(board, msg);
 
       const seq = [];
@@ -137,12 +141,12 @@
         if (!again) seq.push(ctx.rand(NP));
         pos = 0; state = 'show';
         board.classList.remove('rk-in');
-        setHub(seq.length, 'kijk');
-        msg.textContent = 'Kijk en luister…';
+        setHub(seq.length, T('watch', 'kijk'));
+        msg.textContent = T('Watch and listen…', 'Kijk en luister…');
         const { on, gap } = timing();
         let t = 550;
         seq.forEach((i) => { ctx.timeout(() => light(i, on * 1000), t); t += (on + gap) * 1000; });
-        ctx.timeout(() => { state = 'input'; board.classList.add('rk-in'); setHub(seq.length, rev ? 'achteruit' : 'jouw beurt'); msg.textContent = rev ? 'Tik de reeks achterstevoren na.' : 'Tik de reeks na.'; }, t);
+        ctx.timeout(() => { state = 'input'; board.classList.add('rk-in'); setHub(seq.length, rev ? T('backwards', 'achteruit') : T('your turn', 'jouw beurt')); msg.textContent = rev ? T('Tap the sequence back in reverse.', 'Tik de reeks achterstevoren na.') : T('Tap the sequence back.', 'Tik de reeks na.'); }, t);
       }
 
       function press(i) {
@@ -158,8 +162,8 @@
           if (target && done >= target) return finishGame(true);
           state = 'wait';
           board.classList.remove('rk-in');
-          setHub('✓', 'goed');
-          msg.textContent = done >= 5 && done % 5 === 0 ? 'Al ' + done + ' op een rij!' : 'Goed zo.';
+          setHub('✓', T('correct', 'goed'));
+          msg.textContent = done >= 5 && done % 5 === 0 ? T(done + ' in a row already!', 'Al ' + done + ' op een rij!') : T('Well done.', 'Goed zo.');
           ctx.timeout(nextRound, 750);
         }
       }
@@ -176,15 +180,15 @@
         if (lvl && lives > 0) {
           state = 'wait';
           bar.set('k', '●'.repeat(lives));
-          setHub('×', 'nog eens');
-          msg.textContent = 'Mis. Je ziet dezelfde reeks nog een keer.';
+          setHub('×', T('try again', 'nog eens'));
+          msg.textContent = T("Miss. You'll see the same sequence again.", 'Mis. Je ziet dezelfde reeks nog een keer.');
           ctx.timeout(() => { pads[i].classList.remove('wrong'); pads[right].classList.remove('lit'); nextRound(true); }, 1500);
           return;
         }
         state = 'over';
         if (lvl) bar.set('k', '–');
-        setHub(done, 'bereikt');
-        msg.textContent = 'Mis. Dit vlak was het.';
+        setHub(done, T('reached', 'bereikt'));
+        msg.textContent = T('Miss. It was this pad.', 'Mis. Dit vlak was het.');
         ctx.timeout(() => finishGame(false), 1300);
       }
 
@@ -194,20 +198,20 @@
         ctx.setStat('taps', ctx.stat('taps', 0) + taps);
         const data = { pads: NP, rev, misses };
         if (lvl) {
-          setHub(done, won ? 'gehaald' : 'bereikt');
+          setHub(done, won ? T('done', 'gehaald') : T('reached', 'bereikt'));
           return ctx.timeout(() => ctx.finish({
             win: won, score: done, data,
-            title: won ? 'Reeks van ' + done : 'Niet gehaald',
-            text: won ? (misses ? 'Gehaald met ' + misses + (misses === 1 ? ' fout.' : ' fouten.') : 'Foutloos gehaald.') : 'Je kwam tot ' + done + ' van de ' + target + '.',
-            stats: [['Reeks', done], ['Fouten', misses]],
+            title: won ? T('Sequence of ' + done, 'Reeks van ' + done) : T('Not quite', 'Niet gehaald'),
+            text: won ? (misses ? T('Done with ' + misses + (misses === 1 ? ' mistake.' : ' mistakes.'), 'Gehaald met ' + misses + (misses === 1 ? ' fout.' : ' fouten.')) : T('Done without a mistake.', 'Foutloos gehaald.')) : T('You got to ' + done + ' of ' + target + '.', 'Je kwam tot ' + done + ' van de ' + target + '.'),
+            stats: [[T('Sequence', 'Reeks'), done], [T('Mistakes', 'Fouten'), misses]],
           }), won ? 600 : 0);
         }
         ctx.setBest('score', done, 'max');
         ctx.finish({
           win: done > 0, score: done, data,
-          title: done > best && best ? 'Nieuw record' : done ? 'Reeks van ' + done : 'Volgende keer beter',
-          text: done ? 'Je deed een reeks van ' + done + ' foutloos na.' : 'De eerste kleur ging al mis.',
-          stats: [['Reeks', done], ['Record', Math.max(best, done)]],
+          title: done > best && best ? T('New best', 'Nieuw record') : done ? T('Sequence of ' + done, 'Reeks van ' + done) : T('Better luck next time', 'Volgende keer beter'),
+          text: done ? T('You repeated a sequence of ' + done + ' without a mistake.', 'Je deed een reeks van ' + done + ' foutloos na.') : T('The very first colour went wrong.', 'De eerste kleur ging al mis.'),
+          stats: [[T('Sequence', 'Reeks'), done], [T('Best', 'Record'), Math.max(best, done)]],
         });
       }
 

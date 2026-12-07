@@ -1,11 +1,11 @@
-name: Idee of nieuw spel
-description: Een voorstel voor een functie, spel of level
+name: Idea or new game
+description: A proposal for a feature, game or level
 labels: [functie]
 body:
   - type: textarea
     id: idee
-    attributes: { label: Wat is je idee?, description: 'Voor een nieuw spel: hoe speel je het, solo of met meer spelers?' }
+    attributes: { label: "What's your idea?", description: 'For a new game: how do you play it, solo or with more players?' }
     validations: { required: true }
   - type: textarea
     id: waarom
-    attributes: { label: Waarom zou dit leuk of handig zijn? }
+    attributes: { label: Why would this be fun or useful? }

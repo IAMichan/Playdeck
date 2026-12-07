@@ -3,6 +3,7 @@
    dezelfde puzzel (zelfde seed en opties) en ziet daarna wie wint. */
 (function (App) {
   'use strict';
+  const T = App.T;
   const VERSION = 'D1';
 
   const b64url = {
@@ -25,7 +26,7 @@
         if (v !== VERSION || !payload || check(payload) !== sum) return null;
         const o = JSON.parse(b64url.dec(payload));
         if (!App.byId[o.g]) return null;
-        return { game: o.g, seed: o.s >>> 0, options: o.o || {}, score: o.c, win: !!o.w, name: o.n || 'Iemand', avatar: o.a || '🎲', time: o.t, code };
+        return { game: o.g, seed: o.s >>> 0, options: o.o || {}, score: o.c, win: !!o.w, name: o.n || T('Someone', 'Iemand'), avatar: o.a || '🎲', time: o.t, code };
       } catch (e) { return null; }
     },
     link(code) { return location.origin + location.pathname + '#/duel/' + code; },
@@ -39,7 +40,7 @@
       try { await navigator.share({ title: o.title || 'Playdeck', text: o.text, url: o.url }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'aborted'; }
     }
-    try { await navigator.clipboard.writeText(text); App.toast('Gekopieerd naar het klembord'); return 'copied'; }
-    catch (e) { prompt('Kopieer deze tekst:', text); return 'prompt'; }
+    try { await navigator.clipboard.writeText(text); App.toast(T('Copied to the clipboard', 'Gekopieerd naar het klembord')); return 'copied'; }
+    catch (e) { prompt(T('Copy this text:', 'Kopieer deze tekst:'), text); return 'prompt'; }
   };
 })(window.App);

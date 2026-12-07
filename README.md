@@ -1,4 +1,4 @@
-<img src="icons/icon.svg" alt="Playdeck-logo" width="96" align="right">
+<img src="icons/icon.svg" alt="Playdeck logo" width="96" align="right">
 
 # Playdeck
 
@@ -7,165 +7,181 @@
 [![CodeQL](https://github.com/IAMichan/playdeck/actions/workflows/codeql.yml/badge.svg)](https://github.com/IAMichan/playdeck/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IAMichan/playdeck/badge)](https://scorecard.dev/viewer/?uri=github.com/IAMichan/playdeck)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
-[![Licentie: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Spellen](https://img.shields.io/badge/spellen-28-E5382B)](js/games/registry.js)
-[![PWA](https://img.shields.io/badge/PWA-werkt_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
-[![Geen dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
-[![Getest met Playwright](https://img.shields.io/badge/getest_met-Playwright-2EAD33?logo=playwright)](tests)
+[![Games](https://img.shields.io/badge/games-28-E5382B)](js/games/registry.js)
+[![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
+[![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
+[![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
-[![PR's welkom](https://img.shields.io/badge/PR's-welkom-brightgreen)](CONTRIBUTING.md)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
+A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby) or online against friends. With a daily challenge, duels via link/QR, levels, streaks and achievements.
 
-Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source under the [MIT license](LICENSE).
 
-Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
+The app is in English by default; Dutch can be chosen in Settings. See [Languages](#languages).
+
+No bundler, no dependencies: plain JavaScript files, served directly from any static host (`tools/build.mjs` only copies the site files to `dist/`). See [CONCEPT.md](CONCEPT.md) for the product idea.
 
 ```bash
-npm start                   # lokaal draaien op http://localhost:3000 (of: npx serve .)
-node tools/check.mjs        # syntax, registry, offline-cache en cacheversie
-npm ci && npm test          # Playwright-tests (ontwikkeltools, de app zelf heeft geen dependencies)
-node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
+npm start                   # run locally on http://localhost:3000 (or: npx serve .)
+node tools/check.mjs        # syntax, registry, offline cache and cache version
+npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
+node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # create a new game
 ```
 
-## Mappen
+## Folders
 
 ```
-index.html               laadt core → games/registry.js → loader → shell
-css/app.css              design tokens (licht/donker) en gedeelde componenten
-css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
-js/core/                 geen UI-schermen, alleen bouwstenen
-  registry.js            App.register(), het spelcontract en de validatie
+index.html               loads core → games/registry.js → loader → shell
+css/app.css              design tokens (light/dark) and shared components
+css/shell.css            screens outside a game (profile, game night, lobby)
+js/core/                 no UI screens, only building blocks
+  i18n.js                App.T(), App.lang, App.locale: English by default, Dutch optional (loaded first)
+  registry.js            App.register(), the game contract and its validation
   store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
-  profile.js             profielen; alle voortgang hangt aan het actieve profiel
-  progress.js            XP, niveaus, reeksen, prestaties, rivalen, dagelijkse uitdaging
-  duel.js                duelcodes en delen
-  context.js             ctx: de enige API die een spel gebruikt
-  turnbased.js           bordspelmotor (AI, samen, Dichtbij, Online)
-  net.js · qr.js         transports (Dichtbij via WebRTC + QR) en QR-codes
-  online.js              koppeling met de server (vrienden, kamers, ranglijsten)
-  loader.js              laadt alle spellen uit js/games/registry.js
-js/games/registry.js     DE lijst met spellen (één regel per spel)
-js/games/<id>.js         één bestand per spel
-js/shell/                schermen: home, spel, resultaten, dagelijks, duel, profiel, spelavond, lobby
-sw.js                    service worker; leest js/games/registry.js voor de offline-cache
-server/                  databaseschema en functies voor het online deel
+  profile.js             profiles; all progress belongs to the active profile
+  progress.js            XP, levels, streaks, achievements, rivals, daily challenge
+  duel.js                duel codes and sharing
+  context.js             ctx: the only API a game uses
+  turnbased.js           board game engine (AI, together, Nearby, Online)
+  net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
+  online.js              connection to the server (friends, rooms, leaderboards)
+  loader.js              loads all games from js/games/registry.js
+js/games/registry.js     THE list of games (one line per game)
+js/games/<id>.js         one file per game
+js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
+sw.js                    service worker; reads js/games/registry.js for the offline cache
+server/                  database schema and functions for the online part
 tools/                   new-game.mjs, check.mjs
 ```
 
-## Een spel toevoegen
+## Adding a game
 
-1. `node tools/new-game.mjs <id> "<Naam>" <Categorie>` maakt `js/games/<id>.js` aan vanuit de template en zet het id in `js/games/registry.js`.
-2. Bouw het spel in `mount(root, ctx)`.
-3. `node tools/check.mjs` en klaar. Het spel staat op het startscherm, werkt offline en krijgt automatisch XP, records, prestaties en (met `score`) duels en ranglijsten.
+1. `node tools/new-game.mjs <id> "<Name>" <Category>` creates `js/games/<id>.js` from the template and adds the id to `js/games/registry.js`.
+2. Build the game in `mount(root, ctx)`.
+3. Run `node tools/check.mjs` and you're done. The game shows up on the home screen, works offline and automatically gets XP, records, achievements and (with `score`) duels and leaderboards.
 
-### Het contract
+### The contract
 
 ```js
+const T = App.T;                // every user-visible string: T('English', 'Nederlands')
 App.register({
-  id: 'mijnspel',               // verplicht: kleine letters, cijfers, -
-  name: 'Mijn spel',            // verplicht
-  cat: 'Puzzel',                // verplicht: Logica | Puzzel | Woord | Arcade | Bord | Kaart | Kennis
-  desc: 'Eén zin.',             // verplicht
-  icon: '<path d="…"/>',        // verplicht: SVG-inhoud, viewBox 0 0 24 24, lijn 1.8
-  mount(root, ctx) {},          // verplicht: bouw het spel in root
+  id: 'mijnspel',               // required: lowercase letters, digits, -
+  name: T('My game', 'Mijn spel'),  // required
+  cat: 'Puzzel',                // required: Logica | Puzzel | Woord | Arcade | Bord | Kaart | Kennis
+                                //   (internal keys, stay Dutch; display with App.catLabel(cat))
+  desc: T('One sentence.', 'Eén zin.'),  // required
+  icon: '<path d="…"/>',        // required: SVG content, viewBox 0 0 24 24, stroke 1.8
+  mount(root, ctx) {},          // required: build the game in root
 
-  help: '<p>Regels…</p>',       // uitleg (wordt de eerste keer automatisch getoond)
-  css: '.mijnspel { … }',       // eigen CSS, pas ingeladen als het spel opent; prefix je klassen
-  tags: 'zoekwoorden',
-  badge: 'Nieuw',
-  score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, ranglijsten
-  daily: true,                  // doet mee aan de dagelijkse uitdaging (vereist score)
-  duel: false,                  // duels uitzetten (staat aan als er een score is)
-  players: { min: 2, max: 4 },  // spelers op één toestel; die staan dan in ctx.players
-  setup: true,                  // het spel kiest zelf spelers; anders toont de shell 'Samen spelen'
-  // ctx.finish in mode 'local': geef winner (index, -1 = gelijk) en liefst ranking en points mee,
-  // dan telt het spel mee in de spelavond. Spellen met score doen automatisch mee als race (Dichtbij/Online).
-  bestLabel: (rec) => rec.get('stat:wins', 0) + ' gewonnen',   // regel op de kaart
-  achievements: [{ id: 'snel', name: 'Snel', desc: 'Win onder 1 minuut', icon: 'bolt', test: (ev) => ev.win && ev.score < 60 }],
+  help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
+  css: '.mijnspel { … }',       // own CSS, only loaded when the game opens; prefix your classes
+  tags: 'search words',
+  badge: T('New', 'Nieuw'),
+  score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, leaderboards
+  daily: true,                  // takes part in the daily challenge (requires score)
+  duel: false,                  // turn duels off (on whenever there is a score)
+  players: { min: 2, max: 4 },  // players on one device; they are then in ctx.players
+  setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
+  // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
+  // so the game counts towards game night. Games with a score automatically take part as a race (Nearby/Online).
+  bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
+  achievements: [{ id: 'snel', name: T('Fast', 'Snel'), desc: T('Win in under 1 minute', 'Win onder 1 minuut'), icon: 'bolt', test: (ev) => ev.win && ev.score < 60 }],
   // ev = { game, mode, win, score, hints, options, level?, levelStars?, data? }; data = ctx.finish({ data })
-  levels: {                     // levelkaart met sterren en ontgrendelen (#/<id>/levels), zie js/core/levels.js
+  levels: {                     // level map with stars and unlocking (#/<id>/levels), see js/core/levels.js
     count: 60,
-    worlds: [['Begin', 1], ['Gevorderd', 21], ['Expert', 41]],
-    get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: 'Los op binnen 3 minuten', stars: [300, 180, 120] }),
+    worlds: [[T('Beginner', 'Begin'), 1], [T('Advanced', 'Gevorderd'), 21], [T('Expert', 'Expert'), 41]],
+    get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: T('Solve within 3 minutes', 'Los op binnen 3 minuten'), stars: [300, 180, 120] }),
   },
-  art: '<rect .../>',           // eigen geïllustreerde icoon (viewBox 0 0 48 48); anders uit js/shell/gameart.js
+  art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
 });
 ```
 
-Elk spel krijgt automatisch prestaties voor spelen en winnen, en met `levels` ook voor levels en sterren.
-In een level geldt `ctx.mode === 'level'`, `ctx.session.level` is het nummer en `ctx.rng` en de opties liggen vast,
-zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels tegen een steeds sterkere computer.
+Every game automatically gets achievements for playing and winning, and with `levels` also for levels and stars.
+In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.rng` and the options are fixed,
+so level n is the same for everyone. Board games get 30 standard levels against an ever stronger computer.
 
-### ctx in het kort
+### ctx in short
 
-| Onderdeel | Wat |
+| Part | What |
 |---|---|
-| `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
+| `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online` |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
-| `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
-| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |
-| `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | Voor arcadespellen |
-| `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Worden automatisch opgeruimd bij verlaten of herstarten |
-| `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Spel hervatten (per modus gescheiden) |
-| `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Opslag per spel binnen het actieve profiel |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size). Fixed in daily/duel; changing one restarts the game. |
+| `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily and the end screen. |
+| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style |
+| `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
+| `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
+| `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
+| `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
 
-### Bordspellen
+### Board games
 
-Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een weergave aan. Daarmee krijgen ze vanzelf: tegen de computer (minimax op basis van `evaluate`), samen op één toestel, Dichtbij en Online. Zie `js/core/turnbased.js` voor het contract en `js/games/bke.js` voor een compleet voorbeeld van 80 regels.
+Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby and Online. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
 
-## Regels voor kwaliteit
+## Languages
 
-- Geen tekst in het Engels in de UI; Nederlands, kort en direct.
-- Alleen kleuren uit de CSS-variabelen (`--ink`, `--surface`, `--accent` …), zodat licht en donker kloppen.
-- Werkt met muis, touch en toetsenbord; geen hover-afhankelijke bediening.
-- Speelbaar op 360 px breed.
-- Geen netwerkverzoeken in spellen; online loopt uitsluitend via `ctx.net`/`App.online`.
+English is the default language; Dutch can be selected in Settings. The choice is stored on the device and
+switching reloads the app, so every text is built again in the new language. The core is `js/core/i18n.js`,
+which is loaded before everything else:
+
+- `App.T('English', 'Nederlands')` returns the text for the active language. Every user-visible string in the
+  app and in the games is written this way, so each text sits right next to its translation.
+- `App.lang` is `'en'` or `'nl'`; `App.locale` (`'en-GB'` or `'nl-NL'`) is for numbers and dates.
+- Category keys (`Logica`, `Puzzel`, …) are internal and stay Dutch; show them with `App.catLabel(cat)`.
+- Games with word lists or questions carry real content for both languages and pick it by `App.lang`.
+
+## Quality rules
+
+- UI text is in English and Dutch via `App.T`; short and direct.
+- Only colours from the CSS variables (`--ink`, `--surface`, `--accent` …), so light and dark both look right.
+- Works with mouse, touch and keyboard; no hover-dependent controls.
+- Playable at 360 px wide.
+- No network requests in games; online goes exclusively through `ctx.net`/`App.online`.
 
 
 ## Online (server)
 
-- Guard Hosting, persoonlijke werkruimte: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, interne naam) met Data API.
-- Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
-- Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
-- `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
+- Guard Hosting, personal workspace: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, internal name) with Data API.
+- Schema: `server/schema.sql`, apply with `infaris-guard hosting db change <databaseId> --file ...` (first `--dry-run`).
+- Tables have RLS on without policies; only the `sk_*` functions are exposed in the Data API (role anon). `sk_auth` stays closed.
+- `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
 
-## Publiceren
+## Publishing
 
-Merge naar `main`: Infaris Hosting bouwt en zet https://playdeck.infaris.app automatisch live, en de workflow
-[Live](.github/workflows/live.yml) controleert daarna de echte site. Draai vooraf `node tools/check.mjs` zodat de
-cacheversie in `sw.js` klopt (CI faalt anders).
+Merge to `main`: Infaris Hosting builds and deploys https://playdeck.infaris.app automatically, and the
+[Live](.github/workflows/live.yml) workflow then checks the real site. Run `node tools/check.mjs` beforehand so the
+cache version in `sw.js` is correct (CI fails otherwise).
 
-## Zelf hosten
+## Self-hosting
 
-Playdeck werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
-Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQL met een PostgREST-achtige Data API:
-pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
-URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
+Playdeck works without a server: empty `online.url` in `js/config.js` and everything except Online and Friends keeps working.
+Want online play on your own installation too? Use your own PostgreSQL with a PostgREST-style Data API:
+apply `server/schema.sql`, expose only the `sk_*` functions (not `sk_auth`) to the anonymous role and put your own
+URL and public key in `js/config.js`. The bundled key only works from playdeck.infaris.app.
 
 ## CI/CD
 
-| Workflow | Wanneer | Wat |
+| Workflow | When | What |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
-| Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` live zodra CI groen is (controle, Chromium en WebKit); elke pull request krijgt een preview-link |
-| [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
-| [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |
-| [Scorecard](.github/workflows/scorecard.yml) | push naar `main`, wekelijks | OpenSSF-beveiligingsscore van het project |
-| [Release](.github/workflows/release.yml) | tag `v*.*.*` | GitHub-release met release notes en een zip van de site |
+| [CI](.github/workflows/ci.yml) | every push and pull request | `check.mjs --ci`, Biome, Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
+| Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and deploys `dist/` once CI is green (check, Chromium and WebKit); every pull request gets a preview link |
+| [Live](.github/workflows/live.yml) | after every deploy and every 6 hours | waits until the new version is live and tests https://playdeck.infaris.app |
+| [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | security analysis of the JavaScript and the workflows |
+| [Scorecard](.github/workflows/scorecard.yml) | push to `main`, weekly | OpenSSF security score of the project |
+| [Release](.github/workflows/release.yml) | tag `v*.*.*` | GitHub release with release notes and a zip of the site |
 
-Dependabot houdt de ontwikkeltools en actions bij. Zie [CONTRIBUTING.md](CONTRIBUTING.md) om mee te doen.
+Dependabot keeps the dev tools and actions up to date. See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
 
-## Bijdragen
+## Contributing
 
-Nieuwe spellen zijn welkom. Begin met `node tools/new-game.mjs`, houd je aan het contract hierboven en draai
-`node tools/check.mjs` voor je een pull request opent ([CONTRIBUTING.md](CONTRIBUTING.md)). Alle toeval loopt via `ctx.rng`, zodat dagelijkse uitdagingen,
-duels en races voor iedereen gelijk zijn. Teksten zijn Nederlands.
+New games are welcome. Start with `node tools/new-game.mjs`, stick to the contract above and run
+`node tools/check.mjs` before you open a pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). All randomness goes through `ctx.rng`, so daily challenges,
+duels and races are the same for everyone. UI text is in English and Dutch via `App.T`.
 
-## Licentie
+## License
 
-MIT, zie [LICENSE](LICENSE). Code van derden staat in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
+MIT, see [LICENSE](LICENSE). Third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

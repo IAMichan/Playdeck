@@ -3,13 +3,14 @@
 (function (App) {
   'use strict';
   const { store } = App;
+  const T = App.T;
   const COLORS = ['#2B59FF', '#6E56CF', '#0E9F6E', '#D97706', '#E0383E', '#0891B2', '#DB2777', '#65A30D'];
   const AVATARS = ['🦊', '🐼', '🦉', '🐙', '🦁', '🐸', '🐧', '🦄', '🐯', '🐨', '🐳', '🦖', '🐝', '🐢', '🦜', '🐺'];
 
   function list() {
     let p = store.get('profiles', null);
     if (!p || !p.length) {
-      p = [{ id: 'p1', name: 'Speler', avatar: AVATARS[0], color: COLORS[0], created: Date.now() }];
+      p = [{ id: 'p1', name: T('Player', 'Speler'), avatar: AVATARS[0], color: COLORS[0], created: Date.now() }];
       store.set('profiles', p);
       store.set('activeProfile', 'p1');
     }
@@ -28,7 +29,7 @@
     update(id, patch) { const l = list(); const p = l.find((x) => x.id === id); if (p) Object.assign(p, patch); store.set('profiles', l); return p; },
     add(name, avatar, color) {
       const l = list();
-      const p = { id: 'p' + Date.now().toString(36), name: (name || 'Speler').slice(0, 20), avatar: avatar || AVATARS[l.length % AVATARS.length], color: color || COLORS[l.length % COLORS.length], created: Date.now() };
+      const p = { id: 'p' + Date.now().toString(36), name: (name || T('Player', 'Speler')).slice(0, 20), avatar: avatar || AVATARS[l.length % AVATARS.length], color: color || COLORS[l.length % COLORS.length], created: Date.now() };
       l.push(p); store.set('profiles', l);
       return p;
     },

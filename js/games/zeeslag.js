@@ -4,13 +4,14 @@
    Beide vloten staan in de state (beide toestellen passen dezelfde zetten toe); de weergave
    toont alleen de vloot van de lokale speler. */
 (function () {
+  const T = App.T;
   /* Vloten per variant. De gekozen zee (grootte, vloot, eilanden) staat in de state; bind(s) zet de
      modulevariabelen hieronder voor de regels en de weergave (er speelt maar één potje tegelijk). */
   const FLEETS = {
-    klassiek: { S: 10, fleet: [5, 4, 3, 3, 2], names: ['Vliegdekschip', 'Slagschip', 'Kruiser', 'Onderzeeër', 'Torpedojager'] },
-    klein: { S: 8, fleet: [4, 3, 2, 2], names: ['Slagschip', 'Kruiser', 'Torpedojager', 'Patrouilleboot'] },
-    groot: { S: 12, fleet: [5, 4, 4, 3, 3, 2, 2], names: ['Vliegdekschip', 'Slagschip', 'Fregat', 'Kruiser', 'Onderzeeër', 'Torpedojager', 'Patrouilleboot'] },
-    snel: { S: 10, fleet: [3, 3, 2, 2, 2, 1, 1], names: ['Kruiser', 'Onderzeeër', 'Torpedojager', 'Mijnenveger', 'Patrouilleboot', 'Sloep', 'Duikboot'] },
+    klassiek: { S: 10, fleet: [5, 4, 3, 3, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager')] },
+    klein: { S: 8, fleet: [4, 3, 2, 2], names: [T('Battleship', 'Slagschip'), T('Cruiser', 'Kruiser'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
+    groot: { S: 12, fleet: [5, 4, 4, 3, 3, 2, 2], names: [T('Aircraft carrier', 'Vliegdekschip'), T('Battleship', 'Slagschip'), T('Frigate', 'Fregat'), T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Patrol boat', 'Patrouilleboot')] },
+    snel: { S: 10, fleet: [3, 3, 2, 2, 2, 1, 1], names: [T('Cruiser', 'Kruiser'), T('Submarine', 'Onderzeeër'), T('Destroyer', 'Torpedojager'), T('Minesweeper', 'Mijnenveger'), T('Patrol boat', 'Patrouilleboot'), T('Dinghy', 'Sloep'), T('Mini sub', 'Duikboot')] },
   };
   let S = 10, N = 100, FLEET = FLEETS.klassiek.fleet, NAMES = FLEETS.klassiek.names, TOTAL = 17, ISL = new Set();
   function bind(s) {
@@ -225,22 +226,22 @@
   add(3, 'klassiek', 'eilanden', '1'); add(1, 'klassiek', 'eilanden', '1', 3); add(3, 'klein', 'eilanden', '1'); add(3, 'snel', 'eilanden', '1');
   add(3, 'groot', 'open', '1'); add(1, 'groot', 'open', '1', 4); add(2, 'groot', 'eilanden', '1'); add(2, 'klassiek', 'open', '2');
   add(2, 'klassiek', 'open', '2'); add(1, 'klein', 'open', '2'); add(1, 'snel', 'open', '2'); add(1, 'klassiek', 'eilanden', '2'); add(1, 'klein', 'eilanden', '2', 2); add(2, 'groot', 'open', '2'); add(1, 'groot', 'eilanden', '2');
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
-  const FLEET_TXT = { klassiek: 'klassieke vloot', klein: 'kleine zee', groot: 'grote zee', snel: 'snelle vloot' };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
+  const FLEET_TXT = { klassiek: T('classic fleet', 'klassieke vloot'), klein: T('small sea', 'kleine zee'), groot: T('big sea', 'grote zee'), snel: T('fast fleet', 'snelle vloot') };
   const SHOTS3 = { klassiek: 50, klein: 30, groot: 80, snel: 60 };
   const levels = {
     count: LV.length,
-    worlds: [['Kustwacht', 1], ['Open zee', 11], ['Eilandenrijk', 21], ['Oceaan', 31], ['Admiraal', 39]],
+    worlds: [[T('Coastguard', 'Kustwacht'), 1], [T('Open sea', 'Open zee'), 11], [T('Island realm', 'Eilandenrijk'), 21], [T('Ocean', 'Oceaan'), 31], [T('Admiral', 'Admiraal'), 39]],
     get(n) {
       const [fleet, zee, ai, keep] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const where = ' (' + FLEET_TXT[fleet] + (zee === 'eilanden' ? ', eilanden' : '') + ')';
+      const where = ' (' + FLEET_TXT[fleet] + (zee === 'eilanden' ? T(', islands', ', eilanden') : '') + ')';
       const t3 = SHOTS3[fleet] + (zee === 'eilanden' ? -4 : 0);
       return {
         options: { fleet, zee, ai },
-        goal: (keep ? 'Win met nog ' + keep + ' schepen drijvend van de ' : 'Win van de ') + AI_TXT[ai] + ' computer' + where,
+        goal: T('Beat the ' + AI_TXT[ai] + ' computer' + (keep ? ' with ' + keep + ' ships still afloat' : '') + where, (keep ? 'Win met nog ' + keep + ' schepen drijvend van de ' : 'Win van de ') + AI_TXT[ai] + ' computer' + where),
         pass: (r) => !!(r.win && (!keep || (r.data && r.data.left >= keep))),
         stars: (r) => (r.data && r.data.myShots <= t3 ? 3 : 2),
-        starsText: 'Drie sterren: win met hoogstens ' + t3 + ' schoten.',
+        starsText: T('Three stars: win with at most ' + t3 + ' shots.', 'Drie sterren: win met hoogstens ' + t3 + ' schoten.'),
       };
     },
   };
@@ -262,29 +263,36 @@
 
   const game = App.registerBoardGame({
     undo: false,
-    id: 'zeeslag', name: 'Zeeslag', cat: 'Bord',
-    desc: 'Verstop je vloot en breng die van de ander tot zinken.',
-    tags: 'battleship schepen zeeslagje',
+    id: 'zeeslag', name: T('Sea Battle', 'Zeeslag'), cat: 'Bord',
+    desc: T('Hide your fleet and sink your opponent\'s.', 'Verstop je vloot en breng die van de ander tot zinken.'),
+    tags: 'battleship ships schepen zeeslagje sea battle',
     icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',
-    help: '<p>Plaats eerst je vloot. Klassiek is dat een vliegdekschip (5), slagschip (4), kruiser (3), onderzeeër (3) en torpedojager (2). Schepen mogen elkaar niet raken, ook niet schuin. Tik op een schip om het te kiezen, tik op een vak om het te verplaatsen en gebruik Draaien. Met Schudden krijg je een nieuwe willekeurige opstelling.</p><p>Daarna schiet je om de beurt op de zee van de ander. Raak? Dan ben je nog een keer. Wie als eerste alle schepen van de ander laat zinken, wint.</p>'
-      + '<h3>Varianten</h3><ul><li><b>Kleine zee</b>: 8×8 met vier schepen (4, 3, 2, 2), een snel potje.</li>'
-      + '<li><b>Grote zee</b>: 12×12 met zeven schepen (5, 4, 4, 3, 3, 2, 2).</li>'
-      + '<li><b>Snelle vloot</b>: 10×10 met zeven kleine schepen, waaronder twee bootjes van één vak.</li>'
-      + '<li><b>Eilanden</b>: op beide zeeën liggen dezelfde eilanden. Daar ligt geen schip en daar schiet je niet op; schepen mogen wel tegen een eiland aan liggen.</li></ul>'
-      + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>',
+    help: T(
+      '<p>First place your fleet. In the classic game that\'s an aircraft carrier (5), battleship (4), cruiser (3), submarine (3) and destroyer (2). Ships may not touch each other, not even diagonally. Tap a ship to select it, tap a square to move it and use Rotate. Shuffle gives you a new random layout.</p><p>Then take turns firing at your opponent\'s sea. A hit? Then you go again. The first to sink all of the other player\'s ships wins.</p>'
+      + '<h3>Variants</h3><ul><li><b>Small sea</b>: 8×8 with four ships (4, 3, 2, 2), a quick game.</li>'
+      + '<li><b>Big sea</b>: 12×12 with seven ships (5, 4, 4, 3, 3, 2, 2).</li>'
+      + '<li><b>Fast fleet</b>: 10×10 with seven small ships, including two one-square boats.</li>'
+      + '<li><b>Islands</b>: both seas have the same islands. No ship lies there and you can\'t fire at them; ships may lie right next to an island.</li></ul>'
+      + '<p>Playing together on one device, hand the device over after your turn so the other player can\'t see your fleet.</p>',
+      '<p>Plaats eerst je vloot. Klassiek is dat een vliegdekschip (5), slagschip (4), kruiser (3), onderzeeër (3) en torpedojager (2). Schepen mogen elkaar niet raken, ook niet schuin. Tik op een schip om het te kiezen, tik op een vak om het te verplaatsen en gebruik Draaien. Met Schudden krijg je een nieuwe willekeurige opstelling.</p><p>Daarna schiet je om de beurt op de zee van de ander. Raak? Dan ben je nog een keer. Wie als eerste alle schepen van de ander laat zinken, wint.</p>'
+        + '<h3>Varianten</h3><ul><li><b>Kleine zee</b>: 8×8 met vier schepen (4, 3, 2, 2), een snel potje.</li>'
+        + '<li><b>Grote zee</b>: 12×12 met zeven schepen (5, 4, 4, 3, 3, 2, 2).</li>'
+        + '<li><b>Snelle vloot</b>: 10×10 met zeven kleine schepen, waaronder twee bootjes van één vak.</li>'
+        + '<li><b>Eilanden</b>: op beide zeeën liggen dezelfde eilanden. Daar ligt geen schip en daar schiet je niet op; schepen mogen wel tegen een eiland aan liggen.</li></ul>'
+        + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>'),
     options: [
-      { key: 'fleet', label: 'Vloot', choices: [['klassiek', 'Klassiek'], ['klein', 'Klein'], ['groot', 'Groot'], ['snel', 'Snel']], def: 'klassiek' },
-      { key: 'zee', label: 'Zee', choices: [['open', 'Open zee'], ['eilanden', 'Eilanden']], def: 'open' },
+      { key: 'fleet', label: T('Fleet', 'Vloot'), choices: [['klassiek', T('Classic', 'Klassiek')], ['klein', T('Small', 'Klein')], ['groot', T('Big', 'Groot')], ['snel', T('Fast', 'Snel')]], def: 'klassiek' },
+      { key: 'zee', label: T('Sea', 'Zee'), choices: [['open', T('Open sea', 'Open zee')], ['eilanden', T('Islands', 'Eilanden')]], def: 'open' },
     ],
     levels,
     achievements: [
-      { id: 'scherp', name: 'Scherpschutter', desc: 'Win met een trefkans van minstens 55%.', icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
-      { id: 'heel', name: 'Ongeschonden', desc: 'Win van de computer zonder een schip te verliezen.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
-      { id: 'eiland', name: 'Eilandhopper', desc: 'Win een potje met eilanden van de computer.', icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.islands) },
-      { id: 'groot', name: 'Oceaanheld', desc: 'Win op de grote zee van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'groot') },
-      { id: 'snel', name: 'Muggenjager', desc: 'Win met de snelle vloot van de computer.', icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'snel') },
-      { id: 'admiraal', name: 'Admiraal', desc: 'Win van de moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'reeks', name: 'Vlootvoogd', desc: 'Win drie keer op rij van de computer.', icon: 'starFill', test: () => App.records('zeeslag').get('stat:streak', 0) >= 3 },
+      { id: 'scherp', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Win with a hit rate of at least 55%.', 'Win met een trefkans van minstens 55%.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
+      { id: 'heel', name: T('Unscathed', 'Ongeschonden'), desc: T('Beat the computer without losing a ship.', 'Win van de computer zonder een schip te verliezen.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
+      { id: 'eiland', name: T('Island hopper', 'Eilandhopper'), desc: T('Beat the computer in a game with islands.', 'Win een potje met eilanden van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.islands) },
+      { id: 'groot', name: T('Ocean hero', 'Oceaanheld'), desc: T('Beat the computer on the big sea.', 'Win op de grote zee van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'groot') },
+      { id: 'snel', name: T('Mosquito hunter', 'Muggenjager'), desc: T('Beat the computer with the fast fleet.', 'Win met de snelle vloot van de computer.'), icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'snel') },
+      { id: 'admiraal', name: T('Admiral', 'Admiraal'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'reeks', name: T('Fleet commander', 'Vlootvoogd'), desc: T('Beat the computer three times in a row.', 'Win drie keer op rij van de computer.'), icon: 'starFill', test: () => App.records('zeeslag').get('stat:streak', 0) >= 3 },
     ],
     players: { min: 2, max: 2 },
     rules,
@@ -365,7 +373,7 @@
 
         function grid(cls) {
           const g = h('div', { class: 'zs-grid board s' + S + ' ' + (cls || ''), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
-          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c' + (ISL.has(i) ? ' land' : ''), 'aria-label': coord(i) + (ISL.has(i) ? ', eiland' : '') })));
+          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c' + (ISL.has(i) ? ' land' : ''), 'aria-label': coord(i) + (ISL.has(i) ? T(', island', ', eiland') : '') })));
           return g;
         }
         function paintShips(g, ships, color, cls) {
@@ -391,18 +399,18 @@
         }
         function fleetBar(s, owner, info) {
           const sunk = s.phase === 'shoot' ? sunkOf(s, owner) : FLEET.map(() => false);
-          return h('div', { class: 'zs-fleet', 'aria-label': sunk.filter((x) => !x).length + ' schepen over' },
-            FLEET.map((len, k) => h('i', { class: sunk[k] ? 'sunk' : '', title: NAMES[k] + (sunk[k] ? ' (gezonken)' : ''), style: { width: len * 7 + 'px', background: info.players[owner].color } })));
+          return h('div', { class: 'zs-fleet', 'aria-label': (() => { const n = sunk.filter((x) => !x).length; return T(n + (n === 1 ? ' ship left' : ' ships left'), n + ' schepen over'); })() },
+            FLEET.map((len, k) => h('i', { class: sunk[k] ? 'sunk' : '', title: NAMES[k] + (sunk[k] ? T(' (sunk)', ' (gezonken)') : ''), style: { width: len * 7 + 'px', background: info.players[owner].color } })));
         }
 
         function cover(s, info) {
           const p = info.players[s.turn];
-          const sub = s.phase === 'place' ? 'Jij plaatst nu je vloot. De ander kijkt even weg.' : lastNote || 'Jij bent aan de beurt.';
+          const sub = s.phase === 'place' ? T('Place your fleet now. The other player looks away for a moment.', 'Jij plaatst nu je vloot. De ander kijkt even weg.') : lastNote || T('It\'s your turn.', 'Jij bent aan de beurt.');
           root.replaceChildren(h('div', { class: 'zs-cover', style: { '--pc': p.color } },
             h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
-            h('h3', null, 'Geef het toestel aan ' + p.name),
+            h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, sub),
-            h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; draw(); } }, 'Ik ben ' + p.name)));
+            h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; draw(); } }, T('I\'m ', 'Ik ben ') + p.name)));
           note.textContent = '';
         }
 
@@ -426,8 +434,8 @@
           const g = grid('place');
           if (done) {
             paintShips(g, s.fleets[seat], info.players[seat].color);
-            root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Jouw vloot')), g));
-            note.replaceChildren(h('b', null, other.name), ' plaatst de vloot…');
+            root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T('Your fleet', 'Jouw vloot'))), g));
+            note.replaceChildren(h('b', null, other.name), T(' is placing their fleet…', ' plaatst de vloot…'));
             return;
           }
           // al geplaatste schepen (bijvoorbeeld na Ongedaan) liggen vast
@@ -453,7 +461,7 @@
             };
           });
           const rotate = () => {
-            if (sel == null) { toast('Kies eerst een schip'); return; }
+            if (sel == null) { toast(T('Pick a ship first', 'Kies eerst een schip')); return; }
             const [r, c, v] = draft[sel], len = FLEET[sel];
             const opts = [[r, c, 1 - v]];
             for (let d = 1; d < len; d++) opts.push(v ? [r, c - d, 0] : [r - d, c, 1]);
@@ -462,14 +470,14 @@
             draft[sel] = ok; sfx.tap(); draw();
           };
           const tools = h('div', { class: 'zs-tools' },
-            h('button', { class: 'btn sm', onclick: rotate, disabled: queued || sel == null }, 'Draaien'),
-            h('button', { class: 'btn sm', onclick: () => { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; draw(); }, disabled: queued }, 'Schudden'),
-            queued ? h('button', { class: 'btn sm', onclick: () => { queued = false; draw(); } }, 'Aanpassen')
-              : h('button', { class: 'btn sm primary', onclick: () => { if (canAct) submit(); else { queued = true; sel = null; draw(); } } }, 'Klaar'));
-          root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Plaats je vloot'), fleetBar(s, seat, info)), g, tools));
-          if (queued) note.replaceChildren('Je vloot staat klaar. ', h('b', null, other.name), ' plaatst nog…');
-          else note.textContent = canAct || s.turn !== seat ? 'Tik op een schip en daarna op een vak om het te verplaatsen.' : '';
-          if (!canAct && s.turn !== seat && !queued) note.replaceChildren(h('b', null, other.name), ' plaatst de vloot. Zet de jouwe vast klaar.');
+            h('button', { class: 'btn sm', onclick: rotate, disabled: queued || sel == null }, T('Rotate', 'Draaien')),
+            h('button', { class: 'btn sm', onclick: () => { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; draw(); }, disabled: queued }, T('Shuffle', 'Schudden')),
+            queued ? h('button', { class: 'btn sm', onclick: () => { queued = false; draw(); } }, T('Edit', 'Aanpassen'))
+              : h('button', { class: 'btn sm primary', onclick: () => { if (canAct) submit(); else { queued = true; sel = null; draw(); } } }, T('Done', 'Klaar')));
+          root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T('Place your fleet', 'Plaats je vloot')), fleetBar(s, seat, info)), g, tools));
+          if (queued) note.replaceChildren(T('Your fleet is ready. ', 'Je vloot staat klaar. '), h('b', null, other.name), T(' is still placing…', ' plaatst nog…'));
+          else note.textContent = canAct || s.turn !== seat ? T('Tap a ship, then a square to move it.', 'Tik op een schip en daarna op een vak om het te verplaatsen.') : '';
+          if (!canAct && s.turn !== seat && !queued) note.replaceChildren(h('b', null, other.name), T(' is placing their fleet. Get yours ready.', ' plaatst de vloot. Zet de jouwe vast klaar.'));
         }
 
         function shootView(s, info, seat, canAct, over) {
@@ -488,11 +496,11 @@
           paintShots(own, s.shots[opp], prevS && prevS.shots[opp]);
           own._cells.forEach((c) => (c.disabled = true));
           root.replaceChildren(
-            h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Zee van ' + info.players[opp].name), fleetBar(s, opp, info)), target),
-            h('div', { class: 'zs-panel side' }, h('div', { class: 'zs-head' }, h('b', null, 'Jouw vloot'), fleetBar(s, seat, info)), own));
+            h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, T(info.players[opp].name + '\'s sea', 'Zee van ' + info.players[opp].name)), fleetBar(s, opp, info)), target),
+            h('div', { class: 'zs-panel side' }, h('div', { class: 'zs-head' }, h('b', null, T('Your fleet', 'Jouw vloot')), fleetBar(s, seat, info)), own));
           if (over) note.textContent = lastNote;
-          else if (canAct) note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, 'Jij bent aan zet.'));
-          else note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, info.players[s.turn].name), ' is aan zet.');
+          else if (canAct) note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, T('Your turn.', 'Jij bent aan zet.')));
+          else note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, info.players[s.turn].name), T('\'s turn.', ' is aan zet.'));
         }
 
         function describe(s, info) {
@@ -505,8 +513,8 @@
           const hit = s.shots[shooter][m.shot] === 2;
           const before = sunkOf(prevS, owner), after = sunkOf(s, owner);
           const k = after.findIndex((x, j) => x && !before[j]);
-          if (k >= 0) { lastNote = name + ' laat de ' + NAMES[k].toLowerCase() + ' zinken op ' + coord(m.shot) + '!'; sfx.good(); }
-          else lastNote = name + (hit ? ' schiet raak op ' : ' schiet mis op ') + coord(m.shot) + '.';
+          if (k >= 0) { lastNote = T(name + ' sinks the ' + NAMES[k].toLowerCase() + ' at ' + coord(m.shot) + '!', name + ' laat de ' + NAMES[k].toLowerCase() + ' zinken op ' + coord(m.shot) + '!'); sfx.good(); }
+          else lastNote = name + (hit ? T(' hits at ', ' schiet raak op ') : T(' misses at ', ' schiet mis op ')) + coord(m.shot) + '.';
           if (hit) api.ctx.vibrate && api.ctx.vibrate(20);
         }
 

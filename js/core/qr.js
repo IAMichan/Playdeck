@@ -32,8 +32,8 @@
       return new Promise((resolve) => {
         let stream = null, stopped = false, detector = null, close;
         const video = h('video', { playsinline: true, muted: true, autoplay: true, class: 'scan-video' });
-        const status = h('p', { class: 'sub', style: { textAlign: 'center' } }, 'Camera starten…');
-        const paste = h('textarea', { class: 'scan-paste', placeholder: 'Of plak hier de code…', rows: 3 });
+        const status = h('p', { class: 'sub', style: { textAlign: 'center' } }, App.T('Starting camera…', 'Camera starten…'));
+        const paste = h('textarea', { class: 'scan-paste', placeholder: App.T('Or paste the code here…', 'Of plak hier de code…'), rows: 3 });
         const finish = (val) => {
           if (stopped) return;
           stopped = true;
@@ -42,14 +42,14 @@
           resolve(val);
         };
         close = App.modal((c) => [
-          h('h2', null, opts.title || 'Scan de QR-code'),
+          h('h2', null, opts.title || App.T('Scan the QR code', 'Scan de QR-code')),
           opts.sub ? h('p', { class: 'sub' }, opts.sub) : null,
           h('div', { class: 'scan-frame' }, video, h('i', { class: 'scan-corners' })),
           status,
           paste,
           h('div', { class: 'actions' },
-            h('button', { class: 'btn', onclick: () => finish(null) }, 'Annuleren'),
-            h('button', { class: 'btn primary', onclick: () => paste.value.trim() && finish(paste.value.trim()) }, 'Gebruik code')),
+            h('button', { class: 'btn', onclick: () => finish(null) }, App.T('Cancel', 'Annuleren')),
+            h('button', { class: 'btn primary', onclick: () => paste.value.trim() && finish(paste.value.trim()) }, App.T('Use code', 'Gebruik code'))),
         ], { dismiss: false, onClose: () => finish(null) });
 
         (async () => {
@@ -58,7 +58,7 @@
             if (stopped) return stream.getTracks().forEach((t) => t.stop());
             video.srcObject = stream;
             await video.play().catch(() => {});
-            status.textContent = 'Richt de camera op de QR-code van het andere toestel';
+            status.textContent = App.T("Point the camera at the other device's QR code", 'Richt de camera op de QR-code van het andere toestel');
             if ('BarcodeDetector' in window) {
               try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
             }
@@ -85,7 +85,7 @@
             };
             tick();
           } catch (e) {
-            status.textContent = 'Geen toegang tot de camera. Plak de code hieronder, of geef de camera toestemming in je browser.';
+            status.textContent = App.T('No access to the camera. Paste the code below, or allow camera access in your browser.', 'Geen toegang tot de camera. Plak de code hieronder, of geef de camera toestemming in je browser.');
           }
         })();
       });

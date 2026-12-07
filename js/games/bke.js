@@ -2,6 +2,7 @@
    Varianten: bord 3×3 (drie op een rij), 4×4 en 5×5 (vier op een rij), en de regels
    Klassiek, Omgekeerd (wie een rij maakt verliest) en Verdwijnen (je oudste stuk verdwijnt). */
 (function () {
+  const T = App.T;
   const GEO = {};
   /** Alle rijen van k vakjes op een n×n-bord. */
   function linesFor(n, k) {
@@ -120,21 +121,21 @@
   add(3, 3, 'verdwijn', '0', 'win'); add(2, 3, 'verdwijn', '1', 'win'); add(3, 3, 'verdwijn', '2', 'hold');
   add(3, 4, 'klassiek', '0', 'win'); add(3, 4, 'klassiek', '1', 'hold'); add(1, 4, 'omgekeerd', '1', 'hold'); add(1, 4, 'verdwijn', '1', 'win'); add(2, 4, 'klassiek', '2', 'hold');
   add(2, 5, 'klassiek', '0', 'win'); add(2, 5, 'klassiek', '1', 'win'); add(1, 5, 'verdwijn', '1', 'win'); add(1, 5, 'omgekeerd', '1', 'hold'); add(1, 5, 'verdwijn', '2', 'hold'); add(2, 5, 'klassiek', '2', 'hold');
-  const RULE_TXT = { klassiek: '', omgekeerd: ', omgekeerd', verdwijn: ', verdwijnen' };
-  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const RULE_TXT = { klassiek: '', omgekeerd: T(', reversed', ', omgekeerd'), verdwijn: T(', vanishing', ', verdwijnen') };
+  const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const levels = {
     count: LV.length,
-    worlds: [['Speelplein', 1], ['Omgekeerde wereld', 11], ['Goochelstukken', 19], ['Groot bord', 27], ['Grootmeester', 37]],
+    worlds: [[T('Playground', 'Speelplein'), 1], [T('Upside down', 'Omgekeerde wereld'), 11], [T('Vanishing acts', 'Goochelstukken'), 19], [T('Big board', 'Groot bord'), 27], [T('Grandmaster', 'Grootmeester'), 37]],
     get(n) {
       const [size, rule, ai, need] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       const where = ' (' + size + '×' + size + RULE_TXT[rule] + ')';
-      if (need === 'win') return { options: { size, rule, ai }, goal: 'Win van de ' + AI_TXT[ai] + ' computer' + where };
+      if (need === 'win') return { options: { size, rule, ai }, goal: T('Beat the ' + AI_TXT[ai] + ' computer' + where, 'Win van de ' + AI_TXT[ai] + ' computer' + where) };
       return {
         options: { size, rule, ai },
-        goal: 'Verlies niet van de ' + AI_TXT[ai] + ' computer' + where,
+        goal: T('Don\'t lose to the ' + AI_TXT[ai] + ' computer' + where, 'Verlies niet van de ' + AI_TXT[ai] + ' computer' + where),
         pass: (r) => !!(r.win || r.draw),
         stars: (r) => (r.win ? (r.hints ? 2 : 3) : r.hints ? 1 : 2),
-        starsText: 'Gelijkspel: 2 sterren, winnen: 3 sterren. Met Ongedaan één ster minder.',
+        starsText: T('Draw: 2 stars, win: 3 stars. One star less if you used Undo.', 'Gelijkspel: 2 sterren, winnen: 3 sterren. Met Ongedaan één ster minder.'),
       };
     },
   };
@@ -152,29 +153,35 @@
   }
 
   const game = App.registerBoardGame({
-    id: 'bke', name: 'Boter, kaas en eieren', cat: 'Bord',
-    desc: 'Drie op een rij. Tegen de computer of samen.',
-    tags: 'tic tac toe kruisje rondje vier op een rij omgekeerd',
+    id: 'bke', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'Bord',
+    desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
+    tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
-    help: '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>'
-      + '<h3>Varianten</h3><ul><li><b>4×4 en 5×5</b>: een groter bord, en je hebt vier op een rij nodig.</li>'
-      + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
-      + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
-      + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>',
+    help: T(
+      '<p>Take turns placing a cross or a circle. The first to get three in a row (horizontally, vertically or diagonally) wins.</p>'
+      + '<h3>Variants</h3><ul><li><b>4×4 and 5×5</b>: a bigger board, and you need four in a row.</li>'
+      + '<li><b>Reversed</b>: whoever makes a row first loses. Force the other player to make a row.</li>'
+      + '<li><b>Vanishing</b>: you have at most three pieces (four on bigger boards). Place another one and your oldest piece disappears; that piece is already blinking. After 40 moves it\'s a draw.</li></ul>'
+      + '<p>In the levels you play against an ever smarter computer. Against the hard computer, a draw often counts as a pass too.</p>',
+      '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>'
+        + '<h3>Varianten</h3><ul><li><b>4×4 en 5×5</b>: een groter bord, en je hebt vier op een rij nodig.</li>'
+        + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
+        + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
+        + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>'),
     players: { min: 2, max: 2 },
     options: [
-      { key: 'size', label: 'Bord', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
-      { key: 'rule', label: 'Regels', choices: [['klassiek', 'Klassiek'], ['omgekeerd', 'Omgekeerd'], ['verdwijn', 'Verdwijnen']], def: 'klassiek' },
+      { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['klassiek', T('Classic', 'Klassiek')], ['omgekeerd', T('Reversed', 'Omgekeerd')], ['verdwijn', T('Vanishing', 'Verdwijnen')]], def: 'klassiek' },
     ],
     levels,
     achievements: [
-      { id: 'muur', name: 'Muurvast', desc: 'Speel gelijk tegen de moeilijke computer op 3×3.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
-      { id: 'groot', name: 'Groot denker', desc: 'Win op 4×4 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
-      { id: 'veld', name: 'Veldheer', desc: 'Win op 5×5 van de normale of moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 5 && String(e.options && e.options.ai) !== '0') },
-      { id: 'omgekeerd', name: 'Andersom', desc: 'Win een potje Omgekeerd van de computer.', icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'omgekeerd') },
-      { id: 'verdwijn', name: 'Goochelaar', desc: 'Win een potje Verdwijnen van de computer.', icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'verdwijn') },
-      { id: 'bliksem', name: 'Bliksem', desc: 'Win van de computer met je derde zet.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'klassiek') },
-      { id: 'reeks', name: 'Onverslaanbaar', desc: 'Win vijf keer op rij van de computer.', icon: 'starFill', test: () => App.records('bke').get('stat:streak', 0) >= 5 },
+      { id: 'muur', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
+      { id: 'groot', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
+      { id: 'veld', name: T('Field marshal', 'Veldheer'), desc: T('Beat the normal or hard computer on 5×5.', 'Win op 5×5 van de normale of moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'omgekeerd', name: T('Topsy-turvy', 'Andersom'), desc: T('Beat the computer in a game of Reversed.', 'Win een potje Omgekeerd van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'omgekeerd') },
+      { id: 'verdwijn', name: T('Magician', 'Goochelaar'), desc: T('Beat the computer in a game of Vanishing.', 'Win een potje Verdwijnen van de computer.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'verdwijn') },
+      { id: 'bliksem', name: T('Lightning', 'Bliksem'), desc: T('Beat the computer on your third move.', 'Win van de computer met je derde zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'klassiek') },
+      { id: 'reeks', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'starFill', test: () => App.records('bke').get('stat:streak', 0) >= 5 },
     ],
     rules,
     css: `
@@ -217,8 +224,8 @@
         final = null;
         const s0 = api.state, n = s0.n || 3;
         const board = h('div', { class: 'bke board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
-        const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': 'vak ' + (i + 1) }); board.appendChild(b); return b; });
-        const sub = { klassiek: n > 3 ? 'Vier op een rij wint.' : '', omgekeerd: 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.', verdwijn: 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.' + (n > 3 ? ' Vier op een rij wint.' : '') }[s0.rule || 'klassiek'];
+        const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': T('square ', 'vak ') + (i + 1) }); board.appendChild(b); return b; });
+        const sub = { klassiek: n > 3 ? T('Four in a row wins.', 'Vier op een rij wint.') : '', omgekeerd: T('Reversed: whoever makes ' + (n > 3 ? 'four' : 'three') + ' in a row loses.', 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.'), verdwijn: T('Vanishing: when you place your ' + ((s0.k || 3) + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.') + (n > 3 ? T(' Four in a row wins.', ' Vier op een rij wint.') : '') }[s0.rule || 'klassiek'];
         if (sub) el.appendChild(h('p', { class: 'bke-rule' }, sub));
         el.appendChild(board);
         return {
@@ -235,7 +242,7 @@
               c.disabled = v != null || !info.myTurn;
               c.classList.toggle('win', !!line && line.includes(i));
               c.classList.toggle('old', i === old);
-              c.setAttribute('aria-label', 'vak ' + (i + 1) + (v == null ? '' : v === 0 ? ', kruisje' : ', rondje') + (i === old ? ', verdwijnt' : ''));
+              c.setAttribute('aria-label', T('square ', 'vak ') + (i + 1) + (v == null ? '' : v === 0 ? T(', cross', ', kruisje') : T(', circle', ', rondje')) + (i === old ? T(', disappearing', ', verdwijnt') : ''));
             });
           },
         };
