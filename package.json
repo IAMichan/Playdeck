@@ -1,0 +1,29 @@
+{
+  "name": "playdeck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playdeck: een PWA met tientallen spellen, solo, samen, Dichtbij (WebRTC) en online.",
+  "homepage": "https://playdeck.infaris.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IAMichan/playdeck.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "check": "node tools/check.mjs",
+    "lint": "biome lint .",
+    "test": "playwright test",
+    "test:live": "BASE_URL=https://playdeck.infaris.app playwright test --project=chromium-live",
+    "ci": "node tools/check.mjs --ci && biome ci . && playwright test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.63.0"
+  }
+}

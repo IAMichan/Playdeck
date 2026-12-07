@@ -1,14 +1,29 @@
 # Playdeck
 
+[![CI](https://github.com/IAMichan/playdeck/actions/workflows/ci.yml/badge.svg)](https://github.com/IAMichan/playdeck/actions/workflows/ci.yml)
+[![Live](https://github.com/IAMichan/playdeck/actions/workflows/live.yml/badge.svg)](https://github.com/IAMichan/playdeck/actions/workflows/live.yml)
+[![CodeQL](https://github.com/IAMichan/playdeck/actions/workflows/codeql.yml/badge.svg)](https://github.com/IAMichan/playdeck/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IAMichan/playdeck/badge)](https://scorecard.dev/viewer/?uri=github.com/IAMichan/playdeck)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
+[![Licentie: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
+<br>
+[![Spellen](https://img.shields.io/badge/spellen-28-E5382B)](js/games/registry.js)
+[![PWA](https://img.shields.io/badge/PWA-werkt_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
+[![Geen dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
+[![Getest met Playwright](https://img.shields.io/badge/getest_met-Playwright-2EAD33?logo=playwright)](tests)
+[![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
+[![PR's welkom](https://img.shields.io/badge/PR's-welkom-brightgreen)](CONTRIBUTING.md)
+
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
 Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
-Geen build-stap, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host. Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
+Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
 ```bash
-npx serve .                 # lokaal draaien op http://localhost:3000
+npm start                   # lokaal draaien op http://localhost:3000 (of: npx serve .)
 node tools/check.mjs        # syntax, registry, offline-cache en cacheversie
+npm ci && npm test          # Playwright-tests (ontwikkeltools, de app zelf heeft geen dependencies)
 node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ```
 
@@ -118,10 +133,9 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 
 ## Publiceren
 
-```
-node tools/check.mjs        # syntax, registry, precache en cacheversie
-infaris-guard hosting deploy <map met index.html, sw.js, css, js, icons> --site playdeck.infaris.app
-```
+Merge naar `main`: Infaris Hosting bouwt en zet https://playdeck.infaris.app automatisch live, en de workflow
+[Live](.github/workflows/live.yml) controleert daarna de echte site. Draai vooraf `node tools/check.mjs` zodat de
+cacheversie in `sw.js` klopt (CI faalt anders).
 
 ## Zelf hosten
 
@@ -130,12 +144,26 @@ Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQ
 pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
 URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
 
+## CI/CD
+
+| Workflow | Wanneer | Wat |
+| --- | --- | --- |
+| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
+| Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` automatisch live; elke pull request krijgt een preview-link |
+| [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
+| [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |
+| [Scorecard](.github/workflows/scorecard.yml) | push naar `main`, wekelijks | OpenSSF-beveiligingsscore van het project |
+| [Release](.github/workflows/release.yml) | tag `v*.*.*` | GitHub-release met release notes en een zip van de site |
+
+Dependabot houdt de ontwikkeltools en actions bij. Zie [CONTRIBUTING.md](CONTRIBUTING.md) om mee te doen.
+
 ## Bijdragen
 
 Nieuwe spellen zijn welkom. Begin met `node tools/new-game.mjs`, houd je aan het contract hierboven en draai
-`node tools/check.mjs` voor je een pull request opent. Alle toeval loopt via `ctx.rng`, zodat dagelijkse uitdagingen,
+`node tools/check.mjs` voor je een pull request opent ([CONTRIBUTING.md](CONTRIBUTING.md)). Alle toeval loopt via `ctx.rng`, zodat dagelijkse uitdagingen,
 duels en races voor iedereen gelijk zijn. Teksten zijn Nederlands.
 
 ## Licentie
 
 MIT, zie [LICENSE](LICENSE). Code van derden staat in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
