@@ -102,6 +102,15 @@ async function checkTurns() {
   await cache.put('beurten', new Response(JSON.stringify(m)));
   if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
 }
+// Web Push van server/functions/beurtpush: altijd een melding tonen (iOS trekt het abonnement anders in)
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Jij bent aan zet', {
+    body: d.body || 'Je tegenstander heeft gezet.', tag: d.tag || 'beurt', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || '#/beurten' },
+  }));
+});
+
 self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
 
 self.addEventListener('notificationclick', (e) => {
