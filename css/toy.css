@@ -102,19 +102,19 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .btn:disabled { box-shadow: none; }
 
 /* ---------- surfaces: cards, tiles, panels ---------- */
-.card, .feature, .ps-profile, .ps-daily, .mode-tile, .stat, .lv-head, .ach, .ach-sum, .ach-head, .ach-rows, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
+.card, .feature, .ps-profile, .ps-daily, .mode-tile, .surprise-btn, .stat, .lv-head, .ach, .ach-sum, .ach-head, .ach-rows, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
 .pf-head, .pf-stats .stat, .rivals, .friends, .fc-card, .party-hero, .party-g, .party-board, .party-next, .pn-game.big, .lb-step, .room-code,
-.recent-item, .mode-banner, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score {
+.recent-item, .mode-banner, .ghost-hud, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score {
   border: 2px solid var(--edge); box-shadow: var(--toy);
 }
-.card, .feature, .ps-profile, .ps-daily, .mode-tile, .lv-head, .pf-head, .daily-hero, .duel-card, .party-hero, .fc-card, .lb-step, .room-code, .party-next { border-radius: var(--r); }
-.card, .feature, .ps-profile, .ps-daily, .mode-tile, .recent-item, .daily-row, .party-g {
+.card, .feature, .ps-profile, .ps-daily, .mode-tile, .surprise-btn, .lv-head, .pf-head, .daily-hero, .duel-card, .party-hero, .fc-card, .lb-step, .room-code, .party-next { border-radius: var(--r); }
+.card, .feature, .ps-profile, .ps-daily, .mode-tile, .surprise-btn, .recent-item, .daily-row, .party-g {
   transition: transform .14s var(--ease), box-shadow .14s var(--ease);
 }
-.card:hover, .feature:hover, .ps-profile:hover, .ps-daily:hover, .mode-tile:hover, .recent-item:hover, .daily-row:hover, .party-g:hover {
+.card:hover, .feature:hover, .ps-profile:hover, .ps-daily:hover, .mode-tile:hover, .surprise-btn:hover, .recent-item:hover, .daily-row:hover, .party-g:hover {
   border-color: var(--edge); transform: translateY(-2px); box-shadow: var(--toy-up);
 }
-.card:active, .feature:active, .ps-profile:active, .ps-daily:active, .mode-tile:active, .recent-item:active, .daily-row:active, .party-g:active {
+.card:active, .feature:active, .ps-profile:active, .ps-daily:active, .mode-tile:active, .surprise-btn:active, .recent-item:active, .daily-row:active, .party-g:active {
   transform: translateY(3px); box-shadow: none;
 }
 
@@ -135,6 +135,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .mode-tile { padding: 14px; }
 .mode-tile .ui-art { width: 44px; height: 44px; margin-bottom: 10px; }
 .mode-tile b { font-size: 15px; font-weight: 800; }
+.surprise-btn b { font-family: var(--round); font-weight: 800; }
 .ps-daily .ui-art { width: 44px; height: 44px; }
 .progress, .xp-bar { height: 10px; border-radius: 99px; background: var(--surface-3); border: 2px solid var(--edge); }
 .progress i, .xp-bar i { background: var(--p-green); border-radius: 0; box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35); }

@@ -11,7 +11,10 @@
 
   /** session: { mode, seed?, options?, date?, duel?, players?, net? } (solo by default) */
   S.mount = function (game, root, session) {
-    session = rankedAttempt(game, session || { mode: 'solo' });
+    // 'Surprise me' on the home screen picks the game and then routes here: that round earns a bonus
+    session = session || (S.pendingSurprise === game.id ? { mode: 'solo', surprise: true } : { mode: 'solo' });
+    S.pendingSurprise = null;
+    session = rankedAttempt(game, session);
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
     root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
@@ -26,8 +29,11 @@
     };
     const ctx = App.makeContext(game, stage, hooks);
     current = { game, ctx, root, session };
+    if (session.surprise) stage.appendChild(h('div', { class: 'mode-banner surprise' }, S.art('dice'), h('span', null, h('b', null, T('Surprise!', 'Verrassing!')), T(` · +${App.progress.SURPRISE_XP} XP bonus when you finish this round`, ` · +${App.progress.SURPRISE_XP} XP bonus als je dit potje uitspeelt`)),
+      h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
+    if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
     else if (App.levels.has(game)) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
@@ -147,6 +153,50 @@
     if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
+  };
+
+  /** Ghost duel: while you play, your challenger's round runs alongside. Points games with a ghost in the duel code
+      show their score at the same moment; points games without one show the score to beat; time games show their
+      finishing time against your clock. The clock starts at your first tap or key, like it did for the challenger. */
+  S.ghostHud = function (game, d, ctx) {
+    const unit = game.score && game.score.unit, PR = App.progress;
+    if (!d.win || (unit !== 'points' && unit !== 'time') || game.score.better !== (unit === 'time' ? 'min' : 'max')) return null;
+    const ghost = unit === 'points' ? d.ghost : null, target = d.score;
+    const meBar = h('i', { class: 'gh-me' }), themBar = h('i', { class: 'gh-them' });
+    const line = h('span', { class: 'gh-line' });
+    const el = h('div', { class: 'ghost-hud', role: 'status', 'aria-live': 'off' },
+      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, d.avatar), line),
+      h('div', { class: 'gh-track' }, themBar, meBar));
+    const fmt = (v) => PR.formatScore(game, v);
+    const draw = () => {
+      if (ctx.finished) return;
+      const t = ctx.elapsed(), me = ctx.liveScore || 0;
+      let them, max, state, text;
+      if (unit === 'time') {
+        max = target; them = target; const mine = Math.min(t, target);
+        meBar.style.width = (100 * mine) / Math.max(1, max) + '%'; themBar.style.width = '100%';
+        state = t > target ? 'behind' : 'even';
+        text = t > target ? T(`${d.name} finished in ${fmt(target)}: you are past that time`, `${d.name} was klaar in ${fmt(target)}: die tijd ben je voorbij`)
+          : T(`${d.name}: ${fmt(target)} · ${fmt(Math.ceil(target - t))} left to beat it`, `${d.name}: ${fmt(target)} · nog ${fmt(Math.ceil(target - t))} om dat te verslaan`);
+      } else if (ghost) {
+        const end = ghost[ghost.length - 1][0];
+        them = App.duel.ghostAt(ghost, t); max = Math.max(target, me, 1);
+        state = me > them ? 'ahead' : me < them ? 'behind' : 'even';
+        const diff = me - them, sign = diff > 0 ? '+' : diff < 0 ? '−' : '±';
+        text = t >= end ? T(`${d.name} ended with ${fmt(target)} · you ${fmt(me)}`, `${d.name} eindigde op ${fmt(target)} · jij ${fmt(me)}`)
+          : T(`${d.name} ${fmt(them)} · you ${fmt(me)} (${sign}${fmt(Math.abs(diff))})`, `${d.name} ${fmt(them)} · jij ${fmt(me)} (${sign}${fmt(Math.abs(diff))})`);
+      } else {
+        them = target; max = Math.max(target, me, 1);
+        state = me > target ? 'ahead' : 'even';
+        text = me > target ? T(`You beat ${d.name}'s ${fmt(target)}!`, `Je bent ${d.name} voorbij (${fmt(target)})!`) : T(`To beat: ${fmt(target)} · you ${fmt(me)}`, `Te verslaan: ${fmt(target)} · jij ${fmt(me)}`);
+      }
+      if (unit !== 'time') { meBar.style.width = (100 * me) / max + '%'; themBar.style.width = (100 * them) / max + '%'; }
+      el.dataset.state = state;
+      if (line.textContent !== text) line.textContent = text;
+    };
+    draw();
+    ctx.interval(draw, 200);
+    return el;
   };
 
   S.openHelp = function (game) {

@@ -5,6 +5,7 @@
   const T = App.T;
   const P = App.profile;
   const DAILY_COUNT = 3; // games in the daily challenge
+  const SURPRISE_XP = 20; // bonus for a finished round picked by 'Surprise me'
 
   /* ---------- levels ---------- */
   const TITLES = T(
@@ -113,6 +114,7 @@
     if (ev.mode === 'duel') xp += ev.duelResult > 0 ? 30 : 10;
     if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
     if (ev.record) xp += 10;
+    if (ev.surprise) xp += SURPRISE_XP;
     if (ev.win && ev.hints === 0 && game && game.cat === 'logic') xp += 10;
     const lv = ev.options && (ev.options.level || ev.options.lvl);
     if (ev.win && (lv === 'hard' || lv === 'expert' || lv === 2)) xp += 15;
@@ -120,7 +122,7 @@
   }
 
   App.progress = {
-    TITLES, levelInfo, formatScore, compare, allAchievements, stats,
+    TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP,
     unlocked: () => P.get('ach', {}),
     /** Processes a finished round. Returns { xp, before, after, newAch, streak }. */
     record(ev) {

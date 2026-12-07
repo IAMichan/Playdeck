@@ -68,28 +68,55 @@
     const games = PR.dailyGames();
     return 'Playdeck #' + App.dayNumber() + '\n' + games.map((g) => { const r = PR.dailyResult(g.id); return (r ? (r.win ? '🟩' : '🟥') : '⬜') + ' ' + g.name + (r && r.win ? ' ' + PR.formatScore(g, r.score) : ''); }).join('\n') + '\n🔥 ' + PR.currentStreak();
   }
+  /** Today's leaderboards per game: among your friends (once you have an online player) or the whole world. */
   function boardTabs(games) {
     const wrap = h('div', { class: 'board-wrap' });
     const body = h('div', { class: 'lb' });
-    const load = (g) => {
-      body.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+    const hasPlayer = !!App.profile.get('online', null);
+    let scope = hasPlayer ? App.store.get('dailyScope', 'friends') : 'world', game = games[0];
+    const note = (text) => h('p', { class: 'pg-note' }, text);
+    const load = () => {
+      const g = game, want = scope;
+      if (!g) return;
+      body.replaceChildren(note(T('Loading…', 'Laden…')));
+      const stale = () => g !== game || want !== scope;
+      if (scope === 'friends') {
+        App.online.friendsDaily(g).then((f) => {
+          if (stale()) return;
+          if (!f || f.total <= 1) {
+            body.replaceChildren(note(T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.')), h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')));
+            return;
+          }
+          // not signed in: your result is not on the server, so your friends do not see it; you see your own place
+          const mine = localMine(g), done = mine ? f.done.filter((r) => !r.me) : f.done;
+          const rows = lbRows(done.map((r) => ({ rank: r.rank, avatar: r.avatar, name: r.name + (r.me ? T(' (you)', ' (jij)') : ''), friend_code: r.me ? App.online.friendCode() : null, score: r.res.score, hints: r.res.hints || 0 })), (x) => PR.formatScore(g, x.score), mine, Infinity);
+          const left = f.waiting.filter((r) => !(r.me && PR.dailyResult(g.id)));
+          const waiting = left.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + left.map((r) => r.avatar + ' ' + r.name + (r.me ? T(' (you)', ' (jij)') : '')).join(', ')) : null;
+          body.replaceChildren(...(rows.length ? rows : [note(T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.'))]), waiting, ...rankNote());
+        }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
+        return;
+      }
       App.online.dailyBoard(g).then((rows) => {
-        rows = rows || [];
-        const r = PR.dailyResult(g.id), min = (g.score || {}).better !== 'max';
-        // not signed in: you are not on the list, but you see where your first attempt would stand
-        const mine = !App.online.canRank() && r && r.win && r.score != null ? {
-          above: (x) => (min ? x.score < r.score : x.score > r.score) || (x.score === r.score && x.hints <= (r.hints || 0)),
-          score: PR.formatScore(g, r.score),
-        } : null;
-        const list = lbRows(rows, (x) => PR.formatScore(g, x.score), mine, 50);
-        body.replaceChildren(...(list.length ? list : [h('p', { class: 'pg-note' }, T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
-      }).catch(() => body.replaceChildren(h('p', { class: 'pg-note' }, T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))));
+        if (stale()) return;
+        const list = lbRows(rows || [], (x) => PR.formatScore(g, x.score), localMine(g), 50);
+        body.replaceChildren(...(list.length ? list : [note(T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
+      }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
     };
-    wrap.append(S.seg(games.map((g) => [g.id, g.name]), games[0] && games[0].id, (id) => load(App.byId[id])), body);
-    if (games[0]) load(games[0]);
+    if (hasPlayer) wrap.append(S.seg([['friends', T('Friends', 'Vrienden')], ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); }));
+    wrap.append(S.seg(games.map((g) => [g.id, g.name]), game && game.id, (id) => { game = App.byId[id]; load(); }), body);
+    load();
     return wrap;
   }
 
+  /** Your result of today as a row only you see, when you are not signed in (and so not on the board). */
+  function localMine(g) {
+    const r = PR.dailyResult(g.id), min = (g.score || {}).better !== 'max';
+    if (App.online.canRank() || !r || !r.win || r.score == null) return null;
+    return {
+      above: (x) => (min ? x.score < r.score : x.score > r.score) || (x.score === r.score && (x.hints || 0) <= (r.hints || 0)),
+      score: PR.formatScore(g, r.score),
+    };
+  }
   /** Rows of a leaderboard. mine = { above(row), score }: you, added on this device only (not signed in),
       at the place your result would have; the ranks of the others stay as they are. */
   function lbRows(rows, scoreOf, mine, cap) {

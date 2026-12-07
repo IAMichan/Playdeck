@@ -142,6 +142,7 @@
     id: 'word-spies',
     name: T('Word Spies', 'Woordspionnen'),
     cat: 'words',
+    surprise: false, // needs at least two players: not for 'Surprise me'
     desc: T('Two teams, one hint word at a time. Find your agents, avoid the traitor.', 'Twee teams, steeds één hintwoord. Vind je agenten, ontloop de verrader.'),
     tags: 'team party hint clue woord word association raden guess handler spion agent verrader traitor groep group',
     badge: T('New', 'Nieuw'),

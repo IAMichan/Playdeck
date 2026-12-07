@@ -165,3 +165,29 @@ test('once signed in, the first attempt goes to the leaderboard', async ({ page,
   await expect(page.locator('.board-wrap .lb-row.local')).toHaveCount(0);
   await expect(page.locator('.board-wrap .lb-note')).toHaveCount(0);
 });
+
+test('friends board without signing in: your result shows only to you, not as not played', async ({ page, context }) => {
+  await fakeServer(context);
+  await context.route(/\/rest\/v1\/rpc\/sk_friends/, async (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const g = await page.evaluate(() => App.progress.dailyGames()[0].id).catch(() => null);
+    return route.fulfill({ headers: cors, json: [
+      { friend_code: 'NIEUW1', name: 'Player', avatar: '🙂', level: 1, xp: 0, last_seen: new Date().toISOString(), today: {} },
+      { friend_code: 'SANNE1', name: 'Sanne', avatar: '🦊', level: 3, xp: 200, last_seen: new Date().toISOString(), today: g ? { [g]: { win: true, score: 1, hints: 0 } } : {} },
+    ] });
+  });
+  // an empty At-your-pace inbox, as the real server answers (the default fake answers null)
+  await context.route(/\/rest\/v1\/rpc\/sk_async_inbox/, (route) => route.request().method() === 'OPTIONS' ? route.fulfill({ status: 204, headers: cors }) : route.fulfill({ headers: cors, json: { games: [] } }));
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.addInitScript(() => localStorage.setItem('playdeck:p:p1:online', JSON.stringify({ id: 'nieuw-id', secret: 'geheim', friend_code: 'NIEUW1' })));
+  await page.goto('./#/');
+  await page.evaluate(playedDaily);
+  await page.goto('./#/daily');
+  const board = page.locator('.board-wrap .lb');
+  await expect(board.locator('.lb-row')).toHaveCount(2);
+  await expect(board.locator('.lb-row.local')).toContainText('(you)');
+  await expect(board.locator('.lb-waiting')).toHaveCount(0);
+  await expect(board.locator('.lb-note')).toContainText('Only signed-in players');
+  expect(errors).toEqual([]);
+});

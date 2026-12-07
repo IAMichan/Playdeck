@@ -10,7 +10,7 @@
   .sc-wrap .overlay p { color: #5b5560; }
   .sc-hint { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 440px; }
   `;
-  const W = 360, H = 560, R = 15, ARM = 108, ARM_MIN = 24, G = 1400, ARM_SPEED = 1500, MAXV = 760;
+  const W = 360, H = 560, R = 15, HR = 6, ARM = 108, ARM_MIN = 24, G = 1400, ARM_SPEED = 1500, MAXV = 600, MU = 1.1, ROLL = 3;
   const TOP = -2640; // the platform at the top
   const INK = '#231F2A';
 
@@ -28,7 +28,7 @@
     { p: box(282, -112, 52, 112), c: C.barrel, k: 'barrel' },
     { p: box(232, -160, 12, 100), c: C.pipe },
     { p: box(150, -174, 112, 14), c: C.plank, k: 'plank' },
-    { p: box(20, -236, 120, 40), c: C.car, k: 'car' },
+    { p: box(20, -236, 100, 40), c: C.car, k: 'car' },
     { p: box(34, -196, 26, 196), c: C.pipe },
     { p: ngon(66, -266, 30, 12), c: C.tire, k: 'tire' },
     { p: beam(186, -356, 170, 14, -20), c: C.plank, k: 'plank' },
@@ -79,11 +79,6 @@
     }
     return inside;
   }
-  function solidAt(x, y) {
-    if (x < 0 || x > W || y > 0) return true;
-    for (const o of COURSE) if (x >= o.x0 && x <= o.x1 && y >= o.y0 && y <= o.y1 && inPoly(x, y, o.p)) return true;
-    return false;
-  }
   function closest(x, y, p) {
     let bx = 0, by = 0, bd = Infinity;
     for (let i = 0; i < p.length; i++) {
@@ -93,6 +88,78 @@
       if (d < bd) { bd = d; bx = qx; by = qy; }
     }
     return [bx, by, bd];
+  }
+
+  // pushes a circle out of the junk (and the ground and the side walls); returns the new centre and how far it was pushed
+  function pushOut(x, y, r) {
+    let px = 0, py = 0;
+    for (let it = 0; it < 3; it++) {
+      let moved = false;
+      if (x < r) { px += r - x; x = r; moved = true; }
+      if (x > W - r) { px += W - r - x; x = W - r; moved = true; }
+      if (y > -r) { py += -r - y; y = -r; moved = true; }
+      for (const o of COURSE) {
+        if (x < o.x0 - r || x > o.x1 + r || y < o.y0 - r || y > o.y1 + r) continue;
+        const [qx, qy, d] = closest(x, y, o.p);
+        let ux, uy, k;
+        if (inPoly(x, y, o.p)) { ux = (qx - x) / (d || 1); uy = (qy - y) / (d || 1); k = d + r; }
+        else if (d < r) { ux = (x - qx) / (d || 1); uy = (y - qy) / (d || 1); k = r - d; }
+        else continue;
+        x += ux * k; y += uy * k; px += ux * k; py += uy * k; moved = true;
+      }
+      if (!moved) break;
+    }
+    return [x, y, px, py];
+  }
+
+  /* One physics step. (tx, ty) is where the player wants the plunger, relative to the robot.
+     The plunger swings freely through the air. When it hits the junk it stays put (it grips, more on flat
+     surfaces than on steep ones, and it slides down walls) and the robot moves instead: push to lift
+     yourself, pull to hoist yourself up, swing and let go to fling yourself. */
+  function physStep(s, tx, ty, h) {
+    const tl = Math.hypot(tx, ty) || 1, cl = Math.max(ARM_MIN, Math.min(ARM, tl));
+    tx = (tx / tl) * cl; ty = (ty / tl) * cl;
+    let dx = tx - s.ox, dy = ty - s.oy;
+    const dl = Math.hypot(dx, dy), lim = ARM_SPEED * h;
+    if (dl > lim) { dx = (dx / dl) * lim; dy = (dy / dl) * lim; }
+    let ox = s.ox + dx, oy = s.oy + dy;
+    const x0 = s.x, y0 = s.y, hx0 = x0 + s.ox, hy0 = y0 + s.oy;
+    let bx = x0 + s.vx * h, by = y0 + (s.vy + G * h) * h;
+    // the plunger
+    let [hx, hy, px, py] = pushOut(bx + ox, by + oy, HR);
+    const grip = !!(px || py);
+    if (grip) {
+      // friction: the harder it is pressed into the surface, the less it slides along it
+      const d = Math.hypot(px, py), nx = px / d, ny = py / d;
+      const mx = hx - hx0, my = hy - hy0, mn = mx * nx + my * ny;
+      const gx = mx - nx * mn, gy = my - ny * mn, gl = Math.hypot(gx, gy);
+      if (gl > 1e-9) { const cut = Math.min(gl, MU * d) / gl; [hx, hy] = pushOut(hx - gx * cut, hy - gy * cut, HR); }
+      bx = hx - ox; by = hy - oy;
+    }
+    // the robot
+    const [rx, ry, qx, qy] = pushOut(bx, by, R);
+    const onGround = !!(qx || qy);
+    if (onGround) {
+      bx = rx; by = ry;
+      if (grip) {
+        // the plunger holds on: the arm gives way
+        ox = hx - bx; oy = hy - by;
+        const ol = Math.hypot(ox, oy);
+        if (ol > ARM) { ox = (ox / ol) * ARM; oy = (oy / ol) * ARM; }
+      }
+      const [h2x, h2y] = pushOut(bx + ox, by + oy, HR);
+      ox = h2x - bx; oy = h2y - by;
+    }
+    let vx = (bx - x0) / h, vy = (by - y0) / h;
+    if (onGround && !grip) {
+      // rolling resistance of the wheel
+      const n = Math.hypot(qx, qy), nx = qx / n, ny = qy / n, vn = vx * nx + vy * ny, f = Math.min(1, ROLL * h);
+      vx -= (vx - nx * vn) * f; vy -= (vy - ny * vn) * f;
+    }
+    const v = Math.hypot(vx, vy);
+    if (v > MAXV) { vx *= MAXV / v; vy *= MAXV / v; }
+    s.x = bx; s.y = by; s.vx = vx; s.vy = vy; s.ox = ox; s.oy = oy;
+    return grip;
   }
 
   const FALLS = [
@@ -144,7 +211,9 @@
       const saved = ctx.load();
       const s = saved && saved.mode === mode ? saved : { mode, x: 110, y: -R, vx: 0, vy: 0, ox: 60, oy: -40, time: 0, top: 0, flag: -1, peak: -R, bigFall: 0 };
       if (flagBtn) flagBtn.disabled = s.flag < 0;
-      let state = 'ready', cam = Math.min(s.y - H * 0.55, 70 - H), pointer = null, wheel = 0, saveT = 0, said = 0, won = false;
+      // the camera follows the robot without lag, so the plunger only moves when you move the pointer
+      const camFor = (y) => Math.min(y - H * 0.55, 70 - H);
+      let state = 'ready', cam = camFor(s.y), pointer = null, wheel = 0, saveT = 0, said = 0, won = false;
       const ptr = { sx: s.x + s.ox, sy: s.y + s.oy - cam }; // the pointer in screen coordinates
 
       const ov = h('div', { class: 'overlay' });
@@ -154,75 +223,23 @@
       function begin() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
       const setPtr = (e) => { const p = pt(e); ptr.sx = p.x; ptr.sy = p.y; pointer = true; };
       ctx.on(cv, 'pointerdown', (e) => { e.preventDefault(); begin(); setPtr(e); });
-      ctx.on(cv, 'pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) setPtr(e); });
+      ctx.on(cv, 'pointermove', (e) => { if (e.pointerType !== 'mouse' && e.buttons) setPtr(e); });
+      // a mouse keeps steering when it leaves the canvas
+      ctx.on(document, 'pointermove', (e) => { if (e.pointerType === 'mouse') setPtr(e); });
       ctx.on(document, 'visibilitychange', () => { if (document.hidden && state === 'play') { state = 'paused'; ctx.save(s); showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } });
 
       function toFlag() {
         if (s.flag < 0 || state === 'over') return;
-        s.x = FLAG_X[s.flag]; s.y = FLAGS[s.flag] - R - 2; s.vx = 0; s.vy = 0; s.ox = 40; s.oy = -60; s.peak = s.y;
+        s.x = FLAG_X[s.flag]; s.y = FLAGS[s.flag] - R - 2; s.vx = 0; s.vy = 0; s.ox = 40; s.oy = -60; s.peak = s.y; cam = camFor(s.y);
         ptr.sx = s.x + s.ox; ptr.sy = s.y + s.oy - cam;
         ctx.sfx.soft(); ctx.save(s);
         if (state !== 'play') begin();
       }
 
       // ---------- physics ----------
-      function collideBody() {
-        let nx = 0, ny = 0;
-        for (let it = 0; it < 3; it++) {
-          if (s.x < R) { s.x = R; nx += 1; }
-          if (s.x > W - R) { s.x = W - R; nx -= 1; }
-          if (s.y > -R) { s.y = -R; ny -= 1; }
-          for (const o of COURSE) {
-            if (s.x < o.x0 - R || s.x > o.x1 + R || s.y < o.y0 - R || s.y > o.y1 + R) continue;
-            const [qx, qy, d] = closest(s.x, s.y, o.p);
-            if (inPoly(s.x, s.y, o.p)) { const k = (d + R) / (d || 1); const px = (qx - s.x) * k, py = (qy - s.y) * k; s.x += px; s.y += py; nx += px; ny += py; }
-            else if (d < R) { const ux = (s.x - qx) / (d || 1), uy = (s.y - qy) / (d || 1); s.x += ux * (R - d); s.y += uy * (R - d); nx += ux; ny += uy; }
-          }
-        }
-        const n = Math.hypot(nx, ny);
-        return n ? [nx / n, ny / n] : null;
-      }
-      function respond(n, h1) {
-        if (!n) return;
-        const vn = s.vx * n[0] + s.vy * n[1];
-        if (vn < 0) { s.vx -= n[0] * vn; s.vy -= n[1] * vn; }
-        // rolling friction along the surface
-        const tx = -n[1], ty = n[0], vt = s.vx * tx + s.vy * ty, f = Math.min(1, 5 * h1);
-        s.vx -= tx * vt * f; s.vy -= ty * vt * f;
-      }
       function step(h1) {
-        // where the arm wants to be
-        let wx = ptr.sx - s.x, wy = ptr.sy + cam - s.y;
-        const wl = Math.hypot(wx, wy) || 1, cl = Math.max(ARM_MIN, Math.min(ARM, wl));
-        wx = (wx / wl) * cl; wy = (wy / wl) * cl;
-        let dx = wx - s.ox, dy = wy - s.oy;
-        const dl = Math.hypot(dx, dy), lim = ARM_SPEED * h1;
-        if (dl > lim) { dx = (dx / dl) * lim; dy = (dy / dl) * lim; }
-        const nox = s.ox + dx, noy = s.oy + dy;
-        if (solidAt(s.x + nox, s.y + noy) && (dx || dy)) {
-          // the plunger is blocked: it stays put and the robot moves instead
-          const tx = s.x + s.ox, ty = s.y + s.oy;
-          const bx = tx - nox, by = ty - noy;
-          const mx = bx - s.x, my = by - s.y;
-          s.x = bx; s.y = by;
-          s.vx = Math.max(-MAXV, Math.min(MAXV, mx / h1)); s.vy = Math.max(-MAXV, Math.min(MAXV, my / h1));
-          respond(collideBody(), h1);
-          let ox = tx - s.x, oy = ty - s.y;
-          const ol = Math.hypot(ox, oy) || 1;
-          if (ol > ARM) { ox = (ox / ol) * ARM; oy = (oy / ol) * ARM; }
-          s.ox = ox; s.oy = oy;
-        } else {
-          s.ox = nox; s.oy = noy;
-          s.vy += G * h1;
-          const nx = s.x + s.vx * h1, ny = s.y + s.vy * h1;
-          if (solidAt(nx + s.ox, ny + s.oy)) {
-            // the plunger rests on something and holds the robot up
-            if (!solidAt(nx + s.ox, s.y + s.oy)) { s.x = nx; s.vy = 0; }
-            else if (!solidAt(s.x + s.ox, ny + s.oy)) { s.y = ny; s.vx = 0; }
-            else { s.vx = 0; s.vy = 0; }
-          } else { s.x = nx; s.y = ny; }
-          respond(collideBody(), h1);
-        }
+        cam = camFor(s.y);
+        physStep(s, ptr.sx - s.x, ptr.sy + cam - s.y, h1);
         wheel += (s.vx * h1) / R;
       }
 
@@ -249,7 +266,7 @@
           if (saveT > 1) { saveT = 0; ctx.save(s); ctx.setBest('height', s.top, 'max'); }
           if (s.y < TOP - R + 2 && s.x > 70 && s.x < 300) win();
         }
-        cam += (Math.min(s.y - H * 0.55, 70 - H) - cam) * Math.min(1, dt * 6);
+        cam = camFor(s.y);
         render();
       });
 
@@ -304,6 +321,16 @@
           g.strokeStyle = INK; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 34); g.stroke();
           g.fillStyle = i <= s.flag ? '#4E9F5E' : '#D6453D'; g.beginPath(); g.moveTo(x, y - 34); g.lineTo(x + 18, y - 28); g.lineTo(x, y - 22); g.closePath(); g.fill(); g.lineWidth = 2; g.stroke();
         });
+        // where the plunger wants to go, when it is held back by the junk
+        if (state === 'play') {
+          let ax = ptr.sx - s.x, ay = ptr.sy + cam - s.y;
+          const al = Math.hypot(ax, ay) || 1, ac = Math.max(ARM_MIN, Math.min(ARM, al));
+          ax = (ax / al) * ac; ay = (ay / al) * ac;
+          if (Math.hypot(ax - s.ox, ay - s.oy) > 12) {
+            g.strokeStyle = 'rgba(35,31,42,.35)'; g.lineWidth = 2; g.setLineDash([3, 4]);
+            g.beginPath(); g.arc(s.x + ax, s.y + ay - cam, 7, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+          }
+        }
         // the robot: wheel, body, arm with plunger
         const bx = s.x, by = s.y - cam, tx = bx + s.ox, ty = by + s.oy;
         g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.moveTo(bx, by); g.lineTo(tx, ty); g.stroke();

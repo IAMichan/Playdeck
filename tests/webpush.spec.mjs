@@ -60,12 +60,14 @@ test.describe('push service for turn notifications', () => {
     const d = await device(), seen = [];
     const fetchFake = async (url, o) => {
       const args = o.body && typeof o.body === 'string' ? JSON.parse(o.body) : null;
+      if (url.endsWith('/rpc/sk_push_remind')) { expect(args.p_token).toBe('secret'); seen.push('remind'); return Response.json(1); }
       if (url.endsWith('/rpc/sk_push_take')) {
         expect(args.p_token).toBe('secret');
         const first = !seen.includes('take'); seen.push('take');
         return Response.json(first ? [
           { id: 1, game_id: 'g1', game: 'chess', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
           { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/gone', p256dh: d.p256dh, auth: d.auth },
+          { id: 3, game_id: null, game: 'daily', kind: 'streak', streak: 12, endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
         ] : []);
       }
       if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: empty response, like the Data API
@@ -80,10 +82,12 @@ test.describe('push service for turn notifications', () => {
     globalThis.fetch = fetchFake;
     try {
       const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'secret', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
-      expect(r).toEqual({ sent: 1, gone: 1, failed: 0 });
+      expect(r).toEqual({ sent: 2, gone: 1, failed: 0, reminders: 1 });
     } finally { globalThis.fetch = realFetch; }
     expect(seen).toContainEqual({ title: 'Your move', body: 'Anna made a move in Chess.', url: '#/turn/g1', tag: 'turn-g1', nl: { title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.' } });
+    expect(seen).toContainEqual({ title: 'Keep your streak alive', body: "Your 12-day streak ends at midnight. Today's daily challenge takes just a few minutes.", url: '#/daily', tag: 'streak', nl: { title: 'Houd je reeks vast', body: 'Je reeks van 12 dagen stopt om middernacht. De uitdaging van vandaag kost maar een paar minuten.' } });
     expect(seen).toContain('forget https://push.example/gone');
+    expect(seen.indexOf('remind')).toBe(0); // reminders are queued before the queue is emptied
   });
 
   test('notification texts', () => {

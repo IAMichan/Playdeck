@@ -17,9 +17,9 @@
     return `Playdeck ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}`;
   }
 
-  S.challenge = function (game, seed, options, res) {
+  S.challenge = function (game, seed, options, res, ghost) {
     const p = App.profile.active();
-    const code = App.duel.encode({ game: game.id, seed, options, score: res.score, win: res.win, name: p.name, avatar: p.avatar });
+    const code = App.duel.encode({ game: game.id, seed, options, score: res.score, win: res.win, name: p.name, avatar: p.avatar, ghost: res.win ? ghost : null });
     const lv = optLabel(options);
     const text = res.win
       ? T(`${p.avatar} ${p.name} challenges you to ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Can you beat that?`, `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Kun jij dat verslaan?`)
@@ -67,7 +67,7 @@
     if (mode === 'daily' && !PR.dailyResult(game.id)) {
       PR.setDailyResult(game.id, Object.assign({ at: Date.now() }, res));
       dailyFirst = true;
-      if (App.online) App.online.submitDaily(game, res).catch(() => {});
+      if (App.online) App.online.submitDaily(game, res).then(() => friendsLine(game, res)).catch(() => {});
     }
 
     // duel
@@ -77,7 +77,9 @@
       rival = PR.recordRival(session.duel.name, duelResult, game.id);
     }
 
-    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players, data: o.data });
+    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players, data: o.data, surprise: !!session.surprise });
+    const surprised = !!session.surprise;
+    session.surprise = false; // the bonus counts once; 'Play again' is a normal round
     hooks.played(res.win);
 
     const won = duelResult != null ? duelResult > 0 : res.win;
@@ -99,7 +101,7 @@
       else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? T('Play solo', 'Speel solo') : o.again || T('Play again', 'Nog een keer')));
       const extra = [];
       if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
-        extra.push(challengeBtn(T('Challenge someone', 'Daag iemand uit'), T('Same ' + (game.cat === 'arcade' ? 'game' : 'puzzle') + ', who does better?', (game.cat === 'arcade' ? 'Hetzelfde spel' : 'Dezelfde puzzel') + ', wie doet het beter?'), () => S.challenge(game, ctx.seed, o.options, res)));
+        extra.push(challengeBtn(T('Challenge someone', 'Daag iemand uit'), T('Same ' + (game.cat === 'arcade' ? 'game' : 'puzzle') + ', who does better?', (game.cat === 'arcade' ? 'Hetzelfde spel' : 'Dezelfde puzzel') + ', wie doet het beter?'), () => S.challenge(game, ctx.seed, o.options, res, o.ghost)));
       if (mode === 'daily') {
         const r = PR.dailyResult(game.id);
         extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
@@ -118,14 +120,29 @@
         rival ? h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, T(`Head to head: you ${rival.w} – ${rival.l} ${session.duel.name}`, `Onderlinge stand: jij ${rival.w} – ${rival.l} ${session.duel.name}`) + (rival.d ? T(` (${rival.d} ${rival.d === 1 ? 'draw' : 'draws'})`, ` (${rival.d} gelijk)`) : '')) : null,
         mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, T('You already played this challenge today; only your first attempt counts.', 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.')) : null,
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? T(' · new', ' · nieuw') : '')), h('b', null, s[1])))) : null,
+        surprised ? h('p', { class: 'sub surprise-note' }, T(`Includes a surprise bonus of +${PR.SURPRISE_XP} XP`, `Inclusief een verrassingsbonus van +${PR.SURPRISE_XP} XP`)) : null,
         xpBar(prog),
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+        mode === 'daily' && dailyFirst ? (friendsEl = h('button', { type: 'button', class: 'streak-note friends-note', hidden: true, onclick: () => { App.store.set('dailyScope', 'friends'); close(); S.go('#/daily'); } })) : null,
         mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), T(`Streak: ${prog.streak} ${prog.streak === 1 ? 'day' : 'days'}`, `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`)) : null,
         h('div', { class: 'actions' }, actions),
         extra.length ? h('div', { class: 'actions col' }, extra) : null,
       ];
     });
   };
+
+  /** After a daily result: where you stand among your friends today, filled in once the server has it. */
+  let friendsEl = null;
+  function friendsLine(game, res) {
+    if (!res.win) return;
+    App.online.friendsDaily(game).then((f) => {
+      const me = f && f.done.find((r) => r.me);
+      if (!me || f.total <= 1 || !friendsEl || !friendsEl.isConnected) return;
+      const n = f.total, ord = App.lang === 'nl' ? me.rank + 'e' : me.rank + (['th', 'st', 'nd', 'rd'][me.rank % 100 > 10 && me.rank % 100 < 14 ? 0 : me.rank % 10] || 'th');
+      friendsEl.replaceChildren(S.art('friends'), h('span', null, me.rank === 1 ? T(`Best of ${n} friends so far today`, `Beste van ${n} vrienden tot nu toe vandaag`) : T(`${ord} of ${n} friends so far today`, `${ord} van ${n} vrienden tot nu toe vandaag`)));
+      friendsEl.hidden = false;
+    }).catch(() => {});
+  }
 
   S.xpBar = xpBar;
   function xpBar(prog) {
