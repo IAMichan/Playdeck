@@ -237,18 +237,25 @@
         tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? 'Opnieuw' : 'Nog een potje'));
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
-        ctx.timeout(() => {
+        let pending = null;
+        const show = () => {
+          pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           const text = cfg.kind === 'local' ? (winner ? winner.name + ' wint dit potje.' : 'Niemand wint dit potje.') : '';
           ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
-        }, 700);
+        };
+        pending = ctx.timeout(show, 700);
+        // start de tegenstander al een revanche voor het eindscherm er is: uitslag nu vastleggen, scherm niet tonen
+        flushEnd = () => { if (pending) { clearTimeout(pending); show(); } };
       }
+      let flushEnd = () => {};
       const round = cfg.round || 0;
       function rematch() {
         if (cfg.net) cfg.net.send({ t: 'rematch', r: round + 1 });
         doRematch();
       }
       function doRematch() {
+        flushEnd();
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
         // wissel wie begint door de spelersvolgorde te draaien voor lokaal en AI
