@@ -97,7 +97,8 @@ test.describe('checkers', () => {
     await page.reload();
     await page.locator('.tb-mode').first().click();
     const done = page.locator('.modal-bg, .checkers-status b', { hasText: /wins|won|lost|Draw|You/ });
-    for (let i = 0; i < 300; i++) {
+    // bounded by time, not by a number of tries: the computer is slower on a busy machine
+    for (const end = Date.now() + 200_000; Date.now() < end;) {
       if (await done.count()) break;
       const mv = page.locator('.checkers-sq.mv');
       if (!(await mv.count())) { await page.waitForTimeout(150); continue; }

@@ -1,0 +1,298 @@
+/* Letter Lock: crack a five-letter combination lock in six tries.
+   Every try turns the dials: a pin that clicks into place (right letter, right spot),
+   a ring (the letter is in the word, but elsewhere) or a dead dial (not in the word).
+   Word lists for English and Dutch: ANSWERS are common words that can come up, EXTRA are
+   other words that are accepted as a try. The answer comes from ctx.rng, so the daily lock
+   is the same for everyone per language. */
+(function (App) {
+  'use strict';
+  const T = App.T;
+
+  /* ---------- word lists ---------- */
+  const WORDS = {
+    en: {
+      answers: 'about above actor acute adapt admit adopt adult after again agent agree ahead alarm album alert alike alive allow alone along alter amber among angel anger angle angry ankle apart apple apply apron arena argue arise armor arrow aside asset attic audio audit avoid awake award aware awful bacon badge badly baker basic basin basis batch beach beard beast begin being belly below bench berry bible birth black blade blame bland blank blast blaze bleak blend bless blind blink block blond blood bloom blown board boast bonus boost booth bored bound brain brake brand brass brave bread break breed brick bride brief bring brisk broad broke brook broom brown brush build built bunch burst buyer cabin cable camel canal candy canoe cargo carry carve catch cause cedar chain chair chalk charm chart chase cheap check cheek cheer chess chest chief child chill choir chord civic civil claim clamp clash class clean clear clerk click cliff climb clock close cloth cloud clown coach coast cocoa color comet comic coral couch cough could count court cover crack craft crane crash crate crawl crazy cream creek crest crisp cross crowd crown crude cruel crumb crust curve cycle daily dairy daisy dance dated dealt death debut decay delay delta dense depth diary dirty disco ditch diver dizzy dodge doing donor doubt dough dozen draft drain drama drank drawn dread dream dress dried drift drill drink drive drove dwarf eager eagle early earth easel eaten eight elbow elder elect elite empty enemy enjoy enter entry equal error essay event every exact exist extra fable faint fairy faith false fancy fault feast fence ferry fetch fever fewer fiber field fifth fifty fight final first flame flash fleet flesh float flock flood floor flour fluid flush flute focus foggy force forge forth forty forum found frame fresh front frost fruit fully funny gauge ghost giant given glass gleam globe glove goose grace grade grain grand grant grape graph grasp grass grave gravy great green greet grief grill grind groan group grove growl grown guard guess guest guide habit happy harsh haste hatch haunt heart heavy hedge hello hence herbs hobby honey honor horse hotel house human humid humor hurry ideal image imply inbox index inner input issue ivory jelly jewel joint jolly judge juice jumbo kayak knife knock known label labor large laser later laugh layer learn lease least leave legal lemon level lever light limit linen liver local lodge logic loose lorry lover lower loyal lucky lunar lunch lyric magic major maker mango manor maple march match mayor medal media melon mercy merit merry metal meter might minor minus mirth model moist money month moral motor mount mouse mouth movie muddy music naive nasty naval nerve never newly night ninja noble noise north notch novel nurse nylon oasis occur ocean offer often olive onion opera orbit order organ other otter ought ounce outer owner oxide ozone paint panel panic paper party pasta paste patch pause peace peach pearl pedal penny perch phase phone photo piano piece pilot pinch pitch pizza place plain plane plant plate plaza plead pluck plumb plump point polar porch pouch pound power press price pride prime print prior prize probe proof proud prove pulse punch pupil puppy purse quack queen query quest quick quiet quilt quite quota quote radar radio rainy raise rally ranch range rapid ratio raven reach react ready realm rebel relax relay reply rider ridge rifle right rigid rinse risky rival river roast robin robot rocky roost rough round route royal rugby ruler rural salad salon sandy sauce scale scarf scene scent scone scoop scope score scout scrap screw seize sense serve seven shade shake shall shape share shark sharp sheep sheet shelf shell shift shine shiny shirt shock shore short shout sight silly since siren sixth sixty skate skill skirt skull slate sleep slice slide slope small smart smell smile smoke snack snail snake sneak snowy solar solid solve sorry sound south space spare spark speak spear speed spell spend spice spicy spike spine spoon sport spray squad stack staff stage stair stake stamp stand stare start state steak steam steel steep steer stick stiff still sting stock stone stool storm story stove straw strip stuck study stuff style sugar suite sunny super surge swamp swarm sweat sweep sweet swift swing sword syrup table taken taste teach tempo tenth thank theme there thick thief thing think third thorn those three threw throw thumb tiger tight timer tired title toast today token tooth topic torch total touch tough towel tower toxic trace track trade trail train trait tread treat trend trial tribe trick tried troop truck truly trunk trust truth tulip tutor twice twist uncle under union unite unity until upper upset urban usage usual vague valid value valve vapor vault venue verse video vigor villa vinyl viola virus visit vital vivid vocal voice voter wagon waist waste watch water weary weave wedge weigh weird whale wheat wheel where which while whisk white whole whose widow width witch woman world worry worth would wound woven wrist write wrong yacht yeast yield young youth zebra',
+      extra: 'aback abbey abbot abide abled abode abort abuse abyss acorn acres acrid adage adept admin adobe adorn afoot afoul agape agate agile aging aglow agony aided aider aides aimed aimer aired aisle alias alibi alien align allay alley allot alloy aloft aloha aloud alpha altar amass amaze amble amend amiss amity ample amply amuse angst anime annex annoy annul antes anvil aorta apace aphid apnea appal aptly arbor ardor areas argon argot armed aroma arose array arson ascot ashen ashes asked aspen assay atoll atoms atone auger aught augur aunts aunty autos avail avert avian awash awoke axial axiom axion azure babel babes backs bagel baggy bails bairn baits baked bakes balds balls balmy balsa banal bands bandy bangs banjo banks barbs bards bared barer bares barge barks barns baron barre basal based bases basil baste baths baton batty bawdy bawls bayou beads beady beaks beams beans bears beats beech beefs beefy beeps beers beets befit began begat beget begun beige belch belie belle bells belts bends beret berth beset bests bevel bezel bight bikes bilge bills binds binge bingo biome biped birch birds bison bites bitty blahs blare blase bleat bleed bleep blimp blips bliss blitz bloat blobs blocs blogs bloke blots blows blued bluer blues bluff blunt blurb blurs blurt blush boars boats bobby boded bodes boggy bogus boils bolts bombs bonds boned bones boney bongo bonny books booms boons boors boots booty booze borax bores borne bosom bossy botch bough bouts bowed bowel bower bowls boxed boxer boxes brace brags braid brash brats brawl brawn braze bream brews briar bribe brims brine brink briny broil brood brunt brute bucks buddy budge buffs buggy bugle bulbs bulge bulks bulky bulls bully bumps bumpy bunks bunny buoys burly burns burnt burps burro burrs bushy busts butte buxom bylaw byway cabby cache cacti caddy cadet cafes cages cagey cairn caked cakes calls calms camps canes canny canon caper capes caput carat cards cared cares carol carps carts cased cases casks caste casts catty caulk caves cavil cease cello cells cents chafe chaff champ chant chaos chaps chard chars chats cheat chefs chewy chick chide chili chime chimp china chink chips chirp choke chomp chops chore chose chows chuck chump chunk churn chute cider cigar cinch circa cited cites civet clack clads clams clang clank clans claps claws clays cleat cleft clime cling clink clips cloak clods clogs clone clots clout clove cloys clubs cluck clued clues clump clung clunk coals coats cobra cocky coded coder codes coils coins cokes colas colds colon colts combo combs comer comes comfy comma conch cones conic cooks cools coops copes copse cords cored cores corgi corks corns corny corps costs coupe coups coven coves covet cower cowls crabs crags cramp crank craps crass crave craze creak creed creep crepe crept cress crews cribs cried crier cries crimp croak crock crone crony crook croon crops crows crush cubed cubes cubic cubit cuffs culls cults cumin cupid curbs curds cured cures curio curls curly curry curse curvy cushy cuter cutie cyber cynic daddy dafts dally dames damns damps dandy dares darks darns darts dates daunt dawns deals deans dears debit debts debug decal decks decor decoy decry deeds deems deeps deign deity delve demon demur denim dents depot desks deter detox deuce devil dials diced dices dicey diets digit dimes dimly diner dines dingy dinky diode dirge discs disks ditto ditty divan divas dived dives divot docks dodgy doers doggy dogma dolls dolly domes donut dooms doors doped dopey dorky dorms dosed doses doted dotes dotty dowdy dowel downs downy dowry dozed dozes drabs drags drake drape drawl draws drays dregs dribs drier dries drily drips drone drool droop drops dross drown drugs drums drunk dryer dryly ducal ducks ducts duels duets dukes dulls dully dumbo dummy dumps dumpy dunce dunes dusks dusky dusts dusty duvet dwell dwelt dying eared earls earns eased eases eater eaves ebbed ebony eclat edged edges edict edify edits eerie egged egret eject eking elate elfin elide elope elude elves email embed ember emcee emery emits emote enact ended endow enema ennui ensue envoy epics epoch epoxy equip erase erect erode erupt ester ethic ethos euros evade evens evict evils evoke exalt exams excel exert exile exits expat expel extol exude exult eying faced faces facet facts faded fades fails fairs faked faker fakes falls famed fangs fared fares farms fasts fatal fated fates fatty fauna favor fawns faxed faxes fazed fears feats fecal feeds feels feign feint fella felon felts femur fends feral ferns fetal fetid feuds fiend fiery fifes figgy filch filed filer files fills filly films filmy filth finch finds fined finer fines fired fires firms firth fishy fists fitly fives fixed fixer fixes fizzy fjord flack flags flail flair flaky flank flaps flare flask flats flaws flays fleas fleck flees flick flier flies fling flint flips flirt flits flogs flops flora floss flown flows flubs flues fluff fluke flung flunk flyer foals foams foamy focal foils foist folds folio folks folly fonts foods fools foots foray fords forgo forks forms forte forts fouls fours fowls foxed foxes foyer frail franc frank fraud frays freak freed freer frees fried fries frill frisk fritz frizz frock frogs frond froth frown froze frump fudge fuels fugue fumed fumes funds fungi funky furor furry fused fuses fussy fusty fuzzy gable gaffe gains gaits galas gales galls gamer games gamma gamut gangs gaped gapes garbs gasps gassy gated gates gaudy gaunt gauze gauzy gavel gawky gazed gazer gazes gears gecko geeks geeky geese genie genre gents genus germs ghoul gifts gilds gills gimme girls girth gists giver gives gizmo glade glads gland glare glaze glean glide glint gloat globs gloom glory gloss glows glued glues glyph gnarl gnash gnats gnome goads goals goats godly goers going golds golfs goner gongs gooey goofs goofy gorge gouge gourd gowns grabs graft grail grams grate grays graze greed greys grids grime grimy grins gripe grips grist grits groin groom grope gross grout grows grubs gruel gruff grunt guano guava guild guile guilt guise gulch gulfs gulls gully gulps gumbo gummy gunky gusto gusts gusty gutsy hacks haiku hails hairs hairy halls halos halts halve hands handy hangs hanky hardy harem harms harps harpy harry hasty hated hater hates hauls haven havoc hawks hazel heads heady heals heaps heard hears heath heats heave heeds heels hefty heirs heist helix helms helps hemps henna herds heron hertz hewed hexed hicks hides highs hiked hiker hikes hills hilly hilts hinds hinge hints hippo hippy hired hires hitch hives hoard hoary hobos hocks hoist holds holed holes holly homes homey honed hones honks hooch hoods hoofs hooks hoops hoots hoped hopes horde horns hosed hoses hosts hotly hound hours hovel hover howdy howls hubby huffs huffy hulks hulls humps humus hunch hunks hunky hunts hurls hurts husky hutch hydra hyena hymns hyped hyper hypes icier icily icing icons ideas idiom idler idles idols idyll igloo iliac imbue impel inane inapt incur inept inert infer ingot inked inlay inlet inset inter intro ionic irate irked irons irony isles islet itchy items jabot jacks jaded jails jambs japes jaunt jawed jazzy jeans jeeps jeers jello jerks jerky jests jetty jiffy jilts jingo jived jives jocks joins joked joker jokes jolts joust jowls joyed juicy jumps jumpy junks junky juror karma kebab keels keeps ketch keyed khaki kicks kiddo kills kilns kilts kinda kinds kings kinky kiosk kites kitty kiwis knack knave knead kneed kneel knees knell knelt knits knobs knots koala kudos laced laces lacks laden ladle lager lairs laity lakes lambs lamed lamer lamps lance lands lanes lanky lapel lapse larch largo larks larva lasso lasts latch latex lathe latte lauds lawns leads leafs leafy leaks leaky leans leant leaps leapt leash leech leeks leery lefts lefty legit lemur lends leper letup levee liars libel licks liege liens lifts liked liken likes lilac limbo limbs limes limps lined liner lines lingo links lions lisps lists lithe lived lives llama loads loafs loamy loans loath lobby lobed lobes locks locus lofts lofty logos loins loner longs looks looms loons loony loops loopy loots loped lopes lords lores loser loses lotto lotus louse lousy loved loves lowed lowly lucid lucre lulls lumen lumps lumpy lunge lungs lurch lured lures lurid lurks lusty lying lymph maces macho macro madam madly mafia magma maids mails maize makes males malls malts mamas mambo manes mange mangy mania manic manly manna mares marks marry marsh masks mason masts mates matte mauve maxim maybe mazes meals mealy means meant meats meaty mecca meets melds melts memos mends menus meows merge mesas messy metro mewed midst miffs miles milks mills mimed mimes mimic mince minds mined miner mines mints minty mired mires mists misty miter mites mixed mixer mixes moans moats mocha mocks modal modem modes mogul molar molds moldy moles molts mommy monks moods moody mooed moons moors moose moped mopes morel moron morph mossy motel moths motif motto mound mourn mousy mover moves mower mucky mucus muffs mulch mules mummy munch mural murky mused muses mushy musky musts musty muted mutes myths nabob nacho nadir naiad nails naked named names nanny napes nappy narcs nasal natal natty navel nears neath necks needs needy neigh neons nerds nerdy nests newer newts nicer niche nicks niece nifty nines ninth nippy nitro nodes noisy nomad nooks noons noose norms nosed noses nosey noted notes nouns novas nudge nuked nukes nulls numbs nutty nymph oaken oaths obese obeys oboes octal octet odder oddly odors offal offed ogled ogles ogres oiled okays olden older oldie omega omens omits onset oozed oozes opals opens opted optic orals orate orcas ousts outdo outed outgo ovals ovary ovens overt owing owlet owned oxbow paced paces packs pacts paddy padre pagan paged pager pages pails pains pairs paled paler pales palms palsy panes pangs pansy pants papal papas parch pared pares parka parks parry parse parts pasts pasty pated pater paths patio patsy patty paved paves pawed pawns payed payee payer peaks peals pears peaty pecan pecks peeks peels peeps peers peeve pelts pence penne peony peppy perks perky perms pesky pesto pests petal peter petty phony picks picky piers piety piggy piker pikes piled piles pills pines pinks pinky pinto pints pious piped piper pipes pique piths pithy pivot pixel pixie plaid plans plays pleas pleat plods plops plots plows ploys plugs plums plunk plush poach pocks podgy poems poesy poets poked poker pokes pokey poles polka polls polyp pomps ponds pooch pools poops popes poppy pores porks porky ports posed poser poses posit posse posts potty pours pouts pouty prank prawn prays preen preps preys pried pries prigs primp prims prism privy prods prone prong props prose prowl prude prune pudgy puffs puffy pulls pulps pulpy pumas pumps punks punts pupal puree purer purge purls purrs pushy putts putty pygmy pylon quads quail quake qualm quash quasi queer quell quips quirk quits rabbi rabid raced racer races racks radii rafts raged rages raids rails rains rakes ramps rangy ranks rants rarer rated rates raved raves rayon razed razes razor reads reams reaps rears rebus recap recur redid reeds reedy reefs reeks reels refer refit regal reign reins relic remit remix renal renew rents repay repel resin rests retch retro retry reuse revel revue rheas rhino rhyme ricks rides riffs rifts riled riles rinds rings rinks riots ripen riper risen rises risks rites ritzy rivet roads roams roars robes rocks rodeo rogue roils roles rolls romps roofs rooks rooms roomy roots roped ropes roses rosin rotor rouge rouse roust routs roved rover roves rowdy rowed rower rubes ruddy ruder ruffs ruins ruled rules rummy rumor rumps runes rungs runny runts rupee ruses rusts rusty sable sacks sadly safer safes sagas sager sages sails saint sakes sales salsa salts salty salve salvo samba sands saner sappy sassy satin satyr sauna saved saver saves savor savvy sawed saxes scabs scald scalp scaly scamp scams scans scant scare scars scary scats scoff scold scorn scour scowl scram scree scrub scuba scuff seals seams seamy sears seats sects sedan seeds seedy seeks seems seeps seers sells sends sepia serfs serum setup sever sewed sewer sexes shack shady shaft shags shaky shale shame shams shank shard shave shawl sheaf shear sheds sheen sheer sheik shied shies shins ships shire shirk shoal shoed shoes shone shook shoot shops shorn shots shove shown shows showy shred shrew shrub shrug shuck shuns shunt shush shuts shyly sided sides siege sieve sighs sigma signs silks silky sills silos silty sinew singe sings sinks sinus sired sires sitar sited sites sixes sized sizes skein skids skied skier skies skiff skimp skims skins skips skits skulk skunk slabs slack slain slams slang slant slaps slash slats slaws slays sleds sleek sleet slept slews slick slier slime slimy sling slink slips slits slobs slogs slops sloth slots slows slugs slump slums slung slunk slurp slush slyly smack smash smear smelt smirk smite smith smock smogs snags snaps snare snarl sneer snide sniff snipe snips snobs snoop snore snort snout snows snubs snuck snuff soaks soaps soapy soars sober socks sodas sofas softy soggy soils soles solos sonar songs sonic sooth soots sooty soppy sorts souls soups soupy sowed sower spade spams spank spans spars spasm spats spawn spays speck specs spent spews spied spies spill spilt spins spiny spire spite spits splat splay split spoil spoke spoof spook spool spore spots spout sprig spurn spurs spurt squat squib squid stabs stags staid stain stale stalk stall stank staph stars stash stats stave stays steal stems steps stern stews sties stilt stint stirs stoic stoke stole stomp stony stood stoop stops store stork stout strap stray strew strum strut stubs studs stump stung stunk stuns stunt suave sucks suede suing suits sulks sulky sully sumac sumps surer surfs surly sushi swabs swags swami swans swaps swath sways swear swell swept swigs swill swims swine swipe swirl swish swoon swoop sworn swung synod tabby tacit tacks tacky tacos taffy tails taint takes tales talks tally talon tamed tamer tames tango tangy tanks taped taper tapes tapir tardy tarot tarps tarry tarts tasks tasty tatty taunt tawny taxed taxes taxis teams tears teary tease teens teeth tells temps tench tends tenet tenor tense tents tepid terms terse tests testy texts thaws theft their thigh thine thong thuds thugs thump tiara tibia ticks tidal tided tides tiers tiled tiles tills tilts times timid tinge tings tints tipsy tires titan tithe toads toddy togas toils toked tolls tombs tomes tones tongs tonic tools toots topaz toque torso torte toted totem totes tours touts towed towns toyed tramp trams traps trash trawl trays trees treks tress triad trims trios tripe trips trite troll trots trout trove truce trued truer trues trump tubas tubby tubed tuber tubes tucks tufts tummy tumor tunas tuned tuner tunes tunic turbo turfs turns tusks tutus twang tweak tweed tweet twerp twigs twine twins twirl tying types udder ulcer ultra umbra unbox uncut undid undue unfed unfit unify units unlit unmet untie unwed unzip upend urges usher utter vales valor vamps vanes vapid vases vaunt veers vegan veils veins velum venom vents verbs verge verve vests vetch vexed vexes vials vibes vicar vices views vigil vines viper vireo visas visor vista vixen vodka vogue voids voile volts vomit votes vowed vowel vying wacky waded wader wades wafer wafts waged wager wages waifs wails waits waive waked wakes walks walls waltz wands waned wanes wanna wants wards wares warms warns warps warts warty washy wasps watts waved waver waves waxed waxen waxes weans wears weeds weedy weeks weeps weepy wefts wells welts wends whack wharf wheal whelk whelp whiff whims whine whiny whips whirl whist whits whizz whoop wicks widen wider wiled wiles wilts wimpy wince winch winds windy wines wings winks wiped wiper wipes wired wires wiser wisps wispy witty wives wizen woken wolfs wombs wonky woods woody wooed wooer woofs wools wooly woozy words wordy works worms wormy worse worst wowed wraps wrath wreak wreck wrens wring wrote wrung wryly yanks yards yarns yawns yearn years yells yelps yodel yokel yokes yolks yours yummy zappy zeros zesty zilch zincs zingy zippy zonal zoned zones zooms',
+    },
+    nl: {
+      answers: 'aapje aarde abdij acryl adder adres afdak afrit afval agent akker alarm album alpen ander angst anker appel april arena arend armen aroma asiel atlas atoom avond azijn baard baars baden bagel baken bakje balen balie banen barak baron basis begin beide beker bende benen beren beste beton beurs beven bezem bezig bezit bidon bijen bijna bingo blaar blaas blank blauw bleek blijf blijk blind bloed bloei bloem blond bocht bodem boete bomen bonen boord boren borst bosje boter boven braaf brand breed brein brief bries brink broek broer brons brood bruid bruin buren buurt cacao cadet canon cavia cello chaos chips cider clown cobra cocon combi conus coupe crime curve dadel dagen daken dalen datum degen deken delen delta demon depot derde dicht dieet dikte donut doorn dozen draad draai draak drank dreef dreun drift droog droom druif dwaas dweil effen eigen eiken einde eland elfde emmer engel enkel enorm erger etage fabel fauna feest fiets films firma flard flink flits fluit focus fonds forel frame frank fruit fusie galop gamba garde garen gaten gazon gebak gebed gebit gedag gedoe geest gegil geluk gemak genie genot gevel geven gewei gewin gezin gilde giraf glans gleuf glimp gloed godin gokje goten graad graaf graan griep grijs grill groef groen groep groet grond groot gunst haard haast hagel haken halen hallo halte hamer hanen haren haven havik heide hekel hekje helft hemel heren hevig hinde hobby hoest hoger hokje hoofd hoorn horde hotel hulde humor humus hutje idool ijzel index inham inzet ivoor jacht jager japon jaren jarig jeans jeugd joker jolig juist kaars kaart kabel kader kajak kamer kanon kapel kapot karaf kassa kater kegel kerel kerst ketel keten keuze kever kilte kiosk klant klauw kleed klein kleur klink klomp kluis kluit knaap kneep knoop knots koala koers koets koken kolen komma koord kopen kopje korst kraag kraai kraal kraam kraan kramp krans krant kreet krent kreuk krijt kring kroeg kroon kruid kruik kruim kruis kruit kudde kunst kwaad kwart kwast laars laden lager laken laser later latte leder leeuw leger lelie lente lepel leren leven lever lezen licht lijst linde links lobby lolly loods lopen loper lotus lucht luier lunch maand maart macht magie maker manen mango markt meeuw melig merel mesje meter model molen moord motor muren naald nabij nacht nadat nagel negen netto neven nicht nieuw nobel nodig nogal nooit noord noten oefen oever olijf omweg onder oogst ophef opium orgel ouder paard paars pakje palen panda parel pasta pater pauze peper peren piano pinda pixel pizza plaag plaat plank plant plein ploeg plons pluim poema poets polis poort poten potig praat prijs prins proef proza pruik puber radar raden radio raket ramen ratel recht regel regen reken rente riool ritme robot roede roest roman ronde rover rozen rugby ruzie sabel samba samen sapje sauna schat schep schip schot score sfeer sinds sjaal slaaf slaap slang sleep sleuf sloep sloot sluis smaak smoes snaar snoek snoep snoer sonde soort spaak spaan spade speer speld spier spijt spons spook spoor sport staaf staal staat stang stank start steeg steen stier stoel stoep stoof stoom storm straf strik stunt suite taart tabak tafel takel talen tango tante tegel teken tekst tempo tenen tenor terug thema thuis tiara titel toast tocht toets tonen toren trein trend troef troep troon truck twijg uilen uitje ultra uniek vaart vacht vader varen vazal veder vegen veger veren verre vezel video viool visje vlaag vlaai vlees vlieg vloed vloer vocht vodka vogel vorig vorst vrede vrees vroeg vrouw vuist waard wafel wagen wasem water wegen weide woede woord worst zadel zaken zebra zegel zegen zeker zenuw zesde zicht zomer zwaan zwaar zwart zweet',
+      extra: 'aaien aapte aarts abuis adels adelt adept aders afgod afwas agaat akten aktes alibi alles alsof alter ampel amper ampul anden angel anijs anime annex apart apert appen argon arken armee armer armoe asbak asper aster audio audit avant azuur baadt baalt bacil badje bakte balde balts bange banjo baret barre barst basen baten bazen bazig bazin bedel beden bedje beeft beeld beest begaf begon beige beken belde beleg belet benig benut berst beter beukt beurt beval bevat bevel bever bezie bidet biedt biest bindt biopt bitje blaat blaft bleef bleke blies blije blikt blits bloot blote bluft blust bobby boden bodes boeit boent boert boets bofte bogen bokje bokte bonje bonkt bonst bonte boort borgt boten botst bouwt braak braam brave brede breek breng brijn broed bromt broos bruis brult bruto buien buigt buiig buken bukte bulkt burgt busje buste cargo casus cents citer codes corps crack crawl crepe curry cyste daags daagt daalt dacht daden dader dagje dakje dames dampt danig dankt danst daten datje deden deelt dekte delft denkt derby deren deugd deugt deukt dient diepe diept dijen dikke dimde dinar diner diode dipte disco doden doelt doffe dolen dolle domme donor dooft dooie doolt doopt dorst dosis doten douwt drama dreig dring drink droeg droge drukt duidt duikt dunne duren durft duurt duwde duwen dwaal dwaze dwerg dwong echte edele eerst egels eikel eisen eiste elfen elite enige enter erfde ergst ernst erven essen ethos etter euvel exact extra ezels faalt facet fakir falen farce fasen feeks feilt ferme fiche fijne files filet filmt fitte flair flank flapt flats flauw fleur flipt floot flops flora fluor fobie fokte folie forse forum fotos fraai fries frons futen gaand gaapt gaart gaven gebod geeft geeuw gehad gekke gelag geldt gelei gelid gemis genen gerei gerst getal getij gevat gewas gezag gezel gezet gilet ginds glimt glooi goden goede goeie gokte golft gooit grage grauw greep grens grief grijp grind groei grote grove gruis guave gulle gunde guppy gutst haakt haalt hagen hakje hakte halve hangt hapje harde harig harkt haten haver hazel hazen hecht heden heeft heelt hegge heiig helde helen heler helpt heten heugt hiaat hield hielp hijgt hijst hinkt hippe hitte hoede hoeve holde holen holle holte hoopt hoort hopen horen horst hoste houdt houwt hozen huilt huist hulst huren hurkt huurt huwde huwen ijdel ijlde ijlen ijsje ijver ijzer ijzig imker inbel inkom inlas inleg innig input jaagt jagen jankt jatte jeukt jicht jokte jonge jouwe jubel juich jumbo jutte kaapt kaden kades kakel kaken kalkt kamde kampt kapje kapte karig karma kauwt kazen keert keken kelen keper kerft keurt kiemt kiest kijkt klaag klaar klapt klare kleef klerk klimt kloof klopt knakt knalt knapt knars kneed kniel knikt knipt knoei knort koele kogel kokos kolom komen komst kooit kookt koopt kopie kopte korps korte koude krabt krast kreeg krijg krimp kroop krult kubus kucht kuier kunde kuren kuste kwade kwakt kwalm kweek kwijt laadt laakt lacht lagen lakte landt lanen lange langs lapje lapte larve lasso laste latex laven leden ledig leeft leegt leent leert leest legde legen leidt lekke lekte lemen lenen lette leunt lezer libel liegt lieve lijdt lijkt lijmt lijnt likte lingo linze liter loden loeit logen loket lokte lonen loopt losse loste loten loven luide luidt lukte lusje luste maagd maait maakt maalt macho madam magen mager maken makke malen maler malle manco manna mapje marge massa maten matig matte mazen media meent meest melde meldt menen mengt menig meren merkt meten metro mijne mikte minst minus mirre miste mixen mixer modem modus moede moest mogen molde mooie mopje morst motto mouwt muffe musea mythe naait naakt nacho naden namen natie natte navel neemt neigt nemen nerts nette neuro nevel niets noemt noest nokje noopt norse notie oases obers octet offer oksel onzin oogde oogje ooien opaal opbel opent opera oplag oppas optel optie opzet orden otter ovaal ovens paden pakte palet panel pasje paste patat paten pedel peilt pekel pelde pesto petje piept piker pikte pinde pinkt pitje plakt plast plooi pluis plukt pocht polka pompt poogt pookt porie praal prent prikt prima prior prooi pruim pufte puist punch pupil putje raakt raamt raapt racen ragen rails rakel ranja rappe rauwe raven razen reden reeks regio reikt reist remde rende reuma ribbe rijdt rijen rijgt rijke rijmt rijst ringt ritje ritst roept roert roken rokje rolde romig rooit rookt roost route roven ruien ruige ruikt ruilt ruimt ruist rukte saaie sakte saldo salvo scene schil schim schol sedan seint sekte serie shirt sinas sjouw skate slaan slaat slank sleur slijk slikt sloeg slome slons sloom sluit smaad smakt smeer smelt smoel smurf snack snakt snapt snauw snerp snijd snikt snode snoei snoof snuit sober sokje solde sonar sopje sopte sorry spaar spalk spant speel speen spelt spert spijs spilt spint split spoed spoot spuit spuwt staak staan stalt stamp stapt steel stelt stemt sterk steun stijf stijl stikt stomp stond stopt strak strek strop super suste taalt tabel tamme tankt tapas tarot tarwe tasje teder teelt tegen teint telde tikje tikte tobde toert tolde toorn torso totem traag traan trage tramp trant treft trekt treur trilt trouw tubes tuigt tuint turen tutor tuurt tweed tweet twist typen typte uiten uitte urine vadem vagen vager valse vanaf vangt vaste vaten vazen vecht veegt veert velen veler venen verft verse verst veter vetes vette viert vieze vindt vinkt visie viste vlijt vlood voedt voelt voert volgt volle voort voren vormt vouwt vraag vrage vrije vrijt vroom vuile vulde waagt waait waakt waant waart wacht waden walst wanen wapen waren warme waste weeft weegt weent weert weest weken wekte welig welke wende wenen wenkt wenst werkt werpt weten wetje weven wiegt wiens wijde wijkt wijst wijze wilde winde winst wipte wisse witte woedt woelt woest wonen woont wordt wraak wrang wrede wrijf wuift zaagt zaait zacht zaden zagen zakje zakte zalen zalft zalig zaten zeden zeeft zegde zeilt zelfs zendt zetel zette zeurt zeven ziedt zieke zijde zijne zingt zinkt zitje zoals zocht zoekt zoemt zoent zoete zonde zonen zones zorgt zoute zucht zuigt zulke zusje zwaai zwakt zware zweeg zweem zweer zwemt zwerm zwiep zwijg zwoel',
+    },
+  };
+  const cache = {};
+  function lists(lang) {
+    if (!cache[lang]) {
+      const w = WORDS[lang] || WORDS.en, answers = w.answers.split(' ');
+      cache[lang] = { answers, valid: new Set(answers.concat(w.extra.split(' '))) };
+    }
+    return cache[lang];
+  }
+
+  /** Feedback per letter: 2 = right spot, 1 = elsewhere in the word, 0 = not in the word.
+      Duplicates: a letter only counts as often as it occurs in the answer, right spots first. */
+  function feedback(guess, answer) {
+    const out = [0, 0, 0, 0, 0], left = {};
+    for (let i = 0; i < 5; i++) {
+      if (guess[i] === answer[i]) out[i] = 2;
+      else left[answer[i]] = (left[answer[i]] || 0) + 1;
+    }
+    for (let i = 0; i < 5; i++) if (out[i] !== 2 && left[guess[i]] > 0) { out[i] = 1; left[guess[i]]--; }
+    return out;
+  }
+  /** Strict mode: every pin must stay in place and every ring letter must be used again. */
+  function strictError(guess, tries) {
+    for (const t of tries) {
+      for (let i = 0; i < 5; i++) if (t.fb[i] === 2 && guess[i] !== t.word[i]) return T('Letter ' + (i + 1) + ' must be ' + t.word[i].toUpperCase(), 'Letter ' + (i + 1) + ' moet een ' + t.word[i].toUpperCase() + ' zijn');
+      const need = {};
+      for (let i = 0; i < 5; i++) if (t.fb[i]) need[t.word[i]] = (need[t.word[i]] || 0) + 1;
+      for (const c in need) if (guess.split(c).length - 1 < need[c]) return T('Use the letter ' + c.toUpperCase(), 'Gebruik de letter ' + c.toUpperCase());
+    }
+    return '';
+  }
+
+  const ROWS = ['qwertyuiop', 'asdfghjkl', '+zxcvbnm-'];
+  const MAXTRY = 6;
+  const SHARE = ['⬛', '🟧', '🟦'];
+  const STATE = ['letter-lock-off', 'letter-lock-near', 'letter-lock-set'];
+
+  const css = `
+  .letter-lock { --ll-metal: color-mix(in srgb, var(--p-navy) 10%, var(--surface-2)); --ll-dial: 50px; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 420px; margin: 0 auto 10px; }
+  .letter-lock-shackle { width: 128px; height: 46px; margin-bottom: -6px; transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+  .letter-lock-shackle path { fill: none; stroke: var(--line-2); stroke-width: 13; stroke-linecap: butt; }
+  .letter-lock-shackle path + path { stroke: var(--surface-3); stroke-width: 7; }
+  .letter-lock.letter-lock-open .letter-lock-shackle { transform: translateY(-14px); }
+  .letter-lock-plate { position: relative; width: 100%; padding: 14px 12px 12px; border-radius: 18px; background: linear-gradient(170deg, var(--surface) 0%, var(--ll-metal) 60%, var(--surface-2) 100%); border: 2px solid var(--line-2); box-shadow: 0 3px 0 var(--line-2), inset 0 1px 0 var(--surface); display: flex; flex-direction: column; gap: 6px; }
+  .letter-lock-plate::before, .letter-lock-plate::after { content: ""; position: absolute; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--line-2); box-shadow: 0 0 0 1px var(--surface-3); }
+  .letter-lock-plate::before { left: 7px; } .letter-lock-plate::after { right: 7px; }
+  .letter-lock-row { display: grid; grid-template-columns: repeat(5, minmax(0, var(--ll-dial))) 16px; gap: 6px; justify-content: center; align-items: center; }
+  .letter-lock-row.shake { animation: shake .35s; }
+  .letter-lock-dial { position: relative; width: 100%; min-width: 0; aspect-ratio: 5 / 6; display: grid; place-items: center; border-radius: 10px; border: 2px solid var(--line-2); color: var(--ink); font: 700 clamp(20px, 6.4vw, 27px)/1 var(--mono); text-transform: uppercase; overflow: hidden;
+    background: linear-gradient(180deg, var(--surface-3) 0%, var(--surface) 22%, var(--surface) 78%, var(--surface-3) 100%); }
+  .letter-lock-dial::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--line); opacity: .7; }
+  .letter-lock-dial span { position: relative; display: block; height: 1em; line-height: 1; }
+  .letter-lock-dial.letter-lock-blank { background: transparent; border-style: dashed; border-color: var(--line); }
+  .letter-lock-dial.letter-lock-blank::before { display: none; }
+  .letter-lock-row.letter-lock-cur .letter-lock-dial { border-color: var(--line-2); background: linear-gradient(180deg, var(--surface-2), var(--surface) 30%, var(--surface) 70%, var(--surface-2)); border-style: solid; }
+  .letter-lock-row.letter-lock-cur .letter-lock-dial.letter-lock-filled { border-color: var(--ink-2); }
+  .letter-lock-row.letter-lock-cur .letter-lock-dial.letter-lock-caret { box-shadow: inset 0 -3px 0 var(--ink); }
+  .letter-lock-dial.letter-lock-filled span { animation: bump .15s; }
+  .letter-lock-dial.letter-lock-set { background: var(--p-teal); border-color: color-mix(in srgb, var(--p-teal) 60%, var(--ill-ink)); color: var(--p-paper); }
+  .letter-lock-dial.letter-lock-set::before { display: none; }
+  .letter-lock-dial.letter-lock-set::after { content: ""; position: absolute; bottom: 5px; left: 32%; right: 32%; height: 4px; border-radius: 2px; background: var(--p-paper); opacity: .85; }
+  .letter-lock-dial.letter-lock-near { background: var(--surface); border-color: var(--p-orange); }
+  .letter-lock-dial.letter-lock-near::before { top: 50%; left: 50%; width: 78%; aspect-ratio: 1; height: auto; border: 3px solid var(--p-orange); border-radius: 50%; transform: translate(-50%, -50%); opacity: 1; }
+  .letter-lock-dial.letter-lock-off { background: var(--surface-2); border-color: var(--line); color: var(--muted); }
+  .letter-lock-dial.letter-lock-off::before { opacity: .35; }
+  .letter-lock-dial.letter-lock-roll span { animation: letter-lock-roll .42s cubic-bezier(.2, .9, .3, 1.2) both; }
+  @keyframes letter-lock-roll { 0% { transform: translateY(-120%); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+  .letter-lock-pins { display: flex; flex-direction: column; gap: 2px; justify-self: start; }
+  .letter-lock-pins i { width: 12px; height: 4px; border-radius: 2px; background: var(--line); }
+  .letter-lock-pins i.letter-lock-set { background: var(--p-teal); }
+  .letter-lock-pins i.letter-lock-near { background: var(--p-orange); }
+  .letter-lock-msg { min-height: 20px; text-align: center; font-size: 14px; color: var(--ink-2); margin: 2px 0 6px; }
+  .letter-lock-msg b { letter-spacing: .12em; }
+  .letter-lock-kb { max-width: 440px; }
+  .letter-lock-kb button { position: relative; text-transform: uppercase; }
+  .letter-lock-kb button.letter-lock-set { background: var(--p-teal); color: var(--p-paper); }
+  .letter-lock-kb button.letter-lock-near { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 2px var(--p-orange); }
+  .letter-lock-kb button.letter-lock-off { background: var(--surface-2); color: var(--muted); opacity: .5; }
+  .letter-lock-kb button.wide { text-transform: none; }
+  .letter-lock-legend { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+  .letter-lock-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .letter-lock-legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+  .letter-lock-legend .letter-lock-set { background: var(--p-teal); }
+  .letter-lock-legend .letter-lock-near { box-shadow: inset 0 0 0 2px var(--p-orange); border-radius: 50%; }
+  .letter-lock-legend .letter-lock-off { background: var(--surface-3); }
+  @media (max-width: 380px), (max-height: 760px) { .letter-lock { --ll-dial: 44px; } .letter-lock-dial { aspect-ratio: 1 / 1.05; } .letter-lock-row { gap: 5px; } .letter-lock-plate { padding: 10px 8px 8px; gap: 5px; } .letter-lock-shackle { width: 104px; height: 34px; } .letter-lock-kb button { height: 48px; } }
+  `;
+
+  App.register({
+    id: 'letter-lock',
+    name: T('Letter Lock', 'Letterslot'),
+    cat: 'words',
+    desc: T('Crack the five-letter combination in six tries. Every dial tells you a little more.', 'Kraak de combinatie van vijf letters in zes pogingen. Elke draaischijf verraadt iets meer.'),
+    tags: 'letter lock letterslot word guess five letters woord raden vijf letters lingo combination slot',
+    daily: true,
+    score: { unit: 'moves', better: 'min' },
+    icon: '<path d="M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10"/><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 14v3M12 14v3M16 14v3"/>',
+    art: '<rect x="1" y="1" width="46" height="46" rx="11" fill="#4E9F5E" stroke="#231F2A" stroke-width="2"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>' +
+      '<ellipse cx="24" cy="42" rx="15" ry="2.6" fill="rgba(35,31,42,.24)"/>' +
+      '<path d="M14.5 21v-5.5a9.5 9.5 0 0 1 19 0V17" fill="none" stroke="#231F2A" stroke-width="7.6" stroke-linecap="round"/>' +
+      '<path d="M14.5 21v-5.5a9.5 9.5 0 0 1 19 0V17" fill="none" stroke="#D9DEE6" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M17.3 14.2a7 7 0 0 1 4.4-4.6" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<rect x="7" y="19" width="34" height="21" rx="5" fill="#F2C641" stroke="#231F2A" stroke-width="2"/>' +
+      '<path d="M9.5 22.5h29" stroke="rgba(255,255,255,.55)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<rect x="10" y="25" width="8" height="11" rx="2" fill="#2E9C9A" stroke="#231F2A" stroke-width="1.5"/>' +
+      '<rect x="20" y="25" width="8" height="11" rx="2" fill="#FBF6EA" stroke="#231F2A" stroke-width="1.5"/>' +
+      '<rect x="30" y="25" width="8" height="11" rx="2" fill="#FBF6EA" stroke="#231F2A" stroke-width="1.5"/>' +
+      '<path d="M12.3 33.2l1.7-5.4 1.7 5.4M12.9 31.5h2.2" fill="none" stroke="#FBF6EA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="24" cy="30.5" r="2.9" fill="none" stroke="#EE8E33" stroke-width="1.5"/>' +
+      '<path d="M22.9 29.2v2.6h2.2" fill="none" stroke="#231F2A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M32.6 28.2h2.8M34 28.2v5" fill="none" stroke="#8A8273" stroke-width="1.3" stroke-linecap="round"/>',
+    bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' opened', w + ' geopend') : null; },
+    help: T(`<p>Crack the lock: find the hidden five-letter word in at most <b>six tries</b>. Type a word and press <b>Try</b>; only real words count.</p>
+      <p>After each try every dial shows what it knows:</p><ul>
+      <li><b>Pin</b> (solid teal with a bar): the right letter in the right spot.</li>
+      <li><b>Ring</b> (orange circle): the letter is in the word, but in another spot.</li>
+      <li><b>Dead</b> (grey): the letter is not in the word (or not that many times).</li></ul>
+      <p>A letter that appears twice in your try only gets a pin or ring as often as it appears in the word. The little bars next to each row count your pins and rings; the keyboard remembers every letter.</p>
+      <p><b>Strict</b> mode: pins must stay put and ring letters must be used again. The daily lock is the same for everyone who plays in your language. Fewer tries is better.</p>`,
+    `<p>Kraak het slot: vind het verborgen woord van vijf letters in hooguit <b>zes pogingen</b>. Typ een woord en druk op <b>Raad</b>; alleen echte woorden tellen.</p>
+      <p>Na elke poging laat elke draaischijf zien wat hij weet:</p><ul>
+      <li><b>Pin</b> (effen blauwgroen met een streepje): de goede letter op de goede plek.</li>
+      <li><b>Ring</b> (oranje cirkel): de letter zit in het woord, maar op een andere plek.</li>
+      <li><b>Dood</b> (grijs): de letter zit niet in het woord (of niet zo vaak).</li></ul>
+      <p>Een letter die twee keer in je poging staat, krijgt alleen zo vaak een pin of ring als hij in het woord voorkomt. De streepjes naast elke rij tellen je pinnen en ringen; het toetsenbord onthoudt elke letter. De ij telt als twee letters.</p>
+      <p><b>Streng</b>: pinnen blijven staan en ringletters moet je opnieuw gebruiken. Het dagelijkse slot is voor iedereen in jouw taal hetzelfde. Minder pogingen is beter.</p>`),
+    css,
+    achievements: [
+      { id: 'first', name: T('Lucky pick', 'Gelukstreffer'), desc: T('Open the lock on your first try.', 'Open het slot in één poging.'), icon: 'star', test: (e) => e.win && e.score === 1 },
+      { id: 'two', name: T('Safecracker', 'Kluiskraker'), desc: T('Open the lock in two tries.', 'Open het slot in twee pogingen.'), icon: 'bolt', test: (e) => e.win && e.score === 2 },
+      { id: 'strict', name: T('By the book', 'Volgens het boekje'), desc: T('Open a lock in Strict mode.', 'Open een slot in de strenge modus.'), icon: 'check', test: (e) => e.win && e.data && e.data.mode === 'strict' },
+      { id: 'last', name: T('Last click', 'Laatste klik'), desc: T('Open the lock on your sixth try.', 'Open het slot bij je zesde poging.'), icon: 'flame', test: (e) => e.win && e.score === MAXTRY },
+      { id: 'w50', name: T('Locksmith', 'Slotenmaker'), desc: T('Open 50 locks.', 'Open 50 sloten.'), icon: 'trophy', test: () => App.records('letter-lock').get('stat:wins', 0) >= 50 },
+    ],
+
+    mount(root, ctx) {
+      const { h } = ctx;
+      // The language is fixed in daily/duel, so everyone gets a word from the same list.
+      const lang = ctx.option('lang', App.lang) === 'nl' ? 'nl' : 'en';
+      const mode = ctx.option('mode', 'std');
+      const L = lists(lang);
+      const answer = ctx.pick(L.answers);
+      let st = ctx.load();
+      if (!st || st.done || st.answer !== answer || st.mode !== mode) st = { answer, mode, tries: [] };
+      let cur = '', busy = false;
+
+      const seg = ctx.optionSeg('mode', [['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], 'std');
+      const bar = ctx.bar([{ key: 't', label: T('Try', 'Poging'), value: '1 / ' + MAXTRY }, { key: 'p', label: T('Pins', 'Pinnen'), value: '0 / 5', hl: true }]);
+      const shackle = ctx.svg('<path d="M20 50V26a44 22 0 0 1 88 0v24"/><path d="M20 50V26a44 22 0 0 1 88 0v24"/>', 'letter-lock-shackle', '0 0 128 46');
+      const plate = h('div', { class: 'letter-lock-plate', role: 'grid', 'aria-label': T('Combination lock', 'Combinatieslot') });
+      const lock = h('div', { class: 'letter-lock' }, shackle, plate);
+      const rows = ctx.range(MAXTRY).map(() => {
+        const dials = ctx.range(5).map(() => h('div', { class: 'letter-lock-dial letter-lock-blank', role: 'gridcell' }, h('span')));
+        const pins = h('div', { class: 'letter-lock-pins', 'aria-hidden': 'true' }, ctx.range(5).map(() => h('i')));
+        const el = h('div', { class: 'letter-lock-row', role: 'row' }, dials, pins);
+        plate.appendChild(el);
+        return { el, dials, pins };
+      });
+      const msg = h('div', { class: 'letter-lock-msg', 'aria-live': 'polite' });
+      const keyEls = {};
+      const kb = h('div', { class: 'kb letter-lock-kb' }, ROWS.map((row) => h('div', { class: 'r' }, row.split('').map((c) => {
+        if (c === '+') return h('button', { class: 'wide', onclick: submit }, T('Try', 'Raad'));
+        if (c === '-') return h('button', { class: 'wide', 'aria-label': T('Delete', 'Wissen'), onclick: back }, ctx.icon('backspace'));
+        return (keyEls[c] = h('button', { onclick: () => type(c) }, c));
+      }))));
+      const legend = h('div', { class: 'letter-lock-legend' },
+        h('span', null, h('i', { class: STATE[2] }), T('pin: right spot', 'pin: goede plek')),
+        h('span', null, h('i', { class: STATE[1] }), T('ring: elsewhere', 'ring: andere plek')),
+        h('span', null, h('i', { class: STATE[0] }), T('not in word', 'zit er niet in')));
+
+      function paintRow(k, word, fb, roll) {
+        const r = rows[k];
+        r.el.classList.remove('letter-lock-cur');
+        r.dials.forEach((d, i) => {
+          d.className = 'letter-lock-dial';
+          d.firstChild.textContent = word[i] || '';
+          if (fb) {
+            const apply = () => { d.classList.add(STATE[fb[i]]); if (roll) d.classList.add('letter-lock-roll'); };
+            if (roll) ctx.timeout(apply, i * 140); else apply();
+            d.setAttribute('aria-label', word[i].toUpperCase() + ': ' + [T('not in the word', 'niet in het woord'), T('elsewhere', 'andere plek'), T('right spot', 'goede plek')][fb[i]]);
+          } else if (!word[i]) d.classList.add('letter-lock-blank');
+        });
+        const sorted = fb ? fb.slice().sort((a, b) => b - a) : [];
+        r.pins.querySelectorAll('i').forEach((p, i) => { p.className = sorted[i] ? STATE[sorted[i]] : ''; });
+      }
+      function paintCurrent() {
+        const k = st.tries.length;
+        if (k >= MAXTRY || st.done) return;
+        const r = rows[k];
+        r.el.classList.add('letter-lock-cur');
+        r.dials.forEach((d, i) => {
+          d.className = 'letter-lock-dial' + (cur[i] ? ' letter-lock-filled' : '') + (i === cur.length ? ' letter-lock-caret' : '');
+          d.firstChild.textContent = cur[i] || '';
+        });
+      }
+      function paintKeys() {
+        const best = {};
+        for (const t of st.tries) for (let i = 0; i < 5; i++) best[t.word[i]] = Math.max(best[t.word[i]] ?? -1, t.fb[i]);
+        for (const c in keyEls) { keyEls[c].classList.remove(...STATE); if (c in best) keyEls[c].classList.add(STATE[best[c]]); }
+      }
+      function status() {
+        const k = st.tries.length;
+        bar.set('t', Math.min(k + 1, MAXTRY) + ' / ' + MAXTRY);
+        const last = st.tries[k - 1];
+        bar.set('p', (last ? last.fb.filter((x) => x === 2).length : 0) + ' / 5');
+      }
+      function say(text, shake) {
+        msg.textContent = text;
+        if (shake) { const r = rows[st.tries.length].el; r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); ctx.sfx.bad(); ctx.vibrate(20); }
+      }
+
+      function type(c) {
+        if (busy || st.done || cur.length >= 5) return;
+        cur += c; msg.textContent = '';
+        ctx.sfx.tap();
+        paintCurrent();
+      }
+      function back() {
+        if (busy || st.done || !cur) return;
+        cur = cur.slice(0, -1); msg.textContent = '';
+        paintCurrent();
+      }
+      function submit() {
+        if (busy || st.done) return;
+        if (cur.length < 5) return say(T('Five letters needed', 'Er zijn vijf letters nodig'), true);
+        if (!L.valid.has(cur)) return say(T('Not in the word list', 'Staat niet in de woordenlijst'), true);
+        if (st.tries.some((t) => t.word === cur)) return say(T('You already tried that word', 'Dat woord heb je al geprobeerd'), true);
+        if (mode === 'strict') { const err = strictError(cur, st.tries); if (err) return say(err, true); }
+        const fb = feedback(cur, answer);
+        st.tries.push({ word: cur, fb });
+        const k = st.tries.length - 1, won = cur === answer;
+        cur = '';
+        busy = true;
+        paintRow(k, st.tries[k].word, fb, true);
+        if (won || st.tries.length >= MAXTRY) st.done = true;
+        ctx.save(st);
+        ctx.timeout(() => {
+          busy = false;
+          paintKeys(); status();
+          if (won) end(true);
+          else if (st.done) end(false);
+          else { ctx.sfx.good(); paintCurrent(); }
+        }, 5 * 140 + 260);
+      }
+      function end(won) {
+        const n = st.tries.length, W = answer.toUpperCase();
+        const shareGrid = st.tries.map((t) => t.fb.map((x) => SHARE[x]).join(''));
+        const data = { mode, lang, tries: n };
+        ctx.clearSave();
+        if (won) {
+          lock.classList.add('letter-lock-open');
+          ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+          const had = ctx.best(mode) != null, nb = ctx.setBest(mode, n, 'min') && had;
+          msg.replaceChildren(T('Click! ', 'Klik! '), h('b', null, W));
+          ctx.timeout(() => ctx.finish({ win: true, score: n, data, shareGrid, title: n === 1 ? T('First try!', 'In één keer!') : T('Lock opened', 'Slot open'),
+            text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Tries', 'Pogingen'), n + ' / ' + MAXTRY, nb], [T('Word', 'Woord'), W]] }), 700);
+        } else {
+          msg.replaceChildren(T('The word was ', 'Het woord was '), h('b', null, W));
+          ctx.timeout(() => ctx.finish({ win: false, score: MAXTRY + 1, data, shareGrid, title: T('Still locked', 'Nog op slot'),
+            text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Word', 'Woord'), W]] }), 900);
+        }
+      }
+
+      ctx.keys((e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (/^[a-zA-Z]$/.test(e.key)) type(e.key.toLowerCase());
+        else if (e.key === 'Backspace') { e.preventDefault(); back(); }
+        else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      });
+
+      root.append(h('div', { class: 'g-row' }, seg), bar, lock, msg, kb, legend);
+      st.tries.forEach((t, k) => paintRow(k, t.word, t.fb, false));
+      paintKeys(); status(); paintCurrent();
+    },
+  });
+  // for the tests
+  if (App.byId && App.byId['letter-lock']) App.byId['letter-lock']._ll = { feedback, lists, strictError };
+})(window.App);

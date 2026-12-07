@@ -266,6 +266,7 @@
         nonogram: () => ({ size: 10 }),
         codebreaker: () => ({ len: 4 }),
         'lights-out': () => ({ lvl: r.pick([1, 2]) }),
+        kakuro: () => ({ level: r.pick(['easy', 'normal', 'normal', 'hard']) }),
       };
       return (presets[game.id] || (() => ({})))();
     },

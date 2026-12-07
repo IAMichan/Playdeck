@@ -26,18 +26,18 @@ The idea in one sentence: *"Wordle feeling × game night × rivalry with your fr
 - **Achievements**: about 60 badges, spread across games and modes ("First case solved", "Sudoku Expert in under 10 minutes", "Win 10 duels", "Game night with 6 players").
 - **Rivals**: every opponent gets their own card with the score between you ("You 7 – 5 Sanne"). That's the engine behind "just one more round".
 - **Profiles on one device**: handy for families. Each profile has an avatar and colour, plus a family leaderboard.
-- **Weekly theme**: three bonus tasks every week (seed per week), for example "Solve 3 Murderdokus on Hard".
+- **Weekly theme**: three bonus tasks every week (seed per week), for example "Win 2 games on Hard". Built: home screen, daily screen, +60 XP per task.
 - **Shareable results**: a neat card (image) or text with an emoji grid, just like Wordle.
 
 ## 3. Games (current plus new)
 
-**Logic**: Murderdoku ★, Sudoku, Binairo, Nonogram, Codebreaker, Lights Out, *Transit* (new: draw metro lines, get every passenger home)
-**Puzzle**: Double Up, Block Fit, Gem Swap, Minesweeper, Sliding Puzzle, Memory
-**Word**: Word Hunt, Hangman, Word Search, *Word Duel* (new: the same letters, who makes the most words in 60 seconds), *Draw & Guess* (one draws, the others guess), *Word Spies* (team word game with one-word hints)
+**Logic**: Murderdoku ★, Sudoku, Binairo, Nonogram, Codebreaker, Lights Out, *Transit* (new: draw metro lines, get every passenger home), *Kakuro*
+**Puzzle**: Double Up, Block Fit, Gem Swap, Minesweeper, Sliding Puzzle, Memory, *Merge* (slide and merge numbered orbs)
+**Word**: Word Hunt, Hangman, *Letter Lock* (crack a five-letter word in six tries), Word Search, *Word Duel* (new: the same letters, who makes the most words in 60 seconds), *Draw & Guess* (one draws, the others guess), *Word Spies* (team word game with one-word hints)
 **Arcade**: Snake, Tower Stack, Sky Hopper, Brick Breaker, Table Tennis (1 or 2 players), Sequence, Reflex, *Reaction Duel* (new: 2 to 4 players on one screen), *Hoops*, *Darts*, *Blaster Duel* (shots fly from one phone to the other), *Scrap Climb* (new: climb a junk tower with a plunger on a stick)
-**Board**: Tic-Tac-Toe, Four in a Row, Reversi, Dots and Boxes, *Sea Battle* (new, ideal for Nearby), *Pool*
+**Board**: Tic-Tac-Toe, Four in a Row, Reversi, Dots and Boxes, *Sea Battle* (new, ideal for Nearby), *Pool*, *Checkers* (international 10×10 and English 8×8), *Mancala*, *Dice Five* (dice game for 1 to 6 players)
 **Card**: Solitaire, *Crazy Eights* (new, 2 to 4 players, ideal for Nearby)
-**Party** (new): *Murderdoku race* (same case, who solves it first), *Quiz* (offline question bank), *Who am I?*
+**Party** (new): *Murderdoku race* (same case, who solves it first), *Quiz* (offline question bank), *Who am I?* (phone on your forehead, tilt to answer)
 
 Each game declares which modes it supports; the home screen and the lobby show this automatically.
 
