@@ -9,8 +9,19 @@
    A move is the list of squares the piece stands on: [from, landing, landing, ...], e.g. [61, 50] or [61, 39, 17].
    State (JSON): n, v, b (0 empty, 1 light man, 2 light king, -1 dark man, -2 dark king), turn, hm (half-moves
    without a capture or a man moving), h (position keys since the last irreversible move), ply,
-   cap (pieces captured by each side), kg (kings crowned by each side), mx (longest capture by each side).
-   Draw: the same position three times, or 25 (international) / 40 (English) moves per side without a capture or man move. */
+   cap (pieces captured by each side), kg (kings crowned by each side), mx (longest capture by each side),
+   eg ([pieces on the board, half-moves played] while an endgame count of the international rules runs, else [0, 0]).
+   Draw: the same position three times, or 25 (international) / 40 (English) moves per side without a capture or man move.
+   International endgame counts (FMJD Official Rules, article 6, the 16- and 5-move rules):
+   - three kings, two kings and one man, or one king and two men against a lone king: a draw after each player has
+     made 16 more moves;
+   - two kings, one king and one man, or one king against a lone king: a draw after each player has made 5 more moves.
+   The count starts with the first move after the position arises (the move that creates it does not count). A capture
+   always changes the configuration (4 → 3 → 2 pieces), so it starts a new count, e.g. a capture from three kings
+   against one to two kings against one starts the 5-move count afresh. A man crowning within the same configuration
+   (one king and two men → two kings and one man) does not restart it. Other material (men only against the king,
+   a lone man instead of a lone king, five or more pieces) has no count. English (WCDF) rules have no such count:
+   only repetition and the 40-move rule apply there. */
 (function () {
   'use strict';
   const T = App.T;
@@ -137,6 +148,29 @@
     if (!g) { g = gen(s.b.slice(), s.n, s.v !== 'eng', s.turn); cache.set(s, g); }
     return g;
   }
+  /* ---------- international endgame counts (FMJD art. 6) ---------- */
+  /** Pieces on the board when the 16- or 5-move rule applies to board b, else 0. */
+  function egKind(b) {
+    const k = [0, 0], m = [0, 0];
+    for (const v of b) if (v) (Math.abs(v) === 2 ? k : m)[v > 0 ? 0 : 1]++;
+    for (let lone = 0; lone < 2; lone++) {
+      const o = 1 - lone;
+      if (k[lone] !== 1 || m[lone] !== 0 || !k[o]) continue;
+      const t = k[o] + m[o];
+      if (t <= 3) return t + 1; // 4: three kings / 2K+1M / 1K+2M, 3: two kings / 1K+1M, 2: king against king
+    }
+    return 0;
+  }
+  /** Half-moves allowed in a count: each player 16 (four pieces) or 5 (two or three) moves. */
+  const egLimit = (kind) => (kind === 4 ? 32 : kind ? 10 : Infinity);
+  /** The count after a move to board nb (prev: the count before it, [kind, half-moves]). */
+  function egNext(prev, nb) {
+    const kind = egKind(nb);
+    return [kind, kind && kind === prev[0] ? prev[1] + 1 : 0];
+  }
+  const egOf = (s) => (s.v === 'eng' ? [0, 0] : s.eg || [egKind(s.b), 0]);
+  const egDraw = (eg) => eg[0] > 0 && eg[1] >= egLimit(eg[0]);
+
   const count = (b, side) => { let k = 0; for (const v of b) if (side === 0 ? v > 0 : v < 0) k++; return k; };
 
   /* ---------- evaluation ---------- */
@@ -171,18 +205,21 @@
   function think(s, maxD, budget, rng, noise) {
     const n = s.n, intl = s.v !== 'eng', t0 = performance.now();
     let nodes = 0, stop = false;
-    function negamax(b, side, depth, alpha, beta, ply) {
+    // eg: the international endgame count (a draw by the 16- or 5-move rule scores 0)
+    function negamax(b, side, depth, alpha, beta, ply, eg) {
       if ((++nodes & 511) === 0 && performance.now() - t0 > budget) stop = true;
       if (stop) return 0;
       const g = gen(b, n, intl, side);
       if (!g.list.length) return -WIN + ply;
+      if (intl && egDraw(eg)) return 0;
       // captures are forced: keep searching them past the horizon (quiescence), and forced single moves cost no depth
       if (depth <= 0 && (!g.cap || ply > 24)) return evalBoard(b, n, intl, side);
       const nd = g.list.length === 1 && ply < 30 ? depth : depth - 1;
       let best = -Infinity;
       const list = g.list.length > 1 && !g.cap ? orderQuiet(b, g.list, side) : g.list;
       for (const m of list) {
-        const v = -negamax(make(b, n, m), 1 - side, nd, -beta, -alpha, ply + 1);
+        const nb = make(b, n, m);
+        const v = -negamax(nb, 1 - side, nd, -beta, -alpha, ply + 1, intl ? egNext(eg, nb) : eg);
         if (stop) return 0;
         if (v > best) best = v;
         if (v > alpha) alpha = v;
@@ -194,14 +231,15 @@
       const promo = side === 0 ? 0 : n - 1;
       return list.map((m) => [m, Math.abs(b[m.p[0]]) === 1 && Math.floor(m.p[1] / n) === promo ? 1 : 0]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
     }
-    const root = gen(s.b.slice(), n, intl, s.turn).list;
+    const root = gen(s.b.slice(), n, intl, s.turn).list, eg0 = egOf(s);
     if (root.length === 1) return root[0].p;
     let order = rng.shuffle(root.slice()), bestMove = order[0];
     for (let d = 1; d <= maxD; d++) {
       let alpha = -Infinity, bm = null;
       const sc = new Map();
       for (const m of order) {
-        let v = -negamax(make(s.b, n, m), 1 - s.turn, d - 1, -Infinity, -alpha, 1);
+        const nb = make(s.b, n, m);
+        let v = -negamax(nb, 1 - s.turn, d - 1, -Infinity, -alpha, 1, intl ? egNext(eg0, nb) : eg0);
         if (stop) break;
         if (noise) v += (rng.next() - 0.5) * noise * 2;
         sc.set(m, v);
@@ -227,7 +265,7 @@
         if (r < R) b[sq] = -1;
         else if (r >= n - R) b[sq] = 1;
       }
-      return { n, v, b, turn: 0, hm: 0, h: [key(b, 0)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0] };
+      return { n, v, b, turn: 0, hm: 0, h: [key(b, 0)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0], eg: [0, 0] };
     },
     moves: (s) => legalOf(s).list.map((m) => m.p),
     apply(s, path) {
@@ -241,7 +279,8 @@
       cap[me] += caps.length;
       if (crowned) kg[me]++;
       if (caps.length > mx[me]) mx[me] = caps.length;
-      return { n, v: s.v, b: nb, turn, hm: irreversible ? 0 : s.hm + 1, h: irreversible ? [k] : s.h.concat(k), ply: s.ply + 1, cap, kg, mx };
+      const eg = s.v === 'eng' ? [0, 0] : egNext(egOf(s), nb);
+      return { n, v: s.v, b: nb, turn, hm: irreversible ? 0 : s.hm + 1, h: irreversible ? [k] : s.h.concat(k), ply: s.ply + 1, cap, kg, mx, eg };
     },
     result(s) {
       if (!legalOf(s).list.length) return { winner: 1 - s.turn, reason: count(s.b, s.turn) ? 'blocked' : 'taken' };
@@ -249,11 +288,19 @@
       let reps = 0;
       for (const x of s.h) if (x === last) reps++;
       if (reps >= 3) return { winner: -1, reason: 'repetition' };
+      const eg = egOf(s);
+      if (egDraw(eg)) return { winner: -1, reason: eg[0] === 4 ? 'sixteen' : 'five' };
       if (s.hm >= quietLimit(s)) return { winner: -1, reason: 'quiet' };
       return null;
     },
     score: (s, i) => count(s.b, i),
-    evaluate: (s, p) => evalBoard(s.b, s.n, s.v !== 'eng', p),
+    evaluate: (s, p) => (egDraw(egOf(s)) ? 0 : evalBoard(s.b, s.n, s.v !== 'eng', p)),
+    /** The running international endgame count: { rule: 16 | 5, left: moves left for the side to move } or null. */
+    endgame(s) {
+      const eg = egOf(s);
+      if (!eg[0]) return null;
+      return { rule: eg[0] === 4 ? 16 : 5, left: Math.max(0, Math.ceil((egLimit(eg[0]) - eg[1]) / 2)) };
+    },
     ai(s, level, rng) {
       const ms = legalOf(s).list;
       if (!ms.length) return null;
@@ -303,6 +350,8 @@
     blocked: T('No moves left.', 'Geen zetten meer.'),
     repetition: T('Draw: the same position three times.', 'Remise: drie keer dezelfde stand.'),
     quiet: T('Draw: too long without a capture or a man moving.', 'Remise: te lang niet geslagen en geen schijf verzet.'),
+    sixteen: T('Draw: 16-move rule.', 'Remise: 16-zettenregel.'),
+    five: T('Draw: 5-move rule.', 'Remise: 5-zettenregel.'),
   };
 
   const game = App.registerBoardGame({
@@ -317,14 +366,16 @@
       + '<h3>International (10×10)</h3><ul><li>Men may also capture backwards.</li><li>Kings <b>fly</b>: they move and capture along a whole diagonal and may land on any empty square behind the piece they take.</li>'
       + '<li>You must take the <b>most pieces</b> possible. Captured pieces are removed at the end of the move and can\'t be jumped twice.</li></ul>'
       + '<h3>English (8×8)</h3><ul><li>Men only move and capture forwards.</li><li>Kings move and capture one square at a time, in any direction.</li><li>You may choose which capture to make, but must finish it. A man that is crowned during a capture stops there.</li></ul>'
-      + '<h3>The end</h3><p>You win when your opponent has no pieces left or can\'t move. It is a draw when the same position appears three times, or after 25 (10×10) or 40 (8×8) moves each without a capture or a man moving.</p>',
+      + '<h3>The end</h3><p>You win when your opponent has no pieces left or can\'t move. It is a draw when the same position appears three times, or after 25 (10×10) or 40 (8×8) moves each without a capture or a man moving.</p>'
+      + '<p>10×10 endgames against a lone king: with three kings, two kings and a man, or a king and two men it is a draw after 16 more moves each; with two kings, a king and a man, or one king after 5 more moves each.</p>',
       '<p>Wit begint. Tik een eigen stuk aan (stukken die kunnen zetten hebben een ring) en tik daarna waar het heen moet. Sla je meerdere stukken in één zet, tik dan het veld waar je stuk eindigt; kan dat via verschillende routes, tik dan de velden onderweg aan. Met de pijltjes en Enter of Spatie gaat het ook.</p>'
       + '<ul><li><b>Schijven</b> zetten één veld schuin vooruit.</li><li><b>Slaan</b>: spring over een stuk van de ander naar het lege veld er direct achter. Kun je daarna weer slaan, dan moet dat: de hele reeks is één zet. Slaan is <b>verplicht</b>.</li>'
       + '<li>Een schijf die zijn zet op de overkant eindigt, wordt een <b>dam</b> (met kroon).</li></ul>'
       + '<h3>Internationaal (10×10)</h3><ul><li>Schijven mogen ook achteruit slaan.</li><li>Dammen <b>vliegen</b>: ze zetten en slaan over een hele diagonaal en mogen op elk leeg veld achter het geslagen stuk landen.</li>'
       + '<li>Je moet <b>zoveel mogelijk</b> stukken slaan (meerslag gaat voor). Geslagen stukken gaan pas aan het eind van de zet van het bord en mag je niet twee keer overspringen.</li></ul>'
       + '<h3>Engels (8×8)</h3><ul><li>Schijven zetten en slaan alleen vooruit.</li><li>Dammen zetten en slaan één veld tegelijk, in elke richting.</li><li>Je kiest zelf welke slag je maakt, maar moet hem afmaken. Een schijf die tijdens het slaan dam wordt, stopt daar.</li></ul>'
-      + '<h3>Einde</h3><p>Je wint als de ander geen stukken meer heeft of niet meer kan zetten. Remise is het als dezelfde stand drie keer voorkomt, of na 25 (10×10) of 40 (8×8) zetten per kant zonder slaan of schijfzet.</p>'),
+      + '<h3>Einde</h3><p>Je wint als de ander geen stukken meer heeft of niet meer kan zetten. Remise is het als dezelfde stand drie keer voorkomt, of na 25 (10×10) of 40 (8×8) zetten per kant zonder slaan of schijfzet.</p>'
+      + '<p>Eindspel op 10×10 tegen één dam: met drie dammen, twee dammen en een schijf of een dam en twee schijven is het remise na nog 16 zetten per kant; met twee dammen, een dam en een schijf of één dam na nog 5 zetten per kant.</p>'),
     players: { min: 2, max: 2 },
     options: [{ key: 'variant', label: T('Rules', 'Regels'), choices: [['intl', T('International 10×10', 'Internationaal 10×10')], ['eng', T('English 8×8', 'Engels 8×8')]], def: 'intl' }],
     achievements: [
@@ -467,6 +518,8 @@
           const g = legalOf(S);
           const parts = [h('b', null, SIDE[S.turn]), ' (' + names[S.turn] + T(') to move', ') aan zet')];
           if (g.cap) parts.push(' · ', h('span', { class: 'must' }, T('must capture', 'moet slaan')));
+          const eg = rules.endgame(S);
+          if (eg) parts.push(' · ' + T(eg.rule + '-move rule: ' + eg.left + (eg.left === 1 ? ' move' : ' moves') + ' left', eg.rule + '-zettenregel: nog ' + eg.left + (eg.left === 1 ? ' zet' : ' zetten')));
           if (cand && cand.length > 1 && new Set(cand.map((p) => p[p.length - 1])).size === 1) parts.push(' · ', T('several routes: tap a ringed square', 'meerdere routes: tik een veld met ring'));
           else if (last) parts.push(' · ' + notation(n, last, prevTook));
           status.replaceChildren(...parts);
@@ -496,7 +549,12 @@
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);
-    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect()) }));
+    c.finish = (o) => {
+      // a draw: say which rule ended it
+      const r = final && final.info.result, why = r && r.winner === -1 && REASON[r.reason];
+      const text = why ? why + (o && o.text ? ' ' + o.text : '') : o && o.text;
+      return ctx.finish(Object.assign({}, o, { text, data: Object.assign({}, o && o.data, collect()) }));
+    };
     return mount0.call(this, root, c);
   };
 })();

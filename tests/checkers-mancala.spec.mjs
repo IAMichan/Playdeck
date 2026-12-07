@@ -68,6 +68,59 @@ test.describe('checkers', () => {
     expect(r.crown).toEqual([[17, 3]]); // crowned during the capture: the move ends there
   });
 
+  test('rules: the 16- and 5-move endgame counts (international)', async ({ page }) => {
+    await skipIntros(page);
+    await page.goto('./#/checkers');
+    const r = await page.evaluate(() => {
+      const R = App.byId.checkers.rules;
+      const st = (n, v, pieces, turn = 0, eg) => { const b = Array(n * n).fill(0); for (const [i, x] of pieces) b[i] = x; const s = { n, v, b, turn, hm: 0, h: [1], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0] }; if (eg) s.eg = eg; return s; };
+      const pieces = (s) => s.b.filter((x) => x).length;
+      const endsWell = (res) => !res || res.reason === 'sixteen' || res.reason === 'five';
+      /** A quiet move that loses nothing, gives nothing away and preferably reaches a new position. */
+      const safe = (s) => {
+        const ok = R.moves(s).filter((m) => { const t = R.apply(s, m); return pieces(t) === pieces(s) && endsWell(R.result(t)) && R.moves(t).every((mm) => pieces(R.apply(t, mm)) === pieces(t)); });
+        return ok.find((m) => !s.h.includes(R.apply(s, m).h.at(-1))) || ok[0];
+      };
+      /** Plays safe moves until the game ends (or max half-moves); returns the half-moves played and the result. */
+      const run = (s, max = 200) => { let k = 0, res = null; while (!(res = R.result(s)) && k < max) { const m = safe(s); if (!m) return { k, stuck: true }; s = R.apply(s, m); k++; } return { k, res, eg: s.eg, pieces: pieces(s) }; };
+      const kings3 = st(10, 'intl', [[92, 2], [94, 2], [96, 2], [9, -2]]); // the lone king holds the long diagonal
+      const kings2 = st(10, 'intl', [[92, 2], [94, 2], [9, -2]]);
+      // the lone king takes one of three kings: the 5-move count starts afresh
+      const take = R.apply(st(10, 'intl', [[45, -2], [56, 2], [1, 2], [3, 2]], 1, [4, 20]), [45, 89]);
+      // a capture from five pieces to three kings against one starts the 16-move count
+      const into = R.apply(st(10, 'intl', [[56, 2], [96, 2], [98, 2], [45, -1], [9, -2]]), [56, 34]);
+      // crowning a man within the same configuration does not restart the count
+      const crown = R.apply(st(10, 'intl', [[98, 2], [12, 1], [72, 1], [49, -2]], 0, [4, 5]), [12, 1]);
+      const near = st(10, 'intl', [[92, 2], [94, 2], [96, 2], [9, -2]], 0, [4, 31]);
+      return {
+        start3: R.endgame(kings3), start2: R.endgame(kings2),
+        k3: run(kings3), k2: run(kings2),
+        take: { eg: take.eg, res: R.result(take), left: R.endgame(take), after: run(take) },
+        into: { eg: into.eg, left: R.endgame(into) },
+        crown: { eg: crown.eg, king: crown.b[1] },
+        near: { left: R.endgame(near), ai: Array.isArray(R.ai(near, 2, App.makeRng(3))), evalAfter: R.evaluate(R.apply(near, R.moves(near)[0]), 0) },
+        eng: { start: R.endgame(st(8, 'eng', [[56, 2], [58, 2], [60, 2], [7, -2]])), run: run(st(8, 'eng', [[56, 2], [7, -2]]), 12) },
+      };
+    });
+    expect(r.start3).toEqual({ rule: 16, left: 16 });
+    expect(r.start2).toEqual({ rule: 5, left: 5 });
+    // exactly 16 moves each (32 half-moves), resp. 5 moves each (10 half-moves)
+    expect(r.k3).toMatchObject({ k: 32, res: { winner: -1, reason: 'sixteen' }, pieces: 4 });
+    expect(r.k2).toMatchObject({ k: 10, res: { winner: -1, reason: 'five' }, pieces: 3 });
+    expect(r.take.eg).toEqual([3, 0]);
+    expect(r.take.res).toBeNull();
+    expect(r.take.left).toEqual({ rule: 5, left: 5 });
+    expect(r.take.after).toMatchObject({ k: 10, res: { winner: -1, reason: 'five' } });
+    expect(r.into).toEqual({ eg: [4, 0], left: { rule: 16, left: 16 } });
+    expect(r.crown).toEqual({ eg: [4, 6], king: 2 });
+    expect(r.near.left).toEqual({ rule: 16, left: 1 });
+    expect(r.near.ai).toBe(true);
+    expect(r.near.evalAfter).toBe(0);
+    // English rules have no such count
+    expect(r.eng.start).toBeNull();
+    expect(r.eng.run).toMatchObject({ k: 12, res: null, eg: [0, 0] }); // king against king: well past 5 moves each, no draw
+  });
+
   for (const variant of ['intl', 'eng']) {
     test(`a full computer game ends (${variant})`, async ({ page }) => {
       await skipIntros(page);
