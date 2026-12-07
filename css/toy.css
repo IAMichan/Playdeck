@@ -95,6 +95,9 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .btn.sm { height: 34px; border-radius: 10px; box-shadow: var(--toy-sm); }
 .btn.sm:active { transform: translateY(2px); }
 .btn.lg { height: 52px; border-radius: 15px; font-size: 16px; }
+.btn.lg svg { width: 20px; height: 20px; }
+.btn.danger { background: #D6453D; color: #fff; border-color: var(--edge); }
+.btn.danger:hover { opacity: 1; filter: brightness(1.06); }
 .btn.on { background: var(--accent-soft); border-color: var(--edge); color: var(--ink); }
 .btn:disabled { box-shadow: none; }
 
