@@ -74,7 +74,31 @@
   S.theme.apply();
   App.ready.then(route);
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  /* ---------- offline: is everything on this device? ----------
+     ask('status') or ask('repair') (fetches what is missing) → Promise<{ total, missing: [urls] }>,
+     or null without a service worker. Every start quietly fills any gaps while there is a connection,
+     and asks the browser to keep the files (otherwise it may clear them when space runs low). */
+  App.offline = {
+    supported: () => 'serviceWorker' in navigator && location.protocol !== 'file:',
+    async ask(kind) {
+      if (!App.offline.supported()) return null;
+      const reg = await navigator.serviceWorker.ready;
+      const sw = reg.active;
+      if (!sw) return null;
+      return await new Promise((resolve) => {
+        const ch = new MessageChannel();
+        const t = setTimeout(() => resolve(null), kind === 'repair' ? 120000 : 10000);
+        ch.port1.onmessage = (e) => { clearTimeout(t); resolve(e.data); };
+        sw.postMessage({ offline: kind || 'status' }, [ch.port2]);
+      });
+    },
+  };
+
+  if (App.offline.supported()) {
+    navigator.serviceWorker.ready.then(() => {
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      if (navigator.onLine) setTimeout(() => App.offline.ask('repair').catch(() => {}), 4000);
+    });
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('sw.js').then((reg) => {
         reg.addEventListener('updatefound', () => {

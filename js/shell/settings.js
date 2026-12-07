@@ -5,7 +5,7 @@
   const S = App.shell;
   const C = App.cloud;
 
-  const row = (title, sub, ctrl) => h('div', { class: 'settings-row' }, h('div', null, h('b', null, title), h('small', null, sub)), ctrl);
+  const row = (title, sub, ctrl) => h('div', { class: 'settings-row' }, h('div', null, h('b', null, title), sub instanceof Node ? sub : h('small', null, sub)), ctrl);
   const toggle = (k, d) => { const i = h('input', { type: 'checkbox', checked: store.get(k, d), onchange: () => store.set(k, i.checked) }); return h('label', { class: 'toggle' }, i, h('i')); };
   const seg = (opts, current, pick) => h('div', { class: 'seg' }, opts.map(([v, l]) =>
     h('button', { class: current === v ? 'active' : '', onclick: (e) => {
@@ -145,6 +145,34 @@
     }, { wide: true });
   };
 
+  /** Row that shows whether the whole app is on this device, so you can check before a flight. */
+  function offlineRow() {
+    if (!App.offline || !App.offline.supported()) return null;
+    const sub = h('small', { class: 'off-line' }, T('Checking…', 'Controleren…'));
+    const btn = h('button', { class: 'btn sm', disabled: true, onclick: () => run('repair') }, T('Download', 'Downloaden'));
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
+    async function run(kind) {
+      btn.disabled = true;
+      if (kind === 'repair') sub.textContent = T('Downloading…', 'Downloaden…');
+      const r = await App.offline.ask(kind).catch(() => null);
+      if (!sub.isConnected) return;
+      const games = App.games.length;
+      if (!r) { sub.textContent = T('Reload the page once to make Playdeck available offline.', 'Herlaad de pagina één keer om Playdeck offline beschikbaar te maken.'); btn.disabled = false; return; }
+      const ok = !r.missing.length;
+      sub.textContent = ok
+        ? T(`Ready: the app and all ${games} games are on this device. Nearby and game night work without internet too.`, `Klaar: de app en alle ${games} spellen staan op dit toestel. Dichtbij en spelavond werken ook zonder internet.`)
+          + (ios ? T(' Tip: add Playdeck to your Home Screen, otherwise Safari may clear these files after a while.', ' Tip: zet Playdeck op je beginscherm, anders kan Safari deze bestanden na een tijdje wissen.') : '')
+        : (navigator.onLine
+          ? T(`${r.missing.length} of ${r.total} files are not on this device yet. Tap Download.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Tik op Downloaden.`)
+          : T(`${r.missing.length} of ${r.total} files are not on this device yet. Download them once you are online.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Download ze zodra je online bent.`));
+      sub.classList.toggle('ok', ok);
+      btn.hidden = ok;
+      btn.disabled = !navigator.onLine;
+    }
+    run('status');
+    return row(T('Offline', 'Offline'), sub, btn);
+  }
+
   S.openSettings = function () {
     const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
@@ -158,6 +186,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        offlineRow(),
         row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
