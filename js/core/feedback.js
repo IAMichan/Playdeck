@@ -7,7 +7,7 @@
       ms === Infinity keeps the toast until the button is used. */
   App.toast = function (msg, ms, action) {
     const box = document.getElementById('toasts');
-    const t = h('div', { class: action ? 'toast has-action' : 'toast' }, msg);
+    const t = h('div', { class: action ? 'toast has-action' : 'toast', role: 'status' }, action ? h('span', { class: 'toast-msg' }, msg) : msg);
     const close = () => {
       t.classList.add('out');
       setTimeout(() => t.remove(), 300);
