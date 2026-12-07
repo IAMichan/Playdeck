@@ -204,6 +204,17 @@
     },
     dailyResult: (gameId, date) => P.get('daily:' + (date || App.today()) + ':' + gameId, null),
     setDailyResult(gameId, res, date) { P.set('daily:' + (date || App.today()) + ':' + gameId, res); },
+    /** A started daily attempt ({ at, time }): opening a daily puzzle is your one attempt. */
+    dailyAttempt: (gameId, date) => P.get('dailytry:' + (date || App.today()) + ':' + gameId, null),
+    setDailyAttempt(gameId, v, date) { P.set('dailytry:' + (date || App.today()) + ':' + gameId, v); },
+    /** An attempt that was left or restarted without a saved position counts as not completed,
+        so you cannot look at the puzzle, quit and start again with a fresh clock. */
+    forfeitDaily(game, date) {
+      const res = { at: Date.now(), win: false, score: null, hints: 0, abandoned: true };
+      App.progress.setDailyResult(game.id, res, date);
+      if (App.online && (!date || date === App.today())) App.online.submitDaily(game, res).catch(() => {});
+      return res;
+    },
     dailyDoneCount: (date) => App.progress.dailyGames(date).filter((g) => App.progress.dailyResult(g.id, date)).length,
 
     /* ---------- rivals ---------- */

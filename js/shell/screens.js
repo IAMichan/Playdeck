@@ -45,7 +45,7 @@
       const r = PR.dailyResult(g.id);
       const row = h('button', { class: 'daily-row' + (r ? ' done' : ''), onclick: () => S.go('#/daily/' + g.id) },
         S.gameIcon(g),
-        h('div', { class: 'dr-main' }, h('b', null, g.name), h('small', { class: 'dr-sub' }, r ? (r.win ? T('Done · ', 'Voltooid · ') + PR.formatScore(g, r.score) : T('Not completed', 'Niet gehaald')) : levelText(PR.dailyOptions(g)))),
+        h('div', { class: 'dr-main' }, h('b', null, g.name), h('small', { class: 'dr-sub' }, r ? (r.win ? T('Done · ', 'Voltooid · ') + PR.formatScore(g, r.score) : r.abandoned ? T('Stopped early · not completed', 'Tussentijds gestopt · niet gehaald') : T('Not completed', 'Niet gehaald')) : levelText(PR.dailyOptions(g)))),
         r ? h('span', { class: 'dr-state ' + (r.win ? 'win' : 'lose') }, icon(r.win ? 'check' : 'x')) : h('span', { class: 'btn sm primary' }, T('Play', 'Speel')));
       if (App.online.enabled()) App.online.dailyCount(g).then((c) => { if (c && c.players) row.querySelector('.dr-sub').append(T(` · ${c.players} ${c.players === 1 ? 'player' : 'players'} today`, ' · ' + c.players + ' spelers vandaag')); }).catch(() => {});
       return row;
@@ -56,7 +56,7 @@
         h('div', { class: 'dh-main' },
           h('b', null, T(`${done} of ${games.length} done`, done + ' van ' + games.length + ' voltooid')),
           h('div', { class: 'progress' }, h('i', { style: { width: (done / Math.max(1, games.length)) * 100 + '%' } })),
-          h('small', null, T(`New puzzles in ${Math.floor(left / 60)} h ${left % 60} min. Everyone plays the same puzzles; only your first attempt counts.`, 'Nieuwe puzzels over ' + Math.floor(left / 60) + ' u ' + (left % 60) + ' min. Iedereen speelt dezelfde puzzels; alleen je eerste poging telt.')))),
+          h('small', null, T(`New puzzles in ${Math.floor(left / 60)} h ${left % 60} min. Everyone plays the same puzzles; only your first attempt counts, and quitting halfway counts as not completed.`, 'Nieuwe puzzels over ' + Math.floor(left / 60) + ' u ' + (left % 60) + ' min. Iedereen speelt dezelfde puzzels; alleen je eerste poging telt, en tussentijds stoppen telt als niet gehaald.')))),
       list,
       done ? h('button', { class: 'btn block', onclick: () => App.share({ text: dailySummary(), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your day', 'Deel je dag')) : null,
       App.online.enabled() ? section(T("Today's leaderboards", 'Ranglijsten van vandaag'), boardTabs(games)) : h('p', { class: 'pg-note' }, T("Go online to see today's world leaderboard.", 'Ga online om de wereldranglijst van vandaag te zien.')),

@@ -11,7 +11,7 @@
 
   /** session: { mode, seed?, options?, date?, duel?, players?, net? } (solo by default) */
   S.mount = function (game, root, session) {
-    session = session || { mode: 'solo' };
+    session = rankedAttempt(game, session || { mode: 'solo' });
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
     root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
@@ -21,6 +21,8 @@
       home: () => S.go('#/'),
       played: (win) => S.meta.played(game.id, win),
       finish: (o) => S.finish(game, ctx, o, hooks),
+      // daily: remember the clock of the attempt, so leaving and resuming never gives back time
+      onTime: session.ranked && session.mode === 'daily' ? trackTime(game, session) : null,
     };
     const ctx = App.makeContext(game, stage, hooks);
     current = { game, ctx, root, session };
@@ -43,6 +45,44 @@
       setTimeout(() => S.openHelp(game), 250);
     }
   };
+
+  /** Daily and duel results go on leaderboards and the head-to-head score, so only the first attempt
+      counts. Opening the puzzle is that attempt: quit it and come back without a saved position (or
+      restart it) and it counts as not completed; whatever you play after that is practice. Games that
+      save their progress continue the same attempt, with the clock where you left it.
+      Solo, levels and records are for yourself: there you can retry as often as you like. */
+  function rankedAttempt(game, session) {
+    const s = Object.assign({}, session);
+    delete s.ranked; delete s.timeFloor;
+    if (s.probe) return s;
+    if (s.mode === 'duel') { s.ranked = true; return s; } // the duel screen marks it played on start
+    if (s.mode !== 'daily') return s;
+    const PR = App.progress, date = s.date;
+    if (PR.dailyResult(game.id, date)) return s; // already counted: this is practice
+    const att = PR.dailyAttempt(game.id, date);
+    if (!att) {
+      PR.setDailyAttempt(game.id, { at: Date.now(), time: 0 }, date);
+      s.ranked = true;
+      return s;
+    }
+    if (store.get(App.profile.key('g:' + game.id + ':save:daily:' + date), null) != null) {
+      s.ranked = true;
+      s.timeFloor = att.time || 0;
+      return s;
+    }
+    PR.forfeitDaily(game, date);
+    setTimeout(() => App.toast(T('You had already started this challenge. It counts as not completed; this round is practice.', 'Je was al aan deze uitdaging begonnen. Die telt als niet gehaald; dit potje is oefenen.')), 400);
+    return s;
+  }
+  function trackTime(game, session) {
+    let last = -1;
+    return (sec) => {
+      if (sec === last) return;
+      last = sec;
+      const PR = App.progress, att = PR.dailyAttempt(game.id, session.date);
+      if (att && !PR.dailyResult(game.id, session.date)) PR.setDailyAttempt(game.id, Object.assign({}, att, { time: sec }), session.date);
+    };
+  }
 
   S.unmount = function () {
     if (current) { current.ctx._cleanup(); current = null; }
@@ -96,7 +136,8 @@
   /** Bar above the game showing which mode you are playing in. */
   S.modeBanner = function (game, s) {
     const lv = Object.values(s.options || {}).join(' · ');
-    if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), T(' · everyone plays this puzzle today', ' · iedereen speelt vandaag deze puzzel')));
+    if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()),
+      s.ranked ? T(' · everyone plays this puzzle today; only your first attempt counts', ' · iedereen speelt vandaag deze puzzel; alleen je eerste poging telt') : T(' · practice, your first attempt already counts', ' · oefenen, je eerste poging telt al')));
     if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
     if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))));
     if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander'))),

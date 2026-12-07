@@ -22,6 +22,7 @@
     const usedOptions = {};
     const saveKey = session.probe ? null : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
+    let timeFloor = session.timeFloor || 0; // daily: clock of the attempt you are resuming
     const ctx = {
       game, root, h, svg: App.svg, icon: App.icon,
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked,
@@ -173,11 +174,17 @@
       },
       timer(onTick) {
         let start = 0, acc = 0, running = false, id = null;
+        const tick = () => { const s = t.get(); if (onTick) onTick(s); if (hooks.onTime) hooks.onTime(s); };
         const t = {
           get() { return Math.floor((acc + (running ? performance.now() - start : 0)) / 1000); },
-          start() { if (running) return; running = true; start = performance.now(); id = setInterval(() => onTick && onTick(t.get()), 250); onTick && onTick(t.get()); },
+          start() { if (running) return; running = true; start = performance.now(); id = setInterval(tick, 250); tick(); },
           stop() { if (!running) return; acc += performance.now() - start; running = false; clearInterval(id); },
-          reset(sec) { t.stop(); acc = (sec || 0) * 1000; onTick && onTick(t.get()); },
+          reset(sec) {
+            t.stop();
+            // resuming a daily attempt: the clock never goes back to before you left
+            if (timeFloor) { sec = Math.max(sec || 0, timeFloor); timeFloor = 0; }
+            acc = (sec || 0) * 1000; onTick && onTick(t.get());
+          },
           get running() { return running; },
         };
         cleanups.push(() => t.stop());
