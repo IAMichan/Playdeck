@@ -6,7 +6,12 @@
 
   S.brandMark = () => App.svg('<rect x="2" y="2" width="28" height="28" rx="8" fill="currentColor" stroke="none"/><rect x="8" y="8" width="7" height="7" rx="2" fill="var(--bg)" stroke="none"/><rect x="17" y="8" width="7" height="7" rx="3.5" fill="var(--bg)" stroke="none"/><rect x="8" y="17" width="7" height="7" rx="3.5" fill="var(--bg)" stroke="none"/><rect x="17" y="17" width="7" height="7" rx="2" fill="#2B59FF" stroke="none"/>', 'brand-mark', '0 0 32 32');
 
-  S.gameIcon = (g, cls) => h('div', { class: 'gi ' + (cls || ''), style: { '--c': App.CATS[g.cat].color } }, App.svg(g.icon));
+  /** Spelicoon: de geïllustreerde tegel als die er is, anders het lijnicoon. */
+  S.gameIcon = (g, cls) => {
+    const art = g.art || (App.GAME_ART || {})[g.id];
+    if (art) return h('div', { class: 'gi art ' + (cls || '') }, App.svg(art, null, '0 0 48 48'));
+    return h('div', { class: 'gi ' + (cls || ''), style: { '--c': App.CATS[g.cat].color } }, App.svg(g.icon));
+  };
 
   S.topbar = function (game, session) {
     if (!game) {
@@ -29,6 +34,8 @@
     const hs = location.hash;
     if (hs.startsWith('#/daily/')) return '#/daily';
     if (hs === '#/party') return '#/party';
+    const lv = /^#\/([a-z0-9-]+)\/level\//.exec(hs);
+    if (lv) return '#/' + lv[1] + '/levels';
     const m = /^#\/(nearby|online|join)/.exec(hs);
     return m ? '#/' + (m[1] === 'join' ? 'online' : m[1]) : '#/';
   }

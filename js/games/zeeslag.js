@@ -4,17 +4,27 @@
    Beide vloten staan in de state (beide toestellen passen dezelfde zetten toe); de weergave
    toont alleen de vloot van de lokale speler. */
 (function () {
-  const S = 10, N = 100;
-  const FLEET = [5, 4, 3, 3, 2];
-  const NAMES = ['Vliegdekschip', 'Slagschip', 'Kruiser', 'Onderzeeër', 'Torpedojager'];
-  const TOTAL = FLEET.reduce((a, b) => a + b, 0);
-  const COLS = 'ABCDEFGHIJ';
+  /* Vloten per variant. De gekozen zee (grootte, vloot, eilanden) staat in de state; bind(s) zet de
+     modulevariabelen hieronder voor de regels en de weergave (er speelt maar één potje tegelijk). */
+  const FLEETS = {
+    klassiek: { S: 10, fleet: [5, 4, 3, 3, 2], names: ['Vliegdekschip', 'Slagschip', 'Kruiser', 'Onderzeeër', 'Torpedojager'] },
+    klein: { S: 8, fleet: [4, 3, 2, 2], names: ['Slagschip', 'Kruiser', 'Torpedojager', 'Patrouilleboot'] },
+    groot: { S: 12, fleet: [5, 4, 4, 3, 3, 2, 2], names: ['Vliegdekschip', 'Slagschip', 'Fregat', 'Kruiser', 'Onderzeeër', 'Torpedojager', 'Patrouilleboot'] },
+    snel: { S: 10, fleet: [3, 3, 2, 2, 2, 1, 1], names: ['Kruiser', 'Onderzeeër', 'Torpedojager', 'Mijnenveger', 'Patrouilleboot', 'Sloep', 'Duikboot'] },
+  };
+  let S = 10, N = 100, FLEET = FLEETS.klassiek.fleet, NAMES = FLEETS.klassiek.names, TOTAL = 17, ISL = new Set();
+  function bind(s) {
+    const f = FLEETS[(s && s.fk) || 'klassiek'] || FLEETS.klassiek;
+    S = f.S; N = S * S; FLEET = f.fleet; NAMES = f.names; TOTAL = FLEET.reduce((a, b) => a + b, 0);
+    ISL = new Set((s && s.isl) || []);
+  }
+  const COLS = 'ABCDEFGHIJKL';
   const coord = (i) => COLS[i % S] + (Math.floor(i / S) + 1);
 
   const cellsOf = (pos, len) => { const [r, c, v] = pos, out = []; for (let k = 0; k < len; k++) out.push(v ? (r + k) * S + c : r * S + c + k); return out; };
   const inBounds = (pos, len) => { const [r, c, v] = pos; return r >= 0 && c >= 0 && (v ? r + len <= S && c < S : c + len <= S && r < S); };
   function blocked(ships, skip, touch) {
-    const b = new Set();
+    const b = new Set(ISL);
     ships.forEach((p, k) => {
       if (k === skip || !p) return;
       for (const i of cellsOf(p, FLEET[k])) {
@@ -54,9 +64,44 @@
   const sunkOf = (s, owner) => s.fleets[owner].map((p, k) => cellsOf(p, FLEET[k]).every((i) => s.shots[1 - owner][i] === 2));
   const hitsOf = (s, p) => s.shots[p].reduce((a, v) => a + (v === 2 ? 1 : 0), 0);
 
+  /** Eilanden: een paar kleine groepjes land waar geen schip ligt en niemand op schiet. */
+  function islands(rng) {
+    const want = S === 8 ? 4 : S === 12 ? 10 : 7;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const land = new Set();
+      let guard = 0;
+      while (land.size < want && guard++ < 200) {
+        let i = rng.int(N);
+        const r0 = Math.floor(i / S), c0 = i % S;
+        if (r0 === 0 || c0 === 0 || r0 === S - 1 || c0 === S - 1) continue;
+        const size = Math.min(want - land.size, 2 + rng.int(3));
+        land.add(i);
+        for (let k = 1; k < size; k++) {
+          const opts = [i - S, i + S, i - 1, i + 1].filter((j) => j >= 0 && j < N && Math.abs((j % S) - (i % S)) <= 1 && !land.has(j));
+          if (!opts.length) break;
+          i = rng.pick(opts);
+          land.add(i);
+        }
+      }
+      ISL = land;
+      // beide vloten moeten er nog in passen
+      const probe = App.makeRng(rng.int(1e9) + 1);
+      if (completeFleet([], probe) && completeFleet([], probe)) { const out = [...land].sort((a, b) => a - b); ISL = new Set(); return out; }
+    }
+    ISL = new Set();
+    return [];
+  }
+
   const rules = {
-    setup: () => ({ phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)] }),
+    setup(rng, o) {
+      const fk = FLEETS[o && o.fleet] ? o.fleet : 'klassiek';
+      bind({ fk });
+      const st = { fk, phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)] };
+      if (o && o.zee === 'eilanden') st.isl = islands(rng);
+      return st;
+    },
     moves(s) {
+      bind(s);
       if (rules.result(s)) return [];
       const p = s.turn;
       if (s.phase === 'place') {
@@ -66,10 +111,11 @@
         return ps.map((pos) => ({ place: [k].concat(pos) }));
       }
       const out = [];
-      for (let i = 0; i < N; i++) if (s.shots[p][i] === 0) out.push({ shot: i });
+      for (let i = 0; i < N; i++) if (s.shots[p][i] === 0 && !ISL.has(i)) out.push({ shot: i });
       return out;
     },
     apply(s, m) {
+      bind(s);
       const p = s.turn;
       if (m.place) {
         const fleets = [s.fleets[0].slice(), s.fleets[1].slice()];
@@ -79,20 +125,22 @@
           if (fleets[1 - p].length < FLEET.length) turn = 1 - p;
           else { phase = 'shoot'; turn = 0; }
         }
-        return { phase, turn, fleets, shots: s.shots };
+        return Object.assign({}, s, { phase, turn, fleets, shots: s.shots });
       }
       const shots = [s.shots[0].slice(), s.shots[1].slice()];
       const hit = occupancy(s.fleets[1 - p])[m.shot] >= 0;
       shots[p][m.shot] = hit ? 2 : 1;
-      return { phase: s.phase, turn: hit ? p : 1 - p, fleets: s.fleets, shots };
+      return Object.assign({}, s, { turn: hit ? p : 1 - p, shots });
     },
     result(s) {
       if (s.phase !== 'shoot') return null;
+      bind(s);
       for (const p of [0, 1]) if (hitsOf(s, p) === TOTAL) return { winner: p };
       return null;
     },
-    score: (s, i) => (s.phase === 'shoot' ? sunkOf(s, 1 - i).filter(Boolean).length : ''),
+    score: (s, i) => (s.phase === 'shoot' ? (bind(s), sunkOf(s, 1 - i).filter(Boolean).length) : ''),
     ai(s, level, rng) {
+      bind(s);
       const p = s.turn;
       if (s.phase === 'place') {
         const k = s.fleets[p].length;
@@ -112,14 +160,14 @@
     // rond gezonken schepen ligt alleen water (schepen raken elkaar niet)
     sunkCells.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
     const open = [];
-    for (let i = 0; i < N; i++) if (shots[i] === 0) open.push(i);
+    for (let i = 0; i < N; i++) if (shots[i] === 0 && !ISL.has(i)) open.push(i);
     const hits = [];
     for (let i = 0; i < N; i++) if (shots[i] === 2 && !sunkCells.has(i)) hits.push(i);
     // schuin naast een treffer ligt ook water
     hits.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
     const smart = open.filter((i) => !water.has(i));
     const pool = smart.length ? smart : open;
-    const nb = (i) => { const r = Math.floor(i / S), c = i % S, out = []; if (r > 0) out.push(i - S); if (r < S - 1) out.push(i + S); if (c > 0) out.push(i - 1); if (c < S - 1) out.push(i + 1); return out; };
+    const nb = (i) => { const r = Math.floor(i / S), c = i % S, out = []; if (r > 0) out.push(i - S); if (r < S - 1) out.push(i + S); if (c > 0) out.push(i - 1); if (c < S - 1) out.push(i + 1); return out.filter((j) => !ISL.has(j)); };
 
     if (level === 0) {
       if (hits.length && rng.chance(0.55)) { const t = hits.flatMap(nb).filter((i) => shots[i] === 0); if (t.length) return rng.pick(t); }
@@ -134,7 +182,7 @@
           if (rows.size === 1 || cols.size === 1) {
             const sorted = hits.slice().sort((a, b) => a - b), step = rows.size === 1 ? 1 : S;
             const a = sorted[0] - step, b = sorted[sorted.length - 1] + step;
-            [a, b].forEach((i) => { if (i >= 0 && i < N && shots[i] === 0 && (step === S || Math.floor(i / S) === Math.floor(sorted[0] / S))) targets.push(i); });
+            [a, b].forEach((i) => { if (i >= 0 && i < N && shots[i] === 0 && !ISL.has(i) && (step === S || Math.floor(i / S) === Math.floor(sorted[0] / S))) targets.push(i); });
           }
         }
         if (!targets.length) targets = hits.flatMap(nb).filter((i) => shots[i] === 0 && !water.has(i));
@@ -146,7 +194,7 @@
     // niveau 2: tel per vak hoeveel plaatsingen van de resterende schepen erdoorheen kunnen
     const left = FLEET.filter((_, k) => !sunk[k]);
     const heat = Array(N).fill(0);
-    const bad = (i) => shots[i] === 1 || sunkCells.has(i) || water.has(i);
+    const bad = (i) => shots[i] === 1 || sunkCells.has(i) || water.has(i) || ISL.has(i);
     for (const len of left) {
       for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) for (const v of [0, 1]) {
         const pos = [r, c, v];
@@ -168,13 +216,76 @@
     return rng.pick(best.length ? best : pool);
   }
 
-  App.registerBoardGame({
+  /* ---------- levels ---------- */
+  // [vloot, zee, computer, houd] met houd = minstens zoveel eigen schepen nog drijvend
+  const LV = [];
+  const add = (n, fleet, zee, ai, keep) => { for (let i = 0; i < n; i++) LV.push([fleet, zee, ai, keep || 0]); };
+  add(3, 'klein', 'open', '0'); add(4, 'klassiek', 'open', '0'); add(3, 'klein', 'open', '1');
+  add(3, 'klassiek', 'open', '1'); add(2, 'klassiek', 'open', '1', 2); add(2, 'snel', 'open', '1'); add(3, 'klassiek', 'eilanden', '0');
+  add(3, 'klassiek', 'eilanden', '1'); add(1, 'klassiek', 'eilanden', '1', 3); add(3, 'klein', 'eilanden', '1'); add(3, 'snel', 'eilanden', '1');
+  add(3, 'groot', 'open', '1'); add(1, 'groot', 'open', '1', 4); add(2, 'groot', 'eilanden', '1'); add(2, 'klassiek', 'open', '2');
+  add(2, 'klassiek', 'open', '2'); add(1, 'klein', 'open', '2'); add(1, 'snel', 'open', '2'); add(1, 'klassiek', 'eilanden', '2'); add(1, 'klein', 'eilanden', '2', 2); add(2, 'groot', 'open', '2'); add(1, 'groot', 'eilanden', '2');
+  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const FLEET_TXT = { klassiek: 'klassieke vloot', klein: 'kleine zee', groot: 'grote zee', snel: 'snelle vloot' };
+  const SHOTS3 = { klassiek: 50, klein: 30, groot: 80, snel: 60 };
+  const levels = {
+    count: LV.length,
+    worlds: [['Kustwacht', 1], ['Open zee', 11], ['Eilandenrijk', 21], ['Oceaan', 31], ['Admiraal', 39]],
+    get(n) {
+      const [fleet, zee, ai, keep] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const where = ' (' + FLEET_TXT[fleet] + (zee === 'eilanden' ? ', eilanden' : '') + ')';
+      const t3 = SHOTS3[fleet] + (zee === 'eilanden' ? -4 : 0);
+      return {
+        options: { fleet, zee, ai },
+        goal: (keep ? 'Win met nog ' + keep + ' schepen drijvend van de ' : 'Win van de ') + AI_TXT[ai] + ' computer' + where,
+        pass: (r) => !!(r.win && (!keep || (r.data && r.data.left >= keep))),
+        stars: (r) => (r.data && r.data.myShots <= t3 ? 3 : 2),
+        starsText: 'Drie sterren: win met hoogstens ' + t3 + ' schoten.',
+      };
+    },
+  };
+
+  /* ---------- extra feiten voor levels en prestaties ---------- */
+  let final = null;
+  const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
+  function collect(ctx) {
+    if (!final) return {};
+    const { s, info } = final, r = info.result || {}, me = seatOf(info);
+    bind(s);
+    const vsAI = info.players.some((p) => p.ai);
+    if (me == null || s.phase !== 'shoot') return { vsAI, fleet: s.fk || 'klassiek' };
+    const myShots = s.shots[me].filter((v) => v).length, hits = s.shots[me].filter((v) => v === 2).length;
+    const d = { vsAI, fleet: s.fk || 'klassiek', islands: !!(s.isl && s.isl.length), won: r.winner === me, myShots, hits, acc: myShots ? hits / myShots : 0, left: sunkOf(s, me).filter((x) => !x).length, ships: FLEET.length };
+    if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
+    return d;
+  }
+
+  const game = App.registerBoardGame({
     undo: false,
     id: 'zeeslag', name: 'Zeeslag', cat: 'Bord',
     desc: 'Verstop je vloot en breng die van de ander tot zinken.',
     tags: 'battleship schepen zeeslagje',
     icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',
-    help: '<p>Plaats eerst je vloot: een vliegdekschip (5), slagschip (4), kruiser (3), onderzeeër (3) en torpedojager (2). Schepen mogen elkaar niet raken, ook niet schuin. Tik op een schip om het te kiezen, tik op een vak om het te verplaatsen en gebruik Draaien. Met Schudden krijg je een nieuwe willekeurige opstelling.</p><p>Daarna schiet je om de beurt op de zee van de ander. Raak? Dan ben je nog een keer. Wie als eerste alle schepen van de ander laat zinken, wint.</p><p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>',
+    help: '<p>Plaats eerst je vloot. Klassiek is dat een vliegdekschip (5), slagschip (4), kruiser (3), onderzeeër (3) en torpedojager (2). Schepen mogen elkaar niet raken, ook niet schuin. Tik op een schip om het te kiezen, tik op een vak om het te verplaatsen en gebruik Draaien. Met Schudden krijg je een nieuwe willekeurige opstelling.</p><p>Daarna schiet je om de beurt op de zee van de ander. Raak? Dan ben je nog een keer. Wie als eerste alle schepen van de ander laat zinken, wint.</p>'
+      + '<h3>Varianten</h3><ul><li><b>Kleine zee</b>: 8×8 met vier schepen (4, 3, 2, 2), een snel potje.</li>'
+      + '<li><b>Grote zee</b>: 12×12 met zeven schepen (5, 4, 4, 3, 3, 2, 2).</li>'
+      + '<li><b>Snelle vloot</b>: 10×10 met zeven kleine schepen, waaronder twee bootjes van één vak.</li>'
+      + '<li><b>Eilanden</b>: op beide zeeën liggen dezelfde eilanden. Daar ligt geen schip en daar schiet je niet op; schepen mogen wel tegen een eiland aan liggen.</li></ul>'
+      + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>',
+    options: [
+      { key: 'fleet', label: 'Vloot', choices: [['klassiek', 'Klassiek'], ['klein', 'Klein'], ['groot', 'Groot'], ['snel', 'Snel']], def: 'klassiek' },
+      { key: 'zee', label: 'Zee', choices: [['open', 'Open zee'], ['eilanden', 'Eilanden']], def: 'open' },
+    ],
+    levels,
+    achievements: [
+      { id: 'scherp', name: 'Scherpschutter', desc: 'Win met een trefkans van minstens 55%.', icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
+      { id: 'heel', name: 'Ongeschonden', desc: 'Win van de computer zonder een schip te verliezen.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
+      { id: 'eiland', name: 'Eilandhopper', desc: 'Win een potje met eilanden van de computer.', icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.islands) },
+      { id: 'groot', name: 'Oceaanheld', desc: 'Win op de grote zee van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'groot') },
+      { id: 'snel', name: 'Muggenjager', desc: 'Win met de snelle vloot van de computer.', icon: 'flag', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.fleet === 'snel') },
+      { id: 'admiraal', name: 'Admiraal', desc: 'Win van de moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'reeks', name: 'Vlootvoogd', desc: 'Win drie keer op rij van de computer.', icon: 'starFill', test: () => App.records('zeeslag').get('stat:streak', 0) >= 3 },
+    ],
     players: { min: 2, max: 2 },
     rules,
     css: `
@@ -228,11 +339,17 @@
     @keyframes zs-splash { 0% { transform: scale(.3) translateY(30%); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: none; } }
     @keyframes zs-boom { 0% { transform: scale(.2) rotate(-30deg); } 55% { transform: scale(1.3) rotate(8deg); } 100% { transform: none; } }
     @keyframes zs-ring { from { box-shadow: inset 0 0 0 3px rgba(255,255,255,.9); } to { box-shadow: inset 0 0 0 3px rgba(255,255,255,0); } }
+    .zs-c.land { margin: 7%; border-radius: 34%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35) 0 14%, transparent 15%), #DDBB7C; box-shadow: inset 0 0 0 1.5px var(--ill-ink), inset 0 -3px 0 rgba(120, 80, 30, .35), 0 0 0 3px rgba(221, 187, 124, .25); cursor: default !important; }
+    .zs-c.land::after { content: ""; position: absolute; right: 18%; top: 16%; width: 38%; aspect-ratio: 1; border-radius: 50% 50% 50% 10%; background: #4E9F5E; box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
+    .zs-grid.s12 { padding: 5px; }
+    .zs-note small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
     @media (max-width: 600px) { .zs-panel.side { flex-basis: 220px; max-width: 64%; } .zs-c.hz::before, .zs-c.vt::before { border-width: 1.5px; } }
     `,
     view: {
       mount(el, api) {
         const { h, toast, sfx } = api.ctx;
+        bind(api.state);
+        final = null;
         const root = h('div', { class: 'zs' });
         const note = h('div', { class: 'zs-note' });
         el.append(root, note);
@@ -247,8 +364,8 @@
         };
 
         function grid(cls) {
-          const g = h('div', { class: 'zs-grid board ' + (cls || '') });
-          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c', 'aria-label': coord(i) })));
+          const g = h('div', { class: 'zs-grid board s' + S + ' ' + (cls || ''), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
+          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c' + (ISL.has(i) ? ' land' : ''), 'aria-label': coord(i) + (ISL.has(i) ? ', eiland' : '') })));
           return g;
         }
         function paintShips(g, ships, color, cls) {
@@ -321,7 +438,7 @@
           const occ = occupancy(draft);
           g._cells.forEach((c, i) => {
             c.onclick = () => {
-              if (queued) return;
+              if (queued || ISL.has(i)) return;
               if (occ[i] >= 0 && occ[i] < fixed.length) return;
               if (occ[i] >= 0 && occ[i] !== sel) { sel = occ[i]; return draw(); }
               if (occ[i] >= 0 && occ[i] === sel) { sel = null; return draw(); }
@@ -364,7 +481,7 @@
           if (over) paintShips(target, s.fleets[opp].map((p, k) => (sunk[k] ? null : p)), info.players[opp].color, 'ghost');
           paintShots(target, s.shots[seat], prevS && prevS.shots[seat]);
           target._cells.forEach((c, i) => {
-            if (canAct && s.shots[seat][i] === 0) { c.classList.add('can'); c.onclick = () => api.move({ shot: i }); } else c.disabled = true;
+            if (canAct && s.shots[seat][i] === 0 && !ISL.has(i)) { c.classList.add('can'); c.onclick = () => api.move({ shot: i }); } else c.disabled = true;
           });
           const own = grid('own');
           paintShips(own, s.fleets[seat], info.players[seat].color);
@@ -396,6 +513,7 @@
         function draw() {
           const s = api.state, info = lastInfo;
           if (!info) return;
+          bind(s);
           const over = !!info.result;
           let seat = seatFixed(info);
           if (seat == null) {
@@ -420,7 +538,9 @@
 
         return {
           render(s, info) {
+            bind(s);
             lastInfo = info;
+            if (info.over) final = { s, info };
             if (s !== prevS) {
               describe(s, info);
               if (!info.last && prevS && s !== prevS) lastNote = '';
@@ -432,4 +552,12 @@
       },
     },
   });
+
+  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  const mount0 = game.mount;
+  game.mount = function (root, ctx) {
+    const c = Object.create(ctx);
+    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect(ctx)) }));
+    return mount0.call(this, root, c);
+  };
 })();

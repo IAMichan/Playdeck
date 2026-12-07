@@ -1,22 +1,182 @@
-/* Boter, kaas en eieren: referentie-implementatie van een bordspel via App.registerBoardGame. */
+/* Boter, kaas en eieren: referentie-implementatie van een bordspel via App.registerBoardGame.
+   Varianten: bord 3×3 (drie op een rij), 4×4 en 5×5 (vier op een rij), en de regels
+   Klassiek, Omgekeerd (wie een rij maakt verliest) en Verdwijnen (je oudste stuk verdwijnt). */
 (function () {
-  const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-  const lineOf = (b) => LINES.find(([a, c, d]) => b[a] != null && b[a] === b[c] && b[a] === b[d]);
+  const GEO = {};
+  /** Alle rijen van k vakjes op een n×n-bord. */
+  function linesFor(n, k) {
+    const key = n + ':' + k;
+    if (GEO[key]) return GEO[key];
+    const out = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+        const er = r + dr * (k - 1), ec = c + dc * (k - 1);
+        if (er < 0 || er >= n || ec < 0 || ec >= n) continue;
+        const l = [];
+        for (let j = 0; j < k; j++) l.push((r + dr * j) * n + (c + dc * j));
+        out.push(l);
+      }
+    }
+    return (GEO[key] = out);
+  }
+  const winLen = (n) => (n <= 3 ? 3 : 4);
+  const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'klassiek' });
+  const lineOf = (s) => { const g = geo(s); return linesFor(g.n, g.k).find((l) => s.b[l[0]] != null && l.every((i) => s.b[i] === s.b[l[0]])); };
+  const CAP = 40; // Verdwijnen: na zoveel zetten is het gelijkspel
 
-  App.registerBoardGame({
+  const rules = {
+    setup(rng, o) {
+      const n = [3, 4, 5].includes(+(o && o.size)) ? +o.size : 3;
+      const rule = ['klassiek', 'omgekeerd', 'verdwijn'].includes(o && o.rule) ? o.rule : 'klassiek';
+      return { n, k: winLen(n), rule, b: Array(n * n).fill(null), turn: 0, q: [[], []], ply: 0 };
+    },
+    moves(s) {
+      if (lineOf(s)) return [];
+      if (s.rule === 'verdwijn' && s.ply >= CAP) return [];
+      return s.b.map((v, i) => (v == null ? i : -1)).filter((i) => i >= 0);
+    },
+    apply(s, m) {
+      const b = s.b.slice(), q = [(s.q || [[], []])[0].slice(), (s.q || [[], []])[1].slice()];
+      if (s.rule === 'verdwijn') {
+        if (q[s.turn].length >= (s.k || 3)) b[q[s.turn].shift()] = null;
+        q[s.turn].push(m);
+      }
+      b[m] = s.turn;
+      return { n: s.n, k: s.k, rule: s.rule, b, turn: 1 - s.turn, q, ply: (s.ply || 0) + 1 };
+    },
+    result(s) {
+      const l = lineOf(s);
+      if (l) { const who = s.b[l[0]]; return { winner: s.rule === 'omgekeerd' ? 1 - who : who, line: l }; }
+      if (s.rule === 'verdwijn') return s.ply >= CAP ? { winner: -1 } : null;
+      return s.b.every((v) => v != null) ? { winner: -1 } : null;
+    },
+    evaluate(s, p) {
+      const g = geo(s);
+      let v = 0;
+      for (const l of linesFor(g.n, g.k)) {
+        let mine = 0, theirs = 0;
+        for (const i of l) { const x = s.b[i]; if (x === p) mine++; else if (x != null) theirs++; }
+        if (mine && theirs) continue;
+        const w = (m) => m * m * (m === g.k - 1 ? 3 : 1);
+        v += w(mine) - w(theirs);
+      }
+      // midden is meer waard
+      const mid = (g.n - 1) / 2;
+      s.b.forEach((x, i) => { if (x == null) return; const d = Math.abs(Math.floor(i / g.n) - mid) + Math.abs((i % g.n) - mid); v += (x === p ? 1 : -1) * (g.n - d) * 0.15; });
+      return g.rule === 'omgekeerd' ? -v : v;
+    },
+    ai(s, level, rng) {
+      const ms = rules.moves(s);
+      if (!ms.length) return null;
+      if (level === 0) return rng.chance(0.55) ? rng.pick(ms) : think(s, 2, 150, rng);
+      if (level === 1) return rng.chance(0.15) ? think(s, 1, 100, rng) : think(s, s.n === 3 ? 2 : 3, 350, rng);
+      return think(s, 12, 700, rng);
+    },
+  };
+
+  /** Negamax met alpha-beta en iteratieve verdieping binnen een tijdsbudget. */
+  function think(s, maxD, budget, rng) {
+    const t0 = performance.now();
+    let nodes = 0, aborted = false;
+    function nm(st, d, a, b, ply) {
+      if ((++nodes & 255) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
+      const r = rules.result(st);
+      if (r) return r.winner === -1 ? 0 : r.winner === st.turn ? 1e5 - ply : -1e5 + ply;
+      if (d === 0) return rules.evaluate(st, st.turn);
+      let best = -Infinity;
+      for (const m of rules.moves(st)) {
+        const v = -nm(rules.apply(st, m), d - 1, -b, -a, ply + 1);
+        if (aborted) return 0;
+        if (v > best) best = v;
+        if (v > a) a = v;
+        if (a >= b) break;
+      }
+      return best;
+    }
+    let order = rng.shuffle(rules.moves(s).slice()), best = order[0];
+    for (let d = 1; d <= maxD; d++) {
+      let a = -Infinity, bm = null;
+      const sc = {};
+      for (const m of order) {
+        const v = -nm(rules.apply(s, m), d - 1, -Infinity, -a, 1);
+        if (aborted) break;
+        sc[m] = v;
+        if (v > a) { a = v; bm = m; }
+      }
+      if (aborted || bm == null) break;
+      best = bm;
+      order = order.slice().sort((x, y) => sc[y] - sc[x]);
+      if (Math.abs(a) >= 9e4) break;
+    }
+    return best;
+  }
+
+  /* ---------- levels ---------- */
+  // [bord, regel, computer, doel] met doel 'win' of 'hold' (winnen of gelijkspel)
+  const LV = [];
+  const add = (n, size, rule, ai, need) => { for (let i = 0; i < n; i++) LV.push([size, rule, ai, need]); };
+  add(4, 3, 'klassiek', '0', 'win'); add(3, 3, 'klassiek', '1', 'win'); add(3, 3, 'klassiek', '2', 'hold');
+  add(3, 3, 'omgekeerd', '0', 'win'); add(3, 3, 'omgekeerd', '1', 'hold'); add(2, 3, 'omgekeerd', '2', 'hold');
+  add(3, 3, 'verdwijn', '0', 'win'); add(2, 3, 'verdwijn', '1', 'win'); add(3, 3, 'verdwijn', '2', 'hold');
+  add(3, 4, 'klassiek', '0', 'win'); add(3, 4, 'klassiek', '1', 'hold'); add(1, 4, 'omgekeerd', '1', 'hold'); add(1, 4, 'verdwijn', '1', 'win'); add(2, 4, 'klassiek', '2', 'hold');
+  add(2, 5, 'klassiek', '0', 'win'); add(2, 5, 'klassiek', '1', 'win'); add(1, 5, 'verdwijn', '1', 'win'); add(1, 5, 'omgekeerd', '1', 'hold'); add(1, 5, 'verdwijn', '2', 'hold'); add(2, 5, 'klassiek', '2', 'hold');
+  const RULE_TXT = { klassiek: '', omgekeerd: ', omgekeerd', verdwijn: ', verdwijnen' };
+  const AI_TXT = { 0: 'makkelijke', 1: 'normale', 2: 'moeilijke' };
+  const levels = {
+    count: LV.length,
+    worlds: [['Speelplein', 1], ['Omgekeerde wereld', 11], ['Goochelstukken', 19], ['Groot bord', 27], ['Grootmeester', 37]],
+    get(n) {
+      const [size, rule, ai, need] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const where = ' (' + size + '×' + size + RULE_TXT[rule] + ')';
+      if (need === 'win') return { options: { size, rule, ai }, goal: 'Win van de ' + AI_TXT[ai] + ' computer' + where };
+      return {
+        options: { size, rule, ai },
+        goal: 'Verlies niet van de ' + AI_TXT[ai] + ' computer' + where,
+        pass: (r) => !!(r.win || r.draw),
+        stars: (r) => (r.win ? (r.hints ? 2 : 3) : r.hints ? 1 : 2),
+        starsText: 'Gelijkspel: 2 sterren, winnen: 3 sterren. Met Ongedaan één ster minder.',
+      };
+    },
+  };
+
+  /* ---------- extra feiten voor levels en prestaties ---------- */
+  let final = null; // { s, info } van het laatst afgelopen potje
+  const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
+  function collect(ctx) {
+    if (!final) return {};
+    const { s, info } = final, r = info.result || {}, me = seatOf(info);
+    const vsAI = info.players.some((p) => p.ai);
+    const d = { vsAI, size: s.n, rule: s.rule, draw: r.winner === -1, won: me != null && r.winner === me, myMoves: me == null ? 0 : Math.ceil((s.ply - (me === 0 ? 0 : 1)) / 2) };
+    if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
+    return d;
+  }
+
+  const game = App.registerBoardGame({
     id: 'bke', name: 'Boter, kaas en eieren', cat: 'Bord',
     desc: 'Drie op een rij. Tegen de computer of samen.',
-    tags: 'tic tac toe kruisje rondje',
+    tags: 'tic tac toe kruisje rondje vier op een rij omgekeerd',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
-    help: '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>',
+    help: '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>'
+      + '<h3>Varianten</h3><ul><li><b>4×4 en 5×5</b>: een groter bord, en je hebt vier op een rij nodig.</li>'
+      + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
+      + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
+      + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>',
     players: { min: 2, max: 2 },
-    rules: {
-      setup: () => ({ b: Array(9).fill(null), turn: 0 }),
-      moves: (s) => (lineOf(s.b) ? [] : s.b.map((v, i) => (v == null ? i : -1)).filter((i) => i >= 0)),
-      apply: (s, m) => { const b = s.b.slice(); b[m] = s.turn; return { b, turn: 1 - s.turn }; },
-      result: (s) => { const l = lineOf(s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
-      evaluate: (s, p) => LINES.reduce((acc, l) => { const v = l.map((i) => s.b[i]); const mine = v.filter((x) => x === p).length, theirs = v.filter((x) => x === 1 - p).length; return acc + (theirs ? 0 : mine * mine) - (mine ? 0 : theirs * theirs); }, 0),
-    },
+    options: [
+      { key: 'size', label: 'Bord', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
+      { key: 'rule', label: 'Regels', choices: [['klassiek', 'Klassiek'], ['omgekeerd', 'Omgekeerd'], ['verdwijn', 'Verdwijnen']], def: 'klassiek' },
+    ],
+    levels,
+    achievements: [
+      { id: 'muur', name: 'Muurvast', desc: 'Speel gelijk tegen de moeilijke computer op 3×3.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
+      { id: 'groot', name: 'Groot denker', desc: 'Win op 4×4 van de computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
+      { id: 'veld', name: 'Veldheer', desc: 'Win op 5×5 van de normale of moeilijke computer.', icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 5 && String(e.options && e.options.ai) !== '0') },
+      { id: 'omgekeerd', name: 'Andersom', desc: 'Win een potje Omgekeerd van de computer.', icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'omgekeerd') },
+      { id: 'verdwijn', name: 'Goochelaar', desc: 'Win een potje Verdwijnen van de computer.', icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'verdwijn') },
+      { id: 'bliksem', name: 'Bliksem', desc: 'Win van de computer met je derde zet.', icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'klassiek') },
+      { id: 'reeks', name: 'Onverslaanbaar', desc: 'Win vijf keer op rij van de computer.', icon: 'starFill', test: () => App.records('bke').get('stat:streak', 0) >= 5 },
+    ],
+    rules,
     css: `
     .bke { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; width: min(100%, 360px); aspect-ratio: 1; padding: 12px; border-radius: 18px;
       background: repeating-linear-gradient(97deg, transparent 0 11px, rgba(120, 70, 20, .09) 11px 13px, transparent 13px 23px, rgba(255, 230, 190, .12) 23px 25px), var(--p-wood);
@@ -34,7 +194,13 @@
     .bke.done button:not(.win) svg { opacity: .45; transition: opacity .4s; }
     @keyframes bke-place { 0% { transform: translateY(-14%) scale(1.25); opacity: 0; } 60% { transform: translateY(2%) scale(.94); opacity: 1; } 100% { transform: none; } }
     @keyframes bke-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-6%) rotate(-4deg); } 70% { transform: translateY(0) rotate(3deg); } }
-    @media (prefers-reduced-motion: reduce) { .bke .win svg { animation: none; } }
+    .bke.n4 { gap: 7px; width: min(100%, 400px); padding: 10px; }
+    .bke.n5 { gap: 6px; width: min(100%, 430px); padding: 10px; }
+    .bke.n5 button { border-radius: 10px; }
+    .bke .old svg { opacity: .42; animation: bke-fade 1.4s ease-in-out infinite; }
+    .bke-rule { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: -4px 0 4px; }
+    @keyframes bke-fade { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
+    @media (prefers-reduced-motion: reduce) { .bke .win svg, .bke .old svg { animation: none; } }
     `,
     view: {
       mount(el, api) {
@@ -48,24 +214,40 @@
           + '<circle cx="12" cy="12" r="6.6" stroke="' + INK + '" stroke-width="6"/><circle cx="12" cy="12" r="6.6" stroke="currentColor" stroke-width="3.4"/>'
           + '<path d="M7.4 9.6a5.4 5.4 0 0 1 3.4-3" stroke="#fff" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>';
         const piece = (v) => { const s = api.ctx.svg(v === 0 ? X : O); s.setAttribute('stroke-width', '0'); return s; };
-        const board = h('div', { class: 'bke board' });
-        const cells = api.ctx.range(9).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': 'vak ' + (i + 1) }); board.appendChild(b); return b; });
+        final = null;
+        const s0 = api.state, n = s0.n || 3;
+        const board = h('div', { class: 'bke board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
+        const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': 'vak ' + (i + 1) }); board.appendChild(b); return b; });
+        const sub = { klassiek: n > 3 ? 'Vier op een rij wint.' : '', omgekeerd: 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.', verdwijn: 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.' + (n > 3 ? ' Vier op een rij wint.' : '') }[s0.rule || 'klassiek'];
+        if (sub) el.appendChild(h('p', { class: 'bke-rule' }, sub));
         el.appendChild(board);
         return {
           render(s, info) {
             const line = info.result && info.result.line;
+            if (info.over) final = { s, info };
             board.classList.toggle('done', !!line);
+            const q = s.q && s.rule === 'verdwijn' && !info.over ? s.q[s.turn] : null;
+            const old = q && q.length >= (s.k || 3) ? q[0] : -1;
             cells.forEach((c, i) => {
               const v = s.b[i];
               if (c._v !== v) { c.replaceChildren(v == null ? '' : piece(v)); c._v = v; }
               if (v != null) c.firstChild.style.color = info.players[v].color;
               c.disabled = v != null || !info.myTurn;
               c.classList.toggle('win', !!line && line.includes(i));
-              c.setAttribute('aria-label', 'vak ' + (i + 1) + (v == null ? '' : v === 0 ? ', kruisje' : ', rondje'));
+              c.classList.toggle('old', i === old);
+              c.setAttribute('aria-label', 'vak ' + (i + 1) + (v == null ? '' : v === 0 ? ', kruisje' : ', rondje') + (i === old ? ', verdwijnt' : ''));
             });
           },
         };
       },
     },
   });
+
+  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  const mount0 = game.mount;
+  game.mount = function (root, ctx) {
+    const c = Object.create(ctx);
+    c.finish = (o) => ctx.finish(Object.assign({}, o, { data: Object.assign({}, o && o.data, collect(ctx)) }));
+    return mount0.call(this, root, c);
+  };
 })();

@@ -80,6 +80,23 @@
   .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
 
+  /** Standaardlevels voor een bordspel: 30 potjes tegen de computer die steeds sterker speelt,
+      langs de varianten van het spel. Een spel kan eigen `levels` meegeven (of false voor geen levels). */
+  function defaultLevels(def) {
+    const opts = def.options || [];
+    return {
+      count: 30,
+      worlds: [['Oefenen', 1], ['Uitdaging', 9], ['Meesterklasse', 21]],
+      get(n) {
+        const ai = n <= 8 ? '0' : n <= 20 ? '1' : '2';
+        const options = { ai };
+        const labels = [];
+        opts.forEach((o, k) => { const c = o.choices[(n - 1 + k) % o.choices.length]; options[o.key] = c[0]; if (o.choices.length > 1) labels.push(c[1]); });
+        return { options, goal: 'Win van de computer (' + AI_LEVELS.find((l) => l[0] === ai)[1].toLowerCase() + (labels.length ? ', ' + labels.join(', ') : '') + ')' };
+      },
+    };
+  }
+
   App.registerBoardGame = function (def) {
     const { rules, view } = def;
     const game = {
@@ -89,8 +106,13 @@
       css: css + (def.css || ''),
       bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + '× gewonnen van de computer' : null; },
       achievements: def.achievements,
+      levels: def.levels === false ? undefined : def.levels || defaultLevels(def),
       mount(root, ctx) {
         const mode = ctx.mode;
+        if (mode === 'level') {
+          const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
+          return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
+        }
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
         return setupScreen(root, ctx);
@@ -131,7 +153,7 @@
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
       let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
       const history = [state];
-      let over = false, last = null, busy = false;
+      let over = false, last = null, busy = false, undos = 0;
       const score = cfg.score || players.map(() => 0);
 
       const chips = players.map((p, i) => {
@@ -211,13 +233,13 @@
         if (winner) score[r.winner] = (score[r.winner] || 0) + 1;
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
         msg.replaceChildren(winner ? h('span', null, h('b', null, winner.name), ' wint!') : 'Gelijkspel');
-        tools.replaceChildren(h('button', { class: 'btn primary', onclick: rematch }, icon('restart'), 'Nog een potje'));
+        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? 'Opnieuw' : 'Nog een potje'));
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
         ctx.timeout(() => {
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           const text = cfg.kind === 'local' ? (winner ? winner.name + ' wint dit potje.' : 'Niemand wint dit potje.') : '';
-          ctx.finish({ winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
+          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
         }, 700);
       }
       function rematch() {
@@ -240,6 +262,7 @@
           ctx.btn('Ongedaan', () => {
             if (over || busy) return;
             // terug tot het weer jouw beurt is
+            undos++;
             do { history.pop(); } while (history.length > 1 && !players[history[history.length - 1].turn].local);
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));

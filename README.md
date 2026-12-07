@@ -66,16 +66,27 @@ App.register({
   // ctx.finish in mode 'local': geef winner (index, -1 = gelijk) en liefst ranking en points mee,
   // dan telt het spel mee in de spelavond. Spellen met score doen automatisch mee als race (Dichtbij/Online).
   bestLabel: (rec) => rec.get('stat:wins', 0) + ' gewonnen',   // regel op de kaart
-  achievements: [{ id: 'snel', name: 'Snel', desc: 'Win onder 1 minuut', test: (ev) => ev.win && ev.score < 60 }],
+  achievements: [{ id: 'snel', name: 'Snel', desc: 'Win onder 1 minuut', icon: 'bolt', test: (ev) => ev.win && ev.score < 60 }],
+  // ev = { game, mode, win, score, hints, options, level?, levelStars?, data? }; data = ctx.finish({ data })
+  levels: {                     // levelkaart met sterren en ontgrendelen (#/<id>/levels), zie js/core/levels.js
+    count: 60,
+    worlds: [['Begin', 1], ['Gevorderd', 21], ['Expert', 41]],
+    get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: 'Los op binnen 3 minuten', stars: [300, 180, 120] }),
+  },
+  art: '<rect .../>',           // eigen geïllustreerde icoon (viewBox 0 0 48 48); anders uit js/shell/gameart.js
 });
 ```
+
+Elk spel krijgt automatisch prestaties voor spelen en winnen, en met `levels` ook voor levels en sterren.
+In een level geldt `ctx.mode === 'level'`, `ctx.session.level` is het nummer en `ctx.rng` en de opties liggen vast,
+zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels tegen een steeds sterkere computer.
 
 ### ctx in het kort
 
 | Onderdeel | Wat |
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `local`, `nearby`, `online` |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online` |
 | `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
 | `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |

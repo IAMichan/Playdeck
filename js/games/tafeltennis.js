@@ -6,12 +6,31 @@
   .tt-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
   .tt-wrap .overlay p { color: #5b5560; }
   .tt-hint { font-size: 13px; color: var(--muted); text-align: center; }
+  .tt-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
   .tt-names { display: flex; justify-content: space-between; width: 100%; max-width: 720px; font-size: 14px; font-weight: 600; }
   .tt-names span { display: inline-flex; align-items: center; gap: 6px; }
   .tt-names i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   `;
   const W = 600, H = 360, PW = 9, PH = 66, R = 6.5, GOAL = 7, MARGIN = 20;
   const AI = { easy: { speed: 210, err: 46, react: 0.5 }, normal: { speed: 320, err: 24, react: 0.75 }, hard: { speed: 470, err: 8, react: 1 } };
+
+  /* 50 levels: een steeds betere computer, langere partijen en later twee ballen, een snelle bal of krimpende batjes. */
+  function ttLevel(n) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, f = (n - 1) / 49;
+    const o = {
+      aiSpeed: Math.round(180 + f * 360), aiErr: Math.round(50 - f * 44), aiReact: Math.round((0.45 + f * 0.55) * 100) / 100,
+      goal: [3, 3, 4, 4, 5, 5, 5, 6, 6, 7][i] + (w >= 3 ? 2 : w >= 1 ? 1 : 0),
+      var: ['classic', 'fast', 'two', 'shrink', ['classic', 'two', 'fast', 'shrink', 'two'][i % 5]][w],
+    };
+    if (w === 0) o.var = 'classic';
+    const third = Math.floor(o.goal / 3);
+    const names = { classic: '', fast: ', snelle bal', two: ', twee ballen', shrink: ', krimpende batjes' };
+    return {
+      options: o,
+      goal: 'Win tot ' + o.goal + names[o.var],
+      stars: [1, o.goal - 2 * third, o.goal - third],
+    };
+  }
 
   App.register({
     id: 'tafeltennis', name: 'Tafeltennis', cat: 'Arcade',
@@ -23,18 +42,45 @@
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? v + '× gewonnen' : null; },
     help: `<p>Sla de bal langs je tegenstander. Wie het eerst ${GOAL} punten heeft, wint.</p>
-      <ul><li>Waar de bal je batje raakt, bepaalt de hoek. De bal gaat steeds iets sneller.</li><li>Alleen: sleep over het veld, of gebruik W/S of de pijltjes.</li><li>Samen: de linkerspeler gebruikt de linkerhelft van het scherm of W/S, de rechterspeler de rechterhelft of de pijltjes.</li></ul>`,
+      <ul><li>Waar de bal je batje raakt, bepaalt de hoek. De bal gaat steeds iets sneller.</li><li>Alleen: sleep over het veld, of gebruik W/S of de pijltjes.</li><li>Samen: de linkerspeler gebruikt de linkerhelft van het scherm of W/S, de rechterspeler de rechterhelft of de pijltjes.</li></ul>
+      <p><b>Varianten</b>: <b>Twee ballen</b> (twee ballen tegelijk in het spel), <b>Krimpend</b> (elk batje wordt bij iedere slag iets kleiner, tot het volgende punt) en <b>Snel</b> (de bal start hard en versnelt sneller).</p>
+      <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`,
     css,
+    levels: {
+      count: 50,
+      get: ttLevel,
+      worlds: [['Zolder', 1], ['Buurthuis', 11], ['Clubkampioenschap', 21], ['Regio', 31], ['Nationaal', 41]],
+    },
+    achievements: [
+      { id: 'nul', name: 'Brilstand', desc: 'Win zonder dat de computer één punt maakt.', icon: 'crown', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.opp === 0 },
+      { id: 'rally20', name: 'Eindeloze rally', desc: 'Speel een rally van 20 slagen.', icon: 'restart', test: (e) => e.data && e.data.longest >= 20 },
+      { id: 'hard', name: 'Topspin', desc: 'Versla de computer op Moeilijk.', icon: 'trophy', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.ai === 'hard' },
+      { id: 'twee', name: 'Jongleur', desc: 'Win een potje met twee ballen.', icon: 'starFill', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'two' },
+      { id: 'krimp', name: 'Klein maar dapper', desc: 'Win een potje met krimpende batjes.', icon: 'medal', test: (e) => e.mode !== 'local' && e.win && e.options && e.options.var === 'shrink' },
+      { id: 'comeback', name: 'Comeback', desc: 'Win na een achterstand van 4 punten.', icon: 'flame', test: (e) => e.mode !== 'local' && e.win && e.data && e.data.maxBehind >= 4 },
+      { id: 'snel', name: 'Snelle handen', desc: 'Win een potje met de snelle bal op Moeilijk.', icon: 'bolt', test: (e) => e.mode !== 'local' && e.mode !== 'level' && e.win && e.options && e.options.var === 'fast' && e.options.ai === 'hard' },
+    ],
     mount(root, ctx) {
       const { h } = ctx;
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
-      const lvl = local ? null : ctx.option('ai', 'normal');
-      const ai = lvl ? AI[lvl] || AI.normal : null;
+      const inLevel = ctx.mode === 'level';
+      const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
+      let ai = null;
+      if (inLevel) ai = { speed: opt('aiSpeed', 320), err: opt('aiErr', 24), react: opt('aiReact', 0.75) };
+      else if (!local) { const lvl = ctx.option('ai', 'normal'); ai = AI[lvl] || AI.normal; }
+      const variant = opt('var', 'classic');
+      const two = variant === 'two', shrinking = variant === 'shrink', fastBall = variant === 'fast';
+      const GOAL_N = inLevel ? opt('goal', GOAL) : GOAL;
       const names = local ? [ctx.players[0], ctx.players[1]] : [{ name: 'Jij' }, { name: 'Computer' }];
 
-      const bar = ctx.bar([{ key: 'a', label: names[0].name, value: 0, hl: true }, { key: 'b', label: names[1].name, value: 0 }, { key: 'g', label: 'Doel', value: GOAL }]);
+      const bar = ctx.bar([{ key: 'a', label: names[0].name, value: 0, hl: true }, { key: 'b', label: names[1].name, value: 0 }, { key: 'g', label: 'Doel', value: GOAL_N }]);
       root.appendChild(bar);
-      if (!local) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('ai', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'normal')));
+      if (!inLevel) {
+        const segs = [];
+        if (!local) segs.push(ctx.optionSeg('ai', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'normal'));
+        if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', 'Klassiek'], ['two', 'Twee ballen'], ['shrink', 'Krimpend'], ['fast', 'Snel']], 'classic'));
+        root.appendChild(h('div', { class: 'g-row tt-opts' }, segs));
+      }
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('tt-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
@@ -51,24 +97,29 @@
       };
       const pcol = (i, P) => (local && names[i].color) || (i === 0 ? P.red : P.yellow);
 
-      const pads = [{ y: H / 2, target: null, up: false, down: false }, { y: H / 2, target: null, up: false, down: false }];
+      const pads = [{ y: H / 2, ph: PH, target: null, up: false, down: false }, { y: H / 2, ph: PH, target: null, up: false, down: false }];
       const score = [0, 0];
-      let ball = { x: W / 2, y: H / 2, vx: 0, vy: 0 }, serveT = 0.9, serveTo = ctx.rand(2), state = 'ready', hits = 0, longest = 0, aiOff = 0, flash = [0, 0];
+      let balls = [], serveT = 0.9, serveTo = ctx.rand(2), state = 'ready', hits = 0, longest = 0, aiOff = 0, flash = [0, 0], maxBehind = 0;
+      const START = fastBall ? 400 : 290, ACC = fastBall ? 1.08 : 1.05, MAXV = fastBall ? 860 : 760;
 
       function serve() {
-        ball = { x: W / 2, y: H / 2, vx: 0, vy: 0 };
+        balls = (two ? [H / 2 - 50, H / 2 + 50] : [H / 2]).map((y) => ({ x: W / 2, y, vx: 0, vy: 0 }));
         serveT = 0.9; hits = 0;
+        pads[0].ph = pads[1].ph = PH;
       }
       function launch() {
-        const a = (ctx.rng.next() - 0.5) * 0.8, s = 290;
-        ball.vx = Math.cos(a) * s * (serveTo === 0 ? -1 : 1);
-        ball.vy = Math.sin(a) * s;
+        balls.forEach((b, k) => {
+          const a = (ctx.rng.next() - 0.5) * 0.8, s = START;
+          const dir = (serveTo === 0 ? -1 : 1) * (k === 1 ? -1 : 1);
+          b.vx = Math.cos(a) * s * dir;
+          b.vy = Math.sin(a) * s;
+        });
       }
 
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay('Tik om te starten', local ? names[0].name + ' links, ' + names[1].name + ' rechts' : 'Eerst tot ' + GOAL + ' punten');
+      showOverlay('Tik om te starten', local ? names[0].name + ' links, ' + names[1].name + ' rechts' : 'Eerst tot ' + GOAL_N + ' punten');
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function start() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
       function pause() { if (state === 'play') { state = 'paused'; showOverlay('Pauze', 'Tik om verder te gaan'); } }
@@ -101,16 +152,22 @@
       ctx.on(window, 'keyup', (e) => { const m = keymap(e.key); if (m) pads[m[0]][m[1]] = false; });
 
       /* ---------- spel ---------- */
-      const clampPad = (y) => Math.max(PH / 2 + 4, Math.min(H - PH / 2 - 4, y));
+      const clampPad = (y, p) => Math.max(p.ph / 2 + 4, Math.min(H - p.ph / 2 - 4, y));
       function movePad(p, dt) {
         if (p.target != null) p.y += (p.target - p.y) * Math.min(1, dt * 22);
         if (p.up) p.y -= 430 * dt;
         if (p.down) p.y += 430 * dt;
-        p.y = clampPad(p.y);
+        p.y = clampPad(p.y, p);
       }
-      function predictY() {
+      // de bal die het eerst bij de computer aankomt
+      function threat() {
+        let best = null, bt = Infinity;
+        for (const b of balls) if (b.vx > 0) { const t = (W - MARGIN - PW - b.x) / b.vx; if (t < bt) { bt = t; best = b; } }
+        return best;
+      }
+      function predictY(ball) {
         // waar komt de bal aan bij de rechterkant (met stuiters)
-        if (ball.vx <= 0) return H / 2;
+        if (!ball || ball.vx <= 0) return H / 2;
         const t = (W - MARGIN - PW - ball.x) / ball.vx;
         let y = ball.y + ball.vy * t;
         const span = H - 2 * R;
@@ -120,53 +177,59 @@
       function aiMove(dt) {
         const p = pads[1];
         let goal = H / 2;
-        if (ball.vx > 0) goal = ball.y + (predictY() - ball.y) * ai.react + aiOff;
+        const ball = threat();
+        if (ball) goal = ball.y + (predictY(ball) - ball.y) * ai.react + aiOff;
         const d = goal - p.y, m = ai.speed * dt;
-        p.y = clampPad(p.y + Math.max(-m, Math.min(m, d)));
+        p.y = clampPad(p.y + Math.max(-m, Math.min(m, d)), p);
       }
-      function paddleHit(i) {
+      function paddleHit(i, ball) {
         const p = pads[i], dir = i === 0 ? 1 : -1;
-        const off = Math.max(-1, Math.min(1, (ball.y - p.y) / (PH / 2 + R)));
-        const s = Math.min(Math.hypot(ball.vx, ball.vy) * 1.05 + 6, 760), a = off * 0.95;
+        const off = Math.max(-1, Math.min(1, (ball.y - p.y) / (p.ph / 2 + R)));
+        const s = Math.min(Math.hypot(ball.vx, ball.vy) * ACC + 6, MAXV), a = off * 0.95;
         ball.vx = Math.cos(a) * s * dir; ball.vy = Math.sin(a) * s;
+        if (shrinking) p.ph = Math.max(30, p.ph - 4);
         hits++; longest = Math.max(longest, hits); flash[i] = 1;
         aiOff = ai ? (ctx.rng.next() - 0.5) * 2 * ai.err : 0;
         ctx.tone(i === 0 ? 520 : 440, 0.05, 'sine', 0.05);
       }
       function point(winner) {
         score[winner]++;
+        maxBehind = Math.max(maxBehind, score[1] - score[0]);
         bar.set(winner === 0 ? 'a' : 'b', score[winner]);
         serveTo = winner === 0 ? 1 : 0;
         if (!local) (winner === 0 ? ctx.sfx.good : ctx.sfx.bad)(); else ctx.sfx.good();
         ctx.vibrate(12);
-        if (score[winner] >= GOAL) return end(winner);
+        if (score[winner] >= GOAL_N) return end(winner);
         serve();
       }
       function end(winner) {
         state = 'over';
-        ball.vx = ball.vy = 0;
+        balls.forEach((b) => (b.vx = b.vy = 0));
+        const data = { opp: score[1], longest, maxBehind };
         const stats = [[names[0].name, score[0]], [names[1].name, score[1]], ['Langste rally', longest]];
         ctx.timeout(() => {
-          if (local) return ctx.finish({ win: true, winner, ranking: [winner, 1 - winner], points: score.slice(), title: names[winner].name + ' wint', text: score[0] + ' tegen ' + score[1] + '.', stats });
+          if (local) return ctx.finish({ win: true, winner, ranking: [winner, 1 - winner], points: score.slice(), title: names[winner].name + ' wint', text: score[0] + ' tegen ' + score[1] + '.', stats, data });
           const win = winner === 0;
-          if (win) ctx.setStat('wins', ctx.stat('wins', 0) + 1);
-          ctx.finish({ win, score: score[0] - score[1], title: win ? 'Gewonnen' : 'Verloren', text: score[0] + ' tegen ' + score[1] + (win ? '. Mooi gespeeld.' : '. Probeer het nog eens.'), stats });
+          if (win && !inLevel) ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+          ctx.finish({ win, score: score[0] - score[1], data, title: win ? 'Gewonnen' : 'Verloren', text: score[0] + ' tegen ' + score[1] + (win ? '. Mooi gespeeld.' : '. Probeer het nog eens.'), stats });
         }, 600);
       }
       function update(dt) {
         movePad(pads[0], dt);
         if (local) movePad(pads[1], dt); else aiMove(dt);
         if (serveT > 0) { serveT -= dt; if (serveT <= 0) launch(); return; }
-        const n = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * dt) / 3)), sdt = dt / n;
-        for (let k = 0; k < n; k++) {
-          ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
-          if (ball.y < R) { ball.y = R; ball.vy = Math.abs(ball.vy); }
-          if (ball.y > H - R) { ball.y = H - R; ball.vy = -Math.abs(ball.vy); }
-          const lx = MARGIN + PW, rx = W - MARGIN - PW;
-          if (ball.vx < 0 && ball.x - R <= lx && ball.x - R >= MARGIN - 4 && Math.abs(ball.y - pads[0].y) <= PH / 2 + R) { ball.x = lx + R; paddleHit(0); }
-          if (ball.vx > 0 && ball.x + R >= rx && ball.x + R <= W - MARGIN + 4 && Math.abs(ball.y - pads[1].y) <= PH / 2 + R) { ball.x = rx - R; paddleHit(1); }
-          if (ball.x < -R * 2) return point(1);
-          if (ball.x > W + R * 2) return point(0);
+        for (const ball of balls) {
+          const n = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * dt) / 3)), sdt = dt / n;
+          for (let k = 0; k < n; k++) {
+            ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
+            if (ball.y < R) { ball.y = R; ball.vy = Math.abs(ball.vy); }
+            if (ball.y > H - R) { ball.y = H - R; ball.vy = -Math.abs(ball.vy); }
+            const lx = MARGIN + PW, rx = W - MARGIN - PW;
+            if (ball.vx < 0 && ball.x - R <= lx && ball.x - R >= MARGIN - 4 && Math.abs(ball.y - pads[0].y) <= pads[0].ph / 2 + R) { ball.x = lx + R; paddleHit(0, ball); }
+            if (ball.vx > 0 && ball.x + R >= rx && ball.x + R <= W - MARGIN + 4 && Math.abs(ball.y - pads[1].y) <= pads[1].ph / 2 + R) { ball.x = rx - R; paddleHit(1, ball); }
+            if (ball.x < -R * 2) return point(1);
+            if (ball.x > W + R * 2) return point(0);
+          }
         }
       }
       serve();
@@ -180,7 +243,7 @@
       const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
       const TABLE = '#2F6CB0', TABLE_D = '#2C66A6';
       function drawBat(i, P) {
-        const p = pads[i], left = i === 0, x = left ? MARGIN : W - MARGIN - PW, fl = flash[i];
+        const p = pads[i], left = i === 0, x = left ? MARGIN : W - MARGIN - PW, fl = flash[i], PH = p.ph;
         const top = p.y - PH / 2, bw = PW + 5 + fl * 2, bx = left ? x - 2 - fl : x - 3 - fl;
         // handvat steekt naar buiten
         const hx = left ? bx - 15 : bx + bw - 1, hy = p.y - 6;
@@ -216,7 +279,7 @@
         // batjes
         drawBat(0, P); drawBat(1, P);
         // bal met schaduw
-        {
+        for (const ball of balls) {
           const blink = serveT > 0 && Math.floor(serveT * 6) % 2 === 0 && state === 'play';
           g.globalAlpha = blink ? 0.35 : 1;
           g.fillStyle = 'rgba(0, 0, 0, .3)'; g.beginPath(); g.ellipse(ball.x + 3, ball.y + 5, R, R * 0.8, 0, 0, Math.PI * 2); g.fill();

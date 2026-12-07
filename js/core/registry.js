@@ -28,6 +28,8 @@
     players: 'object', // { min, max } spelers op één toestel (ctx.players)
     setup: 'boolean', // true = het spel kiest zelf spelers/tegenstander (anders toont de shell 'Samen spelen')
     online: 'boolean', // speelbaar via Dichtbij/Online (ctx.net), zie js/core/turnbased.js
+    art: 'string', // geïllustreerde spelicoon, SVG-inhoud voor viewBox 0 0 48 48 (anders App.GAME_ART[id] of icon)
+    levels: 'object', // { count, get(n) → { options, goal?, pass?, stars? }, worlds? }, zie js/core/levels.js
     achievements: 'object', // [{ id, name, desc, test(ev, stats) }] eigen prestaties
   };
 

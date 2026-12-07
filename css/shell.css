@@ -314,3 +314,54 @@
 .lb-n { border-radius: 6px; }
 .av-opt, .col-opt { border-radius: 8px; }
 .room-code b { letter-spacing: .3em; }
+
+/* Geïllustreerde spelicons: de tegel tekent zijn eigen achtergrond en omlijning */
+.gi.art { padding: 0; background: none; border: 0; border-radius: 10px; overflow: visible; }
+.gi.art svg { width: 100%; height: 100%; stroke-width: initial; filter: drop-shadow(0 2px 0 var(--ill-shadow)); }
+[data-theme="dark"] .gi.art svg { filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .55)); }
+.feature .f-art .gi.art { width: 120px; height: 120px; }
+
+/* ---------- Levels ---------- */
+.mode-banner.level span:first-of-type { flex: 1; min-width: 0; }
+.mode-banner.level .btn.sm { flex: none; }
+.lv-stars { display: inline-flex; gap: 1px; color: var(--line-2); }
+.lv-stars svg { width: 12px; height: 12px; }
+.lv-stars .on { color: var(--p-yellow); filter: drop-shadow(0 1px 0 rgba(35, 31, 42, .35)); }
+.lv-stars.sm svg { width: 14px; height: 14px; }
+.lv-head { display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.lv-head .gi.lg { width: 56px; height: 56px; }
+.lv-sum { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lv-nums { display: flex; gap: 20px; }
+.lv-nums div { display: flex; flex-direction: column; }
+.lv-nums b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.lv-nums span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+@media (max-width: 520px) { .lv-head { grid-template-columns: auto 1fr; } .lv-head > .btn { grid-column: 1 / -1; } .lv-nums { gap: 14px; } }
+.lv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
+.lv-tile { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); cursor: pointer; padding: 0; font: inherit; transition: border-color .15s, transform .15s; }
+.lv-tile b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+.lv-tile:hover:not(:disabled) { border-color: var(--ink-2); }
+.lv-tile:active:not(:disabled) { transform: translateY(1px); }
+.lv-tile.cur { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.lv-tile.cur .lv-stars { color: color-mix(in srgb, var(--bg) 35%, transparent); }
+.lv-tile.perfect { border-color: color-mix(in srgb, var(--p-yellow) 70%, var(--line)); background: color-mix(in srgb, var(--p-yellow) 9%, var(--surface)); }
+.lv-tile.locked { background: var(--surface-2); color: var(--muted); cursor: default; border-style: dashed; }
+.lv-tile.locked b { opacity: .55; }
+.lv-tile .lk { width: 13px; height: 13px; opacity: .6; }
+.lv-big { display: flex; justify-content: center; gap: 6px; margin: 4px 0 8px; }
+.lv-big span { color: var(--line-2); animation: lv-star .5s var(--ease) both; }
+.lv-big span:nth-child(2) { transform: translateY(-8px); }
+.lv-big span svg { width: 44px; height: 44px; }
+.lv-big span.on { color: var(--p-yellow); filter: drop-shadow(0 2px 0 rgba(35, 31, 42, .4)); }
+.lv-big span:nth-child(2) svg { width: 54px; height: 54px; }
+@keyframes lv-star { from { opacity: 0; scale: .3; } 70% { scale: 1.15; } to { opacity: 1; scale: 1; } }
+
+/* Prestaties per spel */
+.ach-games { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+.ach-game { border-bottom: 1px solid var(--line); }
+.ach-game:last-child { border-bottom: 0; }
+.ach-game > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; cursor: pointer; }
+.ach-game > summary::-webkit-details-marker { display: none; }
+.ach-game > summary .gi { width: 34px; height: 34px; }
+.ach-game > summary b { font-size: 14px; font-weight: 600; }
+.ach-game > summary small { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+.ach-game .ach-grid { padding: 0 14px 14px; }

@@ -118,16 +118,25 @@
           h('div', { class: 'progress' }, h('i', { style: { width: lv.pct * 100 + '%' } })),
           h('small', null, lv.into + ' / ' + lv.need + ' XP naar niveau ' + (lv.level + 1)))),
       h('div', { class: 'pf-stats' },
-        stat('Potjes', st.played), stat('Gewonnen', st.wins), stat('Reeks', PR.currentStreak() + ' 🔥'), stat('Beste reeks', st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat('Prestaties', Object.keys(got).length + '/' + all.length)),
+        stat('Potjes', st.played), stat('Gewonnen', st.wins), stat('Reeks', PR.currentStreak() + ' 🔥'), stat('Beste reeks', st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat('Prestaties', Object.keys(got).length + '/' + all.length), stat('Levels', App.levels.totalsAll().passed), stat('Sterren', App.levels.totalsAll().stars + ' ★')),
       profilesSection(root),
-      section('Prestaties', h('div', { class: 'ach-grid' }, all.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
-        h('span', { class: 'ach-ic' }, icon(a.icon || 'medal')), h('div', null, h('b', null, a.name), h('small', null, a.desc)))))),
+      section('Prestaties', achGrid(all.filter((a) => !a.game), got)),
+      section('Prestaties per spel', h('div', { class: 'ach-games' }, App.games.map((g) => {
+        const list = all.filter((a) => a.game === g.id);
+        if (!list.length) return null;
+        const n = list.filter((a) => got[a.id]).length;
+        return h('details', { class: 'ach-game' },
+          h('summary', null, S.gameIcon(g), h('b', null, g.name), h('small', null, n + '/' + list.length)),
+          achGrid(list.map((a) => Object.assign({}, a, { name: a.name.replace(g.name + ': ', '') })), got));
+      }))),
       rivals.length ? section('Rivalen', h('div', { class: 'rivals' }, rivals.map(([name, r]) => h('div', { class: 'rival' },
         h('b', null, name), h('span', { class: 'rv-score ' + (r.w > r.l ? 'win' : r.w < r.l ? 'lose' : '') }, r.w + ' – ' + r.l), h('small', null, Object.keys(r.games).map((g) => (App.byId[g] || {}).name).filter(Boolean).join(', ')))))) : null,
       fav.length ? section('Meest gespeeld', h('div', { class: 'rivals' }, fav.map(([id, x]) => App.byId[id] ? h('div', { class: 'rival', onclick: () => S.go('#/' + id), style: { cursor: 'pointer' } }, h('b', null, App.byId[id].name), h('span', { class: 'rv-score' }, x.played + '×'), h('small', null, x.wins + ' gewonnen')) : null))) : null,
     ]);
   };
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
+  const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
+    h('span', { class: 'ach-ic' }, icon(a.icon || 'medal')), h('div', null, h('b', null, a.name), h('small', null, a.desc)))));
 
   function profilesSection(root) {
     const list = App.profile.list(), act = App.profile.active();

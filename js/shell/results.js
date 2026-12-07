@@ -46,6 +46,7 @@
   S.finish = function (game, ctx, o, hooks) {
     const session = ctx.session, mode = ctx.mode;
     if (session.onFinish) return session.onFinish(o, ctx); // spelavond en race regelen hun eigen afronding
+    if (mode === 'level') return S.levelFinish(game, ctx, o, hooks);
     const hasScore = game.score && o.score != null;
     // win weggelaten bij een spel met score (zoals Verdubbel zonder 2048) = voltooid, niet verloren
     const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
@@ -75,7 +76,7 @@
       rival = PR.recordRival(session.duel.name, duelResult, game.id);
     }
 
-    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players });
+    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players, data: o.data });
     hooks.played(res.win);
 
     const won = duelResult != null ? duelResult > 0 : res.win;
@@ -122,6 +123,7 @@
     });
   };
 
+  S.xpBar = xpBar;
   function xpBar(prog) {
     const fill = h('i', { style: { width: Math.round(prog.before.pct * 100) + '%' } });
     const lvlUp = prog.after.level > prog.before.level;
