@@ -33,7 +33,8 @@
 
 /* ---------- hero ---------- */
 .lp-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 40px 0 28px; }
-.lp-hero .pill { text-decoration: none; }
+.lp-kicker { display: inline-block; font: 700 14.5px var(--round); color: var(--ink-2); text-decoration: none; }
+.lp-kicker:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .lp-hero h1 { font-size: clamp(36px, 5.6vw, 60px); margin: 16px 0 14px; }
 .lp-hero p { font-size: 17px; color: var(--ink-2); max-width: 34em; }
 .lp-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }

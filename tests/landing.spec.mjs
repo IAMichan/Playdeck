@@ -15,7 +15,7 @@ test('a new visitor first sees the welcome page with all games', async ({ page }
   expect(bord).toBeGreaterThan(0);
   expect(bord).toBeLessThan(gameIds.length);
   // anchors scroll without opening the app
-  await page.locator('#welcome .pill').click();
+  await page.locator('#welcome .lp-kicker').click();
   await expect(page.locator('#welcome')).toBeVisible();
   // Play now → the app's home screen
   await page.locator('#welcome .lp-hero [data-play]').click();
