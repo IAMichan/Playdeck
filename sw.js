@@ -40,6 +40,11 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// The app asks for the version (Settings > App version).
+self.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'version' && e.ports[0]) e.ports[0].postMessage({ version: VERSION });
+});
+
 /** Rebuild a redirected response from an older cache, so the browser accepts it as a page. */
 function clean(res) {
   if (!res || !res.redirected) return res;

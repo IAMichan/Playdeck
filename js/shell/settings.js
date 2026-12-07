@@ -145,6 +145,37 @@
     }, { wide: true });
   };
 
+  /** App version and a button to check for (and load) an update. */
+  const updateRow = function () {
+    const U = S.update;
+    const label = h('small', { class: 'version' });
+    const btn = h('button', { class: 'btn sm' });
+    const paint = (state) => {
+      const v = U.version();
+      const ver = v ? T('Version ', 'Versie ') + v.replace(/^pd-/, '') : T('Version unknown', 'Versie onbekend');
+      label.textContent = state === 'new' ? ver + T(' · new version ready', ' · nieuwe versie klaar')
+        : state === 'current' ? ver + T(' · up to date', ' · bijgewerkt')
+          : state === 'busy' ? ver + T(' · checking…', ' · controleren…') : ver;
+      btn.disabled = state === 'busy';
+      btn.textContent = state === 'new' ? T('Update', 'Bijwerken') : T('Check', 'Controleren');
+      btn.classList.toggle('accent', state === 'new');
+    };
+    let state = U.pending() ? 'new' : 'idle';
+    btn.onclick = () => {
+      if (state === 'new') { location.reload(); return; }
+      if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      paint(state = 'busy');
+      U.check().then((r) => {
+        paint(state = r);
+        if (r === 'current') App.toast(T('You have the latest version', 'Je hebt de nieuwste versie'));
+      }).catch(() => { paint(state = 'idle'); App.toast(T('Checking failed, please try again', 'Controleren lukte niet, probeer het opnieuw')); });
+    };
+    paint(state);
+    // the version arrives just after startup; fill it in when it is there
+    if (!U.version()) setTimeout(() => { if (state === 'idle') paint(state); }, 800);
+    return h('div', { class: 'settings-row' }, h('div', null, h('b', null, T('App update', 'App-update')), label), btn);
+  };
+
   S.openSettings = function () {
     const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
@@ -159,6 +190,7 @@
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
         row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
+        S.update && S.update.available() ? updateRow() : null,
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
