@@ -23,12 +23,20 @@ Dat maakt `js/games/ruimteschip.js` en zet het spel in de registry. Het spelcont
 ## Voor je een pull request opent
 
 ```bash
-node tools/check.mjs        # syntax, registry, offline-cache; werkt de cacheversie in sw.js bij
+git fetch origin && git rebase origin/main   # bijwerken met main, dan blijft de pull request mergebaar
+node tools/check.mjs        # syntax, registry en offline-cache
 npm run lint                # Biome
 npx playwright install chromium && npm test -- --project=chromium
 ```
 
-Commit `sw.js` mee als `check.mjs` de versie heeft bijgewerkt. Anders krijgen geïnstalleerde apps de update niet; CI controleert dit.
+De cacheversie van de service worker hoef je niet bij te werken: die staat niet in de repository maar wordt bij de build berekend (`tools/version.mjs`). Laat `const VERSION = 'dev';` in `sw.js` staan.
+
+## Merge conflicts voorkomen
+
+- Houd een pull request klein en over één onderwerp; hoe korter hij openstaat, hoe minder kans op conflicten.
+- Werk je branch bij met `git rebase origin/main` (of `git merge origin/main`) voordat je om review vraagt en als GitHub een conflict meldt.
+- Nieuw spel: voeg alleen je eigen regel toe aan `js/games/registry.js` (dat doet `tools/new-game.mjs`). Botst die regel met een ander nieuw spel, houd dan beide regels.
+- Pas geen code aan die je pull request niet nodig heeft: geen herformattering, hernoeming of opruimwerk in bestanden waar je verder niets doet.
 
 CI draait voor elke pull request:
 
