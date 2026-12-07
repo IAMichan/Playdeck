@@ -73,3 +73,17 @@ test('the welcome page can be switched to Dutch', async ({ page }) => {
   await expect(page.locator('#welcome h1')).toContainText('gratis spellen');
   await expect(page).toHaveTitle(/gratis spellen/);
 });
+
+test('in Dutch, a refresh never shows the English welcome page first', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('playdeck:lang', '"nl"'));
+  // hold back welcome.js (which translates the page): the English HTML must stay hidden in the meantime
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await page.route('**/js/shell/welcome.js', async (route) => { await held; await route.continue(); });
+  await page.goto('./#/welcome', { waitUntil: 'commit' });
+  await expect(page.locator('#welcome h1')).toBeAttached();
+  await expect(page.locator('#welcome')).toBeHidden();
+  release();
+  await expect(page.locator('#welcome')).toBeVisible();
+  await expect(page.locator('#welcome h1')).toContainText('gratis spellen');
+});
