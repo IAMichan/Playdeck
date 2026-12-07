@@ -1,0 +1,43 @@
+/* Security headers and security.txt, shared by tools/build.mjs (dist/_headers, dist/.well-known/security.txt)
+   and tools/serve.mjs (so the tests run under the same Content-Security-Policy as the live site).
+   The CSP itself lives in the <meta http-equiv> of index.html: that works on any host. The header adds
+   frame-ancestors, which a meta tag cannot set. */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { root } from './version.mjs';
+
+export function csp() {
+  const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(readFileSync(join(root, 'index.html'), 'utf8'));
+  if (!m) throw new Error('index.html: Content-Security-Policy meta tag is missing');
+  return m[1] + "; frame-ancestors 'self'";
+}
+
+export function securityHeaders() {
+  return {
+    'Content-Security-Policy': csp(),
+    'Strict-Transport-Security': 'max-age=31536000',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'X-Permitted-Cross-Domain-Policies': 'none',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+  };
+}
+
+/** dist/_headers in the Cloudflare static-assets format. */
+export function headersFile() {
+  return '/*\n' + Object.entries(securityHeaders()).map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n';
+}
+
+/** RFC 9116; Expires one year after the build, so every deploy renews it. */
+export function securityTxt(now = new Date()) {
+  const expires = new Date(now.getTime() + 365 * 864e5).toISOString().replace(/\.\d+Z$/, 'Z');
+  return [
+    'Contact: https://github.com/IAMichan/playdeck/security/advisories/new',
+    `Expires: ${expires}`,
+    'Preferred-Languages: en, nl',
+    'Canonical: https://playdeck.infaris.app/.well-known/security.txt',
+    'Policy: https://github.com/IAMichan/playdeck/blob/main/SECURITY.md',
+    '',
+  ].join('\n');
+}

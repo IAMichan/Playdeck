@@ -6,7 +6,7 @@
 #welcome { min-height: 100%; overflow-x: clip; }
 #wc-content:focus { outline: none; }
 .lp a { color: inherit; }
-.lp code { font-family: var(--mono); font-size: .92em; background: var(--surface-2); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 0 5px; }
+.lp code { font-family: var(--mono); font-size: max(12px, .92em); background: var(--surface-2); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 0 5px; }
 .lp :focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; border-radius: 10px; }
 .lp-skip { position: absolute; left: -9999px; top: 8px; z-index: 50; }
 .lp-skip:focus { left: 8px; background: var(--hi); color: var(--hi-ink); border: 2px solid var(--edge); border-radius: 10px; padding: 8px 12px; font-weight: 700; }

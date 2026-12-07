@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://hosting-api.infaris.com https://*.app.infaris.com; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Playdeck: free games online and offline | Puzzles, word games, board and card games</title>
   <meta name="description" content="Play dozens of free games in your browser: Murderdoku, Sudoku, Solitaire, Crazy Eights, Four in a Row and more. Alone, together, offline or online. No account needed, no ads, open source.">
   <link rel="canonical" href="https://playdeck.infaris.app/">
@@ -39,32 +40,7 @@
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/toy.css">
   <link rel="stylesheet" href="css/welcome.css">
-  <script>
-    (function () {
-      try {
-        var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
-        if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        document.documentElement.dataset.theme = t;
-      } catch (e) { document.documentElement.dataset.theme = 'light'; }
-      // New visitors (and search engines) see the welcome page first; anyone who already plays or has
-      // installed the app goes straight to the home screen. See js/shell/welcome.js.
-      // Theme and language alone don't count: they can be set on the welcome page itself.
-      var view = 'app';
-      try {
-        var h = location.hash.replace(/^#\/?/, '');
-        var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-        var known = false;
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          // 'speelkamer:' is the prefix from before the rename (js/core/legacy.js migrates it after this script)
-          var m = k && /^(?:playdeck|speelkamer):(.*)$/.exec(k);
-          if (m && m[1] !== 'theme' && m[1] !== 'lang' && m[1] !== 'migrated') { known = true; break; }
-        }
-        if (h === 'welcome' || h === 'welkom' || (h === '' && !standalone && !known)) view = 'welcome';
-      } catch (e) { /* no storage: welcome page only via #/welcome */ }
-      document.documentElement.dataset.view = view;
-    })();
-  </script>
+  <script src="js/boot.js"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
