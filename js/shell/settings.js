@@ -75,7 +75,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
-        row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('a', { class: 'btn sm', href: 'over/', style: { textDecoration: 'none' } }, T('View', 'Bekijk'))),
+        row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welkom'); } }, T('View', 'Bekijk'))),
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
           const t = store.get('theme', 'auto');

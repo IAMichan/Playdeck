@@ -18,7 +18,7 @@
 
 A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby), online against friends, or At your pace: taking turns, each whenever it suits you, with a notification when it's your move. With a daily challenge, duels via link/QR, levels, streaks and achievements.
 
-Live: **https://playdeck.infaris.app** · About Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source under the [MIT license](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source under the [MIT license](LICENSE).
 
 The app is in English by default; Dutch can be chosen in Settings. See [Languages](#languages).
 
@@ -34,8 +34,7 @@ node tools/new-game.mjs spaceship "Spaceship" Arcade   # create a new game
 ## Folders
 
 ```
-index.html               loads core → games/registry.js → loader → shell
-over/                    landing page (reads the games live from the registry; not in the offline cache)
+index.html               welcome page (plain HTML for new visitors and search engines) and loads core → games/registry.js → loader → shell
 css/app.css              design tokens (light/dark) and shared components
 css/shell.css            screens outside a game (profile, game night, lobby)
 js/core/                 no UI screens, only building blocks
@@ -54,9 +53,10 @@ js/games/registry.js     THE list of games (one line per game)
 js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
   turns.js               At your pace: games, invitations and turn notifications
+  welkom.js              welcome page: interactivity, Dutch texts and the language toggle
 sw.js                    service worker; reads js/games/registry.js for the offline cache
 server/                  database schema and functions for the online part
-tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version)
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version), seo.mjs (games in the welcome page, robots.txt, sitemap.xml), og.mjs (share image)
 ```
 
 ## Adding a game
@@ -166,6 +166,18 @@ which is loaded before everything else:
 - First sign-in on a device with its own progress while the cloud has progress too: the app asks which one to keep.
 - Signing out leaves the progress on the device. Under Settings the player can delete the cloud data themselves.
 - Production: the `sk_cloud_*` functions must be exposed in the Data API for role `authenticated` and the auth project must allow new accounts (`signupPolicy` open).
+
+## Welcome page and SEO
+
+New visitors to `/` first see the welcome page (`#welkom` in `index.html`, `js/shell/welkom.js`, `css/welkom.css`);
+anyone who has played before or installed the app goes straight to the home screen. `#/welkom` always opens it, also via
+Settings and the footer of the home screen.
+
+- The content is plain HTML in `index.html`, in English, with meta tags, Open Graph, structured data (WebApplication, FAQ) and `icons/og.png`.
+  The Dutch texts are in `js/shell/welkom.js` (keys in `data-i18n` / `data-i18n-attr`); the NL/EN button switches language.
+- At build time (and in `npm start`) `tools/seo.mjs` puts the game cards and an ItemList of all games into the page and creates
+  `robots.txt` and `sitemap.xml`. In the repository those markers stay empty, so a new game doesn't cause conflicts.
+- `npm run og` regenerates the share image. `/over/` redirects to the welcome page.
 
 ## Publishing
 

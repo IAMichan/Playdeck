@@ -15,6 +15,6 @@ test('works offline and after reload thanks to the service worker @chromium-only
   for (const route of ['', '#/sudoku', '#/sudoku/level/2', '#/profile']) {
     await page.goto('./' + route);
     await page.reload();
-    await expect(page.locator('.topbar'), route || '/').toBeVisible();
+    await expect(page.locator('#app .topbar'), route || '/').toBeVisible();
   }
 });

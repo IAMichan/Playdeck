@@ -3,8 +3,9 @@ import { gameIds, watchErrors, skipIntros } from './helpers.mjs';
 
 test('home screen loads and shows all games', async ({ page }) => {
   const errors = watchErrors(page);
+  await skipIntros(page); // returning player: straight to the home screen, not the welcome page
   await page.goto('./');
-  await expect(page.locator('.topbar')).toBeVisible();
+  await expect(page.locator('#app .topbar')).toBeVisible();
   expect(await page.evaluate(() => App.games.length)).toBe(gameIds.length);
   expect(errors).toEqual([]);
 });
