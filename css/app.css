@@ -152,6 +152,9 @@ svg { display: block; }
 .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .btn:disabled { opacity: .4; pointer-events: none; }
 .btn.block { width: 100%; }
+/* full-width buttons may wrap onto two lines instead of being cut off on narrow phones */
+.btn.block { white-space: normal; text-align: center; line-height: 1.2; height: auto; min-height: 40px; padding-block: 6px; }
+.btn.block.lg { min-height: 52px; }
 
 /* ---------- Home ---------- */
 .home { padding-bottom: calc(48px + var(--safe-b)); }
@@ -223,7 +226,7 @@ svg { display: block; }
 .recent-item b { font-weight: 580; font-size: 14px; }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
-@media (max-width: 520px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } }
+@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .card {
   position: relative; text-align: left; padding: 16px; border-radius: var(--r);
   border: 1px solid var(--line); background: var(--surface); cursor: pointer;
@@ -233,7 +236,7 @@ svg { display: block; }
 }
 .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--line-2); }
 .card:active { transform: scale(.985); }
-.card h3 { margin: 0; font-size: 15.5px; font-weight: 620; letter-spacing: -.015em; }
+.card h3 { margin: 0; overflow-wrap: anywhere; hyphens: auto; font-size: 15.5px; font-weight: 620; letter-spacing: -.015em; }
 .card p { margin: 3px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .card .meta { margin-top: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .card .meta b { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -323,7 +326,8 @@ svg { display: block; }
 .overlay p { margin: 0; color: var(--muted); font-size: 14px; }
 
 .pad { display: grid; gap: 6px; width: 100%; max-width: 520px; }
-.pad button { height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 21px; font-weight: 560; cursor: pointer; display: grid; place-items: center; transition: background .12s, transform .08s; position: relative; color: var(--ink); }
+.pad > * { min-width: 0; }
+.pad button { padding: 0; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 21px; font-weight: 560; cursor: pointer; display: grid; place-items: center; transition: background .12s, transform .08s; position: relative; color: var(--ink); }
 .pad button:active { transform: scale(.95); background: var(--surface-2); }
 .pad button small { position: absolute; top: 4px; right: 7px; font-size: 10px; color: var(--muted); font-weight: 600; }
 .pad button.done { opacity: .3; }
