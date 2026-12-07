@@ -32,3 +32,12 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(
   } catch (e) { /* no storage: welcome page only via #/welcome */ }
   document.documentElement.dataset.view = view;
 })();
+
+// Clicking quickly two or three times must not zoom in or select text (a word or the whole line).
+// Text fields keep their own double and triple click. iOS Safari ignores user-scalable=no, so pinch is stopped here too.
+(function () {
+  function editable(t) { return t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'); }
+  document.addEventListener('mousedown', function (e) { if (e.detail > 1 && !editable(e.target)) e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { if (!editable(e.target)) e.preventDefault(); }, { passive: false });
+  ['gesturestart', 'gesturechange'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false }); });
+})();

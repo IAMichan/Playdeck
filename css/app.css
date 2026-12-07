@@ -82,6 +82,9 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* No zoom on a quick double or triple tap: every element pans and pinches, but never double-tap-zooms.
+   Classes that need less (.canvas-wrap: none) still win over this. */
+* { touch-action: manipulation; }
 body {
   background: var(--bg);
   color: var(--ink);
