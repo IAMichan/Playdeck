@@ -97,7 +97,7 @@
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
-        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? 'Klaar voor offline gebruik' : 'Offline, alles werkt gewoon'),
+        navigator.onLine ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), 'Offline, alles werkt gewoon'),
         h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, 'Wat spelen we?')),
         h('p', null, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.')),
       showExtras ? playStrip() : null,
