@@ -3,14 +3,18 @@
   'use strict';
   const { h } = App;
   /* ---------- feedback ---------- */
-  App.toast = function (msg, ms) {
+  /** Short message at the bottom. Optional action { label, run } adds a button;
+      ms === Infinity keeps the toast until the button is used. */
+  App.toast = function (msg, ms, action) {
     const box = document.getElementById('toasts');
-    const t = h('div', { class: 'toast' }, msg);
-    box.appendChild(t);
-    setTimeout(() => {
+    const t = h('div', { class: action ? 'toast has-action' : 'toast' }, msg);
+    const close = () => {
       t.classList.add('out');
       setTimeout(() => t.remove(), 300);
-    }, ms || 1800);
+    };
+    if (action) t.appendChild(h('button', { type: 'button', class: 'toast-btn', onclick: () => { close(); action.run(); } }, action.label));
+    box.appendChild(t);
+    if (ms !== Infinity) setTimeout(close, ms || 1800);
   };
   App.vibrate = function (p) {
     if (App.store.get('haptics', true) && navigator.vibrate) {

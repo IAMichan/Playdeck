@@ -31,13 +31,18 @@
           h('button', { class: 'btn sm accent', disabled: !navigator.onLine, onclick: () => C.signIn() }, T('Sign in', 'Inloggen')));
         return;
       }
-      const line = st.busy ? T('Syncing…', 'Bezig met synchroniseren…')
-        : st.error ? T('Syncing failed, we will try again later', 'Synchroniseren lukte niet, we proberen het later opnieuw')
-          : !navigator.onLine ? T('Offline: changes will sync once you are back online', 'Offline: wijzigingen gaan mee zodra je weer online bent')
-            : st.last ? T('Synced on ', 'Gesynchroniseerd op ') + time(st.last) : T('Not synced yet', 'Nog niet gesynchroniseerd');
+      const online = navigator.onLine;
+      // the automatic sync runs every minute: keep the line steady then and only let the cloud pulse
+      const mode = !online ? 'offline' : st.busy && (!st.last || st.error) ? 'busy' : st.error ? 'error' : 'ok';
+      const auto = T('Automatic sync on', 'Automatisch synchroniseren aan');
+      const line = mode === 'busy' ? T('Syncing…', 'Bezig met synchroniseren…')
+        : mode === 'offline' ? T('Offline: changes will sync once you are back online', 'Offline: wijzigingen gaan mee zodra je weer online bent')
+          : mode === 'error' ? T('Syncing failed, we will try again shortly', 'Synchroniseren lukte niet, we proberen het zo opnieuw')
+            : auto + ' · ' + (st.last ? T('last synced ', 'laatst op ') + time(st.last) : T('not synced yet', 'nog niet gesynchroniseerd'));
+      const badge = mode === 'ok' ? icon('check') : mode === 'error' ? icon('x') : null;
       box.replaceChildren(
-        h('div', { class: 'cc-ic on' }, icon('cloud')),
-        h('div', { class: 'cc-main' }, h('b', null, u.email || T('Signed in', 'Ingelogd')), h('small', null, line)),
+        h('div', { class: 'cc-ic on ' + mode + (st.busy ? ' busy' : ''), role: 'img', 'aria-label': mode === 'ok' ? auto : line, title: mode === 'ok' ? auto : line }, icon('cloud'), badge ? h('span', { class: 'cc-badge' }, badge) : null),
+        h('div', { class: 'cc-main' }, h('b', null, u.email || T('Signed in', 'Ingelogd')), h('small', { class: 'cc-line ' + mode }, line)),
         h('div', { class: 'cc-actions' },
           h('button', { class: 'btn sm', disabled: st.busy || !navigator.onLine, onclick: () => C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet'))) }, T('Sync now', 'Nu synchroniseren')),
           h('button', { class: 'btn sm ghost', onclick: () => { C.signOut(); App.toast(T('Signed out. Your progress stays on this device.', 'Uitgelogd. Je voortgang blijft op dit toestel.')); } }, T('Sign out', 'Uitloggen'))));

@@ -10,7 +10,8 @@
 
    Sync: per key of App.store. Locally we track which keys changed (dirty); the server gives every change
    an increasing rev, so a device fetches "everything after rev X". Pull first (local dirty keys win),
-   then push. Last writer wins per key. */
+   then push. Last writer wins per key. Automatic: shortly after every change, when the app comes back into
+   view or online, and every minute while it is open. */
 (function (App) {
   'use strict';
   const { store, T } = App;
@@ -342,7 +343,10 @@
       if (session) cloud.sync().catch(() => {});
     };
     (App.ready ? App.ready : Promise.resolve()).then(start);
-    window.addEventListener('online', () => cloud.sync().catch(() => {}));
+    window.addEventListener('online', () => { emit(); cloud.sync().catch(() => {}); });
+    window.addEventListener('offline', emit);
+    // automatic sync: while the app is open, fetch changes from your other devices every minute
+    setInterval(() => { if (session && state.linked && !document.hidden) cloud.sync().catch(() => {}); }, 60000);
     document.addEventListener('visibilitychange', () => {
       if (!session || !state.linked) return;
       if (document.hidden) { if (Object.keys(state.dirty || {}).length) cloud.sync().catch(() => {}); }

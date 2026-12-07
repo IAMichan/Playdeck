@@ -341,6 +341,16 @@
 .cc-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }
 .cc-ic.on { background: var(--accent-soft); color: var(--accent); }
 .cc-ic svg { width: 22px; height: 22px; }
+.cc-ic { position: relative; }
+.cc-ic.on.ok { background: var(--ok-soft); color: var(--ok); }
+.cc-ic.on.error { background: var(--bad-soft); color: var(--bad); }
+.cc-ic.on.offline { background: var(--surface-2); color: var(--muted); }
+.cc-ic.on.busy > svg { animation: cc-pulse 1.2s ease-in-out infinite; }
+@keyframes cc-pulse { 50% { opacity: .35; } }
+.cc-badge { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: currentColor; box-shadow: 0 0 0 2px var(--surface); }
+.cc-badge svg { width: 11px; height: 11px; color: var(--surface); stroke-width: 3; }
+.cc-main small.cc-line.ok { color: var(--ok); }
+.cc-main small.cc-line.error { color: var(--bad); }
 .cc-main { flex: 1 1 180px; min-width: 0; }
 .cc-main b { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .cc-main small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
