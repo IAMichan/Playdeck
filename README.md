@@ -18,7 +18,7 @@
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
-Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Over Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source onder de [MIT-licentie](LICENSE).
 
 Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
@@ -33,6 +33,7 @@ node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 
 ```
 index.html               laadt core → games/registry.js → loader → shell
+over/                    landingspagina (leest de spellen live uit de registry; niet in de offline-cache)
 css/app.css              design tokens (licht/donker) en gedeelde componenten
 css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
 js/core/                 geen UI-schermen, alleen bouwstenen

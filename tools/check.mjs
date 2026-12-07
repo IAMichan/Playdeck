@@ -14,7 +14,9 @@ import { root, siteFiles, siteVersion } from './version.mjs';
 const errors = [], warn = [];
 const files = siteFiles();
 
-for (const f of files.filter((f) => f.endsWith('.js'))) {
+// over/ (de landingspagina) telt niet mee voor de cacheversie: de service worker cachet die niet
+const overFiles = readdirSync(join(root, 'over')).map((f) => join(root, 'over', f));
+for (const f of files.concat(overFiles).filter((f) => f.endsWith('.js'))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }

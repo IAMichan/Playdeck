@@ -49,6 +49,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // De landingspagina (over/) is een gewone webpagina, geen onderdeel van de app: altijd live ophalen.
+  if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
