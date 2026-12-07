@@ -122,6 +122,8 @@
       gridEl,
       h('footer', { class: 'foot' },
         h('span', null, 'Playdeck · werkt volledig offline · voortgang blijft op dit apparaat'),
-        h('button', { onclick: S.openSettings }, 'Instellingen'))));
+        h('span', { class: 'foot-links' },
+          h('button', { onclick: () => S.go('#/welkom') }, 'Over Playdeck'),
+          h('button', { onclick: S.openSettings }, 'Instellingen')))));
   };
 })(window.App);

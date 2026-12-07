@@ -15,7 +15,8 @@
 
   /* ---------- router ----------
      #/ home · #/<id> spel · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
-     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id> */
+     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/beurten[/nieuw[/<id>]|/doe-mee/<code>] · #/beurt/<id>
+     #/welkom (welkomstpagina, zie welkom.js) */
   const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online', beurten: 'Op je gemak', beurt: 'Op je gemak' };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
@@ -25,6 +26,9 @@
     S.unmount();
     S.lobbyCleanup && S.lobbyCleanup();
     S.turnsCleanup && S.turnsCleanup();
+    if (head === 'welkom') { S.welkom.show(); root.replaceChildren(S.topbar(null), S.renderHome()); return; }
+    // de welkomstpagina blijft staan bij het openen zonder hash; elke andere route gaat naar de app
+    if (!(S.welkom.active() && path === '')) S.welkom.hide();
     const game = App.byId[head];
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
     document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Playdeck';
@@ -54,9 +58,9 @@
   window.addEventListener('hashchange', route);
   window.addEventListener('online', S.render);
   window.addEventListener('offline', S.render);
-  window.addEventListener('scroll', () => { const t = document.querySelector('.topbar'); if (t) t.classList.toggle('scrolled', scrollY > 4); }, { passive: true });
+  window.addEventListener('scroll', () => { document.querySelectorAll('.topbar').forEach((t) => t.classList.toggle('scrolled', scrollY > 4)); }, { passive: true });
   window.addEventListener('keydown', (e) => {
-    if (e.key === '/' && !S.current() && document.activeElement.tagName !== 'INPUT') {
+    if (e.key === '/' && !S.current() && !S.welkom.active() && document.activeElement.tagName !== 'INPUT') {
       e.preventDefault();
       const i = document.querySelector('.search input');
       if (i) i.focus();

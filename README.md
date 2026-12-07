@@ -18,7 +18,7 @@
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij), online tegen vrienden of Op je gemak: om de beurt, elk wanneer het uitkomt, met een melding als je aan zet bent. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
-Live: **https://playdeck.infaris.app** · Over Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
 Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
@@ -32,8 +32,7 @@ node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ## Mappen
 
 ```
-index.html               laadt core → games/registry.js → loader → shell
-over/                    landingspagina (leest de spellen live uit de registry; niet in de offline-cache)
+index.html               welkomstpagina (gewone HTML voor nieuwe bezoekers en zoekmachines) en laadt core → games/registry.js → loader → shell
 css/app.css              design tokens (licht/donker) en gedeelde componenten
 css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
 js/core/                 geen UI-schermen, alleen bouwstenen
@@ -53,7 +52,7 @@ js/shell/                schermen: home, spel, resultaten, dagelijks, duel, prof
   turns.js               Op je gemak: potjes, uitnodigingen en beurtmeldingen
 sw.js                    service worker; leest js/games/registry.js voor de offline-cache
 server/                  databaseschema en functies voor het online deel
-tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie)
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie), seo.mjs (spellen in de welkomstpagina, robots.txt, sitemap.xml), og.mjs (deelafbeelding)
 ```
 
 ## Een spel toevoegen
@@ -149,6 +148,17 @@ Op je gemak speelt een potje opnieuw af vanaf de seed met de zettenlijst van de 
 - Eerste keer inloggen op een toestel met eigen voortgang terwijl de cloud ook voortgang heeft: de app vraagt welke blijft.
 - Uitloggen laat de voortgang op het toestel staan. Onder Instellingen kan de speler de cloudgegevens zelf verwijderen.
 - Productie: de `sk_cloud_*`-functies moeten in de Data API staan voor rol `authenticated` en het auth-project moet nieuwe accounts toestaan (`signupPolicy` open).
+
+## Welkomstpagina en SEO
+
+Nieuwe bezoekers zien op `/` eerst de welkomstpagina (`#welkom` in `index.html`, `js/shell/welkom.js`, `css/welkom.css`);
+wie al gespeeld heeft of de app geïnstalleerd heeft, gaat direct naar het startscherm. `#/welkom` opent hem altijd, ook via
+Instellingen en de voet van het startscherm.
+
+- De inhoud staat als gewone HTML in `index.html`, met meta-tags, Open Graph, structured data (WebApplication, FAQ) en `icons/og.png`.
+- `tools/seo.mjs` zet bij de build (en in `npm start`) de spelkaarten en een ItemList van alle spellen in de pagina en maakt
+  `robots.txt` en `sitemap.xml`. In de repository blijven die markeringen leeg, zodat een nieuw spel geen conflicten geeft.
+- `npm run og` maakt de deelafbeelding opnieuw. `/over/` stuurt door naar de welkomstpagina.
 
 ## Publiceren
 

@@ -3,8 +3,9 @@ import { gameIds, watchErrors, skipIntros } from './helpers.mjs';
 
 test('startscherm laadt en toont alle spellen', async ({ page }) => {
   const errors = watchErrors(page);
+  await skipIntros(page); // terugkerende speler: direct het startscherm, niet de welkomstpagina
   await page.goto('./');
-  await expect(page.locator('.topbar')).toBeVisible();
+  await expect(page.locator('#app .topbar')).toBeVisible();
   expect(await page.evaluate(() => App.games.length)).toBe(gameIds.length);
   expect(errors).toEqual([]);
 });

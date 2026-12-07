@@ -10,13 +10,12 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { root, siteFiles, siteVersion } from './version.mjs';
+import { games, renderIndex } from './seo.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
 
-// over/ (de landingspagina) telt niet mee voor de cacheversie: de service worker cachet die niet
-const overFiles = readdirSync(join(root, 'over')).map((f) => join(root, 'over', f));
-for (const f of files.concat(overFiles).filter((f) => f.endsWith('.js'))) {
+for (const f of files.concat(readdirSync(join(root, 'tools')).filter((f) => f.endsWith('.mjs')).map((f) => join(root, 'tools', f))).filter((f) => /\.m?js$/.test(f))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }
@@ -37,6 +36,16 @@ const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' uit index.html staat niet in SHELL`));
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} bestaat niet`); } });
+
+// welkomstpagina: de markeringen moeten er staan, in de repository leeg (de build vult ze) en elk spel moet leesbaar zijn
+for (const m of ['spellen', 'tegels', 'jsonld']) {
+  if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> ontbreekt of is niet leeg (de build vult hem)`);
+}
+try {
+  const seen = games().map((g) => g.id);
+  ids.filter((id) => !seen.includes(id)).forEach((id) => errors.push(`welkomstpagina: ${id}.js kon niet gelezen worden (tools/seo.mjs)`));
+  renderIndex(html);
+} catch (e) { errors.push('welkomstpagina: ' + e.message); }
 
 // een vastgelegde hash geeft weer bij elke pull request een conflict; de build vult hem in
 if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: zet VERSION terug op 'dev'. De cacheversie komt automatisch in de build (tools/version.mjs).");

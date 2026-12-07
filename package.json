@@ -21,7 +21,8 @@
     "lint": "biome lint .",
     "test": "playwright test",
     "test:live": "BASE_URL=https://playdeck.infaris.app playwright test --project=chromium-live",
-    "ci": "node tools/check.mjs && biome ci . && playwright test"
+    "ci": "node tools/check.mjs && biome ci . && playwright test",
+    "og": "node tools/og.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
