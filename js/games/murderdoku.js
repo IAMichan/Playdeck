@@ -393,6 +393,11 @@
   @media (min-width: 760px) { .md { grid-template-columns: minmax(0, 1fr) 300px; justify-items: stretch; } .md .md-side { position: sticky; top: 76px; } }
   .md-left { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
   .md-boardwrap { display: grid; grid-template-columns: 16px 1fr; grid-template-rows: 16px 1fr; gap: 5px; width: min(100%, 500px); }
+  /* phone: shrink the board on short screens so the suspects and their dossier fit without scrolling */
+  @media (max-width: 759px) {
+    .md-left { gap: 9px; }
+    .md-boardwrap { width: min(100%, 500px, max(280px, 100vh - 390px)); width: min(100%, 500px, max(280px, 100dvh - 390px)); }
+  }
   .md-lbl { display: grid; font-size: 11px; color: var(--muted); font-weight: 650; text-align: center; }
   .md-lbl span { display: grid; place-items: center; }
   .md-board { position: relative; display: grid; gap: 0; background: ${INK}; border: 6px solid ${INK}; border-radius: 8px; aspect-ratio: 1; box-shadow: 0 6px 0 var(--ill-shadow); }
@@ -430,12 +435,23 @@
   .fl-plum { background-color: #D7B4CF; background-image: radial-gradient(circle at 25% 25%, rgba(123, 60, 110, .3) 0 2px, transparent 2.5px), radial-gradient(circle at 75% 75%, rgba(123, 60, 110, .3) 0 2px, transparent 2.5px); background-size: 50% 50%; }
   .fl-marble { background-color: #EDE5F5; background-image: linear-gradient(45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%), linear-gradient(-45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%); background-size: 50% 50%; }
 
-  .md-roster { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; max-width: 500px; }
-  .md-p { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 5px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font-size: 13.5px; font-weight: 600; transition: border-color .15s, opacity .15s, transform .15s; }
+  /* suspects: a strip of portraits; on a phone it scrolls sideways so the dossier stays in view */
+  .md-roster { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; max-width: 500px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 3px 2px 4px; margin: -3px 0 -4px; }
+  .md-roster::-webkit-scrollbar { display: none; }
+  @media (min-width: 760px) { .md-roster { flex-wrap: wrap; justify-content: center; overflow: visible; } }
+  .md-p { flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; padding: 4px 2px 3px; border-radius: 10px; border: 1px solid transparent; background: none; color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 600; scroll-snap-align: start; transition: border-color .15s, opacity .15s, transform .15s, background .15s; }
   .md-p:active { transform: translateY(1px); }
-  .md-p .mini { width: 28px; height: 28px; border: 1.6px solid ${INK}; border-radius: 4px; overflow: hidden; flex: none; }
+  .md-p .mini { width: 42px; height: 42px; border: 2px solid ${INK}; border-radius: 6px; overflow: hidden; flex: none; background: #fff; box-shadow: 0 2px 0 rgba(35, 31, 42, .25); }
   .md-p .mini svg { display: block; width: 100%; height: 100%; }
-  .md-p.sel { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .md-p .nm { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; }
+  .md-p.victim .nm { color: #B23A33; }
+  .md-p.sel { border-color: var(--line); background: var(--surface); }
+  .md-p.sel .mini { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+  .md-dossier { width: 100%; max-width: 500px; background: var(--p-paper); color: ${INK}; border: 2px solid ${INK}; border-radius: 8px; box-shadow: 0 4px 0 var(--ill-shadow); overflow: hidden; }
+  @media (min-width: 760px) { .md-dossier { display: none; } }
+  .md-dossier .md-clue { font-size: 14.5px; }
+  .md-none { padding: 10px 14px; font-size: 13.5px; color: rgba(35, 31, 42, .6); }
+  .md-clues .md-clue.mine { background: color-mix(in srgb, #F2C641 20%, transparent); }
   .md-p.placed { opacity: .42; }
   .md-p.placed.sel { opacity: 1; }
   .md-side { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 12px; }
@@ -635,6 +651,7 @@
       const rowLbl = h('div', { class: 'md-lbl' });
       const roster = h('div', { class: 'md-roster' });
       const clueBox = h('div', { class: 'md-clues' });
+      const dossier = h('div', { class: 'md-dossier', 'aria-live': 'polite' });
       const msg = h('div', { class: 'g-msg' });
 
       const N = pz.N;
@@ -697,24 +714,39 @@
       const mini = (p) => { const m = h('span', { class: 'mini' }); m.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return m; };
       function renderRoster() {
         roster.replaceChildren(...range(pz.P).map((p) => h('button', {
-          class: 'md-p' + (p === sel ? ' sel' : '') + (place[p] >= 0 ? ' placed' : ''),
+          class: 'md-p' + (p === sel ? ' sel' : '') + (place[p] >= 0 ? ' placed' : '') + (isVictim(p) ? ' victim' : ''),
+          'aria-pressed': p === sel ? 'true' : 'false',
           onclick: () => { sel = p; mode = 'place'; modeSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 0)); renderRoster(); },
-        }, mini(p), nm(pz.names[p]) + (isVictim(p) ? ' †' : ''))));
+        }, mini(p), h('span', { class: 'nm' }, nm(pz.names[p]) + (isVictim(p) ? ' †' : '')))));
+        // keep the chosen person in view in the horizontal strip, without moving the page
+        const b = roster.children[sel];
+        if (b && roster.scrollWidth > roster.clientWidth) {
+          const l = b.offsetLeft - roster.offsetLeft, r = l + b.offsetWidth;
+          if (l < roster.scrollLeft) roster.scrollTo({ left: l - 8, behavior: 'smooth' });
+          else if (r > roster.scrollLeft + roster.clientWidth) roster.scrollTo({ left: r - roster.clientWidth + 8, behavior: 'smooth' });
+        }
+        renderClues();
       }
 
+      const toggleDone = (idx) => { const j = done.indexOf(idx); if (j >= 0) done.splice(j, 1); else done.push(idx); ctx.sfx.tap(); renderClues(); persist(); };
+      const about = (cl, p) => cl.p === p || cl.q === p;
       function renderClues() {
         const who = (p) => { const i = h('i'); i.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return h('span', { class: 'md-who' + (isVictim(p) ? ' victim' : '') }, i, nm(pz.names[p])); };
         const room = (k) => h('span', { class: 'md-room', style: { background: floorOf(pz.rooms[k])[1] } }, rn(pz.rooms[k]));
         clueBox.replaceChildren(
           pz.story ? h('div', { class: 'md-story' }, h('b', null, pz.story.title), pz.story.text) : '',
           h('h4', null, h('span', null, T('Clues ', 'Aanwijzingen '), h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, T('Case #', 'Zaak #') + caseNo)),
-          ...pz.clues.map((cl, idx) => {
-            const parts = clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? who(x.person) : room(x.room)));
-            return h('div', {
-              class: 'md-clue' + (done.includes(idx) ? ' done' : ''),
-              onclick: () => { const j = done.indexOf(idx); if (j >= 0) done.splice(j, 1); else done.push(idx); ctx.sfx.tap(); renderClues(); persist(); },
-            }, h('span', { class: 'num' }, idx + 1), h('span', { class: 't' }, parts));
-          }));
+          ...pz.clues.map((cl, idx) => row(cl, idx, about(cl, sel) ? ' mine' : '')));
+        // dossier: everything known about the chosen person, right below the strip
+        const mine = pz.clues.map((cl, idx) => [cl, idx]).filter(([cl]) => about(cl, sel));
+        dossier.setAttribute('aria-label', T('Clues about ', 'Aanwijzingen over ') + nm(pz.names[sel]));
+        dossier.replaceChildren(
+          ...(mine.length ? mine.map(([cl, idx]) => row(cl, idx, '')) : [h('div', { class: 'md-none' }, T('No clues mention this person directly.', 'Geen aanwijzingen gaan direct over deze persoon.'))]));
+        function row(cl, idx, extra) {
+          const parts = clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? who(x.person) : room(x.room)));
+          return h('div', { class: 'md-clue' + (done.includes(idx) ? ' done' : '') + extra, onclick: () => toggleDone(idx) },
+            h('span', { class: 'num' }, idx + 1), h('span', { class: 't' }, parts));
+        }
       }
 
       function tapCell(i) {
@@ -810,6 +842,7 @@
           h('div', { class: 'md-left' },
             h('div', { class: 'md-boardwrap' }, h('span'), colLbl, rowLbl, boardEl),
             roster,
+            dossier,
             h('div', { class: 'g-row' }, nocross ? null : modeSeg,
               ctx.btn('Hint', hint, '', 'bulb'),
               ctx.btn(T('Clear', 'Wissen'), () => { if (finished) return; place.fill(-1); marks = []; sel = 0; renderCells(); renderRoster(); persist(); msg.textContent = ''; }, 'ghost', 'erase')),
@@ -820,7 +853,7 @@
             nocross ? null : h('div', { class: 'g-row', style: { justifyContent: 'flex-start' } }, ctx.toggle(T('Helper shading', 'Hulparcering'), ctx.setting('assist', true), (x) => { ctx.setSetting('assist', x); renderCells(); })))));
 
       sel = Math.max(0, place.findIndex((c) => c < 0));
-      renderCells(); renderRoster(); renderClues();
+      renderCells(); renderRoster();
       ready = true;
       if (place.some((c) => c >= 0) || limit) timer.start();
       persist();
