@@ -8,7 +8,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
   const RACE = 60;
 
   // Levels: langere woorden, minder levens, geen categorie als hint en tot slot tegen de klok.

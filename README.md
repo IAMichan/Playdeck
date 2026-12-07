@@ -18,13 +18,13 @@
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij), online tegen vrienden of Op je gemak: om de beurt, elk wanneer het uitkomt, met een melding als je aan zet bent. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
-Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Over Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source onder de [MIT-licentie](LICENSE).
 
 Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
 ```bash
 npm start                   # lokaal draaien op http://localhost:3000 (of: npx serve .)
-node tools/check.mjs        # syntax, registry, offline-cache en cacheversie
+node tools/check.mjs        # syntax, registry en offline-cache
 npm ci && npm test          # Playwright-tests (ontwikkeltools, de app zelf heeft geen dependencies)
 node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ```
@@ -33,6 +33,7 @@ node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 
 ```
 index.html               laadt core → games/registry.js → loader → shell
+over/                    landingspagina (leest de spellen live uit de registry; niet in de offline-cache)
 css/app.css              design tokens (licht/donker) en gedeelde componenten
 css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
 js/core/                 geen UI-schermen, alleen bouwstenen
@@ -52,7 +53,7 @@ js/shell/                schermen: home, spel, resultaten, dagelijks, duel, prof
   turns.js               Op je gemak: potjes, uitnodigingen en beurtmeldingen
 sw.js                    service worker; leest js/games/registry.js voor de offline-cache
 server/                  databaseschema en functies voor het online deel
-tools/                   new-game.mjs, check.mjs
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cacheversie)
 ```
 
 ## Een spel toevoegen
@@ -105,9 +106,9 @@ zodat level n voor iedereen hetzelfde is. Bordspellen krijgen 30 standaardlevels
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (Op je gemak) |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat) als compacte keuzeknop. Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
-| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |
+| `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl. `choice` voor instellingen (uitklapmenu, zet ze samen in één `g-row`), `seg` voor knoppen tijdens het spelen (bijv. Kleuren/Kruisje) |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | Voor arcadespellen |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Worden automatisch opgeruimd bij verlaten of herstarten |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Spel hervatten (per modus gescheiden) |
@@ -141,8 +142,9 @@ Op je gemak speelt een potje opnieuw af vanaf de seed met de zettenlijst van de 
 ## Publiceren
 
 Merge naar `main`: Infaris Hosting bouwt en zet https://playdeck.infaris.app automatisch live, en de workflow
-[Live](.github/workflows/live.yml) controleert daarna de echte site. Draai vooraf `node tools/check.mjs` zodat de
-cacheversie in `sw.js` klopt (CI faalt anders).
+[Live](.github/workflows/live.yml) controleert daarna de echte site. De cacheversie van de service worker is een hash
+van alle sitebestanden die `tools/build.mjs` in `dist/sw.js` zet; in de repository blijft hij `'dev'`, zodat pull requests
+daar niet op botsen.
 
 ## Zelf hosten
 
@@ -155,7 +157,7 @@ URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen 
 
 | Workflow | Wanneer | Wat |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
+| [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
 | Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` live zodra CI groen is (controle, Chromium en WebKit); elke pull request krijgt een preview-link |
 | [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |

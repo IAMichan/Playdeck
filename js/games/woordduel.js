@@ -23,7 +23,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
   // Levels: vaste letters per level (woord.maxpunten.maxpunten-vanaf-4-letters) en een doelscore.
   const LSEEDS = 'gebruik.140.122 leiding.114.101 evenals.171.155 onszelf.108.92 voeding.130.117 stadium.113.100 verliep.180.165 antieke.158.134 schreef.105.100 bevindt.112.97 stuurde.132.128 prettig.163.150 aankomt.132.111 acteurs.155.147 kunsten.127.117 tijdens.192.179 prijzen.107.91 manager.172.154 dachten.137.128 hieraan.112.100 geboekt.120.106 storing.148.133 vlinder.140.125 seizoen.104.87 beperkt.168.158 liedjes.125.116 veertig.191.176 ijzeren.117.102 redding.106.98 formeel.141.120 records.113.106 komende.190.165 gelooft.111.96 leugens.149.134 overdag.163.148 daartoe.107.92 ziektes.151.135 zangers.160.145 vanwege.107.94 ontwerp.170.148 beslist.155.144 branden.152.141 belofte.122.107 plassen.132.116 scooter.152.143 ditmaal.145.130 publiek.126.100 opening.103.88 variant.149.136 interim.158.140 elkaars.180.159 werkdag.132.117 herkend.181.166 niemand.166.157 ongeluk.114.86 zwanger.133.120 zwijgen.105.89 zodanig.109.100 klassen.183.167 formele.141.120'.split(' ').map((x) => x.split('.'));

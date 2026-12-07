@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Spellen, offline-cache en cacheversie
-        run: node tools/check.mjs --ci
+        run: node tools/check.mjs
       - name: Biome
         run: npx biome ci --reporter=github --diagnostic-level=warn .
       - name: Build (wat Infaris Hosting publiceert)

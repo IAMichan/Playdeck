@@ -197,8 +197,9 @@ svg { display: block; }
 }
 .feature:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
 .feature .f-body { padding: 26px 26px 24px; display: flex; flex-direction: column; gap: 10px; }
-.feature .f-tag { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 600; color: var(--c-logica); letter-spacing: .02em; text-transform: uppercase; }
-.feature .f-tag svg { width: 14px; height: 14px; flex: none; }
+.feature .f-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cat-tag { display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px 0 7px; border-radius: 99px; font-size: 12px; font-weight: 650; color: var(--ink); background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
+.cat-tag .sw { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .feature h3 { font-size: 28px; letter-spacing: -.03em; margin: 0; font-weight: 680; }
 .feature p { margin: 0; color: var(--muted); max-width: 36ch; }
 .feature .f-cta { margin-top: auto; padding-top: 10px; display: flex; gap: 8px; align-items: center; }
@@ -285,6 +286,19 @@ svg { display: block; }
 .seg button:hover { color: var(--ink); }
 .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 
+/* keuzeknop voor instellingen (formaat, niveau, variant): één knop, keuzes in een uitklapmenu */
+.choice { display: inline-flex; max-width: 100%; }
+.choice-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 100%; padding: 0 9px 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.choice-btn > span { overflow: hidden; text-overflow: ellipsis; }
+.choice-btn svg { width: 15px; height: 15px; flex: none; color: var(--muted); transition: transform .15s; }
+.choice-btn[aria-expanded="true"] .choice-chev { transform: rotate(180deg); }
+.choice.locked .choice-btn { cursor: default; padding-right: 12px; color: var(--ink-2); }
+.choice-menu { position: fixed; z-index: 120; display: flex; flex-direction: column; gap: 2px; padding: 4px; max-width: calc(100vw - 16px); max-height: min(320px, 60vh); overflow-y: auto; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, .2)); animation: fade .12s; }
+.choice-menu button { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 38px; padding: 0 10px 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; white-space: nowrap; }
+.choice-menu button:hover, .choice-menu button:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.choice-menu button.on { color: var(--ink); }
+.choice-menu button svg { width: 16px; height: 16px; flex: none; }
+
 .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; user-select: none; }
 .toggle input { display: none; }
 .toggle i { width: 34px; height: 20px; border-radius: 99px; background: var(--surface-3); position: relative; transition: background .2s; }
@@ -347,6 +361,8 @@ svg { display: block; }
 
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .settings-row:last-child { border-bottom: 0; }
+.settings-row > div:first-child { min-width: 0; }
+.settings-row > :last-child { flex: none; }
 .settings-row b { font-weight: 580; display: block; }
 .settings-row small { color: var(--muted); font-size: 12.5px; }
 

@@ -67,7 +67,8 @@
     return h('div', { class: 'mode-banner level' }, S.art('flag'),
       h('span', { class: 'mb-two' }, h('b', null, 'Levels'), h('small', null, t.passed + '/' + t.count + ' gehaald · ' + t.stars + ' ★')),
       h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, 'Kaart'),
-      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? 'Opnieuw' : 'Level ' + top));
+      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? 'Opnieuw' : 'Level ' + top),
+      h('button', { class: 'btn sm lb-gear', title: 'Instellingen', 'aria-label': 'Instellingen', 'aria-haspopup': 'dialog', onclick: (e) => S.openGameOptions(game, e.currentTarget.closest('.stage')) }, App.icon('settings')));
   };
 
   /* ---------- eindscherm van een level ---------- */

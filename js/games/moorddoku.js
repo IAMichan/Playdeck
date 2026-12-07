@@ -554,7 +554,7 @@
       timer.reset(saved && !saved.finished && (saved.v || 'std') === v && saved.pz.level === level ? saved.time || 0 : 0);
 
       const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LEVELS).map(([k, x]) => [k, x.label]), 'easy');
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['place', 'Plaatsen'], ['cross', 'Kruisje']], mode, (x) => (mode = x));
 
       const boardEl = h('div', { class: 'md-board board' });

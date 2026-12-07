@@ -17,7 +17,7 @@
     const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
       : best ? [h('span', null, 'Beste'), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, 'keer gespeeld')]
-      : h('span', null, g.cat);
+      : catTag(g.cat);
     return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },
       onclick: () => S.go('#/' + g.id), onkeydown: (e) => { if (e.key === 'Enter') S.go('#/' + g.id); } },
       favBtn,
@@ -26,6 +26,7 @@
       h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine));
   }
+  const catTag = (cat) => h('span', { class: 'cat-tag', style: { '--c': App.CATS[cat].color } }, h('i', { class: 'sw' }), cat);
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
@@ -38,7 +39,9 @@
   function featuredCard(g) {
     return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
       h('div', { class: 'f-body' },
-        h('span', { class: 'f-tag', style: { color: App.CATS[g.cat].color } }, App.svg(g.icon), g.cat + (g.badge ? ' · ' + g.badge : '')),
+        h('div', { class: 'f-tags' },
+          catTag(g.cat),
+          g.badge ? h('span', { class: 'badge' }, g.badge) : null),
         h('h3', null, g.name),
         h('p', null, g.desc),
         h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, 'Speel nu', icon('arrowR')))),
@@ -90,7 +93,7 @@
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
-      h('button', { class: 'chip' + (filter === c ? ' active' : ''), onclick: () => { filter = c; store.set('filter', c); S.render(); } },
+      h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => { filter = c; store.set('filter', c); S.render(); } },
         App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c, h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);
@@ -101,7 +104,7 @@
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
-        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? 'Klaar voor offline gebruik' : 'Offline, alles werkt gewoon'),
+        navigator.onLine ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), 'Offline, alles werkt gewoon'),
         h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, 'Wat spelen we?')),
         h('p', null, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.')),
       showExtras ? playStrip() : null,

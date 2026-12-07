@@ -2,8 +2,9 @@
    - Bij installatie: de shell en elk spel uit js/games/registry.js in de cache.
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
-   VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-7018c4d918';
+   VERSION blijft in de repository 'dev': tools/build.mjs en tools/serve.mjs vullen hier een hash
+   van alle sitebestanden in (tools/version.mjs). Pas deze regel niet met de hand aan. */
+const VERSION = 'dev';
 importScripts('js/games/registry.js');
 const META = 'sk-meta';
 
@@ -50,6 +51,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // De landingspagina (over/) is een gewone webpagina, geen onderdeel van de app: altijd live ophalen.
+  if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
