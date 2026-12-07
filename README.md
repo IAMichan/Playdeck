@@ -134,11 +134,22 @@ Op je gemak speelt een potje opnieuw af vanaf de seed met de zettenlijst van de 
 
 - Guard Hosting, persoonlijke werkruimte: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, interne naam) met Data API.
 - Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
-- Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
+- Elke speler heeft een Infaris Auth-identiteit: het account waarmee hij inlogt, of anders een anoniem account van het toestel (aangemaakt bij de eerste online actie). Alle `sk_*`-functies zijn SECURITY INVOKER; RLS-regels op de tabellen bepalen wat een gebruiker mag (`auth.uid()` = `owner_id` van een speler). Alleen ranglijsten en tellingen werken ook zonder token (rol anon).
+- Een speler verhuist naar een andere gebruiker (inloggen, nieuw toestel) met zijn geheim via `sk_claim`; het geheim staat gehasht in de database.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
 - Op je gemak gebruikt de tabel `sk_async` en de functies `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` en `_inbox` (in de Data API zetten); `sk_async_row` blijft dicht. De server bewaakt wie aan zet is en de volgorde van de zetten; de spelregels draaien in de app.
 - Beurtmeldingen: in de app (startscherm, toast, app-badge), als systeemmelding zolang Playdeck op de achtergrond open is, en als echte pushmelding als de app dicht is, ook op iPhone (Playdeck op het beginscherm, iOS 16.4 of nieuwer).
 - Pushdienst: een trigger op `sk_async` zet berichten in `sk_push_queue`; de private edge function `server/functions/beurtpush` (Deno, zonder dependencies) verstuurt ze elke minuut als Web Push met VAPID. Configuratie in `server/infaris.toml`, uitrollen met `infaris-guard hosting dev push --file server/infaris.toml`. In de Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` en `sk_push_forget` (de laatste twee alleen met het token van de function). Geheimen alleen op Hosting: `infaris-guard hosting functions secrets set beurtpush PUSH_TOKEN --value-stdin` en idem `VAPID_PRIVATE_JWK`; de hash van het token staat in `sk_push_config`. De publieke VAPID-sleutel staat in `js/config.js`.
+
+### Account en cloud (optioneel)
+
+- Inloggen is nooit verplicht: zonder account blijft alles lokaal, precies zoals altijd.
+- Wie wil synchroniseren logt in (of maakt een account aan) via de gehoste loginpagina van Infaris Auth, project `playdeck` (code per e-mail of passkey). De app gebruikt PKCE zonder SDK: `js/core/cloud.js`.
+- Met een access token draait de Data API als rol `authenticated` en is `auth.uid()` de gebruiker. De `sk_cloud_*`-functies uit `server/schema.sql` zijn SECURITY INVOKER: RLS op `sk_cloud` laat iedere gebruiker alleen zijn eigen rijen zien, en anon kan er niet bij.
+- Wat er synchroniseert: alles onder `speelkamer:` behalve thema, geluid, trillen, actieve speler en het filter op het startscherm (die blijven per toestel). Per sleutel wint de laatste wijziging.
+- Eerste keer inloggen op een toestel met eigen voortgang terwijl de cloud ook voortgang heeft: de app vraagt welke blijft.
+- Uitloggen laat de voortgang op het toestel staan. Onder Instellingen kan de speler de cloudgegevens zelf verwijderen.
+- Productie: de `sk_cloud_*`-functies moeten in de Data API staan voor rol `authenticated` en het auth-project moet nieuwe accounts toestaan (`signupPolicy` open).
 
 ## Publiceren
 
@@ -151,8 +162,8 @@ daar niet op botsen.
 
 Playdeck werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
 Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQL met een PostgREST-achtige Data API:
-pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
-URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
+pas `server/schema.sql` toe, zet de `sk_*`-functies in de API (`sk_me` niet) en zorg voor inloggen met JWT's waarvan `sub`
+in `auth.uid()` terechtkomt, met anonieme accounts aan (zoals Infaris Auth). Zet je eigen URL's en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
 
 ## CI/CD
 

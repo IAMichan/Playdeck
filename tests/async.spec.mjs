@@ -3,13 +3,17 @@ import { watchErrors, skipIntros } from './helpers.mjs';
 
 /* Op je gemak: twee spelers spelen om de beurt, elk op een eigen moment.
    De server (sk_async_* in server/schema.sql) wordt hier in Node nagebootst, zodat de test
-   geen echte database nodig heeft. Beide browsercontexten praten met dezelfde nepserver. */
+   geen echte database nodig heeft. Beide browsercontexten praten met dezelfde nepserver.
+   Net als in het echt krijgt elk toestel een anoniem Infaris Auth-account; de server herkent een speler aan
+   het token (eigenaar), en alleen de inbox (service worker) werkt met id en geheim. */
 
 function fakeServer() {
   const players = new Map(), games = new Map();
   let seq = 0;
   const err = (message) => ({ status: 400, body: { message } });
-  const auth = (a) => { const p = players.get(a.p_id); if (!p || p.secret !== a.p_secret) throw err('unauthorized'); return p; };
+  let user = null; // de gebruiker van het token van het huidige verzoek
+  const auth = (a) => { const p = players.get(a.p_id); if (!p || p.owner !== user) throw err('not owner'); return p; };
+  const bySecret = (a) => { const p = players.get(a.p_id); if (!p || p.secret !== a.p_secret) throw err('unauthorized'); return p; };
   const row = (g, pid) => {
     const seat = g.p0 === pid ? 0 : 1;
     const pub = (id) => { const p = players.get(id); return p ? { name: p.name, avatar: p.avatar, friend_code: p.code } : null; };
@@ -19,7 +23,7 @@ function fakeServer() {
   };
   const touch = (g) => (g.updated_at = new Date(Date.now() + ++seq).toISOString());
   const fns = {
-    sk_register: (a) => { const id = 'p' + ++seq, code = 'CODE' + String(seq).padStart(2, '0'); players.set(id, { id, secret: 's' + id, name: a.p_name, avatar: a.p_avatar, code }); return { id, secret: 's' + id, friend_code: code }; },
+    sk_register: (a) => { const id = 'p' + ++seq, code = 'CODE' + String(seq).padStart(2, '0'); players.set(id, { id, secret: 's' + id, name: a.p_name, avatar: a.p_avatar, code, owner: user }); return { id, secret: 's' + id, friend_code: code }; },
     sk_update_profile: (a) => { const p = auth(a); p.name = a.p_name; return { friend_code: p.code }; },
     sk_friends: (a) => { const p = auth(a); return [...players.values()].map((f) => ({ name: f.name, avatar: f.avatar, friend_code: f.code, xp: 0, level: 1, last_seen: new Date().toISOString(), today: {} })).filter((f) => f.friend_code !== p.code).concat([{ name: p.name, avatar: p.avatar, friend_code: p.code, xp: 0, level: 1, last_seen: new Date().toISOString(), today: {} }]); },
     sk_async_create: (a) => {
@@ -42,19 +46,35 @@ function fakeServer() {
     },
     sk_async_resign: (a) => { const p = auth(a), g = games.get(a.p_game), seat = g.p0 === p.id ? 0 : 1; g.status = 'done'; g.winner = 1 - seat; g.resigned = seat; touch(g); return row(g, p.id); },
     sk_async_inbox: (a) => {
-      const p = auth(a), mine = [...games.values()].filter((g) => g.status === 'active' && [g.p0, g.p1][g.turn] === p.id);
+      const p = bySecret(a), mine = [...games.values()].filter((g) => g.status === 'active' && [g.p0, g.p1][g.turn] === p.id);
       return { my_turn: mine.length, games: mine.map((g) => ({ id: g.id, game: g.game, updated_at: g.updated_at, from: players.get(g.p0 === p.id ? g.p1 : g.p0).name })) };
     },
   };
-  return async (route) => {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type' };
+  let users = 0;
+  /** Infaris Auth: een anoniem account per browsercontext (zonder botcontrole). */
+  const authRoute = async (route) => {
+    const url = route.request().url();
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (url.endsWith('/challenge')) return route.fulfill({ status: 404, headers: cors, json: {} });
+    if (url.endsWith('/signup/anonymous')) { const id = 'u' + ++users; return route.fulfill({ headers: cors, json: { access_token: 'tok-' + id, refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 900, user: { id } } }); }
+    return route.fulfill({ status: 404, headers: cors, json: {} });
+  };
+  const rpcRoute = async (route) => {
     const fn = route.request().url().split('/rpc/')[1];
     const args = JSON.parse(route.request().postData() || '{}');
+    const bearer = (route.request().headers().authorization || '').replace('Bearer ', '');
+    user = bearer.startsWith('tok-') ? bearer.slice(4) : null;
     try {
       if (!fns[fn]) throw err('unknown function ' + fn);
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fns[fn](args)) });
     } catch (e) {
       await route.fulfill({ status: e.status || 500, contentType: 'application/json', body: JSON.stringify(e.body || { message: String(e) }) });
     }
+  };
+  return async (context) => {
+    await context.route('**/rpc/**', rpcRoute);
+    await context.route('https://hosting-api.infaris.com/auth/v1/**', authRoute);
   };
 }
 
@@ -63,7 +83,7 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
     const server = fakeServer();
     async function player(name) {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
-      await context.route('**/rpc/**', server);
+      await server(context);
       const page = await context.newPage();
       const errors = watchErrors(page);
       await skipIntros(page);
@@ -127,7 +147,7 @@ test.describe('Op je gemak (beurt voor beurt, nagebootste server) @local', () =>
     async function player(name) {
       const context = await browser.newContext({ viewport: { width: 360, height: 760 }, serviceWorkers: 'block' });
       ctxs.push(context);
-      await context.route('**/rpc/**', server);
+      await server(context);
       const page = await context.newPage();
       const errors = watchErrors(page);
       await skipIntros(page);

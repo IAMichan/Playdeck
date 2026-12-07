@@ -66,7 +66,7 @@
       if (sub && has !== want) { await sub.unsubscribe().catch(() => {}); sub = null; } // nieuwe serversleutel
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
       const j = sub.toJSON();
-      await App.online.rpc('sk_push_subscribe', Object.assign(await App.online.auth(), { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }));
+      await App.online.call('sk_push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
       N._subscribed = true;
     },
     /** iPhone of iPad in Safari (niet vanaf het beginscherm): meldingen kunnen pas na 'Zet op beginscherm'. */
