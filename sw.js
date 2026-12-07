@@ -6,6 +6,7 @@
    van alle sitebestanden in (tools/version.mjs). Pas deze regel niet met de hand aan. */
 const VERSION = 'dev';
 importScripts('js/games/registry.js');
+const META = 'sk-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
@@ -18,7 +19,7 @@ const SHELL = [
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/settings.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
@@ -33,7 +34,8 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    // sk-meta bewaart de gegevens voor beurtmeldingen (Op je gemak), die blijven staan
+    for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -65,5 +67,50 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
     return (await fresh) || (nav ? clean(await cache.match('./')) : null) || Response.error();
+  })());
+});
+
+/* ---------- Op je gemak: melding als je aan zet bent ----------
+   De app zet in de cache sk-meta wat nodig is ({ url, key, id, secret, seen, names }).
+   Waar de browser periodieke achtergrondsynchronisatie ondersteunt (geïnstalleerde app in Chrome/Edge op
+   Android en desktop), kijkt de service worker zo nu en dan of je aan zet bent, ook als de app dicht is. */
+async function checkTurns() {
+  const cache = await caches.open(META);
+  const res = await cache.match('beurten');
+  if (!res) return;
+  const m = await res.json();
+  if (!m.url || !m.id) return;
+  const r = await fetch(m.url.replace(/\/$/, '') + '/rpc/sk_async_inbox', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: m.key, Authorization: 'Bearer ' + m.key },
+    body: JSON.stringify({ p_id: m.id, p_secret: m.secret }),
+  });
+  if (!r.ok) return;
+  const box = await r.json();
+  const seen = m.seen || {}, next = {};
+  // als de app zelf open en zichtbaar is, meldt die het al
+  const visible = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible');
+  for (const g of box.games || []) {
+    next[g.id] = g.updated_at;
+    if (seen[g.id] === g.updated_at || visible) continue;
+    await self.registration.showNotification('Jij bent aan zet', {
+      body: (g.from || 'Je tegenstander') + ' heeft gezet in ' + ((m.names || {})[g.game] || 'een potje'),
+      tag: 'beurt-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/beurt/' + g.id },
+    });
+  }
+  m.seen = next;
+  await cache.put('beurten', new Response(JSON.stringify(m)));
+  if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL('./' + ((e.notification.data && e.notification.data.url) || ''), self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((c) => c.url.startsWith(self.registration.scope));
+    if (win) { await win.focus(); return win.navigate ? win.navigate(url).catch(() => win.postMessage({ go: url })) : win.postMessage({ go: url }); }
+    return self.clients.openWindow(url);
   })());
 });

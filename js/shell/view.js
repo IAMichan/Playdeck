@@ -98,6 +98,8 @@
     if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), ' · iedereen speelt vandaag deze puzzel'));
     if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), ' daagt je uit: ', h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : 'niet gehaald')));
     if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, 'Dichtbij'), ' · verbonden met ' + (s.opponent || 'tegenstander')));
+    if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, 'Op je gemak'), ' · tegen ' + (s.opponentAvatar || '') + ' ' + (s.opponent || 'tegenstander')),
+      s.async && s.async.status !== 'done' ? h('button', { class: 'btn sm', onclick: () => S.turns.resign() }, 'Opgeven') : null);
     if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), ' · tegen ' + (s.opponent || 'tegenstander')));
     if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, 'Spelavond'), ' · ' + (s.player ? s.player.avatar + ' ' + s.player.name + ' is aan de beurt' : '')));
     if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), ' · tegen ' + (s.opponentAvatar || '') + ' ' + (s.opponent || 'tegenstander') + ', dezelfde puzzel'));

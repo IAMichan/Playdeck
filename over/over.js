@@ -7,7 +7,7 @@
   const S = App.shell;
   const ids = self.PLAYDECK_GAMES || [];
   const meta = [];
-  const grab = (g) => { if (g && g.id && !meta.some((m) => m.id === g.id)) meta.push(g); return true; };
+  const grab = (g) => { if (g && g.id && !meta.some((m) => m.id === g.id)) meta.push(g); return g; }; // zoals de echte motor: spellen passen het teruggegeven object soms nog aan
   App.register = grab;
   App.registerBoardGame = grab;
 
