@@ -1,8 +1,10 @@
 /* Cloud: optional sign-in with an Infaris account (Infaris Auth via Guard Hosting) and syncing your progress
    between devices. Without signing in everything stays as it was: local only.
 
-   Sign-in: the hosted login page of Infaris Auth (code by email or passkey, also for a new account)
-   with PKCE; back in the app with ?code=, which we exchange for a session. The access token (15 min) is
+   Sign-in: our own screen (js/shell/login.js) asks Infaris Auth to email a code (/otp) and exchanges it for a
+   session (/verify); a new address gets an account right away. If that is not enough (for example a second step
+   with an authenticator app), the hosted login page of Infaris Auth with PKCE; back in the app with ?code=,
+   which we exchange for a session. The access token (15 min) is
    refreshed with the refresh token. The session is kept in localStorage under SESSION, outside "playdeck:", so
    it is not itself synced or cleared.
 
@@ -48,7 +50,7 @@
     if (token) headers.Authorization = 'Bearer ' + token;
     const res = await fetch(cfg().auth.replace(/\/$/, '') + path, { method: method || 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body), cache: 'no-store' });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
-    if (!res.ok) { const e = new Error((data && data.error && data.error.message) || res.statusText); e.status = res.status; e.code = data && data.error && data.error.code; throw e; }
+    if (!res.ok) { const e = new Error((data && data.error && data.error.message) || res.statusText); e.status = res.status; e.code = data && data.error && data.error.code; e.retryAfter = Number(res.headers.get('retry-after')) || 0; throw e; }
     return data;
   }
   function setSession(s) {
@@ -116,6 +118,37 @@
     if (!anonBusy) anonBusy = anonToken().finally(() => { anonBusy = null; });
     const t = await anonBusy;
     return { token: t, user: anon.user.id };
+  }
+
+  /* ---------- signing in with an emailed code, in the app itself ---------- */
+  let pending = null; // { email, verifier, codeLength }
+  let powNext = null;
+  /** Solve the bot check ahead of time while you type your address; null if the project does not ask for it. */
+  function prepareBotCheck() {
+    if (!powNext) {
+      powNext = authRequest('/challenge', undefined, null, 'GET').then(solvePow)
+        .catch((e) => { if (e.status === 404) return null; powNext = null; throw e; });
+    }
+    return powNext;
+  }
+  /** Email a code to this address. Returns { codeLength, expiresIn }. Always the same answer, also for an unknown address. */
+  async function requestCode(email) {
+    const altcha = await prepareBotCheck();
+    powNext = null; // a solution works once
+    const v = verifier();
+    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.lang, ...(altcha ? { altcha } : {}) });
+    pending = { email, verifier: v, codeLength: (res && res.code_length) || 6 };
+    return { codeLength: pending.codeLength, expiresIn: (res && res.expires_in) || 600 };
+  }
+  /** Exchange the code from the email for a session. Throws an error with code 'mfa_required' if a second step is needed. */
+  async function verifyCode(code) {
+    if (!pending) throw Object.assign(new Error('Request a code first'), { code: 'no_code' });
+    const res = await authRequest('/verify', { email: pending.email, code, flow_verifier: pending.verifier });
+    if (!res || res.mfa_required || !res.access_token) throw Object.assign(new Error('Second step needed'), { code: 'mfa_required' });
+    pending = null;
+    setSession(res);
+    cloud.sync().catch(() => {});
+    return res.user;
   }
 
   /** Back from the login page: exchange ?code= for a session. */
@@ -242,8 +275,13 @@
     status: () => ({ last: state.last || null, busy: !!running, error: state.error || null, pending: Object.keys(state.dirty || {}).length }),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
-    /** To the Infaris login page (you can also create an account there). */
-    async signIn() {
+    /** Sign in: our own screen if the shell provides one (cloud.login), otherwise the hosted login page. */
+    signIn() { return cloud.login ? cloud.login() : cloud.signInHosted(); },
+    prepareBotCheck,
+    requestCode,
+    verifyCode,
+    /** To the hosted login page of Infaris Auth (also for a new account or a second step). */
+    async signInHosted() {
       if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
       const v = verifier();
       sessionStorage.setItem(PKCE, v);
