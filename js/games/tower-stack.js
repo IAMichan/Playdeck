@@ -22,10 +22,12 @@
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     help: T(`<p>A block slides back and forth above your tower. Tap (or press space) to drop it. Whatever sticks out over the edge falls off, so your next block gets smaller.</p>
       <p>Drop a block exactly on top for a <b>perfect</b>: nothing gets cut off. Three perfects in a row and your block grows a little again.</p>
-      <p>The blocks keep getting faster. The game is over when you miss the tower completely.</p>`,
+      <p>The blocks keep getting faster. The game is over when you miss the tower completely.</p>
+      <p><b>Easy</b>: slower blocks and a perfect is easier to get. <b>Hard</b>: faster blocks and you have to be spot on.</p>`,
     `<p>Boven je toren schuift een blok heen en weer. Tik (of druk op spatie) om het te laten vallen. Wat over de rand steekt valt eraf, dus je volgende blok wordt kleiner.</p>
       <p>Laat een blok precies bovenop vallen voor een <b>perfect</b>: er gaat niets af. Drie keer achter elkaar perfect en je blok groeit weer een stukje.</p>
-      <p>De blokken gaan steeds sneller. Het spel is voorbij als je de toren helemaal mist.</p>`),
+      <p>De blokken gaan steeds sneller. Het spel is voorbij als je de toren helemaal mist.</p>
+      <p><b>Makkelijk</b>: tragere blokken en een perfect is makkelijker. <b>Moeilijk</b>: snellere blokken en je moet het precies raken.</p>`),
     achievements: [
       { id: 'h25', name: T('Skyscraper', 'Wolkenkrabber'), desc: T('Stack 25 blocks.', 'Stapel 25 blokken.'), icon: 'flag', test: (e) => e.score >= 25 },
       { id: 'h50', name: T('Into the clouds', 'In de wolken'), desc: T('Stack 50 blocks.', 'Stapel 50 blokken.'), icon: 'star', test: (e) => e.score >= 50 },
@@ -35,9 +37,14 @@
     css,
     mount(root, ctx) {
       const { h } = ctx;
-      const best = ctx.best('score') || 0;
+      // difficulty: speed of the blocks and how precise a perfect must be (daily/duel without it: normal)
+      const lv = ctx.option('level', 'normal');
+      const DIFF = { easy: { speed: 0.75, perfect: 8 }, normal: { speed: 1, perfect: PERFECT }, hard: { speed: 1.3, perfect: 3 } }[lv] || { speed: 1, perfect: PERFECT };
+      const bestKey = lv === 'normal' ? 'score' : 'score:' + lv;
+      const best = ctx.best(bestKey) || 0;
       const bar = ctx.bar([{ key: 's', label: T('Height', 'Hoogte'), value: 0, hl: true }, { key: 'p', label: 'Perfect', value: 0 }, { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
+      if (!ctx.locked || 'level' in ctx.session.options) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       const { wrap, g } = ctx.canvas(W, H);
       wrap.classList.add('ts-wrap');
       root.appendChild(h('div', { class: 'ts-hint' }, T('Tap the tower or press space', 'Tik op de toren of druk op spatie')));
@@ -53,7 +60,7 @@
       function spawn() {
         const top = stack[stack.length - 1], n = stack.length;
         const fromLeft = n % 2 === 0;
-        const speed = Math.min(390, 150 + n * 6.5);
+        const speed = Math.min(390, 150 + n * 6.5) * DIFF.speed;
         cur = { x: fromLeft ? -top.w : W, w: top.w, dir: fromLeft ? 1 : -1, speed };
       }
       const yOf = (i) => H - FLOOR - (i + 1) * BH; // world y of layer i (0 = base)
@@ -69,7 +76,7 @@
         const top = stack[stack.length - 1];
         const dx = cur.x - top.x;
         const layer = stack.length;
-        if (Math.abs(dx) <= PERFECT) {
+        if (Math.abs(dx) <= DIFF.perfect) {
           run++; perfects++; bestRun = Math.max(bestRun, run);
           let w = top.w, x = top.x;
           if (run >= 3 && w < BASE) { const grow = Math.min(12, BASE - w); w += grow; x -= grow / 2; }
@@ -104,7 +111,7 @@
         state = 'dead';
         const score = stack.length - 1;
         ctx.sfx.bad(); ctx.vibrate([20, 40, 20]);
-        ctx.setBest('score', score, 'max');
+        ctx.setBest(bestKey, score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0 ? true : undefined, score,
           data: { perfects, bestRun },

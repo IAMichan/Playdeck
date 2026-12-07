@@ -35,6 +35,49 @@
     return out;
   }
   S.gamePrefs = prefs;
+
+  /** The settings a game offers (ctx.optionSeg), found by mounting it briefly off screen.
+      Returns [{ key, label, options: [[value, label]], value }]. The computer opponent ('ai', 'play') is left out. */
+  function probeOptions(game) {
+    const stage = h('div', { class: 'stage', style: { position: 'fixed', left: '-10000px', top: '0', width: '480px', visibility: 'hidden' }, 'aria-hidden': 'true' });
+    document.body.appendChild(stage);
+    const noop = () => {};
+    const ctx = App.makeContext(game, stage, { session: { mode: 'solo', probe: true }, restart: noop, home: noop, played: noop, finish: noop });
+    const out = [];
+    try {
+      App.injectCss(game.id, game.css);
+      game.mount(stage, ctx);
+      stage.querySelectorAll('.choice').forEach((c) => {
+        if (!c.optKey || c.optKey === 'ai' || c.optKey === 'play' || !c.options || out.some((o) => o.key === c.optKey)) return;
+        out.push({ key: c.optKey, label: c.dataset.label || '', options: c.options, value: c.value });
+      });
+    } catch (e) { console.warn('[Playdeck] could not read the settings of ' + game.id, e); }
+    try { ctx._cleanup(); } catch (_e) {}
+    stage.remove();
+    return out;
+  }
+  S.probeOptions = probeOptions;
+
+  /** The host's choices: what the settings picker shows, plus any other saved preference. */
+  function hostOptions(game) { return Object.assign(prefs(game), ...probeOptions(game).map((o) => ({ [o.key]: o.value }))); }
+
+  /** Settings (difficulty, size, variant) the host picks before a match; both devices play with them. */
+  function optionsPicker(game) {
+    const list = probeOptions(game);
+    if (!list.length) return null;
+    const key = (k) => App.profile.key('g:' + game.id + ':set:' + k);
+    return h('section', { class: 'pg-sec lb-opts' }, h('h2', { class: 'pg-h' }, T('Difficulty and settings', 'Moeilijkheid en instellingen')),
+      h('div', { class: 'opt-list' }, list.map((o) => {
+        const pills = h('div', { class: 'opt-pills' });
+        const draw = () => pills.replaceChildren(...o.options.map(([v, label]) => h('button', { type: 'button', class: v === o.value ? 'on' : '', 'aria-pressed': String(v === o.value),
+          onclick: () => { if (v === o.value) return; o.value = v; App.store.set(key(o.key), v); App.store.del(App.profile.key('g:' + game.id + ':save')); draw(); } }, label)));
+        draw();
+        return h('div', { class: 'opt-group', role: 'group', 'aria-label': o.label || null }, o.label ? h('span', { class: 'opt-label' }, o.label) : null, pills);
+      })),
+      h('p', { class: 'pg-note' }, T('The other player plays with the same settings.', 'De ander speelt met dezelfde instellingen.')));
+  }
+  S.optionsPicker = optionsPicker;
+  S.hostOptions = hostOptions;
   const meMeta = () => { const p = App.profile.active(); return { n: p.name, a: p.avatar }; };
 
   /* ---------- start the game as soon as there is a connection ---------- */
@@ -122,6 +165,7 @@
     }
     S.page(root, T('Nearby', 'Dichtbij'), game.name, [
       h('div', { class: 'pn-game big' }, S.gameIcon(game), h('div', null, h('b', null, game.name), h('small', null, versus(game) ? T('Head to head on two devices', 'Tegen elkaar op twee toestellen') : T('Race: both play the same puzzle at the same time', 'Race: allebei dezelfde puzzel, tegelijk')))),
+      optionsPicker(game),
       h('button', { class: 'btn primary block lg', onclick: () => hostNearby(root, game) }, icon('qr'), T("I'll host: show my code", 'Ik start: toon mijn code')),
       h('button', { class: 'btn block lg', onclick: () => joinNearby(root) }, icon('scan'), T("I'll join: scan the code", 'Ik doe mee: scan de code')),
       h('p', { class: 'pg-note' }, T("Tip: not working? Check that both devices are on the same network. A hotspot from one of the phones always works, even without mobile data.", 'Tip: werkt het niet? Controleer of beide toestellen op hetzelfde netwerk zitten. Een hotspot van één van de telefoons werkt altijd, ook zonder mobiele data.')),
@@ -130,7 +174,7 @@
 
   async function hostNearby(root, game) {
     S.lobbyCleanup();
-    const seed = App.randomSeed(), options = prefs(game);
+    const seed = App.randomSeed(), options = hostOptions(game);
     const box = h('div', { class: 'qr-box big' }, h('p', { class: 'pg-note' }, T('Creating code…', 'Code maken…')));
     const status = h('p', { class: 'sub lb-status' }, T('Let the other player scan this code.', 'Laat de ander deze code scannen.'));
     S.page(root, T('Nearby', 'Dichtbij'), game.name, [
@@ -204,6 +248,7 @@
     }
     S.page(root, 'Online', game.name, [
       h('div', { class: 'pn-game big' }, S.gameIcon(game), h('div', null, h('b', null, game.name), h('small', null, versus(game) ? T('Head to head', 'Tegen elkaar') : T('Race: both play the same puzzle', 'Race: allebei dezelfde puzzel')))),
+      optionsPicker(game),
       h('button', { class: 'btn primary block lg', onclick: () => hostOnline(root, game, false) }, icon('users'), T('Play against a friend', 'Speel tegen een vriend')),
       h('button', { class: 'btn block lg', onclick: () => hostOnline(root, game, true) }, icon('bolt'), T('Find an opponent', 'Zoek een tegenstander')),
       joinRow,
@@ -212,7 +257,7 @@
 
   async function hostOnline(root, game, quick) {
     S.lobbyCleanup();
-    const options = prefs(game);
+    const options = hostOptions(game);
     const status = h('p', { class: 'sub lb-status' }, quick ? T('Finding an opponent…', 'Tegenstander zoeken…') : T('Creating room…', 'Kamer maken…'));
     const codeEl = h('div', { class: 'room-code' });
     S.page(root, 'Online', game.name, [codeEl, status], { back: () => { S.lobbyCleanup(); S.go('#/online/' + game.id); } });

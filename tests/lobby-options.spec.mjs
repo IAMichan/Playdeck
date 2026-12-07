@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test';
+import { watchErrors, skipIntros } from './helpers.mjs';
+
+/* Difficulty and settings in the lobby: the host picks them before a Nearby or Online match,
+   and they are sent along so both devices play the same game. */
+
+test('the Nearby lobby offers the difficulty and sends the choice along', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/nearby/sudoku');
+  const opts = page.locator('.lb-opts');
+  await expect(opts).toBeVisible();
+  await expect(opts.locator('.opt-pills button')).toHaveCount(4);
+  await opts.locator('.opt-pills button').nth(2).click(); // Hard
+  await expect(opts.locator('.opt-pills button').nth(2)).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => App.shell.hostOptions(App.byId.sudoku))).toMatchObject({ level: 'hard' });
+  // the choice is also the preference when playing alone
+  await page.goto('./#/sudoku');
+  await expect(page.locator('.stage .choice[data-label] .choice-btn').first()).toContainText(/Hard|Moeilijk/);
+  expect(errors).toEqual([]);
+});
+
+test('the computer opponent is not offered as a lobby setting', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./#/nearby/darts');
+  await expect(page.locator('.lb-opts')).toBeVisible();
+  const keys = await page.evaluate(() => App.shell.probeOptions(App.byId.darts).map((o) => o.key));
+  expect(keys).not.toContain('ai');
+  expect(keys).not.toContain('play');
+});
+
+test('Tower Stack and Sky Hopper have a difficulty, but not in the daily challenge', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  for (const id of ['tower-stack', 'sky-hopper']) {
+    await page.goto('./#/' + id);
+    await expect(page.locator('.stage .choice')).toHaveCount(1);
+    await page.goto('./#/daily/' + id);
+    await expect(page.locator('.stage canvas')).toBeVisible();
+    await expect(page.locator('.stage .choice')).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});

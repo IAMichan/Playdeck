@@ -22,9 +22,11 @@
     icon: '<circle cx="11" cy="14" r="5"/><path d="M11 9V6M6 6h10M16 14h4M18 12v4"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     help: T(`<p>Tap (or press space) to give your copter a little boost upward. Let go and it drops. Fly through the gaps between the posts without touching anything.</p>
-      <ul><li>Every gap you pass is worth 1 point.</li><li>Grab the <b>stars</b> for 2 extra points.</li><li>The further you get, the narrower the gaps and the faster the wind.</li></ul>`,
+      <ul><li>Every gap you pass is worth 1 point.</li><li>Grab the <b>stars</b> for 2 extra points.</li><li>The further you get, the narrower the gaps and the faster the wind.</li></ul>
+      <p><b>Easy</b>: wider gaps and less wind. <b>Hard</b>: narrower gaps and more wind.</p>`,
     `<p>Tik (of druk op spatie) om je helikoptertje een zetje omhoog te geven. Laat je los, dan zakt het. Vlieg door de openingen tussen de palen zonder iets te raken.</p>
-      <ul><li>Elke opening levert 1 punt op.</li><li>Pak de <b>sterren</b> voor 2 extra punten.</li><li>Hoe verder je komt, hoe smaller de openingen en hoe harder de wind.</li></ul>`),
+      <ul><li>Elke opening levert 1 punt op.</li><li>Pak de <b>sterren</b> voor 2 extra punten.</li><li>Hoe verder je komt, hoe smaller de openingen en hoe harder de wind.</li></ul>
+      <p><b>Makkelijk</b>: bredere openingen en minder wind. <b>Moeilijk</b>: smallere openingen en meer wind.</p>`),
     achievements: [
       { id: 's10', name: T('Take-off', 'Opgestegen'), desc: T('Score 10 points.', 'Haal 10 punten.'), icon: 'flag', test: (e) => e.score >= 10 },
       { id: 's50', name: T('Ace pilot', 'Topvlieger'), desc: T('Score 50 points.', 'Haal 50 punten.'), icon: 'star', test: (e) => e.score >= 50 },
@@ -34,9 +36,14 @@
     css,
     mount(root, ctx) {
       const { h } = ctx;
-      const best = ctx.best('score') || 0;
+      // difficulty: width of the gaps and speed of the wind (daily/duel without it: normal)
+      const lv = ctx.option('level', 'normal');
+      const DIFF = { easy: { gap: 26, speed: 0.85 }, normal: { gap: 0, speed: 1 }, hard: { gap: -18, speed: 1.15 } }[lv] || { gap: 0, speed: 1 };
+      const bestKey = lv === 'normal' ? 'score' : 'score:' + lv;
+      const best = ctx.best(bestKey) || 0;
       const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'st', label: T('Stars', 'Sterren'), value: 0 }, { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
+      if (!ctx.locked || 'level' in ctx.session.options) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       const { wrap, g } = ctx.canvas(W, H);
       wrap.classList.add('sh-wrap');
       root.appendChild(h('div', { class: 'sh-hint' }, T('Tap the sky or press space to fly', 'Tik in de lucht of druk op spatie om te vliegen')));
@@ -47,8 +54,8 @@
       const clouds = Array.from({ length: 5 }, (_, i) => ({ x: i * 90 + ctx.rand(60), y: 40 + ctx.rand(220), s: 0.6 + ctx.rng.next() * 0.6 }));
       let nextX = W + 120;
 
-      const gapFor = () => Math.max(124, 168 - gates * 1.4);
-      const speedFor = () => Math.min(235, 150 + gates * 2);
+      const gapFor = () => Math.max(124, 168 - gates * 1.4) + DIFF.gap;
+      const speedFor = () => Math.min(235, 150 + gates * 2) * DIFF.speed;
       function addPost() {
         const gap = gapFor();
         const minY = 70, maxY = H - GROUND - 70 - gap;
@@ -74,7 +81,7 @@
         if (state !== 'play') return;
         state = 'dead';
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
-        ctx.setBest('score', score, 'max');
+        ctx.setBest(bestKey, score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0 ? true : undefined, score,
           data: { stars, gates },

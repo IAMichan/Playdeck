@@ -207,9 +207,9 @@
     }
     const friends = h('div', { class: 'tn-rows' }, h('p', { class: 'pg-note' }, T('Loading friends…', 'Vrienden laden…')));
     const input = h('input', { class: 'input', placeholder: T('Friend code, e.g. K7QX2M', 'Vriendcode, bijv. K7QX2M'), maxlength: 6, style: { textTransform: 'uppercase' } });
-    const options = S.gamePrefs ? S.gamePrefs(game) : {};
     async function start(code) {
       try {
+        const options = S.hostOptions ? S.hostOptions(game) : S.gamePrefs ? S.gamePrefs(game) : {};
         const r = await App.online.async.create(game, options, code);
         firstTime();
         if (r.status === 'open') { S.go('#/turns'); setTimeout(() => shareInvite(game, r), 60); }
@@ -218,6 +218,7 @@
     }
     S.page(root, T('New game', 'Nieuw potje'), game.name, [
       h('div', { class: 'pn-game big' }, S.gameIcon(game), h('div', null, h('b', null, game.name), h('small', null, T('You go first. The other player gets a notification.', 'Jij begint. De ander krijgt een melding.')))),
+      S.optionsPicker ? S.optionsPicker(game) : null,
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Against a friend', 'Tegen een vriend')), friends),
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('With a friend code', 'Met een vriendcode')),
         h('div', { class: 'g-row', style: { maxWidth: 'none' } }, input, h('button', { class: 'btn primary', onclick: () => input.value.trim().length >= 6 ? start(input.value) : App.toast(T('Enter a friend code', 'Vul een vriendcode in')) }, T('Challenge', 'Daag uit')))),
