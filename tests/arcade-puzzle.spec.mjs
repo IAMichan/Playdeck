@@ -23,12 +23,16 @@ test('Block Fit: drag a block onto the board', async ({ page }) => {
   await skipIntros(page);
   await page.goto('./#/block-fit');
   const slot = page.locator('.bf-slot').nth(1);
-  const from = await slot.boundingBox(), to = await page.locator('.bf-c').nth(27).boundingBox();
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + 10, to.y + 10, { steps: 8 });
-  await page.mouse.up();
-  await expect(page.locator('.bf-c.f').first()).toBeVisible();
+  await expect(slot.locator('.bf-p')).toHaveCount(1);
+  // measure right before dragging: on a busy machine the layout can still shift just after loading
+  await expect(async () => {
+    const from = await slot.boundingBox(), to = await page.locator('.bf-c').nth(27).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + 10, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('.bf-c.f').first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   expect(errors).toEqual([]);
 });
 

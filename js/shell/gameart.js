@@ -350,5 +350,30 @@
     line('M18 16.6v-3', K, 1.8) + `<rect x="10.5" y="11.4" width="15" height="2.6" rx="1.3" fill="${K}" ${N}/>` +
     `<path d="${star(24, 36, 5, 2.2)}" fill="${C.yellow}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>`;
 
+  /* Transit: a little metro map with two lines, three station shapes and a train. */
+  A.transit = tile('logic') + shadow(24, 41, 16) +
+    `<rect x="6.5" y="8.5" width="35" height="29" rx="4" fill="${C.paper}" ${O}/>` +
+    line('M10 28.2c6-3 11 2.4 17-.6s7.4-2.2 11-1.2', '#BFDCE6', 3.6) +
+    dbl('M13.5 16H26l7.5 11.5', C.red, 2.4) + dbl('M13.5 16l4.5 13.5h15.5', C.blue, 2.4) +
+    `<rect x="17" y="13.4" width="7" height="5.2" rx="1.4" fill="${C.red}" ${T}/>` +
+    `<circle cx="19.2" cy="16" r=".8" fill="${C.paper}" ${N}/><circle cx="21.8" cy="16" r=".8" fill="${C.paper}" ${N}/>` +
+    `<circle cx="13.5" cy="16" r="3.2" fill="${C.paper}" ${O}/>` +
+    `<path d="M26 12.2l3.4 5.6h-6.8z" fill="${C.paper}" ${O}/>` +
+    `<rect x="30.6" y="26.6" width="5.8" height="5.8" fill="${C.paper}" ${O}/>` +
+    `<circle cx="18" cy="29.5" r="3.2" fill="${C.paper}" ${O}/>`;
+
+  /* Scrap Climb: a robot on one wheel on top of a junk pile, swinging its plunger. */
+  A['scrap-climb'] = tile('arcade') + shadow(24, 41.5, 17) +
+    `<rect x="7" y="29" width="13" height="11" rx="1" fill="${C.wood}" ${O}/>` + line('M9.5 31.5l8 6M17.5 31.5l-8 6', C.woodD, 1.2) +
+    `<circle cx="32" cy="34" r="6.2" fill="#3B3542" ${O}/><circle cx="32" cy="34" r="2.4" fill="#8A9AA8" ${T}/>` +
+    `<path d="M8 27.2l27-6.6.9 3.4-27 6.6z" fill="${C.woodL}" ${O}/>` +
+    dbl('M25.5 15.5L34.5 9.6', C.woodL, 1.6) +
+    rot(-33, 36.4, 8.6, `<path d="M34.6 4.4h1.6a4.2 4.2 0 0 1 0 8.4h-1.6z" fill="${C.yellow}" ${O}/>`) +
+    `<circle cx="21" cy="21.6" r="3" fill="${C.navy}" ${T}/>` +
+    line('M21 8.8v2.6', K, 1.5) + `<circle cx="21" cy="8.2" r="1.4" fill="${C.yellow}" stroke="${K}" stroke-width="1.2"/>` +
+    `<rect x="15.5" y="11.2" width="11" height="8.6" rx="3" fill="${C.teal}" ${O}/>` +
+    `<rect x="17.6" y="13.2" width="6.8" height="3.8" rx="1.3" fill="${C.navy}" ${N}/>` +
+    `<rect x="19" y="14.2" width="1.3" height="1.8" fill="#7FE08F" ${N}/><rect x="21.8" y="14.2" width="1.3" height="1.8" fill="#7FE08F" ${N}/>`;
+
   App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);
