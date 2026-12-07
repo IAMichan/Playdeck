@@ -64,6 +64,7 @@
     const desc = document.querySelector('meta[name="description"]');
     if (desc) desc.setAttribute('content', NL.desc);
   }
+  html.dataset.i18nReady = ''; // shows the welcome page again (hidden by css/welcome.css until it's Dutch)
   const TITLE = document.title;
   let built = false;
 

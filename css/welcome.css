@@ -3,6 +3,10 @@
 
 /* welcome page or app: the inline script in index.html sets <html data-view> */
 [data-view="welcome"] #app, [data-view="app"] #welcome { display: none; }
+/* Dutch: js/boot.js sets <html data-lang="nl">; hide the English HTML until js/shell/welcome.js has translated it
+   (data-i18n-ready), so a refresh doesn't flash English. Shown anyway after 3s should a script fail. */
+[data-lang="nl"]:not([data-i18n-ready]) #welcome { visibility: hidden; animation: wc-reveal 0s 3s forwards; }
+@keyframes wc-reveal { to { visibility: visible; } }
 #welcome { min-height: 100%; overflow-x: clip; }
 #wc-content:focus { outline: none; }
 .lp a { color: inherit; }
