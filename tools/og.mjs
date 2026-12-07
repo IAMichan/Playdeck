@@ -33,7 +33,7 @@ const page = `<!DOCTYPE html><html><head><style>
   <div class="l">
     <div class="brand"><svg viewBox="0 0 48 48">${tile()}${mark()}</svg>Playdeck</div>
     <h1>Gratis spellen.<br>Eén app.<br><span>Ook zonder internet.</span></h1>
-    <div class="tags"><b class="y">Open source</b><b>Geen account</b><b>Geen advertenties</b></div>
+    <div class="tags"><b class="y">Open source</b><b>Geen account nodig</b><b>Geen advertenties</b></div>
   </div>
   <div class="r"><div class="g">${tiles.map((g) => `<svg viewBox="0 0 48 48">${g.art}</svg>`).join('')}</div></div>
 </body></html>`;
