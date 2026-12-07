@@ -4,6 +4,7 @@
    New game? Use: node tools/new-game.mjs <id> "<Name>" <Category> */
 self.PLAYDECK_GAMES = [
   'murderdoku',
+  'escape-room',
   'sudoku',
   'binairo',
   'nonogram',

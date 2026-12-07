@@ -66,6 +66,20 @@ create table if not exists sk_messages (
 );;
 create index if not exists sk_messages_room on sk_messages (room_id, id);;
 
+-- party rooms (Escape room): one host and up to 7 guests in one room. Members are in sk_party_members; a message
+-- can be meant for one member (to_id) or for everyone in the room (to_id null).
+alter table sk_rooms add column if not exists party boolean not null default false;;
+alter table sk_messages add column if not exists to_id uuid references sk_players(id) on delete cascade;;
+create table if not exists sk_party_members (
+  room_id uuid not null references sk_rooms(id) on delete cascade,
+  player_id uuid not null references sk_players(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  left_at timestamptz,
+  primary key (room_id, player_id)
+);;
+create index if not exists sk_party_members_player on sk_party_members (player_id);;
+alter table sk_party_members enable row level security;;
+
 alter table sk_players enable row level security;;
 alter table sk_friends enable row level security;;
 alter table sk_daily enable row level security;;
@@ -129,10 +143,12 @@ revoke all on sk_daily from anon, authenticated;;
 grant select on sk_daily to anon, authenticated;;
 grant insert on sk_daily to authenticated;;
 
--- rooms: your own rooms, plus open rooms (joining with a code or quick match)
+-- rooms: your own rooms, plus open rooms (joining with a code or quick match) and running party rooms
+-- (party members are not checked here: sk_party_members refers to sk_rooms, and RLS may not go round in a circle)
 drop policy if exists sk_rooms_read on sk_rooms;;
 create policy sk_rooms_read on sk_rooms for select to authenticated using (
-  status = 'open' or exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid())));;
+  status = 'open' or (party and status <> 'closed')
+  or exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid())));;
 drop policy if exists sk_rooms_insert on sk_rooms;;
 create policy sk_rooms_insert on sk_rooms for insert to authenticated
   with check (exists (select 1 from sk_players p where p.id = host_id and p.owner_id = (select auth.uid())));;
@@ -149,15 +165,36 @@ create policy sk_rooms_update on sk_rooms for update to authenticated
 revoke all on sk_rooms from anon, authenticated;;
 grant select, insert, update on sk_rooms to authenticated;;
 
--- messages: only within a room one of your players is in
+-- party members: you see your own memberships, the host sees everyone in their room
+drop policy if exists sk_party_members_read on sk_party_members;;
+create policy sk_party_members_read on sk_party_members for select to authenticated using (
+  exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid()))
+  or exists (select 1 from sk_rooms r join sk_players p on p.id = r.host_id where r.id = room_id and p.owner_id = (select auth.uid())));;
+-- joining: only with your own player, only an open party room
+drop policy if exists sk_party_members_insert on sk_party_members;;
+create policy sk_party_members_insert on sk_party_members for insert to authenticated with check (
+  exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid()))
+  and exists (select 1 from sk_rooms r where r.id = room_id and r.party and r.status = 'open'));;
+drop policy if exists sk_party_members_update on sk_party_members;;
+create policy sk_party_members_update on sk_party_members for update to authenticated
+  using (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())))
+  with check (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
+revoke all on sk_party_members from anon, authenticated;;
+grant select, insert, update on sk_party_members to authenticated;;
+
+-- messages: only within a room one of your players is in; in a party room only messages for everyone or for you
 drop policy if exists sk_messages_read on sk_messages;;
-create policy sk_messages_read on sk_messages for select to authenticated using (exists (
-  select 1 from sk_rooms r join sk_players p on p.id in (r.host_id, r.guest_id)
-  where r.id = room_id and p.owner_id = (select auth.uid())));;
+create policy sk_messages_read on sk_messages for select to authenticated using (
+  exists (select 1 from sk_rooms r join sk_players p on p.id in (r.host_id, r.guest_id)
+    where r.id = room_id and p.owner_id = (select auth.uid()))
+  or (exists (select 1 from sk_party_members m join sk_players p on p.id = m.player_id
+      where m.room_id = sk_messages.room_id and m.left_at is null and p.owner_id = (select auth.uid()))
+    and (to_id is null or exists (select 1 from sk_players p where p.id = to_id and p.owner_id = (select auth.uid())))));;
 drop policy if exists sk_messages_insert on sk_messages;;
 create policy sk_messages_insert on sk_messages for insert to authenticated with check (
   exists (select 1 from sk_players p where p.id = sender and p.owner_id = (select auth.uid()))
-  and exists (select 1 from sk_rooms r where r.id = room_id and sender in (r.host_id, r.guest_id)));;
+  and (exists (select 1 from sk_rooms r where r.id = room_id and sender in (r.host_id, r.guest_id))
+    or exists (select 1 from sk_party_members m where m.room_id = sk_messages.room_id and m.player_id = sender and m.left_at is null)));;
 revoke all on sk_messages from anon, authenticated;;
 grant select, insert on sk_messages to authenticated;;
 grant usage on sequence sk_messages_id_seq to authenticated;;
@@ -302,7 +339,7 @@ language plpgsql security invoker set search_path = public as $$
 declare r sk_rooms; me record; h record;
 begin
   perform sk_me(p_id);
-  select * into r from sk_rooms where code = trim(p_code) and status = 'open' and guest_id is null and host_id <> p_id for update;
+  select * into r from sk_rooms where code = trim(p_code) and status = 'open' and guest_id is null and host_id <> p_id and not party for update;
   if not found then raise exception 'room not found'; end if;
   update sk_rooms set guest_id = p_id, status = 'playing', updated_at = now() where id = r.id;
   select name, avatar into me from sk_players where id = p_id;
@@ -355,6 +392,92 @@ begin
   perform sk_me(p_id);
   update sk_rooms set status = 'closed' where id = p_room and (host_id = p_id or guest_id = p_id);
 end $$;;
+
+-- ---------- party rooms: 2 to 8 players (Escape room) ----------
+-- The host's device runs the game; the server only passes messages on. The host keeps the room alive by polling.
+create or replace function sk_party_create(p_id uuid, p_game text, p_options jsonb) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_code text; r sk_rooms;
+begin
+  perform sk_me(p_id);
+  update sk_rooms set status = 'closed' where host_id = p_id and status <> 'closed';
+  update sk_rooms set status = 'closed' where status <> 'closed' and updated_at < now() - interval '2 hours';
+  loop
+    v_code := lpad((floor(random() * 10000))::int::text, 4, '0');
+    exit when not exists (select 1 from sk_rooms where code = v_code and status <> 'closed');
+  end loop;
+  insert into sk_rooms (code, game, options, seed, host_id, public, party)
+  values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p_id, false, true)
+  returning * into r;
+  insert into sk_party_members (room_id, player_id) values (r.id, p_id);
+  return json_build_object('room', r.id, 'code', r.code, 'seed', r.seed, 'options', r.options, 'host', true, 'me', p_id, 'after', 0);
+end $$;;
+
+create or replace function sk_party_join(p_id uuid, p_code text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare r sk_rooms; h record; v_after bigint;
+begin
+  perform sk_me(p_id);
+  select * into r from sk_rooms where code = trim(p_code) and party and status = 'open' and host_id <> p_id;
+  if not found then raise exception 'room not found'; end if;
+  insert into sk_party_members (room_id, player_id) values (r.id, p_id)
+  on conflict (room_id, player_id) do update set left_at = null, joined_at = now();
+  select name, avatar into h from sk_players where id = r.host_id;
+  -- only what is sent from now on
+  select coalesce(max(m.id), 0) into v_after from sk_messages m where m.room_id = r.id;
+  return json_build_object('room', r.id, 'code', r.code, 'game', r.game, 'seed', r.seed, 'options', r.options, 'host', false, 'me', p_id,
+    'hostId', r.host_id, 'hostName', h.name, 'hostAvatar', h.avatar, 'after', v_after);
+end $$;;
+
+create or replace function sk_party_send(p_id uuid, p_room uuid, p_body jsonb, p_to uuid) returns bigint
+language plpgsql security invoker set search_path = public as $$
+declare v bigint;
+begin
+  perform sk_me(p_id);
+  if not exists (select 1 from sk_rooms where sk_rooms.id = p_room and party and status <> 'closed')
+    or not exists (select 1 from sk_party_members m where m.room_id = p_room and m.player_id = p_id and m.left_at is null)
+  then raise exception 'not in room'; end if;
+  insert into sk_messages (room_id, sender, body, to_id) values (p_room, p_id, p_body, p_to) returning sk_messages.id into v;
+  update sk_rooms set updated_at = now() where sk_rooms.id = p_room and host_id = p_id;
+  return v;
+end $$;;
+
+-- messages after p_after from the others, for everyone or for you; the host's poll keeps the room alive
+create or replace function sk_party_poll(p_id uuid, p_room uuid, p_after bigint)
+returns table (id bigint, sender uuid, body jsonb, status text)
+language plpgsql security invoker set search_path = public as $$
+declare r sk_rooms;
+begin
+  perform sk_me(p_id);
+  select * into r from sk_rooms where sk_rooms.id = p_room and party;
+  if not found or not exists (select 1 from sk_party_members m where m.room_id = p_room and m.player_id = p_id and m.left_at is null)
+  then raise exception 'not in room'; end if;
+  if r.host_id = p_id then update sk_rooms set updated_at = now() where sk_rooms.id = p_room; end if;
+  return query select m.id, m.sender, m.body, r.status from sk_messages m
+    where m.room_id = p_room and m.id > coalesce(p_after, 0) and m.sender <> p_id and (m.to_id is null or m.to_id = p_id)
+    order by m.id limit 100;
+  if not found then return query select 0::bigint, null::uuid, null::jsonb, r.status; end if;
+end $$;;
+
+-- leave; when the host leaves, the room closes
+create or replace function sk_party_leave(p_id uuid, p_room uuid) returns void
+language plpgsql security invoker set search_path = public as $$
+begin
+  perform sk_me(p_id);
+  update sk_party_members set left_at = now() where room_id = p_room and player_id = p_id;
+  update sk_rooms set status = 'closed' where id = p_room and host_id = p_id;
+end $$;;
+
+revoke all on function sk_party_create(uuid, text, jsonb) from public, anon;;
+grant execute on function sk_party_create(uuid, text, jsonb) to authenticated;;
+revoke all on function sk_party_join(uuid, text) from public, anon;;
+grant execute on function sk_party_join(uuid, text) to authenticated;;
+revoke all on function sk_party_send(uuid, uuid, jsonb, uuid) from public, anon;;
+grant execute on function sk_party_send(uuid, uuid, jsonb, uuid) to authenticated;;
+revoke all on function sk_party_poll(uuid, uuid, bigint) from public, anon;;
+grant execute on function sk_party_poll(uuid, uuid, bigint) to authenticated;;
+revoke all on function sk_party_leave(uuid, uuid) from public, anon;;
+grant execute on function sk_party_leave(uuid, uuid) to authenticated;;
 
 -- ---------- At your pace: turn-based games without having to be online at the same time ----------
 -- A game only stores the list of moves; the game rules run in the app (moves are replayed

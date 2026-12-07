@@ -166,6 +166,8 @@
     let j;
     try { j = await App.net.webrtc.join(code, meMeta()); } catch (e) { return err(e); }
     active = { cancel: j.cancel };
+    // an escape room host (several players): the escape room takes over the connection
+    if (j.meta && j.meta.er && App.byId['escape-room']) { active = null; App.escapeJoin = { nearby: j }; return S.go('#/escape-room'); }
     const game = App.byId[j.meta.g];
     if (!game) { j.cancel(); return App.toast(T("This game isn't on this device. Update the app.", 'Dit spel staat niet op dit toestel. Werk de app bij.')); }
     S.page(root, T('Nearby', 'Dichtbij'), game.name, [
@@ -245,7 +247,13 @@
       const game = App.byId[r.info.game];
       if (!game) { r.transport.close(); return App.toast(T("This game isn't on this device. Update the app.", 'Dit spel staat niet op dit toestel. Werk de app bij.')); }
       launch(root, game, r.transport, { mode: 'online', host: false, seed: r.info.seed, options: r.info.options, opponent: r.info.opponent, opponentAvatar: r.info.opponentAvatar });
-    } catch (e) { App.toast(/not found|no room|open/i.test(e.message) ? T("This room doesn't exist or is already full", 'Deze kamer bestaat niet of is al vol') : T('Could not join', 'Meedoen mislukt')); }
+    } catch (e) {
+      // not a two-player room: maybe an escape room (party room) with this code
+      if (App.byId['escape-room']) {
+        try { const r = await App.online.party.join(code); App.escapeJoin = { online: r }; return S.go('#/escape-room'); } catch (e2) {}
+      }
+      App.toast(/not found|no room|open/i.test(e.message) ? T("This room doesn't exist or is already full", 'Deze kamer bestaat niet of is al vol') : T('Could not join', 'Meedoen mislukt'));
+    }
   }
 
   S.screens.join = function (root, code) {
