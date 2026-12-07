@@ -1,4 +1,4 @@
-/* Kleine, pure hulpfuncties (random, tijd, getallen). */
+/* Small, pure helper functions (random, time, numbers). */
 (function (App) {
   'use strict';
   /* ---------- utils ---------- */
@@ -28,7 +28,7 @@
     if (m >= 60) return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ':' + String(s).padStart(2, '0');
     return m + ':' + String(s).padStart(2, '0');
   };
-  App.fmtNum = (n) => Number(n).toLocaleString('nl-NL');
+  App.fmtNum = (n) => Number(n).toLocaleString(App.locale);
   App.cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 })(window.App);

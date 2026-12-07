@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { gameIds, watchErrors, skipIntros } from './helpers.mjs';
 
-test('startscherm laadt en toont alle spellen', async ({ page }) => {
+test('home screen loads and shows all games', async ({ page }) => {
   const errors = watchErrors(page);
-  await skipIntros(page); // terugkerende speler: direct het startscherm, niet de welkomstpagina
+  await skipIntros(page); // returning player: straight to the home screen, not the welcome page
   await page.goto('./');
   await expect(page.locator('#app .topbar')).toBeVisible();
   expect(await page.evaluate(() => App.games.length)).toBe(gameIds.length);
@@ -11,7 +11,7 @@ test('startscherm laadt en toont alle spellen', async ({ page }) => {
 });
 
 for (const id of gameIds) {
-  test(`spel ${id} start zonder fouten`, async ({ page }) => {
+  test(`game ${id} starts without errors`, async ({ page }) => {
     const errors = watchErrors(page);
     await skipIntros(page);
     await page.goto('./');
@@ -19,7 +19,7 @@ for (const id of gameIds) {
       const g = App.byId[id];
       if (!g || !App.levels.has(g)) return 0;
       const done = {};
-      for (let i = 1; i < g.levels.count; i++) done[i] = 1; // alle levels vrijspelen
+      for (let i = 1; i < g.levels.count; i++) done[i] = 1; // unlock all levels
       App.profile.set('lv:' + id, done);
       return g.levels.count;
     }, id);
@@ -28,9 +28,9 @@ for (const id of gameIds) {
     for (const route of routes) {
       await page.goto('./' + route);
       await page.waitForTimeout(300);
-      await expect(page.locator('.empty', { hasText: 'kon niet starten' }), route).toHaveCount(0);
+      await expect(page.locator('.empty', { hasText: "couldn't start" }), route).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      expect(overflow, `${route} schuift horizontaal`).toBeLessThanOrEqual(1);
+      expect(overflow, `${route} scrolls horizontally`).toBeLessThanOrEqual(1);
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     }
     expect(errors).toEqual([]);

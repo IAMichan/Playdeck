@@ -1,40 +1,41 @@
-/* Bordspelmotor. Een beurtspel levert alleen regels en een weergave aan;
-   de motor regelt tegen de computer, samen op één toestel, Dichtbij en Online.
+/* Board game engine. A turn-based game only supplies rules and a view;
+   the engine handles playing against the computer, together on one device, Nearby and Online.
 
    App.registerBoardGame({
      id, name, cat, desc, icon, help?, css?, players: { min, max },
      options?: [{ key, label, choices: [[value, label]], def }],
      rules: {
-       setup(rng, options, nPlayers) → state        // JSON-serialiseerbaar, met state.turn (index speler aan zet)
-       moves(state) → move[]                         // legale zetten van de speler aan zet ([] = beurt overslaan niet mogelijk)
-       apply(state, move) → state                    // puur: geef een nieuwe state terug
-       result(state) → null | { winner: index | -1 } // -1 = gelijkspel
-       evaluate?(state, player) → number             // voor de standaard-AI (minimax)
-       ai?(state, level, rng) → move                 // eigen AI (overschrijft minimax)
-       autoPass?: true                               // zonder zetten gaat de beurt automatisch door (Reversi)
-       pass?(state) → state                          // hoe een beurt overgeslagen wordt
-       valid?(state, move) → bool                    // voor spellen met te veel zetten om op te sommen (Woordbord);
-                                                     // moves() geeft dan alleen [] als het spel voorbij is
+       setup(rng, options, nPlayers) → state        // JSON-serializable, with state.turn (index of the player to move)
+       moves(state) → move[]                         // legal moves of the player to move ([] = passing not possible)
+       apply(state, move) → state                    // pure: return a new state
+       result(state) → null | { winner: index | -1 } // -1 = draw
+       evaluate?(state, player) → number             // for the default AI (minimax)
+       ai?(state, level, rng) → move                 // custom AI (overrides minimax)
+       autoPass?: true                               // with no moves the turn passes automatically (Reversi)
+       pass?(state) → state                          // how a turn is passed
+       valid?(state, move) → bool                    // for games with too many moves to enumerate (Woordbord);
+                                                     // moves() then only returns [] once the game is over
      },
      view: { mount(el, api) → { render(state, info) } },
-     undo?: false                                    // geen 'Ongedaan' tegen de computer (verborgen informatie)
+     undo?: false                                    // no 'Undo' against the computer (hidden information)
    })
 
-   api.move(m) doet een zet namens de speler aan zet (als die lokaal is),
-   api.legal(state) geeft de legale zetten, api.ctx is de gewone game-context.
+   api.move(m) makes a move for the player to move (if that player is local),
+   api.legal(state) returns the legal moves, api.ctx is the regular game context.
 
-   Op je gemak (mode 'async'): een potje met twee spelers dat op de server staat. Elk speelt
-   wanneer het uitkomt; de zetten worden vanaf de seed opnieuw afgespeeld, dus rules moet
-   deterministisch zijn en zetten moeten klein en JSON-serialiseerbaar blijven. */
+   At your pace (mode 'async'): a two-player game stored on the server. Each player moves
+   whenever it suits them; the moves are replayed from the seed, so rules must be
+   deterministic and moves must stay small and JSON-serializable. */
 (function (App) {
   'use strict';
-  /** Kleur voor de tegenstander: helder en duidelijk anders dan de eigen profielkleur. */
+  /** Colour for the opponent: bright and clearly different from the player's own profile colour. */
   const rival = (mine) => ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33'].find((c) => c.toLowerCase() !== String(mine || '').toLowerCase());
   const { h, icon } = App;
+  const T = App.T;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const AI_LEVELS = [['0', 'Makkelijk'], ['1', 'Normaal'], ['2', 'Moeilijk']];
+  const AI_LEVELS = [['0', T('Easy', 'Makkelijk')], ['1', T('Normal', 'Normaal')], ['2', T('Hard', 'Moeilijk')]];
 
-  /* ---------- standaard-AI: minimax met alpha-beta ---------- */
+  /* ---------- default AI: minimax with alpha-beta ---------- */
   function minimaxAI(rules, state, level, rng) {
     const ms = rules.moves(state);
     if (!ms.length) return null;
@@ -86,19 +87,19 @@
   .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
 
-  /** Standaardlevels voor een bordspel: 30 potjes tegen de computer die steeds sterker speelt,
-      langs de varianten van het spel. Een spel kan eigen `levels` meegeven (of false voor geen levels). */
+  /** Default levels for a board game: 30 rounds against an ever stronger computer,
+      across the variants of the game. A game can pass its own `levels` (or false for no levels). */
   function defaultLevels(def) {
     const opts = def.options || [];
     return {
       count: 30,
-      worlds: [['Oefenen', 1], ['Uitdaging', 9], ['Meesterklasse', 21]],
+      worlds: [[T('Practice', 'Oefenen'), 1], [T('Challenge', 'Uitdaging'), 9], [T('Masterclass', 'Meesterklasse'), 21]],
       get(n) {
         const ai = n <= 8 ? '0' : n <= 20 ? '1' : '2';
         const options = { ai };
         const labels = [];
         opts.forEach((o, k) => { const c = o.choices[(n - 1 + k) % o.choices.length]; options[o.key] = c[0]; if (o.choices.length > 1) labels.push(c[1]); });
-        return { options, goal: 'Win van de computer (' + AI_LEVELS.find((l) => l[0] === ai)[1].toLowerCase() + (labels.length ? ', ' + labels.join(', ') : '') + ')' };
+        return { options, goal: T('Beat the computer (', 'Win van de computer (') + AI_LEVELS.find((l) => l[0] === ai)[1].toLowerCase() + (labels.length ? ', ' + labels.join(', ') : '') + ')' };
       },
     };
   }
@@ -106,19 +107,19 @@
   App.registerBoardGame = function (def) {
     const { rules, view } = def;
     const game = {
-      id: def.id, name: def.name, cat: def.cat || 'Bord', desc: def.desc, icon: def.icon,
+      id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, setup: true,
       async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
-      bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + '× gewonnen van de computer' : null; },
+      bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + T('× beaten the computer', '× gewonnen van de computer') : null; },
       achievements: def.achievements,
       levels: def.levels === false ? undefined : def.levels || defaultLevels(def),
       mount(root, ctx) {
         const mode = ctx.mode;
         if (mode === 'level') {
           const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
-          return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
+          return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'async') return startAsync(root, ctx);
@@ -136,7 +137,7 @@
       return out;
     }
 
-    /* ---------- keuze: tegen wie? ---------- */
+    /* ---------- choice: against whom? ---------- */
     function setupScreen(root, ctx) {
       const me = App.profile.active();
       const level = ctx.option('ai', '1');
@@ -145,19 +146,19 @@
         App.shell.art ? App.shell.art(TB_ART[ic] || ic, 'tb-art') : h('div', { class: 'gi', style: { '--c': color || 'var(--accent)' } }, icon(ic)), h('div', null, h('b', null, title), h('small', null, sub)), icon('arrowR', 'chev'));
       root.append(h('div', { class: 'tb-setup' },
         ...optionControls(ctx),
-        h('div', { class: 'tb-opts' }, h('label', null, 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')),
-        modeBtn('bolt', 'Tegen de computer', 'Niveau ' + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
+        h('div', { class: 'tb-opts' }, h('label', null, T('Computer', 'Computer')), ctx.optionSeg('ai', AI_LEVELS, '1')),
+        modeBtn('bolt', T('Against the computer', 'Tegen de computer'), T('Difficulty: ', 'Niveau ') + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
           root.replaceChildren();
           const lv = +level;
-          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
+          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }, 'var(--c-arcade)'),
-        modeBtn('users', 'Samen op dit toestel', 'Om de beurt, ' + (game.players.max > 2 ? game.players.min + ' tot ' + game.players.max + ' spelers' : 'met z\'n tweeën'), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
-        game.online ? modeBtn('wifi', 'Dichtbij', 'Twee toestellen, geen internet nodig', () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
-        game.online ? modeBtn('globe', 'Online', 'Speel tegen een vriend op afstand', () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null,
-        game.async ? modeBtn('clock', 'Op je gemak', 'Om de beurt, met een melding als je aan zet bent', () => App.shell.go('#/beurten/nieuw/' + game.id), 'var(--c-logica)') : null));
+        modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-board)'),
+        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-words)') : null,
+        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-cards)') : null,
+        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/turns/new/' + game.id), 'var(--c-logic)') : null));
     }
 
-    /* ---------- een potje ---------- */
+    /* ---------- a round ---------- */
     function startMatch(root, ctx, cfg) {
       const options = cfg.options || readOptions(ctx);
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
@@ -184,7 +185,7 @@
         get state() { return state; },
         legal: (s) => rules.moves(s || state),
         myTurn: isLocalTurn,
-        /** Doe een zet namens de speler aan zet. Geeft false terug als de zet niet mag. */
+        /** Make a move for the player to move. Returns false if the move is not allowed. */
         move(m) {
           if (!isLocalTurn()) return false;
           if (!legal(state, m)) { App.sfx.bad(); return false; }
@@ -200,12 +201,12 @@
       function render() {
         chips.forEach((c, i) => {
           c.classList.toggle('turn', !over && state.turn === i);
-          c._sub.textContent = over ? '' : state.turn === i ? (players[i].ai ? 'denkt na…' : players[i].remote ? 'is aan zet' : 'aan zet') : '';
+          c._sub.textContent = over ? '' : state.turn === i ? (players[i].ai ? T('thinking…', 'denkt na…') : players[i].remote ? T('to move', 'is aan zet') : T('your move', 'aan zet')) : '';
           if (rules.score) c._sc.textContent = rules.score(state, i);
         });
         v.render(state, info());
       }
-      /** Zet toepassen plus automatisch passen; geeft de uitslag terug (of null). */
+      /** Apply a move plus automatic passing; returns the result (or null). */
       function step(m, quiet) {
         state = rules.apply(state, m);
         last = m; played++;
@@ -215,7 +216,7 @@
           const who = players[state.turn].name;
           state = rules.pass ? rules.pass(state) : Object.assign({}, state, { turn: (state.turn + 1) % players.length });
           history.push(state);
-          if (!quiet) App.toast(who + ' kan niet en past');
+          if (!quiet) App.toast(who + T(' cannot move and passes', ' kan niet en past'));
           r = rules.result(state);
         }
         return r;
@@ -246,20 +247,20 @@
         if (winner) score[r.winner] = (score[r.winner] || 0) + 1;
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
         const resigned = r.resigned != null ? players[r.resigned] : null;
-        msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), ' heeft opgegeven') : winner ? h('span', null, h('b', null, winner.name), ' wint!') : 'Gelijkspel');
-        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? 'Opnieuw' : 'Nog een potje'));
-        if (quiet) return; // al eerder afgerond (Op je gemak: potje opnieuw geopend)
+        msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
+        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
+        if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
         let pending = null;
         const show = () => {
           pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
-          const text = cfg.kind === 'local' ? (winner ? winner.name + ' wint dit potje.' : 'Niemand wint dit potje.') : '';
-          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
+          const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
+          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
-        // start de tegenstander al een revanche voor het eindscherm er is: uitslag nu vastleggen, scherm niet tonen
+        // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
         flushEnd = () => { if (pending) { clearTimeout(pending); show(); } };
       }
       let flushEnd = () => {};
@@ -273,7 +274,7 @@
         flushEnd();
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
-        // wissel wie begint door de spelersvolgorde te draaien voor lokaal en AI
+        // alternate who starts by rotating the player order for local and AI
         const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
         if (cfg.net) next.seed = (cfg.seed + 1) >>> 0;
         if (!cfg.net) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
@@ -283,29 +284,29 @@
 
       if (cfg.kind === 'ai' && def.undo !== false) {
         tools.append(
-          ctx.btn('Ongedaan', () => {
+          ctx.btn(T('Undo', 'Ongedaan'), () => {
             if (over || busy) return;
-            // terug tot het weer jouw beurt is
+            // back until it is your turn again
             undos++;
             do { history.pop(); } while (history.length > 1 && !players[history[history.length - 1].turn].local);
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));
       }
       if (cfg.net) {
-        // een transport leeft langer dan één potje: registreer de handlers één keer
-        // en laat ze altijd het lopende potje bedienen, anders stapelen ze zich op bij elke revanche
+        // a transport outlives a single round: register the handlers once
+        // and let them always serve the current round, otherwise they pile up with every rematch
         const net = cfg.net;
         net._tb = {
           msg(msg) {
             if (msg.t === 'move' && !over) {
-              if (!legal(state, msg.m)) return console.warn('ongeldige zet van tegenstander', msg);
+              if (!legal(state, msg.m)) return console.warn('invalid move from opponent', msg);
               play(msg.m, false);
             } else if (msg.t === 'rematch') {
-              // beide spelers kunnen tegelijk op revanche drukken: alleen een nieuwere ronde telt
+              // both players can press rematch at the same time: only a newer round counts
               if ((msg.r == null ? round + 1 : msg.r) > round) doRematch();
-            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + ' heeft het spel verlaten');
+            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + T(' has left the game', ' heeft het spel verlaten'));
           },
-          close() { if (!over) App.toast('Verbinding verbroken'); },
+          close() { if (!over) App.toast(T('Connection lost', 'Verbinding verbroken')); },
         };
         if (!net._tbBound) {
           net._tbBound = true;
@@ -313,7 +314,7 @@
           net.onClose && net.onClose(() => net._tb.close());
         }
       }
-      // Op je gemak: eerdere zetten stil opnieuw afspelen
+      // At your pace: silently replay earlier moves
       let done = null;
       (cfg.replay || []).forEach((m) => { if (!done) done = step(m, true); });
       if (cfg.resigned != null && !done) done = { winner: 1 - cfg.resigned, resigned: cfg.resigned };
@@ -324,7 +325,7 @@
       function ctl() {
         return {
           get state() { return state; }, get played() { return played; }, get over() { return over; },
-          /** Zet van de tegenstander (Op je gemak). Geeft false als hij niet klopt. */
+          /** Move from the opponent (At your pace). Returns false if it is not valid. */
           receive(m) {
             if (over || players[state.turn].local || !legal(state, m)) return false;
             play(m, false);
@@ -335,13 +336,13 @@
       }
     }
 
-    /* ---------- Op je gemak: het potje komt van de server (js/shell/turns.js) ---------- */
+    /* ---------- At your pace: the game comes from the server (js/shell/turns.js) ---------- */
     function startAsync(root, ctx) {
       const a = ctx.session.async;
       const me = App.profile.active();
       const ps = a.players.map((p, i) => i === a.seat
         ? { name: me.name, avatar: me.avatar, color: me.color, local: true }
-        : { name: (p && p.name) || 'Tegenstander', avatar: (p && p.avatar) || '🙂', color: rival(me.color), remote: true });
+        : { name: (p && p.name) || T('Opponent', 'Tegenstander'), avatar: (p && p.avatar) || '🙂', color: rival(me.color), remote: true });
       const doneKey = 'async:done:' + a.id;
       const recorded = a.status === 'done' && !!App.profile.get(doneKey, false);
       const hooks = ctx.session.asyncHooks || {};
@@ -356,13 +357,13 @@
       return m;
     }
 
-    /* ---------- Dichtbij / Online: de transport komt van de lobby ---------- */
+    /* ---------- Nearby / Online: the transport comes from the lobby ---------- */
     function startNet(root, ctx) {
       const net = ctx.net, s = ctx.session;
-      if (!net) { root.append(h('p', { class: 'g-msg' }, 'Geen verbinding.')); return; }
+      if (!net) { root.append(h('p', { class: 'g-msg' }, T('No connection.', 'Geen verbinding.'))); return; }
       const me = App.profile.active();
       const meP = { name: me.name, avatar: me.avatar, color: me.color, local: true };
-      const them = { name: s.opponent || 'Tegenstander', avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };
+      const them = { name: s.opponent || T('Opponent', 'Tegenstander'), avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };
       const players = s.host ? [meP, them] : [them, meP];
       startMatch(root, ctx, { kind: 'net', net, seed: s.seed, options: s.options || readOptions(ctx), players, seat: s.host ? 0 : 1 });
       ctx.cleanup(() => { try { net.send({ t: 'bye' }); } catch (e) {} });

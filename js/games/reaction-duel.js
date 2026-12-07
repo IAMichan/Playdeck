@@ -1,4 +1,5 @@
 (function () {
+  const T = App.T;
   const css = `
   .rd-setup { --rd-sh: var(--ill-shadow); width: min(100%, 440px); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
   [data-theme="dark"] .rd-setup, [data-theme="dark"] .rd-arena { --rd-sh: rgba(0, 0, 0, .6); }
@@ -56,37 +57,38 @@
   const GOAL = 5;
   const DEF_COLORS = ['#3A78C9', '#D6453D', '#4E9F5E', '#EE8E33'];
   const KEYS = ['a', 'l', 'z', 'm'];
-  const WORDS = [['ROOD', '#D6453D'], ['BLAUW', '#3A78C9'], ['GROEN', '#4E9F5E'], ['GEEL', '#F2C641']];
+  // colour words: the first (red) is the target word in Stroop
+  const WORDS = [[T('RED', 'ROOD'), '#D6453D'], [T('BLUE', 'BLAUW'), '#3A78C9'], [T('GREEN', 'GROEN'), '#4E9F5E'], [T('YELLOW', 'GEEL'), '#F2C641']];
   const SHAPES = {
-    rond: '<circle cx="12" cy="12" r="8.5"/>',
-    vierkant: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
-    driehoek: '<path d="M12 3.5l9 16H3z"/>',
-    ruit: '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/>',
-    ster: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/>',
+    circle: '<circle cx="12" cy="12" r="8.5"/>',
+    square: '<rect x="4" y="4" width="16" height="16" rx="2"/>',
+    triangle: '<path d="M12 3.5l9 16H3z"/>',
+    diamond: '<path d="M12 2.5l8.5 9.5-8.5 9.5L3.5 12z"/>',
+    star: '<path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/>',
   };
   const TASKS = {
-    groen: { title: 'Tik zodra het groen wordt' },
-    stroop: { title: 'Tik als er ROOD staat' },
-    vormen: { title: 'Tik als de twee vormen gelijk zijn' },
-    sterren: { title: 'Tik bij precies 5 sterren' },
-    som: { title: 'Tik als de som 10 is' },
-    woordkleur: { title: 'Tik als woord en kleur kloppen' },
-    pijlen: { title: 'Tik als alle pijlen dezelfde kant op wijzen' },
-    fruit: { title: 'Tik bij een stuk fruit' },
+    green: { title: T('Tap as soon as it turns green', 'Tik zodra het groen wordt') },
+    stroop: { title: T('Tap when it says RED', 'Tik als er ROOD staat') },
+    shapes: { title: T('Tap when the two shapes match', 'Tik als de twee vormen gelijk zijn') },
+    stars: { title: T('Tap at exactly 5 stars', 'Tik bij precies 5 sterren') },
+    sum: { title: T('Tap when the sum is 10', 'Tik als de som 10 is') },
+    wordcolor: { title: T('Tap when word and colour match', 'Tik als woord en kleur kloppen') },
+    arrows: { title: T('Tap when all arrows point the same way', 'Tik als alle pijlen dezelfde kant op wijzen') },
+    fruit: { title: T('Tap on a piece of fruit', 'Tik bij een stuk fruit') },
   };
-  const CLASSIC = ['groen', 'stroop', 'vormen', 'sterren'], NEW = ['som', 'woordkleur', 'pijlen', 'fruit'];
-  const FRUIT = ['APPEL', 'PEER', 'BANAAN', 'KERS', 'DRUIF', 'MANGO', 'CITROEN', 'PRUIM', 'KIWI', 'MELOEN'];
-  const THINGS = ['STOEL', 'FIETS', 'LAMP', 'BOEK', 'SOK', 'EMMER', 'KLOK', 'PAN', 'SLEUTEL', 'TAFEL', 'HAMER', 'JAS'];
+  const CLASSIC = ['green', 'stroop', 'shapes', 'stars'], NEW = ['sum', 'wordcolor', 'arrows', 'fruit'];
+  const FRUIT = App.lang === 'nl' ? ['APPEL', 'PEER', 'BANAAN', 'KERS', 'DRUIF', 'MANGO', 'CITROEN', 'PRUIM', 'KIWI', 'MELOEN'] : ['APPLE', 'PEAR', 'BANANA', 'CHERRY', 'GRAPE', 'MANGO', 'LEMON', 'PLUM', 'KIWI', 'MELON'];
+  const THINGS = App.lang === 'nl' ? ['STOEL', 'FIETS', 'LAMP', 'BOEK', 'SOK', 'EMMER', 'KLOK', 'PAN', 'SLEUTEL', 'TAFEL', 'HAMER', 'JAS'] : ['CHAIR', 'BIKE', 'LAMP', 'BOOK', 'SOCK', 'BUCKET', 'CLOCK', 'PAN', 'KEY', 'TABLE', 'HAMMER', 'COAT'];
 
-  /* Solo-levels: haal genoeg rondes goed, elke keer binnen de doeltijd. */
+  /* Solo levels: get enough rounds right, each within the target time. */
   const LV_WORLDS = [
-    ['groen', 'vormen', 'stroop', 'sterren'],
-    ['stroop', 'woordkleur', 'vormen', 'groen'],
-    ['sterren', 'som', 'fruit', 'vormen'],
-    ['pijlen', 'groen', 'woordkleur', 'som'],
-    ['groen', 'stroop', 'vormen', 'sterren', 'som', 'woordkleur', 'pijlen', 'fruit'],
+    ['green', 'shapes', 'stroop', 'stars'],
+    ['stroop', 'wordcolor', 'shapes', 'green'],
+    ['stars', 'sum', 'fruit', 'shapes'],
+    ['arrows', 'green', 'wordcolor', 'sum'],
+    ['green', 'stroop', 'shapes', 'stars', 'sum', 'wordcolor', 'arrows', 'fruit'],
   ];
-  const sec = (ms) => String(Math.round(ms / 100) / 10).replace('.', ',');
+  const sec = (ms) => { const v = String(Math.round(ms / 100) / 10); return T(v, v.replace('.', ',')); };
   function rdLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const pool = LV_WORLDS[w];
@@ -96,67 +98,73 @@
     const limit = Math.round(([1500, 1200, 1400, 1000, 900][w] - i * [40, 30, 40, 25, 25][w]) / 50) * 50;
     return {
       options: { tasks: tasks.join(','), rounds, need, limit },
-      goal: 'Haal ' + need + ' van ' + rounds + ' rondes, steeds binnen ' + sec(limit) + ' s',
+      goal: T('Get ' + need + ' of ' + rounds + ' rounds, each within ' + sec(limit) + ' s', 'Haal ' + need + ' van ' + rounds + ' rondes, steeds binnen ' + sec(limit) + ' s'),
       stars: (r) => { const m = r.data ? r.data.misses : 9; return m === 0 ? 3 : m <= 1 ? 2 : 1; },
-      starsText: 'Sterren: 3★ zonder misser · 2★ met één misser',
+      starsText: T('Stars: 3★ with no misses · 2★ with one miss', 'Sterren: 3★ zonder misser · 2★ met één misser'),
     };
   }
 
   App.register({
-    id: 'reactieduel', name: 'Reactieduel', cat: 'Arcade',
-    desc: 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?',
+    id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
+    desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
     duel: false,
     setup: true,
     players: { min: 2, max: 4 },
     icon: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18M3 12h18"/><circle cx="7.5" cy="7.5" r="1.2"/><circle cx="16.5" cy="16.5" r="1.2"/>',
-    bestLabel: (s) => { const v = s.get('stat:games', 0); return v ? v + '× gespeeld' : null; },
-    help: `<p>Een feestspel voor 2 tot 4 spelers rond één toestel. Iedereen krijgt een eigen vak, gedraaid naar zijn kant van de tafel.</p>
+    bestLabel: (s) => { const v = s.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game played' : ' games played'), v + '× gespeeld') : null; },
+    help: T(`<p>A party game for 2 to 4 players around one device. Everyone gets their own zone, turned towards their side of the table.</p>
+      <ul><li>Each round has a different task: tap when it turns green, when it says <b>RED</b> (in any colour), when the two shapes match, or at exactly 5 stars.</li>
+      <li>Whoever taps right first gets a point. Too early or wrong costs a point and you're out for that round.</li>
+      <li>First to ${GOAL} points wins. On a keyboard, players tap with A, L, Z and M.</li></ul>
+      <p><b>New tasks</b>: tap when the sum is 10, when word and colour match (BLUE in blue), when all arrows point the same way, or at a piece of fruit.</p>
+      <p><b>Variants</b>: choose <b>Classic</b> (the four original tasks), <b>New</b> (only the new ones) or <b>All</b>, and play to 3, 5 or 10 points.</p>
+      <p>On your own? In the <b>levels</b> you play solo against the clock: get enough rounds right, each within the target time.</p>`, `<p>Een feestspel voor 2 tot 4 spelers rond één toestel. Iedereen krijgt een eigen vak, gedraaid naar zijn kant van de tafel.</p>
       <ul><li>Elke ronde is er een andere opdracht: tik als het groen wordt, als er <b>ROOD</b> staat (in welke kleur dan ook), als de twee vormen gelijk zijn of bij precies 5 sterren.</li>
       <li>Wie het eerst goed tikt, krijgt een punt. Te vroeg of fout kost een punt en je ligt eruit voor die ronde.</li>
       <li>Wie als eerste ${GOAL} punten heeft, wint. Op een toetsenbord tikken spelers met A, L, Z en M.</li></ul>
       <p><b>Nieuwe opdrachten</b>: tik als de som 10 is, als woord en kleur kloppen (BLAUW in blauw), als alle pijlen dezelfde kant op wijzen of bij een stuk fruit.</p>
       <p><b>Varianten</b>: kies <b>Klassiek</b> (de vier oude opdrachten), <b>Nieuw</b> (alleen de nieuwe) of <b>Alles</b>, en speel tot 3, 5 of 10 punten.</p>
-      <p>Alleen? In de <b>levels</b> speel je solo tegen de klok: haal genoeg rondes goed, steeds binnen de doeltijd.</p>`,
+      <p>Alleen? In de <b>levels</b> speel je solo tegen de klok: haal genoeg rondes goed, steeds binnen de doeltijd.</p>`),
     css,
     levels: {
       count: 50,
       get: rdLevel,
-      worlds: [['Opwarmen', 1], ['Kleuren en vormen', 11], ['Tellen en rekenen', 21], ['Pijlenregen', 31], ['Bliksem', 41]],
+      worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Colours and Shapes', 'Kleuren en vormen'), 11], [T('Counting and Sums', 'Tellen en rekenen'), 21], [T('Arrow Storm', 'Pijlenregen'), 31], [T('Lightning', 'Bliksem'), 41]],
     },
     achievements: [
-      { id: 'vier', name: 'Volle tafel', desc: 'Speel een reactieduel met 4 spelers.', icon: 'users', test: (e) => e.data && e.data.n === 4 },
-      { id: 'schoon', name: 'Foutloos', desc: 'Win een reactieduel zonder één fout.', icon: 'check', test: (e) => e.data && e.data.n >= 2 && e.data.winnerFouls === 0 },
-      { id: 'flits', name: 'Flitsvinger', desc: 'Tik binnen 300 ms raak.', icon: 'bolt', test: (e) => e.data && e.data.fastest < 300 },
-      { id: 'marathon', name: 'Marathon', desc: 'Speel een reactieduel tot 10 punten uit.', icon: 'clock', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 10 },
-      { id: 'kort', name: 'Kort en krachtig', desc: 'Win tot 3 punten zonder dat een ander scoort.', icon: 'crown', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 3 && e.data.othersZero },
-      { id: 'perfect', name: 'Perfecte reeks', desc: 'Haal een level zonder één misser.', icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.misses === 0 },
+      { id: 'four', name: T('Full Table', 'Volle tafel'), desc: T('Play a Reaction Duel with 4 players.', 'Speel een reactieduel met 4 spelers.'), icon: 'users', test: (e) => e.data && e.data.n === 4 },
+      { id: 'flawless', name: T('Flawless', 'Foutloos'), desc: T('Win a Reaction Duel without a single mistake.', 'Win een reactieduel zonder één fout.'), icon: 'check', test: (e) => e.data && e.data.n >= 2 && e.data.winnerFouls === 0 },
+      { id: 'quick', name: T('Quick Finger', 'Flitsvinger'), desc: T('Tap correctly within 300 ms.', 'Tik binnen 300 ms raak.'), icon: 'bolt', test: (e) => e.data && e.data.fastest < 300 },
+      { id: 'marathon', name: 'Marathon', desc: T('Play a Reaction Duel to 10 points.', 'Speel een reactieduel tot 10 punten uit.'), icon: 'clock', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 10 },
+      { id: 'short', name: T('Short and Sweet', 'Kort en krachtig'), desc: T('Win to 3 points without anyone else scoring.', 'Win tot 3 punten zonder dat een ander scoort.'), icon: 'crown', test: (e) => e.data && e.data.n >= 2 && e.data.goal === 3 && e.data.othersZero },
+      { id: 'perfect', name: T('Perfect Run', 'Perfecte reeks'), desc: T('Complete a level without a single miss.', 'Haal een level zonder één misser.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.misses === 0 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
       const lvl = ctx.mode === 'level';
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       if (lvl) {
-        const tasks = String(opt('tasks', 'groen')).split(',').filter((t) => TASKS[t]);
-        return play([{ name: 'Jij', color: DEF_COLORS[0] }], { tasks: tasks.length ? tasks : ['groen'], rounds: opt('rounds', 6), need: opt('need', 5), limit: opt('limit', 1200) });
+        const tasks = String(opt('tasks', 'green')).split(',').filter((t) => TASKS[t]);
+        return play([{ name: T('You', 'Jij'), color: DEF_COLORS[0] }], { tasks: tasks.length ? tasks : ['green'], rounds: opt('rounds', 6), need: opt('need', 5), limit: opt('limit', 1200) });
       }
       const set = opt('set', 'all');
       const goalN = opt('goal', GOAL);
       const pool = set === 'classic' ? CLASSIC : set === 'new' ? NEW : CLASSIC.concat(NEW);
       if (ctx.mode === 'local' && ctx.players && ctx.players.length >= 2) return play(ctx.players.slice(0, 4).map((p, i) => ({ name: p.name, avatar: p.avatar, color: p.color || DEF_COLORS[i] })));
 
-      // solo geopend: korte keuze voor het aantal spelers
+      // opened solo: quick choice of the number of players
       let n = ctx.setting('n', 2);
       const chips = h('div', { class: 'rd-chips' });
-      const renderChips = () => chips.replaceChildren(...Array.from({ length: n }, (_, i) => h('div', { class: 'rd-chip', style: { '--pc': DEF_COLORS[i] } }, h('i'), 'Speler ' + (i + 1))));
+      const renderChips = () => chips.replaceChildren(...Array.from({ length: n }, (_, i) => h('div', { class: 'rd-chip', style: { '--pc': DEF_COLORS[i] } }, h('i'), T('Player ', 'Speler ') + (i + 1))));
       renderChips();
       const setup = h('div', { class: 'rd-setup' },
-        h('h3', null, 'Hoeveel spelers?'),
-        h('p', null, 'Leg het toestel plat in het midden. Iedereen tikt in het eigen vak.'),
-        ctx.seg([[2, '2 spelers'], [3, '3 spelers'], [4, '4 spelers']], n, (v) => { n = v; ctx.setSetting('n', v); renderChips(); }),
+        h('h3', null, T('How many players?', 'Hoeveel spelers?')),
+        h('p', null, T('Lay the device flat in the middle. Everyone taps in their own zone.', 'Leg het toestel plat in het midden. Iedereen tikt in het eigen vak.')),
+        ctx.seg([[2, T('2 players', '2 spelers')], [3, T('3 players', '3 spelers')], [4, T('4 players', '4 spelers')]], n, (v) => { n = v; ctx.setSetting('n', v); renderChips(); }),
         chips,
-        h('div', { class: 'rd-opts' }, h('small', null, 'Opdrachten'), ctx.optionSeg('set', [['all', 'Alles'], ['classic', 'Klassiek'], ['new', 'Nieuw']], 'all'), h('small', null, 'Spelen tot'), ctx.optionSeg('goal', [[3, '3 punten'], [5, '5 punten'], [10, '10 punten']], GOAL)),
-        h('button', { class: 'btn primary block', onclick: () => { setup.remove(); play(Array.from({ length: n }, (_, i) => ({ name: 'Speler ' + (i + 1), color: DEF_COLORS[i] }))); } }, 'Start'));
+        h('div', { class: 'rd-opts' }, h('small', null, T('Tasks', 'Opdrachten')), ctx.optionSeg('set', [['all', T('All', 'Alles')], ['classic', T('Classic', 'Klassiek')], ['new', T('New', 'Nieuw')]], 'all'), h('small', null, T('Play to', 'Spelen tot')), ctx.optionSeg('goal', [[3, T('3 points', '3 punten')], [5, T('5 points', '5 punten')], [10, T('10 points', '10 punten')]], GOAL)),
+        h('button', { class: 'btn primary block', onclick: () => { setup.remove(); play(Array.from({ length: n }, (_, i) => ({ name: T('Player ', 'Speler ') + (i + 1), color: DEF_COLORS[i] }))); } }, 'Start'));
       root.appendChild(setup);
 
       function play(players, solo) {
@@ -180,7 +188,7 @@
           return { el, pips, task, card };
         });
         root.appendChild(arena);
-        // vul de resterende hoogte van het scherm, ongeacht balken boven het spel
+        // fill the remaining screen height, regardless of bars above the game
         const fit = () => { const top = arena.getBoundingClientRect().top + window.scrollY; arena.style.height = Math.max(420, Math.round(window.innerHeight - top - 20)) + 'px'; };
         fit(); requestAnimationFrame(fit);
         ctx.on(window, 'resize', fit);
@@ -202,7 +210,7 @@
         function stimGreen(on) { return `<div class="lamp${on ? ' on' : ''}"></div>`; }
         function stimStroop(isTarget) {
           let word, ink;
-          if (isTarget) { word = 'ROOD'; ink = ctx.pick(WORDS.slice(1))[1]; if (ctx.rng.next() < 0.25) ink = WORDS[0][1]; }
+          if (isTarget) { word = WORDS[0][0]; ink = ctx.pick(WORDS.slice(1))[1]; if (ctx.rng.next() < 0.25) ink = WORDS[0][1]; }
           else { const w = ctx.pick(WORDS.slice(1)); word = w[0]; ink = ctx.rng.next() < 0.45 ? WORDS[0][1] : ctx.pick(WORDS.filter((x) => x[0] !== word))[1]; }
           return `<div class="big" style="color:${ink}">${word}</div>`;
         }
@@ -217,9 +225,9 @@
         function stimStars(isTarget) {
           let count = 5;
           if (!isTarget) { const opts = [2, 3, 4, 6, 7]; count = ctx.pick(opts); }
-          // posities op een raster van 5×3 zodat sterren elkaar niet overlappen
+          // positions on a 5×3 grid so stars don't overlap
           const cells = ctx.shuffle(Array.from({ length: 15 }, (_, k) => k)).slice(0, count);
-          const stars = cells.map((k) => { const cx = 10 + (k % 5) * 20 + (ctx.rng.next() - 0.5) * 6, cy = 18 + Math.floor(k / 5) * 32 + (ctx.rng.next() - 0.5) * 8; return `<svg viewBox="0 0 24 24" style="left:${cx}%;top:${cy}%" fill="#F2C641" stroke="#231F2A" stroke-width="1.6" stroke-linejoin="round">${SHAPES.ster}</svg>`; });
+          const stars = cells.map((k) => { const cx = 10 + (k % 5) * 20 + (ctx.rng.next() - 0.5) * 6, cy = 18 + Math.floor(k / 5) * 32 + (ctx.rng.next() - 0.5) * 8; return `<svg viewBox="0 0 24 24" style="left:${cx}%;top:${cy}%" fill="#F2C641" stroke="#231F2A" stroke-width="1.6" stroke-linejoin="round">${SHAPES.star}</svg>`; });
           return `<div class="sky">${stars.join('')}</div>`;
         }
 
@@ -244,10 +252,10 @@
           const w = ctx.pick(isTarget ? FRUIT : THINGS);
           return `<div class="big${w.length > 6 ? ' sm' : ''}" style="color:var(--ill-ink)">${w}</div>`;
         }
-        const STIM = { stroop: stimStroop, vormen: stimShapes, sterren: stimStars, som: stimSum, woordkleur: stimWordColor, pijlen: stimArrows, fruit: stimFruit };
+        const STIM = { stroop: stimStroop, shapes: stimShapes, stars: stimStars, sum: stimSum, wordcolor: stimWordColor, arrows: stimArrows, fruit: stimFruit };
 
-        /* ---------- rondes ---------- */
-        // na een afgeronde ronde: verder, of (solo) klaar na het laatste aantal rondes
+        /* ---------- rounds ---------- */
+        // after a finished round: continue, or (solo) done after the last round
         function afterRound(my, ms) {
           ctx.timeout(() => { if (my !== token) return; if (solo && round >= solo.rounds) endSolo(); else nextRound(); }, ms);
         }
@@ -257,22 +265,22 @@
           out = new Set(); target = false; phase = 'intro';
           zones.forEach((z) => z.el.classList.remove('win', 'foul', 'out'));
           const t = taskName();
-          setTask('Ronde ' + round + (solo ? ' van ' + solo.rounds : ''));
-          setCard(`<div class="info"><b>${TASKS[t].title}</b><span>Klaar…</span></div>`);
+          setTask(T('Round ', 'Ronde ') + round + (solo ? T(' of ', ' van ') + solo.rounds : ''));
+          setCard(`<div class="info"><b>${TASKS[t].title}</b><span>${T('Ready…', 'Klaar…')}</span></div>`);
           ctx.timeout(() => { if (my === token) run(t, my); }, 2100);
         }
 
         function run(t, my) {
           phase = 'live';
           setTask(TASKS[t].title);
-          if (t === 'groen') {
+          if (t === 'green') {
             setCard(stimGreen(false));
             ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500); }, 1300 + ctx.rng.next() * 3200);
             return;
           }
           const make = STIM[t] || stimStroop;
-          const hit = 2 + ctx.rand(5); // het hoeveelste plaatje is raak
-          const gap = t === 'sterren' || t === 'pijlen' || t === 'som' ? 1250 : 1050;
+          const hit = 2 + ctx.rand(5); // which picture is the hit
+          const gap = t === 'stars' || t === 'arrows' || t === 'sum' ? 1250 : 1050;
           let k = 0;
           const show = () => {
             if (my !== token) return;
@@ -291,8 +299,8 @@
             if (my !== token || phase !== 'live') return;
             phase = 'done';
             if (solo) { misses++; zones[0].el.classList.add('out'); }
-            setTask(solo ? 'Te traag' : 'Niemand was op tijd');
-            setCard('<div class="msg" style="color:#6b6470">Te laat</div>');
+            setTask(solo ? T('Too slow', 'Te traag') : T('Nobody was in time', 'Niemand was op tijd'));
+            setCard('<div class="msg" style="color:#6b6470">' + T('Too late', 'Te laat') + '</div>');
             afterRound(my, 1500);
           }, ms);
         }
@@ -300,19 +308,19 @@
         function tap(i) {
           if (phase !== 'live' || out.has(i)) return;
           if (!target) {
-            // te vroeg of fout
+            // too early or wrong
             out.add(i);
             fouls[i]++;
             if (solo) misses++;
             else scores[i] = Math.max(0, scores[i] - 1);
             renderPips(i);
             zones[i].el.classList.add('foul');
-            setZoneCard(i, '<div class="msg" style="color:var(--p-red)">' + (solo ? 'Fout' : 'Fout, −1') + '</div>');
+            setZoneCard(i, '<div class="msg" style="color:var(--p-red)">' + (solo ? T('Wrong', 'Fout') : T('Wrong, −1', 'Fout, −1')) + '</div>');
             ctx.sfx.bad(); ctx.vibrate(30);
             if (out.size >= N) {
               phase = 'done';
               const my = token;
-              setTask(solo ? 'Fout getikt' : 'Iedereen lag eruit');
+              setTask(solo ? T('Wrong tap', 'Fout getikt') : T('Everyone is out', 'Iedereen lag eruit'));
               afterRound(my, 1500);
             }
             return;
@@ -324,10 +332,10 @@
           renderPips(i);
           ctx.sfx.good(); ctx.vibrate(15);
           zones.forEach((z, j) => {
-            if (j === i) { z.el.classList.add('win'); z.card.innerHTML = `<div class="info"><b style="color:var(--ill-ink)">+1 punt</b><span>${ms} ms</span></div>`; }
-            else if (!out.has(j)) { z.el.classList.add('out'); z.card.innerHTML = `<div class="info"><b>${players[i].name}</b><span>was sneller</span></div>`; }
+            if (j === i) { z.el.classList.add('win'); z.card.innerHTML = `<div class="info"><b style="color:var(--ill-ink)">${T('+1 point', '+1 punt')}</b><span>${ms} ms</span></div>`; }
+            else if (!out.has(j)) { z.el.classList.add('out'); z.card.innerHTML = `<div class="info"><b>${players[i].name}</b><span>${T('was faster', 'was sneller')}</span></div>`; }
           });
-          setTask(solo ? 'Raak in ' + ms + ' ms' : players[i].name + ' scoort');
+          setTask(solo ? T('Hit in ' + ms + ' ms', 'Raak in ' + ms + ' ms') : T(players[i].name + ' scores', players[i].name + ' scoort'));
           const my = token;
           if (solo) return afterRound(my, 1200);
           if (scores[i] >= goalN) return ctx.timeout(() => end(i), 1100);
@@ -340,9 +348,9 @@
           ctx.finish({
             win, score: hits,
             data: { hits, misses, fastest: fastest === Infinity ? null : fastest, n: 1 },
-            title: win ? 'Gehaald' : 'Niet gehaald',
-            text: hits + ' van de ' + solo.rounds + ' rondes goed' + (win ? '.' : ', nodig waren er ' + solo.need + '.'),
-            stats: [['Goed', hits], ['Mis', misses], ['Snelste', fastest === Infinity ? '–' : fastest + ' ms']],
+            title: win ? T('Made it', 'Gehaald') : T('Not quite', 'Niet gehaald'),
+            text: T(hits + ' of ' + solo.rounds + ' rounds right' + (win ? '.' : ', you needed ' + solo.need + '.'), hits + ' van de ' + solo.rounds + ' rondes goed' + (win ? '.' : ', nodig waren er ' + solo.need + '.')),
+            stats: [[T('Right', 'Goed'), hits], [T('Missed', 'Mis'), misses], [T('Fastest', 'Snelste'), fastest === Infinity ? '–' : fastest + ' ms']],
           });
         }
 
@@ -353,16 +361,16 @@
           ctx.finish({
             win: true, winner: w, ranking: order, points: scores.slice(),
             data: { n: N, goal: goalN, rounds: round, winnerFouls: fouls[w], fastest: fastest === Infinity ? null : fastest, othersZero: scores.every((v, j) => j === w || v === 0) },
-            title: players[w].name + ' wint',
-            text: 'Als eerste ' + goalN + ' punten, na ' + round + ' rondes.',
-            stats: ranking.map(([nm, s]) => [nm, s + (s === 1 ? ' punt' : ' punten')]),
+            title: T(players[w].name + ' wins', players[w].name + ' wint'),
+            text: T('First to ' + goalN + ' points, after ' + round + (round === 1 ? ' round.' : ' rounds.'), 'Als eerste ' + goalN + ' punten, na ' + round + ' rondes.'),
+            stats: ranking.map(([nm, s]) => [nm, s + (s === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
           });
         }
 
         zones.forEach((_, i) => renderPips(i));
-        setTask('Leg je vinger klaar');
-        if (solo) setCard('<div class="info"><b>Haal ' + solo.need + ' van ' + solo.rounds + ' rondes</b><span>Tik steeds binnen ' + sec(solo.limit) + ' seconde</span></div>');
-        else setCard('<div class="info"><b>Eerst tot ' + goalN + ' punten</b><span>Te vroeg of fout kost een punt</span></div>');
+        setTask(T('Get your finger ready', 'Leg je vinger klaar'));
+        if (solo) setCard('<div class="info"><b>' + T('Get ' + solo.need + ' of ' + solo.rounds + ' rounds', 'Haal ' + solo.need + ' van ' + solo.rounds + ' rondes') + '</b><span>' + T('Tap each time within ' + sec(solo.limit) + ' seconds', 'Tik steeds binnen ' + sec(solo.limit) + ' seconde') + '</span></div>');
+        else setCard('<div class="info"><b>' + T('First to ' + goalN + ' points', 'Eerst tot ' + goalN + ' punten') + '</b><span>' + T('Too early or wrong costs a point', 'Te vroeg of fout kost een punt') + '</span></div>');
         ctx.timeout(nextRound, 1800);
       }
     },

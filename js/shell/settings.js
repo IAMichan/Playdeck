@@ -1,16 +1,21 @@
-/* Instellingen: thema, geluid, trillen, account en cloud, en voortgang wissen. */
+/* Settings: language, theme, sound, vibration, account and cloud, and clearing progress. */
 (function (App) {
   'use strict';
-  const { h, icon, store } = App;
+  const { h, icon, store, T } = App;
   const S = App.shell;
   const C = App.cloud;
 
   const row = (title, sub, ctrl) => h('div', { class: 'settings-row' }, h('div', null, h('b', null, title), h('small', null, sub)), ctrl);
   const toggle = (k, d) => { const i = h('input', { type: 'checkbox', checked: store.get(k, d), onchange: () => store.set(k, i.checked) }); return h('label', { class: 'toggle' }, i, h('i')); };
+  const seg = (opts, current, pick) => h('div', { class: 'seg' }, opts.map(([v, l]) =>
+    h('button', { class: current === v ? 'active' : '', onclick: (e) => {
+      e.target.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.target));
+      pick(v);
+    } }, l)));
   const cloudOn = () => C && C.available();
-  const time = (t) => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  const time = (t) => new Date(t).toLocaleString(App.locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 
-  /** Kaart met account en cloudsync; werkt zichzelf bij zolang hij in de pagina staat. */
+  /** Card with account and cloud sync; keeps itself up to date while it is in the page. */
   S.cloudCard = function () {
     const box = h('div', { class: 'cloud-card' });
     const draw = () => {
@@ -21,70 +26,68 @@
         box.replaceChildren(
           h('div', { class: 'cc-ic' }, icon('cloud')),
           h('div', { class: 'cc-main' },
-            h('b', null, 'Bewaar je voortgang in de cloud'),
-            h('small', null, 'Optioneel. Log in of maak een Infaris-account aan, dan zie je dezelfde spelers, records en prestaties op al je apparaten.')),
-          h('button', { class: 'btn sm accent', disabled: !navigator.onLine, onclick: () => C.signIn() }, 'Inloggen'));
+            h('b', null, T('Save your progress in the cloud', 'Bewaar je voortgang in de cloud')),
+            h('small', null, T('Optional. Sign in or create an Infaris account to see the same players, records and achievements on all your devices.', 'Optioneel. Log in of maak een Infaris-account aan, dan zie je dezelfde spelers, records en prestaties op al je apparaten.'))),
+          h('button', { class: 'btn sm accent', disabled: !navigator.onLine, onclick: () => C.signIn() }, T('Sign in', 'Inloggen')));
         return;
       }
-      const line = st.busy ? 'Bezig met synchroniseren…'
-        : st.error ? 'Synchroniseren lukte niet, we proberen het later opnieuw'
-          : !navigator.onLine ? 'Offline: wijzigingen gaan mee zodra je weer online bent'
-            : st.last ? 'Gesynchroniseerd op ' + time(st.last) : 'Nog niet gesynchroniseerd';
+      const line = st.busy ? T('Syncing…', 'Bezig met synchroniseren…')
+        : st.error ? T('Syncing failed, we will try again later', 'Synchroniseren lukte niet, we proberen het later opnieuw')
+          : !navigator.onLine ? T('Offline: changes will sync once you are back online', 'Offline: wijzigingen gaan mee zodra je weer online bent')
+            : st.last ? T('Synced on ', 'Gesynchroniseerd op ') + time(st.last) : T('Not synced yet', 'Nog niet gesynchroniseerd');
       box.replaceChildren(
         h('div', { class: 'cc-ic on' }, icon('cloud')),
-        h('div', { class: 'cc-main' }, h('b', null, u.email || 'Ingelogd'), h('small', null, line)),
+        h('div', { class: 'cc-main' }, h('b', null, u.email || T('Signed in', 'Ingelogd')), h('small', null, line)),
         h('div', { class: 'cc-actions' },
-          h('button', { class: 'btn sm', disabled: st.busy || !navigator.onLine, onclick: () => C.sync().catch(() => App.toast('Synchroniseren lukte niet')) }, 'Nu synchroniseren'),
-          h('button', { class: 'btn sm ghost', onclick: () => { C.signOut(); App.toast('Uitgelogd. Je voortgang blijft op dit toestel.'); } }, 'Uitloggen')));
+          h('button', { class: 'btn sm', disabled: st.busy || !navigator.onLine, onclick: () => C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet'))) }, T('Sync now', 'Nu synchroniseren')),
+          h('button', { class: 'btn sm ghost', onclick: () => { C.signOut(); App.toast(T('Signed out. Your progress stays on this device.', 'Uitgelogd. Je voortgang blijft op dit toestel.')); } }, T('Sign out', 'Uitloggen'))));
     };
     const off = C.on(draw);
     draw();
     return box;
   };
 
-  /** Eerste keer koppelen terwijl zowel de cloud als dit toestel voortgang heeft. */
+  /** First link while both the cloud and this device have progress. */
   if (C) C.ask = (info) => new Promise((resolve) => {
     let done = false;
     const pick = (v, close) => { done = true; close(); resolve(v); };
     App.modal((close) => [
-      h('h2', null, 'Er staat al voortgang in je account'),
-      h('p', { class: 'sub' }, 'Dit toestel heeft ook eigen voortgang. Kies welke je wilt houden; de andere wordt vervangen.'
-        + (info && info.updated_at ? ' De cloud is bijgewerkt op ' + time(info.updated_at) + '.' : '')),
+      h('h2', null, T('Your account already has progress', 'Er staat al voortgang in je account')),
+      h('p', { class: 'sub' }, T('This device has its own progress too. Choose which one to keep; the other will be replaced.', 'Dit toestel heeft ook eigen voortgang. Kies welke je wilt houden; de andere wordt vervangen.')
+        + (info && info.updated_at ? T(' The cloud was last updated on ', ' De cloud is bijgewerkt op ') + time(info.updated_at) + '.' : '')),
       h('div', { class: 'actions stack' },
-        h('button', { class: 'btn primary', onclick: () => pick('download', close) }, 'Voortgang uit de cloud gebruiken'),
-        h('button', { class: 'btn', onclick: () => pick('upload', close) }, 'Voortgang van dit toestel gebruiken'),
-        h('button', { class: 'btn ghost', onclick: () => pick(null, close) }, 'Annuleren en uitloggen')),
+        h('button', { class: 'btn primary', onclick: () => pick('download', close) }, T('Use the progress from the cloud', 'Voortgang uit de cloud gebruiken')),
+        h('button', { class: 'btn', onclick: () => pick('upload', close) }, T('Use the progress from this device', 'Voortgang van dit toestel gebruiken')),
+        h('button', { class: 'btn ghost', onclick: () => pick(null, close) }, T('Cancel and sign out', 'Annuleren en uitloggen'))),
     ], { dismiss: false, onClose: () => { if (!done) resolve(null); } });
   });
 
   S.openSettings = function () {
-    const themeSeg = h('div', { class: 'seg' }, [['auto', 'Auto'], ['light', 'Licht'], ['dark', 'Donker']].map(([v, l]) =>
-      h('button', { class: store.get('theme', 'auto') === v ? 'active' : '', onclick: (e) => {
-        S.theme.set(v);
-        e.target.parentNode.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === e.target));
-      } }, l)));
+    const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
+    const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
     const synced = () => cloudOn() && C.signedIn();
     App.modal((close) => [
-      h('h2', null, 'Instellingen'),
-      h('p', { class: 'sub' }, synced() ? 'Je voortgang staat op dit apparaat en in je Infaris-account.' : 'Alles wordt alleen op dit apparaat opgeslagen.'),
+      h('h2', null, T('Settings', 'Instellingen')),
+      h('p', { class: 'sub' }, synced() ? T('Your progress is stored on this device and in your Infaris account.', 'Je voortgang staat op dit apparaat en in je Infaris-account.') : T('Everything is stored on this device only.', 'Alles wordt alleen op dit apparaat opgeslagen.')),
       cloudOn() ? h('div', { style: { marginTop: '12px' } }, S.cloudCard()) : null,
       h('div', { style: { marginTop: '10px' } },
-        row('Thema', 'Volgt standaard je systeem', themeSeg),
-        row('Geluid', 'Korte, subtiele effecten', toggle('sound', true)),
-        row('Trillen', 'Haptische feedback op mobiel', toggle('haptics', true)),
-        row('Over Playdeck', 'Open source: speel mee of bouw mee', h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welkom'); } }, 'Bekijk')),
-        row('Voortgang wissen', synced() ? 'Scores, statistieken en opgeslagen spellen, ook in de cloud' : 'Scores, statistieken en opgeslagen spellen', h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
-          if (!confirm(synced() ? 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?' : 'Weet je zeker dat je alle voortgang wilt wissen?')) return;
+        row(T('Language', 'Taal'), T('Language of the app and the games', 'Taal van de app en de spellen'), langSeg),
+        row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
+        row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
+        row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
+        row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
+          if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
           const t = store.get('theme', 'auto');
-          store.clearAll(); store.set('theme', t);
+          store.clearAll(); store.set('theme', t); store.set('lang', App.lang);
           if (synced()) C.sync().catch(() => {});
-          close(); App.toast('Voortgang gewist');
-        } }, 'Wissen')),
-        synced() ? row('Cloudgegevens verwijderen', 'Haalt alles uit je account en logt uit; dit toestel houdt zijn voortgang', h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
-          if (!confirm('Alle voortgang uit je Infaris-account verwijderen? Je andere apparaten synchroniseren dan niet meer.')) return;
-          C.deleteCloudData().then(() => { close(); App.toast('Cloudgegevens verwijderd'); }).catch(() => App.toast('Verwijderen lukte niet, probeer het opnieuw'));
-        } }, 'Verwijderen')) : null),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, 'Klaar')),
+          close(); App.toast(T('Progress cleared', 'Voortgang gewist'));
+        } }, T('Clear', 'Wissen'))),
+        synced() ? row(T('Delete cloud data', 'Cloudgegevens verwijderen'), T('Removes everything from your account and signs you out; this device keeps its progress', 'Haalt alles uit je account en logt uit; dit toestel houdt zijn voortgang'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
+          if (!confirm(T('Delete all progress from your Infaris account? Your other devices will then stop syncing.', 'Alle voortgang uit je Infaris-account verwijderen? Je andere apparaten synchroniseren dan niet meer.'))) return;
+          C.deleteCloudData().then(() => { close(); App.toast(T('Cloud data deleted', 'Cloudgegevens verwijderd')); }).catch(() => App.toast(T('Deleting failed, please try again', 'Verwijderen lukte niet, probeer het opnieuw')));
+        } }, T('Delete', 'Verwijderen'))) : null),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
     ], { onClose: () => S.render() });
   };
 })(window.App);

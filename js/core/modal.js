@@ -1,4 +1,4 @@
-/* Modale dialogen en bottom sheets. */
+/* Modal dialogs and bottom sheets. */
 (function (App) {
   'use strict';
   const { h, append } = App;

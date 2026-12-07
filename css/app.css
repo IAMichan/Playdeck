@@ -17,15 +17,15 @@
   --bad: #DC2626;
   --bad-soft: rgba(220, 38, 38, .08);
   --warn: #B45309;
-  --c-logica: #6E56CF;
-  --c-puzzel: #2B59FF;
-  --c-woord: #0E9F6E;
+  --c-logic: #6E56CF;
+  --c-puzzle: #2B59FF;
+  --c-words: #0E9F6E;
   --c-arcade: #E0383E;
-  --c-bord: #D97706;
-  --c-kaart: #0891B2;
-  --c-kennis: #DB2777;
-  /* Illustratiepalet voor speelborden: platte kleuren met een donkere omlijning.
-     De schil blijft monochroom; borden, kaarten en stukken zijn "echte" voorwerpen. */
+  --c-board: #D97706;
+  --c-cards: #0891B2;
+  --c-trivia: #DB2777;
+  /* Illustration palette for game boards: flat colours with a dark outline.
+     The shell stays monochrome; boards, cards and pieces are "real" objects. */
   --ill-ink: #231F2A;
   --ill-shadow: rgba(35, 31, 42, .22);
   --p-red: #D6453D;
@@ -287,7 +287,7 @@ svg { display: block; }
 .seg button:hover { color: var(--ink); }
 .seg button.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 
-/* keuzeknop voor instellingen (formaat, niveau, variant): één knop, keuzes in een uitklapmenu */
+/* choice button for settings (size, level, variant): one button, the choices in a drop-down menu */
 .choice { display: inline-flex; max-width: 100%; }
 .choice-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 100%; padding: 0 9px 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .choice-btn > span { overflow: hidden; text-overflow: ellipsis; }
@@ -378,6 +378,6 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
-/* vergrendelde optie (dagelijks, duel, level): één vast label met een klein slotje */
+/* locked option (daily, duel, level): one fixed label with a small padlock */
 .seg.locked button { display: inline-flex; align-items: center; gap: 6px; cursor: default; opacity: 1; }
 .seg.locked button svg { width: 13px; height: 13px; flex: none; color: var(--muted); }

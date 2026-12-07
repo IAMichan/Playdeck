@@ -1,5 +1,5 @@
-# Beveiliging
+# Security
 
-Vond je een beveiligingsprobleem in Playdeck, bijvoorbeeld in de online functies (kamers, vrienden, ranglijsten)? Meld het dan **niet** in een openbare issue. Gebruik [Report a vulnerability](https://github.com/IAMichan/playdeck/security/advisories/new) op GitHub. Dan zien alleen de beheerders je melding.
+Found a security problem in Playdeck, for example in the online features (rooms, friends, leaderboards)? Please do **not** report it in a public issue. Use [Report a vulnerability](https://github.com/IAMichan/playdeck/security/advisories/new) on GitHub. Only the maintainers will see your report.
 
-Je krijgt binnen een week een reactie. Alleen de laatste versie op `main` (live op https://playdeck.infaris.app) krijgt beveiligingsupdates.
+You'll get a response within a week. Only the latest version on `main` (live at https://playdeck.infaris.app) receives security updates.

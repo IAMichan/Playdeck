@@ -1,46 +1,46 @@
-/* Service worker: maakt Playdeck volledig offline.
-   - Bij installatie: de shell en elk spel uit js/games/registry.js in de cache.
-   - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
-   - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
-   VERSION blijft in de repository 'dev': tools/build.mjs en tools/serve.mjs vullen hier een hash
-   van alle sitebestanden in (tools/version.mjs). Pas deze regel niet met de hand aan. */
+/* Service worker: makes Playdeck fully offline.
+   - On install: caches the shell and every game from js/games/registry.js.
+   - After that stale-while-revalidate: serve from the cache, update in the background.
+   - Own files only (GET, same origin); traffic to the server always goes live.
+   VERSION stays 'dev' in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
+   of all site files here (tools/version.mjs). Don't edit this line by hand. */
 const VERSION = 'dev';
 importScripts('js/games/registry.js');
-const META = 'sk-meta';
+const META = 'playdeck-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
-  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welkom.css',
+  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
-  'js/config.js',
+  'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/context.js', 'js/core/turnbased.js',
   'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/loader.js', 'js/core/cloud.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/login.js', 'js/shell/welkom.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    // per bestand, zodat één ontbrekend spel de installatie niet breekt
-    await Promise.all(SHELL.concat(GAMES).map((u) => cache.add(new Request(u, { cache: 'reload' })).catch((err) => console.warn('[sw] niet gecachet:', u, err))));
+    // per file, so one missing game does not break the install
+    await Promise.all(SHELL.concat(GAMES).map((u) => cache.add(new Request(u, { cache: 'reload' })).catch((err) => console.warn('[sw] not cached:', u, err))));
     self.skipWaiting();
   })());
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    // sk-meta bewaart de gegevens voor beurtmeldingen (Op je gemak), die blijven staan
+    // playdeck-meta keeps the data for turn notifications (At your pace); it stays
     for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 
-/** Een doorgestuurd antwoord uit een oudere cache opnieuw opbouwen, zodat de browser het als pagina accepteert. */
+/** Rebuild a redirected response from an older cache, so the browser accepts it as a page. */
 function clean(res) {
   if (!res || !res.redirected) return res;
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
@@ -51,13 +51,13 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // over/ stuurt alleen door naar de welkomstpagina; altijd live ophalen, niet als app tonen.
+  // over/ only redirects to the welcome page; always fetch it live, don't show it as the app.
   if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
-    // Niet 'index.html': Cloudflare stuurt die door naar '/', en een doorgestuurd antwoord
-    // mag een browser niet als pagina tonen (ERR_FAILED bij herladen en offline).
+    // Every page is the same app: navigations share one cache entry, the start page './'.
+    // Not 'index.html': Cloudflare redirects it to '/', and a browser may not show
+    // a redirected response as a page (ERR_FAILED on reload and offline).
     const nav = req.mode === 'navigate';
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));
@@ -70,13 +70,13 @@ self.addEventListener('fetch', (e) => {
   })());
 });
 
-/* ---------- Op je gemak: melding als je aan zet bent ----------
-   De app zet in de cache sk-meta wat nodig is ({ url, key, id, secret, seen, names }).
-   Waar de browser periodieke achtergrondsynchronisatie ondersteunt (geïnstalleerde app in Chrome/Edge op
-   Android en desktop), kijkt de service worker zo nu en dan of je aan zet bent, ook als de app dicht is. */
+/* ---------- At your pace: notification when it's your move ----------
+   The app puts what is needed in the playdeck-meta cache ({ url, key, id, secret, seen, names, lang }).
+   Where the browser supports periodic background sync (installed app in Chrome/Edge on
+   Android and desktop), the service worker checks now and then whether it's your move, even when the app is closed. */
 async function checkTurns() {
   const cache = await caches.open(META);
-  const res = await cache.match('beurten');
+  const res = await cache.match('turns');
   if (!res) return;
   const m = await res.json();
   if (!m.url || !m.id) return;
@@ -88,30 +88,38 @@ async function checkTurns() {
   if (!r.ok) return;
   const box = await r.json();
   const seen = m.seen || {}, next = {};
-  // als de app zelf open en zichtbaar is, meldt die het al
+  // the service worker has no App.T: the app stores its language in the meta (English by default)
+  const T = (en, nl) => (m.lang === 'nl' ? nl : en);
+  // if the app itself is open and visible, it already notifies
   const visible = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible');
   for (const g of box.games || []) {
     next[g.id] = g.updated_at;
     if (seen[g.id] === g.updated_at || visible) continue;
-    await self.registration.showNotification('Jij bent aan zet', {
-      body: (g.from || 'Je tegenstander') + ' heeft gezet in ' + ((m.names || {})[g.game] || 'een potje'),
-      tag: 'beurt-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/beurt/' + g.id },
+    await self.registration.showNotification(T('Your move', 'Jij bent aan zet'), {
+      body: (g.from || T('Your opponent', 'Je tegenstander')) + T(' made a move in ', ' heeft gezet in ') + ((m.names || {})[g.game] || T('a game', 'een potje')),
+      tag: 'turn-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/turn/' + g.id },
     });
   }
   m.seen = next;
-  await cache.put('beurten', new Response(JSON.stringify(m)));
+  await cache.put('turns', new Response(JSON.stringify(m)));
   if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
 }
-// Web Push van server/functions/beurtpush: altijd een melding tonen (iOS trekt het abonnement anders in)
+// Web Push from server/functions/turn-push: always show a notification (otherwise iOS revokes the subscription).
+// The payload has the English text plus the Dutch text under `nl`; pick by the language the app cached.
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Jij bent aan zet', {
-    body: d.body || 'Je tegenstander heeft gezet.', tag: d.tag || 'beurt', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || '#/beurten' },
-  }));
+  e.waitUntil((async () => {
+    const m = await caches.open(META).then((c) => c.match('turns')).then((r) => (r ? r.json() : {})).catch(() => ({}));
+    const T = (en, nl) => (m.lang === 'nl' ? nl : en);
+    const t = m.lang === 'nl' && d.nl ? d.nl : d;
+    await self.registration.showNotification(t.title || T('Your move', 'Jij bent aan zet'), {
+      body: t.body || T('Your opponent made a move.', 'Je tegenstander heeft gezet.'), tag: d.tag || 'turn', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: d.url || '#/turns' },
+    });
+  })());
 });
 
-self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'turns') e.waitUntil(checkTurns().catch(() => {})); });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

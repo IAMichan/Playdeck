@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-/* Controle voor je publiceert:  node tools/check.mjs
-   - syntax van alle JavaScript
-   - elk spel in js/games/registry.js heeft een bestand, en elk spelbestand staat in de lijst
-   - elk script uit index.html staat ook in de precache van sw.js (anders werkt het offline niet)
-   - VERSION in sw.js blijft 'dev'; de echte cacheversie komt pas in de build (tools/version.mjs).
-     Daardoor wijzigt sw.js niet bij elke pull request en botsen pull requests daar niet meer op.
-   Verandert geen bestanden; --ci wordt nog geaccepteerd maar doet hetzelfde. */
+/* Check before you publish:  node tools/check.mjs
+   - syntax of all JavaScript
+   - every game in js/games/registry.js has a file, and every game file is in the list
+   - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
+   - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
+     That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
+   Changes no files; --ci is still accepted but does the same. */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
@@ -23,34 +23,34 @@ for (const f of files.concat(readdirSync(join(root, 'tools')).filter((f) => f.en
 const reg = readFileSync(join(root, 'js/games/registry.js'), 'utf8');
 const ids = [...reg.matchAll(/^\s*'([a-z0-9-]+)',/gm)].map((m) => m[1]);
 const gameFiles = readdirSync(join(root, 'js/games')).filter((f) => f.endsWith('.js') && f !== 'registry.js').map((f) => f.slice(0, -3));
-ids.filter((id) => !gameFiles.includes(id)).forEach((id) => errors.push(`registry: js/games/${id}.js ontbreekt`));
-gameFiles.filter((id) => !ids.includes(id)).forEach((id) => warn.push(`js/games/${id}.js staat niet in registry.js`));
-if (new Set(ids).size !== ids.length) errors.push('registry: dubbel id');
+ids.filter((id) => !gameFiles.includes(id)).forEach((id) => errors.push(`registry: js/games/${id}.js is missing`));
+gameFiles.filter((id) => !ids.includes(id)).forEach((id) => warn.push(`js/games/${id}.js is not in registry.js`));
+if (new Set(ids).size !== ids.length) errors.push('registry: duplicate id');
 for (const id of ids.filter((id) => gameFiles.includes(id))) {
   const src = readFileSync(join(root, 'js/games', id + '.js'), 'utf8');
-  if (!new RegExp(`id:\\s*'${id}'`).test(src)) errors.push(`${id}.js: registreert geen spel met id '${id}'`);
+  if (!new RegExp(`id:\\s*'${id}'`).test(src)) errors.push(`${id}.js: does not register a game with id '${id}'`);
 }
 
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
-refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' uit index.html staat niet in SHELL`));
-[...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} bestaat niet`); } });
+refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' from index.html is not in SHELL`));
+[...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
 
-// welkomstpagina: de markeringen moeten er staan, in de repository leeg (de build vult ze) en elk spel moet leesbaar zijn
-for (const m of ['spellen', 'tegels', 'jsonld']) {
-  if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> ontbreekt of is niet leeg (de build vult hem)`);
+// welcome page: the markers must be there, empty in the repository (the build fills them), and every game must be readable
+for (const m of ['games', 'tiles', 'jsonld']) {
+  if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> is missing or not empty (the build fills it)`);
 }
 try {
   const seen = games().map((g) => g.id);
-  ids.filter((id) => !seen.includes(id)).forEach((id) => errors.push(`welkomstpagina: ${id}.js kon niet gelezen worden (tools/seo.mjs)`));
+  ids.filter((id) => !seen.includes(id)).forEach((id) => errors.push(`welcome page: ${id}.js could not be read (tools/seo.mjs)`));
   renderIndex(html);
-} catch (e) { errors.push('welkomstpagina: ' + e.message); }
+} catch (e) { errors.push('welcome page: ' + e.message); }
 
-// een vastgelegde hash geeft weer bij elke pull request een conflict; de build vult hem in
-if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: zet VERSION terug op 'dev'. De cacheversie komt automatisch in de build (tools/version.mjs).");
+// a committed hash causes a conflict on every pull request again; the build fills it in
+if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: set VERSION back to 'dev'. The cache version is added automatically in the build (tools/version.mjs).");
 const version = siteVersion();
 
-warn.forEach((w) => console.warn('let op: ' + w));
+warn.forEach((w) => console.warn('warning: ' + w));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
-console.log(`ok · ${ids.length} spellen · cache ${version}`);
+console.log(`ok · ${ids.length} games · cache ${version}`);

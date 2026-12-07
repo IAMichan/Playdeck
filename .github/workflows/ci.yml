@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Controle en lint
+    name: Check and lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,11 +27,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Spellen, offline-cache en cacheversie
+      - name: Games, offline cache and cache version
         run: node tools/check.mjs
       - name: Biome
         run: npx biome ci --reporter=github --diagnostic-level=warn .
-      - name: Build (wat Infaris Hosting publiceert)
+      - name: Build (what Infaris Hosting publishes)
         run: node tools/build.mjs && test -f dist/index.html && test ! -e dist/node_modules
 
   e2e:
@@ -51,14 +51,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Playwright-versie
+      - name: Playwright version
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.project }}
-      - name: Browser installeren
+      - name: Install browser
         run: npx playwright install --with-deps ${{ matrix.project == 'chromium' && 'chromium' || 'webkit' }}
       - run: npx playwright test --project=${{ matrix.project }}
       - if: ${{ !cancelled() }}

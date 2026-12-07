@@ -1,14 +1,15 @@
-/* Schaken: volledige regels (rokeren, en passant, promotie, schaak, mat, pat, remise door onvoldoende
-   materiaal, de 50-zettenregel en drievoudige herhaling) via App.registerBoardGame.
-   Velden: 0 = a1, 7 = h1, 56 = a8, 63 = h8. Een zet is { f, t } of met promotie { f, t, p: 'q' | 'r' | 'b' | 'n' }.
-   State (JSON): b = 64 tekens ('.' leeg, hoofdletter wit, kleine letter zwart), turn, c (rokeerrechten als bits:
-   1 wit kort, 2 wit lang, 4 zwart kort, 8 zwart lang), ep (en-passantveld of -1), hm (halve zetten sinds slaan of
-   pionzet), ply, h (stellingscodes sinds de laatste onomkeerbare zet), x (geslagen stukken), pr (promoties per kleur).
-   De AI rekent op een eigen, veranderbare stelling met maken/terugnemen; de regels zelf blijven puur. */
+/* Chess: full rules (castling, en passant, promotion, check, mate, stalemate, draw by insufficient
+   material, the 50-move rule and threefold repetition) via App.registerBoardGame.
+   Squares: 0 = a1, 7 = h1, 56 = a8, 63 = h8. A move is { f, t } or with promotion { f, t, p: 'q' | 'r' | 'b' | 'n' }.
+   State (JSON): b = 64 chars ('.' empty, uppercase white, lowercase black), turn, c (castling rights as bits:
+   1 white short, 2 white long, 4 black short, 8 black long), ep (en passant square or -1), hm (half-moves since a capture
+   or pawn move), ply, h (position keys since the last irreversible move), x (captured pieces), pr (promotions per colour).
+   The AI works on its own mutable position with make/unmake; the rules themselves stay pure. */
 (function () {
   'use strict';
+  const T = App.T;
 
-  /* ---------- stukken en tabellen ---------- */
+  /* ---------- pieces and tables ---------- */
   const P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6;
   const CH = '.pnbrqk';
   const toChar = (v) => (v === 0 ? '.' : v > 0 ? CH[v].toUpperCase() : CH[-v]);
@@ -26,12 +27,12 @@
     KING[sq] = DIRS.filter(([a, b]) => f + a >= 0 && f + a < 8 && r + b >= 0 && r + b < 8).map(([a, b]) => sq + a + b * 8);
     RAYS[sq] = DIRS.map(([a, b]) => { const out = []; let x = f + a, y = r + b; while (x >= 0 && x < 8 && y >= 0 && y < 8) { out.push(x + y * 8); x += a; y += b; } return out; });
   }
-  // rokeerrechten die vervallen als er iets van of naar dit veld beweegt
+  // castling rights lost when anything moves from or to this square
   const CMASK = new Array(64).fill(15);
   CMASK[4] = 15 & ~3; CMASK[7] = 15 & ~1; CMASK[0] = 15 & ~2;
   CMASK[60] = 15 & ~12; CMASK[63] = 15 & ~4; CMASK[56] = 15 & ~8;
 
-  /* Zobrist-codes uit een vaste zaadwaarde: elke installatie rekent dezelfde codes uit. */
+  /* Zobrist keys from a fixed seed: every install computes the same keys. */
   function mulberry(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) | 0; }; }
   const zr = mulberry(0x5C4A4E);
   const ZP1 = new Int32Array(12 * 64).map(zr), ZP2 = new Int32Array(12 * 64).map(zr);
@@ -40,7 +41,7 @@
   const ZS1 = zr(), ZS2 = zr();
   const zi = (v, sq) => (v > 0 ? v - 1 : 5 - v) * 64 + sq;
 
-  /* ---------- veranderbare stelling ---------- */
+  /* ---------- mutable position ---------- */
   function Pos() { this.b = new Int8Array(64); this.side = 0; this.castle = 0; this.ep = -1; this.hm = 0; this.k = [4, 60]; this.z1 = 0; this.z2 = 0; this.st = []; }
   Pos.prototype.hash = function () {
     let a = 0, c = 0;
@@ -50,12 +51,12 @@
     if (this.side) { a ^= ZS1; c ^= ZS2; }
     this.z1 = a; this.z2 = c;
   };
-  /** 53-bits stellingscode voor de herhalingsregel (veilig als JSON-getal). */
+  /** 53-bit position key for the repetition rule (safe as a JSON number). */
   Pos.prototype.key = function () { return (this.z1 >>> 0) + (this.z2 & 0x1FFFFF) * 4294967296; };
   Pos.prototype.put = function (sq, v) { this.b[sq] = v; const i = zi(v, sq); this.z1 ^= ZP1[i]; this.z2 ^= ZP2[i]; };
   Pos.prototype.take = function (sq) { const v = this.b[sq]; this.b[sq] = 0; const i = zi(v, sq); this.z1 ^= ZP1[i]; this.z2 ^= ZP2[i]; return v; };
 
-  /** Wordt veld sq aangevallen door kleur by (0 wit, 1 zwart)? */
+  /** Is square sq attacked by colour by (0 white, 1 black)? */
   Pos.prototype.attacked = function (sq, by) {
     const b = this.b, f = sq & 7, s = by ? -1 : 1;
     if (by === 0) { if (f > 0 && sq >= 9 && b[sq - 9] === P) return true; if (f < 7 && sq >= 7 && b[sq - 7] === P) return true; }
@@ -77,7 +78,7 @@
   Pos.prototype.inCheck = function () { return this.attacked(this.k[this.side], this.side ^ 1); };
 
   const mv = (f, t, pr, fl) => f | (t << 6) | (pr << 12) | (fl << 15);
-  /** Pseudo-legale zetten in out. caps: alleen slagen en promoties tot dame (voor de rustzoektocht). */
+  /** Pseudo-legal moves into out. caps: only captures and queen promotions (for quiescence search). */
   Pos.prototype.gen = function (out, caps) {
     const b = this.b, us = this.side, s = us ? -1 : 1;
     for (let sq = 0; sq < 64; sq++) {
@@ -165,7 +166,7 @@
     if (fl & F_EP) b[t - 8 * s] = cap; else b[t] = cap;
     if (fl & F_CASTLE) { if (t > f) { b[t + 1] = b[t - 1]; b[t - 1] = 0; } else { b[t - 2] = b[t + 1]; b[t + 1] = 0; } }
   };
-  /** Legale zetten (als getallen). */
+  /** Legal moves (as numbers). */
   Pos.prototype.legal = function () {
     const out = [], ps = this.gen([], false), us = this.side;
     for (const m of ps) { this.make(m); if (!this.attacked(this.k[us], us ^ 1)) out.push(m); this.unmake(); }
@@ -182,7 +183,7 @@
   const boardStr = (p) => { let o = ''; for (let i = 0; i < 64; i++) o += toChar(p.b[i]); return o; };
   const toMove = (m) => { const o = { f: m & 63, t: (m >> 6) & 63 }; const pr = (m >> 12) & 7; if (pr) o.p = PROMO_CH[pr]; return o; };
 
-  /** Zet uit een zetobject het interne getal af (zonder zettengenerator, zodat apply snel blijft). */
+  /** Derive the internal number from a move object (without the move generator, so apply stays fast). */
   function encode(p, m) {
     const v = p.b[m.f], a = Math.abs(v);
     let fl = 0;
@@ -193,7 +194,7 @@
     return mv(m.f, m.t, pr, fl);
   }
 
-  /** Niemand kan nog mat zetten: alleen koningen, of één licht stuk, of alleen lopers op dezelfde veldkleur. */
+  /** Nobody can mate any more: only kings, or one minor piece, or only bishops on the same square colour. */
   function insufficient(b) {
     let minors = 0, knights = 0, bc = -1, mixed = false;
     for (let sq = 0; sq < 64; sq++) {
@@ -208,7 +209,7 @@
     return knights === 0 && !mixed;
   }
 
-  /* ---------- regels (puur, op JSON-state) ---------- */
+  /* ---------- rules (pure, on JSON state) ---------- */
   const cache = new WeakMap();
   function analyse(s) {
     let a = cache.get(s);
@@ -217,10 +218,10 @@
     const legal = p.legal();
     const check = p.inCheck();
     let res = null;
-    if (!legal.length) res = check ? { winner: 1 - s.turn, reason: 'mat' } : { winner: -1, reason: 'pat' };
-    else if (insufficient(p.b)) res = { winner: -1, reason: 'materiaal' };
-    else if (s.hm >= 100) res = { winner: -1, reason: 'vijftig' };
-    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= 3) res = { winner: -1, reason: 'herhaling' }; }
+    if (!legal.length) res = check ? { winner: 1 - s.turn, reason: 'mate' } : { winner: -1, reason: 'stalemate' };
+    else if (insufficient(p.b)) res = { winner: -1, reason: 'material' };
+    else if (s.hm >= 100) res = { winner: -1, reason: 'fifty' };
+    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= 3) res = { winner: -1, reason: 'repetition' }; }
     a = { legal, check, res, moves: res ? [] : legal.map(toMove), king: p.k[s.turn] };
     cache.set(s, a);
     return a;
@@ -257,7 +258,7 @@
       if (level === 1) return toMove(think(p, s, 4, 500, rng, 12));
       return toMove(think(p, s, 64, 900, rng, 0));
     },
-    /** Alleen voor tests: state uit een FEN-regel. */
+    /** Tests only: state from a FEN string. */
     fen(fen) {
       const [pl, side, cs, ep, hm] = fen.trim().split(/\s+/);
       const b = new Array(64).fill('.');
@@ -268,7 +269,7 @@
       const p = load({ b: b.join(''), turn: side === 'b' ? 1 : 0, c, ep: e, hm: +hm || 0 });
       return fromPos(p, 0, [p.key()], '', [0, 0]);
     },
-    /** Alleen voor tests: snelle perft op de interne stelling. */
+    /** Tests only: fast perft on the internal position. */
     perft(s, d) {
       const p = load(s);
       const go = (d) => { if (d === 0) return 1; const ms = p.legal(); if (d === 1) return ms.length; let n = 0; for (const m of ms) { p.make(m); n += go(d - 1); p.unmake(); } return n; };
@@ -276,9 +277,9 @@
     },
   };
 
-  /* ---------- AI: alpha-beta met iteratieve verdieping ---------- */
+  /* ---------- AI: alpha-beta with iterative deepening ---------- */
   const VAL = [0, 100, 320, 330, 500, 900, 0];
-  // stukwaardetabellen voor wit, van a8 (index 0) tot h1 (index 63)
+  // piece-square tables for white, from a8 (index 0) to h1 (index 63)
   const PST = [null,
     [0, 0, 0, 0, 0, 0, 0, 0, 50, 50, 50, 50, 50, 50, 50, 50, 10, 10, 20, 30, 30, 20, 10, 10, 5, 5, 10, 25, 25, 10, 5, 5, 0, 0, 0, 20, 20, 0, 0, 0, 5, -5, -10, 0, 0, -10, -5, 5, 5, 10, 10, -20, -20, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0],
     [-50, -40, -30, -30, -30, -30, -40, -50, -40, -20, 0, 0, 0, 0, -20, -40, -30, 0, 10, 15, 15, 10, 0, -30, -30, 5, 15, 20, 20, 15, 5, -30, -30, 0, 15, 20, 20, 15, 0, -30, -30, 5, 10, 15, 15, 10, 5, -30, -40, -20, 0, 5, 5, 0, -20, -40, -50, -40, -30, -30, -30, -30, -40, -50],
@@ -290,7 +291,7 @@
   const KING_END = [-50, -40, -30, -20, -20, -30, -40, -50, -30, -20, -10, 0, 0, -10, -20, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 30, 40, 40, 30, -10, -30, -30, -10, 20, 30, 30, 20, -10, -30, -30, -30, 0, 0, 0, 0, -30, -30, -50, -30, -30, -30, -30, -30, -30, -50];
   const PHASE = [0, 0, 1, 1, 2, 4, 0];
 
-  /** Score vanuit de speler aan zet. */
+  /** Score from the side to move. */
   function evaluate(p) {
     const b = p.b;
     let sc = 0, phase = 0, bw = 0, bb = 0;
@@ -316,7 +317,7 @@
   function think(p, s, maxD, budget, rng, noise) {
     const t0 = performance.now();
     let nodes = 0, stop = false;
-    const best = new Map(); // stellingscode → beste zet, alleen voor de zetvolgorde
+    const best = new Map(); // position key → best move, only for move ordering
     const killers = [], hist = new Int32Array(64 * 64);
     const path = (s.h || []).map((k) => (k % 4294967296) | 0);
 
@@ -361,7 +362,7 @@
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) stop = true;
       if (stop) return 0;
       if (p.hm >= 100) return 0;
-      // herhaling binnen de zoekboom of met de partij telt als remise
+      // repetition within the search tree or with the game counts as a draw
       for (let i = path.length - 3, lim = path.length - 1 - p.hm; i >= 0 && i >= lim; i -= 2) if (path[i] === p.z1) return 0;
       const us = p.side, check = p.attacked(p.k[us], us ^ 1);
       if (check && ply < 40) d++;
@@ -395,7 +396,7 @@
       return bestV;
     }
 
-    // wortel: eigen lus zodat we na een afgebroken iteratie de beste volledige zet houden
+    // root: own loop so that after an aborted iteration we keep the best fully searched move
     let root = rng.shuffle(p.legal().slice());
     let bestMove = root[0];
     for (let d = 1; d <= maxD; d++) {
@@ -413,17 +414,17 @@
         if (v > alpha) { alpha = v; bm = m; }
         first = false;
       }
-      // een afgebroken iteratie mag de zet alleen vervangen als de vorige beste al doorgerekend was
+      // an aborted iteration may only replace the move if the previous best was already searched
       if (bm && (!stop || !first)) bestMove = bm;
       if (stop) break;
       root = root.slice().sort((a, b) => (b === bm) - (a === bm) || scores.get(b) - scores.get(a));
       if (Math.abs(alpha) > MATE - 1000) break;
-      if (performance.now() - t0 > budget * 0.55) break; // de volgende diepte past toch niet meer
+      if (performance.now() - t0 > budget * 0.55) break; // the next depth would not fit anyway
     }
     return bestMove;
   }
 
-  /* ---------- stukken als illustratie ---------- */
+  /* ---------- pieces as illustrations ---------- */
   const SHAPES = {
     p: '<path class="f" d="M14 31c1-6 3-9 3.5-12h5c.5 3 2.5 6 3.5 12z"/><rect class="f" x="15" y="17.5" width="10" height="3" rx="1.5"/><circle class="f" cx="20" cy="12" r="5"/><path class="hl" d="M17.4 10.4a3 3 0 0 1 2-1.8"/>',
     r: '<path class="f" d="M13.5 31L15 16h10l1.5 15z"/><path class="f" d="M12 8.5h3.6v3h2.6v-3h3.6v3h2.6v-3H28V16H12z"/><path class="hl" d="M16.5 19.5l-.6 8"/>',
@@ -434,7 +435,7 @@
   };
   const BASE = '<ellipse class="sh" cx="20" cy="36.4" rx="11" ry="2"/><rect class="f" x="10" y="30.5" width="20" height="5" rx="2"/>';
   const pieceSVG = (c) => BASE + SHAPES[c.toLowerCase()];
-  /** Zelfde stukken met vaste kleuren, voor de spelkaart. */
+  /** Same pieces with fixed colours, for the game card. */
   const artPiece = (c, fill, det) => pieceSVG(c)
     .replace(/class="f"/g, `fill="${fill}" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"`)
     .replace(/class="d"/g, `fill="${det}" stroke="${det}" stroke-width="1.6" stroke-linecap="round"`)
@@ -449,7 +450,7 @@
     + '<g transform="translate(-1.5 2.5) scale(.86)">' + artPiece('K', '#FBF6EA', '#231F2A') + '</g>'
     + '<g transform="translate(15.5 8.5) scale(.78)">' + artPiece('n', '#22324F', '#F6EBD3') + '</g>';
 
-  /* ---------- extra feiten voor levels en prestaties ---------- */
+  /* ---------- extra facts for levels and achievements ---------- */
   let final = null;
   const seatOf = (info) => { const hs = info.players.map((p, i) => (p.ai || p.remote ? -1 : i)).filter((i) => i >= 0); return hs.length === 1 ? hs[0] : null; };
   const mySeat = (info) => (info.localSeat != null ? info.localSeat : seatOf(info));
@@ -462,98 +463,106 @@
     return Object.assign(d, { won: r.winner === me, myMoves: me === 0 ? Math.ceil(s.ply / 2) : Math.floor(s.ply / 2), promoted: !!(s.pr && s.pr[me]) });
   }
 
-  const NAMES = { p: 'pion', n: 'paard', b: 'loper', r: 'toren', q: 'dame', k: 'koning' };
+  const NAMES = { p: T('pawn', 'pion'), n: T('knight', 'paard'), b: T('bishop', 'loper'), r: T('rook', 'toren'), q: T('queen', 'dame'), k: T('king', 'koning') };
   const WORTH = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
   const sqName = (i) => 'abcdefgh'[i & 7] + ((i >> 3) + 1);
   const isWhite = (c) => c !== '.' && c === c.toUpperCase();
   const REASON = {
-    mat: 'Schaakmat.',
-    pat: 'Pat: remise.',
-    materiaal: 'Remise: te weinig stukken om mat te zetten.',
-    vijftig: 'Remise: 50 zetten zonder slaan of pionzet.',
-    herhaling: 'Remise: drie keer dezelfde stelling.',
+    mate: T('Checkmate.', 'Schaakmat.'),
+    stalemate: T('Stalemate: draw.', 'Pat: remise.'),
+    material: T('Draw: not enough pieces to checkmate.', 'Remise: te weinig stukken om mat te zetten.'),
+    fifty: T('Draw: 50 moves without a capture or pawn move.', 'Remise: 50 zetten zonder slaan of pionzet.'),
+    repetition: T('Draw: the same position three times.', 'Remise: drie keer dezelfde stelling.'),
   };
 
   const game = App.registerBoardGame({
-    id: 'schaken', name: 'Schaken', cat: 'Bord',
-    desc: 'Het klassieke denkspel: zet de koning van de ander mat.',
-    tags: 'chess schaak koning dame toren loper paard pion mat',
+    id: 'chess', name: T('Chess', 'Schaken'), cat: 'board',
+    desc: T('The classic strategy game: checkmate the other king.', 'Het klassieke denkspel: zet de koning van de ander mat.'),
+    tags: 'chess schaak koning dame toren loper paard pion mat king queen rook bishop knight pawn checkmate',
     icon: '<path d="M7 20.5h11"/><path d="M8.6 20.5c0-3.6 1.6-5.6 3.4-7.1-1.6.7-3.4.9-4.3-.1-.8-1.1-.2-2.3 1-3.3C10.4 8.3 11.4 6.6 12 4.5l1.4 1.6c3.5.3 5.6 3.2 5.6 7.4 0 2.8-.5 5-1 7"/><path d="M12.6 9.1h.01"/>',
     art: ART,
-    help: '<p>Wit begint. Tik een stuk aan en tik daarna op een van de gemarkeerde velden. Met de pijltjes en Enter of Spatie gaat het ook.</p>'
+    help: T('<p>White moves first. Tap a piece, then tap one of the highlighted squares. You can also use the arrow keys and Enter or Space.</p>'
+      + '<ul><li><b>King</b>: one square in any direction.</li><li><b>Queen</b>: as far as you like, straight and diagonally.</li><li><b>Rook</b>: straight.</li><li><b>Bishop</b>: diagonally.</li>'
+      + '<li><b>Knight</b>: an L-shaped jump, and may jump over pieces.</li><li><b>Pawn</b>: one square forward, two from its starting row. Captures diagonally forward.</li></ul>'
+      + '<h3>Special moves</h3><ul><li><b>Castling</b>: the king moves two squares towards a rook, and the rook jumps over it. Only allowed if neither king nor rook has moved, nothing stands between them and the king is not in, passing through or moving into check. Move the king two squares sideways.</li>'
+      + '<li><b>En passant</b>: if a pawn moves two squares forward to land beside your pawn, you may capture it right away as if it had moved one square.</li>'
+      + '<li><b>Promotion</b>: when a pawn reaches the far side, you choose a queen, rook, bishop or knight.</li></ul>'
+      + '<h3>The end</h3><p>If your king is attacked, you are in <b>check</b> and must get out of it. If you can\'t, it is <b>checkmate</b> and you lose. '
+      + 'It is a draw on <b>stalemate</b> (no legal move and not in check), too few pieces to checkmate, 50 moves per side without a capture or pawn move, or the same position three times.</p>',
+      '<p>Wit begint. Tik een stuk aan en tik daarna op een van de gemarkeerde velden. Met de pijltjes en Enter of Spatie gaat het ook.</p>'
       + '<ul><li><b>Koning</b>: één veld in elke richting.</li><li><b>Dame</b>: zo ver je wilt, recht en schuin.</li><li><b>Toren</b>: recht.</li><li><b>Loper</b>: schuin.</li>'
       + '<li><b>Paard</b>: een L-sprong, en mag over stukken heen.</li><li><b>Pion</b>: één veld vooruit, vanaf de beginrij ook twee. Slaat schuin vooruit.</li></ul>'
       + '<h3>Bijzondere zetten</h3><ul><li><b>Rokeren</b>: koning twee velden naar een toren, de toren springt erover. Mag alleen als koning en toren nog niet bewogen hebben, er niets tussen staat en de koning niet in, door of naar schaak gaat. Zet de koning twee velden opzij.</li>'
       + '<li><b>En passant</b>: zet een pion twee velden vooruit naast jouw pion, dan mag je hem direct daarna slaan alsof hij één veld had gezet.</li>'
       + '<li><b>Promotie</b>: bereikt een pion de overkant, dan kies je een dame, toren, loper of paard.</li></ul>'
       + '<h3>Einde</h3><p>Staat je koning aangevallen, dan sta je <b>schaak</b> en moet je dat opheffen. Kan dat niet, dan is het <b>schaakmat</b> en verlies je. '
-      + 'Remise is het bij <b>pat</b> (geen zet en niet schaak), te weinig stukken om mat te zetten, 50 zetten per kant zonder slaan of pionzet, of drie keer dezelfde stelling.</p>',
+      + 'Remise is het bij <b>pat</b> (geen zet en niet schaak), te weinig stukken om mat te zetten, 50 zetten per kant zonder slaan of pionzet, of drie keer dezelfde stelling.</p>'),
     players: { min: 2, max: 2 },
     achievements: [
-      { id: 'snelmat', name: 'Bliksemmat', desc: 'Zet de computer mat in minder dan 20 zetten.', icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mat' && e.data.myMoves < 20) },
-      { id: 'promotie', name: 'Promotie', desc: 'Win een potje waarin je een pion hebt laten promoveren.', icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
-      { id: 'meester', name: 'Grootmeester', desc: 'Win van de moeilijke computer.', icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
-      { id: 'remise', name: 'Taaie verdediger', desc: 'Speel remise tegen de moeilijke computer.', icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && String(e.options && e.options.ai) === '2') },
+      { id: 'quickmate', name: T('Lightning Mate', 'Bliksemmat'), desc: T('Checkmate the computer in fewer than 20 moves.', 'Zet de computer mat in minder dan 20 zetten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mate' && e.data.myMoves < 20) },
+      { id: 'promotion', name: T('Promotion', 'Promotie'), desc: T('Win a game in which you promoted a pawn.', 'Win een potje waarin je een pion hebt laten promoveren.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
+      { id: 'master', name: T('Grandmaster', 'Grootmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
+      { id: 'draw', name: T('Tough Defender', 'Taaie verdediger'), desc: T('Draw against the hard computer.', 'Speel remise tegen de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `
-    .sk { width: min(100%, 460px); display: flex; flex-direction: column; gap: 8px; }
-    .sk-cap { display: flex; align-items: center; gap: 0; min-height: 22px; font-size: 13px; font-weight: 620; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .sk-cap svg { width: 20px; height: 20px; margin-right: -6px; flex: none; }
-    .sk-cap span { margin-left: 10px; }
-    .sk-frame { position: relative; padding: 8px; border-radius: 14px; border: 2px solid var(--ill-ink);
+    .ch { width: min(100%, 460px); display: flex; flex-direction: column; gap: 8px; }
+    .ch-cap { display: flex; align-items: center; gap: 0; min-height: 22px; font-size: 13px; font-weight: 620; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .ch-cap svg { width: 20px; height: 20px; margin-right: -6px; flex: none; }
+    .ch-cap span { margin-left: 10px; }
+    .ch-frame { position: relative; padding: 8px; border-radius: 14px; border: 2px solid var(--ill-ink);
       background: repeating-linear-gradient(94deg, transparent 0 10px, rgba(60, 30, 5, .13) 10px 12px, transparent 12px 21px, rgba(255, 230, 190, .1) 21px 23px), var(--p-wood-d);
       box-shadow: 0 5px 0 #7E5530, 0 5px 0 2px var(--ill-ink), 0 12px 0 2px var(--ill-shadow); margin-bottom: 10px; }
-    .sk-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 4px; overflow: hidden; }
-    .sk-sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; background: var(--p-cream); cursor: default; display: grid; place-items: center; outline: none; }
-    .sk-sq.dk { background: var(--p-wood); }
-    .sk-sq.can { cursor: pointer; }
-    .sk-sq.last::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); }
-    .sk-sq.sel::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-teal) 45%, transparent); }
-    .sk-sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--p-red) 0 35%, color-mix(in srgb, var(--p-red) 40%, transparent) 70%, transparent 72%); }
-    .sk-sq.tg::after { content: ""; position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%; background: rgba(35, 31, 42, .3); z-index: 2; pointer-events: none; }
-    .sk-sq.tg.x::after { width: 86%; background: transparent; box-shadow: inset 0 0 0 4px rgba(35, 31, 42, .32); }
-    .sk-sq:focus-visible { box-shadow: inset 0 0 0 3px var(--p-blue); z-index: 3; }
-    .sk-sq svg { position: relative; width: 92%; height: 92%; z-index: 1; pointer-events: none; }
-    .sk-sq svg.mv { animation: sk-land .25s var(--ease); }
-    .sk-co { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(35, 31, 42, .55); pointer-events: none; z-index: 2; }
-    .sk-co.r { left: 2px; top: 2px; } .sk-co.f { right: 2px; bottom: 2px; }
-    .sk-pc .f { stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; }
-    .sk-pc.w .f { fill: var(--p-paper); } .sk-pc.b .f { fill: var(--p-navy); }
-    .sk-pc .d { stroke-width: 1.6; stroke-linecap: round; }
-    .sk-pc.w .d { fill: var(--ill-ink); stroke: var(--ill-ink); } .sk-pc.b .d { fill: var(--p-cream); stroke: var(--p-cream); }
-    .sk-pc .hl { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.4; stroke-linecap: round; }
-    .sk-pc.w .hl { stroke: rgba(255, 255, 255, .9); }
-    .sk-pc .sh { fill: rgba(35, 31, 42, .25); stroke: none; }
-    .sk-promo { position: absolute; inset: 0; display: none; place-items: center; background: rgba(35, 31, 42, .45); border-radius: 12px; z-index: 5; }
-    .sk-promo.on { display: grid; }
-    .sk-promo > div { display: flex; gap: 6px; padding: 10px; background: var(--surface); border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ill-shadow); }
-    .sk-promo button { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 10px; background: var(--p-cream); cursor: pointer; padding: 2px; display: grid; place-items: center; }
-    .sk-promo button:hover, .sk-promo button:focus-visible { border-color: var(--ill-ink); outline: none; }
-    .sk-promo svg { width: 100%; height: 100%; }
-    .sk-status { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
-    .sk-status b { color: var(--ink); }
-    .sk-status .ck { color: var(--bad); font-weight: 680; }
-    @keyframes sk-land { 0% { transform: translateY(-10%) scale(1.12); } 100% { transform: none; } }
-    @media (prefers-reduced-motion: reduce) { .sk-sq svg.mv { animation: none; } }
+    .ch-grid { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 4px; overflow: hidden; }
+    .ch-sq { position: relative; border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; background: var(--p-cream); cursor: default; display: grid; place-items: center; outline: none; }
+    .ch-sq.dk { background: var(--p-wood); }
+    .ch-sq.can { cursor: pointer; }
+    .ch-sq.last::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); }
+    .ch-sq.sel::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-teal) 45%, transparent); }
+    .ch-sq.chk::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--p-red) 0 35%, color-mix(in srgb, var(--p-red) 40%, transparent) 70%, transparent 72%); }
+    .ch-sq.tg::after { content: ""; position: absolute; width: 30%; aspect-ratio: 1; border-radius: 50%; background: rgba(35, 31, 42, .3); z-index: 2; pointer-events: none; }
+    .ch-sq.tg.x::after { width: 86%; background: transparent; box-shadow: inset 0 0 0 4px rgba(35, 31, 42, .32); }
+    .ch-sq:focus-visible { box-shadow: inset 0 0 0 3px var(--p-blue); z-index: 3; }
+    .ch-sq svg { position: relative; width: 92%; height: 92%; z-index: 1; pointer-events: none; }
+    .ch-sq svg.mv { animation: ch-land .25s var(--ease); }
+    .ch-co { position: absolute; font-size: 9px; font-weight: 700; line-height: 1; color: rgba(35, 31, 42, .55); pointer-events: none; z-index: 2; }
+    .ch-co.r { left: 2px; top: 2px; } .ch-co.f { right: 2px; bottom: 2px; }
+    .ch-pc .f { stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; }
+    .ch-pc.w .f { fill: var(--p-paper); } .ch-pc.b .f { fill: var(--p-navy); }
+    .ch-pc .d { stroke-width: 1.6; stroke-linecap: round; }
+    .ch-pc.w .d { fill: var(--ill-ink); stroke: var(--ill-ink); } .ch-pc.b .d { fill: var(--p-cream); stroke: var(--p-cream); }
+    .ch-pc .hl { fill: none; stroke: rgba(255, 255, 255, .6); stroke-width: 1.4; stroke-linecap: round; }
+    .ch-pc.w .hl { stroke: rgba(255, 255, 255, .9); }
+    .ch-pc .sh { fill: rgba(35, 31, 42, .25); stroke: none; }
+    .ch-promo { position: absolute; inset: 0; display: none; place-items: center; background: rgba(35, 31, 42, .45); border-radius: 12px; z-index: 5; }
+    .ch-promo.on { display: grid; }
+    .ch-promo > div { display: flex; gap: 6px; padding: 10px; background: var(--surface); border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 6px 0 var(--ill-shadow); }
+    .ch-promo button { width: 56px; height: 56px; border: 2px solid var(--line); border-radius: 10px; background: var(--p-cream); cursor: pointer; padding: 2px; display: grid; place-items: center; }
+    .ch-promo button:hover, .ch-promo button:focus-visible { border-color: var(--ill-ink); outline: none; }
+    .ch-promo svg { width: 100%; height: 100%; }
+    .ch-status { font-size: 14px; color: var(--muted); text-align: center; min-height: 20px; }
+    .ch-status b { color: var(--ink); }
+    .ch-status .ck { color: var(--bad); font-weight: 680; }
+    @keyframes ch-land { 0% { transform: translateY(-10%) scale(1.12); } 100% { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .ch-sq svg.mv { animation: none; } }
     `,
     view: {
       mount(el, api) {
         const { h } = api.ctx;
         final = null;
-        const pc = (c, cls) => { const s = api.ctx.svg(pieceSVG(c), 'sk-pc ' + (isWhite(c) ? 'w' : 'b') + (cls ? ' ' + cls : ''), '0 0 40 40'); s.setAttribute('stroke-width', '0'); s.setAttribute('aria-hidden', 'true'); return s; };
+        const pc = (c, cls) => { const s = api.ctx.svg(pieceSVG(c), 'ch-pc ' + (isWhite(c) ? 'w' : 'b') + (cls ? ' ' + cls : ''), '0 0 40 40'); s.setAttribute('stroke-width', '0'); s.setAttribute('aria-hidden', 'true'); return s; };
 
-        const grid = h('div', { class: 'sk-grid board', role: 'group', 'aria-label': 'Schaakbord' });
+        const grid = h('div', { class: 'ch-grid board', role: 'group', 'aria-label': T('Chessboard', 'Schaakbord') });
         const cells = [];
         for (let d = 0; d < 64; d++) {
-          const c = h('button', { class: 'sk-sq', tabindex: d === 0 ? '0' : '-1', onclick: () => tap(d) });
+          const c = h('button', { class: 'ch-sq', tabindex: d === 0 ? '0' : '-1', onclick: () => tap(d) });
           cells.push(grid.appendChild(c));
         }
-        const promo = h('div', { class: 'sk-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
-        const frame = h('div', { class: 'sk-frame' }, grid, promo);
-        const capTop = h('div', { class: 'sk-cap' }), capBot = h('div', { class: 'sk-cap' });
-        const status = h('div', { class: 'sk-status', 'aria-live': 'polite' });
-        el.appendChild(h('div', { class: 'sk' }, capTop, frame, capBot, status));
+        const promo = h('div', { class: 'ch-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
+        const frame = h('div', { class: 'ch-frame' }, grid, promo);
+        const capTop = h('div', { class: 'ch-cap' }), capBot = h('div', { class: 'ch-cap' });
+        const status = h('div', { class: 'ch-status', 'aria-live': 'polite' });
+        el.appendChild(h('div', { class: 'ch' }, capTop, frame, capBot, status));
 
         let S = api.state, I = null, sel = -1, cursor = -1, flip = null, lastS = null, pending = null;
         const sqAt = (d) => { const r = d >> 3, c = d & 7; return flip ? r * 8 + (7 - c) : (7 - r) * 8 + c; };
@@ -583,7 +592,7 @@
           const white = S.turn === 0;
           const box = h('div', null, ...['q', 'r', 'b', 'n'].map((k) => {
             const m = ms.find((x) => x.p === k);
-            return h('button', { 'aria-label': 'Promoveer tot ' + NAMES[k], onclick: () => { closePromo(); sel = -1; api.move(m); } }, pc(white ? k.toUpperCase() : k));
+            return h('button', { 'aria-label': T('Promote to ', 'Promoveer tot ') + NAMES[k], onclick: () => { closePromo(); sel = -1; api.move(m); } }, pc(white ? k.toUpperCase() : k));
           }));
           promo.replaceChildren(box);
           promo.classList.add('on');
@@ -613,7 +622,7 @@
         });
 
         function capBar(bar, side) {
-          // stukken die deze kant geslagen heeft (dus van de andere kleur) en het materiaalverschil
+          // pieces this side has captured (so of the other colour) and the material difference
           const took = (S.x || '').split('').filter((c) => isWhite(c) !== (side === 0)).sort((a, b) => WORTH[b.toLowerCase()] - WORTH[a.toLowerCase()]);
           let diff = 0;
           for (const c of S.b) if (c !== '.') diff += (isWhite(c) ? 1 : -1) * WORTH[c.toLowerCase()];
@@ -622,7 +631,7 @@
           if (bar._k === key) return;
           bar._k = key;
           bar.replaceChildren(...took.map((c) => pc(c)), ...(diff > 0 ? [h('span', null, '+' + diff)] : []));
-          bar.setAttribute('aria-label', (side === 0 ? 'Wit' : 'Zwart') + ' sloeg: ' + (took.map((c) => NAMES[c.toLowerCase()]).join(', ') || 'niets'));
+          bar.setAttribute('aria-label', (side === 0 ? T('White', 'Wit') : T('Black', 'Zwart')) + T(' captured: ', ' sloeg: ') + (took.map((c) => NAMES[c.toLowerCase()]).join(', ') || T('nothing', 'niets')));
         }
 
         function draw() {
@@ -634,7 +643,7 @@
           const canSel = I.myTurn, animSq = last && S !== lastS ? last.t : -1;
           cells.forEach((cell, d) => {
             const sq = sqAt(d), c = S.b[sq], r = sq >> 3, f = sq & 7;
-            cell.className = 'sk-sq' + ((r + f) % 2 === 0 ? ' dk' : '');
+            cell.className = 'ch-sq' + ((r + f) % 2 === 0 ? ' dk' : '');
             if (last && (sq === last.f || sq === last.t)) cell.classList.add('last');
             if (sq === sel) cell.classList.add('sel');
             if (a.check && sq === a.king) cell.classList.add('chk');
@@ -645,24 +654,24 @@
             if (cell._k !== k || moved) {
               const kids = [];
               if (c !== '.') kids.push(pc(c, moved ? 'mv' : ''));
-              if (d % 8 === 0) kids.push(h('span', { class: 'sk-co r' }, String(r + 1)));
-              if (d >= 56) kids.push(h('span', { class: 'sk-co f' }, 'abcdefgh'[f]));
+              if (d % 8 === 0) kids.push(h('span', { class: 'ch-co r' }, String(r + 1)));
+              if (d >= 56) kids.push(h('span', { class: 'ch-co f' }, 'abcdefgh'[f]));
               cell.replaceChildren(...kids);
               cell._k = k;
             }
-            cell.setAttribute('aria-label', sqName(sq) + (c === '.' ? '' : ', ' + (isWhite(c) ? 'witte ' : 'zwarte ') + NAMES[c.toLowerCase()]) + (sq === sel ? ', gekozen' : '') + (tset.has(sq) ? ', kan hierheen' : ''));
+            cell.setAttribute('aria-label', sqName(sq) + (c === '.' ? '' : ', ' + (isWhite(c) ? T('white ', 'witte ') : T('black ', 'zwarte ')) + NAMES[c.toLowerCase()]) + (sq === sel ? T(', selected', ', gekozen') : '') + (tset.has(sq) ? T(', can move here', ', kan hierheen') : ''));
             cell.setAttribute('tabindex', d === Math.max(cursor, 0) ? '0' : '-1');
           });
           lastS = S;
           const topSide = flip ? 0 : 1;
           capBar(capTop, topSide); capBar(capBot, 1 - topSide);
 
-          const res = I.result, col = (t) => (t === 0 ? 'Wit' : 'Zwart');
+          const res = I.result, col = (t) => (t === 0 ? T('White', 'Wit') : T('Black', 'Zwart'));
           const names = I.players.map((p) => p.name);
           if (res) {
-            status.replaceChildren(h('b', null, REASON[res.reason] || ''), res.winner >= 0 ? ' ' + col(res.winner) + ' (' + names[res.winner] + ') wint.' : '');
+            status.replaceChildren(h('b', null, REASON[res.reason] || ''), res.winner >= 0 ? ' ' + col(res.winner) + ' (' + names[res.winner] + T(') wins.', ') wint.') : '');
           } else {
-            status.replaceChildren(a.check ? h('span', { class: 'ck' }, 'Schaak! ') : '', h('b', null, col(S.turn)), ' (' + names[S.turn] + ') aan zet',
+            status.replaceChildren(a.check ? h('span', { class: 'ck' }, T('Check! ', 'Schaak! ')) : '', h('b', null, col(S.turn)), ' (' + names[S.turn] + T(') to move', ') aan zet'),
               last ? ' · ' + sqName(last.f) + '-' + sqName(last.t) + (last.p ? '=' + last.p.toUpperCase() : '') : '');
           }
         }
@@ -683,7 +692,7 @@
     },
   });
 
-  /* Geef het spel extra feiten mee bij het afronden (levels en prestaties lezen ze als data). */
+  /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
     const c = Object.create(ctx);

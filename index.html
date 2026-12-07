@@ -1,29 +1,30 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>Playdeck: gratis spellen online en offline | Puzzels, woordspellen, bord- en kaartspellen</title>
-  <meta name="description" content="Speel tientallen gratis spellen in je browser: Moorddoku, Sudoku, Patience, Pesten, Vier op een rij en meer. Alleen, samen, zonder internet of online. Geen account nodig, geen advertenties, open source.">
+  <title>Playdeck: free games online and offline | Puzzles, word games, board and card games</title>
+  <meta name="description" content="Play dozens of free games in your browser: Murderdoku, Sudoku, Solitaire, Crazy Eights, Four in a Row and more. Alone, together, offline or online. No account needed, no ads, open source.">
   <link rel="canonical" href="https://playdeck.infaris.app/">
-  <link rel="alternate" hreflang="nl" href="https://playdeck.infaris.app/">
+  <link rel="alternate" hreflang="en" href="https://playdeck.infaris.app/">
   <link rel="alternate" hreflang="x-default" href="https://playdeck.infaris.app/">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="application-name" content="Playdeck">
   <meta name="author" content="Playdeck">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Playdeck">
-  <meta property="og:locale" content="nl_NL">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:locale:alternate" content="nl_NL">
   <meta property="og:url" content="https://playdeck.infaris.app/">
-  <meta property="og:title" content="Playdeck: tientallen gratis spellen, ook zonder internet">
-  <meta property="og:description" content="Puzzels, woordspellen, arcade, bord- en kaartspellen in één app. Speel alleen, samen of online. Gratis, zonder advertenties en open source.">
+  <meta property="og:title" content="Playdeck: dozens of free games, even without internet">
+  <meta property="og:description" content="Puzzles, word games, arcade, board and card games in one app. Play alone, together or online. Free, no ads and open source.">
   <meta property="og:image" content="https://playdeck.infaris.app/icons/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Playdeck: tientallen spellen in één app">
+  <meta property="og:image:alt" content="Playdeck: dozens of games in one app">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Playdeck: tientallen gratis spellen, ook zonder internet">
-  <meta name="twitter:description" content="Puzzels, woordspellen, arcade, bord- en kaartspellen in één app. Gratis, zonder advertenties en open source.">
+  <meta name="twitter:title" content="Playdeck: dozens of free games, even without internet">
+  <meta name="twitter:description" content="Puzzles, word games, arcade, board and card games in one app. Free, no ads and open source.">
   <meta name="twitter:image" content="https://playdeck.infaris.app/icons/og.png">
   <meta name="theme-color" content="#F4ECDD" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131117" media="(prefers-color-scheme: dark)">
@@ -37,16 +38,17 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/toy.css">
-  <link rel="stylesheet" href="css/welkom.css">
+  <link rel="stylesheet" href="css/welcome.css">
   <script>
     (function () {
       try {
-        var t = JSON.parse(localStorage.getItem('speelkamer:theme') || '"auto"');
+        var t = JSON.parse(localStorage.getItem('playdeck:theme') || localStorage.getItem('speelkamer:theme') || '"auto"');
         if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         document.documentElement.dataset.theme = t;
       } catch (e) { document.documentElement.dataset.theme = 'light'; }
-      // Nieuwe bezoekers (en zoekmachines) zien eerst de welkomstpagina; wie al speelt of de app
-      // geïnstalleerd heeft, gaat direct naar het startscherm. Zie js/shell/welkom.js.
+      // New visitors (and search engines) see the welcome page first; anyone who already plays or has
+      // installed the app goes straight to the home screen. See js/shell/welcome.js.
+      // Theme and language alone don't count: they can be set on the welcome page itself.
       var view = 'app';
       try {
         var h = location.hash.replace(/^#\/?/, '');
@@ -54,10 +56,12 @@
         var known = false;
         for (var i = 0; i < localStorage.length; i++) {
           var k = localStorage.key(i);
-          if (k && k.indexOf('speelkamer:') === 0 && k !== 'speelkamer:theme') { known = true; break; }
+          // 'speelkamer:' is the prefix from before the rename (js/core/legacy.js migrates it after this script)
+          var m = k && /^(?:playdeck|speelkamer):(.*)$/.exec(k);
+          if (m && m[1] !== 'theme' && m[1] !== 'lang' && m[1] !== 'migrated') { known = true; break; }
         }
-        if (h === 'welkom' || (h === '' && !standalone && !known)) view = 'welkom';
-      } catch (e) { /* zonder opslag: welkomstpagina alleen via #/welkom */ }
+        if (h === 'welcome' || h === 'welkom' || (h === '' && !standalone && !known)) view = 'welcome';
+      } catch (e) { /* no storage: welcome page only via #/welcome */ }
       document.documentElement.dataset.view = view;
     })();
   </script>
@@ -70,19 +74,19 @@
         "@id": "https://playdeck.infaris.app/#website",
         "url": "https://playdeck.infaris.app/",
         "name": "Playdeck",
-        "inLanguage": "nl"
+        "inLanguage": ["en", "nl"]
       },
       {
         "@type": ["WebApplication", "VideoGame"],
         "@id": "https://playdeck.infaris.app/#app",
         "name": "Playdeck",
         "url": "https://playdeck.infaris.app/",
-        "description": "Tientallen gratis spellen in één app: puzzels, woordspellen, arcade, bord- en kaartspellen. Alleen, samen op één toestel, zonder internet via Dichtbij of online tegen vrienden.",
+        "description": "Dozens of free games in one app: puzzles, word games, arcade, board and card games. Alone, together on one device, without internet via Nearby or online against friends.",
         "applicationCategory": "GameApplication",
-        "genre": ["Puzzel", "Logica", "Woordspel", "Arcade", "Bordspel", "Kaartspel", "Quiz"],
+        "genre": ["Puzzle", "Logic", "Word game", "Arcade", "Board game", "Card game", "Quiz"],
         "operatingSystem": "Web, iOS, Android, Windows, macOS",
-        "browserRequirements": "Een moderne browser met JavaScript",
-        "inLanguage": "nl",
+        "browserRequirements": "A modern browser with JavaScript",
+        "inLanguage": ["en", "nl"],
         "isAccessibleForFree": true,
         "playMode": ["SinglePlayer", "MultiPlayer", "CoOp"],
         "image": "https://playdeck.infaris.app/icons/og.png",
@@ -102,11 +106,11 @@
       {
         "@type": "FAQPage",
         "mainEntity": [
-          { "@type": "Question", "name": "Wat kost Playdeck?", "acceptedAnswer": { "@type": "Answer", "text": "Niets. Playdeck is gratis, zonder advertenties en zonder aankopen in de app." } },
-          { "@type": "Question", "name": "Hoe installeer ik Playdeck als app?", "acceptedAnswer": { "@type": "Answer", "text": "Open Playdeck in je browser. Op iPhone en iPad kies je Delen en dan Zet op beginscherm. Op Android en in Chrome of Edge op de computer kies je Installeren in het menu." } },
-          { "@type": "Question", "name": "Werkt Playdeck zonder internet?", "acceptedAnswer": { "@type": "Answer", "text": "Ja. Na het eerste bezoek staan alle spellen op je toestel. Alleen Online en Vrienden hebben internet nodig. Dichtbij werkt via hetzelfde wifi-netwerk of de hotspot van een telefoon, ook zonder internet." } },
-          { "@type": "Question", "name": "Wat gebeurt er met mijn gegevens?", "acceptedAnswer": { "@type": "Answer", "text": "Zonder account staan je voortgang en profielen alleen op je eigen toestel. Log je in met een Infaris-account, dan wordt je voortgang ook in de cloud bewaard en tussen je apparaten gesynchroniseerd. Die cloudgegevens verwijder je zelf onder Instellingen. Er zijn geen trackers. Speel je Online zonder in te loggen, dan wordt een anoniem account aangemaakt, zonder e-mail of wachtwoord." } },
-          { "@type": "Question", "name": "Mag ik de code van Playdeck gebruiken?", "acceptedAnswer": { "@type": "Answer", "text": "Ja. Playdeck valt onder de MIT-licentie: je mag de code gebruiken, aanpassen en verspreiden, zolang de licentietekst erbij blijft." } }
+          { "@type": "Question", "name": "What does Playdeck cost?", "acceptedAnswer": { "@type": "Answer", "text": "Nothing. Playdeck is free, without ads and without in-app purchases." } },
+          { "@type": "Question", "name": "How do I install Playdeck as an app?", "acceptedAnswer": { "@type": "Answer", "text": "Open Playdeck in your browser. On iPhone and iPad, tap Share and then Add to Home Screen. On Android and in Chrome or Edge on a computer, choose Install in the menu." } },
+          { "@type": "Question", "name": "Does Playdeck work without internet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. After your first visit all games are on your device. Only Online and Friends need internet. Nearby works over the same Wi-Fi network or a phone's hotspot, even without internet." } },
+          { "@type": "Question", "name": "What happens to my data?", "acceptedAnswer": { "@type": "Answer", "text": "Without an account, your progress and profiles are stored only on your own device. If you sign in with an Infaris account, your progress is also saved in the cloud and synced between your devices. You can delete that cloud data yourself under Settings. There are no trackers. If you play Online without signing in, an anonymous account is created, without email or password." } },
+          { "@type": "Question", "name": "May I use Playdeck's code?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Playdeck is under the MIT license: you may use, change and distribute the code, as long as the license text stays with it." } }
         ]
       }
     ]
@@ -116,163 +120,164 @@
 </head>
 <body>
   <div id="app"></div>
-  <!-- Welkomstpagina: de eerste pagina voor nieuwe bezoekers en zoekmachines. Gewone HTML, zodat alles
-       zonder JavaScript leesbaar is; js/shell/welkom.js maakt hem interactief. Weer openen: #/welkom -->
-  <div id="welkom" class="lp">
-    <a class="lp-skip" href="#wk-inhoud">Naar de inhoud</a>
+  <!-- Welcome page: the first page for new visitors and search engines. Plain HTML, so everything is readable
+       without JavaScript; js/shell/welcome.js makes it interactive (and Dutch via data-i18n). Reopen: #/welcome -->
+  <div id="welcome" class="lp">
+    <a class="lp-skip" href="#wc-content" data-i18n="skip">Skip to content</a>
     <header class="topbar">
       <div class="wrap">
-        <a class="brand" href="#/welkom"><span class="ui-art brand-mark"><img src="icons/icon.svg" alt="" width="32" height="32"></span>Playdeck</a>
-        <nav class="lp-nav" aria-label="Hoofdmenu">
-          <a href="#wk-spellen">Spellen</a>
-          <a href="#wk-spelen">Zo speel je</a>
-          <a href="#wk-open-source">Open source</a>
+        <a class="brand" href="#/welcome"><span class="ui-art brand-mark"><img src="icons/icon.svg" alt="" width="32" height="32"></span>Playdeck</a>
+        <nav class="lp-nav" aria-label="Main menu" data-i18n-attr="aria-label:nav">
+          <a href="#wc-all-games" data-i18n="nav.games">Games</a>
+          <a href="#wc-play" data-i18n="nav.play">How to play</a>
+          <a href="#wc-open-source">Open source</a>
         </nav>
         <div class="spacer"></div>
-        <a class="icon-btn" href="https://github.com/IAMichan/playdeck" rel="noopener" title="Broncode op GitHub" aria-label="Broncode op GitHub">
+        <button class="icon-btn lp-lang" id="wc-lang" type="button" title="Nederlands" aria-label="Nederlands" data-i18n-attr="title:lang;aria-label:lang">NL</button>
+        <a class="icon-btn" href="https://github.com/IAMichan/playdeck" rel="noopener" title="Source code on GitHub" aria-label="Source code on GitHub" data-i18n-attr="title:source;aria-label:source">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
         </a>
-        <button class="icon-btn" id="wk-theme" type="button" title="Thema" aria-label="Thema wisselen"></button>
-        <a class="btn primary sm lp-play" href="#/" data-play>Speel nu</a>
+        <button class="icon-btn" id="wc-theme" type="button" title="Theme" aria-label="Toggle theme" data-i18n-attr="title:theme;aria-label:theme.toggle"></button>
+        <a class="btn primary sm lp-play" href="#/" data-play data-i18n="play">Play now</a>
       </div>
     </header>
 
-    <main class="home" id="wk-inhoud" tabindex="-1">
+    <main class="home" id="wc-content" tabindex="-1">
       <div class="wrap">
         <section class="hero lp-hero">
           <div class="lp-hero-copy">
-            <a class="pill" href="#wk-open-source"><span class="dot-live"></span>Open source · iedereen kan spellen toevoegen</a>
-            <h1><span class="lp-n"><span data-count>28</span> gratis spellen.</span><br>Eén app.<br><span>Ook zonder internet.</span></h1>
-            <p>Puzzels, woordspellen, arcade, bord- en kaartspellen. Speel alleen, samen op één toestel, met iemand naast je zonder internet of online tegen vrienden. Direct in je browser, zonder downloaden.</p>
+            <a class="pill" href="#wc-open-source"><span class="dot-live"></span><span data-i18n="hero.pill">Open source · anyone can add games</span></a>
+            <h1 data-i18n="hero.title"><span class="lp-n"><span data-count>28</span> free games.</span><br>One app.<br><span>Even without internet.</span></h1>
+            <p data-i18n="hero.text">Puzzles, word games, arcade, board and card games. Play alone, together on one device, with someone next to you without internet, or online against friends. Right in your browser, nothing to download.</p>
             <div class="lp-cta">
-              <a class="btn primary lg" href="#/" data-play>Speel nu, gratis</a>
-              <a class="btn lg" href="#wk-open-source">Bouw mee</a>
+              <a class="btn primary lg" href="#/" data-play data-i18n="hero.play">Play now, free</a>
+              <a class="btn lg" href="#wc-open-source" data-i18n="hero.build">Build along</a>
             </div>
             <ul class="lp-facts">
-              <li>Geen account nodig</li>
-              <li>Geen advertenties</li>
-              <li>Werkt offline</li>
+              <li data-i18n="fact.account">No account needed</li>
+              <li data-i18n="fact.ads">No ads</li>
+              <li data-i18n="fact.offline">Works offline</li>
               <li>Open source</li>
             </ul>
           </div>
-          <nav class="lp-hero-art" aria-label="Uitgelichte spellen"><div class="lp-tiles" id="wk-tiles"><!-- tegels:start --><!-- tegels:end --></div></nav>
+          <nav class="lp-hero-art" aria-label="Featured games" data-i18n-attr="aria-label:hero.art"><div class="lp-tiles" id="wc-tiles"><!-- tiles:start --><!-- tiles:end --></div></nav>
         </section>
 
-        <section id="wk-spelen" class="lp-sec" aria-labelledby="wk-h-spelen">
-          <div class="section-h"><h2 id="wk-h-spelen">Zo speel je</h2></div>
+        <section id="wc-play" class="lp-sec" aria-labelledby="wc-h-play">
+          <div class="section-h"><h2 id="wc-h-play" data-i18n="nav.play">How to play</h2></div>
           <div class="mode-tiles lp-modes">
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="star"></span><h3>Solo</h3><small>Niveaus, records, levels met sterren en tientallen prestaties</small></div>
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="calendar"></span><h3>Dagelijkse uitdaging</h3><small>Elke dag dezelfde puzzels voor iedereen, met een reeks</small></div>
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="swords"></span><h3>Duels</h3><small>Daag iemand uit met een link of QR-code, met exact dezelfde puzzel</small></div>
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="trophy"></span><h3>Spelavond</h3><small>2 tot 8 spelers op één toestel, met rondes en een podium</small></div>
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="nearby"></span><h3>Dichtbij</h3><small>Twee toestellen via een QR-code, ook zonder internet</small></div>
-            <div class="mode-tile"><span class="ui-art mt-art" data-art="online"></span><h3>Online</h3><small>Vrienden toevoegen, live potjes en ranglijsten</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="star"></span><h3>Solo</h3><small data-i18n="mode.solo">Difficulty levels, records, levels with stars and dozens of achievements</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="calendar"></span><h3 data-i18n="daily">Daily challenge</h3><small data-i18n="mode.daily">The same puzzles for everyone, every day, with a streak</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="swords"></span><h3>Duels</h3><small data-i18n="mode.duel">Challenge someone with a link or QR code, on exactly the same puzzle</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="trophy"></span><h3 data-i18n="party">Game night</h3><small data-i18n="mode.party">2 to 8 players on one device, with rounds and a podium</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="nearby"></span><h3 data-i18n="nearby">Nearby</h3><small data-i18n="mode.nearby">Two devices via a QR code, even without internet</small></div>
+            <div class="mode-tile"><span class="ui-art mt-art" data-art="online"></span><h3>Online</h3><small data-i18n="mode.online">Add friends, live matches and leaderboards</small></div>
           </div>
         </section>
 
-        <section id="wk-spellen" class="lp-sec" aria-labelledby="wk-h-spellen">
-          <div class="section-h"><h2 id="wk-h-spellen">Alle spellen</h2><span><span data-count>28</span> en er komen er meer bij</span></div>
-          <div class="chips" id="wk-cats" role="group" aria-label="Filter op categorie"></div>
-          <div class="grid" id="wk-games"><!-- spellen:start --><!-- spellen:end --></div>
-          <a class="lp-add" href="#wk-open-source">
+        <section id="wc-all-games" class="lp-sec" aria-labelledby="wc-h-games">
+          <div class="section-h"><h2 id="wc-h-games" data-i18n="games.title">All games</h2><span data-i18n="games.more"><span data-count>28</span> and more on the way</span></div>
+          <div class="chips" id="wc-cats" role="group" aria-label="Filter by category" data-i18n-attr="aria-label:games.filter"></div>
+          <div class="grid" id="wc-games"><!-- games:start --><!-- games:end --></div>
+          <a class="lp-add" href="#wc-open-source">
             <span class="ui-art" data-art="plus"></span>
-            <span><b>Jouw spel hier?</b><small>Playdeck is open source. Voeg je eigen spel toe met één bestand.</small></span>
+            <span><b data-i18n="add.title">Your game here?</b><small data-i18n="add.text">Playdeck is open source. Add your own game with a single file.</small></span>
           </a>
         </section>
 
-        <section id="wk-open-source" class="lp-sec" aria-labelledby="wk-h-oss">
-          <div class="section-h"><h2 id="wk-h-oss">Open source</h2></div>
+        <section id="wc-open-source" class="lp-sec" aria-labelledby="wc-h-oss">
+          <div class="section-h"><h2 id="wc-h-oss">Open source</h2></div>
           <div class="feature lp-oss">
             <div class="f-body">
-              <span class="f-tag">MIT-licentie · voor iedereen</span>
-              <h3>Van iedereen, voor iedereen. Bouw mee.</h3>
-              <p>Alle code van Playdeck staat openbaar op GitHub. Je mag hem lezen, aanpassen, zelf hosten en verbeteren. Nieuwe spellen, levels, verbeteringen en bugfixes zijn welkom.</p>
+              <span class="f-tag" data-i18n="oss.tag">MIT license · for everyone</span>
+              <h3 data-i18n="oss.title">By everyone, for everyone. Build along.</h3>
+              <p data-i18n="oss.text">All of Playdeck's code is public on GitHub. You may read it, change it, host it yourself and improve it. New games, levels, improvements and bug fixes are welcome.</p>
               <div class="f-cta">
-                <a class="btn primary" href="https://github.com/IAMichan/playdeck" rel="noopener">Bekijk de code</a>
+                <a class="btn primary" href="https://github.com/IAMichan/playdeck" rel="noopener" data-i18n="oss.code">View the code</a>
                 <a class="btn" href="https://github.com/IAMichan/playdeck/fork" rel="noopener">Fork Playdeck</a>
               </div>
             </div>
-            <div class="f-art lp-term" role="img" aria-label="Terminal met de commando's om een spel toe te voegen">
-<pre><code><span class="c"># 1. Haal de code op en start lokaal</span>
+            <div class="f-art lp-term" role="img" aria-label="Terminal with the commands to add a game" data-i18n-attr="aria-label:term">
+<pre><code><span class="c" data-i18n="term.1"># 1. Get the code and run it locally</span>
 git clone https://github.com/IAMichan/playdeck.git
 cd playdeck &amp;&amp; npm start
 
-<span class="c"># 2. Maak je eigen spel</span>
-node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade
+<span class="c" data-i18n="term.2"># 2. Create your own game</span>
+node tools/new-game.mjs spaceship "Spaceship" Arcade
 
-<span class="c"># 3. Controleer en klaar</span>
+<span class="c" data-i18n="term.3"># 3. Check and done</span>
 node tools/check.mjs
-<span class="ok">ok · <span data-count>28</span> spellen</span></code></pre>
+<span class="ok" data-i18n="term.ok">ok · <span data-count>28</span> games</span></code></pre>
             </div>
           </div>
 
-          <div class="section-h"><h2>Een spel toevoegen in drie stappen</h2></div>
+          <div class="section-h"><h2 data-i18n="steps.title">Add a game in three steps</h2></div>
           <ol class="lp-steps">
-            <li class="mode-tile"><h3>Maak het spel aan</h3><small>Eén commando maakt <code>js/games/&lt;id&gt;.js</code> en zet het in de lijst.</small></li>
-            <li class="mode-tile"><h3>Bouw het in <code>mount(root, ctx)</code></h3><small>Gewone JavaScript, zonder framework of build-stap. <code>ctx</code> geeft je knoppen, timers, canvas, geluid en seeded toeval.</small></li>
-            <li class="mode-tile"><h3>Open een pull request</h3><small>Na de merge staat je spel live, voor iedereen.</small></li>
+            <li class="mode-tile"><h3 data-i18n="steps.1">Create the game</h3><small data-i18n="steps.1t">One command creates <code>js/games/&lt;id&gt;.js</code> and adds it to the list.</small></li>
+            <li class="mode-tile"><h3 data-i18n="steps.2">Build it in <code>mount(root, ctx)</code></h3><small data-i18n="steps.2t">Plain JavaScript, no framework or build step. <code>ctx</code> gives you buttons, timers, canvas, sound and seeded randomness.</small></li>
+            <li class="mode-tile"><h3 data-i18n="steps.3">Open a pull request</h3><small data-i18n="steps.3t">After the merge your game is live, for everyone.</small></li>
           </ol>
 
-          <div class="section-h"><h2>Dit krijgt je spel automatisch</h2></div>
+          <div class="section-h"><h2 data-i18n="free.title">What your game gets automatically</h2></div>
           <ul class="lp-free">
-            <li class="ach-chip"><span class="ui-art" data-art="check"></span>Plek op het startscherm</li>
-            <li class="ach-chip"><span class="ui-art" data-art="wifi"></span>Werkt offline</li>
-            <li class="ach-chip"><span class="ui-art" data-art="chart"></span>XP, niveaus en records</li>
-            <li class="ach-chip"><span class="ui-art" data-art="medal"></span>Prestaties</li>
-            <li class="ach-chip"><span class="ui-art" data-art="calendar"></span>Dagelijkse uitdaging</li>
-            <li class="ach-chip"><span class="ui-art" data-art="swords"></span>Duels via link of QR</li>
-            <li class="ach-chip"><span class="ui-art" data-art="trophy"></span>Ranglijsten</li>
-            <li class="ach-chip"><span class="ui-art" data-art="moon"></span>Licht en donker</li>
+            <li class="ach-chip"><span class="ui-art" data-art="check"></span><span data-i18n="free.home">A spot on the home screen</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="wifi"></span><span data-i18n="fact.offline">Works offline</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="chart"></span><span data-i18n="free.xp">XP, levels and records</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="medal"></span><span data-i18n="free.ach">Achievements</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="calendar"></span><span data-i18n="daily">Daily challenge</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="swords"></span><span data-i18n="free.duel">Duels via link or QR</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="trophy"></span><span data-i18n="free.lb">Leaderboards</span></li>
+            <li class="ach-chip"><span class="ui-art" data-art="moon"></span><span data-i18n="free.theme">Light and dark</span></li>
           </ul>
 
-          <div class="section-h"><h2>Doe mee</h2></div>
+          <div class="section-h"><h2 data-i18n="join.title">Join in</h2></div>
           <div class="mode-tiles lp-ways">
-            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener"><span class="ui-art mt-art" data-art="plus"></span><h3>Voeg een spel toe</h3><small>Lees de handleiding en het spelcontract</small></a>
-            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/issues/new?template=idee.yml" rel="noopener"><span class="ui-art mt-art" data-art="bulb"></span><h3>Deel een idee</h3><small>Geen programmeur? Stel een spel of level voor</small></a>
-            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/issues/new?template=bug.yml" rel="noopener"><span class="ui-art mt-art" data-art="flag"></span><h3>Meld een bug</h3><small>Iets klopt niet? Laat het weten</small></a>
-            <a class="mode-tile" href="https://github.com/IAMichan/playdeck#zelf-hosten" rel="noopener"><span class="ui-art mt-art" data-art="globe"></span><h3>Host het zelf</h3><small>Een statische site, geen server nodig</small></a>
+            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener"><span class="ui-art mt-art" data-art="plus"></span><h3 data-i18n="join.game">Add a game</h3><small data-i18n="join.gamet">Read the guide and the game contract</small></a>
+            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/issues/new?template=idea.yml" rel="noopener"><span class="ui-art mt-art" data-art="bulb"></span><h3 data-i18n="join.idea">Share an idea</h3><small data-i18n="join.ideat">Not a programmer? Suggest a game or level</small></a>
+            <a class="mode-tile" href="https://github.com/IAMichan/playdeck/issues/new?template=bug.yml" rel="noopener"><span class="ui-art mt-art" data-art="flag"></span><h3 data-i18n="join.bug">Report a bug</h3><small data-i18n="join.bugt">Something not right? Let us know</small></a>
+            <a class="mode-tile" href="https://github.com/IAMichan/playdeck#self-hosting" rel="noopener"><span class="ui-art mt-art" data-art="globe"></span><h3 data-i18n="join.host">Host it yourself</h3><small data-i18n="join.hostt">A static site, no server needed</small></a>
           </div>
         </section>
 
-        <section id="wk-vragen" class="lp-sec" aria-labelledby="wk-h-vragen">
-          <div class="section-h"><h2 id="wk-h-vragen">Goed om te weten</h2></div>
+        <section id="wc-faq" class="lp-sec" aria-labelledby="wc-h-faq">
+          <div class="section-h"><h2 id="wc-h-faq" data-i18n="faq.title">Good to know</h2></div>
           <div class="lp-faq">
             <details>
-              <summary><h3>Wat kost Playdeck?</h3></summary>
-              <p>Niets. Playdeck is gratis, zonder advertenties en zonder aankopen in de app.</p>
+              <summary><h3 data-i18n="faq.1q">What does Playdeck cost?</h3></summary>
+              <p data-i18n="faq.1a">Nothing. Playdeck is free, without ads and without in-app purchases.</p>
             </details>
             <details>
-              <summary><h3>Hoe installeer ik het als app?</h3></summary>
-              <p>Open Playdeck in je browser. Op iPhone en iPad kies je Delen en dan Zet op beginscherm. Op Android en in Chrome of Edge op de computer kies je Installeren in het menu.</p>
+              <summary><h3 data-i18n="faq.2q">How do I install it as an app?</h3></summary>
+              <p data-i18n="faq.2a">Open Playdeck in your browser. On iPhone and iPad, tap Share and then Add to Home Screen. On Android and in Chrome or Edge on a computer, choose Install in the menu.</p>
             </details>
             <details>
-              <summary><h3>Werkt het echt zonder internet?</h3></summary>
-              <p>Ja. Na het eerste bezoek staan alle spellen op je toestel. Alleen Online en Vrienden hebben internet nodig. Dichtbij werkt via hetzelfde wifi-netwerk of de hotspot van een telefoon, ook zonder internet.</p>
+              <summary><h3 data-i18n="faq.3q">Does it really work without internet?</h3></summary>
+              <p data-i18n="faq.3a">Yes. After your first visit all games are on your device. Only Online and Friends need internet. Nearby works over the same Wi-Fi network or a phone's hotspot, even without internet.</p>
             </details>
             <details>
-              <summary><h3>Wat gebeurt er met mijn gegevens?</h3></summary>
-              <p>Zonder account staan je voortgang en profielen alleen op je eigen toestel. Log je in met een Infaris-account, dan wordt je voortgang ook in de cloud bewaard en tussen je apparaten gesynchroniseerd. Die cloudgegevens verwijder je zelf onder Instellingen. Er zijn geen trackers. Speel je Online zonder in te loggen, dan wordt een anoniem account aangemaakt, zonder e-mail of wachtwoord.</p>
+              <summary><h3 data-i18n="faq.4q">What happens to my data?</h3></summary>
+              <p data-i18n="faq.4a">Without an account, your progress and profiles are stored only on your own device. If you sign in with an Infaris account, your progress is also saved in the cloud and synced between your devices. You can delete that cloud data yourself under Settings. There are no trackers. If you play Online without signing in, an anonymous account is created, without email or password.</p>
             </details>
             <details>
-              <summary><h3>Mag ik de code gebruiken voor mijn eigen project?</h3></summary>
-              <p>Ja. Playdeck valt onder de MIT-licentie: je mag de code gebruiken, aanpassen en verspreiden, zolang de licentietekst erbij blijft.</p>
+              <summary><h3 data-i18n="faq.5q">May I use the code for my own project?</h3></summary>
+              <p data-i18n="faq.5a">Yes. Playdeck is under the MIT license: you may use, change and distribute the code, as long as the license text stays with it.</p>
             </details>
           </div>
         </section>
 
-        <section class="ps-daily lp-final" aria-label="Begin met spelen">
+        <section class="ps-daily lp-final" aria-label="Start playing" data-i18n-attr="aria-label:final.aria">
           <span class="ui-art mt-art"><img src="icons/icon.svg" alt="" width="44" height="44"></span>
-          <div><b>Klaar voor een potje?</b><small><span data-count>28</span> spellen, direct in je browser</small></div>
-          <a class="btn primary" href="#/" data-play>Speel nu</a>
+          <div><b data-i18n="final.title">Ready for a game?</b><small data-i18n="final.text"><span data-count>28</span> games, right in your browser</small></div>
+          <a class="btn primary" href="#/" data-play data-i18n="play">Play now</a>
         </section>
 
         <footer class="foot">
-          <span>Playdeck · open source onder de <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT-licentie</a></span>
+          <span data-i18n="foot">Playdeck · open source under the <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT license</a></span>
           <span class="lp-foot-links">
             <a href="https://github.com/IAMichan/playdeck" rel="noopener">GitHub</a>
-            <a href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener">Bijdragen</a>
-            <a href="https://github.com/IAMichan/playdeck/blob/main/SECURITY.md" rel="noopener">Beveiliging</a>
-            <a href="#/" data-play>Naar de app</a>
+            <a href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener" data-i18n="foot.contrib">Contributing</a>
+            <a href="https://github.com/IAMichan/playdeck/blob/main/SECURITY.md" rel="noopener" data-i18n="foot.sec">Security</a>
+            <a href="#/" data-play data-i18n="foot.app">Go to the app</a>
           </span>
         </footer>
       </div>
@@ -281,7 +286,9 @@ node tools/check.mjs
   <div id="toasts" aria-live="polite"></div>
 
   <script src="js/config.js"></script>
-  <!-- core: bouwstenen -->
+  <script src="js/core/legacy.js"></script>
+  <script src="js/core/i18n.js"></script>
+  <!-- core: building blocks -->
   <script src="js/core/registry.js"></script>
   <script src="js/core/store.js"></script>
   <script src="js/core/utils.js"></script>
@@ -299,11 +306,11 @@ node tools/check.mjs
   <script src="js/core/qr.js"></script>
   <script src="js/core/net.js"></script>
   <script src="js/core/online.js"></script>
-  <!-- spellen: lijst + loader -->
+  <!-- games: list + loader -->
   <script src="js/games/registry.js"></script>
   <script src="js/core/loader.js"></script>
   <script src="js/core/cloud.js"></script>
-  <!-- shell: schermen -->
+  <!-- shell: screens -->
   <script src="js/shell/state.js"></script>
   <script src="js/shell/gameart.js"></script>
   <script src="js/shell/uiart.js"></script>
@@ -318,7 +325,7 @@ node tools/check.mjs
   <script src="js/shell/turns.js"></script>
   <script src="js/shell/settings.js"></script>
   <script src="js/shell/login.js"></script>
-  <script src="js/shell/welkom.js"></script>
+  <script src="js/shell/welcome.js"></script>
   <script src="js/shell/main.js"></script>
 </body>
 </html>

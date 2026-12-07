@@ -1,11 +1,12 @@
-/* Transports voor multiplayer. Allemaal dezelfde interface:
+/* Transports for multiplayer. All share the same interface:
      { send(obj), onMessage(fn), onClose(fn), close(), peer }
-   - App.net.loopback(): twee gekoppelde transports op één toestel (tests)
-   - App.net.webrtc:     Dichtbij. Verbinding via twee QR-codes (offer/answer), daarna
-                         rechtstreeks tussen de toestellen via wifi of hotspot, zonder internet.
-   - App.online.room():  Online (js/core/online.js), zelfde interface via de server. */
+   - App.net.loopback(): two linked transports on one device (tests)
+   - App.net.webrtc:     Nearby. Connects via two QR codes (offer/answer), then
+                         directly between the devices over Wi-Fi or hotspot, without internet.
+   - App.online.room():  Online (js/core/online.js), same interface via the server. */
 (function (App) {
   'use strict';
+  const T = App.T;
 
   function makeTransport(sendRaw) {
     const handlers = [], closers = [];
@@ -25,7 +26,7 @@
     return t;
   }
 
-  /* ---------- compacte codering van een SDP voor in een QR-code ---------- */
+  /* ---------- compact encoding of an SDP for a QR code ---------- */
   const KEEP = /^(v=|o=|s=|t=|c=|m=|a=(group|msid-semantic|ice-ufrag|ice-pwd|ice-options|fingerprint|setup|mid|sctp-port|max-message-size|candidate))/;
   async function deflate(str) {
     if (!('CompressionStream' in window)) return 'r' + btoa(str);
@@ -48,7 +49,7 @@
   async function unpackSignal(code) {
     code = String(code || '').trim();
     const mm = /^SPK([OA])1:(.+)$/.exec(code);
-    if (!mm) throw new Error('Dit is geen Playdeck-code');
+    if (!mm) throw new Error(T('This is not a Playdeck code', 'Dit is geen Playdeck-code'));
     const o = JSON.parse(await inflate(mm[2]));
     return { type: mm[1] === 'O' ? 'offer' : 'answer', sdp: o.s.split('\n').join('\r\n') + '\r\n', meta: o.m };
   }
@@ -64,7 +65,7 @@
   }
 
   function rtcConfig() {
-    // Dichtbij werkt met lokale adressen; met internet helpt een STUN-server bij lastige netwerken.
+    // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
     return { iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [] };
   }
 
@@ -79,7 +80,7 @@
   const opened = (ch, ms) => new Promise((res, rej) => {
     if (ch.readyState === 'open') return res();
     ch.addEventListener('open', () => res(), { once: true });
-    setTimeout(() => rej(new Error('Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?')), ms || 30000);
+    setTimeout(() => rej(new Error(T('Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'))), ms || 30000);
   });
 
   App.net = {
@@ -91,7 +92,7 @@
       return [a, b];
     },
     webrtc: {
-      /** Gastheer: maakt de eerste code. Geeft { code, accept(answerCode) → Promise<transport> }. */
+      /** Host: creates the first code. Returns { code, accept(answerCode) → Promise<transport> }. */
       async host(meta) {
         const pc = new RTCPeerConnection(rtcConfig());
         const ch = pc.createDataChannel('playdeck', { ordered: true });
@@ -102,7 +103,7 @@
           code,
           async accept(answerCode) {
             const sig = await unpackSignal(answerCode);
-            if (sig.type !== 'answer') throw new Error('Scan de code van het andere toestel (het antwoord), niet je eigen code');
+            if (sig.type !== 'answer') throw new Error(T("Scan the other device's code (the answer), not your own code", 'Scan de code van het andere toestel (het antwoord), niet je eigen code'));
             await pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
             await opened(ch);
             const t = wireChannel(pc, ch);
@@ -112,10 +113,10 @@
           cancel() { try { pc.close(); } catch (e) {} },
         };
       },
-      /** Gast: leest de code van de gastheer. Geeft { code (antwoord), meta, ready: Promise<transport> }. */
+      /** Guest: reads the host's code. Returns { code (answer), meta, ready: Promise<transport> }. */
       async join(offerCode, meta) {
         const sig = await unpackSignal(offerCode);
-        if (sig.type !== 'offer') throw new Error('Dit is een antwoordcode; scan de code van de gastheer');
+        if (sig.type !== 'offer') throw new Error(T("This is an answer code; scan the host's code", 'Dit is een antwoordcode; scan de code van de gastheer'));
         const pc = new RTCPeerConnection(rtcConfig());
         const chP = new Promise((res) => (pc.ondatachannel = (e) => res(e.channel)));
         await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });

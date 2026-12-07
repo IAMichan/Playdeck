@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* Zet alleen de bestanden van de site in dist/:  node tools/build.mjs
-   Infaris Hosting publiceert dist/, zodat tests, ontwikkeltools en node_modules niet online komen.
-   Er wordt niets gebundeld of omgezet: de site draait precies zoals de bestanden in de repository,
-   alleen krijgt sw.js zijn cacheversie (tools/version.mjs) en krijgt index.html de spellen als gewone HTML
-   voor zoekmachines (tools/seo.mjs). robots.txt en sitemap.xml worden hier gemaakt. */
+/* Copies only the site files into dist/:  node tools/build.mjs
+   Infaris Hosting publishes dist/, so tests, dev tools and node_modules don't go online.
+   Nothing is bundled or transformed: the site runs exactly like the files in the repository,
+   except that sw.js gets its cache version (tools/version.mjs) and index.html gets the games as plain HTML
+   for search engines (tools/seo.mjs). robots.txt and sitemap.xml are created here. */
 import { cpSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root, siteVersion, swSource } from './version.mjs';
@@ -19,4 +19,4 @@ writeFileSync(join(dist, 'sw.js'), swSource());
 writeFileSync(join(dist, 'index.html'), renderIndex());
 writeFileSync(join(dist, 'robots.txt'), robotsTxt());
 writeFileSync(join(dist, 'sitemap.xml'), sitemapXml());
-console.log(`dist/ klaar (cache ${siteVersion()}): ` + SITE.join(', '));
+console.log(`dist/ ready (cache ${siteVersion()}): ` + SITE.join(', '));

@@ -1,4 +1,4 @@
-/* DOM-helpers: h() element-bouwer, SVG en de gedeelde icoonset. */
+/* DOM helpers: h() element builder, SVG and the shared icon set. */
 (function (App) {
   'use strict';
   /* ---------- DOM ---------- */

@@ -1,7 +1,7 @@
-# Gedragscode
+# Code of Conduct
 
-Playdeck volgt de [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
+Playdeck follows the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/).
 
-Kort gezegd: wees vriendelijk en respectvol, ga uit van goede bedoelingen en geef opbouwende feedback. Intimidatie, discriminatie en persoonlijke aanvallen worden niet getolereerd, in issues, pull requests en overal waar het project vertegenwoordigd wordt.
+In short: be kind and respectful, assume good intentions and give constructive feedback. Harassment, discrimination and personal attacks are not tolerated, in issues, pull requests or anywhere the project is represented.
 
-Ongepast gedrag meld je bij de beheerder via [GitHub](https://github.com/IAMichan). Meldingen worden vertrouwelijk behandeld.
+Report inappropriate behaviour to the maintainer via [GitHub](https://github.com/IAMichan). Reports are handled confidentially.

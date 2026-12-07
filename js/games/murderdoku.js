@@ -1,16 +1,18 @@
-/* Moorddoku: moord-deductiepuzzel op de plattegrond van een landhuis.
-   Regels: elke rij en elke kolom bevat precies één persoon. Meubels blokkeren
-   (tafel, plant, kast) of zijn betreedbaar (stoel, tapijt). De dader is de enige
-   verdachte die in dezelfde kamer staat als het slachtoffer.
-   Vormgeving: platte illustratie. Elke kamer heeft een eigen vloer, wanden zijn dik,
-   meubels en portretten zijn kleine tekeningen met een donkere omlijning. */
+/* Moorddoku: murder deduction puzzle on the floor plan of a country house.
+   Rules: every row and every column contains exactly one person. Furniture either blocks
+   (table, plant, cabinet) or can be stood on (chair, rug). The murderer is the only
+   suspect in the same room as the victim.
+   Look: flat illustration. Each room has its own floor, walls are thick,
+   furniture and portraits are small drawings with a dark outline. */
 (function () {
-  // elke naam heeft een andere beginletter: die staat op het tegeltje op het bord
+  const T = App.T;
+  const EN = App.lang !== 'nl';
+  // every name has a different first letter: that letter is shown on the tile on the board
   const NAMES = ['Anna', 'Bram', 'Cato', 'Daan', 'Eva', 'Floor', 'Gijs', 'Hugo', 'Iris', 'Jesse', 'Kees', 'Lotte', 'Mila', 'Noor', 'Otto', 'Pien', 'Ruben', 'Sanne', 'Tess', 'Wout'];
   const VICTIMS = ['Victor', 'Vera', 'Valentijn', 'Vivian', 'Vincent', 'Veerle', 'Valerie', 'Volkert', 'Vita', 'Vos'];
   const ROOMS = ['Keuken', 'Bibliotheek', 'Salon', 'Hal', 'Serre', 'Eetkamer', 'Studeerkamer', 'Wijnkelder', 'Biljartkamer', 'Balzaal',
     'Zolder', 'Kapel', 'Muziekkamer', 'Badkamer', 'Kinderkamer', 'Rookkamer', 'Bijkeuken', 'Wapenkamer', 'Orangerie', 'Galerij', 'Torenkamer', 'Theekamer', 'Washok', 'Atelier'];
-  // elke kamer heeft vast dezelfde vloer; [klasse, kleur voor het labeltje in de aanwijzingen]
+  // each room always has the same floor; [class, colour for the label in the clues]
   const FLOOR = {
     Keuken: ['checker', '#E3A28E'], Bibliotheek: ['darkwood', '#C99560'], Salon: ['wood', '#E7C595'],
     Hal: ['tiles', '#F3E1A9'], Serre: ['garden', '#A9D4B5'], Eetkamer: ['parquet', '#DDB582'],
@@ -22,9 +24,19 @@
     Washok: ['azure', '#B4D5EE'], Atelier: ['plum', '#DFC0D8'],
   };
   const LET = 'ABCDEFGH';
+  /* English display. Names and rooms stay Dutch internally (keys for appearance and floor);
+     the English names share the first letter, so the tile on the board is correct in both languages. */
+  const NAME_EN = { Bram: 'Ben', Cato: 'Chloe', Daan: 'Dan', Floor: 'Flora', Gijs: 'George', Jesse: 'Jack', Kees: 'Keith', Lotte: 'Lucy',
+    Noor: 'Nora', Otto: 'Oscar', Pien: 'Poppy', Sanne: 'Sophie', Wout: 'Will', Valentijn: 'Valentine', Veerle: 'Violet', Volkert: 'Vernon', Vos: 'Vaughn' };
+  const ROOM_EN = { Keuken: 'Kitchen', Bibliotheek: 'Library', Salon: 'Drawing room', Hal: 'Hall', Serre: 'Conservatory', Eetkamer: 'Dining room',
+    Studeerkamer: 'Study', Wijnkelder: 'Wine cellar', Biljartkamer: 'Billiard room', Balzaal: 'Ballroom', Zolder: 'Attic', Kapel: 'Chapel',
+    Muziekkamer: 'Music room', Badkamer: 'Bathroom', Kinderkamer: 'Nursery', Rookkamer: 'Smoking room', Bijkeuken: 'Scullery', Wapenkamer: 'Armoury',
+    Orangerie: 'Orangery', Galerij: 'Gallery', Torenkamer: 'Tower room', Theekamer: 'Tea room', Washok: 'Laundry room', Atelier: 'Studio' };
+  const nm = (name) => (EN ? NAME_EN[name] || name : name);
+  const rn = (room) => (EN ? ROOM_EN[room] || room : room);
   const floorOf = (name) => FLOOR[name] || ['wood', '#E7C595'];
 
-  /* ---------- personages: platte portretjes zonder gezicht, elk met een eigen silhouet ---------- */
+  /* ---------- characters: flat faceless portraits, each with its own silhouette ---------- */
   const INK = '#231F2A';
   const LOOK = {
     Anna: { bg: '#D6453D', shirt: '#F6EBD3', skin: '#F1C7A5', hair: '#5A3522', style: 'long' },
@@ -52,7 +64,7 @@
   const look = (name, victim) => victim
     ? { bg: '#ECE6DA', shirt: '#9B948A', skin: '#DCD6CC', hair: '#8F887F', style: VICTIM_STYLE[name] || 'short', victim: true }
     : LOOK[name] || { bg: '#3A78C9', shirt: '#22324F', skin: '#F1C7A5', hair: '#2B2420', style: 'short' };
-  /** Portret in viewBox 0 0 40 40: achtergrond, schouders, hoofd en haar. */
+  /** Portrait in viewBox 0 0 40 40: background, shoulders, head and hair. */
   function portrait(lk) {
     const s = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"`;
     const hair = (d) => `<path d="${d}" fill="${lk.hair}" ${s}/>`;
@@ -79,27 +91,27 @@
       `<ellipse cx="20" cy="17.5" rx="7" ry="8" fill="${lk.skin}" ${s}/>` + front;
   }
 
-  /* ---------- meubels, van bovenaf getekend (viewBox 0 0 40 40) ---------- */
+  /* ---------- furniture, drawn from above (viewBox 0 0 40 40) ---------- */
   const st = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const FURN = {
-    stoel: { stand: true, de: 'een stoel', on: ['zat op een stoel', 'werd gevonden op een stoel'], art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
-    tapijt: { stand: true, de: 'een tapijt', on: ['stond op een tapijt', 'werd gevonden op een tapijt'], art: `<rect x="5" y="7" width="30" height="26" rx="1.5" fill="#B9483F" ${st}/><rect x="8.5" y="10.5" width="23" height="19" fill="none" stroke="#F3D9A4" stroke-width="1.4" stroke-dasharray="2.2 1.6"/><path d="M20 13.5l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#F2C641" ${st}/><path d="M7 7V4.5M11 7V4.5M15 7V4.5M19 7V4.5M23 7V4.5M27 7V4.5M31 7V4.5M7 33v2.5M11 33v2.5M15 33v2.5M19 33v2.5M23 33v2.5M27 33v2.5M31 33v2.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` },
-    tafel: { stand: false, de: 'een tafel', art: `<circle cx="20" cy="20.5" r="15" fill="#E2B77A" ${st}/><circle cx="20" cy="20.5" r="11" fill="none" stroke="rgba(122,78,36,.35)" stroke-width="1.3"/><path d="M11 17c3-1 5-1 7 0M23 26c3 1 5 0 6.5-1.5" stroke="rgba(122,78,36,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="20" cy="20.5" r="5" fill="#F6EBD3" ${st}/><g fill="#E0679A" ${st} stroke-width="1.2"><circle cx="18.2" cy="19.2" r="1.9"/><circle cx="21.9" cy="19.4" r="1.9"/><circle cx="20" cy="22.3" r="1.9"/></g>` },
-    plant: { stand: false, de: 'een plant', art: `<g fill="#9CC9B0" ${st}><path d="M20 22C16 16 9.5 14 5 15c3 1.5 7 4 10 8z"/><path d="M20 22c4-6 10.5-8 15-7-3 1.5-7 4-10 8z"/><path d="M20 22c-3.5-6-3-12.5 0-17 3 4.5 3.5 11 0 17z"/><path d="M20 22c-5-4-10-10-9.5-15 3.5 2.5 7 8 9.5 15z"/><path d="M20 22c5-4 10-10 9.5-15-3.5 2.5-7 8-9.5 15z"/></g><path d="M11.5 23h17l-2.2 12h-12.6z" fill="#C8643B" ${st}/><rect x="10.5" y="21" width="19" height="4" rx="1.2" fill="#DE7C52" ${st}/>` },
-    kast: { stand: false, de: 'een kast', art: `<rect x="5" y="5" width="30" height="30" rx="1.5" fill="#8A5A35" ${st}/><rect x="8" y="8" width="24" height="10.5" fill="#5E3B22"/><rect x="8" y="21.5" width="24" height="10.5" fill="#5E3B22"/><g ${st} stroke-width="1.1"><rect x="9" y="9.5" width="3" height="9" fill="#D6453D"/><rect x="12" y="10.5" width="3" height="8" fill="#F6EBD3"/><rect x="15" y="9.5" width="2.6" height="9" fill="#3A78C9"/><rect x="17.6" y="11" width="3" height="7.5" fill="#F2C641"/><rect x="24" y="10" width="3" height="8.5" fill="#4E9F5E"/><rect x="27" y="9.5" width="3" height="9" fill="#F6EBD3"/><rect x="9" y="23" width="3" height="9" fill="#F2C641"/><rect x="12" y="23.5" width="3" height="8.5" fill="#4E9F5E"/><rect x="18" y="22.5" width="3" height="9.5" fill="#D6453D"/><rect x="21" y="23.5" width="3" height="8.5" fill="#F6EBD3"/><rect x="24" y="22.5" width="3" height="9.5" fill="#3A78C9"/></g><path d="M8 18.5h24M8 32h24" ${st}/>` },
-    piano: { stand: false, de: 'een piano', art: `<rect x="5" y="6" width="30" height="28" rx="2" fill="#2B2420" ${st}/><path d="M9 10h22" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-linecap="round"/><rect x="7" y="23" width="26" height="9" fill="#F6EBD3" ${st} stroke-width="1.3"/><g fill="${INK}"><rect x="10" y="23" width="2" height="5"/><rect x="14" y="23" width="2" height="5"/><rect x="20" y="23" width="2" height="5"/><rect x="24" y="23" width="2" height="5"/><rect x="28" y="23" width="2" height="5"/></g><path d="M13 23v9M17.5 23v9M22.5 23v9M27 23v9" stroke="${INK}" stroke-width=".9"/><circle cx="14" cy="16" r="2.2" fill="#F2C641" ${st} stroke-width="1.2"/>` },
-    bank: { stand: true, de: 'een bank', on: ['zat op een bank', 'werd gevonden op een bank'], art: `<rect x="3.5" y="9" width="33" height="24" rx="5" fill="#9C7FD6" ${st}/><rect x="3.5" y="9" width="33" height="7" rx="3.5" fill="#7B5CC8" ${st}/><rect x="3.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><rect x="30.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><path d="M20 17v14" stroke="${INK}" stroke-width="1.4"/><path d="M13 21h3M24 21h3" stroke="rgba(255,255,255,.35)" stroke-width="1.6" stroke-linecap="round"/>` },
+    chair: { stand: true, de: 'een stoel', on: ['zat op een stoel', 'werd gevonden op een stoel'], en: 'a chair', onEn: ['was sitting on a chair', 'was found on a chair'], art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
+    rug: { stand: true, de: 'een tapijt', on: ['stond op een tapijt', 'werd gevonden op een tapijt'], en: 'a rug', onEn: ['was standing on a rug', 'was found on a rug'], art: `<rect x="5" y="7" width="30" height="26" rx="1.5" fill="#B9483F" ${st}/><rect x="8.5" y="10.5" width="23" height="19" fill="none" stroke="#F3D9A4" stroke-width="1.4" stroke-dasharray="2.2 1.6"/><path d="M20 13.5l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#F2C641" ${st}/><path d="M7 7V4.5M11 7V4.5M15 7V4.5M19 7V4.5M23 7V4.5M27 7V4.5M31 7V4.5M7 33v2.5M11 33v2.5M15 33v2.5M19 33v2.5M23 33v2.5M27 33v2.5M31 33v2.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` },
+    table: { stand: false, de: 'een tafel', en: 'a table', art: `<circle cx="20" cy="20.5" r="15" fill="#E2B77A" ${st}/><circle cx="20" cy="20.5" r="11" fill="none" stroke="rgba(122,78,36,.35)" stroke-width="1.3"/><path d="M11 17c3-1 5-1 7 0M23 26c3 1 5 0 6.5-1.5" stroke="rgba(122,78,36,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="20" cy="20.5" r="5" fill="#F6EBD3" ${st}/><g fill="#E0679A" ${st} stroke-width="1.2"><circle cx="18.2" cy="19.2" r="1.9"/><circle cx="21.9" cy="19.4" r="1.9"/><circle cx="20" cy="22.3" r="1.9"/></g>` },
+    plant: { stand: false, de: 'een plant', en: 'a plant', art: `<g fill="#9CC9B0" ${st}><path d="M20 22C16 16 9.5 14 5 15c3 1.5 7 4 10 8z"/><path d="M20 22c4-6 10.5-8 15-7-3 1.5-7 4-10 8z"/><path d="M20 22c-3.5-6-3-12.5 0-17 3 4.5 3.5 11 0 17z"/><path d="M20 22c-5-4-10-10-9.5-15 3.5 2.5 7 8 9.5 15z"/><path d="M20 22c5-4 10-10 9.5-15-3.5 2.5-7 8-9.5 15z"/></g><path d="M11.5 23h17l-2.2 12h-12.6z" fill="#C8643B" ${st}/><rect x="10.5" y="21" width="19" height="4" rx="1.2" fill="#DE7C52" ${st}/>` },
+    bookcase: { stand: false, de: 'een kast', en: 'a bookcase', art: `<rect x="5" y="5" width="30" height="30" rx="1.5" fill="#8A5A35" ${st}/><rect x="8" y="8" width="24" height="10.5" fill="#5E3B22"/><rect x="8" y="21.5" width="24" height="10.5" fill="#5E3B22"/><g ${st} stroke-width="1.1"><rect x="9" y="9.5" width="3" height="9" fill="#D6453D"/><rect x="12" y="10.5" width="3" height="8" fill="#F6EBD3"/><rect x="15" y="9.5" width="2.6" height="9" fill="#3A78C9"/><rect x="17.6" y="11" width="3" height="7.5" fill="#F2C641"/><rect x="24" y="10" width="3" height="8.5" fill="#4E9F5E"/><rect x="27" y="9.5" width="3" height="9" fill="#F6EBD3"/><rect x="9" y="23" width="3" height="9" fill="#F2C641"/><rect x="12" y="23.5" width="3" height="8.5" fill="#4E9F5E"/><rect x="18" y="22.5" width="3" height="9.5" fill="#D6453D"/><rect x="21" y="23.5" width="3" height="8.5" fill="#F6EBD3"/><rect x="24" y="22.5" width="3" height="9.5" fill="#3A78C9"/></g><path d="M8 18.5h24M8 32h24" ${st}/>` },
+    piano: { stand: false, de: 'een piano', en: 'a piano', art: `<rect x="5" y="6" width="30" height="28" rx="2" fill="#2B2420" ${st}/><path d="M9 10h22" stroke="rgba(255,255,255,.25)" stroke-width="1.6" stroke-linecap="round"/><rect x="7" y="23" width="26" height="9" fill="#F6EBD3" ${st} stroke-width="1.3"/><g fill="${INK}"><rect x="10" y="23" width="2" height="5"/><rect x="14" y="23" width="2" height="5"/><rect x="20" y="23" width="2" height="5"/><rect x="24" y="23" width="2" height="5"/><rect x="28" y="23" width="2" height="5"/></g><path d="M13 23v9M17.5 23v9M22.5 23v9M27 23v9" stroke="${INK}" stroke-width=".9"/><circle cx="14" cy="16" r="2.2" fill="#F2C641" ${st} stroke-width="1.2"/>` },
+    sofa: { stand: true, de: 'een bank', on: ['zat op een bank', 'werd gevonden op een bank'], en: 'a sofa', onEn: ['was sitting on a sofa', 'was found on a sofa'], art: `<rect x="3.5" y="9" width="33" height="24" rx="5" fill="#9C7FD6" ${st}/><rect x="3.5" y="9" width="33" height="7" rx="3.5" fill="#7B5CC8" ${st}/><rect x="3.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><rect x="30.5" y="14" width="6" height="19" rx="3" fill="#7B5CC8" ${st}/><path d="M20 17v14" stroke="${INK}" stroke-width="1.4"/><path d="M13 21h3M24 21h3" stroke="rgba(255,255,255,.35)" stroke-width="1.6" stroke-linecap="round"/>` },
   };
   const LEVELS = {
-    easy: { n: 5, rooms: 4, min: 0, label: 'Makkelijk' },
-    normal: { n: 6, rooms: 5, min: 0.55, label: 'Normaal' },
-    hard: { n: 7, rooms: 6, min: 1, label: 'Moeilijk' },
-    xl: { n: 8, rooms: 7, min: 1, label: 'Landhuis' },
+    easy: { n: 5, rooms: 4, min: 0, label: T('Easy', 'Makkelijk') },
+    normal: { n: 6, rooms: 5, min: 0.55, label: T('Normal', 'Normaal') },
+    hard: { n: 7, rooms: 6, min: 1, label: T('Hard', 'Moeilijk') },
+    xl: { n: 8, rooms: 7, min: 1, label: T('Manor', 'Landhuis') },
   };
-  const BLOCK = { easy: ['tafel', 'plant', 'kast'], normal: ['tafel', 'plant', 'kast', 'piano'], hard: ['tafel', 'plant', 'kast', 'piano'], xl: ['tafel', 'plant', 'kast', 'piano'] };
-  const STAND = { easy: ['stoel', 'tapijt'], normal: ['stoel', 'tapijt'], hard: ['stoel', 'tapijt', 'bank'], xl: ['stoel', 'tapijt', 'bank'] };
+  const BLOCK = { easy: ['table', 'plant', 'bookcase'], normal: ['table', 'plant', 'bookcase', 'piano'], hard: ['table', 'plant', 'bookcase', 'piano'], xl: ['table', 'plant', 'bookcase', 'piano'] };
+  const STAND = { easy: ['chair', 'rug'], normal: ['chair', 'rug'], hard: ['chair', 'rug', 'sofa'], xl: ['chair', 'rug', 'sofa'] };
 
-  /* ---------- verhaaltjes: elke zaak krijgt een eigen kort verhaal (verraadt geen plek of dader) ---------- */
+  /* ---------- stories: each case gets its own short story (gives away no place or murderer) ---------- */
   const OCCASION = ['Tijdens het jaarlijkse zomerfeest', 'Op een stormachtige herfstavond', 'Na het kerstdiner', 'Tijdens een verjaardagsfeest', 'Op de avond van de grote veiling',
     'Tijdens een spelletjesavond', 'Na de voorlezing van het testament', 'Tijdens een stroomstoring', 'Op de avond van het gemaskerd bal', 'Tijdens het afscheidsdiner',
     'Na een lange wandeling door de tuin', 'Op de eerste avond van het nieuwe jaar', 'Tijdens de proeverij van oude wijnen', 'Op de avond dat de sneeuw het huis insloot',
@@ -115,10 +127,29 @@
   const MOTIVE = ['{v} wist van een groot geheim.', '{v} wilde het testament laten wijzigen.', '{v} had schulden bij bijna iedereen.', '{v} had stiekem een schilderij verkocht.',
     '{v} dreigde iemand te ontmaskeren.', '{v} droeg die avond een kostbaar sieraad.', '{v} had die middag een vreemde brief gekregen.', '{v} had ruzie gehad over de erfenis.',
     '{v} had een nieuw recept voor de familiezaak bedacht.', '{v} kende het wachtwoord van de kluis.', '{v} had iedereen die avond beledigd.', '{v} wilde het landhuis verkopen.'];
+  /* English stories: same order and length as above, so the same seed gives the same story. */
+  const OCCASION_EN = ['During the annual summer party', 'On a stormy autumn evening', 'After Christmas dinner', 'During a birthday party', 'On the night of the big auction',
+    'During a games night', 'After the reading of the will', 'During a power cut', 'On the night of the masked ball', 'During the farewell dinner',
+    'After a long walk through the garden', 'On the first evening of the new year', 'During a tasting of old wines', 'On the night the snow shut the house in',
+    'During the rehearsal of the play', 'After the concert on the lawn', 'During the neighbours’ afternoon tea', 'On a night with a full moon', 'During a fierce thunderstorm',
+    'After the chess club’s annual meeting', 'During the harvest festival', 'On the night of the wedding', 'During a dinner with old university friends', 'After the fox hunt'];
+  const FOUND_EN = ['{v} was found lifeless', 'the butler found {v} motionless on the floor', 'a scream rang out: {v} was dead', '{v} was no longer breathing', '{v} was found, cold and still', 'the housekeeper suddenly saw {v} lying there'];
+  const CLUE_EN = [['the candlestick', 'A candlestick lay beside the body.'], ['the teacup', 'A broken teacup lay on the floor.'], ['the letter opener', 'A silver letter opener had disappeared.'],
+    ['the bitter almonds', 'There was a faint smell of bitter almonds.'], ['the rope', 'A piece of rope lay behind the door.'], ['the walking stick', 'The old gentleman’s walking stick was missing.'],
+    ['the broken vase', 'A precious vase lay in pieces.'], ['the muddy shoe', 'There was a muddy footprint on the floor.'], ['the glass of port', 'A half-empty glass of port stood on a side table.'],
+    ['the bunch of keys', 'A bunch of keys lay on the floor.'], ['the poison bottle', 'An empty, unlabelled bottle was found.'], ['the stopped clock', 'Someone had stopped the clock at 23:17.'],
+    ['the torn letter', 'Scraps of a letter were in the wastepaper basket.'], ['the missing pearls', 'The hostess’s pearl necklace was gone.'], ['the wet umbrella', 'A wet umbrella stood by the door, even though it hadn’t rained.'],
+    ['the pocket watch', 'A gold pocket watch had stopped.']];
+  const MOTIVE_EN = ['{v} knew a big secret.', '{v} wanted to change the will.', '{v} owed money to almost everyone.', '{v} had secretly sold a painting.',
+    '{v} was threatening to expose someone.', '{v} was wearing a precious piece of jewellery that evening.', '{v} had received a strange letter that afternoon.', '{v} had argued about the inheritance.',
+    '{v} had come up with a new recipe for the family business.', '{v} knew the code to the safe.', '{v} had insulted everyone that evening.', '{v} wanted to sell the manor.'];
   function story(rng, victim, guests) {
-    const c = rng.pick(CLUE);
-    const fill = (t) => t.replace('{v}', victim);
-    return { title: 'De zaak van ' + c[0], text: rng.pick(OCCASION) + ' ' + fill(rng.pick(FOUND)) + '. ' + c[1] + ' ' + fill(rng.pick(MOTIVE)) + ' Er waren ' + guests + ' gasten in huis.' };
+    // draw indices (same rng use as pick), then the text in the active language
+    const ix = (a) => rng.pick(range(a.length));
+    const ci = ix(CLUE), oi = ix(OCCASION), fi = ix(FOUND), mi = ix(MOTIVE);
+    const fill = (t) => t.replace('{v}', nm(victim));
+    if (EN) return { title: 'The case of ' + CLUE_EN[ci][0], text: OCCASION_EN[oi] + ', ' + fill(FOUND_EN[fi]) + '. ' + CLUE_EN[ci][1] + ' ' + fill(MOTIVE_EN[mi]) + ' There were ' + guests + ' guests in the house.' };
+    return { title: 'De zaak van ' + CLUE[ci][0], text: OCCASION[oi] + ' ' + fill(FOUND[fi]) + '. ' + CLUE[ci][1] + ' ' + fill(MOTIVE[mi]) + ' Er waren ' + guests + ' gasten in huis.' };
   }
 
   const { range } = App;
@@ -196,7 +227,7 @@
       }
       return true;
     };
-    // zoeken met 'kleinste domein eerst' (opnieuw bepaald op elke diepte): veel sneller op grote borden
+    // search 'smallest domain first' (recomputed at every depth): much faster on large boards
     (function dfs(depth) {
       if (count >= limit) return;
       if (depth === P) { count++; sols.push(pos.slice()); return; }
@@ -268,7 +299,7 @@
       for (let i = 0; i < nBlock && i < free.length; i++) furn[free[i]] = pick(BLOCK[level]);
       const open = shuffle(range(NN).filter((c) => !furn[c]));
       const nStand = Math.round(N * 0.9) + rand(2);
-      for (let i = 0; i < nStand && i < open.length; i++) furn[open[i]] = STAND[level].length > 2 && random() < 0.25 ? 'bank' : random() < 0.55 ? 'stoel' : 'tapijt';
+      for (let i = 0; i < nStand && i < open.length; i++) furn[open[i]] = STAND[level].length > 2 && random() < 0.25 ? 'sofa' : random() < 0.55 ? 'chair' : 'rug';
       // the murderer's room must have at least one more free cell, else trivial
       const names = shuffle(NAMES.slice()).slice(0, P - 1).sort();
       names.push(pick(VICTIMS));
@@ -307,7 +338,33 @@
     throw new Error('generation failed');
   }
 
+  /** English clues: own sentence structure (not a word-for-word translation of the Dutch fragments). */
+  function cluePartsEn(pz, cl) {
+    const v = cl.p === pz.victim;
+    const P = (p) => ({ person: p });
+    const was = v ? 'was found' : 'was', wasNot = v ? 'was not found' : 'was not';
+    const F = FURN[cl.k] || {};
+    switch (cl.t) {
+      case 'room': return [P(cl.p), ` ${was} in the `, { room: cl.k }, '.'];
+      case 'nroom': return [P(cl.p), ` ${wasNot} in the `, { room: cl.k }, '.'];
+      case 'row': return [P(cl.p), ` ${was} in row ${cl.k + 1}.`];
+      case 'col': return [P(cl.p), ` ${was} in column ${LET[cl.k]}.`];
+      case 'on': return [P(cl.p), ' ' + (F.onEn || ['was on ' + F.en, 'was found on ' + F.en])[v ? 1 : 0] + '.'];
+      case 'near': return [P(cl.p), ` ${was} right next to ${F.en}.`];
+      case 'nnear': return [P(cl.p), ` ${wasNot} next to ${F.en}.`];
+      case 'edge': return [P(cl.p), ` ${was} against an outside wall.`];
+      case 'nedge': return [P(cl.p), ` ${wasNot} against an outside wall.`];
+      case 'corner': return [P(cl.p), ` ${was} in a corner of the house.`];
+      case 'same': return [P(cl.p), ' and ', P(cl.q), ' were in the same room.'];
+      case 'diff': return [P(cl.p), ' was not in the same room as ', P(cl.q), '.'];
+      case 'north': return [P(cl.p), ` ${was} somewhere above `, P(cl.q), ' (in a higher row).'];
+      case 'west': return [P(cl.p), ` ${was} somewhere to the left of `, P(cl.q), '.'];
+    }
+    return ['?'];
+  }
+
   function clueParts(pz, cl) {
+    if (EN) return cluePartsEn(pz, cl);
     const isV = (p) => p === pz.victim;
     const P = (p) => ({ person: p });
     const st = isV(cl.p) ? 'werd gevonden' : 'stond';
@@ -358,7 +415,7 @@
   .md-rl { position: absolute; transform: translate(-50%, -50%); background: #fff; color: ${INK}; border: 1.6px solid ${INK}; border-radius: 99px; padding: 1px 7px; font: 800 clamp(7.5px, 1.9vw, 10.5px)/1.3 var(--font); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 2px 0 rgba(35, 31, 42, .35); }
   .md-rl.bottom { transform: translate(-50%, calc(-100% - 3px)); }
 
-  /* vloeren: patronen per vakje, naadloos omdat elk vakje even groot is */
+  /* floors: patterns per cell, seamless because every cell is the same size */
   .fl-wood { background-color: #E7C595; background-image: repeating-linear-gradient(90deg, transparent 0 calc(33.333% - 1px), rgba(122, 78, 36, .42) calc(33.333% - 1px) 33.333%), repeating-linear-gradient(90deg, transparent 0 4px, rgba(122, 78, 36, .07) 4px 5px), linear-gradient(transparent 62%, rgba(122, 78, 36, .35) 62% calc(62% + 1px), transparent 0); }
   .fl-darkwood { background-color: #C99560; background-image: repeating-linear-gradient(180deg, transparent 0 calc(25% - 1px), rgba(80, 48, 20, .45) calc(25% - 1px) 25%), repeating-linear-gradient(180deg, transparent 0 3px, rgba(80, 48, 20, .08) 3px 4px); }
   .fl-checker { background: conic-gradient(#C8705A 0 25%, #EDB9A6 0 50%, #C8705A 0 75%, #EDB9A6 0) 0 0 / 50% 50%; }
@@ -408,14 +465,14 @@
   `;
 
   const LETTER = (name) => name[0];
-  /** Wanden: dikke binnenschaduw aan de kanten waar de buurman in een andere kamer ligt. */
+  /** Walls: thick inner shadow on the sides where the neighbour is in another room. */
   function walls(reg, N, i) {
     const r = reg[i], x = i % N, y = (i / N) | 0, sh = [], W = '2.5px', C = INK;
     if (y > 0 && reg[i - N] !== r) sh.push(`inset 0 ${W} 0 ${C}`);
     if (x > 0 && reg[i - 1] !== r) sh.push(`inset ${W} 0 0 ${C}`);
     if (y < N - 1 && reg[i + N] !== r) sh.push(`inset 0 -${W} 0 ${C}`);
     if (x < N - 1 && reg[i + 1] !== r) sh.push(`inset -${W} 0 0 ${C}`);
-    // dunne voeg tussen vakjes binnen dezelfde kamer
+    // thin seam between cells within the same room
     if (x < N - 1 && reg[i + 1] === r) sh.push('inset -1px 0 0 rgba(35,31,42,.12)');
     if (y < N - 1 && reg[i + N] === r) sh.push('inset 0 -1px 0 rgba(35,31,42,.12)');
     return sh.join(',');
@@ -427,8 +484,8 @@
     return el;
   }
 
-  /* Varianten en levels */
-  const VARS = [['std', 'Klassiek'], ['race', 'Tijdrace'], ['nocross', 'Geen kruisjes']];
+  /* Variants and levels */
+  const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['nocross', T('No crosses', 'Geen kruisjes')]];
   const RACE = { easy: 180, normal: 360, hard: 600, xl: 900 };
   const PAR = { easy: 90, normal: 180, hard: 360, xl: 600 };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
@@ -444,18 +501,18 @@
   })();
 
   App.register({
-    id: 'moorddoku',
-    name: 'Moorddoku',
-    cat: 'Logica',
-    badge: 'Nieuw',
+    id: 'murderdoku',
+    name: T('Murderdoku', 'Moorddoku'),
+    cat: 'logic',
+    badge: T('New', 'Nieuw'),
     featured: true,
-    /** Illustratie voor 'Uitgelicht': een klein plattegrondje met kamers, verdachten en het slachtoffer. */
+    /** Illustration for 'Featured': a small floor plan with rooms, suspects and the victim. */
     preview() {
       const h = App.h;
-      App.injectCss('moorddoku', css);
+      App.injectCss('murderdoku', css);
       const reg = [0, 0, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3, 4, 2, 2, 3, 3, 4, 4, 2, 3, 4, 4, 4, 2];
       const fl = ['wood', 'garden', 'checker', 'tiles', 'marble'];
-      const furn = { 0: 'plant', 7: 'kast', 11: 'stoel', 14: 'tafel', 20: 'tapijt', 22: 'plant' };
+      const furn = { 0: 'plant', 7: 'bookcase', 11: 'chair', 14: 'table', 20: 'rug', 22: 'plant' };
       const who = { 1: 'Anna', 8: 'Daan', 12: 'Eva', 15: 'Gijs', 23: 'Floor' };
       return h('div', { class: 'md-mini' }, reg.map((r, i) => {
         const cell = h('div', { class: 'fl-' + fl[r], style: { boxShadow: walls(reg, 5, i).replace(/2\.5px/g, '1.8px') } });
@@ -467,11 +524,26 @@
     },
     daily: true,
     score: { unit: 'time', better: 'min' },
-    desc: 'Plaats elke verdachte en ontmasker de dader.',
+    desc: T('Place every suspect and unmask the murderer.', 'Plaats elke verdachte en ontmasker de dader.'),
     tags: 'moord detective murder deductie sudoku',
     icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/><circle cx="10.5" cy="9" r="1.8"/><path d="M7.3 13.6c.7-1.3 1.8-2 3.2-2s2.5.7 3.2 2"/>',
-    bestLabel: (s) => { const v = s.get('stat:solved', 0); return v ? v + ' opgelost' : null; },
-    help: `<p>Er is een moord gepleegd in het landhuis. Je ziet de plattegrond van bovenaf: dikke muren scheiden de kamers. Zet iedere persoon op het juiste vakje met behulp van de aanwijzingen.</p>
+    bestLabel: (s) => { const v = s.get('stat:solved', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    help: T(`<p>A murder has been committed in the manor. You see the floor plan from above: thick walls separate the rooms. Put every person on the right square using the clues.</p>
+      <h3>Rules</h3><ul>
+      <li>Every <b>row</b> and every <b>column</b> holds exactly one person.</li>
+      <li>Nobody can stand on a <b>table</b>, <b>plant</b> or <b>bookcase</b>. A <b>chair</b>, <b>rug</b> or <b>sofa</b> is fine.</li>
+      <li>"Next to" means directly above, below, left or right.</li>
+      <li>All clues are true and there is exactly one solution.</li>
+      <li>The <b>murderer</b> is the only suspect who was in the same room as the victim (†).</li></ul>
+      <h3>Controls</h3><ul>
+      <li>Choose a person below the floor plan and tap a square to place them. Tap again to remove them.</li>
+      <li>Switch to <b>Cross</b> to rule out squares.</li>
+      <li>Tap a clue to tick it off.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>Manor</b>: a big 8×8 house with seven suspects and seven rooms.</li>
+      <li><b>Time race</b>: solve the case before time runs out (3 minutes on Easy up to 15 minutes in the Manor).</li>
+      <li><b>No crosses</b>: you can’t cross off squares and the helper shading is off. It’s all in your head.</li></ul>
+      <p>In the <b>levels</b> you solve 100 fixed cases, each with its own story. Fast and without hints earns three stars.</p>`, `<p>Er is een moord gepleegd in het landhuis. Je ziet de plattegrond van bovenaf: dikke muren scheiden de kamers. Zet iedere persoon op het juiste vakje met behulp van de aanwijzingen.</p>
       <h3>Regels</h3><ul>
       <li>In elke <b>rij</b> en elke <b>kolom</b> staat precies één persoon.</li>
       <li>Op een <b>tafel</b>, <b>plant</b> of <b>kast</b> kan niemand staan. Op een <b>stoel</b> en een <b>tapijt</b> wel.</li>
@@ -486,7 +558,7 @@
       <li><b>Landhuis</b>: een groot huis van 8×8 met zeven verdachten en zeven kamers.</li>
       <li><b>Tijdrace</b>: los de zaak op voor de tijd om is (3 minuten op Makkelijk tot 15 minuten in het Landhuis).</li>
       <li><b>Geen kruisjes</b>: je kunt geen vakjes afstrepen en de hulparcering staat uit. Alles in je hoofd.</li></ul>
-      <p>In de <b>levels</b> los je 100 vaste zaken op, elk met een eigen verhaal. Snel en zonder hints levert drie sterren op.</p>`,
+      <p>In de <b>levels</b> los je 100 vaste zaken op, elk met een eigen verhaal. Snel en zonder hints levert drie sterren op.</p>`),
     levels: {
       count: CASES.length,
       get(k) {
@@ -496,21 +568,22 @@
         if (C.nocross) options.nocross = 1;
         return {
           options,
-          goal: 'Los de zaak op' + (C.level === 'xl' ? ' in het landhuis' : '') + (C.limit ? ' binnen ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', zonder kruisjes' : ''),
+          goal: T('Solve the case' + (C.level === 'xl' ? ' in the manor' : '') + (C.limit ? ' within ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', without crosses' : ''),
+            'Los de zaak op' + (C.level === 'xl' ? ' in het landhuis' : '') + (C.limit ? ' binnen ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', zonder kruisjes' : '')),
           stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: 'Sterren zonder hints: 3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
         };
       },
-      worlds: [['Het tuinhuis', 1], ['De pastorie', 21], ['Het kasteel', 46], ['Het grote landhuis', 71], ['Hoofdinspecteur', 91]],
+      worlds: [[T('The summer house', 'Het tuinhuis'), 1], [T('The vicarage', 'De pastorie'), 21], [T('The castle', 'Het kasteel'), 46], [T('The grand manor', 'Het grote landhuis'), 71], [T('Chief inspector', 'Hoofdinspecteur'), 91]],
     },
     achievements: [
-      { id: 'xl', name: 'Heer van het landhuis', desc: 'Los een zaak op in het grote landhuis.', icon: 'crown', test: (e) => e.win && e.data && e.data.level === 'xl' },
-      { id: 'race', name: 'Snelrecht', desc: 'Los een zaak op in een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
-      { id: 'nocross', name: 'Alles in je hoofd', desc: 'Los een zaak op zonder kruisjes.', icon: 'bulb', test: (e) => e.win && e.data && e.data.nocross },
-      { id: 'sherlock', name: 'Sherlock', desc: 'Los Moeilijk of het Landhuis op zonder hints.', icon: 'search', test: (e) => e.win && e.hints === 0 && e.data && (e.data.level === 'hard' || e.data.level === 'xl') },
-      { id: 'snel', name: 'Vlotte speurneus', desc: 'Los een makkelijke zaak op binnen 1 minuut.', icon: 'bolt', test: (e) => e.win && e.data && e.data.level === 'easy' && e.score <= 60 },
-      { id: 'z25', name: 'Rechercheur', desc: 'Los 25 zaken op.', icon: 'medal', test: () => App.records('moorddoku').get('stat:solved', 0) >= 25 },
-      { id: 'z100', name: 'Hoofdinspecteur', desc: 'Los 100 zaken op.', icon: 'trophy', test: () => App.records('moorddoku').get('stat:solved', 0) >= 100 },
+      { id: 'xl', name: T('Lord of the manor', 'Heer van het landhuis'), desc: T('Solve a case in the grand manor.', 'Los een zaak op in het grote landhuis.'), icon: 'crown', test: (e) => e.win && e.data && e.data.level === 'xl' },
+      { id: 'race', name: T('Swift justice', 'Snelrecht'), desc: T('Solve a case in a time race.', 'Los een zaak op in een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
+      { id: 'nocross', name: T('All in your head', 'Alles in je hoofd'), desc: T('Solve a case without crosses.', 'Los een zaak op zonder kruisjes.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.nocross },
+      { id: 'sherlock', name: 'Sherlock', desc: T('Solve Hard or the Manor without hints.', 'Los Moeilijk of het Landhuis op zonder hints.'), icon: 'search', test: (e) => e.win && e.hints === 0 && e.data && (e.data.level === 'hard' || e.data.level === 'xl') },
+      { id: 'fast', name: T('Quick sleuth', 'Vlotte speurneus'), desc: T('Solve an easy case within 1 minute.', 'Los een makkelijke zaak op binnen 1 minuut.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.level === 'easy' && e.score <= 60 },
+      { id: 'cases25', name: T('Detective', 'Rechercheur'), desc: T('Solve 25 cases.', 'Los 25 zaken op.'), icon: 'medal', test: () => App.records('murderdoku').get('stat:solved', 0) >= 25 },
+      { id: 'cases100', name: T('Chief inspector', 'Hoofdinspecteur'), desc: T('Solve 100 cases.', 'Los 100 zaken op.'), icon: 'trophy', test: () => App.records('murderdoku').get('stat:solved', 0) >= 100 },
     ],
     css,
     mount(root, ctx) {
@@ -540,9 +613,9 @@
       const persist = () => ctx.save({ pz, place, marks, done, hints, caseNo, time: timer.get(), finished, v });
 
       const bar = ctx.bar([
-        { key: 'case', label: 'Zaak', value: '#' + caseNo },
-        { key: 'time', label: limit ? 'Nog' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' },
-        { key: 'left', label: 'Te plaatsen', value: '' },
+        { key: 'case', label: T('Case', 'Zaak'), value: '#' + caseNo },
+        { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' },
+        { key: 'left', label: T('To place', 'Te plaatsen'), value: '' },
       ]);
       let ready = false;
       const timer = ctx.timer((s) => {
@@ -555,7 +628,7 @@
 
       const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LEVELS).map(([k, x]) => [k, x.label]), 'easy');
       const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); }, 'var');
-      const modeSeg = ctx.seg([['place', 'Plaatsen'], ['cross', 'Kruisje']], mode, (x) => (mode = x));
+      const modeSeg = ctx.seg([['place', T('Place', 'Plaatsen')], ['cross', T('Cross', 'Kruisje')]], mode, (x) => (mode = x));
 
       const boardEl = h('div', { class: 'md-board board' });
       const colLbl = h('div', { class: 'md-lbl' });
@@ -578,15 +651,15 @@
           style: { boxShadow: walls(pz.reg, N, i) },
           onclick: () => tapCell(i),
           role: 'button',
-          'aria-label': pz.rooms[r] + ', ' + LET[i % N] + ((i / N | 0) + 1) + (f ? ', ' + f : ''),
+          'aria-label': rn(pz.rooms[r]) + ', ' + LET[i % N] + ((i / N | 0) + 1) + (f ? ', ' + T(FURN[f].en.replace(/^an? /, ''), FURN[f].de.replace(/^een /, '')) : ''),
         });
-        el.title = pz.rooms[r] + (f ? ' · ' + f : '');
+        el.title = rn(pz.rooms[r]) + (f ? ' · ' + T(FURN[f].en.replace(/^an? /, ''), FURN[f].de.replace(/^een /, '')) : '');
         return el;
       });
       cells.forEach((c) => boardEl.appendChild(c));
 
-      // kamerlabels: midden van de langste aaneengesloten strook in de onderste rij van elke kamer,
-      // op de muur als er een kamer onder ligt, anders net binnen de buitenmuur
+      // room labels: middle of the longest contiguous strip in the bottom row of each room,
+      // on the wall if there is a room below, otherwise just inside the outer wall
       const labels = h('div', { class: 'md-rooms' });
       pz.rooms.forEach((name, r) => {
         let maxY = -1;
@@ -601,7 +674,7 @@
         labels.appendChild(h('span', {
           class: 'md-rl' + (bottom ? ' bottom' : ''),
           style: { left: ((best[0] + best[1] + 1) / 2 / N) * 100 + '%', top: ((maxY + 1) / N) * 100 + '%' },
-        }, name));
+        }, rn(name)));
       });
       boardEl.appendChild(labels);
 
@@ -626,15 +699,15 @@
         roster.replaceChildren(...range(pz.P).map((p) => h('button', {
           class: 'md-p' + (p === sel ? ' sel' : '') + (place[p] >= 0 ? ' placed' : ''),
           onclick: () => { sel = p; mode = 'place'; modeSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 0)); renderRoster(); },
-        }, mini(p), pz.names[p] + (isVictim(p) ? ' †' : ''))));
+        }, mini(p), nm(pz.names[p]) + (isVictim(p) ? ' †' : ''))));
       }
 
       function renderClues() {
-        const who = (p) => { const i = h('i'); i.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return h('span', { class: 'md-who' + (isVictim(p) ? ' victim' : '') }, i, pz.names[p]); };
-        const room = (k) => h('span', { class: 'md-room', style: { background: floorOf(pz.rooms[k])[1] } }, pz.rooms[k]);
+        const who = (p) => { const i = h('i'); i.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return h('span', { class: 'md-who' + (isVictim(p) ? ' victim' : '') }, i, nm(pz.names[p])); };
+        const room = (k) => h('span', { class: 'md-room', style: { background: floorOf(pz.rooms[k])[1] } }, rn(pz.rooms[k]));
         clueBox.replaceChildren(
           pz.story ? h('div', { class: 'md-story' }, h('b', null, pz.story.title), pz.story.text) : '',
-          h('h4', null, h('span', null, 'Aanwijzingen ', h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, 'Zaak #' + caseNo)),
+          h('h4', null, h('span', null, T('Clues ', 'Aanwijzingen '), h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, T('Case #', 'Zaak #') + caseNo)),
           ...pz.clues.map((cl, idx) => {
             const parts = clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? who(x.person) : room(x.room)));
             return h('div', {
@@ -676,7 +749,7 @@
         if (place.some((c) => c < 0)) { msg.textContent = ''; return; }
         const ok = place.every((c, p) => c === pz.sol[p]);
         if (!ok) {
-          msg.replaceChildren('Iedereen staat, maar nog niet alles klopt. ', h('b', null, 'Controleer de aanwijzingen.'));
+          msg.replaceChildren(T('Everyone is placed, but not everything adds up yet. ', 'Iedereen staat, maar nog niet alles klopt. '), h('b', null, T('Check the clues.', 'Controleer de aanwijzingen.')));
           ctx.sfx.bad();
           return;
         }
@@ -688,32 +761,33 @@
         const isBest = !isLevel && v === 'std' && !hints && ctx.setBest('time:' + level, t, 'min');
         persist();
         ctx.clearSave();
-        const m = pz.murderer, crime = pz.reg[pz.sol[pz.victim]], room = pz.rooms[crime];
-        msg.replaceChildren('De dader is ', h('b', null, pz.names[m]), '.');
+        const m = pz.murderer, crime = pz.reg[pz.sol[pz.victim]], room = rn(pz.rooms[crime]);
+        msg.replaceChildren(T('The murderer is ', 'De dader is '), h('b', null, nm(pz.names[m])), '.');
         cells.forEach((c, i) => c.classList.toggle('crime', pz.reg[i] === crime));
         setTimeout(() => ctx.finish({
           win: true, score: t, hints, data: { level, var: v, limit, nocross, n: pz.N },
-          title: 'Zaak opgelost',
-          text: `<b style="color:var(--ink)">${pz.names[m]}</b> was als enige samen met ${pz.names[pz.victim]} in de ${room}. De dader is ontmaskerd.`,
-          stats: [['Tijd', ctx.fmtTime(t), isBest], ['Hints', hints], ['Opgelost', solved]],
-          again: 'Nieuwe zaak',
+          title: T('Case solved', 'Zaak opgelost'),
+          text: T(`<b style="color:var(--ink)">${nm(pz.names[m])}</b> was the only one in the ${room.toLowerCase()} with ${nm(pz.names[pz.victim])}. The murderer has been unmasked.`,
+            `<b style="color:var(--ink)">${pz.names[m]}</b> was als enige samen met ${pz.names[pz.victim]} in de ${room}. De dader is ontmaskerd.`),
+          stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), isBest], ['Hints', hints], [T('Solved', 'Opgelost'), solved]],
+          again: T('New case', 'Nieuwe zaak'),
         }), 900);
       }
 
       function timeUp() {
         finished = true; timer.stop();
         ctx.clearSave();
-        ctx.finish({ win: false, score: limit, hints, data: { level, var: v, limit, nocross, n: pz.N }, title: 'De tijd is om', text: 'De dader is ontsnapt. Je had ' + ctx.fmtTime(limit) + ' voor deze zaak.', stats: [['Geplaatst', place.filter((c) => c >= 0).length + '/' + pz.P]] });
+        ctx.finish({ win: false, score: limit, hints, data: { level, var: v, limit, nocross, n: pz.N }, title: T('Time’s up', 'De tijd is om'), text: T('The murderer got away. You had ' + ctx.fmtTime(limit) + ' for this case.', 'De dader is ontsnapt. Je had ' + ctx.fmtTime(limit) + ' voor deze zaak.'), stats: [[T('Placed', 'Geplaatst'), place.filter((c) => c >= 0).length + '/' + pz.P]] });
       }
 
       function hint() {
         if (finished) return;
-        // eerst een verkeerd geplaatste persoon aanwijzen, anders iemand die nog ontbreekt plaatsen
+        // first point out a misplaced person, otherwise place someone who is still missing
         let p = range(pz.P).find((k) => place[k] >= 0 && place[k] !== pz.sol[k]);
         if (p != null) {
           cells[place[p]]._wrong = true;
           renderCells();
-          ctx.toast(pz.names[p] + ' staat nog niet goed');
+          ctx.toast(T(nm(pz.names[p]) + ' isn’t in the right place yet', pz.names[p] + ' staat nog niet goed'));
           hints++; persist();
           return;
         }
@@ -725,7 +799,7 @@
         place[p] = pz.sol[p];
         hints++;
         timer.start();
-        ctx.toast(pz.names[p] + ' is geplaatst');
+        ctx.toast(T(nm(pz.names[p]) + ' has been placed', pz.names[p] + ' is geplaatst'));
         renderCells(); renderRoster(); persist(); check();
       }
 
@@ -738,12 +812,12 @@
             roster,
             h('div', { class: 'g-row' }, nocross ? null : modeSeg,
               ctx.btn('Hint', hint, '', 'bulb'),
-              ctx.btn('Wissen', () => { if (finished) return; place.fill(-1); marks = []; sel = 0; renderCells(); renderRoster(); persist(); msg.textContent = ''; }, 'ghost', 'erase')),
+              ctx.btn(T('Clear', 'Wissen'), () => { if (finished) return; place.fill(-1); marks = []; sel = 0; renderCells(); renderRoster(); persist(); msg.textContent = ''; }, 'ghost', 'erase')),
             msg),
           h('div', { class: 'md-side' },
             clueBox,
-            h('div', { class: 'md-rule' }, 'Eén persoon per rij en kolom. De dader is de enige verdachte in dezelfde kamer als ', h('b', null, pz.names[pz.victim]), '.'),
-            nocross ? null : h('div', { class: 'g-row', style: { justifyContent: 'flex-start' } }, ctx.toggle('Hulparcering', ctx.setting('assist', true), (x) => { ctx.setSetting('assist', x); renderCells(); })))));
+            h('div', { class: 'md-rule' }, T('One person per row and column. The murderer is the only suspect in the same room as ', 'Eén persoon per rij en kolom. De dader is de enige verdachte in dezelfde kamer als '), h('b', null, nm(pz.names[pz.victim])), '.'),
+            nocross ? null : h('div', { class: 'g-row', style: { justifyContent: 'flex-start' } }, ctx.toggle(T('Helper shading', 'Hulparcering'), ctx.setting('assist', true), (x) => { ctx.setSetting('assist', x); renderCells(); })))));
 
       sel = Math.max(0, place.findIndex((c) => c < 0));
       renderCells(); renderRoster(); renderClues();
@@ -753,5 +827,5 @@
     },
   });
 
-  App.moorddoku = { generate, solve }; // exposed for tests
+  App.murderdoku = { generate, solve }; // exposed for tests
 })();

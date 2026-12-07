@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-/* Deelafbeelding voor links (Open Graph, 1200×630):  node tools/og.mjs  (vraagt npm ci voor Playwright)
-   Logo, kop en een raster echte speltegels in de stijl van de app. Schrijft icons/og.png.
-   Opnieuw draaien als het logo of de spellen flink veranderen; het aantal spellen staat er bewust niet in. */
+/* Share image for links (Open Graph, 1200×630):  node tools/og.mjs  (needs npm ci for Playwright)
+   Logo, heading and a grid of real game tiles in the app's style. Writes icons/og.png.
+   Run again when the logo or the games change a lot; the number of games is deliberately left out. */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './version.mjs';
 import { games } from './seo.mjs';
 import { tile, mark } from './logo.mjs';
 
-const pick = ['moorddoku', 'sudoku', 'woordjacht', 'slang', 'vieropeenrij', 'solitaire', 'quiz', 'memory', 'zeeslag', 'pesten', 'nonogram', 'reversi'];
+const pick = ['murderdoku', 'sudoku', 'word-hunt', 'snake', 'four-in-a-row', 'solitaire', 'quiz', 'memory', 'sea-battle', 'crazy-eights', 'nonogram', 'reversi'];
 const list = games();
 const tiles = pick.map((id) => list.find((g) => g.id === id)).filter((g) => g && g.art).slice(0, 12);
 
@@ -32,8 +32,8 @@ const page = `<!DOCTYPE html><html><head><style>
 </style></head><body>
   <div class="l">
     <div class="brand"><svg viewBox="0 0 48 48">${tile()}${mark()}</svg>Playdeck</div>
-    <h1>Gratis spellen.<br>Eén app.<br><span>Ook zonder internet.</span></h1>
-    <div class="tags"><b class="y">Open source</b><b>Geen account nodig</b><b>Geen advertenties</b></div>
+    <h1>Free games.<br>One app.<br><span>Even without internet.</span></h1>
+    <div class="tags"><b class="y">Open source</b><b>No account needed</b><b>No ads</b></div>
   </div>
   <div class="r"><div class="g">${tiles.map((g) => `<svg viewBox="0 0 48 48">${g.art}</svg>`).join('')}</div></div>
 </body></html>`;

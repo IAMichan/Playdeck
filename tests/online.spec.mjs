@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { skipIntros, watchErrors } from './helpers.mjs';
 
-/* Online spelen met een nagebootste Infaris Auth (anoniem account met botcontrole) en Data API.
-   Zonder service worker: WebKit laat verzoeken van een pagina onder een service worker niet nabootsen. */
+/* Online play with a simulated Infaris Auth (anonymous account with bot check) and Data API.
+   Without service worker: WebKit cannot simulate requests from a page under a service worker. */
 test.use({ serviceWorkers: 'block' });
 
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
@@ -42,7 +42,7 @@ async function fakeServer(context) {
   return calls;
 }
 
-test('online spelen maakt een anoniem account aan en een speler', async ({ page, context }) => {
+test('online play creates an anonymous account and a player', async ({ page, context }) => {
   const calls = await fakeServer(context);
   const errors = watchErrors(page);
   await skipIntros(page);
@@ -53,21 +53,21 @@ test('online spelen maakt een anoniem account aan en een speler', async ({ page,
   expect(calls).toContain('sk_register (token)');
   expect(calls).toContain('sk_friends (token)');
   expect(calls).not.toContain('sk_claim (token)');
-  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:p:p1:online')));
+  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:p:p1:online')));
   expect(online).toMatchObject({ id: 'nieuw-id', secret: 'geheim', owner: ANON_USER });
   expect(errors).toEqual([]);
 });
 
-test('een speler van voor de accounts wordt met zijn geheim overgenomen', async ({ page, context }) => {
+test('a player from before accounts is taken over with its secret', async ({ page, context }) => {
   const calls = await fakeServer(context);
   await skipIntros(page);
   await page.addInitScript(() => {
-    if (!localStorage.getItem('speelkamer:p:p1:online')) localStorage.setItem('speelkamer:p:p1:online', JSON.stringify({ id: 'oud-id', secret: 'oud-geheim', friend_code: 'OUD123' }));
+    if (!localStorage.getItem('playdeck:p:p1:online')) localStorage.setItem('playdeck:p:p1:online', JSON.stringify({ id: 'oud-id', secret: 'oud-geheim', friend_code: 'OUD123' }));
   });
   await page.goto('./#/friends');
   await expect(page.getByText('OUD123')).toBeVisible();
   expect(calls).toContain('sk_claim (token)');
   expect(calls).not.toContain('sk_register (token)');
-  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('speelkamer:p:p1:online')));
+  const online = await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:p:p1:online')));
   expect(online).toMatchObject({ id: 'oud-id', owner: ANON_USER });
 });

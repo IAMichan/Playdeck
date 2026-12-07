@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { encrypt, importVapid, vapidHeader, b64url, unb64url } from '../server/functions/beurtpush/webpush.js';
-import { drain, message } from '../server/functions/beurtpush/index.js';
+import { encrypt, importVapid, vapidHeader, b64url, unb64url } from '../server/functions/turn-push/webpush.js';
+import { drain, message } from '../server/functions/turn-push/index.js';
 
-/* De pushdienst (server/functions/beurtpush) zonder browser: versleuteling volgens RFC 8291 terugrekenen
-   zoals een toestel dat doet, de VAPID-handtekening controleren en een ronde versturen met een nagebootste
-   Data API en pushdienst. */
+/* The push service (server/functions/turn-push) without a browser: reverse the RFC 8291 encryption
+   the way a device does, verify the VAPID signature and send a round with a mocked
+   Data API and push service. */
 
 const subtle = globalThis.crypto.subtle;
 const enc = new TextEncoder();
@@ -12,7 +12,7 @@ async function hkdf(salt, ikm, info, n) {
   const k = await subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
   return new Uint8Array(await subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, k, n * 8));
 }
-/** Een toestel: sleutelpaar en auth-geheim, plus ontsleutelen zoals de browser het doet. */
+/** A device: key pair and auth secret, plus decrypting the way the browser does. */
 async function device() {
   const kp = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const pub = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
@@ -27,7 +27,7 @@ async function device() {
       const ikm = await hkdf(auth, shared, info, 32);
       const key = await subtle.importKey('raw', await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['decrypt']);
       const plain = new Uint8Array(await subtle.decrypt({ name: 'AES-GCM', iv: await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12) }, key, cipher));
-      expect(plain[plain.length - 1]).toBe(2); // laatste record
+      expect(plain[plain.length - 1]).toBe(2); // last record
       return new TextDecoder().decode(plain.slice(0, -1));
     },
   };
@@ -37,14 +37,14 @@ async function vapidJwk() {
   return subtle.exportKey('jwk', k.privateKey);
 }
 
-test.describe('pushdienst voor beurtmeldingen', () => {
-  test('versleutelt zoals een toestel het kan lezen', async () => {
+test.describe('push service for turn notifications', () => {
+  test('encrypts so a device can read it', async () => {
     const d = await device();
     const body = await encrypt(JSON.stringify({ title: 'Jij bent aan zet', é: '✓' }), d.p256dh, d.auth);
     expect(JSON.parse(await d.decrypt(body))).toEqual({ title: 'Jij bent aan zet', é: '✓' });
   });
 
-  test('VAPID-handtekening klopt en noemt de pushdienst', async () => {
+  test('VAPID signature is valid and names the push service', async () => {
     const v = await importVapid(await vapidJwk());
     const hdr = await vapidHeader('https://web.push.apple.com/abc', v, 'https://playdeck.infaris.app');
     const [, jwt, k] = /^vapid t=([^,]+), k=(.+)$/.exec(hdr);
@@ -56,19 +56,19 @@ test.describe('pushdienst voor beurtmeldingen', () => {
     expect(claims.exp * 1000 - Date.now()).toBeLessThanOrEqual(24 * 3600 * 1000);
   });
 
-  test('een ronde: versturen, verdwenen toestellen vergeten', async () => {
+  test('one round: send, forget devices that are gone', async () => {
     const d = await device(), seen = [];
     const fetchFake = async (url, o) => {
       const args = o.body && typeof o.body === 'string' ? JSON.parse(o.body) : null;
       if (url.endsWith('/rpc/sk_push_take')) {
-        expect(args.p_token).toBe('geheim');
+        expect(args.p_token).toBe('secret');
         const first = !seen.includes('take'); seen.push('take');
         return Response.json(first ? [
-          { id: 1, game_id: 'g1', game: 'schaken', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
-          { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/weg', p256dh: d.p256dh, auth: d.auth },
+          { id: 1, game_id: 'g1', game: 'chess', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
+          { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/gone', p256dh: d.p256dh, auth: d.auth },
         ] : []);
       }
-      if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: leeg antwoord, zoals de Data API
+      if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: empty response, like the Data API
       if (url.endsWith('/ok')) {
         expect(o.headers['Content-Encoding']).toBe('aes128gcm');
         seen.push(JSON.parse(await d.decrypt(o.body)));
@@ -79,20 +79,30 @@ test.describe('pushdienst voor beurtmeldingen', () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = fetchFake;
     try {
-      const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'geheim', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
+      const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'secret', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
       expect(r).toEqual({ sent: 1, gone: 1, failed: 0 });
     } finally { globalThis.fetch = realFetch; }
-    expect(seen).toContainEqual({ title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.', url: '#/beurt/g1', tag: 'beurt-g1' });
-    expect(seen).toContain('forget https://push.example/weg');
+    expect(seen).toContainEqual({ title: 'Your move', body: 'Anna made a move in Chess.', url: '#/turn/g1', tag: 'turn-g1', nl: { title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.' } });
+    expect(seen).toContain('forget https://push.example/gone');
   });
 
-  test('teksten van de meldingen', () => {
-    const m = (kind, result) => message({ kind, result, game: 'woordbord', game_id: 'x', from: 'Anna' });
+  test('notification texts', () => {
+    const m = (kind, result) => message({ kind, result, game: 'word-board', game_id: 'x', from: 'Anna' });
+    expect(m('challenge').body).toBe('Anna challenges you to Word Board. Anna goes first.');
+    expect(m('join').title).toBe('Your move');
+    expect(m('resign').title).toBe('You won!');
+    expect(m('end', -1).body).toBe('Anna wins Word Board.');
+    expect(m('end', 0).title).toBe('Draw');
+    expect(message({ kind: 'turn', game: 'onbekend', game_id: 'x' }).body).toBe('Your opponent made a move in a game.');
+  });
+
+  test('notification texts in Dutch', () => {
+    const m = (kind, result) => message({ kind, result, game: 'word-board', game_id: 'x', from: 'Anna' }, 'nl');
     expect(m('challenge').body).toBe('Anna daagt je uit voor Woordbord. Anna begint.');
     expect(m('join').title).toBe('Jij bent aan zet');
     expect(m('resign').title).toBe('Gewonnen!');
     expect(m('end', -1).body).toBe('Anna wint Woordbord.');
     expect(m('end', 0).title).toBe('Gelijkspel');
-    expect(message({ kind: 'turn', game: 'onbekend', game_id: 'x' }).body).toBe('Je tegenstander heeft gezet in een potje.');
+    expect(message({ kind: 'turn', game: 'onbekend', game_id: 'x' }, 'nl').body).toBe('Je tegenstander heeft gezet in een potje.');
   });
 });

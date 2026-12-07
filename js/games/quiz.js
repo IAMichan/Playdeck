@@ -1,6 +1,7 @@
 (function () {
-  const CATS = { A: 'Aardrijkskunde', G: 'Geschiedenis', N: 'Natuur', S: 'Sport', M: 'Muziek', F: 'Film & tv', W: 'Wetenschap', T: 'Taal', E: 'Eten', B: 'Nederland & België', L: 'Algemeen', K: 'Kunst & boeken', R: 'Ruimte', Z: 'Lichaam', V: 'Techniek', D: 'Dieren' };
-  // Per regel: categorie|vraag|goed antwoord|fout|fout|fout
+  const T = App.T;
+  const CATS = { A: T('Geography', 'Aardrijkskunde'), G: T('History', 'Geschiedenis'), N: T('Nature', 'Natuur'), S: T('Sport', 'Sport'), M: T('Music', 'Muziek'), F: T('Film & TV', 'Film & tv'), W: T('Science', 'Wetenschap'), T: T('Language', 'Taal'), E: T('Food', 'Eten'), B: T('World Cultures', 'Nederland & België'), L: T('General', 'Algemeen'), K: T('Art & Books', 'Kunst & boeken'), R: T('Space', 'Ruimte'), Z: T('Human Body', 'Lichaam'), V: T('Technology', 'Techniek'), D: T('Animals', 'Dieren') };
+  // Per line: category|question|correct answer|wrong|wrong|wrong
   const RAW = `A|Wat is de hoofdstad van Australië?|Canberra|Sydney|Melbourne|Perth
 A|Wat is de hoofdstad van Canada?|Ottawa|Toronto|Montreal|Vancouver
 A|Wat is de langste rivier van Europa?|Wolga|Donau|Rijn|Loire
@@ -583,8 +584,600 @@ D|Hoe heet het stadium tussen rups en vlinder?|Pop|Larve|Ei|Nimf
 D|Welk dier kan zijn staart loslaten om te ontsnappen?|Hagedis|Slang|Kikker|Schildpad
 D|Hoe heet een mannetjeseend?|Woerd|Gander|Haan|Ram
 D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
+  // English question bank: same categories and structure. Netherlands-specific questions are replaced by international ones.
+  const RAW_EN = `A|What is the capital of Australia?|Canberra|Sydney|Melbourne|Perth
+A|What is the capital of Canada?|Ottawa|Toronto|Montreal|Vancouver
+A|What is the longest river in Europe?|Volga|Danube|Rhine|Loire
+A|Which country has the largest area in the world?|Russia|Canada|China|United States
+A|What is the highest mountain in the world?|Mount Everest|K2|Kilimanjaro|Mont Blanc
+A|On which continent is Egypt?|Africa|Asia|Europe|Oceania
+A|What is the capital of Spain?|Madrid|Barcelona|Seville|Valencia
+A|Which ocean is the largest?|Pacific Ocean|Atlantic Ocean|Indian Ocean|Arctic Ocean
+A|What is the capital of Norway?|Oslo|Bergen|Stockholm|Copenhagen
+A|Which city does the Seine flow through?|Paris|Lyon|Marseille|Bordeaux
+A|What is the capital of Japan?|Tokyo|Kyoto|Osaka|Seoul
+A|Which country is shaped like a boot?|Italy|Greece|Spain|Portugal
+A|What is the largest desert in Africa?|Sahara|Kalahari|Namib|Gobi
+A|What is the capital of Turkey?|Ankara|Istanbul|Izmir|Antalya
+A|On which continent is the Amazon?|South America|Africa|Asia|North America
+A|What is the capital of Portugal?|Lisbon|Porto|Faro|Madrid
+A|Which sea lies between Europe and Africa?|Mediterranean Sea|Red Sea|Black Sea|Caspian Sea
+A|What is the capital of Greece?|Athens|Thessaloniki|Sparta|Heraklion
+A|Which country lies in the Pyrenees between France and Spain?|Andorra|Monaco|Liechtenstein|San Marino
+A|What is the capital of Ireland?|Dublin|Belfast|Cork|Galway
+A|On which island is the volcano Mount Etna?|Sicily|Sardinia|Corsica|Crete
+A|What is the capital of Egypt?|Cairo|Alexandria|Luxor|Giza
+A|Which country has the most people in South America?|Brazil|Argentina|Colombia|Peru
+A|What is the smallest country in the world?|Vatican City|Monaco|San Marino|Malta
+A|What is the capital of Italy?|Rome|Milan|Naples|Turin
+A|What is the capital of Sweden?|Stockholm|Gothenburg|Malmö|Uppsala
+A|What is the capital of Denmark?|Copenhagen|Aarhus|Odense|Oslo
+A|What is the capital of Finland?|Helsinki|Turku|Tampere|Tallinn
+A|What is the capital of Austria?|Vienna|Salzburg|Innsbruck|Graz
+A|What is the capital of Poland?|Warsaw|Kraków|Gdańsk|Wrocław
+A|What is the capital of Hungary?|Budapest|Debrecen|Vienna|Prague
+A|What is the capital of the Czech Republic?|Prague|Brno|Bratislava|Vienna
+A|What is the capital of Argentina?|Buenos Aires|Córdoba|Rosario|Montevideo
+A|What is the capital of Kenya?|Nairobi|Mombasa|Kampala|Dar es Salaam
+A|What is the capital of India?|New Delhi|Mumbai|Kolkata|Bangalore
+A|What is the capital of China?|Beijing|Shanghai|Hong Kong|Guangzhou
+A|What is the capital of Brazil?|Brasília|Rio de Janeiro|São Paulo|Salvador
+A|What is the capital of the United States?|Washington, D.C.|New York|Los Angeles|Chicago
+A|What is the capital of Russia?|Moscow|Saint Petersburg|Kyiv|Minsk
+A|Which river flows through London?|Thames|Seine|Danube|Tyne
+A|Which river flows through both Vienna and Budapest?|Danube|Rhine|Elbe|Volga
+A|What is the longest river in Africa?|Nile|Congo|Niger|Zambezi
+A|In which country is the city of Marrakesh?|Morocco|Egypt|Tunisia|Algeria
+A|Which country is the only one with a national flag that is not rectangular or square?|Nepal|Bhutan|Switzerland|Vatican City
+A|On which continent is Mongolia?|Asia|Europe|Africa|Oceania
+A|Which ocean lies between Africa and Australia?|Indian Ocean|Pacific Ocean|Atlantic Ocean|Arctic Ocean
+A|What is the highest mountain in Africa?|Kilimanjaro|Mount Kenya|Toubkal|Mount Stanley
+A|Which country is known as the Land of the Rising Sun?|Japan|China|Thailand|South Korea
+A|In which country is the Cape of Good Hope?|South Africa|Namibia|Australia|Chile
+A|Which major city lies in both Europe and Asia?|Istanbul|Cairo|Athens|Moscow
+A|In which sea do you float easily because of all the salt?|Dead Sea|Red Sea|North Sea|Baltic Sea
+G|In which year did World War II begin in Europe?|1939|1914|1940|1945
+G|In which year did the Berlin Wall fall?|1989|1991|1985|1979
+G|Who was the first person to walk on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|Michael Collins
+G|In which year did humans first land on the Moon?|1969|1965|1972|1959
+G|Which people built the pyramids of Giza?|The ancient Egyptians|The Romans|The Greeks|The Maya
+G|Who reached the Americas in 1492 for the Spanish crown?|Christopher Columbus|Vasco da Gama|Ferdinand Magellan|Abel Tasman
+G|In which year did World War II end?|1945|1944|1946|1950
+G|Which French emperor lost the Battle of Waterloo?|Napoleon Bonaparte|Louis XIV|Charlemagne|Louis XVI
+G|In which country is the Great Wall?|China|Mongolia|Japan|Korea
+G|Which ship sank in 1912 after hitting an iceberg?|Titanic|Lusitania|Bismarck|Britannic
+G|Who was the first president of the United States?|George Washington|Abraham Lincoln|Thomas Jefferson|John Adams
+G|In which city was Julius Caesar assassinated?|Rome|Athens|Alexandria|Naples
+G|In which year did World War I begin?|1914|1912|1916|1918
+G|Who wrote a famous diary while hiding in a secret annexe in Amsterdam?|Anne Frank|Helen Keller|Virginia Woolf|Marie Curie
+G|Which civilisation built Machu Picchu?|The Inca|The Aztecs|The Maya|The Olmecs
+G|In which year was the Bastille stormed, starting the French Revolution?|1789|1689|1815|1848
+G|Who invented printing with movable type in Europe?|Johannes Gutenberg|Leonardo da Vinci|Galileo Galilei|Erasmus
+G|Which city was buried by Mount Vesuvius in the year 79?|Pompeii|Rome|Florence|Venice
+G|Who was the first person in space?|Yuri Gagarin|Neil Armstrong|John Glenn|Valentina Tereshkova
+G|Which Dutch explorer is Tasmania named after?|Abel Tasman|Willem Barentsz|James Cook|Henry Hudson
+G|In which year did euro coins and notes come into circulation?|2002|1999|2000|2004
+G|Which queen ruled the United Kingdom for more than 63 years in the 19th century?|Victoria|Elizabeth I|Anne|Mary
+G|The planet Venus is named after the Roman goddess of what?|Love|War|The hunt|The harvest
+G|Who painted 'The Night Watch'?|Rembrandt van Rijn|Johannes Vermeer|Vincent van Gogh|Frans Hals
+G|Which country gave the Statue of Liberty to the United States?|France|England|Spain|The Netherlands
+G|Who was the first emperor of the Roman Empire?|Augustus|Julius Caesar|Nero|Caligula
+G|In which year was the Berlin Wall built?|1961|1945|1953|1968
+G|Which French heroine was burned at the stake in 1431?|Joan of Arc|Marie Antoinette|Marie Curie|Catherine de' Medici
+G|Whose almost untouched tomb was discovered in 1922?|Tutankhamun|Ramesses II|Khufu|Akhenaten
+G|Which US president issued the Emancipation Proclamation during the Civil War?|Abraham Lincoln|George Washington|Thomas Jefferson|Ulysses S. Grant
+G|Who led India's independence movement through non-violent resistance?|Mahatma Gandhi|Jawaharlal Nehru|Nelson Mandela|Martin Luther King Jr.
+G|Which South African spent 27 years in prison and later became president?|Nelson Mandela|Desmond Tutu|Thabo Mbeki|Steve Biko
+G|Which American minister gave the 'I Have a Dream' speech?|Martin Luther King Jr.|Malcolm X|Barack Obama|Jesse Jackson
+G|In which year was the Battle of Hastings fought?|1066|966|1166|1215
+G|Which charter did King John of England agree to in 1215?|Magna Carta|Bill of Rights|Domesday Book|Act of Union
+G|Which empire was founded by Genghis Khan?|The Mongol Empire|The Ottoman Empire|The Persian Empire|The Roman Empire
+G|In which year was the US Declaration of Independence adopted?|1776|1789|1812|1607
+G|Who was the British prime minister for most of World War II?|Winston Churchill|Neville Chamberlain|Clement Attlee|Margaret Thatcher
+G|On which ship did Charles Darwin sail around the world?|HMS Beagle|HMS Victory|Endeavour|Mayflower
+G|Which Roman emperor ordered a wall to be built across northern Britain in AD 122?|Hadrian|Nero|Augustus|Trajan
+G|Who was the first woman to fly solo across the Atlantic?|Amelia Earhart|Bessie Coleman|Amy Johnson|Valentina Tereshkova
+G|Which Portuguese explorer was the first European to reach India by sea, in 1498?|Vasco da Gama|Christopher Columbus|James Cook|Abel Tasman
+G|Which of the Seven Wonders of the Ancient World still stands?|The Great Pyramid of Giza|The Lighthouse of Alexandria|The Hanging Gardens of Babylon|The Statue of Zeus
+G|Who was the first to reach the South Pole, in 1911?|Roald Amundsen|Robert Scott|Ernest Shackleton|Fridtjof Nansen
+G|Which general from Carthage crossed the Alps with elephants?|Hannibal|Scipio|Julius Caesar|Alexander the Great
+G|On which ship did the Pilgrim Fathers sail to America in 1620?|Mayflower|Santa María|Batavia|Endeavour
+N|How many legs does a spider have?|Eight|Six|Ten|Twelve
+N|What is the largest animal that has ever lived?|Blue whale|African elephant|Tyrannosaurus|Sperm whale
+N|What is a baby kangaroo called?|Joey|Calf|Cub|Foal
+N|What is the fastest land animal?|Cheetah|Lion|Antelope|Horse
+N|How many hearts does an octopus have?|Three|One|Two|Eight
+N|What does a panda mainly eat?|Bamboo|Fish|Berries|Insects
+N|Which bird can fly backwards?|Hummingbird|Swallow|Sparrow|Falcon
+N|What is the process in which plants use sunlight to make sugar?|Photosynthesis|Evaporation|Pollination|Germination
+N|Which mammal can truly fly?|Bat|Flying squirrel|Flying fish|Sugar glider
+N|How many legs does an insect have?|Six|Four|Eight|Ten
+N|What is a group of wolves called?|Pack|Herd|Swarm|School
+N|Which animal has the longest neck?|Giraffe|Ostrich|Camel|Llama
+N|What is the larva of a frog called?|Tadpole|Caterpillar|Maggot|Pupa
+N|Which tree produces acorns?|Oak|Beech|Chestnut|Birch
+N|Which kind of flower does vanilla come from?|Orchid|Lily|Rose|Tulip
+N|What is the largest organ of the human body?|The skin|The liver|The lungs|The intestines
+N|Roughly how many bones does an adult human have?|206|156|306|256
+N|Which animal lays the largest eggs?|Ostrich|Emu|Crocodile|Penguin
+N|What are whales?|Mammals|Fish|Reptiles|Amphibians
+N|Where does a camel mainly store fat?|In its hump|In its legs|In its tail|In its neck
+N|Which animal is known as the king of the jungle?|Lion|Tiger|Elephant|Gorilla
+N|What is a male bee called?|Drone|Bumblebee|Worker|Queen
+N|Which season begins around 21 June in the northern hemisphere?|Summer|Spring|Autumn|Winter
+N|How many legs does a lobster have?|Ten|Eight|Six|Twelve
+N|Which striped animal belongs to the horse family?|Zebra|Okapi|Tapir|Giraffe
+N|What is a young cow called?|Calf|Foal|Lamb|Piglet
+N|What is a young horse called?|Foal|Calf|Piglet|Lamb
+N|What is a young pig called?|Piglet|Lamb|Calf|Cub
+N|What is a squirrel's nest called?|Drey|Den|Sett|Burrow
+N|What is a badger's home called?|Sett|Drey|Form|Nest
+N|Which conifer loses its needles in autumn?|Larch|Pine|Spruce|Yew
+N|What does a garden tulip usually grow from?|A bulb|A tuber|A cutting|A rhizome
+N|Which bird is a symbol of peace?|Dove|Swan|Stork|Eagle
+N|How many eyes does a spider usually have?|Eight|Two|Six|Four
+N|Which animal sleeps hanging upside down?|Bat|Owl|Squirrel|Koala
+N|What is the largest bird in the world?|Ostrich|Albatross|Condor|Emu
+N|Which substance makes leaves green?|Chlorophyll|Melanin|Carotene|Haemoglobin
+N|Which insect do beekeepers keep for honey?|Honeybee|Wasp|Bumblebee|Ant
+N|What are the small white flowers with a yellow centre that often grow in lawns?|Daisies|Buttercups|Dandelions|Poppies
+N|What do many swallows do in autumn?|Fly south|Hibernate|Change colour|Dig a nest underground
+S|How many players per team are on the pitch in football?|Eleven|Ten|Twelve|Nine
+S|How often are the Summer Olympic Games held?|Every four years|Every two years|Every three years|Every five years
+S|How many points is a touchdown worth in American football?|Six|Three|Seven|Two
+S|Which sport is played at Wimbledon?|Tennis|Golf|Cricket|Polo
+S|How long is a marathon?|42.195 km|40 km|21.1 km|50 km
+S|How many rings are in the Olympic symbol?|Five|Four|Six|Seven
+S|In which sport can you hit a hole-in-one?|Golf|Tennis|Baseball|Hockey
+S|How many players does a basketball team have on the court at once?|Five|Six|Seven|Four
+S|What colour is the jersey worn by the overall leader of the Tour de France?|Yellow|Green|Red|White
+S|How many squares are on a chessboard?|64|81|100|49
+S|In which sport do you hit a shuttlecock?|Badminton|Squash|Table tennis|Tennis
+S|In which sport do teams compete for the Stanley Cup?|Ice hockey|Basketball|Baseball|American football
+S|In which country did the Olympic Games originate?|Greece|Italy|France|Egypt
+S|How many pins are set up in ten-pin bowling?|Ten|Nine|Twelve|Eight
+S|Which country won the first football World Cup in 1930?|Uruguay|Brazil|Argentina|Italy
+S|How many sets must a man win to win a Grand Slam match?|Three|Two|Four|Five
+S|What is the highest possible score with three darts?|180|150|200|120
+S|In which sport does 'love' mean zero points?|Tennis|Golf|Cricket|Badminton
+S|How many minutes does a regular football match last, without stoppage time?|90|80|100|60
+S|In which sport are the terms 'strike' and 'home run' used?|Baseball|Cricket|Golf|Rugby
+S|What shape is a rugby ball?|Oval|Round|Square|Flat
+S|How many players does a volleyball team have on the court?|Six|Five|Seven|Eight
+S|Which city hosted the 2012 Summer Olympics?|London|Paris|Beijing|Madrid
+S|How many holes does a standard golf course have?|18|9|12|21
+S|In which sport do you do a 'slam dunk'?|Basketball|Volleyball|Tennis|Handball
+S|How long is an Olympic swimming pool?|50 metres|25 metres|100 metres|75 metres
+S|How long is a half marathon?|21.1 km|10 km|25 km|30 km
+S|Which country won the 2010 football World Cup?|Spain|Netherlands|Germany|Brazil
+S|Which country won the 2014 football World Cup?|Germany|Argentina|Brazil|Spain
+S|Which country won the 2018 football World Cup?|France|Croatia|Belgium|England
+S|Which country won the 2022 football World Cup?|Argentina|France|Morocco|Croatia
+S|How many players per team are on the ice in ice hockey, including the goalie?|Six|Five|Seven|Eleven
+S|On which surface is the French Open (Roland Garros) played?|Clay|Grass|Hard court|Carpet
+S|How many players are in a cricket team?|Eleven|Nine|Ten|Twelve
+S|In which sport did Lewis Hamilton win seven world titles?|Formula 1|Rallying|MotoGP|Cycling
+S|Which sprinter set the 100 metres world record of 9.58 seconds?|Usain Bolt|Carl Lewis|Tyson Gay|Yohan Blake
+S|How many points is a red ball worth in snooker?|One|Two|Five|Seven
+S|How many players does a rugby union team have on the pitch?|Fifteen|Eleven|Thirteen|Twelve
+S|What is the score in tennis called when both players have 40?|Deuce|Love|Advantage|Tiebreak
+M|How many strings does a standard guitar have?|Six|Four|Five|Seven
+M|Which composer went deaf and still wrote his Ninth Symphony?|Ludwig van Beethoven|Wolfgang Amadeus Mozart|Johann Sebastian Bach|Joseph Haydn
+M|How many keys does a standard piano have?|88|76|96|72
+M|Which country does the band ABBA come from?|Sweden|Norway|Denmark|Finland
+M|Which city did The Beatles come from?|Liverpool|London|Manchester|Birmingham
+M|Which instrument is not part of a drum kit?|Violin|Snare drum|Cymbal|Bass drum
+M|Who composed the opera 'The Magic Flute'?|Wolfgang Amadeus Mozart|Ludwig van Beethoven|Richard Wagner|Franz Schubert
+M|How many lines does a musical staff have?|Five|Four|Six|Seven
+M|Which singer was called 'The King of Pop'?|Michael Jackson|Elvis Presley|Prince|Freddie Mercury
+M|Which singer was called 'The King of Rock and Roll'?|Elvis Presley|Chuck Berry|Little Richard|Johnny Cash
+M|Which band had Freddie Mercury as its lead singer?|Queen|The Rolling Stones|Led Zeppelin|U2
+M|Which instrument family does the saxophone belong to?|Woodwind|Brass|Strings|Percussion
+M|What does 'forte' mean in music?|Loud|Soft|Fast|Slow
+M|How many players are in a string quartet?|Four|Three|Five|Six
+M|Which dance originally comes from Argentina?|Tango|Waltz|Salsa|Flamenco
+M|Who composed the ballet 'The Nutcracker'?|Pyotr Tchaikovsky|Igor Stravinsky|Sergei Rachmaninoff|Modest Mussorgsky
+M|Which instrument has pedals and strings, is plucked with the fingers and is often found in an orchestra?|Harp|Cello|Double bass|Guitar
+M|What is the largest string instrument in an orchestra?|Double bass|Cello|Viola|Violin
+M|Who composed 'The Four Seasons'?|Antonio Vivaldi|Johann Sebastian Bach|George Frideric Handel|Frédéric Chopin
+M|Which Polish composer wrote mainly for the piano?|Frédéric Chopin|Franz Liszt|Johannes Brahms|Edvard Grieg
+M|Which country won the 1974 Eurovision Song Contest with 'Waterloo'?|Sweden|Netherlands|United Kingdom|France
+M|What is a song for a solo singer in an opera called?|Aria|Chorale|Overture|Finale
+M|How many beats does a whole note (semibreve) last in 4/4 time?|Four|Two|Three|One
+M|How many strings does a violin have?|Four|Five|Six|Three
+M|Which band recorded 'Bohemian Rhapsody'?|Queen|The Beatles|ABBA|Pink Floyd
+M|Which singer had a worldwide hit with 'Like a Prayer'?|Madonna|Whitney Houston|Cher|Kylie Minogue
+M|Which country did Johann Strauss II, composer of 'The Blue Danube', come from?|Austria|Germany|Hungary|Czech Republic
+M|What does 'piano' mean as an instruction in sheet music?|Soft|Loud|Fast|Slow
+M|Who composed 'Für Elise'?|Ludwig van Beethoven|Wolfgang Amadeus Mozart|Frédéric Chopin|Johann Sebastian Bach
+M|Which singer released the album '21', featuring 'Rolling in the Deep'?|Adele|Amy Winehouse|Lady Gaga|Taylor Swift
+M|Which American singer is known as the 'Queen of Soul'?|Aretha Franklin|Whitney Houston|Diana Ross|Tina Turner
+M|Which composer toured Europe as a child prodigy and wrote 'Eine kleine Nachtmusik'?|Wolfgang Amadeus Mozart|Joseph Haydn|Franz Schubert|Gustav Mahler
+M|Which instrument did Jimi Hendrix play?|Electric guitar|Drums|Piano|Saxophone
+M|Which band was made up of John, Paul, George and Ringo?|The Beatles|The Rolling Stones|The Who|The Kinks
+M|What is a duet?|A piece for two performers|A piece for one singer|A piece for four string players|A slow dance
+M|What is the stick a conductor uses to lead an orchestra called?|Baton|Bow|Drumstick|Plectrum
+M|What do you usually play a violin with?|A bow|A plectrum|A small hammer|A drumstick
+M|Which style of music originally comes from Jamaica?|Reggae|Tango|Flamenco|Polka
+M|Which British singer had a worldwide hit with 'Shape of You'?|Ed Sheeran|Harry Styles|Sam Smith|Lewis Capaldi
+F|What colour is Shrek?|Green|Blue|Yellow|Grey
+F|What is the name of the toy cowboy in 'Toy Story'?|Woody|Buzz|Andy|Rex
+F|In which film does Elsa sing 'Let It Go'?|Frozen|Tangled|Moana|Brave
+F|What is the name of the lion cub in 'The Lion King'?|Simba|Nala|Mufasa|Scar
+F|Which school of witchcraft and wizardry does Harry Potter attend?|Hogwarts|Durmstrang|Ilvermorny|Beauxbatons
+F|Which Steven Spielberg dinosaur film came out in 1993?|Jurassic Park|King Kong|Godzilla|Land of the Lost
+F|What is the name of the fish Marlin searches for in the 2003 Pixar film?|Nemo|Dory|Gill|Bruce
+F|What is the name of Tintin's dog?|Snowy|Scooby|Odie|Pluto
+F|What is the name of Walt Disney's famous mouse?|Mickey Mouse|Jerry|Speedy Gonzales|Stuart Little
+F|What colour are the Smurfs?|Blue|Green|Red|Purple
+F|Which villain with a permanent grin is Batman's great enemy?|The Joker|Lex Luthor|Magneto|Darth Vader
+F|Which 'Star Wars' character reveals 'I am your father'?|Darth Vader|Obi-Wan Kenobi|Yoda|Han Solo
+F|What is the name of the town where the Simpsons live?|Springfield|Shelbyville|Riverdale|Quahog
+F|In which comic series does Obelix appear?|Asterix|Tintin|Lucky Luke|The Smurfs
+F|Which cartoon character asks 'What's up, Doc?'|Bugs Bunny|Daffy Duck|Porky Pig|Tweety
+F|Which film award is a golden statuette presented in Hollywood?|Oscar|BAFTA|Palme d'Or|Golden Bear
+F|What is the top prize at the Cannes Film Festival called?|Palme d'Or|Golden Lion|Golden Bear|Golden Globe
+F|What is the name of the snowman in 'Frozen'?|Olaf|Sven|Kristoff|Hans
+F|Which superhero comes from the planet Krypton?|Superman|Spider-Man|Batman|Iron Man
+F|What is the name of Harry Potter's owl?|Hedwig|Errol|Pigwidgeon|Fawkes
+F|What happens to Pinocchio when he lies?|His nose grows|His ears grow|He turns blue|He shrinks
+F|In which fairy tale does a girl lose a glass slipper?|Cinderella|Snow White|Sleeping Beauty|Little Red Riding Hood
+F|How many dwarfs live with Snow White?|Seven|Five|Six|Eight
+F|Which character lives in a pineapple under the sea?|SpongeBob|Patrick|Squidward|Mr. Krabs
+F|What is the name of the grey wizard who helps Frodo in 'The Lord of the Rings'?|Gandalf|Dumbledore|Merlin|Radagast
+F|Who is the headmaster of Hogwarts in the first Harry Potter books?|Albus Dumbledore|Severus Snape|Minerva McGonagall|Rubeus Hagrid
+F|What kind of animal is Miffy?|A rabbit|A bear|A cat|A mouse
+F|Who created Miffy?|Dick Bruna|Beatrix Potter|Roald Dahl|A.A. Milne
+F|What is the name of the honey-loving bear from the Hundred Acre Wood?|Winnie-the-Pooh|Paddington|Baloo|Rupert
+F|What colour is the Pink Panther?|Pink|Purple|Red|Orange
+F|What is the name of the princess in Disney's 'Aladdin'?|Jasmine|Ariel|Belle|Mulan
+F|In which Pixar film is a clownfish the main character?|Finding Nemo|Shark Tale|The Little Mermaid|Ice Age
+F|What is the name of the mermaid in Disney's 'The Little Mermaid'?|Ariel|Elsa|Moana|Aurora
+F|What is the name of Han Solo's spaceship in 'Star Wars'?|Millennium Falcon|Enterprise|Death Star|Nostromo
+F|Which superhero is Peter Parker in everyday life?|Spider-Man|Batman|Superman|Iron Man
+F|Which actor played Jack in the 1997 film 'Titanic'?|Leonardo DiCaprio|Brad Pitt|Tom Cruise|Matt Damon
+F|In which city is the TV series 'Friends' set?|New York|Los Angeles|Chicago|Boston
+F|Which film won the very first Oscar for Best Animated Feature?|Shrek|Monsters, Inc.|Ice Age|Spirited Away
+F|Which comic cowboy shoots faster than his shadow?|Lucky Luke|Tintin|Asterix|Spirou
+F|Which Disney character is a duck in a sailor suit?|Donald Duck|Scrooge McDuck|Gladstone Gander|Gyro Gearloose
+F|Which uncle of Donald Duck loves to swim in his money bin?|Scrooge McDuck|Gladstone Gander|Gyro Gearloose|Ludwig Von Drake
+F|What are the names of Donald Duck's three nephews?|Huey, Dewey and Louie|Chip, Dale and Dot|Tom, Dick and Harry|Larry, Moe and Curly
+F|In which country is the story of Heidi set?|Switzerland|Austria|Germany|Norway
+W|What is the chemical formula of water?|H2O|CO2|O2|NaCl
+W|Which planet is closest to the Sun?|Mercury|Venus|Mars|Earth
+W|What is the largest planet in our solar system?|Jupiter|Saturn|Neptune|Uranus
+W|At how many degrees Celsius does water boil at sea level?|100|90|80|120
+W|Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Mercury
+W|What is the chemical symbol for gold?|Au|Ag|Go|Gd
+W|How many planets are in our solar system?|Eight|Nine|Seven|Ten
+W|Which gas do people mainly need to breathe in to survive?|Oxygen|Nitrogen|Carbon dioxide|Helium
+W|Who came up with the theory of relativity?|Albert Einstein|Isaac Newton|Niels Bohr|Stephen Hawking
+W|What does a thermometer measure?|Temperature|Air pressure|Wind speed|Humidity
+W|At what temperature does water freeze?|0 °C|−10 °C|4 °C|−4 °C
+W|Which planet has the most striking rings?|Saturn|Jupiter|Mars|Venus
+W|What is the chemical symbol for iron?|Fe|Ir|In|Zn
+W|What is the force that makes things fall to the ground?|Gravity|Magnetism|Friction|Thrust
+W|How many degrees are in a right angle?|90|45|180|60
+W|What is the unit of electric current?|Ampere|Volt|Watt|Ohm
+W|What is the fastest thing in the universe?|Light|Sound|A rocket|A comet
+W|What is the closest celestial body to Earth?|The Moon|Mars|The Sun|Venus
+W|Which scientist discovered penicillin?|Alexander Fleming|Louis Pasteur|Marie Curie|Robert Koch
+W|How many sides does a hexagon have?|Six|Five|Seven|Eight
+W|What is the square root of 144?|12|14|11|16
+W|Which part of a cell contains the DNA?|The nucleus|The cell membrane|The cytoplasm|The cell wall
+W|Which Dutch scientist was one of the first to see bacteria through a microscope he made himself?|Antonie van Leeuwenhoek|Robert Hooke|Galileo Galilei|Louis Pasteur
+W|What is 7 times 8?|56|54|48|64
+W|What is the chemical symbol for silver?|Ag|Au|Si|Sv
+W|What is the chemical symbol for sodium?|Na|N|So|Sd
+W|Which gas do plants give off during photosynthesis?|Oxygen|Carbon dioxide|Nitrogen|Hydrogen
+W|What is the chemical formula of carbon dioxide?|CO2|CO|C2O|H2O
+W|At how many degrees Fahrenheit does water boil at sea level?|212|100|180|32
+W|Which scientist described gravity, supposedly after seeing an apple fall?|Isaac Newton|Galileo Galilei|Albert Einstein|Johannes Kepler
+W|Who was the first woman to win a Nobel Prize?|Marie Curie|Rosalind Franklin|Lise Meitner|Ada Lovelace
+W|What is 15 percent of 200?|30|15|20|35
+W|What do the three angles of a triangle add up to?|180°|90°|360°|270°
+W|What is the smallest prime number?|2|1|3|0
+W|What do you call a number that can only be divided by 1 and itself?|Prime number|Square number|Fraction|Even number
+W|What does a barometer measure?|Air pressure|Temperature|Wind speed|Rainfall
+W|Which metal is liquid at room temperature?|Mercury|Lead|Tin|Aluminium
+W|What is the hardest natural substance?|Diamond|Granite|Iron|Quartz
+W|How many atoms make up a water molecule?|Three|Two|Four|Five
+T|What is the plural of 'child'?|Children|Childs|Childes|Childrens
+T|What is the plural of 'mouse' (the animal)?|Mice|Mouses|Meese|Mousen
+T|What is the plural of 'goose'?|Geese|Gooses|Geeses|Goosen
+T|What is a synonym for 'fast'?|Quick|Slow|Heavy|Large
+T|What is the opposite of 'old'?|Young|Big|Small|Wise
+T|What do you call a word that reads the same backwards, like 'level'?|Palindrome|Anagram|Synonym|Homonym
+T|What is the past tense of 'run'?|Ran|Runned|Runs|Running
+T|What does 'the apple doesn't fall far from the tree' mean?|Children take after their parents|Fruit is healthy|Good things come to those who wait|Don't rush
+T|Which of these words is an article?|The|And|On|With
+T|How many letters are there in the English alphabet?|26|24|28|25
+T|Which spelling is correct?|Necessary|Neccessary|Necesary|Neccesary
+T|What does 'to beat around the bush' mean?|To avoid getting to the point|To go hiking|To arrive late|To break something
+T|Which of these words is a verb?|Explain|Explanation|Explanatory|Explainer
+T|What do you call words with the same meaning?|Synonyms|Antonyms|Homophones|Anagrams
+T|What does 'to break the ice' mean?|To get a conversation going|To go skating|To ruin a plan|To cool something down
+T|What is the official language of Brazil?|Portuguese|Spanish|English|French
+T|What is the past tense of 'go'?|Went|Goed|Gone|Goes
+T|What is the sign '?' called?|Question mark|Exclamation mark|Semicolon|Colon
+T|What does 'to kill two birds with one stone' mean?|To achieve two things at once|To win a match|To start an argument|To work hard
+T|What is the female form of 'lion'?|Lioness|Lionelle|Lionette|Lioner
+T|In which language does 'merci' mean thank you?|French|Spanish|Italian|German
+T|What does the French word 'papillon' mean?|Butterfly|Paper|Fly|Bee
+T|Which of these words is an adjective?|Beautiful|Walk|House|Under
+T|What is the plural of 'city'?|Cities|Citys|Cityes|Citties
+T|What is the plural of 'knife'?|Knives|Knifes|Knifs|Knive
+T|What is the past tense of 'fly'?|Flew|Flied|Flown|Flyed
+T|What is the past tense of 'think'?|Thought|Thinked|Thank|Thunk
+T|What is the opposite of 'heavy'?|Light|Thick|Hard|Big
+T|What does 'to let the cat out of the bag' mean?|To reveal a secret|To rescue a pet|To be lazy|To go shopping
+T|What does it mean to buy something 'for a song'?|To buy it very cheaply|To pay a musician|To buy it on credit|To swap it for something
+T|What does 'to hit the nail on the head' mean?|To say exactly what is right|To break something|To work hard|To get angry
+T|What does 'once in a blue moon' mean?|Very rarely|Every month|At night|When it is cold
+T|What does 'a piece of cake' mean?|Something very easy|A dessert|A small part|A celebration
+T|What do you call a word with the opposite meaning?|Antonym|Synonym|Homonym|Pseudonym
+T|Which punctuation mark goes at the end of an exclamation?|Exclamation mark|Question mark|Comma|Semicolon
+T|In which language does 'gracias' mean thank you?|Spanish|Italian|Portuguese|French
+T|In which language does 'danke' mean thank you?|German|Swedish|English|Polish
+T|Which spelling is correct?|Definitely|Definately|Definitly|Defenitely
+T|What is the comparative of 'good'?|Better|Gooder|Best|More good
+E|Which country does pizza originally come from?|Italy|Greece|France|Spain
+E|What is the main ingredient of guacamole?|Avocado|Tomato|Cucumber|Peas
+E|Which plant does chocolate come from?|Cacao tree|Coffee plant|Sugar cane|Vanilla plant
+E|Which country does sushi come from?|Japan|China|Thailand|Korea
+E|What is tofu made from?|Soybeans|Rice|Milk|Chickpeas
+E|Which vegetable is used to make sauerkraut?|White cabbage|Spinach|Endive|Cauliflower
+E|Which grain is most bread made from?|Wheat|Rice|Maize|Millet
+E|What is hummus mainly made from?|Chickpeas|Lentils|Beans|Potatoes
+E|Which cheese has big holes?|Emmental|Brie|Feta|Mozzarella
+E|Which city is the Wiener Schnitzel named after?|Vienna|Berlin|Munich|Zurich
+E|Which fruit is yellow and curved?|Banana|Lemon|Pear|Pineapple
+E|What is the main ingredient of paella?|Rice|Pasta|Potato|Couscous
+E|Which country is famous for croissants and baguettes?|France|Italy|Belgium|Austria
+E|What is made from grapes?|Wine|Beer|Cider|Sake
+E|What is beer mainly made from?|Barley|Rice|Potatoes|Grapes
+E|Which herb is typical of pesto?|Basil|Parsley|Dill|Rosemary
+E|What colour is a kiwi fruit inside, usually?|Green|Orange|Red|Yellow
+E|Which country does the taco come from?|Mexico|Spain|Brazil|Argentina
+E|What kind of food is a chanterelle?|A mushroom|A fish|A cheese|A vegetable
+E|Which nut is used to make marzipan?|Almond|Walnut|Hazelnut|Peanut
+E|Which country is famous for haggis?|Scotland|Ireland|Wales|Iceland
+E|What are chips (fries) made from?|Potatoes|Corn|Rice|Flour
+E|What is a peanut really?|A legume|A tree nut|A flower seed|A grain
+E|Which country is famous for spaghetti?|Italy|Greece|Spain|Turkey
+E|Which country does Parmesan cheese come from?|Italy|France|Switzerland|Spain
+E|Which country does feta come from?|Greece|Turkey|Italy|Bulgaria
+E|Which country does Camembert come from?|France|Belgium|Switzerland|Italy
+E|Which country does the stroopwafel come from?|The Netherlands|Belgium|Denmark|Austria
+E|What is popcorn made from?|Corn|Rice|Wheat|Barley
+E|Which fruit is the main ingredient of ketchup?|Tomato|Red pepper|Strawberry|Beetroot
+E|What is butter made from?|Cream|Oil|Cheese|Eggs
+E|Which fish is traditionally used in British fish and chips?|Cod|Salmon|Tuna|Trout
+E|Which spice mainly gives curry powder its yellow colour?|Turmeric|Saffron|Paprika|Cinnamon
+E|Which country does goulash come from?|Hungary|Poland|Austria|Romania
+E|Which Spanish dish is a cold tomato soup?|Gazpacho|Paella|Tortilla|Churros
+E|Which Japanese dish is noodles served in a rich broth?|Ramen|Sushi|Tempura|Sashimi
+E|Which country does kimchi come from?|Korea|Japan|China|Vietnam
+E|Which fruit has its seeds on the outside?|Strawberry|Raspberry|Cherry|Grape
+E|Which fish does real caviar come from?|Sturgeon|Salmon|Cod|Tuna
+E|What is wasabi?|A spicy green paste|A type of rice|A sweet sauce|A Japanese noodle
+E|Which country does bratwurst come from?|Germany|Austria|Poland|Switzerland
+E|What makes bread dough rise?|Yeast|Salt|Sugar|Butter
+B|In which city is the Eiffel Tower?|Paris|Lyon|Brussels|Geneva
+B|In which country is the Taj Mahal?|India|Pakistan|Bangladesh|Nepal
+B|In which city is the Colosseum?|Rome|Athens|Naples|Istanbul
+B|In which country is the ancient rock city of Petra?|Jordan|Egypt|Syria|Lebanon
+B|In which country is Machu Picchu?|Peru|Bolivia|Ecuador|Chile
+B|Which city does the Christ the Redeemer statue look out over?|Rio de Janeiro|São Paulo|Lisbon|Buenos Aires
+B|In which city is the Sagrada Família?|Barcelona|Madrid|Seville|Valencia
+B|In which country is the temple complex of Angkor Wat?|Cambodia|Thailand|Vietnam|Laos
+B|In which city is the clock tower known as Big Ben?|London|Edinburgh|Dublin|Manchester
+B|In which country is Stonehenge?|England|Ireland|Scotland|France
+B|In which Italian city is the famous leaning tower?|Pisa|Florence|Venice|Verona
+B|Which city is home to the Kremlin and Red Square?|Moscow|Saint Petersburg|Warsaw|Kyiv
+B|In which city is the Brandenburg Gate?|Berlin|Munich|Vienna|Hamburg
+B|In which city is the Acropolis?|Athens|Rome|Istanbul|Sparta
+B|Which colours are on the flag of Japan?|Red and white|Red and yellow|Blue and white|Black and red
+B|What is in the middle of Canada's flag?|A maple leaf|A star|A beaver|A pine tree
+B|How many stars are on the flag of the United States?|50|48|52|13
+B|What are the colours of the Italian flag?|Green, white and red|Red, white and blue|Green, yellow and red|Blue, white and red
+B|Which country's flag is a red circle on a green background?|Bangladesh|Japan|Palau|Laos
+B|Which country's flag is a red square with a white cross in the middle?|Switzerland|Denmark|Norway|Austria
+B|What are the colours of the German flag?|Black, red and gold|Red, white and blue|Black, white and red|Green, white and red
+B|Which country's flag features a cedar tree?|Lebanon|Cyprus|Canada|Israel
+B|Which country's national anthem is 'La Marseillaise'?|France|Belgium|Switzerland|Canada
+B|Which country has the largest population in the world?|India|China|United States|Indonesia
+B|What is the currency of Japan?|Yen|Won|Yuan|Ringgit
+B|What is the currency of the United Kingdom?|Pound sterling|Euro|Dollar|Krone
+B|What is the currency of India?|Rupee|Rupiah|Baht|Dinar
+B|What is the currency of Switzerland?|Swiss franc|Euro|Krone|Schilling
+B|Which Hindu festival is famous for throwing coloured powder?|Holi|Diwali|Eid|Hanukkah
+B|In which country is the Day of the Dead (Día de los Muertos) a famous celebration?|Mexico|Spain|Brazil|Italy
+B|Which country celebrates Thanksgiving on the fourth Thursday of November?|United States|Canada|United Kingdom|Australia
+B|Which country is famous for its tulip fields and windmills?|The Netherlands|Denmark|Belgium|Switzerland
+B|Which of these is NOT part of the United Kingdom?|Republic of Ireland|Wales|Scotland|Northern Ireland
+B|Which two countries share the longest international border in the world?|Canada and the United States|Russia and China|Russia and Kazakhstan|Chile and Argentina
+B|What is the capital of New Zealand?|Wellington|Auckland|Christchurch|Queenstown
+B|Which country is the home of sumo wrestling?|Japan|China|Mongolia|Korea
+B|In which city are the headquarters of the United Nations?|New York|Geneva|Brussels|Vienna
+B|In which city is the official seat of the European Parliament?|Strasbourg|Brussels|Luxembourg|Geneva
+B|Which Paris landmark was built for the 1889 World's Fair?|Eiffel Tower|Arc de Triomphe|Notre-Dame|Louvre Pyramid
+B|Which landmark was built in Brussels for the 1958 World's Fair?|Atomium|Manneken Pis|Royal Palace|Berlaymont
+B|Which city is home to the statue of a little boy peeing, Manneken Pis?|Brussels|Amsterdam|Antwerp|Copenhagen
+B|Which city is home to the Little Mermaid statue?|Copenhagen|Oslo|Stockholm|Hamburg
+B|Which city is nicknamed 'the Big Apple'?|New York|Chicago|Los Angeles|Boston
+B|Which canal city is famous for its gondolas?|Venice|Amsterdam|Bruges|Stockholm
+B|Off the coast of which country is the Great Barrier Reef?|Australia|Indonesia|Philippines|New Zealand
+B|In which country is Mount Fuji?|Japan|China|South Korea|Indonesia
+B|Which British monarch was crowned in 2023?|Charles III|William V|George VII|Edward IX
+B|What is the national animal of Scotland?|The unicorn|The lion|The stag|The eagle
+L|How many days are in a leap year?|366|365|364|367
+L|How many minutes are in an hour?|60|100|50|90
+L|How many seconds are in a minute?|60|100|30|120
+L|Which colour do you get when you mix blue and yellow?|Green|Purple|Orange|Brown
+L|Which colour do you get when you mix red and white?|Pink|Orange|Purple|Brown
+L|How many days does February have in a normal year?|28|29|30|31
+L|Roughly how many weeks are in a year?|52|48|50|56
+L|How many sides does a triangle have?|Three|Four|Five|Six
+L|What is the eighth month of the year?|August|July|September|October
+L|How many zeros does a million have?|Six|Five|Seven|Nine
+L|What shape is a stop sign?|Octagon|Triangle|Circle|Square
+L|How many colours does a rainbow traditionally have?|Seven|Five|Six|Eight
+L|How many centimetres are in a metre?|100|10|1000|50
+L|How many grams are in a kilogram?|1000|100|500|10000
+L|What is the Roman numeral for 10?|X|V|L|C
+L|What is the Roman numeral for 50?|L|C|D|X
+L|How many players does a game of chess need?|Two|One|Three|Four
+L|How many dots are there in total on a standard die?|21|18|24|20
+L|Which day comes after Wednesday?|Thursday|Tuesday|Friday|Saturday
+L|How many hours are in a day?|24|12|36|48
+L|On which date is Halloween?|31 October|1 November|31 December|15 October
+L|How many cards are in a standard deck without jokers?|52|54|48|50
+L|Which gemstone is the hardest?|Diamond|Ruby|Sapphire|Emerald
+L|How many years have you been married at a silver wedding anniversary?|25|10|40|50
+L|How many years are in a century?|100|10|1000|50
+L|How many months of the year have 31 days?|Seven|Six|Five|Eight
+L|How many years are in a decade?|10|100|5|12
+L|How many is a dozen?|12|10|20|6
+L|Which colour do you get when you mix red and yellow?|Orange|Green|Purple|Brown
+L|Which colour do you get when you mix red and blue?|Purple|Green|Orange|Yellow
+L|Which emergency number works across the European Union?|112|911|999|110
+L|Which number do you call for emergencies in the United States?|911|112|999|000
+L|How many sides does an octagon have?|Eight|Six|Ten|Twelve
+L|How many minutes are in a quarter of an hour?|15|20|25|10
+L|How many corners does a square have?|Four|Three|Five|Six
+L|How many days does April have?|30|31|28|29
+L|How many years have you been married at a golden wedding anniversary?|50|25|40|60
+K|Who painted the 'Mona Lisa'?|Leonardo da Vinci|Michelangelo|Raphael|Rembrandt van Rijn
+K|Who painted 'The Starry Night'?|Vincent van Gogh|Claude Monet|Pablo Picasso|Paul Gauguin
+K|Which painter cut off part of his own ear?|Vincent van Gogh|Pablo Picasso|Salvador Dalí|Edvard Munch
+K|Who painted 'The Scream'?|Edvard Munch|Vincent van Gogh|Gustav Klimt|Egon Schiele
+K|Who painted 'The Milkmaid'?|Johannes Vermeer|Rembrandt van Rijn|Jan Steen|Frans Hals
+K|Which Spanish artist painted 'Guernica'?|Pablo Picasso|Salvador Dalí|Joan Miró|Francisco Goya
+K|Which painter is famous for his melting clocks?|Salvador Dalí|René Magritte|Pablo Picasso|Piet Mondrian
+K|Which Dutch artist painted blocks of red, yellow and blue between black lines?|Piet Mondrian|Wassily Kandinsky|Mark Rothko|M.C. Escher
+K|Which artist is famous for impossible staircases and interlocking figures?|M.C. Escher|Piet Mondrian|Andy Warhol|Vincent van Gogh
+K|Who painted the ceiling of the Sistine Chapel?|Michelangelo|Leonardo da Vinci|Raphael|Donatello
+K|In which museum does the 'Mona Lisa' hang?|The Louvre|The Rijksmuseum|The Prado|The Uffizi
+K|Who wrote 'Romeo and Juliet'?|William Shakespeare|Charles Dickens|Jane Austen|Oscar Wilde
+K|Who wrote 'Pride and Prejudice'?|Jane Austen|Charlotte Brontë|Emily Brontë|George Eliot
+K|Who wrote 'The Very Hungry Caterpillar'?|Eric Carle|Dr. Seuss|Maurice Sendak|Julia Donaldson
+K|Who wrote the Harry Potter books?|J.K. Rowling|Roald Dahl|J.R.R. Tolkien|C.S. Lewis
+K|Who wrote 'Charlie and the Chocolate Factory'?|Roald Dahl|Astrid Lindgren|Enid Blyton|Lewis Carroll
+K|Which Swedish author created Pippi Longstocking?|Astrid Lindgren|Selma Lagerlöf|Tove Jansson|Enid Blyton
+K|Which Danish author wrote 'The Ugly Duckling'?|Hans Christian Andersen|The Brothers Grimm|Charles Perrault|Roald Dahl
+K|Who wrote 'Don Quixote'?|Miguel de Cervantes|Dante Alighieri|Victor Hugo|Homer
+K|Which Greek epic tells of the long journey home of Odysseus?|The Odyssey|The Iliad|The Aeneid|The Divine Comedy
+K|Which Belgian painter wrote 'Ceci n'est pas une pipe' under a pipe?|René Magritte|James Ensor|Paul Delvaux|Peter Paul Rubens
+K|Which Flemish Baroque painter is famous for his full-figured women?|Peter Paul Rubens|Jan van Eyck|Pieter Bruegel the Elder|Hieronymus Bosch
+K|Who painted 'The Garden of Earthly Delights'?|Hieronymus Bosch|Rembrandt van Rijn|Pieter Bruegel the Elder|Jan Steen
+K|What is a sonnet?|A poem of fourteen lines|A play in five acts|A short story|A song for a choir
+K|What is the famous Greek statue of a woman without arms in the Louvre called?|Venus de Milo|Winged Victory of Samothrace|David|The Thinker
+K|Who made the sculpture 'The Thinker'?|Auguste Rodin|Michelangelo|Donatello|Henry Moore
+K|In which city is Michelangelo's original statue of 'David'?|Florence|Rome|Venice|Milan
+K|Who wrote the novel '1984'?|George Orwell|Aldous Huxley|Ray Bradbury|H.G. Wells
+K|Who wrote 'Alice's Adventures in Wonderland'?|Lewis Carroll|Charles Dickens|Beatrix Potter|Mark Twain
+K|Which artist is famous for paintings of Campbell's soup cans?|Andy Warhol|Roy Lichtenstein|Jackson Pollock|Keith Haring
+K|Who wrote 'The Hobbit'?|J.R.R. Tolkien|C.S. Lewis|Terry Pratchett|Philip Pullman
+R|What is the name of the star at the centre of our solar system?|The Sun|Sirius|Polaris|Vega
+R|Which planet is farthest from the Sun?|Neptune|Uranus|Saturn|Jupiter
+R|What is the name of the galaxy we live in?|The Milky Way|Andromeda|The Great Bear|Orion
+R|How long does Earth take to go once around the Sun?|About a year|A day|A month|A week
+R|How long does Earth take to spin once on its axis?|About a day|A year|A month|An hour
+R|Which planet is the largest after Jupiter?|Saturn|Neptune|Earth|Uranus
+R|Which planet is the hottest in our solar system?|Venus|Mercury|Mars|Jupiter
+R|Which body has no longer counted as a planet since 2006?|Pluto|Ceres|Eris|Mercury
+R|Who was the first woman in space?|Valentina Tereshkova|Sally Ride|Yuri Gagarin|Mae Jemison
+R|What was the name of the first artificial satellite, launched in 1957?|Sputnik 1|Apollo 1|Explorer 1|Vostok 1
+R|Which mission first landed people on the Moon in 1969?|Apollo 11|Apollo 13|Gemini 4|Sputnik 2
+R|What do you measure in light-years?|Distance|Time|Speed|Brightness
+R|What is a shooting star really?|A meteor burning up in the atmosphere|A star falling apart|A colliding comet|A satellite
+R|Who was the second person to walk on the Moon?|Buzz Aldrin|Michael Collins|John Glenn|Alan Shepard
+R|On which planet does the Great Red Spot, a huge storm, rage?|Jupiter|Mars|Saturn|Neptune
+R|What is the international space station orbiting Earth called?|ISS|Mir|Skylab|Hubble
+R|Which space telescope has been orbiting Earth since 1990?|Hubble|James Webb|Kepler|Spitzer
+R|Which space telescope was launched on Christmas Day 2021?|James Webb|Hubble|Kepler|Spitzer
+R|How many moons does Mars have?|Two|One|None|Four
+R|Which planet spins on its side as it orbits the Sun?|Uranus|Neptune|Venus|Saturn
+R|In which constellation is the North Star?|Ursa Minor|Ursa Major|Orion|Cassiopeia
+R|What is it called when the Moon blocks the Sun from our view?|Solar eclipse|Lunar eclipse|Supernova|Solstice
+R|Which planet is also called the evening star?|Venus|Mars|Jupiter|Mercury
+R|What was the name of the spacecraft that took Yuri Gagarin into space in 1961?|Vostok 1|Apollo 1|Sputnik 1|Soyuz 1
+Z|How many teeth does an adult usually have, including wisdom teeth?|32|28|30|36
+Z|How many baby teeth does a child usually have?|20|24|16|28
+Z|Which organ pumps blood around the body?|The heart|The lungs|The liver|The kidneys
+Z|Which organs filter the blood and make urine?|The kidneys|The liver|The stomach|The spleen
+Z|Where is the smallest bone in your body?|In the ear|In the toe|In the finger|In the nose
+Z|What is the longest bone in the human body?|The thigh bone (femur)|The shin bone|The upper arm bone|The collarbone
+Z|Which blood type is known as the universal donor?|O negative|AB positive|A positive|B negative
+Z|Which vitamin does your skin make in sunlight?|Vitamin D|Vitamin C|Vitamin A|Vitamin B12
+Z|Which vitamin are oranges rich in?|Vitamin C|Vitamin D|Vitamin K|Vitamin E
+Z|What is the substance in red blood cells that carries oxygen?|Haemoglobin|Melanin|Insulin|Keratin
+Z|Which hormone lowers the amount of sugar in your blood?|Insulin|Adrenaline|Melatonin|Cortisol
+Z|Which is the largest muscle in the human body?|The gluteus maximus|The biceps|The heart muscle|The calf muscle
+Z|How many chambers does the human heart have?|Four|Two|Three|Six
+Z|Which organ makes bile and is the largest organ in your abdomen?|The liver|The stomach|The spleen|The pancreas
+Z|What is the coloured part of your eye called?|Iris|Pupil|Retina|Cornea
+Z|What is the black circle in the middle of your eye called?|Pupil|Iris|Lens|Retina
+Z|What is the normal human body temperature, roughly?|37 °C|35 °C|39 °C|40 °C
+Z|What are the blood vessels that carry blood away from the heart called?|Arteries|Veins|Lymph vessels|Nerves
+Z|Roughly how much blood does an adult have?|5 litres|2 litres|10 litres|1 litre
+Z|Where does your body make red blood cells?|In the bone marrow|In the heart|In the lungs|In the stomach
+Z|Where is the Achilles tendon?|Just above the heel|In the knee|In the shoulder|In the wrist
+Z|What does the skull protect?|The brain|The heart|The lungs|The stomach
+Z|How many ribs does a person usually have?|24|20|12|32
+Z|What does a vaccine do?|It teaches your immune system to recognise a germ|It kills all bacteria|It lowers a fever|It replaces blood
+V|Which brothers made the first powered flight in 1903?|The Wright brothers|The Brothers Grimm|The Lumière brothers|The Montgolfier brothers
+V|Who is usually credited with inventing the telephone?|Alexander Graham Bell|Thomas Edison|Guglielmo Marconi|Samuel Morse
+V|Which Dutch scientist invented the pendulum clock?|Christiaan Huygens|Galileo Galilei|Isaac Newton|Robert Hooke
+V|Which Scottish inventor improved the steam engine and gave his name to the unit of power?|James Watt|Isaac Newton|George Stephenson|Michael Faraday
+V|What does 'www' stand for?|World Wide Web|Wide World Web|Web World Wide|World Web Wide
+V|Which Briton invented the World Wide Web?|Tim Berners-Lee|Bill Gates|Steve Jobs|Alan Turing
+V|What is the unit of electrical voltage?|Volt|Watt|Ohm|Newton
+V|What is the unit of force?|Newton|Joule|Pascal|Watt
+V|Which device turns sound into an electrical signal?|Microphone|Loudspeaker|Amplifier|Battery
+V|Which company introduced the compact cassette in 1963?|Philips|Sony|Grundig|Panasonic
+V|Which two companies developed the CD together?|Philips and Sony|Apple and IBM|Samsung and LG|Nokia and Ericsson
+V|How many bits are in a byte?|Eight|Four|Ten|Sixteen
+V|Which digits does a computer use internally?|Zeros and ones|The digits 0 to 9|Roman numerals|Only even numbers
+V|What does 'GPS' stand for?|Global Positioning System|General Position Service|Global Path Sensor|Geo Pointing System
+V|What does a wind turbine turn into electricity?|The movement of the wind|Sunlight|Heat from the ground|Tides
+V|Which metal is widely used in electrical cables because it conducts electricity well?|Copper|Lead|Iron|Zinc
+V|Which canal connects the Mediterranean Sea and the Red Sea?|Suez Canal|Panama Canal|Kiel Canal|Corinth Canal
+V|Which inventor is famous for a practical light bulb and the phonograph?|Thomas Edison|Nikola Tesla|Alexander Graham Bell|Michael Faraday
+V|In which year did the first iPhone come out?|2007|2004|2010|2001
+V|Who wrote a program for Charles Babbage's calculating machine back in the 19th century?|Ada Lovelace|Grace Hopper|Marie Curie|Alan Turing
+V|What is the system of raised dots that blind people read by touch called?|Braille|Morse|Semaphore|Sign language
+V|Which code uses short and long signals, such as three short, three long, three short for SOS?|Morse code|Braille|Binary code|Barcode
+D|Which mammal lays eggs?|Platypus|Dolphin|Bat|Kangaroo
+D|What is a young dog called?|Puppy|Cub|Calf|Foal
+D|What is a young lion called?|Cub|Puppy|Calf|Foal
+D|Which animal can change colour to blend in with its surroundings?|Chameleon|Iguana|Crocodile|Tortoise
+D|How many legs does a butterfly have?|Six|Four|Eight|Ten
+D|What does a koala mainly eat?|Eucalyptus leaves|Bamboo|Grass|Insects
+D|What is the largest land animal?|African elephant|Rhinoceros|Hippopotamus|Giraffe
+D|What is the tallest animal in the world?|Giraffe|Elephant|Ostrich|Moose
+D|Which flightless bird breeds in Antarctica?|Emperor penguin|Albatross|Petrel|Gannet
+D|What do you call animals that only eat plants?|Herbivores|Carnivores|Omnivores|Insectivores
+D|What do you call an animal that eats both plants and meat?|Omnivore|Herbivore|Carnivore|Scavenger
+D|Which snake is the longest in the world?|Reticulated python|Anaconda|Cobra|Boa constrictor
+D|Where does a baby kangaroo grow up?|In its mother's pouch|In a nest|In a burrow|On its mother's back
+D|How many arms does an octopus have?|Eight|Six|Ten|Twelve
+D|Which animal is called the ship of the desert?|Camel|Horse|Donkey|Elephant
+D|How does a fish breathe?|With gills|With lungs|With a blowhole|With its fins
+D|Which of these animals hibernates?|Hedgehog|Fox|Rabbit|Deer
+D|What is the sound a donkey makes called?|Bray|Neigh|Moo|Bleat
+D|What is the sound a horse makes called?|Neigh|Bray|Moo|Bleat
+D|What is a group of fish swimming together called?|School|Herd|Pack|Swarm
+D|What is the largest big cat?|Tiger|Lion|Jaguar|Leopard
+D|How many humps does a dromedary have?|One|Two|Three|None
+D|Where do polar bears live in the wild?|Around the North Pole|In Antarctica|In the Himalayas|In the Sahara
+D|What is the stage between caterpillar and butterfly called?|Pupa|Larva|Egg|Nymph
+D|Which animal can shed its tail to escape?|Lizard|Snake|Frog|Tortoise
+D|What is a male duck called?|Drake|Gander|Cockerel|Ram
+D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   let QS = null;
-  const questions = () => QS || (QS = RAW.trim().split('\n').map((l) => { const [c, q, ...a] = l.split('|'); return { c, q, a }; }));
+  const questions = () => QS || (QS = (App.lang === 'nl' ? RAW : RAW_EN).trim().split('\n').map((l) => { const [c, q, ...a] = l.split('|'); return { c, q, a }; }));
   const SECS = 15, PER_ROUND = 10, PER_PLAYER = 5, RACE = 60;
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
@@ -595,8 +1188,8 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
-  // Levels: eerst een rondje langs alles, dan themawerelden, en tot slot meer vragen, minder tijd en minder fouten.
-  const WORLDS = [['Opwarmen', 1], ['Wereldburger', 13], ['Natuurkenner', 25], ['Vrije tijd', 37], ['Quizkampioen', 49]];
+  // Levels: first a round of everything, then theme worlds, and finally more questions, less time and fewer mistakes.
+  const WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Globetrotter', 'Wereldburger'), 13], [T('Nature Buff', 'Natuurkenner'), 25], [T('Free Time', 'Vrije tijd'), 37], [T('Quiz Champion', 'Quizkampioen'), 49]];
   const LV_CATS = ['L', 'A', 'N', 'S', 'M', 'F', 'W', 'T', 'E', 'B', 'D', 'K'];
   function levelCfg(n) {
     const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
@@ -606,16 +1199,16 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
     else if (w === 2) { cat = ['N', 'D', 'R', 'Z', 'W', 'V'][k % 6]; q = 8; need = 6; secs = 12; }
     else if (w === 3) { cat = ['S', 'M', 'F', 'E', 'T', 'L'][k % 6]; q = 10; need = k < 6 ? 7 : 8; secs = k < 6 ? 12 : 10; }
     else { cat = 'mix'; q = 10; need = k < 4 ? 8 : 9; secs = k < 6 ? 10 : 8; }
-    const name = cat === 'mix' ? 'gemengde vragen' : CATS[cat];
+    const name = cat === 'mix' ? T('mixed questions', 'gemengde vragen') : CATS[cat];
     return {
       options: { cat, n: q, need, secs },
-      goal: need + ' van de ' + q + ' goed · ' + name + ' · ' + secs + ' s per vraag',
+      goal: T(`${need} of ${q} correct · ${name} · ${secs} s per question`, need + ' van de ' + q + ' goed · ' + name + ' · ' + secs + ' s per vraag'),
       pass: (r) => !!r.data && r.data.right >= need,
       stars: (r) => (r.data.right >= q ? 3 : r.data.right >= need + Math.ceil((q - need) / 2) ? 2 : 1),
     };
   }
 
-  // Kaartkleur en plaatje per categorie (viewBox 24, lijnen in currentColor).
+  // Card colour and icon per category (viewBox 24, strokes in currentColor).
   const CAT_COL = { A: '#3A78C9', G: '#A8743F', N: '#4E9F5E', S: '#D6453D', M: '#7B5CC8', F: '#E0679A', W: '#2E9C9A', T: '#22324F', E: '#EE8E33', B: '#C99A1E', L: '#55607A', K: '#B5466B', R: '#3B3F8F', Z: '#B8562E', V: '#5C6B7A', D: '#6E8E3A' };
   const CAT_ICON = {
     A: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
@@ -684,16 +1277,24 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
   `;
 
   App.register({
-    id: 'quiz', name: 'Quiz', cat: 'Kennis',
-    desc: 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.',
-    tags: 'quiz trivia kennis vragen partyspel',
-    badge: 'Nieuw',
+    id: 'quiz', name: 'Quiz', cat: 'trivia',
+    desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
+    tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
+    badge: T('New', 'Nieuw'),
     daily: true,
     score: { unit: 'points', better: 'max' },
     players: { min: 1, max: 8 },
     icon: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16h-.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M10 8.3a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.4M12 13.4h.01"/>',
-    bestLabel: (s) => { const v = s.get('best:pts', null); return v != null ? v + ' punten' : null; },
-    help: `<p>Beantwoord tien meerkeuzevragen uit allerlei categorieën. Je hebt <b>15 seconden</b> per vraag.</p>
+    bestLabel: (s) => { const v = s.get('best:pts', null); return v != null ? T(`${v} points`, v + ' punten') : null; },
+    help: T(`<p>Answer ten multiple-choice questions from all kinds of categories. You have <b>15 seconds</b> per question.</p>
+      <ul><li>Correct answer: 100 points plus a speed bonus of up to 100.</li><li>Several correct in a row: extra streak bonus.</li>
+      <li>Choose with a tap or with the keys 1 to 4.</li>
+      <li>Play together: take turns answering, with a screen in between showing whose turn it is.</li></ul>
+      <h3>Variants</h3><ul>
+      <li><b>Sudden death</b>: keep going until your first mistake. How far can you get?</li>
+      <li><b>Time race</b>: 60 seconds in total. Answer as many questions correctly as you can.</li></ul>
+      <p>Nearly 600 questions in 16 categories, from geography and sport to space, animals and art.</p>
+      <h3>Levels</h3><p>Sixty levels by category and mixed: get enough answers right. All correct earns three stars.</p>`, `<p>Beantwoord tien meerkeuzevragen uit allerlei categorieën. Je hebt <b>15 seconden</b> per vraag.</p>
       <ul><li>Goed antwoord: 100 punten plus een snelheidsbonus tot 100.</li><li>Meerdere goed op rij: extra reeksbonus.</li>
       <li>Kies met een tik of met de toetsen 1 tot en met 4.</li>
       <li>Samen spelen: om de beurt een vraag, met een tussenscherm wie er aan de beurt is.</li></ul>
@@ -701,17 +1302,17 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
       <li><b>Sudden death</b>: vragen tot je eerste fout. Hoe ver kom je?</li>
       <li><b>Tijdrace</b>: 60 seconden in totaal. Beantwoord zoveel mogelijk vragen goed.</li></ul>
       <p>Bijna 600 vragen in 16 categorieën, van aardrijkskunde en sport tot ruimte, dieren en kunst.</p>
-      <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`,
+      <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     achievements: [
-      { id: 'perfect', name: 'Alleskenner', desc: 'Beantwoord alle tien vragen van een gewone ronde goed.', icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
-      { id: 'sudden', name: 'Onverslaanbaar', desc: 'Beantwoord 20 vragen op rij goed in sudden death.', icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },
-      { id: 'race', name: 'Sneltrein', desc: 'Beantwoord 15 vragen goed in een tijdrace.', icon: 'clock', test: (e) => e.data && e.data.mode === 'race' && e.data.right >= 15 },
-      { id: 'reeks', name: 'Reeksenkoning', desc: 'Haal een reeks van 10 goede antwoorden.', icon: 'starFill', test: (e) => e.data && e.data.streak >= 10 },
-      { id: 'flits', name: 'Bliksemsnel', desc: 'Beantwoord een vraag goed binnen 2 seconden.', icon: 'bolt', test: (e) => e.data && e.data.fastest != null && e.data.fastest <= 2 },
-      { id: 'cats', name: 'Veelweter', desc: 'Geef goede antwoorden in alle 16 categorieën.', icon: 'globe', test: () => App.records('quiz').get('stat:cats', []).length >= 16 },
-      { id: 'kluis', name: 'Kenniskluis', desc: 'Geef in totaal 500 goede antwoorden.', icon: 'medal', test: () => App.records('quiz').get('stat:right', 0) >= 500 },
+      { id: 'perfect', name: T('Know-It-All', 'Alleskenner'), desc: T('Answer all ten questions of a regular round correctly.', 'Beantwoord alle tien vragen van een gewone ronde goed.'), icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
+      { id: 'sudden', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Answer 20 questions in a row correctly in sudden death.', 'Beantwoord 20 vragen op rij goed in sudden death.'), icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },
+      { id: 'race', name: T('Express Train', 'Sneltrein'), desc: T('Answer 15 questions correctly in a time race.', 'Beantwoord 15 vragen goed in een tijdrace.'), icon: 'clock', test: (e) => e.data && e.data.mode === 'race' && e.data.right >= 15 },
+      { id: 'streak', name: T('Streak King', 'Reeksenkoning'), desc: T('Get a streak of 10 correct answers.', 'Haal een reeks van 10 goede antwoorden.'), icon: 'starFill', test: (e) => e.data && e.data.streak >= 10 },
+      { id: 'flash', name: T('Lightning Fast', 'Bliksemsnel'), desc: T('Answer a question correctly within 2 seconds.', 'Beantwoord een vraag goed binnen 2 seconden.'), icon: 'bolt', test: (e) => e.data && e.data.fastest != null && e.data.fastest <= 2 },
+      { id: 'cats', name: T('Polymath', 'Veelweter'), desc: T('Give correct answers in all 16 categories.', 'Geef goede antwoorden in alle 16 categorieën.'), icon: 'globe', test: () => App.records('quiz').get('stat:cats', []).length >= 16 },
+      { id: 'vault', name: T('Knowledge Vault', 'Kenniskluis'), desc: T('Give 500 correct answers in total.', 'Geef in totaal 500 goede antwoorden.'), icon: 'medal', test: () => App.records('quiz').get('stat:right', 0) >= 500 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -725,7 +1326,7 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
       const need = isLevel ? ctx.option('need', 0) : 0;
       const src = questions().filter((q) => cat === 'mix' || q.c === cat);
       const total = local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
-      // vragen kiezen: willekeurig, niet twee keer dezelfde categorie achter elkaar
+      // pick questions: random, never the same category twice in a row
       const pool = ctx.shuffle(src.slice());
       const set = [];
       while (set.length < total && pool.length) {
@@ -742,9 +1343,9 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
       root.append(box);
       let bar = null;
       if (!local) {
-        bar = ctx.bar([{ key: 'q', label: 'Vraag', value: label() }, { key: 'p', label: 'Punten', value: 0, hl: true }, mode === 'race' ? { key: 't', label: 'Tijd', value: RACE + 's' } : { key: 's', label: 'Reeks', value: 0 }]);
+        bar = ctx.bar([{ key: 'q', label: T('Question', 'Vraag'), value: label() }, { key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, mode === 'race' ? { key: 't', label: T('Time', 'Tijd'), value: RACE + 's' } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
         root.insertBefore(bar, box);
-        const modeSeg = variantSeg(ctx, 'mode', [['std', 'Tien vragen'], ['sudden', 'Sudden death'], ['race', 'Tijdrace']], 'std');
+        const modeSeg = variantSeg(ctx, 'mode', [['std', T('Ten questions', 'Tien vragen')], ['sudden', 'Sudden death'], ['race', T('Time race', 'Tijdrace')]], 'std');
         if (modeSeg) root.insertBefore(h('div', { class: 'g-row' }, modeSeg), bar);
       }
       const raceTimer = mode === 'race' ? ctx.timer((sec) => {
@@ -771,10 +1372,10 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
         keyFn = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(); } };
         box.replaceChildren(h('div', { class: 'qz-pass' },
           h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
-          h('h3', null, qi === 0 ? p.name + ' begint' : p.name + ' is aan de beurt'),
-          h('p', null, 'Vraag ' + (qi + 1) + ' van ' + total + ' · ' + CATS[set[qi].c]),
+          h('h3', null, qi === 0 ? T(`${p.name} starts`, p.name + ' begint') : T(`${p.name}'s turn`, p.name + ' is aan de beurt')),
+          h('p', null, T(`Question ${qi + 1} of ${total}`, 'Vraag ' + (qi + 1) + ' van ' + total) + ' · ' + CATS[set[qi].c]),
           qi > 0 ? board(pi) : null,
-          h('button', { class: 'btn primary block', onclick: ask }, 'Ik ben er klaar voor')));
+          h('button', { class: 'btn primary block', onclick: ask }, T("I'm ready", 'Ik ben er klaar voor'))));
       }
       function ask() {
         const my = ++token;
@@ -787,7 +1388,7 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
         const fb = h('div', { class: 'qz-fb' });
         const optsEl = h('div', { class: 'qz-opts' }, opts.map((o, i) => (o.el = h('button', { onclick: () => answer(i), style: { '--oc': OPT_COL[i % 4] } }, h('kbd', null, i + 1), h('span', null, o.t)))));
         const card = h('div', { class: 'qz-card', style: { '--cc': CAT_COL[q.c] || CAT_COL.L } },
-          local ? h('div', { class: 'qz-who' }, h('i', { style: { background: p.color } }), h('span', null, h('b', null, p.name), ' · ' + score[pi] + ' punten')) : null,
+          local ? h('div', { class: 'qz-who' }, h('i', { style: { background: p.color } }), h('span', null, h('b', null, p.name), ' · ' + T(`${score[pi]} points`, score[pi] + ' punten'))) : null,
           h('div', { class: 'qz-qc' },
             h('div', { class: 'qz-head' }, h('span', { class: 'qz-badge' }, ctx.svg(CAT_ICON[q.c] || CAT_ICON.L)), h('span', { class: 'qz-cat' }, CATS[q.c]), h('span', { class: 'qz-num' }, label())),
             h('div', { class: 'qz-body' }, mode === 'race' ? null : timeEl, h('div', { class: 'qz-q' }, q.q))),
@@ -819,14 +1420,14 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
             const speed = mode === 'race' ? 0 : Math.round((left / QSECS) * 100), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
             gain = 100 + speed + bonus; score[pi] += gain;
             ctx.sfx.good(); ctx.vibrate(10);
-            fb.replaceChildren(h('span', null, h('b', { class: 'ok' }, 'Goed! '), 'Snelheid +' + speed + (bonus ? ' · reeks +' + bonus : '')), h('span', { class: 'gain' }, '+' + gain));
+            fb.replaceChildren(h('span', null, h('b', { class: 'ok' }, T('Correct! ', 'Goed! ')), T('Speed +', 'Snelheid +') + speed + (bonus ? T(' · streak +', ' · reeks +') + bonus : '')), h('span', { class: 'gain' }, '+' + gain));
           } else {
             streak[pi] = 0; ctx.sfx.bad(); ctx.vibrate(25);
-            fb.replaceChildren(h('span', null, h('b', { class: 'bad' }, i < 0 ? 'Tijd is om. ' : 'Helaas. '), 'Het antwoord is ', h('b', null, q.a[0]), '.'));
+            fb.replaceChildren(h('span', null, h('b', { class: 'bad' }, i < 0 ? T("Time's up. ", 'Tijd is om. ') : T('Too bad. ', 'Helaas. ')), T('The answer is ', 'Het antwoord is '), h('b', null, q.a[0]), '.'));
           }
           if (bar) { bar.set('p', score[0]); bar.set('s', streak[0]); }
           const stop = mode === 'sudden' && !good;
-          const nextBtn = h('button', { class: 'btn sm primary', onclick: go }, qi + 1 >= set.length || stop ? 'Uitslag' : 'Volgende', ctx.icon('arrowR'));
+          const nextBtn = h('button', { class: 'btn sm primary', onclick: go }, qi + 1 >= set.length || stop ? T('Results', 'Uitslag') : T('Next', 'Volgende'), ctx.icon('arrowR'));
           fb.appendChild(nextBtn);
           let moved = false;
           function go() { if (moved || my !== token) return; moved = true; if (stop) return end(); qi++; next(); }
@@ -850,20 +1451,20 @@ D|Hoe heet een vrouwtjesvarken?|Zeug|Ooi|Merrie|Hinde`;
           if (add.length) ctx.setStat('cats', cs.concat(add));
           const data = { mode, right: r0, total: asked, streak: bestStreak, fastest };
           const win = isLevel ? r0 >= need : endless ? r0 >= 10 : r0 >= total / 2;
-          const title = endless ? (mode === 'sudden' ? r0 + ' op rij goed' : r0 + ' goed in een minuut') : r0 === total ? 'Alles goed!' : isLevel ? (win ? 'Level gehaald' : 'Net niet') : r0 >= 7 ? 'Sterk gespeeld' : r0 >= 5 ? 'Goed gedaan' : 'Volgende keer beter';
-          const text = mode === 'sudden' ? 'Je eerste fout kwam bij vraag ' + asked + '.' : mode === 'race' ? r0 + ' van de ' + asked + ' vragen goed in ' + RACE + ' seconden.' : r0 + ' van de ' + total + ' vragen goed.' + (isLevel ? ' Nodig: ' + need + '.' : '');
-          ctx.finish({ win, score: pts, data, title, text, stats: [['Punten', pts, nb], ['Goed', r0 + ' / ' + asked], ['Langste reeks', bestStreak]] });
+          const title = endless ? (mode === 'sudden' ? T(`${r0} in a row`, r0 + ' op rij goed') : T(`${r0} correct in a minute`, r0 + ' goed in een minuut')) : r0 === total ? T('All correct!', 'Alles goed!') : isLevel ? (win ? T('Level complete', 'Level gehaald') : T('So close', 'Net niet')) : r0 >= 7 ? T('Great game', 'Sterk gespeeld') : r0 >= 5 ? T('Well done', 'Goed gedaan') : T('Better luck next time', 'Volgende keer beter');
+          const text = mode === 'sudden' ? T(`Your first mistake came at question ${asked}.`, 'Je eerste fout kwam bij vraag ' + asked + '.') : mode === 'race' ? T(`${r0} of ${asked} questions correct in ${RACE} seconds.`, r0 + ' van de ' + asked + ' vragen goed in ' + RACE + ' seconden.') : T(`${r0} of ${total} questions correct.`, r0 + ' van de ' + total + ' vragen goed.') + (isLevel ? T(` Needed: ${need}.`, ' Nodig: ' + need + '.') : '');
+          ctx.finish({ win, score: pts, data, title, text, stats: [[T('Points', 'Punten'), pts, nb], [T('Correct', 'Goed'), r0 + ' / ' + asked], [T('Longest streak', 'Langste reeks'), bestStreak]] });
           return;
         }
         const ranking = players.map((_, i) => i).sort((a, b) => score[b] - score[a]);
         const top = score[ranking[0]], tied = ranking.filter((i) => score[i] === top);
         const winner = tied.length > 1 ? -1 : ranking[0];
-        box.replaceChildren(h('div', { class: 'qz-pass' }, h('h3', null, 'Eindstand'), board(winner)));
+        box.replaceChildren(h('div', { class: 'qz-pass' }, h('h3', null, T('Final standings', 'Eindstand')), board(winner)));
         ctx.finish({
           win: true, winner, ranking, points: score.slice(), score: top,
-          title: winner < 0 ? 'Gelijkspel' : players[winner].name + ' wint',
-          text: winner < 0 ? tied.map((i) => players[i].name).join(' en ') + ' delen de eerste plaats met ' + top + ' punten.' : 'Met ' + top + ' punten en ' + right[winner] + ' van de ' + PER_PLAYER + ' vragen goed.',
-          stats: ranking.map((i) => [players[i].name + ' · ' + right[i] + '/' + PER_PLAYER + ' goed', score[i]]),
+          title: winner < 0 ? T('Draw', 'Gelijkspel') : T(`${players[winner].name} wins`, players[winner].name + ' wint'),
+          text: winner < 0 ? T(`${tied.map((i) => players[i].name).join(' and ')} share first place with ${top} points.`, tied.map((i) => players[i].name).join(' en ') + ' delen de eerste plaats met ' + top + ' punten.') : T(`With ${top} points and ${right[winner]} of ${PER_PLAYER} questions correct.`, 'Met ' + top + ' punten en ' + right[winner] + ' van de ' + PER_PLAYER + ' vragen goed.'),
+          stats: ranking.map((i) => [players[i].name + ' · ' + T(`${right[i]}/${PER_PLAYER} correct`, right[i] + '/' + PER_PLAYER + ' goed'), score[i]]),
         });
       }
     },

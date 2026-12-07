@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* Kleine statische server zonder dependencies:  node tools/serve.mjs [poort]
-   Gedraagt zich zoals de productiehost (Cloudflare Pages): /index.html stuurt door naar /, een map zonder / krijgt er een,
-   onbekende paden zonder extensie krijgen index.html. Net als in de build krijgt sw.js zijn cacheversie, index.html
-   de spellen als HTML en zijn er robots.txt en sitemap.xml.
-   Gebruikt door de tests in CI. */
+/* Small static server without dependencies:  node tools/serve.mjs [port]
+   Behaves like the production host (Cloudflare Pages): /index.html redirects to /, a folder without / gets one,
+   unknown paths without an extension get index.html. Just like in the build, sw.js gets its cache version,
+   index.html gets the games as HTML, and there are robots.txt and sitemap.xml.
+   Used by the tests in CI. */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
@@ -22,16 +22,16 @@ createServer(async (req, res) => {
   if (!file.startsWith(root) || /[\\/]\.|node_modules/.test(file.slice(root.length))) { res.writeHead(404); return res.end(); }
   try {
     if ((await stat(file)).isDirectory()) {
-      // zoals de productiehost: /over → /over/, zodat relatieve paden in die pagina kloppen
+      // like the production host: /over → /over/, so relative paths in that page work
       if (!path.endsWith('/')) { res.writeHead(308, { Location: path + '/' }); return res.end(); }
       file = join(file, 'index.html');
     }
   }
   catch { if (!extname(path)) file = join(root, 'index.html'); }
   try {
-    // sw.js met een verse cacheversie, net als in dist/: zo pakt de browser elke wijziging op
+    // sw.js with a fresh cache version, just like in dist/: so the browser picks up every change
     const body = file === join(root, 'sw.js') ? swSource() : file === join(root, 'index.html') ? renderIndex() : await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(body);
-  } catch { res.writeHead(404); res.end('Niet gevonden'); }
-}).listen(port, () => console.log(`Playdeck op http://localhost:${port}`));
+  } catch { res.writeHead(404); res.end('Not found'); }
+}).listen(port, () => console.log(`Playdeck at http://localhost:${port}`));

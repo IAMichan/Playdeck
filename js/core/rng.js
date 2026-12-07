@@ -1,16 +1,16 @@
-/* Seeded random. Alle toeval in spellen loopt via ctx.rng, zodat dezelfde seed
-   dezelfde puzzel geeft. Daarop draaien de dagelijkse uitdaging en duels. */
+/* Seeded random. All randomness in games goes through ctx.rng, so the same seed
+   gives the same puzzle. The daily challenge and duels rely on this. */
 (function (App) {
   'use strict';
 
-  /** Snelle 32-bit hash van een string (FNV-1a). */
+  /** Fast 32-bit hash of a string (FNV-1a). */
   App.hash = function (str) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return h >>> 0;
   };
 
-  /** Maakt een rng-object (mulberry32) met dezelfde helpers als App.rand/pick/shuffle. */
+  /** Creates an rng object (mulberry32) with the same helpers as App.rand/pick/shuffle. */
   App.makeRng = function (seed) {
     let s = (seed >>> 0) || 1;
     const next = () => {
@@ -36,9 +36,10 @@
 
   App.randomSeed = () => (crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 2 ** 32)) >>> 0;
 
-  /** Lokale datum als YYYY-MM-DD. */
+  /** Local date as YYYY-MM-DD. */
   App.today = (d) => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  /** Volgnummer van de dag sinds de start van Playdeck (voor "Moorddoku #142"). */
+  /** Day number since Playdeck launched (for "Moorddoku #142"). */
   App.dayNumber = (d) => Math.floor((Date.parse(App.today(d)) - Date.parse('2026-12-01')) / 864e5) + 1;
-  App.dailySeed = (gameId, date) => App.hash('speelkamer:' + gameId + ':' + (date || App.today()));
+  /** Seeds use the old id and the old name 'speelkamer' as salt: changing either would change every puzzle. */
+  App.dailySeed = (gameId, date) => App.hash('speelkamer:' + App.legacy.seedId(gameId) + ':' + (date || App.today()));
 })(window.App);

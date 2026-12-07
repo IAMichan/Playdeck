@@ -1,8 +1,9 @@
 (function () {
   const { range } = App;
+  const T = App.T;
   let R = App.makeRng(App.randomSeed());
   const rand = (n) => R.int(n), pick = (a) => R.pick(a), shuffle = (a) => R.shuffle(a), random = () => R.next();
-  /** Geometrie: 9×9 met blokken van 3×3, of 6×6 met blokken van 2 rijen × 3 kolommen. */
+  /** Geometry: 9×9 with 3×3 boxes, or 6×6 with boxes of 2 rows × 3 columns. */
   const GEO = { 9: { N: 9, BR: 3, BC: 3 }, 6: { N: 6, BR: 2, BC: 3 } };
   let G = GEO[9];
   const box = (i) => (((((i / G.N) | 0) / G.BR) | 0) * (G.N / G.BC)) + (((i % G.N) / G.BC) | 0);
@@ -51,7 +52,7 @@
     return { puzzle: p, solution: sol };
   }
 
-  const LV = { easy: [40, 'Makkelijk'], medium: [32, 'Normaal'], hard: [27, 'Moeilijk'], expert: [23, 'Expert'] };
+  const LV = { easy: [40, T('Easy', 'Makkelijk')], medium: [32, T('Normal', 'Normaal')], hard: [27, T('Hard', 'Moeilijk')], expert: [23, 'Expert'] };
   const LV6 = { easy: 22, medium: 18, hard: 15, expert: 13 };
   const RACE = { easy: 600, medium: 900, hard: 1200, expert: 1500 };
 
@@ -81,10 +82,10 @@
   .sd .notes span.hl { color: var(--ill-ink); font-weight: 800; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); border-radius: 50%; }
   `;
 
-  const VARS = [['std', 'Klassiek'], ['mini', 'Mini 6×6'], ['race', 'Tijdrace'], ['foutloos', 'Foutloos']];
+  const VARS = [['std', T('Classic', 'Klassiek')], ['mini', 'Mini 6×6'], ['race', T('Time race', 'Tijdrace')], ['flawless', T('Flawless', 'Foutloos')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
-  /** Richttijd in seconden voor drie sterren, op basis van formaat en aantal gegeven cijfers. */
+  /** Target time in seconds for three stars, based on size and number of given digits. */
   const par = (n, g) => Math.round(n === 6 ? (1.5 + (22 - g) * 0.25) * 60 : (6 + Math.max(0, 40 - g) * 0.85) * 60);
   const lvName = (n, g) => (n === 6 ? (g >= 20 ? 'easy' : g >= 17 ? 'medium' : g >= 14 ? 'hard' : 'expert') : g >= 36 ? 'easy' : g >= 30 ? 'medium' : g >= 25 ? 'hard' : 'expert');
   const LEVELS = (() => {
@@ -100,19 +101,25 @@
   })();
 
   App.register({
-    id: 'sudoku', name: 'Sudoku', cat: 'Logica',
-    desc: 'De klassieker, met notities, hints en vier niveaus.',
+    id: 'sudoku', name: 'Sudoku', cat: 'logic',
+    desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
     bestLabel: (s) => { const v = s.get('best:medium', null); return v != null ? App.fmtTime(v) : null; },
-    help: `<p>Vul het raster zodat elke rij, elke kolom en elk blok van 3×3 de cijfers 1 tot en met 9 precies één keer bevat.</p>
+    help: T(`<p>Fill the grid so every row, every column and every 3×3 box contains the digits 1 to 9 exactly once.</p>
+      <h3>Variants</h3><ul>
+      <li><b>Mini 6×6</b>: digits 1 to 6, with boxes of 2 rows by 3 columns. Quick to squeeze in.</li>
+      <li><b>Time race</b>: solve it before time runs out (10 minutes on Easy up to 25 minutes on Expert).</li>
+      <li><b>Flawless</b>: one wrong digit and the game is over.</li></ul>
+      <h3>Tips</h3><ul><li>Use <b>Notes</b> to keep track of candidates.</li><li>On a keyboard: digits, arrow keys, Backspace and N for notes.</li><li>Your game is saved automatically.</li></ul>
+      <p>In the <b>levels</b> you start with mini sudokus and work your way up to expert. Fast and without hints earns three stars.</p>`, `<p>Vul het raster zodat elke rij, elke kolom en elk blok van 3×3 de cijfers 1 tot en met 9 precies één keer bevat.</p>
       <h3>Varianten</h3><ul>
       <li><b>Mini 6×6</b>: cijfers 1 tot en met 6, met blokken van 2 rijen bij 3 kolommen. Snel tussendoor.</li>
       <li><b>Tijdrace</b>: los op voor de tijd om is (10 minuten op Makkelijk tot 25 minuten op Expert).</li>
       <li><b>Foutloos</b>: één verkeerd cijfer en het spel is voorbij.</li></ul>
       <h3>Tips</h3><ul><li>Gebruik <b>Notities</b> om kandidaten bij te houden.</li><li>Op een toetsenbord: cijfers, pijltjes, Backspace en N voor notities.</li><li>Je spel wordt automatisch bewaard.</li></ul>
-      <p>In de <b>levels</b> begin je met mini-sudoku’s en werk je toe naar expert. Snel en zonder hints levert drie sterren op.</p>`,
+      <p>In de <b>levels</b> begin je met mini-sudoku’s en werk je toe naar expert. Snel en zonder hints levert drie sterren op.</p>`),
     css,
     levels: {
       count: LEVELS.length,
@@ -123,21 +130,22 @@
         if (L.maxmis === 0) options.maxmis = 0;
         return {
           options,
-          goal: 'Los ' + (L.n === 6 ? 'een mini-sudoku' : 'de sudoku') + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' zonder fouten' : ''),
+          goal: T('Solve ' + (L.n === 6 ? 'a mini sudoku' : 'the sudoku') + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' without mistakes' : ''),
+            'Los ' + (L.n === 6 ? 'een mini-sudoku' : 'de sudoku') + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' zonder fouten' : '')),
           stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: 'Sterren zonder hints: 3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
         };
       },
-      worlds: [['Mini', 1], ['Mini plus', 11], ['Klassiek', 21], ['Gevorderd', 36], ['Lastig', 51], ['Expert', 66]],
+      worlds: [['Mini', 1], ['Mini plus', 11], [T('Classic', 'Klassiek'), 21], [T('Advanced', 'Gevorderd'), 36], [T('Tricky', 'Lastig'), 51], ['Expert', 66]],
     },
     achievements: [
-      { id: 'smet', name: 'Smetteloos', desc: 'Los een 9×9 op zonder fouten en zonder hints.', icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.mistakes === 0 },
-      { id: 'expert', name: 'Expertblik', desc: 'Los Expert op zonder hints.', icon: 'crown', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.level === 'expert' },
-      { id: 'mini', name: 'Klein wonder', desc: 'Los een mini-sudoku op binnen 2 minuten.', icon: 'star', test: (e) => e.win && e.data && e.data.n === 6 && e.score <= 120 },
-      { id: 'bliksem', name: 'Bliksem', desc: 'Los een 9×9 op binnen 5 minuten.', icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 9 && e.score <= 300 },
-      { id: 'race', name: 'Tegen de klok', desc: 'Win een tijdrace.', icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
-      { id: 'foutloos', name: 'Zonder misstap', desc: 'Win een foutloze sudoku op Moeilijk of Expert.', icon: 'flame', test: (e) => e.win && e.data && e.data.maxmis === 0 && e.data.n === 9 && (e.data.level === 'hard' || e.data.level === 'expert') },
-      { id: 'w50', name: 'Cijferkoning', desc: 'Los 50 sudoku’s op.', icon: 'trophy', test: () => App.records('sudoku').get('stat:solved', 0) >= 50 },
+      { id: 'spotless', name: T('Spotless', 'Smetteloos'), desc: T('Solve a 9×9 without mistakes and without hints.', 'Los een 9×9 op zonder fouten en zonder hints.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.mistakes === 0 },
+      { id: 'expert', name: T('Expert eye', 'Expertblik'), desc: T('Solve Expert without hints.', 'Los Expert op zonder hints.'), icon: 'crown', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.level === 'expert' },
+      { id: 'mini', name: T('Little wonder', 'Klein wonder'), desc: T('Solve a mini sudoku within 2 minutes.', 'Los een mini-sudoku op binnen 2 minuten.'), icon: 'star', test: (e) => e.win && e.data && e.data.n === 6 && e.score <= 120 },
+      { id: 'lightning', name: T('Lightning', 'Bliksem'), desc: T('Solve a 9×9 within 5 minutes.', 'Los een 9×9 op binnen 5 minuten.'), icon: 'bolt', test: (e) => e.win && e.data && e.data.n === 9 && e.score <= 300 },
+      { id: 'race', name: T('Against the clock', 'Tegen de klok'), desc: T('Win a time race.', 'Win een tijdrace.'), icon: 'clock', test: (e) => e.win && e.data && e.data.limit > 0 },
+      { id: 'flawless', name: T('No missteps', 'Zonder misstap'), desc: T('Win a flawless sudoku on Hard or Expert.', 'Win een foutloze sudoku op Moeilijk of Expert.'), icon: 'flame', test: (e) => e.win && e.data && e.data.maxmis === 0 && e.data.n === 9 && (e.data.level === 'hard' || e.data.level === 'expert') },
+      { id: 'w50', name: T('Number king', 'Cijferkoning'), desc: T('Solve 50 sudokus.', 'Los 50 sudoku’s op.'), icon: 'trophy', test: () => App.records('sudoku').get('stat:solved', 0) >= 50 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
@@ -148,7 +156,7 @@
       const NN = N * N;
       const target = isLevel ? lvOpt(ctx, 'givens', 36) : N === 6 ? LV6[level] : LV[level][0];
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
-      const maxmis = isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'foutloos' ? 0 : -1;
+      const maxmis = isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : -1;
       let st = ctx.load();
       if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v) {
         const g = generate(target, ctx.rng, N);
@@ -159,13 +167,13 @@
       let sel = st.puzzle.findIndex((x) => !x), notesMode = false;
       const undo = [];
 
-      const bar = ctx.bar([{ key: 'lv', label: N === 6 ? 'Mini' : 'Niveau', value: LV[level][1] }, { key: 'time', label: limit ? 'Nog' : 'Tijd', value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'mis', label: maxmis === 0 ? 'Foutloos' : 'Fouten', value: st.mistakes }]);
+      const bar = ctx.bar([{ key: 'lv', label: N === 6 ? 'Mini' : T('Level', 'Niveau'), value: LV[level][1] }, { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'mis', label: maxmis === 0 ? T('Flawless', 'Foutloos') : T('Mistakes', 'Fouten'), value: st.mistakes }]);
       let ready = false;
       const timer = ctx.timer((s) => {
         if (!limit) { bar.set('time', ctx.fmtTime(s)); return; }
         bar.set('time', ctx.fmtTime(Math.max(0, limit - s)));
         bar.querySelectorAll('.stat')[1].classList.toggle('warn', limit - s <= 30);
-        if (s >= limit && !st.done && ready) lose('Tijd is op', 'Je had ' + ctx.fmtTime(limit) + '.');
+        if (s >= limit && !st.done && ready) lose(T('Time’s up', 'Tijd is op'), T('You had ' + ctx.fmtTime(limit) + '.', 'Je had ' + ctx.fmtTime(limit) + '.'));
       });
       timer.reset(st.time);
       const persist = () => { st.time = timer.get(); ctx.save(st); };
@@ -183,9 +191,9 @@
 
       const pad = h('div', { class: 'pad', style: { gridTemplateColumns: `repeat(${N}, 1fr)` } });
       const padBtns = range(N).map((k) => { const b = h('button', { onclick: () => input(k + 1) }, String(k + 1), h('small')); pad.appendChild(b); return b; });
-      const notesBtn = ctx.btn('Notities', () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
+      const notesBtn = ctx.btn(T('Notes', 'Notities'), () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
       const tools = h('div', { class: 'g-row' },
-        ctx.btn('Ongedaan', doUndo, '', 'undo'), ctx.btn('Wis', () => input(0), '', 'erase'), notesBtn, ctx.btn('Hint', hint, '', 'bulb'));
+        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, ctx.btn('Hint', hint, '', 'bulb'));
 
       function render() {
         const sv = st.grid[sel], sr = (sel / N) | 0, sc = sel % N, sb = box(sel);
@@ -229,7 +237,7 @@
           }
         }
         render(); persist();
-        if (maxmis >= 0 && st.mistakes > maxmis) { lose('Een fout', 'In deze variant mag je geen enkele fout maken.'); return; }
+        if (maxmis >= 0 && st.mistakes > maxmis) { lose(T('A mistake', 'Een fout'), T('In this variant you can’t make a single mistake.', 'In deze variant mag je geen enkele fout maken.')); return; }
         checkWin();
       }
       function flashUnits(i) {
@@ -250,7 +258,7 @@
         if (st.done) return;
         st.done = true; timer.stop();
         ctx.clearSave();
-        ctx.finish({ win: false, score: limit || timer.get(), hints: st.hints, data: data(timer.get()), title, text, stats: [['Tijd', ctx.fmtTime(timer.get())], ['Fouten', st.mistakes]] });
+        ctx.finish({ win: false, score: limit || timer.get(), hints: st.hints, data: data(timer.get()), title, text, stats: [[T('Time', 'Tijd'), ctx.fmtTime(timer.get())], [T('Mistakes', 'Fouten'), st.mistakes]] });
       }
       function checkWin() {
         if (!st.grid.every((x, i) => x === st.solution[i])) return;
@@ -259,7 +267,7 @@
         const nb = !isLevel && v === 'std' && st.hints === 0 && ctx.setBest(level, t, 'min');
         ctx.setStat('solved', ctx.stat('solved', 0) + 1);
         ctx.clearSave();
-        ctx.finish({ win: true, score: t, hints: st.hints, data: data(t), title: N === 6 ? 'Mini-sudoku opgelost' : 'Sudoku opgelost', text: isLevel ? '' : 'Netjes gedaan op niveau ' + LV[level][1].toLowerCase() + '.', stats: [['Tijd', ctx.fmtTime(t), nb], ['Fouten', st.mistakes], ['Hints', st.hints]] });
+        ctx.finish({ win: true, score: t, hints: st.hints, data: data(t), title: N === 6 ? T('Mini sudoku solved', 'Mini-sudoku opgelost') : T('Sudoku solved', 'Sudoku opgelost'), text: isLevel ? '' : T('Nicely done on ' + LV[level][1].toLowerCase() + ' level.', 'Netjes gedaan op niveau ' + LV[level][1].toLowerCase() + '.'), stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Mistakes', 'Fouten'), st.mistakes], ['Hints', st.hints]] });
       }
 
       ctx.keys((e) => {

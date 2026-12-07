@@ -1,23 +1,24 @@
-/* Cloud: optioneel inloggen met een Infaris-account (Infaris Auth via Guard Hosting) en je voortgang
-   synchroniseren tussen apparaten. Zonder inloggen blijft alles zoals het was: alleen lokaal.
+/* Cloud: optional sign-in with an Infaris account (Infaris Auth via Guard Hosting) and syncing your progress
+   between devices. Without signing in everything stays as it was: local only.
 
-   Inloggen: ons eigen scherm (js/shell/login.js) vraagt via Infaris Auth een code per e-mail aan (/otp) en
-   wisselt die in voor een sessie (/verify); een nieuw adres krijgt daarbij meteen een account. Lukt dat zo niet
-   (bijvoorbeeld een tweede stap met een authenticator-app), dan de gehoste loginpagina van Infaris Auth met
-   PKCE; terug op de app met ?code=, die we inwisselen voor een sessie. Het access token (15 min) wordt
-   ververst met het refresh token. De sessie staat in localStorage onder SESSION, buiten "speelkamer:", zodat
-   hij niet zelf gesynchroniseerd of gewist wordt.
+   Sign-in: our own screen (js/shell/login.js) asks Infaris Auth to email a code (/otp) and exchanges it for a
+   session (/verify); a new address gets an account right away. If that is not enough (for example a second step
+   with an authenticator app), the hosted login page of Infaris Auth with PKCE; back in the app with ?code=,
+   which we exchange for a session. The access token (15 min) is
+   refreshed with the refresh token. The session is kept in localStorage under SESSION, outside "playdeck:", so
+   it is not itself synced or cleared.
 
-   Sync: per sleutel uit App.store. Lokaal houden we bij welke sleutels veranderd zijn (dirty); de server geeft
-   elke wijziging een oplopend rev, zodat een toestel "alles na rev X" ophaalt. Eerst ophalen (lokale dirty
-   sleutels winnen), dan versturen. Laatste schrijver wint per sleutel. */
+   Sync: per key of App.store. Locally we track which keys changed (dirty); the server gives every change
+   an increasing rev, so a device fetches "everything after rev X". Pull first (local dirty keys win),
+   then push. Last writer wins per key. */
 (function (App) {
   'use strict';
-  const { store } = App;
-  const SESSION = 'speelkamer-cloud:session', STATE = 'speelkamer-cloud:state', PKCE = 'speelkamer-cloud:pkce', BACK = 'speelkamer-cloud:back';
-  const ANON = 'speelkamer-cloud:anon'; // anoniem Infaris-account van dit toestel, alleen voor online spelen
-  /** Blijft per toestel: thema, geluid, trillen, actieve speler, filter op het startscherm. */
-  const LOCAL = /^(theme|sound|haptics|activeProfile|filter)$/;
+  const { store, T } = App;
+  const SESSION = 'playdeck-cloud:session', STATE = 'playdeck-cloud:state', PKCE = 'playdeck-cloud:pkce', BACK = 'playdeck-cloud:back';
+  const ANON = 'playdeck-cloud:anon'; // anonymous Infaris account of this device, only for online play
+  /** Stays per device: language, theme, sound, vibration, active player, filter on the home screen,
+      and the content language games derive from the app language (e.g. p:<id>:g:word-board:set:lang). */
+  const LOCAL = /^(lang|theme|sound|haptics|activeProfile|filter)$|^p:[^:]+:g:[^:]+:set:lang$/;
   const cfg = () => (App.config && App.config.cloud) || {};
   const key = () => (App.config && App.config.online && App.config.online.key) || '';
   const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -28,6 +29,12 @@
   let applying = false, timer = null, running = null, again = false;
   const listeners = new Set();
   const saveState = () => write(STATE, state);
+  // Progress was just migrated from the old Dutch names (js/core/legacy.js): push the new keys and remove the old ones
+  if (state.linked && App.legacy.migrated.length) {
+    state.dirty = state.dirty || {};
+    App.legacy.migrated.forEach(([o, n]) => { if (o !== n) state.dirty[o] = 1; if (n) state.dirty[n] = 1; });
+    saveState();
+  }
   const emit = () => listeners.forEach((fn) => { try { fn(); } catch (e) {} });
   const syncable = (k) => !LOCAL.test(k);
 
@@ -51,17 +58,17 @@
     write(SESSION, s);
     emit();
   }
-  /** Een geldig access token, zo nodig ververst; null als je (niet meer) ingelogd bent. */
+  /** A valid access token, refreshed if needed; null if you are not (or no longer) signed in. */
   async function token() {
     if (!session) return null;
     if (session.expires_at - 60 > Date.now() / 1000) return session.access_token;
-    const fresh = read(SESSION, null); // een ander tabblad kan al ververst hebben
+    const fresh = read(SESSION, null); // another tab may already have refreshed it
     if (fresh && fresh.refresh_token !== session.refresh_token && fresh.expires_at - 60 > Date.now() / 1000) { session = fresh; return session.access_token; }
     try {
       setSession(await authRequest('/token?grant_type=refresh_token', { refresh_token: session.refresh_token }));
       return session.access_token;
     } catch (e) {
-      if (e.status === 400 || e.status === 401) { signedOut(); App.toast('Je bent uitgelogd. Log opnieuw in om te synchroniseren.', 4000); }
+      if (e.status === 400 || e.status === 401) { signedOut(); App.toast(T('You have been signed out. Sign in again to sync.', 'Je bent uitgelogd. Log opnieuw in om te synchroniseren.'), 4000); }
       throw e;
     }
   }
@@ -73,13 +80,13 @@
     emit();
   }
 
-  /* ---------- anonieme identiteit voor online spelen ----------
-     Online spelen (vrienden, kamers, dagelijkse ranglijst) gaat met een Infaris Auth-token. Wie niet is ingelogd
-     krijgt bij de eerste online actie een anoniem account voor dit toestel: geen e-mail, alleen een id. */
+  /* ---------- anonymous identity for online play ----------
+     Online play (friends, rooms, daily leaderboard) uses an Infaris Auth token. Anyone who is not signed in
+     gets an anonymous account for this device on the first online action: no email, just an id. */
   let anon = read(ANON, null), anonBusy = null;
   const live = (s) => s && s.expires_at - 60 > Date.now() / 1000;
   const hex = (buf) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-  /** Botbescherming (ALTCHA): het getal n met sha256(salt + n) == challenge, in porties zodat de app blijft reageren. */
+  /** Bot protection (ALTCHA): the number n with sha256(salt + n) == challenge, in batches so the app stays responsive. */
   async function solvePow(c) {
     const enc = new TextEncoder();
     for (let start = 0; start <= c.maxnumber; start += 500) {
@@ -88,22 +95,22 @@
       const found = (await Promise.all(tries)).findIndex((h) => hex(h) === c.challenge);
       if (found >= 0) return btoa(JSON.stringify({ algorithm: c.algorithm, challenge: c.challenge, number: start + found, salt: c.salt, signature: c.signature }));
     }
-    throw new Error('Geen oplossing voor de botcontrole');
+    throw new Error('No solution for the bot check');
   }
   function setAnon(s) { anon = s; write(ANON, s); }
   async function anonToken() {
-    const stored = read(ANON, null); // een ander tabblad kan al ververst of aangemaakt hebben
+    const stored = read(ANON, null); // another tab may already have refreshed or created it
     if (live(stored)) { anon = stored; return anon.access_token; }
     if (stored) {
       try { setAnon(await authRequest('/token?grant_type=refresh_token', { refresh_token: stored.refresh_token })); return anon.access_token; }
       catch (e) { if (e.status !== 400 && e.status !== 401) throw e; setAnon(null); }
     }
     let altcha = null;
-    try { altcha = await solvePow(await authRequest('/challenge', undefined, null, 'GET')); } catch (e) { if (e.status && e.status !== 404) throw e; } // 404: botbescherming uit
+    try { altcha = await solvePow(await authRequest('/challenge', undefined, null, 'GET')); } catch (e) { if (e.status && e.status !== 404) throw e; } // 404: bot protection off
     setAnon(await authRequest('/signup/anonymous', altcha ? { altcha } : {}));
     return anon.access_token;
   }
-  /** Token en gebruiker voor online spelen: je eigen account als je bent ingelogd, anders het anonieme van dit toestel. */
+  /** Token and user for online play: your own account if you are signed in, otherwise the anonymous one of this device. */
   async function onlineAuth() {
     if (session) {
       try { const t = await token(); if (t) return { token: t, user: session.user.id }; } catch (e) { if (session) throw e; }
@@ -113,10 +120,10 @@
     return { token: t, user: anon.user.id };
   }
 
-  /* ---------- inloggen met een code per e-mail, in de app zelf ---------- */
+  /* ---------- signing in with an emailed code, in the app itself ---------- */
   let pending = null; // { email, verifier, codeLength }
   let powNext = null;
-  /** De botcontrole alvast oplossen terwijl je je adres typt; null als het project hem niet vraagt. */
+  /** Solve the bot check ahead of time while you type your address; null if the project does not ask for it. */
   function prepareBotCheck() {
     if (!powNext) {
       powNext = authRequest('/challenge', undefined, null, 'GET').then(solvePow)
@@ -124,27 +131,27 @@
     }
     return powNext;
   }
-  /** Een code naar dit adres sturen. Geeft { codeLength, expiresIn }. Altijd hetzelfde antwoord, ook voor een onbekend adres. */
+  /** Email a code to this address. Returns { codeLength, expiresIn }. Always the same answer, also for an unknown address. */
   async function requestCode(email) {
     const altcha = await prepareBotCheck();
-    powNext = null; // een oplossing werkt één keer
+    powNext = null; // a solution works once
     const v = verifier();
-    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: 'nl', ...(altcha ? { altcha } : {}) });
+    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.lang, ...(altcha ? { altcha } : {}) });
     pending = { email, verifier: v, codeLength: (res && res.code_length) || 6 };
     return { codeLength: pending.codeLength, expiresIn: (res && res.expires_in) || 600 };
   }
-  /** De code uit de mail inwisselen voor een sessie. Gooit een fout met code 'mfa_required' als er een tweede stap nodig is. */
+  /** Exchange the code from the email for a session. Throws an error with code 'mfa_required' if a second step is needed. */
   async function verifyCode(code) {
-    if (!pending) throw Object.assign(new Error('Vraag eerst een code aan'), { code: 'no_code' });
+    if (!pending) throw Object.assign(new Error('Request a code first'), { code: 'no_code' });
     const res = await authRequest('/verify', { email: pending.email, code, flow_verifier: pending.verifier });
-    if (!res || res.mfa_required || !res.access_token) throw Object.assign(new Error('Tweede stap nodig'), { code: 'mfa_required' });
+    if (!res || res.mfa_required || !res.access_token) throw Object.assign(new Error('Second step needed'), { code: 'mfa_required' });
     pending = null;
     setSession(res);
     cloud.sync().catch(() => {});
     return res.user;
   }
 
-  /** Terug van de loginpagina: ?code= inwisselen voor een sessie. */
+  /** Back from the login page: exchange ?code= for a session. */
   async function handleRedirect() {
     const url = new URL(location.href);
     const code = url.searchParams.get('code'), err = url.searchParams.get('error');
@@ -154,14 +161,14 @@
     const back = sessionStorage.getItem(BACK);
     sessionStorage.removeItem(PKCE); sessionStorage.removeItem(BACK);
     history.replaceState(history.state, '', url.toString());
-    if (back && back !== location.hash) location.hash = back; // terug naar het scherm waar je op Inloggen drukte
-    if (err) { App.toast('Inloggen is niet gelukt'); return; }
+    if (back && back !== location.hash) location.hash = back; // back to the screen where you pressed Sign in
+    if (err) { App.toast(T('Signing in failed', 'Inloggen is niet gelukt')); return; }
     try {
       setSession(await authRequest('/token?grant_type=pkce', { auth_code: code, code_verifier: v }));
-      App.toast('Ingelogd als ' + session.user.email);
+      App.toast(T('Signed in as ', 'Ingelogd als ') + session.user.email);
       return true;
     } catch (e) {
-      App.toast('Inloggen is niet gelukt, probeer het opnieuw');
+      App.toast(T('Signing in failed, please try again', 'Inloggen is niet gelukt, probeer het opnieuw'));
     }
   }
 
@@ -197,7 +204,8 @@
   function applyRemote(rows) {
     applying = true;
     try {
-      rows.forEach((r) => {
+      rows.map((r) => { const c = App.legacy.convertKey(r.key, r.value); return c && { key: c[0], value: c[1] }; }).filter(Boolean).forEach((r) => {
+        // rows from devices that haven't updated yet may use the old Dutch names
         if (!syncable(r.key) || (state.dirty && state.dirty[r.key])) return;
         if (r.value == null) store.del(r.key); else store.set(r.key, r.value);
       });
@@ -222,13 +230,13 @@
       const part = keys.slice(i, i + 200);
       const items = part.map((k) => ({ k, v: rawValue(k) }));
       await rpc('sk_cloud_push', { p_items: items });
-      // alleen afvinken wat intussen niet opnieuw veranderd is
+      // only tick off what has not changed again in the meantime
       items.forEach((i) => { if (JSON.stringify(rawValue(i.k)) === JSON.stringify(i.v)) delete state.dirty[i.k]; });
       saveState();
     }
   }
-  /** Heeft dit toestel eigen voortgang (meer dan het lege standaardprofiel)? */
-  const hasLocalProgress = () => store.keys('p:').some((k) => !/:online$/.test(k));
+  /** Does this device have its own progress (more than the empty default profile)? */
+  const hasLocalProgress = () => store.keys('p:').some((k) => syncable(k) && !/:online$/.test(k));
   const markAllDirty = () => { state.dirty = {}; store.keys().filter(syncable).forEach((k) => (state.dirty[k] = 1)); saveState(); };
   function replaceLocal() {
     applying = true;
@@ -237,7 +245,7 @@
     state.rev = 0;
   }
 
-  /** Eerste keer met deze gebruiker op dit toestel: kiezen welke voortgang blijft. */
+  /** First time with this user on this device: choose which progress to keep. */
   async function link() {
     const info = await rpc('sk_cloud_info');
     const cloudHas = info && info.keys > 0;
@@ -258,39 +266,39 @@
   }
 
   const cloud = {
-    /** Ingesteld (en er is een sleutel)? Zonder configuratie verschijnt er niets van de cloud in de app. */
+    /** Configured (and there is a key)? Without configuration nothing of the cloud appears in the app. */
     available: () => !!(cfg().auth && key() && App.config.online && App.config.online.url),
     user: () => (session && session.user) || null,
-    /** { token, user } voor de Data API van online spelen; maakt zo nodig een anoniem account aan. */
+    /** { token, user } for the Data API of online play; creates an anonymous account if needed. */
     onlineAuth,
     signedIn: () => !!session,
     status: () => ({ last: state.last || null, busy: !!running, error: state.error || null, pending: Object.keys(state.dirty || {}).length }),
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
-    /** Inloggen: ons eigen scherm als de schil dat levert (cloud.login), anders de gehoste loginpagina. */
+    /** Sign in: our own screen if the shell provides one (cloud.login), otherwise the hosted login page. */
     signIn() { return cloud.login ? cloud.login() : cloud.signInHosted(); },
     prepareBotCheck,
     requestCode,
     verifyCode,
-    /** Naar de gehoste loginpagina van Infaris Auth (ook voor een nieuw account of een tweede stap). */
+    /** To the hosted login page of Infaris Auth (also for a new account or a second step). */
     async signInHosted() {
-      if (!navigator.onLine) { App.toast('Je bent offline'); return; }
+      if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
       const v = verifier();
       sessionStorage.setItem(PKCE, v);
       sessionStorage.setItem(BACK, location.hash || '');
       const url = new URL(cfg().auth.replace(/\/$/, '') + '/login');
       url.searchParams.set('redirect_to', returnUrl());
       url.searchParams.set('code_challenge', await challenge(v));
-      url.searchParams.set('lang', 'nl');
+      url.searchParams.set('lang', App.lang);
       location.assign(url.toString());
     },
-    /** Uitloggen: je voortgang blijft op dit toestel staan. */
+    /** Sign out: your progress stays on this device. */
     async signOut() {
       const t = session && session.access_token;
       if (t && session.expires_at > Date.now() / 1000) authRequest('/logout?scope=local', undefined, t).catch(() => {});
       signedOut();
     },
-    /** Ophalen en versturen. Gelijktijdige aanroepen wachten op elkaar. */
+    /** Pull and push. Concurrent calls wait for each other. */
     async sync() {
       if (!session || !navigator.onLine) return;
       if (running) { again = true; return running; }
@@ -317,12 +325,12 @@
       })();
       return running;
     },
-    /** Alles van dit account uit de cloud verwijderen en uitloggen; dit toestel houdt zijn voortgang. */
+    /** Delete everything of this account from the cloud and sign out; this device keeps its progress. */
     async deleteCloudData() {
       await rpc('sk_cloud_reset');
       await cloud.signOut();
     },
-    /** Keuzedialoog; de shell vult hem in (js/shell/settings.js). Geeft 'download', 'upload' of null. */
+    /** Choice dialog; the shell provides it (js/shell/settings.js). Returns 'download', 'upload' or null. */
     ask: async () => 'download',
   };
   App.cloud = cloud;
@@ -340,7 +348,7 @@
       if (document.hidden) { if (Object.keys(state.dirty || {}).length) cloud.sync().catch(() => {}); }
       else cloud.sync().catch(() => {});
     });
-    // een ander tabblad logde in of uit
+    // another tab signed in or out
     window.addEventListener('storage', (e) => {
       if (e.key === SESSION) { session = read(SESSION, null); emit(); }
       if (e.key === STATE) state = read(STATE, null) || {};

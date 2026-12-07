@@ -1,7 +1,7 @@
 name: Live
 
-# Infaris Hosting zet main automatisch live op https://playdeck.infaris.app.
-# Deze workflow wacht tot die versie echt online staat en test dan de live site; daarnaast elke 6 uur.
+# Infaris Hosting deploys main automatically to https://playdeck.infaris.app.
+# This workflow waits until that version is actually online and then tests the live site; also every 6 hours.
 on:
   push:
     branches: [main]
@@ -21,7 +21,7 @@ env:
 
 jobs:
   smoke:
-    name: Live-test
+    name: Live test
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -33,16 +33,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Wachten op de deploy van deze commit
+      - name: Wait for the deploy of this commit
         if: github.event_name == 'push'
         run: |
           want=$(node tools/version.mjs)
           for i in $(seq 1 60); do
             live=$(curl -fsS "${BASE_URL}sw.js?ci=$i" | grep -o "sk-[0-9a-f]*" | head -1 || true)
             if [ "$live" = "$want" ]; then echo "Live: $live"; exit 0; fi
-            echo "Live ${live:-onbereikbaar}, wacht op $want"; sleep 10
+            echo "Live ${live:-unreachable}, waiting for $want"; sleep 10
           done
-          echo "::error::Versie $want staat na 10 minuten nog niet live"; exit 1
+          echo "::error::Version $want is still not live after 10 minutes"; exit 1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --project=chromium-live
       - if: ${{ !cancelled() }}

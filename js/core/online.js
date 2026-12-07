@@ -1,15 +1,16 @@
-/* Online: koppeling met de Playdeck-server (Guard Hosting, PostgreSQL + Data API).
-   Alles is optioneel: zonder verbinding of zonder configuratie werkt de app gewoon offline.
-   Identiteit: een Infaris Auth-token (je eigen account als je bent ingelogd, anders een anoniem account van dit
-   toestel, zie js/core/cloud.js). Elk profiel is een speler die bij die gebruiker hoort. Per profiel bewaren we
-   lokaal { id, secret, friend_code, owner }: met het geheim neemt een andere gebruiker de speler over (sk_claim),
-   bijvoorbeeld na inloggen of op een tweede toestel. Geen e-mail of wachtwoord nodig. */
+/* Online: connection to the Playdeck server (Guard Hosting, PostgreSQL + Data API).
+   Everything is optional: without a connection or configuration the app simply works offline.
+   Identity: an Infaris Auth token (your own account if you are signed in, otherwise an anonymous account for this
+   device, see js/core/cloud.js). Each profile is a player that belongs to that user. Per profile we store
+   locally { id, secret, friend_code, owner }: with the secret another user takes over the player (sk_claim),
+   for example after signing in or on a second device. No email or password needed. */
 (function (App) {
   'use strict';
+  const T = App.T;
   const P = App.profile;
   const cfg = () => (App.config && App.config.online) || {};
 
-  /** Aanroep van een sk_*-functie. Met auth: als de speler (Infaris Auth-token), anders anoniem (alleen lezen). */
+  /** Call an sk_* function. With auth: as the player (Infaris Auth token), otherwise anonymously (read only). */
   async function rpc(fn, args, auth) {
     const c = cfg();
     if (!c.url || !c.key) throw new Error('offline');
@@ -27,10 +28,10 @@
       const err = new Error(msg); err.status = res.status;
       throw err;
     }
-    return data;
+    return App.legacy.fromServer(data); // server data from before the rename may carry Dutch ids
   }
 
-  /** De speler van het actieve profiel, van de huidige gebruiker: aanmaken of overnemen als dat nodig is. */
+  /** The player of the active profile, owned by the current user: create or take it over if needed. */
   let pending = null;
   async function account() {
     const { user } = await App.cloud.onlineAuth();
@@ -45,7 +46,7 @@
           P.set('online', a);
           return a;
         } catch (e) {
-          if (!/unauthorized/.test(e.message)) throw e; // speler bestaat niet meer: hieronder een nieuwe
+          if (!/unauthorized/.test(e.message)) throw e; // player no longer exists: create a new one below
         }
       }
       const p = P.active();
@@ -55,7 +56,7 @@
     })().finally(() => { pending = null; });
     return pending;
   }
-  /** Als speler aanroepen; is hij intussen van een andere gebruiker, dan eerst opnieuw overnemen. */
+  /** Call as the player; if it now belongs to another user, take it over again first. */
   async function call(fn, args) {
     const run = async () => rpc(fn, Object.assign({ p_id: (await account()).id }, args), true);
     try { return await run(); } catch (e) {
@@ -66,16 +67,16 @@
     }
   }
 
-  /** Transport via de server (polling), zelfde interface als App.net. */
+  /** Transport via the server (polling), same interface as App.net. */
   function roomTransport(room) {
-    // tijdens een potje snel pollen (zetten komen dan binnen ~0,5 s), daarna rustig;
-    // ook bij snel pollen blijft één speler ruim onder de 600 verzoeken per minuut van de Data API
+    // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
+    // even when polling fast, one player stays well below the Data API limit of 600 requests per minute
     let after = 0, alive = true, timer = null, fails = 0, busy = false, active = Date.now();
     const HOT = 250, CALM = 700, HOT_FOR = 60000;
     const t = App.net.makeTransport(async (s) => {
       active = Date.now();
       try { await call('sk_room_send', { p_room: room, p_body: JSON.parse(s) }); }
-      catch (e) { App.toast('Zet niet verstuurd, controleer je verbinding'); }
+      catch (e) { App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); }
     });
     async function poll() {
       if (!alive || busy) return;
@@ -88,11 +89,11 @@
           if (r.body) { active = Date.now(); t._receive(r.body); }
           if (r.status === 'closed' && alive) { alive = false; t._closed(); }
         });
-      } catch (e) { if (++fails === 8) App.toast('Verbinding met de server is weg'); }
+      } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
       busy = false;
       if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
     }
-    // terug in de app: meteen kijken in plaats van de trage achtergrondtimer af te wachten
+    // back in the app: check right away instead of waiting for the slow background timer
     const wake = () => { if (!document.hidden) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
     poll();
@@ -121,7 +122,7 @@
     addFriend: (code) => call('sk_add_friend', { p_code: code }),
     topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
 
-    /** Kamers. Geeft { info, transport } terug; info = { room, code, seed, options, host, opponent? } */
+    /** Rooms. Returns { info, transport }; info = { room, code, seed, options, host, opponent? } */
     async createRoom(game, options) {
       const info = await call('sk_room_create', { p_game: game.id, p_options: options || {}, p_public: false });
       return { info, transport: roomTransport(info.room) };
@@ -135,16 +136,16 @@
       return { info, transport: roomTransport(info.room) };
     },
 
-    /** Op je gemak: beurtspellen die je elk op je eigen moment speelt. De server bewaart de zetten. */
+    /** At your pace: turn-based games each player plays whenever it suits them. The server stores the moves. */
     async: {
-      /** friend = vriendcode, of leeg voor een uitnodigingscode. */
+      /** friend = friend code, or empty for an invitation code. */
       create: (game, options, friend) => call('sk_async_create', { p_game: game.id, p_options: options || {}, p_friend: friend || '' }),
       join: (code) => call('sk_async_join', { p_code: String(code || '').trim().toUpperCase() }),
       list: () => call('sk_async_list', {}),
       get: (id, after) => call('sk_async_get', { p_game: id, p_after: after || 0 }),
       move: (id, n, move, next, winner) => call('sk_async_move', { p_game: id, p_n: n, p_move: move, p_next: next, p_winner: winner == null ? null : winner }),
       resign: (id) => call('sk_async_resign', { p_game: id }),
-      /** Met id en geheim, zonder token: zo kan de service worker het ook (js/shell/turns.js, sw.js). */
+      /** With id and secret, without a token: so the service worker can do it too (js/shell/turns.js, sw.js). */
       async inbox() { const a = await account(); return rpc('sk_async_inbox', { p_id: a.id, p_secret: a.secret }); },
     },
   };

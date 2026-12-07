@@ -1,4 +1,4 @@
-/* Shell-state: thema, favorieten en speelstatistieken per spel. */
+/* Shell state: theme, favourites and play stats per game. */
 (function (App) {
   'use strict';
   const { store } = App;
