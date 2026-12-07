@@ -275,7 +275,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .pd-1 .pd-block { background: var(--hi); color: var(--hi-ink); }
 .pd-3 .pd-block { background: var(--p-orange); }
 .lb-n { border-radius: 8px; background: var(--hi); color: var(--hi-ink); box-shadow: 0 0 0 2px var(--edge); }
-.qr-box svg { border: 2px solid var(--edge); border-radius: 12px; box-shadow: var(--toy); }
+.qr-box > svg { border: 2px solid var(--edge); border-radius: 12px; box-shadow: var(--toy); }
 .input:focus { border-color: var(--edge); box-shadow: 0 0 0 4px var(--accent-soft), var(--toy); }
 
 /* ---------- level map ---------- */

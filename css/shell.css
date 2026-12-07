@@ -146,8 +146,8 @@
 .btn.challenge-btn svg.cb-arrow { width: 20px; height: 20px; flex: none; transition: transform .15s; }
 .btn.challenge-btn:hover svg.cb-arrow { transform: translateX(3px); }
 .qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 12px auto; }
-.qr-box svg { width: 100%; max-width: 220px; height: auto; border-radius: 10px; border: 1px solid var(--line); }
-.qr-box.big svg { max-width: 300px; }
+.qr-box > svg { width: 100%; max-width: 220px; height: auto; border-radius: 10px; border: 1px solid var(--line); }
+.qr-box.big > svg { max-width: 300px; }
 .code-box { padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
 .code-box code { font: 12px var(--mono); word-break: break-all; color: var(--ink-2); }
 @keyframes pop { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
