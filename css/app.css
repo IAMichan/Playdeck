@@ -391,3 +391,10 @@ svg { display: block; }
 /* locked option (daily, duel, level): one fixed label with a small padlock */
 .seg.locked button { display: inline-flex; align-items: center; gap: 6px; cursor: default; opacity: 1; }
 .seg.locked button svg { width: 13px; height: 13px; flex: none; color: var(--muted); }
+/* iOS Safari zooms the page in when a focused text field is smaller than 16px.
+   On touch screens every text field gets at least 16px, so typing never zooms. */
+@media (hover: none), (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="color"]):not([type="file"]),
+  textarea, select, [contenteditable]:not([contenteditable="false"]) { font-size: 16px !important; }
+  .code-in { font-size: 18px !important; }
+}
