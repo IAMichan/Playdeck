@@ -31,6 +31,8 @@ jobs:
         run: node tools/check.mjs --ci
       - name: Biome
         run: npx biome ci --reporter=github --diagnostic-level=warn .
+      - name: Build (wat Infaris Hosting publiceert)
+        run: node tools/build.mjs && test -f dist/index.html && test ! -e dist/node_modules
 
   e2e:
     name: Tests (${{ matrix.project }})

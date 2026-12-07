@@ -18,7 +18,7 @@ Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met i
 
 Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
-Geen build-stap, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host. Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
+Geen bundler, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host (`tools/build.mjs` kopieert alleen de sitebestanden naar `dist/`). Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
 ```bash
 npm start                   # lokaal draaien op http://localhost:3000 (of: npx serve .)
@@ -149,7 +149,7 @@ URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen 
 | Workflow | Wanneer | Wat |
 | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | elke push en pull request | `check.mjs --ci`, Biome, Playwright: alle spellen op desktop (Chromium) en iPhone (WebKit), een Dichtbij-wedstrijd tussen twee browsers zonder internet, offline-modus |
-| Deploy | merge naar `main` | Infaris Hosting zet de site automatisch live; elke pull request krijgt een preview-link |
+| Deploy | merge naar `main` | Infaris Hosting draait `node tools/build.mjs` en zet `dist/` automatisch live; elke pull request krijgt een preview-link |
 | [Live](.github/workflows/live.yml) | na elke deploy en elke 6 uur | wacht tot de nieuwe versie live staat en test https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, wekelijks | beveiligingsanalyse van de JavaScript en de workflows |
 | [Scorecard](.github/workflows/scorecard.yml) | push naar `main`, wekelijks | OpenSSF-beveiligingsscore van het project |
