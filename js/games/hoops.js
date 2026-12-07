@@ -49,14 +49,14 @@
     icon: '<circle cx="9" cy="15" r="5"/><path d="M4.5 13.5c3 1 6 1 9 0M9 10c-1.5 2-1.5 8 0 10"/><path d="M14 6h7M15 6l1 4h3l1-4M21 3v8"/>',
     art: ART,
     help: T(`<p>Score as many points as you can in <b>60 seconds</b>.</p>
-      <ul><li><b>Flick</b>: drag from the ball up towards the basket and let go. The longer and steeper the drag, the harder the throw.</li>
+      <ul><li><b>Slingshot</b>: drag down and away from the basket, like pulling back a slingshot, and let go. The further you pull, the harder the throw.</li>
       <li><b>Keyboard</b>: left/right arrows to aim, hold <b>space</b> to charge and let go to throw.</li>
       <li>A basket is worth 2 points, 3 from behind the line. A clean <b>swish</b> (no rim, no board) is worth 1 extra.</li>
       <li>Score in a row for a <b>streak</b>: from the 2nd basket in a row you get +1, up to +3.</li>
       <li>After every basket you shoot from a new spot. A shot in the air when time runs out still counts.</li></ul>
       <p><b>Hard</b>: the basket moves up and down.</p>
       <p><b>Against the computer</b>: pick an opponent and score more than it in the same 60 seconds. In a <b>race</b> (Nearby or Online) you see your opponent's score live; the clock starts when you are both ready.</p>`, `<p>Scoor zoveel mogelijk punten in <b>60 seconden</b>.</p>
-      <ul><li><b>Flicken</b>: sleep vanaf de bal omhoog richting de basket en laat los. Hoe langer en steiler je sleept, hoe harder de worp.</li>
+      <ul><li><b>Katapult</b>: sleep naar beneden, weg van de basket, alsof je een katapult aanspant, en laat los. Hoe verder je trekt, hoe harder de worp.</li>
       <li><b>Toetsenbord</b>: pijltjes links/rechts om te richten, houd <b>spatie</b> ingedrukt om kracht op te bouwen en laat los om te gooien.</li>
       <li>Een basket is 2 punten waard, 3 van achter de lijn. Een zuivere <b>swish</b> (geen ring, geen bord) levert 1 extra op.</li>
       <li>Scoor achter elkaar voor een <b>reeks</b>: vanaf de 2e basket op rij krijg je +1, tot +3.</li>
@@ -95,7 +95,7 @@
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('hoops-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
-      root.appendChild(h('div', { class: 'hoops-hint' }, touch ? T('Drag up towards the basket and let go', 'Sleep omhoog richting de basket en laat los') : T('Drag with the mouse, or arrows + hold space', 'Sleep met de muis, of pijltjes + spatie vasthouden')));
+      root.appendChild(h('div', { class: 'hoops-hint' }, touch ? T('Pull down to aim, let go to throw', 'Sleep naar beneden om te richten, laat los om te gooien') : T('Drag with the mouse, or arrows + hold space', 'Sleep met de muis, of pijltjes + spatie vasthouden')));
 
       let pal = null, palTheme = null;
       const colors = () => {
@@ -179,7 +179,7 @@
         shots++;
         ctx.sfx.tap();
       }
-      const dragVel = (d) => ({ vx: (d.x - d.sx) * POW, vy: (d.y - d.sy) * POW });
+      const dragVel = (d) => ({ vx: (d.sx - d.x) * POW, vy: (d.sy - d.y) * POW }); // slingshot: pull back (down) to throw up
 
       ctx.on(cv, 'pointerdown', (e) => {
         if (state === 'ready' || state === 'paused') return start();
