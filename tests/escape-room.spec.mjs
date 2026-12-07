@@ -28,12 +28,12 @@ test.describe('Escape room over Nearby @local @chromium-only', () => {
   async function connect(host, guest) {
     await host.page.evaluate(() => { window.__qr = ''; });
     await host.page.getByRole('button', { name: 'Add a player' }).click();
-    await expect.poll(() => qr(host.page)).toMatch(/^PDO2:/);
+    await expect.poll(() => qr(host.page)).toMatch(/^SPKO2:/);
     const offer = await qr(host.page);
     await guest.page.goto('./#/escape-room');
     await guest.page.getByRole('button', { name: 'Scan code' }).click();
     await guest.page.evaluate((c) => window.__scan(c), offer);
-    await expect.poll(() => qr(guest.page)).toMatch(/^PDA2:/);
+    await expect.poll(() => qr(guest.page)).toMatch(/^SPKA2:/);
     const answer = await qr(guest.page);
     await host.page.locator('#er-scan').click();
     await host.page.evaluate((c) => window.__scan(c), answer);

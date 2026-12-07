@@ -99,14 +99,60 @@
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
       if (navigator.onLine) setTimeout(() => App.offline.ask('repair').catch(() => {}), 4000);
     });
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js').then((reg) => {
-        reg.addEventListener('updatefound', () => {
-          const nw = reg.installing;
-          nw && nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast(T('New version loaded. Reload to update.', 'Nieuwe versie geladen. Herlaad om bij te werken.'), Infinity, { label: T('Reload', 'Herladen'), run: () => location.reload() });
-          });
+  }
+
+  /* ---------- updates ----------
+     sw.js installs a new version itself (skipWaiting); the page keeps running the old code until a reload.
+     S.update: the version this page runs, and a manual check for Settings. */
+  let reg = null, pending = false, version = null;
+  const swOk = 'serviceWorker' in navigator && location.protocol !== 'file:';
+  const askVersion = (sw) => new Promise((resolve) => {
+    if (!sw) return resolve(null);
+    const ch = new MessageChannel();
+    const t = setTimeout(() => resolve(null), 1500);
+    ch.port1.onmessage = (e) => { clearTimeout(t); resolve(e.data && e.data.version); };
+    sw.postMessage({ type: 'version' }, [ch.port2]);
+  });
+  const announce = () => {
+    if (pending) return;
+    pending = true;
+    App.toast(T('A new version is ready.', 'Er staat een nieuwe versie klaar.'), Infinity, { label: T('Update', 'Bijwerken'), run: () => location.reload() });
+    S.render();
+  };
+  const watch = (r) => r.addEventListener('updatefound', () => {
+    const nw = r.installing;
+    nw && nw.addEventListener('statechange', () => { if (nw.state === 'installed' && navigator.serviceWorker.controller) announce(); });
+  });
+  S.update = {
+    available: () => swOk,
+    pending: () => pending,
+    /** Version of the code in this page ('pd-…', 'dev' locally, or null without service worker). */
+    version: () => version,
+    /** Looks for a new version; resolves to 'new' or 'current'. */
+    async check() {
+      if (!reg) throw new Error('no service worker');
+      if (pending) return 'new';
+      await reg.update();
+      const nw = reg.installing || reg.waiting;
+      if (!nw) return pending ? 'new' : 'current';
+      if (nw.state !== 'installed' && nw.state !== 'activated') {
+        await new Promise((resolve) => {
+          const done = () => { if (nw.state !== 'installing') { nw.removeEventListener('statechange', done); resolve(); } };
+          nw.addEventListener('statechange', done);
         });
+      }
+      return nw.state === 'redundant' ? 'current' : 'new';
+    },
+  };
+
+  if (swOk) {
+    // the controller at startup served this page: that is the version this page runs
+    askVersion(navigator.serviceWorker.controller).then((v) => { version = v; });
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((r) => {
+        reg = r;
+        watch(r);
+        if (!navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((ready) => askVersion(ready.active)).then((v) => { version = version || v; });
       }).catch((e) => console.warn('[Playdeck] service worker not registered', e));
     });
   }

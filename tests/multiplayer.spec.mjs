@@ -39,13 +39,13 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
     const A = await player(browser, 'Noord'), B = await player(browser, 'Zuid');
     await A.page.goto('./#/nearby/four-in-a-row');
     await A.page.getByText("I'll host: show my code").click();
-    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^PDO2:/);
+    await expect.poll(() => A.page.evaluate(() => window.__qr || '')).toMatch(/^SPKO2:/);
     const offer = await A.page.evaluate(() => window.__qr);
 
     await B.page.goto('./#/nearby');
     await B.page.getByText("Join: scan the other player's code").click();
     await B.page.evaluate((c) => window.__scan(c), offer);
-    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^PDA2:/);
+    await expect.poll(() => B.page.evaluate(() => window.__qr || '')).toMatch(/^SPKA2:/);
     const answer = await B.page.evaluate(() => window.__qr);
 
     await A.page.locator('#lb-scan').click();
@@ -71,7 +71,7 @@ test.describe('Nearby (WebRTC, no internet) @local @chromium-only', () => {
   });
 });
 
-/* Pairing must be quick: the Nearby code is small (alphanumeric QR, about 50 modules instead of about 100)
+/* Pairing must be quick: the Nearby code is small (alphanumeric QR, at most 57 modules instead of about 95)
    and a camera still reads it when the picture is a bit blurry. */
 test('Nearby codes are small and read well by a camera @chromium-only', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'WebRTC codes are only tested in Chromium');
@@ -98,7 +98,7 @@ test('Nearby codes are small and read well by a camera @chromium-only', async ({
     return out;
   });
   expect(r.offer).toBeLessThanOrEqual(57);
-  expect(r.answer).toBeLessThanOrEqual(45);
+  expect(r.answer).toBeLessThanOrEqual(53);
   expect(r.offerRead && r.answerRead).toBe(true);
   expect(r.meta).toMatchObject({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
 });

@@ -14,20 +14,19 @@
   }
 
   App.qr = {
-    /** SVG string of a QR code; null if the vendor library is missing. */
+    /** SVG string of a QR code; null if the vendor library is missing.
+        Text made only of QR alphanumeric characters (such as Nearby codes) uses the denser alphanumeric mode.
+        Error correction M while the code stays small, otherwise L: fewer, larger cells scan faster. */
     svg(text, cell) {
       if (typeof window.qrcode !== 'function') return null;
-      // Codes in capitals, digits and ':' (Nearby) use the compact alphanumeric mode: fewer, bigger modules.
-      const alnum = /^[0-9A-Z $%*+\-./:]+$/.test(text);
-      // A screen has no dirt or creases: for those codes the lowest error correction is enough, again bigger modules.
-      const q = window.qrcode(0, alnum || text.length > 600 ? 'L' : 'M');
-      q.addData(text, alnum ? 'Alphanumeric' : 'Byte');
-      q.make();
-      // a white margin of 4 modules, as the standard asks: cameras find the code much faster
+      const mode = /^[0-9A-Z $%*+\-./:]+$/.test(text) ? 'Alphanumeric' : 'Byte';
+      const make = (lvl) => { const q = window.qrcode(0, lvl); q.addData(text, mode); q.make(); return q; };
+      let q = make('M');
+      if (q.getModuleCount() > 53) q = make('L');
       const n = q.getModuleCount(), c = cell || 4, m = 4;
       let d = '';
       for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k + m} ${r + m}h1v1h-1z`;
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" width="${(n + 2 * m) * c}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#111"/></svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" width="${(n + 2 * m) * c}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
     },
 
     /** Opens the camera and returns the first QR text read (or null when cancelled). */
@@ -58,43 +57,64 @@
 
         (async () => {
           try {
-            // a sharper picture reads a code on another screen from further away
-            const want = { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } };
-            stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false })
-              .catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }));
-            const track = stream.getVideoTracks()[0];
-            try { if (track && track.getCapabilities && (track.getCapabilities().focusMode || []).includes('continuous')) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) {}
+            // Ask for HD: dense codes need pixels. Fall back to any camera if that is refused.
+            const want = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } };
+            try { stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }); }
+            catch (e) { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
             if (stopped) return stream.getTracks().forEach((t) => t.stop());
+            const track = stream.getVideoTracks()[0];
+            try {
+              // keep refocusing: a phone held close to a screen otherwise stays blurry
+              const caps = track.getCapabilities ? track.getCapabilities() : {};
+              if (caps.focusMode && caps.focusMode.includes('continuous')) await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+            } catch (e) {}
             video.srcObject = stream;
             await video.play().catch(() => {});
-            status.textContent = App.T("Point the camera at the other device's QR code", 'Richt de camera op de QR-code van het andere toestel');
+            status.textContent = App.T("Point the camera at the other device's QR code. Hold it about 20 cm away.", 'Richt de camera op de QR-code van het andere toestel. Houd hem op zo\'n 20 cm afstand.');
             if ('BarcodeDetector' in window) {
-              try { detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { detector = null; }
+              try {
+                const fm = window.BarcodeDetector.getSupportedFormats ? await window.BarcodeDetector.getSupportedFormats() : ['qr_code'];
+                if (fm.includes('qr_code')) detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+              } catch (e) { detector = null; }
             }
             if (!detector) await loadScript('js/vendor/jsqr.js');
             const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+            let frame = 0;
+            // jsQR: alternate the centre of the image at full detail (where the user aims) with the whole image
+            const readJsQR = () => {
+              const vw = video.videoWidth, vh = video.videoHeight;
+              if (!vw || !vh) return null;
+              let sx = 0, sy = 0, sw = vw, sh = vh;
+              if (frame % 3 !== 2) { const side = Math.round(Math.min(vw, vh) * 0.8); sx = (vw - side) >> 1; sy = (vh - side) >> 1; sw = sh = side; }
+              const scale = Math.min(1, 900 / Math.max(sw, sh)), w = Math.round(sw * scale), hh = Math.round(sh * scale);
+              if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
+              g.drawImage(video, sx, sy, sw, sh, 0, 0, w, hh);
+              const r = window.jsQR(g.getImageData(0, 0, w, hh).data, w, hh, { inversionAttempts: 'dontInvert' });
+              return r && r.data;
+            };
+            const next = () => {
+              if (stopped) return;
+              if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(() => tick());
+              else requestAnimationFrame(() => tick());
+            };
             const tick = async () => {
               if (stopped) return;
+              frame++;
               if (video.readyState >= 2) {
                 try {
                   if (detector) {
                     const codes = await detector.detect(video);
-                    if (codes && codes.length) return finish(codes[0].rawValue);
+                    const hit = codes && codes.find((c) => c.rawValue);
+                    if (hit) return finish(hit.rawValue);
                   } else if (window.jsQR) {
-                    // the square in the middle (where the corners point), at up to 720 px: sharp enough
-                    // for a dense code, small enough to read several times a second
-                    const vw = video.videoWidth, vh = video.videoHeight, side = Math.min(vw, vh), w = Math.min(720, side);
-                    cv.width = w; cv.height = w;
-                    g.drawImage(video, (vw - side) / 2, (vh - side) / 2, side, side, 0, 0, w, w);
-                    const img = g.getImageData(0, 0, w, w);
-                    const r = window.jsQR(img.data, w, w, { inversionAttempts: 'dontInvert' });
-                    if (r && r.data) return finish(r.data);
+                    const v = readJsQR();
+                    if (v) return finish(v);
                   }
                 } catch (e) {}
               }
-              setTimeout(tick, 120);
+              next();
             };
-            tick();
+            next();
           } catch (e) {
             status.textContent = App.T('No access to the camera. Paste the code below, or allow camera access in your browser.', 'Geen toegang tot de camera. Plak de code hieronder, of geef de camera toestemming in je browser.');
           }

@@ -83,11 +83,15 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
-/* The app asks whether everything is on the device ({ offline: 'status' }) and can fetch what is missing
-   ({ offline: 'repair' }). The answer goes back over the MessageChannel port: { total, missing: [...] }. */
+/* Messages from the app, answered over the MessageChannel port:
+   - { type: 'version' } → { version } (Settings > App update)
+   - { offline: 'status' } → { total, missing: [...] }: is everything on the device?
+   - { offline: 'repair' } → the same, after fetching what is missing */
 self.addEventListener('message', (e) => {
+  if (!e.ports || !e.ports[0]) return;
+  if (e.data && e.data.type === 'version') { e.ports[0].postMessage({ version: VERSION }); return; }
   const kind = e.data && e.data.offline;
-  if (!kind || !e.ports || !e.ports[0]) return;
+  if (!kind) return;
   e.waitUntil((async () => {
     let missing = await missingFiles();
     if (kind === 'repair' && missing.length) missing = await fill(await caches.open(VERSION), missing);
