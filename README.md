@@ -18,7 +18,7 @@
 
 A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby) or online against friends. With a daily challenge, duels via link/QR, levels, streaks and achievements.
 
-Live: **https://playdeck.infaris.app** · Open source under the [MIT license](LICENSE).
+Live: **https://playdeck.infaris.app** · About Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source under the [MIT license](LICENSE).
 
 The app is in English by default; Dutch can be chosen in Settings. See [Languages](#languages).
 
@@ -26,7 +26,7 @@ No bundler, no dependencies: plain JavaScript files, served directly from any st
 
 ```bash
 npm start                   # run locally on http://localhost:3000 (or: npx serve .)
-node tools/check.mjs        # syntax, registry, offline cache and cache version
+node tools/check.mjs        # syntax, registry and offline cache
 npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
 node tools/new-game.mjs spaceship "Spaceship" Arcade   # create a new game
 ```
@@ -35,6 +35,7 @@ node tools/new-game.mjs spaceship "Spaceship" Arcade   # create a new game
 
 ```
 index.html               loads core → games/registry.js → loader → shell
+over/                    landing page (reads the games live from the registry; not in the offline cache)
 css/app.css              design tokens (light/dark) and shared components
 css/shell.css            screens outside a game (profile, game night, lobby)
 js/core/                 no UI screens, only building blocks
@@ -54,7 +55,7 @@ js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
 sw.js                    service worker; reads js/games/registry.js for the offline cache
 server/                  database schema and functions for the online part
-tools/                   new-game.mjs, check.mjs
+tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version)
 ```
 
 ## Adding a game
@@ -153,8 +154,9 @@ which is loaded before everything else:
 ## Publishing
 
 Merge to `main`: Infaris Hosting builds and deploys https://playdeck.infaris.app automatically, and the
-[Live](.github/workflows/live.yml) workflow then checks the real site. Run `node tools/check.mjs` beforehand so the
-cache version in `sw.js` is correct (CI fails otherwise).
+[Live](.github/workflows/live.yml) workflow then checks the real site. The service worker's cache version is a hash
+of all site files that `tools/build.mjs` writes into `dist/sw.js`; in the repository it stays `'dev'`, so pull requests
+don't conflict on it.
 
 ## Self-hosting
 
@@ -167,7 +169,7 @@ URL and public key in `js/config.js`. The bundled key only works from playdeck.i
 
 | Workflow | When | What |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | every push and pull request | `check.mjs --ci`, Biome, Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
+| [CI](.github/workflows/ci.yml) | every push and pull request | `check.mjs`, Biome, Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and deploys `dist/` once CI is green (check, Chromium and WebKit); every pull request gets a preview link |
 | [Live](.github/workflows/live.yml) | after every deploy and every 6 hours | waits until the new version is live and tests https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | security analysis of the JavaScript and the workflows |

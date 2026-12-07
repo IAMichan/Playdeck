@@ -40,12 +40,20 @@ ctx.finish({ win: true, score, title: T(`${n} solved`, `${n} opgelost`) });
 ## Before you open a pull request
 
 ```bash
-node tools/check.mjs        # syntax, registry, offline cache; updates the cache version in sw.js
+git fetch origin && git rebase origin/main   # update with main, so the pull request stays mergeable
+node tools/check.mjs        # syntax, registry and offline cache
 npm run lint                # Biome
 npx playwright install chromium && npm test -- --project=chromium
 ```
 
-Commit `sw.js` as well if `check.mjs` has updated the version. Otherwise installed apps won't get the update; CI checks this.
+You don't need to update the service worker's cache version: it isn't stored in the repository but computed during the build (`tools/version.mjs`). Leave `const VERSION = 'dev';` in `sw.js`.
+
+## Avoiding merge conflicts
+
+- Keep a pull request small and about one topic; the shorter it stays open, the smaller the chance of conflicts.
+- Update your branch with `git rebase origin/main` (or `git merge origin/main`) before asking for review and when GitHub reports a conflict.
+- New game: only add your own line to `js/games/registry.js` (that's what `tools/new-game.mjs` does). If that line conflicts with another new game, keep both lines.
+- Don't change code your pull request doesn't need: no reformatting, renaming or cleanup in files you don't otherwise touch.
 
 CI runs for every pull request:
 

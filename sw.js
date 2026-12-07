@@ -2,8 +2,9 @@
    - On install: caches the shell and every game from js/games/registry.js.
    - After that stale-while-revalidate: serve from the cache, update in the background.
    - Own files only (GET, same origin); traffic to the server always goes live.
-   VERSION is updated by tools/check.mjs when files change. */
-const VERSION = 'sk-3d88553c90';
+   VERSION stays 'dev' in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
+   of all site files here (tools/version.mjs). Don't edit this line by hand. */
+const VERSION = 'dev';
 importScripts('js/games/registry.js');
 
 const SHELL = [
@@ -48,6 +49,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  // The landing page (over/) is an ordinary web page, not part of the app: always fetch it live.
+  if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // Every page is the same app: navigations share one cache entry, the start page './'.

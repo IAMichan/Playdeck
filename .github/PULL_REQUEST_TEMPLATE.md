@@ -4,6 +4,6 @@
 
 ## Checked
 
-- [ ] Ran `node tools/check.mjs` and committed `sw.js`
+- [ ] Up to date with `main` and `node tools/check.mjs` passes
 - [ ] `npm run lint` and `npm test` pass locally (or I'll let CI check it)
 - [ ] Works offline and on a phone screen

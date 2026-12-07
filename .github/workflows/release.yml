@@ -24,7 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: node tools/check.mjs --ci
+      - run: node tools/check.mjs
       - run: npx biome ci .
       - name: Package site
         run: node tools/build.mjs && (cd dist && zip -qr "../playdeck-${GITHUB_REF_NAME}.zip" .)

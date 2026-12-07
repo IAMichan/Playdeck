@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-/* Checks before you publish:  node tools/check.mjs
+/* Check before you publish:  node tools/check.mjs
    - syntax of all JavaScript
    - every game in js/games/registry.js has a file, and every game file is in the list
-   - every script from index.html is also in the sw.js precache (otherwise it won't work offline)
-   - updates VERSION in sw.js based on the content, so installed copies pick up the update
-     (with --ci: fails if VERSION is out of date instead of updating it) */
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+   - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
+   - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
+     That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
+   Changes no files; --ci is still accepted but does the same. */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, relative, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
+import { root, siteFiles, siteVersion } from './version.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const errors = [], warn = [];
-const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const files = ['js', 'css', 'icons'].flatMap((d) => walk(join(root, d))).concat(['index.html', 'manifest.webmanifest', 'sw.js'].map((f) => join(root, f)));
+const files = siteFiles();
 
-for (const f of files.filter((f) => f.endsWith('.js'))) {
+// over/ (the landing page) doesn't count towards the cache version: the service worker doesn't cache it
+const overFiles = readdirSync(join(root, 'over')).map((f) => join(root, 'over', f));
+for (const f of files.concat(overFiles).filter((f) => f.endsWith('.js'))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { errors.push('syntax: ' + relative(root, f) + '\n' + String(e.stderr).split('\n').slice(0, 4).join('\n')); }
 }
@@ -38,15 +38,9 @@ const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' from index.html is not in SHELL`));
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
 
-const hash = createHash('sha256');
-files.filter((f) => !f.endsWith('sw.js')).sort().forEach((f) => hash.update(relative(root, f)).update(readFileSync(f)));
-const version = 'sk-' + hash.digest('hex').slice(0, 10);
-const nextSw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`);
-// in CI, fail instead of rewriting: a forgotten version means installed copies never get the update
-if (nextSw !== sw) {
-  if (process.argv.includes('--ci')) errors.push(`sw.js: VERSION is out of date (expected '${version}'). Run node tools/check.mjs and commit sw.js.`);
-  else writeFileSync(join(root, 'sw.js'), nextSw);
-}
+// a committed hash causes a conflict on every pull request again; the build fills it in
+if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: set VERSION back to 'dev'. The cache version is added automatically in the build (tools/version.mjs).");
+const version = siteVersion();
 
 warn.forEach((w) => console.warn('warning: ' + w));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }

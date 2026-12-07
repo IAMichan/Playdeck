@@ -347,6 +347,8 @@ svg { display: block; }
 
 .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .settings-row:last-child { border-bottom: 0; }
+.settings-row > div:first-child { min-width: 0; }
+.settings-row > :last-child { flex: none; }
 .settings-row b { font-weight: 580; display: block; }
 .settings-row small { color: var(--muted); font-size: 12.5px; }
 

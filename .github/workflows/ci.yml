@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Games, offline cache and cache version
-        run: node tools/check.mjs --ci
+        run: node tools/check.mjs
       - name: Biome
         run: npx biome ci --reporter=github --diagnostic-level=warn .
       - name: Build (what Infaris Hosting publishes)

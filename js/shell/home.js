@@ -100,7 +100,7 @@
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
-        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? T('Ready for offline use', 'Klaar voor offline gebruik') : T('Offline, everything still works', 'Offline, alles werkt gewoon')),
+        navigator.onLine ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), T('Offline, everything still works', 'Offline, alles werkt gewoon')),
         h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, T('What shall we play?', 'Wat spelen we?'))),
         h('p', null, T(`${games.length} games. No account, no ads, no internet needed.`, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.'))),
       showExtras ? playStrip() : null,

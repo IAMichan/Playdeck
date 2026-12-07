@@ -1,0 +1,126 @@
+/* Landing page (over/). The basics come from css/app.css, shell.css and toy.css, just like in the app;
+   this file only has what the app itself doesn't, in the same toy style (--edge, --toy, --hi, --round). */
+.lp { overscroll-behavior: auto; }
+.lp a { color: inherit; }
+.lp code { font-family: var(--mono); font-size: .92em; background: var(--surface-2); border: 1.5px solid var(--line-2); border-radius: 6px; padding: 0 5px; }
+.lp :focus-visible { outline: 3px solid var(--hi); outline-offset: 2px; border-radius: 10px; }
+.lp-skip { position: absolute; left: -9999px; top: 8px; z-index: 50; }
+.lp-skip:focus { left: 8px; background: var(--hi); color: var(--hi-ink); border: 2px solid var(--edge); border-radius: 10px; padding: 8px 12px; font-weight: 700; }
+.lp-sec { scroll-margin-top: 72px; }
+
+/* ---------- top bar ---------- */
+.lp-lang { font: 800 13px var(--round); }
+.lp .topbar .wrap { gap: 10px; }
+.lp .brand { text-decoration: none; }
+.lp .brand .ui-art img { width: 100%; height: 100%; }
+.lp .icon-btn { display: grid; place-items: center; }
+.lp .icon-btn svg { width: 20px; height: 20px; }
+.lp-nav { display: flex; gap: 2px; margin-left: 18px; }
+.lp-nav a { padding: 7px 11px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font: 700 14.5px var(--round); }
+.lp-nav a:hover { background: var(--accent-soft); color: var(--ink); }
+.lp .btn { text-decoration: none; }
+@media (max-width: 760px) { .lp-nav { display: none; } }
+@media (max-width: 380px) { .lp-play { display: none; } }
+
+/* ---------- hero ---------- */
+.lp-hero { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; padding: 40px 0 28px; }
+.lp-hero .pill { text-decoration: none; }
+.lp-hero h1 { font-size: clamp(36px, 5.6vw, 60px); margin: 16px 0 14px; }
+.lp-hero p { font-size: 17px; color: var(--ink-2); max-width: 34em; }
+.lp-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.lp-facts { list-style: none; padding: 0; margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-facts li {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 8px; border-radius: 99px;
+  border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy-sm); font: 700 13px var(--round); color: var(--ink-2);
+}
+.lp-facts li::before {
+  content: ""; width: 16px; height: 16px; border-radius: 50%; background: var(--p-green); box-shadow: 0 0 0 1.5px var(--edge);
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4.5 8.3l2.3 2.3 4.7-5" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+}
+
+.lp-hero-art { position: relative; padding: 18px; }
+.lp-hero-art::before {
+  content: ""; position: absolute; inset: 0; border-radius: 28px; transform: rotate(-3deg);
+  background: var(--hi) var(--dots); background-size: 18px 18px; border: 2px solid var(--edge); box-shadow: var(--toy-up);
+}
+.lp-tiles { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 14px; transform: rotate(2deg); }
+.lp-tiles .gi.art.lp-tile { width: auto; height: auto; aspect-ratio: 1; animation: lp-pop .45s var(--ease) both; animation-delay: calc(var(--i) * 40ms); }
+.lp-tiles .gi.art.lp-tile:nth-child(odd) { translate: 0 8px; }
+.lp-tiles .gi.art svg { filter: drop-shadow(0 4px 0 rgba(35, 31, 42, .35)); }
+@keyframes lp-pop { from { opacity: 0; transform: scale(.6) rotate(-10deg); } }
+@media (prefers-reduced-motion: reduce) { .lp-tiles .gi.art.lp-tile { animation: none; } }
+@media (max-width: 860px) {
+  .lp-hero { grid-template-columns: 1fr; padding-top: 24px; }
+  .lp-hero-art { max-width: 440px; width: 100%; margin: 8px auto 0; }
+}
+
+/* ---------- tiles: modes, steps, join in ---------- */
+.lp-modes { grid-template-columns: repeat(3, 1fr); }
+.lp-ways { grid-template-columns: repeat(4, 1fr); }
+.lp .mode-tile { text-decoration: none; color: var(--ink); }
+.lp .mode-tile small { font-size: 13px; line-height: 1.35; }
+@media (max-width: 860px) { .lp-modes, .lp-ways { grid-template-columns: 1fr 1fr; } }
+
+.lp-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; counter-reset: s; }
+.lp-steps .mode-tile { counter-increment: s; padding: 16px; }
+.lp-steps .mode-tile::before {
+  content: counter(s); width: 34px; height: 34px; margin-bottom: 10px; display: grid; place-items: center; border-radius: 11px;
+  background: var(--hi); color: var(--hi-ink); border: 2px solid var(--edge); box-shadow: var(--toy-sm); font: 850 17px var(--round);
+}
+.lp-steps .mode-tile:hover, .lp-steps .mode-tile:active { transform: none; box-shadow: var(--toy); }
+@media (max-width: 760px) { .lp-steps { grid-template-columns: 1fr; } }
+
+.lp-free { display: flex; flex-wrap: wrap; gap: 10px; }
+.lp-free .ach-chip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; font: 700 14px var(--round); }
+.lp-free .ui-art { width: 30px; height: 30px; }
+
+/* ---------- games ---------- */
+.lp .card { text-decoration: none; color: var(--ink); }
+.lp-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+.lp-cat::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1.5px var(--edge); }
+.lp-add {
+  display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 18px; text-decoration: none;
+  border: 2px dashed var(--line-2); border-radius: var(--r); background: transparent; transition: border-color .15s, background .15s;
+}
+.lp-add:hover { border-color: var(--edge); background: var(--accent-soft); }
+.lp-add .ui-art { width: 44px; height: 44px; }
+.lp-add span:last-child { display: flex; flex-direction: column; }
+.lp-add b { font: 800 16px var(--round); }
+.lp-add small { color: var(--muted); font-size: 14px; }
+
+/* ---------- open source ---------- */
+.lp-oss { cursor: default; }
+.lp-oss:hover, .lp-oss:active { transform: none; box-shadow: var(--toy); }
+.lp-oss .f-tag { color: var(--c-logica); }
+[data-theme="dark"] .lp-oss .f-tag { color: #A78BF0; }
+.lp-oss h3 { font-family: var(--round); font-weight: 850; }
+.lp-oss p { color: var(--ink-2); max-width: 44ch; }
+.lp-oss .f-cta { flex-wrap: wrap; }
+.lp-term.f-art { display: block; padding: 0; background: #1A1720; border-left: 2px solid var(--edge); overflow: hidden; min-width: 0; }
+.lp-term pre { margin: 0; padding: 22px 22px 24px; overflow-x: auto; font: 13px/1.75 var(--mono); color: #F6EEE0; }
+.lp-term code { background: none; border: 0; padding: 0; font-size: inherit; }
+.lp-term .c { color: #8C8296; }
+.lp-term .ok { color: #8FE09D; }
+@media (max-width: 760px) { .lp-term.f-art { border-left: 0; border-top: 2px solid var(--edge); } }
+
+/* ---------- questions ---------- */
+.lp-faq { display: grid; gap: 10px; }
+.lp-faq details { border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--toy-sm); }
+.lp-faq summary { list-style: none; cursor: pointer; padding: 15px 48px 15px 16px; font: 800 15.5px var(--round); position: relative; }
+.lp-faq summary::-webkit-details-marker { display: none; }
+.lp-faq summary::after {
+  content: "+"; position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: 8px; background: var(--hi); color: var(--hi-ink); border: 2px solid var(--edge); font: 850 17px/1 var(--round); padding-bottom: 1px;
+}
+.lp-faq details[open] summary::after { content: "−"; }
+.lp-faq details p { margin: 0; padding: 0 16px 16px; color: var(--ink-2); max-width: 64ch; }
+
+/* ---------- closing and footer ---------- */
+.lp-final { margin-top: 36px; cursor: default; }
+.lp-final:hover, .lp-final:active { transform: none; box-shadow: var(--toy); }
+.lp-final b { font: 850 18px var(--round); }
+.lp-final .btn { margin-left: auto; }
+.lp .foot a { color: var(--muted); text-underline-offset: 3px; }
+.lp .foot a:hover { color: var(--ink); }
+.lp-foot-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.lp-hero h1 .lp-n { color: inherit !important; }
