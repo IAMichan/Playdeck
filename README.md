@@ -2,11 +2,13 @@
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
+Live: **https://speelkamer.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
+
 Geen build-stap, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host. Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
 ```bash
 npx serve .                 # lokaal draaien op http://localhost:3000
-node tools/check.mjs        # controleert alle spellen (contract, determinisme, syntax)
+node tools/check.mjs        # syntax, registry, offline-cache en cacheversie
 node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ```
 
@@ -15,6 +17,7 @@ node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
 ```
 index.html               laadt core → games/registry.js → loader → shell
 css/app.css              design tokens (licht/donker) en gedeelde componenten
+css/shell.css            schermen buiten een spel (profiel, spelavond, lobby)
 js/core/                 geen UI-schermen, alleen bouwstenen
   registry.js            App.register(), het spelcontract en de validatie
   store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
@@ -108,3 +111,20 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 node tools/check.mjs        # syntax, registry, precache en cacheversie
 infaris-guard hosting deploy <map met index.html, sw.js, css, js, icons> --site speelkamer.infaris.app
 ```
+
+## Zelf hosten
+
+Speelkamer werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
+Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQL met een PostgREST-achtige Data API:
+pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
+URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf speelkamer.infaris.app.
+
+## Bijdragen
+
+Nieuwe spellen zijn welkom. Begin met `node tools/new-game.mjs`, houd je aan het contract hierboven en draai
+`node tools/check.mjs` voor je een pull request opent. Alle toeval loopt via `ctx.rng`, zodat dagelijkse uitdagingen,
+duels en races voor iedereen gelijk zijn. Teksten zijn Nederlands.
+
+## Licentie
+
+MIT, zie [LICENSE](LICENSE). Code van derden staat in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
