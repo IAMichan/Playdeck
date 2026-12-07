@@ -68,7 +68,7 @@ test.describe('pushdienst voor beurtmeldingen', () => {
           { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/weg', p256dh: d.p256dh, auth: d.auth },
         ] : []);
       }
-      if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return Response.json(null); }
+      if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: leeg antwoord, zoals de Data API
       if (url.endsWith('/ok')) {
         expect(o.headers['Content-Encoding']).toBe('aes128gcm');
         seen.push(JSON.parse(await d.decrypt(o.body)));

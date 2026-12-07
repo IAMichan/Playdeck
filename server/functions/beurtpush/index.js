@@ -34,8 +34,9 @@ async function rpc(env, fn, args) {
     headers: { 'Content-Type': 'application/json', apikey: env.DATA_KEY, Authorization: 'Bearer ' + env.DATA_KEY },
     body: JSON.stringify(args),
   });
-  if (!res.ok) throw new Error(fn + ': ' + res.status + ' ' + (await res.text()).slice(0, 200));
-  return res.json();
+  const text = await res.text();
+  if (!res.ok) throw new Error(fn + ': ' + res.status + ' ' + text.slice(0, 200));
+  return text ? JSON.parse(text) : null; // sk_push_forget geeft niets terug
 }
 
 /** Eén ronde: wachtrij leeg maken. Geeft { sent, gone, failed }. */
@@ -59,9 +60,10 @@ export async function drain(env, opts = {}) {
   return out;
 }
 
-if (typeof Deno !== 'undefined' && import.meta.main) {
-  Deno.serve(async () => {
-    const env = Deno.env.toObject();
+/** Hosting roept de default export aan (de planning, elke minuut). */
+export default {
+  async fetch() {
+    const env = typeof Deno !== 'undefined' ? Deno.env.toObject() : {};
     if (!env.PUSH_TOKEN || !env.VAPID_PRIVATE_JWK || !env.DATA_URL) return Response.json({ error: 'niet ingesteld' }, { status: 500 });
     try {
       const r = await drain(env);
@@ -71,5 +73,5 @@ if (typeof Deno !== 'undefined' && import.meta.main) {
       console.error('beurtpush', String(e).slice(0, 300));
       return Response.json({ error: 'mislukt' }, { status: 500 });
     }
-  });
-}
+  },
+};
