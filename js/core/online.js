@@ -288,7 +288,8 @@
   // and you stay on the leaderboards; anonymous players are not listed
   let marked = false;
   const catchUp = () => {
-    if (!marked && App.online.canRank()) { marked = true; App.online.syncProfile().catch(() => { marked = false; }); }
+    // only for a player that is already online: signing in alone creates no player on the server
+    if (!marked && App.online.canRank() && P.get('online', null)) { marked = true; App.online.syncProfile().catch(() => { marked = false; }); }
     else App.online.catchUp();
     App.online.flushDaily();
   };

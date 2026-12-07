@@ -8,7 +8,7 @@ test.use({ serviceWorkers: 'block' });
 function fakeCloud() {
   const rows = new Map(); // key -> { value, rev }
   let rev = 0;
-  const pushed = [];
+  const pushed = [], online = [];
   const session = () => ({ access_token: 'at-' + Math.random(), refresh_token: 'rt', token_type: 'bearer', expires_in: 900, expires_at: Math.floor(Date.now() / 1000) + 900, user: { id: '00000000-0000-4000-8000-000000000001', email: 'speler@example.nl' } });
   // like the real server: CORS for the app (WebKit enforces it for simulated responses too)
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
@@ -60,8 +60,14 @@ function fakeCloud() {
       if (fn === 'sk_cloud_reset') { rows.clear(); return fulfill(route, { status: 204 }); }
       return fulfill(route, { status: 404, json: { message: 'unknown' } });
     });
+    // online play (not the cloud): signing in alone must not create a player on the server
+    await context.route(/\/rest\/v1\/rpc\/(?!sk_cloud_)/, async (route) => {
+      if (preflight(route)) return;
+      online.push(new URL(route.request().url()).pathname.split('/').pop());
+      return fulfill(route, { status: 404, json: { message: 'unknown' } });
+    });
   }
-  return { rows, pushed, attach };
+  return { rows, pushed, online, attach };
 }
 
 /** Sign in within the app: email address, then the code from the email (which submits itself once complete). */
@@ -128,6 +134,7 @@ test('signing in is optional and syncs progress to a second device', async ({ br
   await expect(pa.getByRole('button', { name: 'Sign in' })).toBeVisible();
   expect(await pa.evaluate(() => localStorage.getItem('playdeck:p:p1:g:sudoku:best:easy'))).toBe('71');
 
+  expect(cloud.online).toEqual([]);
   expect(errA).toEqual([]);
   expect(errB).toEqual([]);
   await a.close();
