@@ -1,0 +1,11 @@
+# Overal LF, ook bij bijdragers op Windows: anders verschilt elke regel en botst alles.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+
+# Elk spel is één regel in de registry. Voegen twee branches tegelijk een spel toe, dan houdt
+# git bij een lokale merge of rebase beide regels (tools/check.mjs vangt dubbele ids).
+js/games/registry.js merge=union
+
+# Lockfile: bij een conflict niet met de hand oplossen maar `npm install` opnieuw draaien.
+package-lock.json -diff linguist-generated
