@@ -48,17 +48,18 @@
 
   /* ---------- race: tegelijk dezelfde puzzel ---------- */
   function race(root, game, net, s) {
-    let mine = null, theirs = null, waiting = null, round = 0;
+    let mine = null, theirs = null, waiting = null, round = 0, seed0 = s.seed;
     net.onMessage((m) => {
       if (m.t === 'done' && m.r === round) { theirs = m; if (mine) show(); else App.toast(s.opponentAvatar + ' ' + s.opponent + ' is klaar: ' + (m.win ? PR.formatScore(game, m.score) : 'niet gehaald')); }
-      else if (m.t === 'again') start(m.seed, m.r);
+      // allebei tegelijk op Revanche: kom uit op dezelfde ronde met de laagste seed, oude rondes negeren
+      else if (m.t === 'again' && (m.r > round || (m.r === round && m.seed < seed0))) start(m.seed, m.r);
       else if (m.t === 'bye') App.toast(s.opponent + ' heeft het spel verlaten');
     });
     net.onClose && net.onClose(() => App.toast('Verbinding verbroken'));
     function start(seed, r) {
       if (waiting) { waiting(); waiting = null; }
       document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
-      mine = null; theirs = null; round = r;
+      mine = null; theirs = null; round = r; seed0 = seed;
       S.mount(game, root, Object.assign({}, s, { seed, onFinish }));
     }
     function onFinish(o) {

@@ -243,15 +243,16 @@
           ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + ' wint!' : iWon ? 'Gewonnen!' : 'Verloren') : 'Gelijkspel', text, options: opts, players: players.length, onAgain: rematch, again: 'Nog een potje' });
         }, 700);
       }
+      const round = cfg.round || 0;
       function rematch() {
-        if (cfg.net) cfg.net.send({ t: 'rematch' });
+        if (cfg.net) cfg.net.send({ t: 'rematch', r: round + 1 });
         doRematch();
       }
       function doRematch() {
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
         // wissel wie begint door de spelersvolgorde te draaien voor lokaal en AI
-        const next = Object.assign({}, cfg, { score, seed: App.randomSeed() });
+        const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
         if (cfg.net) next.seed = (cfg.seed + 1) >>> 0;
         if (!cfg.net) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
         ctx.finishedReset && ctx.finishedReset();
@@ -269,14 +270,26 @@
           }, '', 'undo'));
       }
       if (cfg.net) {
-        cfg.net.onMessage((msg) => {
-          if (msg.t === 'move' && !over) {
-            if (!rules.moves(state).some((x) => same(x, msg.m))) return console.warn('ongeldige zet van tegenstander', msg);
-            play(msg.m, false);
-          } else if (msg.t === 'rematch') doRematch();
-          else if (msg.t === 'bye') { App.toast((players.find((p) => p.remote) || {}).name + ' heeft het spel verlaten'); }
-        });
-        cfg.net.onClose && cfg.net.onClose(() => !over && App.toast('Verbinding verbroken'));
+        // een transport leeft langer dan één potje: registreer de handlers één keer
+        // en laat ze altijd het lopende potje bedienen, anders stapelen ze zich op bij elke revanche
+        const net = cfg.net;
+        net._tb = {
+          msg(msg) {
+            if (msg.t === 'move' && !over) {
+              if (!rules.moves(state).some((x) => same(x, msg.m))) return console.warn('ongeldige zet van tegenstander', msg);
+              play(msg.m, false);
+            } else if (msg.t === 'rematch') {
+              // beide spelers kunnen tegelijk op revanche drukken: alleen een nieuwere ronde telt
+              if ((msg.r == null ? round + 1 : msg.r) > round) doRematch();
+            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + ' heeft het spel verlaten');
+          },
+          close() { if (!over) App.toast('Verbinding verbroken'); },
+        };
+        if (!net._tbBound) {
+          net._tbBound = true;
+          net.onMessage((msg) => net._tb.msg(msg));
+          net.onClose && net.onClose(() => net._tb.close());
+        }
       }
       render();
       maybeAI();

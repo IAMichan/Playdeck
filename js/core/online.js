@@ -38,26 +38,35 @@
 
   /** Transport via de server (polling), zelfde interface als App.net. */
   function roomTransport(room) {
-    let after = 0, alive = true, timer = null, fails = 0;
+    // tijdens een potje snel pollen (zetten komen dan binnen ~0,5 s), daarna rustig;
+    // ook bij snel pollen blijft één speler ruim onder de 600 verzoeken per minuut van de Data API
+    let after = 0, alive = true, timer = null, fails = 0, busy = false, active = Date.now();
+    const HOT = 250, CALM = 700, HOT_FOR = 60000;
     const t = App.net.makeTransport(async (s) => {
+      active = Date.now();
       try { await rpc('sk_room_send', Object.assign(await auth(), { p_room: room, p_body: JSON.parse(s) })); }
       catch (e) { App.toast('Zet niet verstuurd, controleer je verbinding'); }
     });
     async function poll() {
-      if (!alive) return;
+      if (!alive || busy) return;
+      busy = true; clearTimeout(timer);
       try {
         const rows = await rpc('sk_room_poll', Object.assign(await auth(), { p_room: room, p_after: after }));
         fails = 0;
         (rows || []).forEach((r) => {
           if (r.id > after) after = r.id;
-          if (r.body) t._receive(r.body);
+          if (r.body) { active = Date.now(); t._receive(r.body); }
           if (r.status === 'closed' && alive) { alive = false; t._closed(); }
         });
       } catch (e) { if (++fails === 8) App.toast('Verbinding met de server is weg'); }
-      timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : 700);
+      busy = false;
+      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
     }
+    // terug in de app: meteen kijken in plaats van de trage achtergrondtimer af te wachten
+    const wake = () => { if (!document.hidden) { active = Date.now(); poll(); } };
+    document.addEventListener('visibilitychange', wake);
     poll();
-    t.close = () => { alive = false; clearTimeout(timer); auth().then((a) => rpc('sk_room_leave', Object.assign(a, { p_room: room }))).catch(() => {}); };
+    t.close = () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); auth().then((a) => rpc('sk_room_leave', Object.assign(a, { p_room: room }))).catch(() => {}); };
     return t;
   }
 
