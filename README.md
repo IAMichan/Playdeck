@@ -152,10 +152,22 @@ which is loaded before everything else:
 
 - Guard Hosting, personal workspace: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, internal name) with Data API.
 - Schema: `server/schema.sql`, apply with `infaris-guard hosting db change <databaseId> --file ...` (first `--dry-run`).
-- Tables have RLS on without policies; only the `sk_*` functions are exposed in the Data API (role anon). `sk_auth` stays closed.
+- One-off migrations live in `server/migrations/` (e.g. `2026-12-english-game-ids.sql`, which converts the old Dutch game ids); apply them the same way, once, after deploying the matching app version.
+- Every player has an Infaris Auth identity: the account they sign in with, or otherwise an anonymous account of the device (created on the first online action). All `sk_*` functions are SECURITY INVOKER; RLS policies on the tables decide what a user may do (`auth.uid()` = a player's `owner_id`). Only leaderboards and counts also work without a token (role anon).
+- A player moves to another user (signing in, new device) with their secret via `sk_claim`; the secret is stored hashed in the database.
 - `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
 - At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
 - Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and via periodic background sync in `sw.js` where the browser supports it (installed app in Chrome or Edge). Real push notifications when the app is fully closed (also on iPhone) need a small push service with VAPID keys; that does not exist yet.
+
+### Account and cloud (optional)
+
+- Signing in is never required: without an account everything stays local, exactly as always.
+- Anyone who wants to sync signs in (or creates an account) via the hosted login page of Infaris Auth, project `playdeck` (code by email or passkey). The app uses PKCE without an SDK: `js/core/cloud.js`.
+- With an access token the Data API runs as role `authenticated` and `auth.uid()` is the user. The `sk_cloud_*` functions in `server/schema.sql` are SECURITY INVOKER: RLS on `sk_cloud` lets every user see only their own rows, and anon cannot access it.
+- What syncs: everything under `speelkamer:` except language, theme, sound, vibration, active player and the home screen filter (those stay per device). Per key the latest change wins.
+- First sign-in on a device with its own progress while the cloud has progress too: the app asks which one to keep.
+- Signing out leaves the progress on the device. Under Settings the player can delete the cloud data themselves.
+- Production: the `sk_cloud_*` functions must be exposed in the Data API for role `authenticated` and the auth project must allow new accounts (`signupPolicy` open).
 
 ## Publishing
 
@@ -168,8 +180,8 @@ don't conflict on it.
 
 Playdeck works without a server: empty `online.url` in `js/config.js` and everything except Online and Friends keeps working.
 Want online play on your own installation too? Use your own PostgreSQL with a PostgREST-style Data API:
-apply `server/schema.sql`, expose only the `sk_*` functions (not `sk_auth`) to the anonymous role and put your own
-URL and public key in `js/config.js`. The bundled key only works from playdeck.infaris.app.
+apply `server/schema.sql`, expose the `sk_*` functions in the API (not `sk_me`) and provide sign-in with JWTs whose `sub`
+ends up in `auth.uid()`, with anonymous accounts enabled (like Infaris Auth). Put your own URLs and public key in `js/config.js`. The bundled key only works from playdeck.infaris.app.
 
 ## CI/CD
 

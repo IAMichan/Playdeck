@@ -138,17 +138,28 @@
     return [k, v];
   }
 
+  /** One stored key (without prefix) with its value in the new names; null if it should be dropped. */
+  App.legacy.convertKey = (k, v) => { try { return convert(k, v); } catch (e) { return [k, v]; } };
+  /** [oldKey, newKey | null] pairs migrated on this start (js/core/cloud.js pushes them). */
+  App.legacy.migrated = [];
+
   App.legacy.migrate = function () {
     try {
+      // the cloud session and sync state only move to the new prefix
+      Object.keys(localStorage).filter((k) => k.startsWith('speelkamer-cloud:')).forEach((k) => {
+        const n = 'playdeck-cloud:' + k.slice('speelkamer-cloud:'.length);
+        if (localStorage.getItem(n) == null) localStorage.setItem(n, localStorage.getItem(k));
+        localStorage.removeItem(k);
+      });
       if (localStorage.getItem(PREFIX + 'migrated')) return;
       const old = Object.keys(localStorage).filter((k) => k.startsWith(OLD_PREFIX));
       for (const k of old) {
         const raw = localStorage.getItem(k);
         let v;
         try { v = JSON.parse(raw); } catch (e) { v = raw; }
-        let r = null;
-        try { r = convert(k.slice(OLD_PREFIX.length), v); } catch (e) { r = [k.slice(OLD_PREFIX.length), v]; }
+        const ok = k.slice(OLD_PREFIX.length), r = App.legacy.convertKey(ok, v);
         if (r && localStorage.getItem(PREFIX + r[0]) == null) localStorage.setItem(PREFIX + r[0], JSON.stringify(r[1]));
+        if (!r || r[0] !== ok || JSON.stringify(r[1]) !== JSON.stringify(v)) App.legacy.migrated.push([ok, r ? r[0] : null]);
       }
       old.forEach((k) => localStorage.removeItem(k));
       localStorage.setItem(PREFIX + 'migrated', '1');

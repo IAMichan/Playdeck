@@ -74,3 +74,17 @@ test('daily and level puzzles are generated from the old ids', async ({ page }) 
   }));
   expect(seeds).toEqual({ daily: true, opts: true, level: true });
 });
+
+test('cloud rows with old names are converted, new names pass unchanged', async ({ page }) => {
+  await page.goto('./');
+  const r = await page.evaluate(() => ({
+    old: App.legacy.convertKey('p:p1:g:galgje:set:mode', 'streng'),
+    stats: App.legacy.convertKey('p:p1:stats', { perGame: { zeeslag: { played: 1 } }, cats: { Bord: 1 } }),
+    same: App.legacy.convertKey('p:p1:g:hangman:set:mode', 'strict'),
+    inbox: App.legacy.convertKey('p:p1:turns:inbox', {}),
+  }));
+  expect(r.old).toEqual(['p:p1:g:hangman:set:mode', 'strict']);
+  expect(r.stats).toEqual(['p:p1:stats', { perGame: { 'sea-battle': { played: 1 } }, cats: { board: 1 } }]);
+  expect(r.same).toEqual(['p:p1:g:hangman:set:mode', 'strict']);
+  expect(r.inbox).toBeNull();
+});

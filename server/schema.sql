@@ -1,8 +1,11 @@
 -- Playdeck online: schema for Guard Hosting (managed PostgreSQL + Data API).
--- Principle: tables have RLS on and NO policies, so anon can never access them directly.
--- All access goes through the sk_* functions below (SECURITY DEFINER), each of which
--- verifies the player with (id, secret). The secret is stored only as a hash in the database.
--- Each statement stands alone (separated by a line ending in ";;") for `hosting db change`.
+-- Principle: every player has an Infaris Auth identity (an anonymous account, or the account they sign in
+-- with for the cloud). With that token the Data API runs as role "authenticated" and auth.uid() is the user.
+-- All sk_* functions are SECURITY INVOKER: they run with the caller's rights and RLS decides what the caller may do.
+-- A player (profile) belongs to one user (owner_id). A player's secret now only serves to move it to another
+-- user (sk_claim), for example after signing in or on a new device; it is stored hashed.
+-- Only leaderboards and counts can also be read by anon (without a token).
+-- Each statement stands alone (separated by a line with ";;") for `hosting db change`; everything can be re-run.
 
 create extension if not exists pgcrypto;;
 
@@ -69,52 +72,156 @@ alter table sk_daily enable row level security;;
 alter table sk_rooms enable row level security;;
 alter table sk_messages enable row level security;;
 
--- internal check: returns the player if id and secret match
-create or replace function sk_auth(p_id uuid, p_secret text) returns sk_players
-language plpgsql security definer set search_path = public as $$
-declare p sk_players;
+
+-- ---------- owner per player (Infaris Auth) ----------
+alter table sk_players add column if not exists owner_id uuid;;
+alter table sk_players alter column secret_hash drop not null;;
+create index if not exists sk_players_owner on sk_players (owner_id);;
+
+-- the old SECURITY DEFINER functions with (id, secret) are dropped
+drop function if exists sk_register(text, text);;
+drop function if exists sk_update_profile(uuid, text, text, text, integer, integer);;
+drop function if exists sk_submit_daily(uuid, text, text, date, boolean, integer, integer);;
+drop function if exists sk_add_friend(uuid, text, text);;
+drop function if exists sk_friends(uuid, text, date);;
+drop function if exists sk_quickmatch(uuid, text, text, jsonb);;
+drop function if exists sk_room_create(uuid, text, text, jsonb, boolean);;
+drop function if exists sk_room_join(uuid, text, text);;
+drop function if exists sk_room_send(uuid, text, uuid, jsonb);;
+drop function if exists sk_room_poll(uuid, text, uuid, bigint);;
+drop function if exists sk_room_leave(uuid, text, uuid);;
+drop function if exists sk_auth(uuid, text);;
+
+-- ---------- privileges and RLS ----------
+-- players: public fields readable by everyone (leaderboards, friends); never the secret
+drop policy if exists sk_players_read on sk_players;;
+create policy sk_players_read on sk_players for select to anon, authenticated using (true);;
+drop policy if exists sk_players_insert on sk_players;;
+create policy sk_players_insert on sk_players for insert to authenticated with check (owner_id = (select auth.uid()));;
+-- update: your own player, or a player whose secret you know (sk_claim puts it in sk.claim)
+drop policy if exists sk_players_update on sk_players;;
+create policy sk_players_update on sk_players for update to authenticated
+  using (owner_id = (select auth.uid()) or secret_hash = encode(digest(coalesce(nullif(current_setting('sk.claim', true), ''), gen_random_uuid()::text), 'sha256'), 'hex'))
+  with check (owner_id = (select auth.uid()));;
+revoke all on sk_players from anon, authenticated;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen) on sk_players to anon;;
+grant select (id, name, avatar, friend_code, xp, level, created_at, last_seen, owner_id) on sk_players to authenticated;;
+grant insert (id, secret_hash, name, avatar, friend_code, owner_id) on sk_players to authenticated;;
+grant update (name, avatar, xp, level, last_seen, owner_id) on sk_players to authenticated;;
+
+-- friends: you see the friendships of your own players; adding goes both ways
+drop policy if exists sk_friends_read on sk_friends;;
+create policy sk_friends_read on sk_friends for select to authenticated
+  using (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
+drop policy if exists sk_friends_insert on sk_friends;;
+create policy sk_friends_insert on sk_friends for insert to authenticated
+  with check (exists (select 1 from sk_players p where p.id in (player_id, friend_id) and p.owner_id = (select auth.uid())));;
+revoke all on sk_friends from anon, authenticated;;
+grant select, insert on sk_friends to authenticated;;
+
+-- daily challenge: results are public, only your own player can submit
+drop policy if exists sk_daily_read on sk_daily;;
+create policy sk_daily_read on sk_daily for select to anon, authenticated using (true);;
+drop policy if exists sk_daily_insert on sk_daily;;
+create policy sk_daily_insert on sk_daily for insert to authenticated
+  with check (exists (select 1 from sk_players p where p.id = player_id and p.owner_id = (select auth.uid())));;
+revoke all on sk_daily from anon, authenticated;;
+grant select on sk_daily to anon, authenticated;;
+grant insert on sk_daily to authenticated;;
+
+-- rooms: your own rooms, plus open rooms (joining with a code or quick match)
+drop policy if exists sk_rooms_read on sk_rooms;;
+create policy sk_rooms_read on sk_rooms for select to authenticated using (
+  status = 'open' or exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid())));;
+drop policy if exists sk_rooms_insert on sk_rooms;;
+create policy sk_rooms_insert on sk_rooms for insert to authenticated
+  with check (exists (select 1 from sk_players p where p.id = host_id and p.owner_id = (select auth.uid())));;
+-- update: your own room, an open room without a guest (joining), or an abandoned room (closing)
+drop policy if exists sk_rooms_update on sk_rooms;;
+create policy sk_rooms_update on sk_rooms for update to authenticated
+  using (
+    exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid()))
+    or (status = 'open' and guest_id is null)
+    or updated_at < now() - interval '2 hours')
+  with check (
+    status = 'closed'
+    or exists (select 1 from sk_players p where p.id in (host_id, guest_id) and p.owner_id = (select auth.uid())));;
+revoke all on sk_rooms from anon, authenticated;;
+grant select, insert, update on sk_rooms to authenticated;;
+
+-- messages: only within a room one of your players is in
+drop policy if exists sk_messages_read on sk_messages;;
+create policy sk_messages_read on sk_messages for select to authenticated using (exists (
+  select 1 from sk_rooms r join sk_players p on p.id in (r.host_id, r.guest_id)
+  where r.id = room_id and p.owner_id = (select auth.uid())));;
+drop policy if exists sk_messages_insert on sk_messages;;
+create policy sk_messages_insert on sk_messages for insert to authenticated with check (
+  exists (select 1 from sk_players p where p.id = sender and p.owner_id = (select auth.uid()))
+  and exists (select 1 from sk_rooms r where r.id = room_id and sender in (r.host_id, r.guest_id)));;
+revoke all on sk_messages from anon, authenticated;;
+grant select, insert on sk_messages to authenticated;;
+grant usage on sequence sk_messages_id_seq to authenticated;;
+
+-- ---------- functions ----------
+-- your own player, or an error; keeps last_seen up to date. Also exposed in the API (harmless): the platform revokes
+-- privileges on functions that are not in it, and the other functions call it.
+create or replace function sk_me(p_id uuid) returns uuid
+language plpgsql security invoker set search_path = public as $$
 begin
-  select * into p from sk_players where id = p_id and secret_hash = encode(digest(p_secret, 'sha256'), 'hex');
-  if not found then raise exception 'unauthorized' using errcode = '28000'; end if;
-  update sk_players set last_seen = now() where id = p_id;
-  return p;
+  if (select auth.uid()) is null then raise exception 'unauthorized' using errcode = '28000'; end if;
+  update sk_players set last_seen = now() where id = p_id and owner_id = (select auth.uid());
+  if not found then raise exception 'not owner' using errcode = '28000'; end if;
+  return p_id;
 end $$;;
-revoke all on function sk_auth(uuid, text) from public;;
 
 create or replace function sk_register(p_name text, p_avatar text) returns json
-language plpgsql security definer set search_path = public as $$
-declare v_secret text := encode(gen_random_bytes(24), 'hex'); v_code text; v_id uuid;
+language plpgsql security invoker set search_path = public as $$
+declare v_secret text := encode(gen_random_bytes(24), 'hex'); v_code text; v_id uuid := gen_random_uuid();
 begin
+  if (select auth.uid()) is null then raise exception 'unauthorized' using errcode = '28000'; end if;
   loop
     v_code := upper(substr(translate(encode(gen_random_bytes(6), 'base64'), '+/=0O1Il', 'XYZABCDE'), 1, 6));
     exit when not exists (select 1 from sk_players where friend_code = v_code);
   end loop;
-  insert into sk_players (secret_hash, name, avatar, friend_code)
-  values (encode(digest(v_secret, 'sha256'), 'hex'), left(coalesce(nullif(trim(p_name), ''), 'Speler'), 20), left(coalesce(p_avatar, '🙂'), 8), v_code)
-  returning id into v_id;
+  insert into sk_players (id, secret_hash, name, avatar, friend_code, owner_id)
+  values (v_id, encode(digest(v_secret, 'sha256'), 'hex'), left(coalesce(nullif(trim(p_name), ''), 'Speler'), 20), left(coalesce(p_avatar, '🙂'), 8), v_code, (select auth.uid()));
   return json_build_object('id', v_id, 'secret', v_secret, 'friend_code', v_code);
 end $$;;
 
-create or replace function sk_update_profile(p_id uuid, p_secret text, p_name text, p_avatar text, p_xp integer, p_level integer) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+-- take over a player with its secret (new device, signed in, or a player from before accounts)
+create or replace function sk_claim(p_id uuid, p_secret text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_code text;
 begin
+  if (select auth.uid()) is null then raise exception 'unauthorized' using errcode = '28000'; end if;
+  perform set_config('sk.claim', coalesce(p_secret, ''), true);
+  update sk_players set owner_id = (select auth.uid()), last_seen = now() where id = p_id returning friend_code into v_code;
+  perform set_config('sk.claim', '', true);
+  if v_code is null then raise exception 'unauthorized' using errcode = '28000'; end if;
+  return json_build_object('friend_code', v_code);
+end $$;;
+
+create or replace function sk_update_profile(p_id uuid, p_name text, p_avatar text, p_xp integer, p_level integer) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_code text;
+begin
+  perform sk_me(p_id);
   update sk_players set
     name = left(coalesce(nullif(trim(p_name), ''), name), 20),
     avatar = left(coalesce(p_avatar, avatar), 8),
     xp = greatest(xp, least(coalesce(p_xp, xp), 10000000)),
     level = greatest(level, least(coalesce(p_level, level), 999))
-  where id = p_id;
-  return json_build_object('friend_code', p.friend_code);
+  where id = p_id returning friend_code into v_code;
+  return json_build_object('friend_code', v_code);
 end $$;;
 
-create or replace function sk_submit_daily(p_id uuid, p_secret text, p_game text, p_day date, p_win boolean, p_score integer, p_hints integer) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+create or replace function sk_submit_daily(p_id uuid, p_game text, p_day date, p_win boolean, p_score integer, p_hints integer) returns json
+language plpgsql security invoker set search_path = public as $$
 begin
+  perform sk_me(p_id);
   if p_day < current_date - 1 or p_day > current_date + 1 then raise exception 'invalid day'; end if;
   insert into sk_daily (player_id, game, day, win, score, hints)
-  values (p.id, p_game, p_day, p_win, p_score, greatest(coalesce(p_hints, 0), 0))
+  values (p_id, p_game, p_day, p_win, p_score, greatest(coalesce(p_hints, 0), 0))
   on conflict do nothing;
   return json_build_object('ok', true);
 end $$;;
@@ -122,7 +229,7 @@ end $$;;
 -- leaderboard of a daily challenge; p_better = 'min' or 'max'
 create or replace function sk_daily_board(p_game text, p_day date, p_better text, p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, score integer, hints integer, friend_code text)
-language sql security definer set search_path = public stable as $$
+language sql security invoker set search_path = public stable as $$
   select row_number() over (order by case when p_better = 'min' then d.score end asc, case when p_better = 'max' then d.score end desc, d.hints, d.created_at),
          pl.name, pl.avatar, d.score, d.hints, pl.friend_code
   from sk_daily d join sk_players pl on pl.id = d.player_id
@@ -131,119 +238,129 @@ language sql security definer set search_path = public stable as $$
 $$;;
 
 create or replace function sk_daily_count(p_game text, p_day date) returns json
-language sql security definer set search_path = public stable as $$
+language sql security invoker set search_path = public stable as $$
   select json_build_object('players', count(*), 'wins', count(*) filter (where win)) from sk_daily where game = p_game and day = p_day
 $$;;
 
-create or replace function sk_add_friend(p_id uuid, p_secret text, p_code text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); f sk_players;
+create or replace function sk_add_friend(p_id uuid, p_code text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare f record;
 begin
-  select * into f from sk_players where friend_code = upper(trim(p_code));
+  perform sk_me(p_id);
+  select id, name, avatar into f from sk_players where friend_code = upper(trim(p_code));
   if not found then raise exception 'unknown code'; end if;
-  if f.id = p.id then raise exception 'own code'; end if;
-  insert into sk_friends values (p.id, f.id) on conflict do nothing;
-  insert into sk_friends values (f.id, p.id) on conflict do nothing;
+  if f.id = p_id then raise exception 'own code'; end if;
+  insert into sk_friends (player_id, friend_id) values (p_id, f.id) on conflict do nothing;
+  insert into sk_friends (player_id, friend_id) values (f.id, p_id) on conflict do nothing;
   return json_build_object('name', f.name, 'avatar', f.avatar);
 end $$;;
 
-create or replace function sk_friends(p_id uuid, p_secret text, p_day date)
+create or replace function sk_friends(p_id uuid, p_day date)
 returns table (name text, avatar text, friend_code text, xp integer, level integer, last_seen timestamptz, today json)
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+language plpgsql security invoker set search_path = public as $$
 begin
+  perform sk_me(p_id);
   return query
   select f.name, f.avatar, f.friend_code, f.xp, f.level, f.last_seen,
          (select coalesce(json_object_agg(d.game, json_build_object('win', d.win, 'score', d.score, 'hints', d.hints)), '{}'::json) from sk_daily d where d.player_id = f.id and d.day = p_day)
   from sk_friends fr join sk_players f on f.id = fr.friend_id
-  where fr.player_id = p.id
+  where fr.player_id = p_id
   union all
   select p.name, p.avatar, p.friend_code, p.xp, p.level, p.last_seen,
-         (select coalesce(json_object_agg(d.game, json_build_object('win', d.win, 'score', d.score, 'hints', d.hints)), '{}'::json) from sk_daily d where d.player_id = p.id and d.day = p_day);
+         (select coalesce(json_object_agg(d.game, json_build_object('win', d.win, 'score', d.score, 'hints', d.hints)), '{}'::json) from sk_daily d where d.player_id = p.id and d.day = p_day)
+  from sk_players p where p.id = p_id;
 end $$;;
 
 create or replace function sk_top_players(p_limit integer default 50)
 returns table (rank bigint, name text, avatar text, level integer, xp integer)
-language sql security definer set search_path = public stable as $$
+language sql security invoker set search_path = public stable as $$
   select row_number() over (order by xp desc, created_at), name, avatar, level, xp
   from sk_players where last_seen > now() - interval '30 days'
   order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
 $$;;
 
--- rooms: private (with code) or public (quick match)
-create or replace function sk_room_create(p_id uuid, p_secret text, p_game text, p_options jsonb, p_public boolean) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); v_code text; r sk_rooms;
+-- rooms: private (with a code) or public (quick match)
+create or replace function sk_room_create(p_id uuid, p_game text, p_options jsonb, p_public boolean) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_code text; r sk_rooms;
 begin
-  update sk_rooms set status = 'closed' where host_id = p.id and status <> 'closed';
+  perform sk_me(p_id);
+  update sk_rooms set status = 'closed' where host_id = p_id and status <> 'closed';
   update sk_rooms set status = 'closed' where status <> 'closed' and updated_at < now() - interval '2 hours';
   loop
     v_code := lpad((floor(random() * 10000))::int::text, 4, '0');
     exit when not exists (select 1 from sk_rooms where code = v_code and status <> 'closed');
   end loop;
   insert into sk_rooms (code, game, options, seed, host_id, public)
-  values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, coalesce(p_public, false))
+  values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p_id, coalesce(p_public, false))
   returning * into r;
   return json_build_object('room', r.id, 'code', r.code, 'seed', r.seed, 'options', r.options, 'host', true);
 end $$;;
 
-create or replace function sk_room_join(p_id uuid, p_secret text, p_code text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms; h sk_players;
+create or replace function sk_room_join(p_id uuid, p_code text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare r sk_rooms; me record; h record;
 begin
-  select * into r from sk_rooms where code = trim(p_code) and status = 'open' and host_id <> p.id for update;
+  perform sk_me(p_id);
+  select * into r from sk_rooms where code = trim(p_code) and status = 'open' and guest_id is null and host_id <> p_id for update;
   if not found then raise exception 'room not found'; end if;
-  update sk_rooms set guest_id = p.id, status = 'playing', updated_at = now() where id = r.id;
-  select * into h from sk_players where id = r.host_id;
-  insert into sk_messages (room_id, sender, body) values (r.id, p.id, json_build_object('t', 'hello', 'name', p.name, 'avatar', p.avatar)::jsonb);
+  update sk_rooms set guest_id = p_id, status = 'playing', updated_at = now() where id = r.id;
+  select name, avatar into me from sk_players where id = p_id;
+  select name, avatar into h from sk_players where id = r.host_id;
+  insert into sk_messages (room_id, sender, body) values (r.id, p_id, json_build_object('t', 'hello', 'name', me.name, 'avatar', me.avatar)::jsonb);
   return json_build_object('room', r.id, 'code', r.code, 'game', r.game, 'seed', r.seed, 'options', r.options, 'host', false, 'opponent', h.name, 'opponentAvatar', h.avatar);
 end $$;;
 
 -- quick match: take a waiting public room for this game, or create one
-create or replace function sk_quickmatch(p_id uuid, p_secret text, p_game text, p_options jsonb) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms;
+create or replace function sk_quickmatch(p_id uuid, p_game text, p_options jsonb) returns json
+language plpgsql security invoker set search_path = public as $$
+declare r sk_rooms;
 begin
+  perform sk_me(p_id);
   select * into r from sk_rooms
-  where game = p_game and public and status = 'open' and host_id <> p.id and updated_at > now() - interval '2 minutes'
+  where game = p_game and public and status = 'open' and guest_id is null and host_id <> p_id and updated_at > now() - interval '2 minutes'
   order by created_at limit 1 for update skip locked;
-  if found then return sk_room_join(p_id, p_secret, r.code); end if;
-  return sk_room_create(p_id, p_secret, p_game, p_options, true);
+  if found then return sk_room_join(p_id, r.code); end if;
+  return sk_room_create(p_id, p_game, p_options, true);
 end $$;;
 
-create or replace function sk_room_send(p_id uuid, p_secret text, p_room uuid, p_body jsonb) returns bigint
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); v bigint;
+create or replace function sk_room_send(p_id uuid, p_room uuid, p_body jsonb) returns bigint
+language plpgsql security invoker set search_path = public as $$
+declare v bigint;
 begin
-  if not exists (select 1 from sk_rooms where id = p_room and status <> 'closed' and (host_id = p.id or guest_id = p.id)) then raise exception 'not in room'; end if;
-  insert into sk_messages (room_id, sender, body) values (p_room, p.id, p_body) returning id into v;
+  perform sk_me(p_id);
+  if not exists (select 1 from sk_rooms where id = p_room and status <> 'closed' and (host_id = p_id or guest_id = p_id)) then raise exception 'not in room'; end if;
+  insert into sk_messages (room_id, sender, body) values (p_room, p_id, p_body) returning id into v;
   update sk_rooms set updated_at = now() where id = p_room;
   return v;
 end $$;;
 
--- opponent's messages after p_after; also keeps a waiting room alive
-create or replace function sk_room_poll(p_id uuid, p_secret text, p_room uuid, p_after bigint)
+-- the opponent's messages after p_after; also keeps a waiting room alive
+create or replace function sk_room_poll(p_id uuid, p_room uuid, p_after bigint)
 returns table (id bigint, body jsonb, status text)
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms;
+language plpgsql security invoker set search_path = public as $$
+declare r sk_rooms;
 begin
-  select * into r from sk_rooms where sk_rooms.id = p_room and (host_id = p.id or guest_id = p.id);
+  perform sk_me(p_id);
+  select * into r from sk_rooms where sk_rooms.id = p_room and (host_id = p_id or guest_id = p_id);
   if not found then raise exception 'not in room'; end if;
   update sk_rooms set updated_at = now() where sk_rooms.id = p_room and r.status = 'open';
-  return query select m.id, m.body, r.status from sk_messages m where m.room_id = p_room and m.id > coalesce(p_after, 0) and m.sender <> p.id order by m.id limit 100;
+  return query select m.id, m.body, r.status from sk_messages m where m.room_id = p_room and m.id > coalesce(p_after, 0) and m.sender <> p_id order by m.id limit 100;
   if not found then return query select 0::bigint, null::jsonb, r.status; end if;
 end $$;;
 
-create or replace function sk_room_leave(p_id uuid, p_secret text, p_room uuid) returns void
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+create or replace function sk_room_leave(p_id uuid, p_room uuid) returns void
+language plpgsql security invoker set search_path = public as $$
 begin
-  update sk_rooms set status = 'closed' where id = p_room and (host_id = p.id or guest_id = p.id);
+  perform sk_me(p_id);
+  update sk_rooms set status = 'closed' where id = p_room and (host_id = p_id or guest_id = p_id);
 end $$;;
 
--- ---------- At your pace ("Op je gemak"): turn-based games without being online at the same time ----------
+-- ---------- At your pace: turn-based games without having to be online at the same time ----------
 -- A game only stores the list of moves; the game rules run in the app (moves are replayed
 -- from the seed). The server guards whose turn it is and the order of the moves.
+-- Like the rest SECURITY INVOKER with RLS; only sk_async_inbox also works with id and secret without a token
+-- (the service worker uses it in the background to check whether it is your turn).
 create table if not exists sk_async (
   id uuid primary key default gen_random_uuid(),
   code text,
@@ -268,9 +385,50 @@ create index if not exists sk_async_p0 on sk_async (p0, status, updated_at);;
 create index if not exists sk_async_p1 on sk_async (p1, status, updated_at);;
 alter table sk_async enable row level security;;
 
--- internal view of a game for player p (without moves)
-create or replace function sk_async_row(a sk_async, p uuid) returns json
-language sql security definer set search_path = public stable as $$
+
+-- the old SECURITY DEFINER functions with (id, secret) are dropped
+drop function if exists sk_async_row(sk_async, uuid);;
+drop function if exists sk_async_create(uuid, text, text, jsonb, text);;
+drop function if exists sk_async_join(uuid, text, text);;
+drop function if exists sk_async_list(uuid, text);;
+drop function if exists sk_async_get(uuid, text, uuid, integer);;
+drop function if exists sk_async_move(uuid, text, uuid, integer, jsonb, integer, integer);;
+drop function if exists sk_async_resign(uuid, text, uuid);;
+
+-- your own games (and open invitations, to join with a code)
+drop policy if exists sk_async_read on sk_async;;
+create policy sk_async_read on sk_async for select to authenticated using (
+  status = 'open' or exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
+-- with the secret of a player in the game (sk_async_inbox sets sk.player and sk.secret); also without a token.
+-- The view only returns the id if the secret matches, never the hash (it reads sk_players as owner).
+create or replace view sk_secret_ok as
+  select id from sk_players
+  where id = nullif(current_setting('sk.player', true), '')::uuid
+    and secret_hash = encode(digest(coalesce(nullif(current_setting('sk.secret', true), ''), gen_random_uuid()::text), 'sha256'), 'hex');;
+revoke all on sk_secret_ok from public;;
+grant select on sk_secret_ok to anon, authenticated;;
+drop policy if exists sk_async_read_secret on sk_async;;
+create policy sk_async_read_secret on sk_async for select to anon, authenticated
+  using (exists (select 1 from sk_secret_ok v where v.id in (p0, p1)));;
+drop policy if exists sk_async_insert on sk_async;;
+create policy sk_async_insert on sk_async for insert to authenticated
+  with check (exists (select 1 from sk_players p where p.id = p0 and p.owner_id = (select auth.uid())));;
+-- update: your own game, or an open invitation without a second player (joining)
+drop policy if exists sk_async_update on sk_async;;
+create policy sk_async_update on sk_async for update to authenticated
+  using (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())) or (status = 'open' and p1 is null))
+  with check (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
+drop policy if exists sk_async_delete on sk_async;;
+create policy sk_async_delete on sk_async for delete to authenticated
+  using (exists (select 1 from sk_players p where p.id in (p0, p1) and p.owner_id = (select auth.uid())));;
+revoke all on sk_async from anon, authenticated;;
+grant select on sk_async to anon, authenticated;;
+grant insert, update, delete on sk_async to authenticated;;
+
+-- view of a game for player p (without moves). Exposed in the API (harmless: only what you may already see),
+-- because the platform revokes privileges on functions that are not in it.
+create or replace function sk_async_row(p_game uuid, p uuid) returns json
+language sql security invoker set search_path = public stable as $$
   select json_build_object(
     'id', a.id, 'code', a.code, 'game', a.game, 'options', a.options, 'seed', a.seed,
     'seat', case when a.p0 = p then 0 else 1 end, 'turn', a.turn, 'n', a.n, 'status', a.status,
@@ -280,83 +438,87 @@ language sql security definer set search_path = public stable as $$
     'players', json_build_array(
       (select json_build_object('name', name, 'avatar', avatar, 'friend_code', friend_code) from sk_players where id = a.p0),
       (select json_build_object('name', name, 'avatar', avatar, 'friend_code', friend_code) from sk_players where id = a.p1)))
+  from sk_async a where a.id = p_game
 $$;;
-revoke all on function sk_async_row(sk_async, uuid) from public;;
 
--- new game: against a friend (p_friend = friend code) or with an invite code (p_friend empty)
-create or replace function sk_async_create(p_id uuid, p_secret text, p_game text, p_options jsonb, p_friend text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); f sk_players; a sk_async; v_code text;
+-- new game: against a friend (p_friend = friend code) or with an invitation code (p_friend empty)
+create or replace function sk_async_create(p_id uuid, p_game text, p_options jsonb, p_friend text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare v_friend uuid; v_id uuid; v_code text;
 begin
-  if (select count(*) from sk_async where (p0 = p.id or p1 = p.id) and status <> 'done') >= 50 then raise exception 'too many games'; end if;
+  perform sk_me(p_id);
+  if (select count(*) from sk_async where (p0 = p_id or p1 = p_id) and status <> 'done') >= 50 then raise exception 'too many games'; end if;
   if coalesce(trim(p_friend), '') <> '' then
-    select * into f from sk_players where friend_code = upper(trim(p_friend));
+    select id into v_friend from sk_players where friend_code = upper(trim(p_friend));
     if not found then raise exception 'unknown code'; end if;
-    if f.id = p.id then raise exception 'own code'; end if;
+    if v_friend = p_id then raise exception 'own code'; end if;
     insert into sk_async (game, options, seed, p0, p1, status)
-    values (p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, f.id, 'active') returning * into a;
+    values (p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p_id, v_friend, 'active') returning id into v_id;
   else
     loop
       v_code := upper(substr(translate(encode(gen_random_bytes(6), 'base64'), '+/=0O1Il', 'XYZABCDE'), 1, 6));
       exit when not exists (select 1 from sk_async where code = v_code and status = 'open');
     end loop;
     insert into sk_async (code, game, options, seed, p0, status)
-    values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, 'open') returning * into a;
+    values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p_id, 'open') returning id into v_id;
   end if;
-  return sk_async_row(a, p.id);
+  return sk_async_row(v_id, p_id);
 end $$;;
 
-create or replace function sk_async_join(p_id uuid, p_secret text, p_code text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); a sk_async;
+create or replace function sk_async_join(p_id uuid, p_code text) returns json
+language plpgsql security invoker set search_path = public as $$
+declare a sk_async;
 begin
+  perform sk_me(p_id);
   select * into a from sk_async where code = upper(trim(p_code)) and status = 'open' for update;
   if not found then
     -- already joined: return the existing game
-    select * into a from sk_async where code = upper(trim(p_code)) and (p0 = p.id or p1 = p.id) order by created_at desc limit 1;
-    if found then return sk_async_row(a, p.id); end if;
+    select * into a from sk_async where code = upper(trim(p_code)) and (p0 = p_id or p1 = p_id) order by created_at desc limit 1;
+    if found then return sk_async_row(a.id, p_id); end if;
     raise exception 'game not found';
   end if;
-  if a.p0 = p.id then return sk_async_row(a, p.id); end if;
-  update sk_async set p1 = p.id, status = 'active', updated_at = now() where id = a.id returning * into a;
-  insert into sk_friends values (a.p0, p.id) on conflict do nothing;
-  insert into sk_friends values (p.id, a.p0) on conflict do nothing;
-  return sk_async_row(a, p.id);
+  if a.p0 = p_id then return sk_async_row(a.id, p_id); end if;
+  update sk_async set p1 = p_id, status = 'active', updated_at = now() where id = a.id;
+  insert into sk_friends (player_id, friend_id) values (a.p0, p_id) on conflict do nothing;
+  insert into sk_friends (player_id, friend_id) values (p_id, a.p0) on conflict do nothing;
+  return sk_async_row(a.id, p_id);
 end $$;;
 
--- my games: in progress and the most recent finished ones
-create or replace function sk_async_list(p_id uuid, p_secret text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+-- my games: ongoing and the most recent finished ones
+create or replace function sk_async_list(p_id uuid) returns json
+language plpgsql security invoker set search_path = public as $$
 begin
-  return coalesce((select json_agg(sk_async_row(a, p.id) order by a.updated_at desc) from sk_async a
-    where (a.p0 = p.id or a.p1 = p.id) and (a.status <> 'done' or a.id in (
-      select d.id from sk_async d where (d.p0 = p.id or d.p1 = p.id) and d.status = 'done' order by d.updated_at desc limit 20))), '[]'::json);
+  perform sk_me(p_id);
+  return coalesce((select json_agg(sk_async_row(a.id, p_id) order by a.updated_at desc) from sk_async a
+    where (a.p0 = p_id or a.p1 = p_id) and (a.status <> 'done' or a.id in (
+      select d.id from sk_async d where (d.p0 = p_id or d.p1 = p_id) and d.status = 'done' order by d.updated_at desc limit 20))), '[]'::json);
 end $$;;
 
 -- one game with moves (from move p_after); marks them as seen
-create or replace function sk_async_get(p_id uuid, p_secret text, p_game uuid, p_after integer) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); a sk_async; v json;
+create or replace function sk_async_get(p_id uuid, p_game uuid, p_after integer) returns json
+language plpgsql security invoker set search_path = public as $$
+declare a sk_async; v json;
 begin
-  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id);
+  perform sk_me(p_id);
+  select * into a from sk_async where id = p_game and (p0 = p_id or p1 = p_id);
   if not found then raise exception 'game not found'; end if;
-  if a.p0 = p.id then update sk_async set seen0 = a.n where id = a.id; else update sk_async set seen1 = a.n where id = a.id; end if;
-  v := sk_async_row(a, p.id);
+  if a.p0 = p_id then update sk_async set seen0 = a.n where id = a.id; else update sk_async set seen1 = a.n where id = a.id; end if;
+  v := sk_async_row(a.id, p_id);
   return (v::jsonb || jsonb_build_object('moves',
     (select coalesce(jsonb_agg(e order by i), '[]'::jsonb) from jsonb_array_elements(a.moves) with ordinality t(e, i) where i > greatest(coalesce(p_after, 0), 0))))::json;
 end $$;;
 
--- a move: only by the player to move, and only as move number p_n (prevents sending twice)
--- p_next = who moves next; p_winner = null (still running), -1 (draw), 0 or 1
-create or replace function sk_async_move(p_id uuid, p_secret text, p_game uuid, p_n integer, p_move jsonb, p_next integer, p_winner integer) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); a sk_async; seat int;
+-- a move: only by the player whose turn it is, and only as move number p_n (prevents double sending)
+-- p_next = whose turn it is next; p_winner = null (still running), -1 (draw), 0 or 1
+create or replace function sk_async_move(p_id uuid, p_game uuid, p_n integer, p_move jsonb, p_next integer, p_winner integer) returns json
+language plpgsql security invoker set search_path = public as $$
+declare a sk_async; seat int;
 begin
-  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id) for update;
+  perform sk_me(p_id);
+  select * into a from sk_async where id = p_game and (p0 = p_id or p1 = p_id) for update;
   if not found then raise exception 'game not found'; end if;
   if a.status <> 'active' then raise exception 'game not active'; end if;
-  seat := case when a.p0 = p.id then 0 else 1 end;
+  seat := case when a.p0 = p_id then 0 else 1 end;
   if a.turn <> seat then raise exception 'not your turn'; end if;
   if p_n <> a.n then raise exception 'out of sync'; end if;
   if pg_column_size(p_move) > 2048 then raise exception 'move too large'; end if;
@@ -364,33 +526,162 @@ begin
   update sk_async set moves = moves || jsonb_build_array(p_move), n = n + 1, turn = p_next,
     status = case when p_winner is null then 'active' else 'done' end, winner = p_winner, updated_at = now(),
     seen0 = case when seat = 0 then n + 1 else seen0 end, seen1 = case when seat = 1 then n + 1 else seen1 end
-  where id = a.id returning * into a;
-  return sk_async_row(a, p.id);
+  where id = a.id;
+  return sk_async_row(a.id, p_id);
 end $$;;
 
 -- resign (or withdraw an open invitation)
-create or replace function sk_async_resign(p_id uuid, p_secret text, p_game uuid) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret); a sk_async; seat int;
+create or replace function sk_async_resign(p_id uuid, p_game uuid) returns json
+language plpgsql security invoker set search_path = public as $$
+declare a sk_async; seat int;
 begin
-  select * into a from sk_async where id = p_game and (p0 = p.id or p1 = p.id) for update;
+  perform sk_me(p_id);
+  select * into a from sk_async where id = p_game and (p0 = p_id or p1 = p_id) for update;
   if not found then raise exception 'game not found'; end if;
   if a.status = 'open' then delete from sk_async where id = a.id; return json_build_object('deleted', true); end if;
-  if a.status = 'done' then return sk_async_row(a, p.id); end if;
-  seat := case when a.p0 = p.id then 0 else 1 end;
-  update sk_async set status = 'done', winner = 1 - seat, resigned = seat, updated_at = now() where id = a.id returning * into a;
-  return sk_async_row(a, p.id);
+  if a.status = 'done' then return sk_async_row(a.id, p_id); end if;
+  seat := case when a.p0 = p_id then 0 else 1 end;
+  update sk_async set status = 'done', winner = 1 - seat, resigned = seat, updated_at = now() where id = a.id;
+  return sk_async_row(a.id, p_id);
 end $$;;
 
--- lightweight: how many games are waiting for me (for notifications, also from the service worker)
+-- light: how many games are waiting for me (for notifications, also from the service worker, which has no token).
+-- With id and secret: the RLS policy sk_async_read_secret only shows that player's games.
 create or replace function sk_async_inbox(p_id uuid, p_secret text) returns json
-language plpgsql security definer set search_path = public as $$
-declare p sk_players := sk_auth(p_id, p_secret);
+language plpgsql security invoker set search_path = public as $$
+declare v json;
 begin
-  return (select json_build_object('my_turn', count(*) filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))),
-    'latest', max(updated_at) filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))),
+  perform set_config('sk.player', coalesce(p_id::text, ''), true);
+  perform set_config('sk.secret', coalesce(p_secret, ''), true);
+  select json_build_object('my_turn', count(*) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
+    'latest', max(updated_at) filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))),
     'games', coalesce(json_agg(json_build_object('id', id, 'game', game, 'updated_at', updated_at,
-      'from', (select name from sk_players where id = case when p0 = p.id then p1 else p0 end)))
-      filter (where status = 'active' and ((turn = 0 and p0 = p.id) or (turn = 1 and p1 = p.id))), '[]'::json))
-    from sk_async where (p0 = p.id or p1 = p.id) and status <> 'done');
+      'from', (select name from sk_players where id = case when p0 = p_id then p1 else p0 end)))
+      filter (where status = 'active' and ((turn = 0 and p0 = p_id) or (turn = 1 and p1 = p_id))), '[]'::json))
+  into v from sk_async where (p0 = p_id or p1 = p_id) and status <> 'done';
+  perform set_config('sk.secret', '', true);
+  return v;
 end $$;;
+
+revoke all on function sk_async_row(uuid, uuid) from public, anon;;
+grant execute on function sk_async_row(uuid, uuid) to authenticated;;
+revoke all on function sk_async_create(uuid, text, jsonb, text) from public, anon;;
+grant execute on function sk_async_create(uuid, text, jsonb, text) to authenticated;;
+revoke all on function sk_async_join(uuid, text) from public, anon;;
+grant execute on function sk_async_join(uuid, text) to authenticated;;
+revoke all on function sk_async_list(uuid) from public, anon;;
+grant execute on function sk_async_list(uuid) to authenticated;;
+revoke all on function sk_async_get(uuid, uuid, integer) from public, anon;;
+grant execute on function sk_async_get(uuid, uuid, integer) to authenticated;;
+revoke all on function sk_async_move(uuid, uuid, integer, jsonb, integer, integer) from public, anon;;
+grant execute on function sk_async_move(uuid, uuid, integer, jsonb, integer, integer) to authenticated;;
+revoke all on function sk_async_resign(uuid, uuid) from public, anon;;
+grant execute on function sk_async_resign(uuid, uuid) to authenticated;;
+revoke all on function sk_async_inbox(uuid, text) from public;;
+grant execute on function sk_async_inbox(uuid, text) to anon, authenticated;;
+
+-- who may call what: reading also without a token, the rest only with an Infaris Auth token
+revoke all on function sk_me(uuid) from public, anon;;
+grant execute on function sk_me(uuid) to authenticated;;
+revoke all on function sk_register(text, text) from public, anon;;
+grant execute on function sk_register(text, text) to authenticated;;
+revoke all on function sk_claim(uuid, text) from public, anon;;
+grant execute on function sk_claim(uuid, text) to authenticated;;
+revoke all on function sk_update_profile(uuid, text, text, integer, integer) from public, anon;;
+grant execute on function sk_update_profile(uuid, text, text, integer, integer) to authenticated;;
+revoke all on function sk_submit_daily(uuid, text, date, boolean, integer, integer) from public, anon;;
+grant execute on function sk_submit_daily(uuid, text, date, boolean, integer, integer) to authenticated;;
+revoke all on function sk_add_friend(uuid, text) from public, anon;;
+grant execute on function sk_add_friend(uuid, text) to authenticated;;
+revoke all on function sk_friends(uuid, date) from public, anon;;
+grant execute on function sk_friends(uuid, date) to authenticated;;
+revoke all on function sk_room_create(uuid, text, jsonb, boolean) from public, anon;;
+grant execute on function sk_room_create(uuid, text, jsonb, boolean) to authenticated;;
+revoke all on function sk_room_join(uuid, text) from public, anon;;
+grant execute on function sk_room_join(uuid, text) to authenticated;;
+revoke all on function sk_quickmatch(uuid, text, jsonb) from public, anon;;
+grant execute on function sk_quickmatch(uuid, text, jsonb) to authenticated;;
+revoke all on function sk_room_send(uuid, uuid, jsonb) from public, anon;;
+grant execute on function sk_room_send(uuid, uuid, jsonb) to authenticated;;
+revoke all on function sk_room_poll(uuid, uuid, bigint) from public, anon;;
+grant execute on function sk_room_poll(uuid, uuid, bigint) to authenticated;;
+revoke all on function sk_room_leave(uuid, uuid) from public, anon;;
+grant execute on function sk_room_leave(uuid, uuid) to authenticated;;
+grant execute on function sk_daily_board(text, date, text, integer) to anon, authenticated;;
+grant execute on function sk_daily_count(text, date) to anon, authenticated;;
+grant execute on function sk_top_players(integer) to anon, authenticated;;
+
+-- ---------- cloud: keeping progress with an Infaris account ----------
+-- Optional. Anyone who signs in (Infaris Auth, project "playdeck") gets an access token; the Data API then runs as
+-- role "authenticated" and auth.uid() is the user. Like the sk_* functions above, the sk_cloud_* functions are
+-- SECURITY INVOKER: they run with the caller's rights and RLS lets every user see only their own rows.
+-- anon has no privileges on them. Per user a key-value list (the app's localStorage); value null =
+-- deleted. rev comes from a single sequence, so a device can fetch "everything after rev X".
+
+create sequence if not exists sk_cloud_rev;;
+
+create table if not exists sk_cloud (
+  user_id uuid not null default auth.uid(),
+  key text not null check (char_length(key) between 1 and 200),
+  value jsonb check (value is null or pg_column_size(value) < 65536),
+  rev bigint not null default nextval('sk_cloud_rev'),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, key)
+);;
+create index if not exists sk_cloud_rev_idx on sk_cloud (user_id, rev);;
+alter table sk_cloud enable row level security;;
+
+drop policy if exists sk_cloud_own on sk_cloud;;
+create policy sk_cloud_own on sk_cloud for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));;
+grant select, insert, update, delete on sk_cloud to authenticated;;
+grant usage on sequence sk_cloud_rev to authenticated;;
+
+-- (no internal helper function: the platform revokes privileges on functions that are not in the API)
+drop function if exists sk_cloud_user();;
+
+-- how much is in the cloud (for the choice on the first link)
+create or replace function sk_cloud_info() returns json
+language sql security invoker set search_path = public stable as $$
+  select json_build_object('keys', count(*) filter (where value is not null), 'rev', coalesce(max(rev), 0), 'updated_at', max(updated_at))
+  from sk_cloud where user_id = (select auth.uid())
+$$;;
+
+-- changes after p_after, oldest first, 500 at a time
+create or replace function sk_cloud_pull(p_after bigint)
+returns table (key text, value jsonb, rev bigint)
+language sql security invoker set search_path = public stable as $$
+  select c.key, c.value, c.rev from sk_cloud c
+  where c.user_id = (select auth.uid()) and c.rev > coalesce(p_after, 0)
+  order by c.rev limit 500
+$$;;
+
+-- p_items = [{ "k": key, "v": value or null }]; returns the highest rev
+create or replace function sk_cloud_push(p_items jsonb) returns bigint
+language plpgsql security invoker set search_path = public as $$
+declare v_user uuid := auth.uid(); v_rev bigint := 0;
+begin
+  if v_user is null then raise exception 'unauthorized' using errcode = '28000'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 500 then raise exception 'invalid items'; end if;
+  insert into sk_cloud as c (user_id, key, value)
+  select v_user, i->>'k', nullif(i->'v', 'null'::jsonb) from jsonb_array_elements(p_items) i where coalesce(i->>'k', '') <> ''
+  on conflict (user_id, key) do update set value = excluded.value, rev = nextval('sk_cloud_rev'), updated_at = now();
+  if (select count(*) from sk_cloud where user_id = v_user) > 20000 then raise exception 'too many keys'; end if;
+  select coalesce(max(rev), 0) into v_rev from sk_cloud where user_id = v_user;
+  return v_rev;
+end $$;;
+
+-- everything of this user gone (put this device in the cloud, or delete cloud data)
+create or replace function sk_cloud_reset() returns void
+language sql security invoker set search_path = public as $$
+  delete from sk_cloud where user_id = (select auth.uid())
+$$;;
+
+revoke all on function sk_cloud_info() from public, anon;;
+revoke all on function sk_cloud_pull(bigint) from public, anon;;
+revoke all on function sk_cloud_push(jsonb) from public, anon;;
+revoke all on function sk_cloud_reset() from public, anon;;
+grant execute on function sk_cloud_info() to authenticated;;
+grant execute on function sk_cloud_pull(bigint) to authenticated;;
+grant execute on function sk_cloud_push(jsonb) to authenticated;;
+grant execute on function sk_cloud_reset() to authenticated;;
