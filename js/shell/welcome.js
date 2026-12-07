@@ -129,6 +129,12 @@
   /* ---------- interaction ---------- */
   el.addEventListener('click', (e) => {
     const a = e.target.closest('a[href]');
+    // "Share an idea" and "Report a bug": the form on Hosting (the GitHub link stays for when it is not configured)
+    if (a && a.dataset.feedback && S.feedbackOn()) {
+      e.preventDefault();
+      S.openFeedback(a.dataset.feedback);
+      return;
+    }
     if (a && a.hasAttribute('data-play')) {
       e.preventDefault();
       S.welcome.hide();

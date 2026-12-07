@@ -87,3 +87,50 @@ test('in Dutch, a refresh never shows the English welcome page first', async ({ 
   await expect(page.locator('#welcome')).toBeVisible();
   await expect(page.locator('#welcome h1')).toContainText('gratis spellen');
 });
+
+test.describe('ideas and bugs', () => {
+  // without the service worker: otherwise WebKit fetches past the mocks below and reaches the real form
+  test.use({ serviceWorkers: 'block' });
+
+  test('"Share an idea" and "Report a bug" send the form on Hosting', async ({ page, context }) => {
+    const errors = watchErrors(page);
+    const sent = [];
+    await context.route('https://hosting-api.infaris.com/hooks/forms/**', async (route) => {
+      sent.push(Object.fromEntries(new URLSearchParams(route.request().postData())));
+      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' });
+    });
+    await page.goto('./');
+    // an idea: no context from the device
+    await page.locator('#welcome [data-feedback="idea"]').click();
+    const dialog = page.locator('.modal');
+    await expect(dialog).toContainText('Ideas and bugs');
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog.locator('#fb-error')).toContainText('Write a few words');
+    await dialog.locator('#fb-message').fill('A crossword game');
+    await dialog.locator('#fb-email').fill('player@example.com');
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('idea has been sent');
+    expect(sent[0]).toMatchObject({ type: 'Idea', message: 'A crossword game', email: 'player@example.com', _gotcha: '' });
+    expect(sent[0].browser).toBeUndefined();
+    // a bug: with page, language and browser
+    await page.locator('#welcome [data-feedback="bug"]').click();
+    await page.locator('.modal #fb-message').fill('The timer keeps running');
+    await page.locator('.modal button[type="submit"]').click();
+    await expect(page.locator('.modal')).toBeHidden();
+    expect(sent[1]).toMatchObject({ type: 'Bug', message: 'The timer keeps running', email: '', language: 'en' });
+    expect(sent[1].browser).toBeTruthy();
+    expect(errors).toEqual([]);
+  });
+
+  test('a refused message stays in the form with the reason', async ({ page, context }) => {
+      await context.route('https://hosting-api.infaris.com/hooks/forms/**', (route) =>
+      route.fulfill({ status: 429, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"rate_limited"}' }));
+    await page.goto('./');
+    await page.locator('#welcome [data-feedback="bug"]').click();
+    await page.locator('.modal #fb-message').fill('Something');
+    await page.locator('.modal button[type="submit"]').click();
+    await expect(page.locator('.modal #fb-error')).toContainText('few minutes');
+    await expect(page.locator('.modal #fb-message')).toHaveValue('Something');
+  });
+});
