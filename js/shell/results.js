@@ -31,7 +31,7 @@
     App.modal((close) => {
       const qr = App.qr && App.qr.svg ? App.qr.svg(o.url, 4) : null;
       return [
-        S.art('swords', 'ico-art'),
+        h('div', { class: 'ico info' }, icon('swords')),
         h('h2', null, o.title),
         h('p', { class: 'sub' }, o.sub),
         qr ? h('div', { class: 'qr-box', html: qr }) : null,
@@ -104,7 +104,7 @@
         extra.push(h('button', { class: 'btn accent block', onclick: () => { close(); S.go('#/' + game.id); App.toast('Speel een potje en daag ' + session.duel.name + ' terug uit'); } }, icon('swords'), 'Revanche: daag ' + session.duel.name + ' terug uit'));
 
       return [
-        S.art(won ? 'trophy' : lost ? 'x' : 'check', 'ico-art'),
+        h('div', { class: 'ico ' + (won ? 'win' : lost ? 'lose' : 'info') }, icon(won ? 'trophy' : lost ? 'x' : 'check')),
         h('h2', null, title),
         o.text ? h('p', { class: 'sub', html: o.text }) : null,
         duelResult != null ? h('div', { class: 'vs' },
@@ -115,8 +115,8 @@
         mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.') : null,
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? ' · nieuw' : '')), h('b', null, s[1])))) : null,
         xpBar(prog),
-        prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
-        mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`) : null,
+        prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, icon(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+        mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, icon('flame'), `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`) : null,
         h('div', { class: 'actions' }, actions),
         extra.length ? h('div', { class: 'actions col' }, extra) : null,
       ];

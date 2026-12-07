@@ -132,9 +132,8 @@
     function setupScreen(root, ctx) {
       const me = App.profile.active();
       const level = ctx.option('ai', '1');
-      const TB_ART = { bolt: 'robot', users: 'friends', wifi: 'nearby', globe: 'online' };
       const modeBtn = (ic, title, sub, fn, color) => h('button', { class: 'tb-mode', onclick: fn },
-        App.shell.art ? App.shell.art(TB_ART[ic] || ic, 'tb-art') : h('div', { class: 'gi', style: { '--c': color || 'var(--accent)' } }, icon(ic)), h('div', null, h('b', null, title), h('small', null, sub)), icon('arrowR', 'chev'));
+        h('div', { class: 'gi', style: { '--c': color || 'var(--accent)' } }, icon(ic)), h('div', null, h('b', null, title), h('small', null, sub)), icon('arrowR', 'chev'));
       root.append(h('div', { class: 'tb-setup' },
         ...optionControls(ctx),
         h('div', { class: 'tb-opts' }, h('label', null, 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')),

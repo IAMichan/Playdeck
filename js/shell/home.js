@@ -51,7 +51,7 @@
     const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();
     const daily = PR.dailyGames(), done = PR.dailyDoneCount();
     const tile = (ic, title, sub, hash, color) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
-      S.art(ic, 'mt-art'), h('b', null, title), h('small', null, sub));
+      h('span', { class: 'mt-ic' }, icon(ic)), h('b', null, title), h('small', null, sub));
     return h('div', { class: 'play-strip' },
       h('div', { class: 'ps-top' },
         h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
@@ -59,16 +59,16 @@
           h('div', { class: 'ps-main' },
             h('div', { class: 'ps-name' }, h('b', null, p.name), h('span', null, 'Niveau ' + lv.level + ' · ' + lv.title)),
             h('div', { class: 'progress' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } }))),
-          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: 'Dagelijkse reeks' }, S.art('flame'), streak)),
+          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: 'Dagelijkse reeks' }, icon('flame'), streak)),
         h('button', { class: 'ps-daily' + (done >= daily.length && daily.length ? ' done' : ''), onclick: () => S.go('#/daily') },
-          S.art('calendar', 'mt-art'),
+          h('span', { class: 'mt-ic' }, icon('calendar')),
           h('div', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? 'Alles voltooid. Morgen weer!' : done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels')),
           h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
       h('div', { class: 'mode-tiles' },
         tile('trophy', 'Spelavond', '2 tot 8 spelers', '#/party', 'var(--c-kaart)'),
-        tile('nearby', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
-        tile('online', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
-        tile('friends', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
+        tile('wifi', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
+        tile('globe', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
+        tile('users', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
   }
 
   S.renderHome = function () {

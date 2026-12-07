@@ -67,7 +67,7 @@
       if (theirs) return show();
       App.modal((close) => {
         waiting = close;
-        return [S.art('clock', 'ico-art'), h('h2', null, 'Wachten op ' + s.opponent),
+        return [h('div', { class: 'ico info' }, icon('clock')), h('h2', null, 'Wachten op ' + s.opponent),
           h('p', { class: 'sub' }, 'Jouw resultaat: ' + (mine.win ? PR.formatScore(game, mine.score) : 'niet gehaald') + '. Zodra ' + s.opponent + ' klaar is, zie je wie er wint.')];
       }, { dismiss: false });
     }
@@ -80,7 +80,7 @@
       if (res > 0) { App.sfx.win(); App.confetti(); } else if (res < 0) App.sfx.lose(); else App.sfx.good();
       const me = App.profile.active();
       App.modal((close) => [
-        S.art(res > 0 ? 'trophy' : res < 0 ? 'x' : 'check', 'ico-art'),
+        h('div', { class: 'ico ' + (res > 0 ? 'win' : res < 0 ? 'lose' : 'info') }, icon(res > 0 ? 'trophy' : res < 0 ? 'x' : 'check')),
         h('h2', null, res > 0 ? 'Je wint de race!' : res < 0 ? s.opponent + ' wint' : 'Gelijkspel'),
         h('div', { class: 'vs' },
           h('div', { class: 'vs-side' + (res > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, mine.win ? PR.formatScore(game, mine.score) : 'niet gehaald')),
@@ -112,7 +112,7 @@
     }
     if (!game) {
       return S.page(root, 'Dichtbij', 'Twee toestellen, geen internet', [
-        h('div', { class: 'party-hero' }, S.art('nearby', 'ph-art'),
+        h('div', { class: 'party-hero' }, h('div', { class: 'ph-ic' }, icon('wifi')),
           h('div', null, h('b', null, 'Speel tegen iemand naast je'), h('small', null, 'Zet beide toestellen op hetzelfde wifi-netwerk, of laat er één een hotspot maken. Je verbindt door elkaars QR-code te scannen. Daarna gaat alles rechtstreeks, zonder internet.'))),
         h('button', { class: 'btn accent block lg', onclick: () => joinNearby(root) }, icon('scan'), 'Doe mee: scan de code van de ander'),
         h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, 'Of kies een spel en start zelf'), gamePicker((g) => S.go('#/nearby/' + g.id))),
@@ -192,7 +192,7 @@
     const joinRow = h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, 'Code gekregen?'), h('div', { class: 'g-row', style: { maxWidth: 'none' } }, codeIn, joinBtn));
     if (!game) {
       return S.page(root, 'Online', 'Speel op afstand', [
-        h('div', { class: 'party-hero' }, S.art('online', 'ph-art'),
+        h('div', { class: 'party-hero' }, h('div', { class: 'ph-ic' }, icon('globe')),
           h('div', null, h('b', null, 'Speel tegen vrienden, waar ze ook zijn'), h('small', null, 'Maak een kamer en deel de code, of laat Speelkamer een tegenstander zoeken.'))),
         joinRow,
         h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, 'Kies een spel'), gamePicker((g) => S.go('#/online/' + g.id))),

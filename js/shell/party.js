@@ -53,7 +53,7 @@
     const me = App.profile.active();
     const pick = playerPicker(pl.min, pl.max, [{ id: me.id, name: me.name, avatar: me.avatar, color: me.color, profile: me.id }]);
     App.modal((close) => [
-      S.art('friends', 'ico-art'),
+      h('div', { class: 'ico info' }, icon('users')),
       h('h2', null, 'Wie spelen er mee?'),
       h('p', { class: 'sub' }, game.name + ' · ' + (pl.min === pl.max ? pl.min + ' spelers' : pl.min + ' tot ' + pl.max + ' spelers') + '. Kies spelers op dit toestel of voeg gasten toe.'),
       pick.el,
@@ -101,7 +101,7 @@
 
     S.page(root, 'Spelavond', '2 tot 8 spelers op één toestel', [
       h('div', { class: 'party-hero' },
-        S.art('trophy', 'ph-art'),
+        h('div', { class: 'ph-ic' }, icon('trophy')),
         h('div', null, h('b', null, 'Wie wordt vanavond de kampioen?'),
           h('small', null, 'Speel een paar rondes. Bordspellen speel je samen, puzzels en arcade om de beurt met exact dezelfde puzzel. De winnaar van elke ronde krijgt 3 punten, de tweede 2, de derde 1.'))),
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, 'Spelers'), pick.el),
