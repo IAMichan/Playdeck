@@ -48,7 +48,7 @@
   async function unpackSignal(code) {
     code = String(code || '').trim();
     const mm = /^SPK([OA])1:(.+)$/.exec(code);
-    if (!mm) throw new Error('Dit is geen Speelkamer-code');
+    if (!mm) throw new Error('Dit is geen Playdeck-code');
     const o = JSON.parse(await inflate(mm[2]));
     return { type: mm[1] === 'O' ? 'offer' : 'answer', sdp: o.s.split('\n').join('\r\n') + '\r\n', meta: o.m };
   }
@@ -94,7 +94,7 @@
       /** Gastheer: maakt de eerste code. Geeft { code, accept(answerCode) → Promise<transport> }. */
       async host(meta) {
         const pc = new RTCPeerConnection(rtcConfig());
-        const ch = pc.createDataChannel('speelkamer', { ordered: true });
+        const ch = pc.createDataChannel('playdeck', { ordered: true });
         await pc.setLocalDescription(await pc.createOffer());
         await waitIce(pc);
         const code = await packSignal('offer', pc.localDescription.sdp, meta);

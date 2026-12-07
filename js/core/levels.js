@@ -20,7 +20,7 @@
   const key = (id) => 'lv:' + id;
 
   function cfg(game, n) {
-    try { return Object.assign({ options: {} }, game.levels.get(n) || {}); } catch (e) { console.error('[Speelkamer] levels.get faalde', game.id, n, e); return { options: {} }; }
+    try { return Object.assign({ options: {} }, game.levels.get(n) || {}); } catch (e) { console.error('[Playdeck] levels.get faalde', game.id, n, e); return { options: {} }; }
   }
   function stars(game, c, res) {
     const pass = c.pass ? !!safe(() => c.pass(res)) : !!res.win;

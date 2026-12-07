@@ -1,6 +1,6 @@
 # Meegeleverde code van derden
 
-Speelkamer zelf valt onder de MIT-licentie (zie `LICENSE`). Deze bestanden komen van anderen en houden hun eigen licentie:
+Playdeck zelf valt onder de MIT-licentie (zie `LICENSE`). Deze bestanden komen van anderen en houden hun eigen licentie:
 
 | Bestand | Project | Licentie |
 | --- | --- | --- |

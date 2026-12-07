@@ -52,7 +52,7 @@
   App.register = function (g) {
     const errors = App.validateGame(g);
     if (errors.length) {
-      const msg = `[Speelkamer] spel "${(g && g.id) || '?'}" niet geregistreerd:\n  - ` + errors.join('\n  - ');
+      const msg = `[Playdeck] spel "${(g && g.id) || '?'}" niet geregistreerd:\n  - ` + errors.join('\n  - ');
       console.error(msg);
       App.registerErrors = (App.registerErrors || []).concat({ id: g && g.id, errors });
       return false;

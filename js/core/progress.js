@@ -66,7 +66,7 @@
     { id: 'st100', name: 'Sterrenkijker', desc: 'Verzamel 100 sterren.', icon: 'starFill', test: () => App.levels.totalsAll().stars >= 100 },
     { id: 'st500', name: 'Melkweg', desc: 'Verzamel 500 sterren.', icon: 'starFill', test: () => App.levels.totalsAll().stars >= 500 },
     { id: 'gam10', name: 'Proeverij', desc: 'Haal een level in 10 verschillende spellen.', icon: 'star', test: () => App.games.filter((g) => App.levels.has(g) && App.levels.totals(g).passed > 0).length >= 10 },
-    { id: 'p1000', name: 'Speelkamerlegende', desc: 'Speel 1000 potjes.', icon: 'crown', test: (e, s) => s.played >= 1000 },
+    { id: 'p1000', name: 'Playdeck-legende', desc: 'Speel 1000 potjes.', icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
   /** Prestaties die elk spel automatisch krijgt: spelen, winnen en (met levels) levels en sterren. */
   function autoAchievements(g) {

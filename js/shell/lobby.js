@@ -1,6 +1,6 @@
 /* Lobby voor spelen op twee toestellen.
    - Dichtbij (#/nearby, #/nearby/<id>): WebRTC met twee QR-codes, werkt via wifi of hotspot zonder internet.
-   - Online (#/online, #/online/<id>, #/join/<code>): kamers op de Speelkamer-server.
+   - Online (#/online, #/online/<id>, #/join/<code>): kamers op de Playdeck-server.
    Beurtspellen (game.players) krijgen session { mode, net, host, seed, options, opponent }.
    Spellen met een score spelen een race: tegelijk dezelfde puzzel, wie is beter. */
 (function (App) {
@@ -193,7 +193,7 @@
     if (!game) {
       return S.page(root, 'Online', 'Speel op afstand', [
         h('div', { class: 'party-hero' }, h('div', { class: 'ph-ic' }, icon('globe')),
-          h('div', null, h('b', null, 'Speel tegen vrienden, waar ze ook zijn'), h('small', null, 'Maak een kamer en deel de code, of laat Speelkamer een tegenstander zoeken.'))),
+          h('div', null, h('b', null, 'Speel tegen vrienden, waar ze ook zijn'), h('small', null, 'Maak een kamer en deel de code, of laat Playdeck een tegenstander zoeken.'))),
         joinRow,
         h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, 'Kies een spel'), gamePicker((g) => S.go('#/online/' + g.id))),
       ]);
@@ -221,7 +221,7 @@
     if (!quick) {
       const link = location.origin + location.pathname + '#/join/' + i.code;
       codeEl.append(h('small', null, 'Kamercode'), h('b', null, i.code),
-        h('button', { class: 'btn sm', onclick: () => App.share({ text: 'Speel ' + game.name + ' tegen me in Speelkamer! Code: ' + i.code, url: link }) }, icon('share'), 'Deel uitnodiging'));
+        h('button', { class: 'btn sm', onclick: () => App.share({ text: 'Speel ' + game.name + ' tegen me in Playdeck! Code: ' + i.code, url: link }) }, icon('share'), 'Deel uitnodiging'));
       status.textContent = 'Wachten tot je vriend meedoet…';
     } else status.textContent = 'Wachten op een tegenstander. Dit duurt meestal niet lang.';
     let started = false;

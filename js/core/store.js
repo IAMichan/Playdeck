@@ -1,8 +1,8 @@
-/* Opslag: alles in localStorage onder het voorvoegsel "speelkamer:". */
+/* Opslag: alles in localStorage onder het voorvoegsel "speelkamer:" (de oude naam; niet wijzigen, anders is bestaande voortgang weg). */
 (function (App) {
   'use strict';
   /* ---------- storage ---------- */
-  const P = 'speelkamer:';
+  const P = 'speelkamer:'; // oude naam, bewust: bestaande voortgang blijft leesbaar
   App.store = {
     get(k, d) {
       try {

@@ -36,7 +36,7 @@
   App.share = async function (o) {
     const text = o.text + (o.url ? '\n' + o.url : '');
     if (navigator.share) {
-      try { await navigator.share({ title: o.title || 'Speelkamer', text: o.text, url: o.url }); return 'shared'; }
+      try { await navigator.share({ title: o.title || 'Playdeck', text: o.text, url: o.url }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'aborted'; }
     }
     try { await navigator.clipboard.writeText(text); App.toast('Gekopieerd naar het klembord'); return 'copied'; }

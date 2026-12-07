@@ -1,8 +1,8 @@
-# Speelkamer
+# Playdeck
 
 Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
 
-Live: **https://speelkamer.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
+Live: **https://playdeck.infaris.app** · Open source onder de [MIT-licentie](LICENSE).
 
 Geen build-stap, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host. Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
 
@@ -111,7 +111,7 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 
 ## Online (server)
 
-- Guard Hosting, persoonlijke werkruimte: site `speelkamer.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17) met Data API.
+- Guard Hosting, persoonlijke werkruimte: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, interne naam) met Data API.
 - Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
 - Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
 - `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
@@ -120,15 +120,15 @@ Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een w
 
 ```
 node tools/check.mjs        # syntax, registry, precache en cacheversie
-infaris-guard hosting deploy <map met index.html, sw.js, css, js, icons> --site speelkamer.infaris.app
+infaris-guard hosting deploy <map met index.html, sw.js, css, js, icons> --site playdeck.infaris.app
 ```
 
 ## Zelf hosten
 
-Speelkamer werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
+Playdeck werkt zonder server: zet `online.url` in `js/config.js` leeg en alles behalve Online en Vrienden blijft werken.
 Wil je ook online spelen op je eigen installatie, gebruik dan je eigen PostgreSQL met een PostgREST-achtige Data API:
 pas `server/schema.sql` toe, maak alleen de `sk_*`-functies (niet `sk_auth`) bereikbaar voor de anonieme rol en zet je eigen
-URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf speelkamer.infaris.app.
+URL en publieke sleutel in `js/config.js`. De meegeleverde sleutel werkt alleen vanaf playdeck.infaris.app.
 
 ## Bijdragen
 

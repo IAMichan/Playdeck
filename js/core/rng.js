@@ -38,7 +38,7 @@
 
   /** Lokale datum als YYYY-MM-DD. */
   App.today = (d) => { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-  /** Volgnummer van de dag sinds de start van Speelkamer (voor "Moorddoku #142"). */
+  /** Volgnummer van de dag sinds de start van Playdeck (voor "Moorddoku #142"). */
   App.dayNumber = (d) => Math.floor((Date.parse(App.today(d)) - Date.parse('2026-12-01')) / 864e5) + 1;
   App.dailySeed = (gameId, date) => App.hash('speelkamer:' + gameId + ':' + (date || App.today()));
 })(window.App);

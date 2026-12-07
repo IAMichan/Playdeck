@@ -63,7 +63,7 @@
   function levelText(o) { return Object.values(o || {}).map((v) => ({ easy: 'Makkelijk', normal: 'Normaal', medium: 'Normaal', hard: 'Moeilijk', expert: 'Expert' }[v] || (typeof v === 'number' && v > 4 ? v + '×' + v : v))).join(' · ') || 'Standaard'; }
   function dailySummary() {
     const games = PR.dailyGames();
-    return 'Speelkamer #' + App.dayNumber() + '\n' + games.map((g) => { const r = PR.dailyResult(g.id); return (r ? (r.win ? '🟩' : '🟥') : '⬜') + ' ' + g.name + (r && r.win ? ' ' + PR.formatScore(g, r.score) : ''); }).join('\n') + '\n🔥 ' + PR.currentStreak();
+    return 'Playdeck #' + App.dayNumber() + '\n' + games.map((g) => { const r = PR.dailyResult(g.id); return (r ? (r.win ? '🟩' : '🟥') : '⬜') + ' ' + g.name + (r && r.win ? ' ' + PR.formatScore(g, r.score) : ''); }).join('\n') + '\n🔥 ' + PR.currentStreak();
   }
   function boardTabs(games) {
     const wrap = h('div', { class: 'board-wrap' });
@@ -196,7 +196,7 @@
     App.online.topPlayers().then((rows) => top.replaceChildren(...rows.slice(0, 20).map((r) => h('div', { class: 'lb-row' }, h('span', { class: 'lb-rank' }, r.rank), h('span', { class: 'lb-av' }, r.avatar), h('b', null, r.name), h('span', { class: 'lb-sc' }, 'Niv. ' + r.level))))).catch(() => {});
     S.page(root, 'Vrienden', 'Online', [
       h('div', { class: 'fc-card' }, h('div', null, h('small', null, 'Jouw vriendcode'), codeEl),
-        h('button', { class: 'btn sm', onclick: () => App.share({ text: 'Speel mee in Speelkamer! Mijn vriendcode: ' + codeEl.textContent, url: location.origin + location.pathname + '#/friends/' + codeEl.textContent }) }, icon('share'), 'Deel')),
+        h('button', { class: 'btn sm', onclick: () => App.share({ text: 'Speel mee in Playdeck! Mijn vriendcode: ' + codeEl.textContent, url: location.origin + location.pathname + '#/friends/' + codeEl.textContent }) }, icon('share'), 'Deel')),
       h('div', { class: 'g-row', style: { maxWidth: 'none' } }, input, h('button', { class: 'btn primary', onclick: () => {
         App.online.addFriend(input.value).then((f) => { App.toast(f.avatar + ' ' + f.name + ' is toegevoegd'); input.value = ''; loadFriends(); }).catch((e) => App.toast(/unknown/.test(e.message) ? 'Onbekende code' : /own/.test(e.message) ? 'Dat is je eigen code' : 'Toevoegen mislukt'));
       } }, 'Voeg toe')),
