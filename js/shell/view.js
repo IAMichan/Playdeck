@@ -31,7 +31,7 @@
     try {
       game.mount(stage, ctx);
     } catch (e) {
-      console.error('[Speelkamer] fout in ' + game.id + '.mount()', e);
+      console.error('[Playdeck] fout in ' + game.id + '.mount()', e);
       stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Dit spel kon niet starten.'), h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Terug naar menu')));
     }
     window.scrollTo(0, 0);

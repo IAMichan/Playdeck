@@ -13,7 +13,7 @@
   function dailyText(game, res) {
     const num = App.dayNumber();
     const sq = res.win ? '🟩' : '🟥';
-    return `Speelkamer ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}`;
+    return `Playdeck ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}`;
   }
 
   S.challenge = function (game, seed, options, res) {

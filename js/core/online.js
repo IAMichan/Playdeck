@@ -1,4 +1,4 @@
-/* Online: koppeling met de Speelkamer-server (Guard Hosting, PostgreSQL + Data API).
+/* Online: koppeling met de Playdeck-server (Guard Hosting, PostgreSQL + Data API).
    Alles is optioneel: zonder verbinding of zonder configuratie werkt de app gewoon offline.
    Accounts zijn anoniem: per profiel een id + geheim, lokaal bewaard; geen e-mail of wachtwoord. */
 (function (App) {

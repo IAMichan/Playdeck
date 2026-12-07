@@ -2,7 +2,7 @@
    Elk id verwijst naar js/games/<id>.js. De volgorde hier is de volgorde op het startscherm.
    De loader (js/core/loader.js) en de service worker (sw.js) lezen allebei deze lijst.
    Nieuw spel? Gebruik: node tools/new-game.mjs <id> "<Naam>" <Categorie> */
-self.SPEELKAMER_GAMES = [
+self.PLAYDECK_GAMES = [
   'moorddoku',
   'sudoku',
   'binairo',

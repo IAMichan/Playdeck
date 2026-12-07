@@ -112,7 +112,7 @@
       h('div', { style: { height: '12px' } }),
       gridEl,
       h('footer', { class: 'foot' },
-        h('span', null, 'Speelkamer · werkt volledig offline · voortgang blijft op dit apparaat'),
+        h('span', null, 'Playdeck · werkt volledig offline · voortgang blijft op dit apparaat'),
         h('button', { onclick: S.openSettings }, 'Instellingen'))));
   };
 })(window.App);
