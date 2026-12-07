@@ -10,7 +10,7 @@
   const { h, append } = App;
   const T = App.T;
   /* Setting names, for the settings dialog. */
-  const OPT_LABEL = { size: T('Size', 'Formaat'), level: T('Level', 'Niveau'), lvl: T('Level', 'Niveau'), var: 'Variant', mode: 'Variant', theme: T('Theme', 'Thema'), shape: T('Shape', 'Vorm'), len: T('Word length', 'Woordlengte'), kind: T('Game', 'Spel'), draw: T('Draw', 'Trekken'), walls: T('Board', 'Speelveld'), ai: T('Opponent', 'Tegenstander'), set: T('Challenges', 'Opdrachten'), goal: T('Play to', 'Spelen tot') };
+  const OPT_LABEL = { size: T('Size', 'Formaat'), level: T('Level', 'Niveau'), lvl: T('Level', 'Niveau'), var: 'Variant', mode: 'Variant', theme: T('Theme', 'Thema'), shape: T('Shape', 'Vorm'), len: T('Word length', 'Woordlengte'), kind: T('Game', 'Spel'), draw: T('Draw', 'Trekken'), walls: T('Board', 'Speelveld'), ai: T('Opponent', 'Tegenstander'), set: T('Challenges', 'Opdrachten'), goal: T('Play to', 'Spelen tot'), aim: T('Aim', 'Richten'), out: T('Finish', 'Uitgooien'), rule: T('Rules', 'Regels'), board: T('Board', 'Bord'), line: T('In a row', 'Op een rij'), start: T('Start', 'Begin'), fleet: T('Fleet', 'Vloot'), sea: T('Sea', 'Zee'), hand: T('Hand', 'Hand') };
   /* ---------- game context ---------- */
   App.makeContext = function (game, root, hooks) {
     const cleanups = [];
@@ -20,7 +20,7 @@
     const rng = App.makeRng(seed);
     const locked = session.options || null; // daily/duel: options are fixed
     const usedOptions = {};
-    const saveKey = session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
+    const saveKey = session.probe ? null : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
     const ctx = {
       game, root, h, svg: App.svg, icon: App.icon,
@@ -58,7 +58,9 @@
           const o = options.find((x) => (Array.isArray(x) ? x[0] : x) === v);
           return h('div', { class: 'choice locked', dataset: { label: OPT_LABEL[k] || '' } }, h('span', { class: 'choice-btn' }, App.icon('lock'), h('span', null, Array.isArray(o) ? o[1] : String(v))));
         }
-        return ctx.choice(options, v, (nv) => { App.store.set(key('set:' + k), nv); ctx.clearSave(); ctx.restart(); }, k);
+        const el = ctx.choice(options, v, (nv) => { App.store.set(key('set:' + k), nv); ctx.clearSave(); ctx.restart(); }, k);
+        el.optKey = k; // lets the lobby offer this setting before an online or Nearby match
+        return el;
       },
       get options() { return Object.assign({}, usedOptions); },
       save(state) { if (saveKey) App.store.set(key(saveKey), state); },
