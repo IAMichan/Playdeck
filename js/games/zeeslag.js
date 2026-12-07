@@ -1,0 +1,421 @@
+/* Zeeslag: plaats je vloot en breng die van de ander tot zinken.
+   Fase 1 (place): speler aan zet plaatst schip voor schip ({ place: [k, r, c, v] }), eerst de een, dan de ander.
+   Fase 2 (shoot): om de beurt schieten ({ shot: i }); raak = nog een keer.
+   Beide vloten staan in de state (beide toestellen passen dezelfde zetten toe); de weergave
+   toont alleen de vloot van de lokale speler. */
+(function () {
+  const S = 10, N = 100;
+  const FLEET = [5, 4, 3, 3, 2];
+  const NAMES = ['Vliegdekschip', 'Slagschip', 'Kruiser', 'Onderzeeër', 'Torpedojager'];
+  const TOTAL = FLEET.reduce((a, b) => a + b, 0);
+  const COLS = 'ABCDEFGHIJ';
+  const coord = (i) => COLS[i % S] + (Math.floor(i / S) + 1);
+
+  const cellsOf = (pos, len) => { const [r, c, v] = pos, out = []; for (let k = 0; k < len; k++) out.push(v ? (r + k) * S + c : r * S + c + k); return out; };
+  const inBounds = (pos, len) => { const [r, c, v] = pos; return r >= 0 && c >= 0 && (v ? r + len <= S && c < S : c + len <= S && r < S); };
+  function blocked(ships, skip, touch) {
+    const b = new Set();
+    ships.forEach((p, k) => {
+      if (k === skip || !p) return;
+      for (const i of cellsOf(p, FLEET[k])) {
+        if (!touch) { b.add(i); continue; }
+        const r = Math.floor(i / S), c = i % S;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) b.add(rr * S + cc); }
+      }
+    });
+    return b;
+  }
+  /** Past schip k op pos, gegeven de andere schepen? Schepen mogen elkaar niet raken, ook niet schuin. */
+  const fits = (ships, k, pos, touch = true) => inBounds(pos, FLEET[k]) && !cellsOf(pos, FLEET[k]).some((i) => blocked(ships, k, touch).has(i));
+  function positions(ships, k, touch = true) {
+    const bl = blocked(ships, k, touch), out = [];
+    for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) for (const v of [0, 1]) {
+      const pos = [r, c, v];
+      if (inBounds(pos, FLEET[k]) && !cellsOf(pos, FLEET[k]).some((i) => bl.has(i))) out.push(pos);
+    }
+    return out;
+  }
+  /** Vul een vloot willekeurig aan vanaf de vaste schepen (seeded rng). */
+  function completeFleet(fixed, rng) {
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const ships = fixed.slice();
+      let ok = true;
+      for (let k = fixed.length; k < FLEET.length; k++) {
+        const ps = positions(ships, k);
+        if (!ps.length) { ok = false; break; }
+        ships[k] = rng.pick(ps);
+      }
+      if (ok) return ships;
+    }
+    return null;
+  }
+  const occupancy = (ships) => { const o = Array(N).fill(-1); ships.forEach((p, k) => p && cellsOf(p, FLEET[k]).forEach((i) => (o[i] = k))); return o; };
+  /** Gezonken schepen van speler `owner` (op basis van de schoten van de ander). */
+  const sunkOf = (s, owner) => s.fleets[owner].map((p, k) => cellsOf(p, FLEET[k]).every((i) => s.shots[1 - owner][i] === 2));
+  const hitsOf = (s, p) => s.shots[p].reduce((a, v) => a + (v === 2 ? 1 : 0), 0);
+
+  const rules = {
+    setup: () => ({ phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)] }),
+    moves(s) {
+      if (rules.result(s)) return [];
+      const p = s.turn;
+      if (s.phase === 'place') {
+        const k = s.fleets[p].length;
+        let ps = positions(s.fleets[p], k);
+        if (!ps.length) ps = positions(s.fleets[p], k, false); // noodgreep, komt in de praktijk niet voor
+        return ps.map((pos) => ({ place: [k].concat(pos) }));
+      }
+      const out = [];
+      for (let i = 0; i < N; i++) if (s.shots[p][i] === 0) out.push({ shot: i });
+      return out;
+    },
+    apply(s, m) {
+      const p = s.turn;
+      if (m.place) {
+        const fleets = [s.fleets[0].slice(), s.fleets[1].slice()];
+        fleets[p].push(m.place.slice(1));
+        let phase = s.phase, turn = p;
+        if (fleets[p].length === FLEET.length) {
+          if (fleets[1 - p].length < FLEET.length) turn = 1 - p;
+          else { phase = 'shoot'; turn = 0; }
+        }
+        return { phase, turn, fleets, shots: s.shots };
+      }
+      const shots = [s.shots[0].slice(), s.shots[1].slice()];
+      const hit = occupancy(s.fleets[1 - p])[m.shot] >= 0;
+      shots[p][m.shot] = hit ? 2 : 1;
+      return { phase: s.phase, turn: hit ? p : 1 - p, fleets: s.fleets, shots };
+    },
+    result(s) {
+      if (s.phase !== 'shoot') return null;
+      for (const p of [0, 1]) if (hitsOf(s, p) === TOTAL) return { winner: p };
+      return null;
+    },
+    score: (s, i) => (s.phase === 'shoot' ? sunkOf(s, 1 - i).filter(Boolean).length : ''),
+    ai(s, level, rng) {
+      const p = s.turn;
+      if (s.phase === 'place') {
+        const k = s.fleets[p].length;
+        const full = completeFleet(s.fleets[p], rng);
+        return full ? { place: [k].concat(full[k]) } : { place: [k].concat(rng.pick(positions(s.fleets[p], k, false))) };
+      }
+      return { shot: aim(s, level, rng) };
+    },
+  };
+
+  /* ---------- AI: jagen en doelwit, op niveau 2 met kansdichtheid ---------- */
+  function aim(s, level, rng) {
+    const p = s.turn, o = 1 - p, shots = s.shots[p];
+    const sunk = sunkOf(s, o);
+    const sunkCells = new Set(), water = new Set();
+    s.fleets[o].forEach((pos, k) => { if (sunk[k]) cellsOf(pos, FLEET[k]).forEach((i) => sunkCells.add(i)); });
+    // rond gezonken schepen ligt alleen water (schepen raken elkaar niet)
+    sunkCells.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
+    const open = [];
+    for (let i = 0; i < N; i++) if (shots[i] === 0) open.push(i);
+    const hits = [];
+    for (let i = 0; i < N; i++) if (shots[i] === 2 && !sunkCells.has(i)) hits.push(i);
+    // schuin naast een treffer ligt ook water
+    hits.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
+    const smart = open.filter((i) => !water.has(i));
+    const pool = smart.length ? smart : open;
+    const nb = (i) => { const r = Math.floor(i / S), c = i % S, out = []; if (r > 0) out.push(i - S); if (r < S - 1) out.push(i + S); if (c > 0) out.push(i - 1); if (c < S - 1) out.push(i + 1); return out; };
+
+    if (level === 0) {
+      if (hits.length && rng.chance(0.55)) { const t = hits.flatMap(nb).filter((i) => shots[i] === 0); if (t.length) return rng.pick(t); }
+      return rng.pick(open);
+    }
+    if (level === 1) {
+      if (hits.length) {
+        // treffers op één lijn: verleng die lijn
+        let targets = [];
+        if (hits.length >= 2) {
+          const rows = new Set(hits.map((i) => Math.floor(i / S))), cols = new Set(hits.map((i) => i % S));
+          if (rows.size === 1 || cols.size === 1) {
+            const sorted = hits.slice().sort((a, b) => a - b), step = rows.size === 1 ? 1 : S;
+            const a = sorted[0] - step, b = sorted[sorted.length - 1] + step;
+            [a, b].forEach((i) => { if (i >= 0 && i < N && shots[i] === 0 && (step === S || Math.floor(i / S) === Math.floor(sorted[0] / S))) targets.push(i); });
+          }
+        }
+        if (!targets.length) targets = hits.flatMap(nb).filter((i) => shots[i] === 0 && !water.has(i));
+        if (targets.length) return rng.pick(targets);
+      }
+      const par = pool.filter((i) => (Math.floor(i / S) + (i % S)) % 2 === 0);
+      return rng.pick(par.length ? par : pool);
+    }
+    // niveau 2: tel per vak hoeveel plaatsingen van de resterende schepen erdoorheen kunnen
+    const left = FLEET.filter((_, k) => !sunk[k]);
+    const heat = Array(N).fill(0);
+    const bad = (i) => shots[i] === 1 || sunkCells.has(i) || water.has(i);
+    for (const len of left) {
+      for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) for (const v of [0, 1]) {
+        const pos = [r, c, v];
+        if (!inBounds(pos, len)) continue;
+        const cs = cellsOf(pos, len);
+        if (cs.some(bad)) continue;
+        const nh = cs.reduce((a, i) => a + (shots[i] === 2 ? 1 : 0), 0);
+        if (hits.length && !nh) continue;
+        const w = hits.length ? Math.pow(30, nh) : 1;
+        for (const i of cs) if (shots[i] === 0) heat[i] += w;
+      }
+    }
+    let best = [], bv = 0;
+    for (const i of pool) {
+      let v = heat[i];
+      if (!hits.length && (Math.floor(i / S) + (i % S)) % 2 === 1) v *= 0.85; // pariteit
+      if (v > bv + 1e-9) { bv = v; best = [i]; } else if (Math.abs(v - bv) <= 1e-9) best.push(i);
+    }
+    return rng.pick(best.length ? best : pool);
+  }
+
+  App.registerBoardGame({
+    undo: false,
+    id: 'zeeslag', name: 'Zeeslag', cat: 'Bord',
+    desc: 'Verstop je vloot en breng die van de ander tot zinken.',
+    tags: 'battleship schepen zeeslagje',
+    icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',
+    help: '<p>Plaats eerst je vloot: een vliegdekschip (5), slagschip (4), kruiser (3), onderzeeër (3) en torpedojager (2). Schepen mogen elkaar niet raken, ook niet schuin. Tik op een schip om het te kiezen, tik op een vak om het te verplaatsen en gebruik Draaien. Met Schudden krijg je een nieuwe willekeurige opstelling.</p><p>Daarna schiet je om de beurt op de zee van de ander. Raak? Dan ben je nog een keer. Wie als eerste alle schepen van de ander laat zinken, wint.</p><p>Samen op één toestel geef je het toestel na je beurt door, zodat de ander jouw vloot niet ziet.</p>',
+    players: { min: 2, max: 2 },
+    rules,
+    css: `
+    .zs { width: 100%; display: flex; flex-wrap: wrap; gap: 14px 20px; justify-content: center; align-items: flex-start; }
+    .zs-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .zs-panel.main { flex: 1 1 300px; max-width: 420px; }
+    .zs-panel.side { flex: 0 1 280px; max-width: 280px; }
+    .zs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+    .zs-head b { font-size: 13px; font-weight: 620; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .zs-fleet { display: flex; gap: 5px; align-items: center; }
+    .zs-fleet i { display: block; height: 6px; border-radius: 3px; background: var(--ink-2); transition: opacity .3s; }
+    .zs-fleet i.sunk { opacity: .22; }
+    .zs-grid { display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(10, 1fr); gap: 2px; padding: 6px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); aspect-ratio: 1; }
+    .zs-c { position: relative; border: 0; padding: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 7%, var(--surface-2)); display: grid; place-items: center; cursor: default; transition: background .15s; min-width: 0; }
+    .zs-c.can { cursor: pointer; }
+    .zs-c.can:hover { background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); }
+    .zs-c.ship { background: color-mix(in srgb, var(--pc) 72%, var(--surface)); }
+    .zs-c.ship.h0 { border-radius: 40% 4px 4px 40%; } .zs-c.ship.h1 { border-radius: 4px 40% 40% 4px; }
+    .zs-c.ship.v0 { border-radius: 40% 40% 4px 4px; } .zs-c.ship.v1 { border-radius: 4px 4px 40% 40%; }
+    .zs-c.ghost { background: color-mix(in srgb, var(--pc) 22%, var(--surface-2)); }
+    .zs-c.sel { box-shadow: inset 0 0 0 2px var(--ink); }
+    .zs-c.sunk { background: color-mix(in srgb, var(--bad) 30%, var(--surface-2)); }
+    .zs-c.miss::after { content: ""; width: 22%; aspect-ratio: 1; border-radius: 50%; background: var(--muted); opacity: .55; }
+    .zs-c.hit::after { content: ""; width: 46%; aspect-ratio: 1; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 25%, transparent); }
+    .zs-c.new.miss::after { animation: zs-splash .45s var(--ease); }
+    .zs-c.new.hit::after { animation: zs-boom .5s var(--ease); }
+    .zs-c.new::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--ink); animation: zs-ring .7s ease-out forwards; pointer-events: none; }
+    .zs-grid.place .zs-c { cursor: pointer; }
+    .zs-grid.bad { animation: shake .3s; }
+    .zs-tools { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .zs-note { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: 0 auto; }
+    .zs-note b { color: var(--ink); }
+    .zs-cover { width: 100%; max-width: 420px; padding: 34px 22px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; animation: sheet .3s var(--ease); }
+    .zs-cover .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
+    .zs-cover h3 { margin: 6px 0 0; font-size: 20px; letter-spacing: -.02em; }
+    .zs-cover p { margin: 0; color: var(--muted); font-size: 14px; }
+    .zs-cover .btn { margin-top: 8px; }
+    @keyframes zs-splash { 0% { transform: scale(2.4); opacity: 0; } 100% { transform: none; opacity: .55; } }
+    @keyframes zs-boom { 0% { transform: scale(.2); } 55% { transform: scale(1.35); } 100% { transform: none; } }
+    @keyframes zs-ring { from { opacity: .9; } to { opacity: 0; } }
+    @media (max-width: 600px) { .zs-panel.side { flex-basis: 220px; max-width: 64%; } }
+    `,
+    view: {
+      mount(el, api) {
+        const { h, toast, sfx } = api.ctx;
+        const root = h('div', { class: 'zs' });
+        const note = h('div', { class: 'zs-note' });
+        el.append(root, note);
+        let viewer = null, coverTimer = null, coverFor = null;
+        let draft = null, sel = null, queued = false, submitting = false;
+        let prevS = null, lastInfo = null, lastNote = '';
+
+        const seatFixed = (info) => {
+          if (info.localSeat != null) return info.localSeat;
+          const humans = info.players.map((p, i) => (p.ai ? -1 : i)).filter((i) => i >= 0);
+          return humans.length === 1 ? humans[0] : null;
+        };
+
+        function grid(cls) {
+          const g = h('div', { class: 'zs-grid board ' + (cls || '') });
+          g._cells = api.ctx.range(N).map((i) => g.appendChild(h('button', { class: 'zs-c', 'aria-label': coord(i) })));
+          return g;
+        }
+        function paintShips(g, ships, color, cls) {
+          g.style.setProperty('--pc', color);
+          ships.forEach((pos, k) => {
+            if (!pos) return;
+            const cs = cellsOf(pos, FLEET[k]);
+            cs.forEach((i, j) => {
+              const c = g._cells[i];
+              c.classList.add(cls || 'ship');
+              if (!cls) { if (j === 0) c.classList.add(pos[2] ? 'v0' : 'h0'); if (j === cs.length - 1) c.classList.add(pos[2] ? 'v1' : 'h1'); }
+            });
+          });
+        }
+        function paintShots(g, shots, prevShots) {
+          shots.forEach((v, i) => {
+            const c = g._cells[i];
+            if (v === 1) c.classList.add('miss');
+            if (v === 2) c.classList.add('hit');
+            if (v && prevShots && !prevShots[i]) c.classList.add('new');
+          });
+        }
+        function fleetBar(s, owner, info) {
+          const sunk = s.phase === 'shoot' ? sunkOf(s, owner) : FLEET.map(() => false);
+          return h('div', { class: 'zs-fleet', 'aria-label': sunk.filter((x) => !x).length + ' schepen over' },
+            FLEET.map((len, k) => h('i', { class: sunk[k] ? 'sunk' : '', title: NAMES[k] + (sunk[k] ? ' (gezonken)' : ''), style: { width: len * 7 + 'px', background: info.players[owner].color } })));
+        }
+
+        function cover(s, info) {
+          const p = info.players[s.turn];
+          const sub = s.phase === 'place' ? 'Jij plaatst nu je vloot. De ander kijkt even weg.' : lastNote || 'Jij bent aan de beurt.';
+          root.replaceChildren(h('div', { class: 'zs-cover', style: { '--pc': p.color } },
+            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('h3', null, 'Geef het toestel aan ' + p.name),
+            h('p', null, sub),
+            h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; draw(); } }, 'Ik ben ' + p.name)));
+          note.textContent = '';
+        }
+
+        function submit() {
+          if (submitting) return;
+          submitting = true;
+          const seat = api.state.turn;
+          for (let k = api.state.fleets[seat].length; k < FLEET.length && api.state.turn === seat && api.state.phase === 'place'; k++) {
+            const want = JSON.stringify({ place: [k].concat(draft[k]) });
+            const m = api.legal().find((x) => JSON.stringify(x) === want);
+            if (!m || !api.move(m)) break;
+          }
+          submitting = false;
+          queued = false; draft = null; sel = null;
+          draw();
+        }
+
+        function placeView(s, info, seat, canAct) {
+          const done = s.fleets[seat].length === FLEET.length;
+          const other = info.players[1 - seat];
+          const g = grid('place');
+          if (done) {
+            paintShips(g, s.fleets[seat], info.players[seat].color);
+            root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Jouw vloot')), g));
+            note.replaceChildren(h('b', null, other.name), ' plaatst de vloot…');
+            return;
+          }
+          // al geplaatste schepen (bijvoorbeeld na Ongedaan) liggen vast
+          const fixed = s.fleets[seat];
+          if (!draft || fixed.some((p, k) => JSON.stringify(p) !== JSON.stringify(draft[k]))) { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; }
+          paintShips(g, draft, info.players[seat].color);
+          if (sel != null) cellsOf(draft[sel], FLEET[sel]).forEach((i) => g._cells[i].classList.add('sel'));
+          const occ = occupancy(draft);
+          g._cells.forEach((c, i) => {
+            c.onclick = () => {
+              if (queued) return;
+              if (occ[i] >= 0 && occ[i] < fixed.length) return;
+              if (occ[i] >= 0 && occ[i] !== sel) { sel = occ[i]; return draw(); }
+              if (occ[i] >= 0 && occ[i] === sel) { sel = null; return draw(); }
+              if (sel == null) return;
+              const pos = [Math.floor(i / S), i % S, draft[sel][2]];
+              // past het niet vanaf hier, probeer het schip zo te schuiven dat het vak erin valt
+              const len = FLEET[sel], tries = [pos];
+              for (let d = 1; d < len; d++) tries.push(pos[2] ? [pos[0] - d, pos[1], 1] : [pos[0], pos[1] - d, 0]);
+              const ok = tries.find((t) => fits(draft, sel, t));
+              if (!ok) { g.classList.remove('bad'); void g.offsetWidth; g.classList.add('bad'); sfx.bad(); return; }
+              draft[sel] = ok; sfx.tap(); draw();
+            };
+          });
+          const rotate = () => {
+            if (sel == null) { toast('Kies eerst een schip'); return; }
+            const [r, c, v] = draft[sel], len = FLEET[sel];
+            const opts = [[r, c, 1 - v]];
+            for (let d = 1; d < len; d++) opts.push(v ? [r, c - d, 0] : [r - d, c, 1]);
+            const ok = opts.find((t) => fits(draft, sel, t));
+            if (!ok) { g.classList.remove('bad'); void g.offsetWidth; g.classList.add('bad'); sfx.bad(); return; }
+            draft[sel] = ok; sfx.tap(); draw();
+          };
+          const tools = h('div', { class: 'zs-tools' },
+            h('button', { class: 'btn sm', onclick: rotate, disabled: queued || sel == null }, 'Draaien'),
+            h('button', { class: 'btn sm', onclick: () => { draft = completeFleet(fixed.slice(), api.ctx.rng); sel = null; draw(); }, disabled: queued }, 'Schudden'),
+            queued ? h('button', { class: 'btn sm', onclick: () => { queued = false; draw(); } }, 'Aanpassen')
+              : h('button', { class: 'btn sm primary', onclick: () => { if (canAct) submit(); else { queued = true; sel = null; draw(); } } }, 'Klaar'));
+          root.replaceChildren(h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Plaats je vloot'), fleetBar(s, seat, info)), g, tools));
+          if (queued) note.replaceChildren('Je vloot staat klaar. ', h('b', null, other.name), ' plaatst nog…');
+          else note.textContent = canAct || s.turn !== seat ? 'Tik op een schip en daarna op een vak om het te verplaatsen.' : '';
+          if (!canAct && s.turn !== seat && !queued) note.replaceChildren(h('b', null, other.name), ' plaatst de vloot. Zet de jouwe vast klaar.');
+        }
+
+        function shootView(s, info, seat, canAct, over) {
+          const opp = 1 - seat;
+          const target = grid(canAct ? 'aim' : '');
+          // gezonken schepen van de ander zijn openbaar; aan het eind tonen we de rest als schim
+          const sunk = sunkOf(s, opp);
+          paintShips(target, s.fleets[opp].map((p, k) => (sunk[k] ? p : null)), info.players[opp].color, 'sunk');
+          if (over) paintShips(target, s.fleets[opp].map((p, k) => (sunk[k] ? null : p)), info.players[opp].color, 'ghost');
+          paintShots(target, s.shots[seat], prevS && prevS.shots[seat]);
+          target._cells.forEach((c, i) => {
+            if (canAct && s.shots[seat][i] === 0) { c.classList.add('can'); c.onclick = () => api.move({ shot: i }); } else c.disabled = true;
+          });
+          const own = grid('own');
+          paintShips(own, s.fleets[seat], info.players[seat].color);
+          paintShots(own, s.shots[opp], prevS && prevS.shots[opp]);
+          own._cells.forEach((c) => (c.disabled = true));
+          root.replaceChildren(
+            h('div', { class: 'zs-panel main' }, h('div', { class: 'zs-head' }, h('b', null, 'Zee van ' + info.players[opp].name), fleetBar(s, opp, info)), target),
+            h('div', { class: 'zs-panel side' }, h('div', { class: 'zs-head' }, h('b', null, 'Jouw vloot'), fleetBar(s, seat, info)), own));
+          if (over) note.textContent = lastNote;
+          else if (canAct) note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, 'Jij bent aan zet.'));
+          else note.replaceChildren(lastNote ? lastNote + ' ' : '', h('b', null, info.players[s.turn].name), ' is aan zet.');
+        }
+
+        function describe(s, info) {
+          // wat deed de laatste zet?
+          const m = info.last;
+          if (!m || m.shot == null || !prevS || prevS === s || prevS.phase !== 'shoot') return;
+          const shooter = prevS.turn, owner = 1 - shooter;
+          if (s.shots[shooter][m.shot] === prevS.shots[shooter][m.shot]) return;
+          const name = info.players[shooter].name;
+          const hit = s.shots[shooter][m.shot] === 2;
+          const before = sunkOf(prevS, owner), after = sunkOf(s, owner);
+          const k = after.findIndex((x, j) => x && !before[j]);
+          if (k >= 0) { lastNote = name + ' laat de ' + NAMES[k].toLowerCase() + ' zinken op ' + coord(m.shot) + '!'; sfx.good(); }
+          else lastNote = name + (hit ? ' schiet raak op ' : ' schiet mis op ') + coord(m.shot) + '.';
+          if (hit) api.ctx.vibrate && api.ctx.vibrate(20);
+        }
+
+        function draw() {
+          const s = api.state, info = lastInfo;
+          if (!info) return;
+          const over = !!info.result;
+          let seat = seatFixed(info);
+          if (seat == null) {
+            // samen op één toestel
+            if (!over && viewer !== s.turn) {
+              if (coverFor !== s.turn) {
+                clearTimeout(coverTimer);
+                coverFor = s.turn;
+                if (viewer == null) { coverTimer = null; }
+                else coverTimer = setTimeout(() => { coverTimer = null; viewer = null; draw(); }, info.last && info.last.place ? 250 : 1300);
+              }
+              if (!coverTimer || viewer == null) return cover(s, info);
+            }
+            seat = viewer == null ? s.turn : viewer;
+          }
+          const canAct = info.myTurn && seat === s.turn && !over;
+          if (s.phase === 'place') placeView(s, info, seat, canAct);
+          else shootView(s, info, seat, canAct, over);
+          if (queued && canAct && s.phase === 'place' && !submitting) submit();
+        }
+        api.ctx.cleanup(() => clearTimeout(coverTimer));
+
+        return {
+          render(s, info) {
+            lastInfo = info;
+            if (s !== prevS) {
+              describe(s, info);
+              if (!info.last && prevS && s !== prevS) lastNote = '';
+            }
+            draw();
+            prevS = s;
+          },
+        };
+      },
+    },
+  });
+})();

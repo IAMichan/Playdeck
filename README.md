@@ -1,0 +1,110 @@
+# Speelkamer
+
+Een PWA met tientallen spellen die je solo speelt, samen op één toestel, met iemand naast je zonder internet (Dichtbij) of online tegen vrienden. Met een dagelijkse uitdaging, duels via link/QR, niveaus, reeksen en prestaties.
+
+Geen build-stap, geen dependencies: gewone JavaScript-bestanden, direct te serveren vanaf elke statische host. Zie [CONCEPT.md](CONCEPT.md) voor het productidee.
+
+```bash
+npx serve .                 # lokaal draaien op http://localhost:3000
+node tools/check.mjs        # controleert alle spellen (contract, determinisme, syntax)
+node tools/new-game.mjs ruimteschip "Ruimteschip" Arcade   # nieuw spel aanmaken
+```
+
+## Mappen
+
+```
+index.html               laadt core → games/registry.js → loader → shell
+css/app.css              design tokens (licht/donker) en gedeelde componenten
+js/core/                 geen UI-schermen, alleen bouwstenen
+  registry.js            App.register(), het spelcontract en de validatie
+  store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
+  profile.js             profielen; alle voortgang hangt aan het actieve profiel
+  progress.js            XP, niveaus, reeksen, prestaties, rivalen, dagelijkse uitdaging
+  duel.js                duelcodes en delen
+  context.js             ctx: de enige API die een spel gebruikt
+  turnbased.js           bordspelmotor (AI, samen, Dichtbij, Online)
+  net.js · qr.js         transports (Dichtbij via WebRTC + QR) en QR-codes
+  online.js              koppeling met de server (vrienden, kamers, ranglijsten)
+  loader.js              laadt alle spellen uit js/games/registry.js
+js/games/registry.js     DE lijst met spellen (één regel per spel)
+js/games/<id>.js         één bestand per spel
+js/shell/                schermen: home, spel, resultaten, dagelijks, duel, profiel, spelavond, lobby
+sw.js                    service worker; leest js/games/registry.js voor de offline-cache
+server/                  databaseschema en functies voor het online deel
+tools/                   new-game.mjs, check.mjs
+```
+
+## Een spel toevoegen
+
+1. `node tools/new-game.mjs <id> "<Naam>" <Categorie>` maakt `js/games/<id>.js` aan vanuit de template en zet het id in `js/games/registry.js`.
+2. Bouw het spel in `mount(root, ctx)`.
+3. `node tools/check.mjs` en klaar. Het spel staat op het startscherm, werkt offline en krijgt automatisch XP, records, prestaties en (met `score`) duels en ranglijsten.
+
+### Het contract
+
+```js
+App.register({
+  id: 'mijnspel',               // verplicht: kleine letters, cijfers, -
+  name: 'Mijn spel',            // verplicht
+  cat: 'Puzzel',                // verplicht: Logica | Puzzel | Woord | Arcade | Bord | Kaart | Kennis
+  desc: 'Eén zin.',             // verplicht
+  icon: '<path d="…"/>',        // verplicht: SVG-inhoud, viewBox 0 0 24 24, lijn 1.8
+  mount(root, ctx) {},          // verplicht: bouw het spel in root
+
+  help: '<p>Regels…</p>',       // uitleg (wordt de eerste keer automatisch getoond)
+  css: '.mijnspel { … }',       // eigen CSS, pas ingeladen als het spel opent; prefix je klassen
+  tags: 'zoekwoorden',
+  badge: 'Nieuw',
+  score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, ranglijsten
+  daily: true,                  // doet mee aan de dagelijkse uitdaging (vereist score)
+  duel: false,                  // duels uitzetten (staat aan als er een score is)
+  players: { min: 2, max: 4 },  // spelers op één toestel; die staan dan in ctx.players
+  setup: true,                  // het spel kiest zelf spelers; anders toont de shell 'Samen spelen'
+  // ctx.finish in mode 'local': geef winner (index, -1 = gelijk) en liefst ranking en points mee,
+  // dan telt het spel mee in de spelavond. Spellen met score doen automatisch mee als race (Dichtbij/Online).
+  bestLabel: (rec) => rec.get('stat:wins', 0) + ' gewonnen',   // regel op de kaart
+  achievements: [{ id: 'snel', name: 'Snel', desc: 'Win onder 1 minuut', test: (ev) => ev.win && ev.score < 60 }],
+});
+```
+
+### ctx in het kort
+
+| Onderdeel | Wat |
+|---|---|
+| `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** toeval. Gebruik nooit `Math.random()` voor spelinhoud, anders werken dagelijks en duels niet. |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `local`, `nearby`, `online` |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Instellingen (niveau, formaat). Liggen vast in dagelijks/duel; wijzigen herstart het spel. |
+| `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Altijd aanroepen aan het eind. De shell regelt geluid, confetti, XP, records, duel, dagelijks en het eindscherm. |
+| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI-bouwstenen in de huisstijl |
+| `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | Voor arcadespellen |
+| `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Worden automatisch opgeruimd bij verlaten of herstarten |
+| `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Spel hervatten (per modus gescheiden) |
+| `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Opslag per spel binnen het actieve profiel |
+| `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
+
+### Bordspellen
+
+Beurtspellen gebruiken `App.registerBoardGame` en leveren alleen regels en een weergave aan. Daarmee krijgen ze vanzelf: tegen de computer (minimax op basis van `evaluate`), samen op één toestel, Dichtbij en Online. Zie `js/core/turnbased.js` voor het contract en `js/games/bke.js` voor een compleet voorbeeld van 80 regels.
+
+## Regels voor kwaliteit
+
+- Geen tekst in het Engels in de UI; Nederlands, kort en direct.
+- Alleen kleuren uit de CSS-variabelen (`--ink`, `--surface`, `--accent` …), zodat licht en donker kloppen.
+- Werkt met muis, touch en toetsenbord; geen hover-afhankelijke bediening.
+- Speelbaar op 360 px breed.
+- Geen netwerkverzoeken in spellen; online loopt uitsluitend via `ctx.net`/`App.online`.
+
+
+## Online (server)
+
+- Guard Hosting, persoonlijke werkruimte: site `speelkamer.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17) met Data API.
+- Schema: `server/schema.sql`, toepassen met `infaris-guard hosting db change <databaseId> --file ...` (eerst `--dry-run`).
+- Tabellen hebben RLS aan zonder policies; alleen de `sk_*`-functies staan in de Data API (rol anon). `sk_auth` blijft dicht.
+- `js/config.js` bevat alleen de publieke (publishable) sleutel. Nooit een secret key in de code.
+
+## Publiceren
+
+```
+node tools/check.mjs        # syntax, registry, precache en cacheversie
+infaris-guard hosting deploy <map met index.html, sw.js, css, js, icons> --site speelkamer.infaris.app
+```

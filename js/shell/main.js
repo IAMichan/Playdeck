@@ -1,0 +1,76 @@
+/* Main: router, PWA-installatie, service worker en opstarten. */
+(function (App) {
+  'use strict';
+  const S = App.shell;
+  const root = document.getElementById('app');
+
+  /* ---------- PWA ---------- */
+  let deferred = null;
+  S.pwa = {
+    canInstall: () => !!deferred,
+    async install() { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; S.render(); },
+  };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; S.render(); });
+  window.addEventListener('appinstalled', () => { deferred = null; App.toast('Speelkamer is geïnstalleerd'); S.render(); });
+
+  /* ---------- router ----------
+     #/ home · #/<id> spel · #/daily[/<id>] · #/duel/<code> · #/profile · #/friends[/<code>]
+     #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> */
+  const TITLES = { daily: 'Dagelijks', duel: 'Duel', profile: 'Profiel', friends: 'Vrienden', party: 'Spelavond', nearby: 'Dichtbij', online: 'Online', join: 'Online' };
+  S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+  function route() {
+    const path = location.hash.replace(/^#\/?/, '');
+    const [head, ...rest] = path.split('/');
+    const param = rest.join('/') || null;
+    S.unmount();
+    S.lobbyCleanup && S.lobbyCleanup();
+    const game = App.byId[head];
+    const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
+    document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Speelkamer';
+    try {
+      if (game) S.mount(game, root);
+      else if (screen && TITLES[head]) screen(root, param);
+      else root.replaceChildren(S.topbar(null), S.renderHome());
+    } catch (e) {
+      console.error('[Speelkamer] scherm ' + head + ' faalde', e);
+      root.replaceChildren(S.topbar(null), S.renderHome());
+    }
+  }
+  /** Herteken het startscherm (doet niets als er een spel open is). */
+  S.render = function () {
+    if (S.current() || !/^#?\/?$/.test(location.hash)) return;
+    const y = scrollY;
+    root.replaceChildren(S.topbar(null), S.renderHome());
+    window.scrollTo(0, y);
+  };
+  App.go = S.go;
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('online', S.render);
+  window.addEventListener('offline', S.render);
+  window.addEventListener('scroll', () => { const t = document.querySelector('.topbar'); if (t) t.classList.toggle('scrolled', scrollY > 4); }, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === '/' && !S.current() && document.activeElement.tagName !== 'INPUT') {
+      e.preventDefault();
+      const i = document.querySelector('.search input');
+      if (i) i.focus();
+    }
+  });
+
+  /* ---------- start ---------- */
+  S.theme.apply();
+  App.ready.then(route);
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').then((reg) => {
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          nw && nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) App.toast('Nieuwe versie geladen. Herstart de app om bij te werken.', 4000);
+          });
+        });
+      }).catch((e) => console.warn('[Speelkamer] service worker niet geregistreerd', e));
+    });
+  }
+})(window.App);

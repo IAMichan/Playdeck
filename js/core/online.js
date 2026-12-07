@@ -1,0 +1,100 @@
+/* Online: koppeling met de Speelkamer-server (Guard Hosting, PostgreSQL + Data API).
+   Alles is optioneel: zonder verbinding of zonder configuratie werkt de app gewoon offline.
+   Accounts zijn anoniem: per profiel een id + geheim, lokaal bewaard; geen e-mail of wachtwoord. */
+(function (App) {
+  'use strict';
+  const P = App.profile;
+  const cfg = () => (App.config && App.config.online) || {};
+
+  async function rpc(fn, args) {
+    const c = cfg();
+    if (!c.url || !c.key) throw new Error('offline');
+    const res = await fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + c.key },
+      body: JSON.stringify(args || {}),
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+    if (!res.ok) {
+      const msg = (data && (data.message || data.error)) || res.statusText;
+      const err = new Error(msg); err.status = res.status;
+      if (/unauthorized/.test(msg)) P.set('online', null); // account bestaat niet meer: opnieuw aanmelden
+      throw err;
+    }
+    return data;
+  }
+
+  async function account() {
+    let a = P.get('online', null);
+    if (a && a.id) return a;
+    const p = P.active();
+    a = await rpc('sk_register', { p_name: p.name, p_avatar: p.avatar });
+    P.set('online', a);
+    return a;
+  }
+  const auth = async () => { const a = await account(); return { p_id: a.id, p_secret: a.secret }; };
+
+  /** Transport via de server (polling), zelfde interface als App.net. */
+  function roomTransport(room) {
+    let after = 0, alive = true, timer = null, fails = 0;
+    const t = App.net.makeTransport(async (s) => {
+      try { await rpc('sk_room_send', Object.assign(await auth(), { p_room: room, p_body: JSON.parse(s) })); }
+      catch (e) { App.toast('Zet niet verstuurd, controleer je verbinding'); }
+    });
+    async function poll() {
+      if (!alive) return;
+      try {
+        const rows = await rpc('sk_room_poll', Object.assign(await auth(), { p_room: room, p_after: after }));
+        fails = 0;
+        (rows || []).forEach((r) => {
+          if (r.id > after) after = r.id;
+          if (r.body) t._receive(r.body);
+          if (r.status === 'closed' && alive) { alive = false; t._closed(); }
+        });
+      } catch (e) { if (++fails === 8) App.toast('Verbinding met de server is weg'); }
+      timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : 700);
+    }
+    poll();
+    t.close = () => { alive = false; clearTimeout(timer); auth().then((a) => rpc('sk_room_leave', Object.assign(a, { p_room: room }))).catch(() => {}); };
+    return t;
+  }
+
+  App.online = {
+    enabled: () => !!(cfg().url && cfg().key) && navigator.onLine,
+    rpc, account,
+    friendCode: () => (P.get('online', null) || {}).friend_code || null,
+
+    async syncProfile() {
+      if (!App.online.enabled()) return;
+      const p = P.active(), lv = App.progress.levelInfo(App.progress.stats().xp);
+      const r = await rpc('sk_update_profile', Object.assign(await auth(), { p_name: p.name, p_avatar: p.avatar, p_xp: lv.xp, p_level: lv.level }));
+      return r;
+    },
+    async submitDaily(game, res) {
+      if (!App.online.enabled()) return;
+      await rpc('sk_submit_daily', Object.assign(await auth(), { p_game: game.id, p_day: App.today(), p_win: !!res.win, p_score: res.score == null ? null : Math.round(res.score), p_hints: res.hints || 0 }));
+      App.online.syncProfile().catch(() => {});
+    },
+    dailyBoard: (game, day) => rpc('sk_daily_board', { p_game: game.id, p_day: day || App.today(), p_better: (game.score || {}).better || 'min', p_limit: 50 }),
+    dailyCount: (game, day) => rpc('sk_daily_count', { p_game: game.id, p_day: day || App.today() }),
+    async friends() { return rpc('sk_friends', Object.assign(await auth(), { p_day: App.today() })); },
+    async addFriend(code) { return rpc('sk_add_friend', Object.assign(await auth(), { p_code: code })); },
+    topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
+
+    /** Kamers. Geeft { info, transport } terug; info = { room, code, seed, options, host, opponent? } */
+    async createRoom(game, options) {
+      const info = await rpc('sk_room_create', Object.assign(await auth(), { p_game: game.id, p_options: options || {}, p_public: false }));
+      return { info, transport: roomTransport(info.room) };
+    },
+    async joinRoom(code) {
+      const info = await rpc('sk_room_join', Object.assign(await auth(), { p_code: String(code).trim() }));
+      return { info, transport: roomTransport(info.room) };
+    },
+    async quickmatch(game, options) {
+      const info = await rpc('sk_quickmatch', Object.assign(await auth(), { p_game: game.id, p_options: options || {} }));
+      return { info, transport: roomTransport(info.room) };
+    },
+  };
+})(window.App);

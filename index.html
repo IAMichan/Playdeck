@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Speelkamer</title>
+  <meta name="description" content="Tientallen spellen die volledig offline werken. Moorddoku, Sudoku, Solitaire en veel meer.">
+  <meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#09090B" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Speelkamer">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-180.png">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/shell.css">
+  <script>
+    (function () {
+      try {
+        var t = JSON.parse(localStorage.getItem('speelkamer:theme') || '"auto"');
+        if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      } catch (e) { document.documentElement.dataset.theme = 'light'; }
+    })();
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="js/config.js"></script>
+  <!-- core: bouwstenen -->
+  <script src="js/core/registry.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/utils.js"></script>
+  <script src="js/core/dom.js"></script>
+  <script src="js/core/rng.js"></script>
+  <script src="js/core/feedback.js"></script>
+  <script src="js/core/modal.js"></script>
+  <script src="js/core/profile.js"></script>
+  <script src="js/core/progress.js"></script>
+  <script src="js/core/duel.js"></script>
+  <script src="js/core/context.js"></script>
+  <script src="js/core/turnbased.js"></script>
+  <script src="js/vendor/qrcode.js"></script>
+  <script src="js/core/qr.js"></script>
+  <script src="js/core/net.js"></script>
+  <script src="js/core/online.js"></script>
+  <!-- spellen: lijst + loader -->
+  <script src="js/games/registry.js"></script>
+  <script src="js/core/loader.js"></script>
+  <!-- shell: schermen -->
+  <script src="js/shell/state.js"></script>
+  <script src="js/shell/chrome.js"></script>
+  <script src="js/shell/home.js"></script>
+  <script src="js/shell/view.js"></script>
+  <script src="js/shell/results.js"></script>
+  <script src="js/shell/screens.js"></script>
+  <script src="js/shell/party.js"></script>
+  <script src="js/shell/lobby.js"></script>
+  <script src="js/shell/settings.js"></script>
+  <script src="js/shell/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+/* Resultaten: verwerkt ctx.finish() van elk spel op één plek.
+   Records, dagelijkse uitslag, duelvergelijking, rivalen, XP, prestaties en het eindscherm. */
+(function (App) {
+  'use strict';
+  const { h, icon } = App;
+  const S = App.shell;
+  const PR = App.progress;
+
+  const optKey = (o) => Object.keys(o || {}).sort().map((k) => k + '=' + o[k]).join('&') || 'std';
+  const optLabel = (o) => Object.values(o || {}).map((v) => ({ easy: 'Makkelijk', normal: 'Normaal', medium: 'Normaal', hard: 'Moeilijk', expert: 'Expert' }[v] || v)).join(' · ');
+
+  /** Deeltekst voor de dagelijkse uitdaging, in de stijl van een emoji-uitslag. */
+  function dailyText(game, res) {
+    const num = App.dayNumber();
+    const sq = res.win ? '🟩' : '🟥';
+    return `Speelkamer ${game.name} #${num} ${sq} ${PR.formatScore(game, res.score)}${res.hints ? ' · ' + res.hints + ' hint' + (res.hints > 1 ? 's' : '') : ''}`;
+  }
+
+  S.challenge = function (game, seed, options, res) {
+    const p = App.profile.active();
+    const code = App.duel.encode({ game: game.id, seed, options, score: res.score, win: res.win, name: p.name, avatar: p.avatar });
+    const lv = optLabel(options);
+    const text = res.win
+      ? `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}: ${PR.formatScore(game, res.score)}. Kun jij dat verslaan?`
+      : `${p.avatar} ${p.name} daagt je uit voor ${game.name}${lv ? ' (' + lv + ')' : ''}. Lukt het jou wel?`;
+    S.shareSheet({ title: 'Daag iemand uit', sub: 'Je tegenstander speelt exact dezelfde puzzel. Na afloop zien jullie allebei wie er wint.', text, url: App.duel.link(code), code });
+  };
+
+  /** Deelvenster met link, QR-code en kopieerknop. */
+  S.shareSheet = function (o) {
+    App.modal((close) => {
+      const qr = App.qr && App.qr.svg ? App.qr.svg(o.url, 4) : null;
+      return [
+        h('div', { class: 'ico info' }, icon('swords')),
+        h('h2', null, o.title),
+        h('p', { class: 'sub' }, o.sub),
+        qr ? h('div', { class: 'qr-box', html: qr }) : null,
+        h('div', { class: 'code-box' }, h('code', null, o.url)),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => App.share({ text: o.text, url: o.url }).then((r) => r === 'copied' || r === 'shared' ? close() : 0) }, icon('copy'), 'Kopieer'),
+          h('button', { class: 'btn primary', onclick: () => App.share({ text: o.text, url: o.url, title: o.title }) }, icon('share'), 'Deel')),
+      ];
+    });
+  };
+
+  S.finish = function (game, ctx, o, hooks) {
+    const session = ctx.session, mode = ctx.mode;
+    if (session.onFinish) return session.onFinish(o, ctx); // spelavond en race regelen hun eigen afronding
+    const hasScore = game.score && o.score != null;
+    // win weggelaten bij een spel met score (zoals Verdubbel zonder 2048) = voltooid, niet verloren
+    const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
+
+    // record per optiecombinatie (alleen als er gewonnen is, bij spellen met score)
+    let record = false, prevBest = null;
+    if (hasScore && o.win !== false) {
+      const rec = App.records(game.id), k = 'rec:' + optKey(o.options);
+      prevBest = rec.get(k, null);
+      record = prevBest == null || (game.score.better === 'min' ? o.score < prevBest : o.score > prevBest);
+      if (record) rec.set(k, o.score);
+      if (prevBest == null) record = false; // eerste keer telt niet als "nieuw record"
+    }
+
+    // dagelijks: alleen de eerste poging telt
+    let dailyFirst = false;
+    if (mode === 'daily' && !PR.dailyResult(game.id)) {
+      PR.setDailyResult(game.id, Object.assign({ at: Date.now() }, res));
+      dailyFirst = true;
+      if (App.online) App.online.submitDaily(game, res).catch(() => {});
+    }
+
+    // duel
+    let duelResult = null, rival = null;
+    if (mode === 'duel' && session.duel) {
+      duelResult = PR.compare(game, res, session.duel);
+      rival = PR.recordRival(session.duel.name, duelResult, game.id);
+    }
+
+    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players });
+    hooks.played(res.win);
+
+    const won = duelResult != null ? duelResult > 0 : res.win;
+    const lost = duelResult != null ? duelResult < 0 : o.win === false;
+    if (won) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else if (lost) { App.sfx.lose(); App.vibrate(30); } else App.sfx.good();
+    if (prog.after.level > prog.before.level) setTimeout(() => App.toast('Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title), 900);
+
+    const stats = (o.stats || []).slice();
+    if (hasScore && prevBest != null && !stats.some((s) => s[0] === 'Record')) stats.push(['Record', PR.formatScore(game, record ? o.score : prevBest), record]);
+
+    const me = App.profile.active();
+    App.modal((close) => {
+      const title = duelResult != null ? (duelResult > 0 ? 'Duel gewonnen' : duelResult < 0 ? 'Duel verloren' : 'Gelijkspel') : o.title || (res.win ? 'Gewonnen!' : o.win === false ? 'Helaas' : 'Klaar');
+      const actions = [h('button', { class: 'btn', onclick: () => { close(); hooks.home(); } }, 'Menu')];
+      if (mode === 'daily') actions.push(h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/daily'); } }, 'Uitdagingen'));
+      else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? 'Speel solo' : o.again || 'Nog een keer'));
+      const extra = [];
+      if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
+        extra.push(h('button', { class: 'btn accent block', onclick: () => S.challenge(game, ctx.seed, o.options, res) }, icon('swords'), 'Daag iemand uit met deze puzzel'));
+      if (mode === 'daily') {
+        const r = PR.dailyResult(game.id);
+        extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), 'Deel je uitslag'));
+      }
+      if (mode === 'duel' && session.duel)
+        extra.push(h('button', { class: 'btn accent block', onclick: () => { close(); S.go('#/' + game.id); App.toast('Speel een potje en daag ' + session.duel.name + ' terug uit'); } }, icon('swords'), 'Revanche: daag ' + session.duel.name + ' terug uit'));
+
+      return [
+        h('div', { class: 'ico ' + (won ? 'win' : lost ? 'lose' : 'info') }, icon(won ? 'trophy' : lost ? 'x' : 'check')),
+        h('h2', null, title),
+        o.text ? h('p', { class: 'sub', html: o.text }) : null,
+        duelResult != null ? h('div', { class: 'vs' },
+          h('div', { class: 'vs-side' + (duelResult > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, res.win ? PR.formatScore(game, res.score) : 'niet gehaald')),
+          h('div', { class: 'vs-mid' }, 'vs'),
+          h('div', { class: 'vs-side' + (duelResult < 0 ? ' win' : '') }, h('span', { class: 'avatar', style: { background: 'var(--surface-3)', width: '40px', height: '40px', fontSize: '22px' } }, session.duel.avatar), h('b', null, session.duel.name), h('span', null, session.duel.win ? PR.formatScore(game, session.duel.score) : 'niet gehaald'))) : null,
+        rival ? h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, `Onderlinge stand: jij ${rival.w} – ${rival.l} ${session.duel.name}` + (rival.d ? ` (${rival.d} gelijk)` : '')) : null,
+        mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.') : null,
+        stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? ' · nieuw' : '')), h('b', null, s[1])))) : null,
+        xpBar(prog),
+        prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, icon(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+        mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, icon('flame'), `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`) : null,
+        h('div', { class: 'actions' }, actions),
+        extra.length ? h('div', { class: 'actions col' }, extra) : null,
+      ];
+    });
+  };
+
+  function xpBar(prog) {
+    const fill = h('i', { style: { width: Math.round(prog.before.pct * 100) + '%' } });
+    const lvlUp = prog.after.level > prog.before.level;
+    setTimeout(() => (fill.style.width = (lvlUp ? 100 : Math.round(prog.after.pct * 100)) + '%'), 120);
+    if (lvlUp) setTimeout(() => { fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = Math.round(prog.after.pct * 100) + '%'; }, 900);
+    return h('div', { class: 'xp' },
+      h('div', { class: 'xp-top' }, h('b', null, '+' + prog.xp + ' XP'), h('span', null, 'Niveau ' + prog.after.level + ' · ' + prog.after.title)),
+      h('div', { class: 'xp-bar' }, fill));
+  }
+})(window.App);

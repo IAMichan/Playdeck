@@ -1,0 +1,242 @@
+-- Speelkamer online: schema voor Guard Hosting (managed PostgreSQL + Data API).
+-- Principe: tabellen hebben RLS aan en GEEN policies, dus anon kan er nooit direct bij.
+-- Alle toegang loopt via de sk_*-functies hieronder (SECURITY DEFINER), die elk de
+-- speler controleren met (id, geheim). Het geheim staat alleen gehasht in de database.
+-- Elk statement staat los (gescheiden door een regel met ";;") voor `hosting db change`.
+
+create extension if not exists pgcrypto;;
+
+create table if not exists sk_players (
+  id uuid primary key default gen_random_uuid(),
+  secret_hash text not null,
+  name text not null check (char_length(name) between 1 and 20),
+  avatar text not null default '🙂' check (char_length(avatar) <= 8),
+  friend_code text not null unique,
+  xp integer not null default 0 check (xp >= 0),
+  level integer not null default 1 check (level between 1 and 999),
+  created_at timestamptz not null default now(),
+  last_seen timestamptz not null default now()
+);;
+
+create table if not exists sk_friends (
+  player_id uuid not null references sk_players(id) on delete cascade,
+  friend_id uuid not null references sk_players(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (player_id, friend_id),
+  check (player_id <> friend_id)
+);;
+
+create table if not exists sk_daily (
+  player_id uuid not null references sk_players(id) on delete cascade,
+  game text not null check (game ~ '^[a-z0-9-]{1,40}$'),
+  day date not null,
+  win boolean not null,
+  score integer,
+  hints integer not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (player_id, game, day)
+);;
+create index if not exists sk_daily_board on sk_daily (game, day, win, score);;
+
+create table if not exists sk_rooms (
+  id uuid primary key default gen_random_uuid(),
+  code text not null,
+  game text not null check (game ~ '^[a-z0-9-]{1,40}$'),
+  options jsonb not null default '{}'::jsonb,
+  seed bigint not null,
+  host_id uuid not null references sk_players(id) on delete cascade,
+  guest_id uuid references sk_players(id) on delete cascade,
+  public boolean not null default false,
+  status text not null default 'open' check (status in ('open', 'playing', 'closed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);;
+create unique index if not exists sk_rooms_code_open on sk_rooms (code) where status <> 'closed';;
+create index if not exists sk_rooms_quick on sk_rooms (game, public, status, created_at);;
+
+create table if not exists sk_messages (
+  id bigserial primary key,
+  room_id uuid not null references sk_rooms(id) on delete cascade,
+  sender uuid not null references sk_players(id) on delete cascade,
+  body jsonb not null check (pg_column_size(body) < 4096),
+  created_at timestamptz not null default now()
+);;
+create index if not exists sk_messages_room on sk_messages (room_id, id);;
+
+alter table sk_players enable row level security;;
+alter table sk_friends enable row level security;;
+alter table sk_daily enable row level security;;
+alter table sk_rooms enable row level security;;
+alter table sk_messages enable row level security;;
+
+-- interne controle: geeft de speler terug als id en geheim kloppen
+create or replace function sk_auth(p_id uuid, p_secret text) returns sk_players
+language plpgsql security definer set search_path = public as $$
+declare p sk_players;
+begin
+  select * into p from sk_players where id = p_id and secret_hash = encode(digest(p_secret, 'sha256'), 'hex');
+  if not found then raise exception 'unauthorized' using errcode = '28000'; end if;
+  update sk_players set last_seen = now() where id = p_id;
+  return p;
+end $$;;
+revoke all on function sk_auth(uuid, text) from public;;
+
+create or replace function sk_register(p_name text, p_avatar text) returns json
+language plpgsql security definer set search_path = public as $$
+declare v_secret text := encode(gen_random_bytes(24), 'hex'); v_code text; v_id uuid;
+begin
+  loop
+    v_code := upper(substr(translate(encode(gen_random_bytes(6), 'base64'), '+/=0O1Il', 'XYZABCDE'), 1, 6));
+    exit when not exists (select 1 from sk_players where friend_code = v_code);
+  end loop;
+  insert into sk_players (secret_hash, name, avatar, friend_code)
+  values (encode(digest(v_secret, 'sha256'), 'hex'), left(coalesce(nullif(trim(p_name), ''), 'Speler'), 20), left(coalesce(p_avatar, '🙂'), 8), v_code)
+  returning id into v_id;
+  return json_build_object('id', v_id, 'secret', v_secret, 'friend_code', v_code);
+end $$;;
+
+create or replace function sk_update_profile(p_id uuid, p_secret text, p_name text, p_avatar text, p_xp integer, p_level integer) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  update sk_players set
+    name = left(coalesce(nullif(trim(p_name), ''), name), 20),
+    avatar = left(coalesce(p_avatar, avatar), 8),
+    xp = greatest(xp, least(coalesce(p_xp, xp), 10000000)),
+    level = greatest(level, least(coalesce(p_level, level), 999))
+  where id = p_id;
+  return json_build_object('friend_code', p.friend_code);
+end $$;;
+
+create or replace function sk_submit_daily(p_id uuid, p_secret text, p_game text, p_day date, p_win boolean, p_score integer, p_hints integer) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  if p_day < current_date - 1 or p_day > current_date + 1 then raise exception 'invalid day'; end if;
+  insert into sk_daily (player_id, game, day, win, score, hints)
+  values (p.id, p_game, p_day, p_win, p_score, greatest(coalesce(p_hints, 0), 0))
+  on conflict do nothing;
+  return json_build_object('ok', true);
+end $$;;
+
+-- ranglijst van een dagelijkse uitdaging; p_better = 'min' of 'max'
+create or replace function sk_daily_board(p_game text, p_day date, p_better text, p_limit integer default 50)
+returns table (rank bigint, name text, avatar text, score integer, hints integer, friend_code text)
+language sql security definer set search_path = public stable as $$
+  select row_number() over (order by case when p_better = 'min' then d.score end asc, case when p_better = 'max' then d.score end desc, d.hints, d.created_at),
+         pl.name, pl.avatar, d.score, d.hints, pl.friend_code
+  from sk_daily d join sk_players pl on pl.id = d.player_id
+  where d.game = p_game and d.day = p_day and d.win
+  order by 1 limit least(coalesce(p_limit, 50), 200)
+$$;;
+
+create or replace function sk_daily_count(p_game text, p_day date) returns json
+language sql security definer set search_path = public stable as $$
+  select json_build_object('players', count(*), 'wins', count(*) filter (where win)) from sk_daily where game = p_game and day = p_day
+$$;;
+
+create or replace function sk_add_friend(p_id uuid, p_secret text, p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); f sk_players;
+begin
+  select * into f from sk_players where friend_code = upper(trim(p_code));
+  if not found then raise exception 'unknown code'; end if;
+  if f.id = p.id then raise exception 'own code'; end if;
+  insert into sk_friends values (p.id, f.id) on conflict do nothing;
+  insert into sk_friends values (f.id, p.id) on conflict do nothing;
+  return json_build_object('name', f.name, 'avatar', f.avatar);
+end $$;;
+
+create or replace function sk_friends(p_id uuid, p_secret text, p_day date)
+returns table (name text, avatar text, friend_code text, xp integer, level integer, last_seen timestamptz, today json)
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  return query
+  select f.name, f.avatar, f.friend_code, f.xp, f.level, f.last_seen,
+         (select coalesce(json_object_agg(d.game, json_build_object('win', d.win, 'score', d.score, 'hints', d.hints)), '{}'::json) from sk_daily d where d.player_id = f.id and d.day = p_day)
+  from sk_friends fr join sk_players f on f.id = fr.friend_id
+  where fr.player_id = p.id
+  union all
+  select p.name, p.avatar, p.friend_code, p.xp, p.level, p.last_seen,
+         (select coalesce(json_object_agg(d.game, json_build_object('win', d.win, 'score', d.score, 'hints', d.hints)), '{}'::json) from sk_daily d where d.player_id = p.id and d.day = p_day);
+end $$;;
+
+create or replace function sk_top_players(p_limit integer default 50)
+returns table (rank bigint, name text, avatar text, level integer, xp integer)
+language sql security definer set search_path = public stable as $$
+  select row_number() over (order by xp desc, created_at), name, avatar, level, xp
+  from sk_players where last_seen > now() - interval '30 days'
+  order by xp desc, created_at limit least(coalesce(p_limit, 50), 200)
+$$;;
+
+-- kamers: privé (met code) of openbaar (snel spel)
+create or replace function sk_room_create(p_id uuid, p_secret text, p_game text, p_options jsonb, p_public boolean) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); v_code text; r sk_rooms;
+begin
+  update sk_rooms set status = 'closed' where host_id = p.id and status <> 'closed';
+  update sk_rooms set status = 'closed' where status <> 'closed' and updated_at < now() - interval '2 hours';
+  loop
+    v_code := lpad((floor(random() * 10000))::int::text, 4, '0');
+    exit when not exists (select 1 from sk_rooms where code = v_code and status <> 'closed');
+  end loop;
+  insert into sk_rooms (code, game, options, seed, host_id, public)
+  values (v_code, p_game, coalesce(p_options, '{}'::jsonb), floor(random() * 4294967295)::bigint, p.id, coalesce(p_public, false))
+  returning * into r;
+  return json_build_object('room', r.id, 'code', r.code, 'seed', r.seed, 'options', r.options, 'host', true);
+end $$;;
+
+create or replace function sk_room_join(p_id uuid, p_secret text, p_code text) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms; h sk_players;
+begin
+  select * into r from sk_rooms where code = trim(p_code) and status = 'open' and host_id <> p.id for update;
+  if not found then raise exception 'room not found'; end if;
+  update sk_rooms set guest_id = p.id, status = 'playing', updated_at = now() where id = r.id;
+  select * into h from sk_players where id = r.host_id;
+  insert into sk_messages (room_id, sender, body) values (r.id, p.id, json_build_object('t', 'hello', 'name', p.name, 'avatar', p.avatar)::jsonb);
+  return json_build_object('room', r.id, 'code', r.code, 'game', r.game, 'seed', r.seed, 'options', r.options, 'host', false, 'opponent', h.name, 'opponentAvatar', h.avatar);
+end $$;;
+
+-- snel spel: neem een wachtende openbare kamer voor dit spel, of maak er een
+create or replace function sk_quickmatch(p_id uuid, p_secret text, p_game text, p_options jsonb) returns json
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms;
+begin
+  select * into r from sk_rooms
+  where game = p_game and public and status = 'open' and host_id <> p.id and updated_at > now() - interval '2 minutes'
+  order by created_at limit 1 for update skip locked;
+  if found then return sk_room_join(p_id, p_secret, r.code); end if;
+  return sk_room_create(p_id, p_secret, p_game, p_options, true);
+end $$;;
+
+create or replace function sk_room_send(p_id uuid, p_secret text, p_room uuid, p_body jsonb) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); v bigint;
+begin
+  if not exists (select 1 from sk_rooms where id = p_room and status <> 'closed' and (host_id = p.id or guest_id = p.id)) then raise exception 'not in room'; end if;
+  insert into sk_messages (room_id, sender, body) values (p_room, p.id, p_body) returning id into v;
+  update sk_rooms set updated_at = now() where id = p_room;
+  return v;
+end $$;;
+
+-- berichten van de tegenstander na p_after; houdt ook een wachtende kamer levend
+create or replace function sk_room_poll(p_id uuid, p_secret text, p_room uuid, p_after bigint)
+returns table (id bigint, body jsonb, status text)
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret); r sk_rooms;
+begin
+  select * into r from sk_rooms where sk_rooms.id = p_room and (host_id = p.id or guest_id = p.id);
+  if not found then raise exception 'not in room'; end if;
+  update sk_rooms set updated_at = now() where sk_rooms.id = p_room and r.status = 'open';
+  return query select m.id, m.body, r.status from sk_messages m where m.room_id = p_room and m.id > coalesce(p_after, 0) and m.sender <> p.id order by m.id limit 100;
+  if not found then return query select 0::bigint, null::jsonb, r.status; end if;
+end $$;;
+
+create or replace function sk_room_leave(p_id uuid, p_secret text, p_room uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare p sk_players := sk_auth(p_id, p_secret);
+begin
+  update sk_rooms set status = 'closed' where id = p_room and (host_id = p.id or guest_id = p.id);
+end $$;;

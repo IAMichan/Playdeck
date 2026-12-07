@@ -1,0 +1,118 @@
+/* Startscherm: uitgelicht spel, verder spelen, filters, zoeken en het spellenraster.
+   Alles komt uit de registry: er staat hier geen enkele spelnaam hardcoded. */
+(function (App) {
+  'use strict';
+  const { h, icon, store } = App;
+  const S = App.shell;
+  let filter = store.get('filter', 'Alles');
+  let query = '';
+
+  function card(g, i, meta) {
+    const fav = S.favs.has(g.id);
+    const best = g.bestLabel ? safe(() => g.bestLabel(App.records(g.id))) : null;
+    const m = meta[g.id];
+    const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? 'Verwijder uit favorieten' : 'Voeg toe aan favorieten',
+      onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
+    const metaLine = best ? [h('span', null, 'Beste'), h('b', null, best)]
+      : m && m.plays ? [h('b', null, m.plays), h('span', null, 'keer gespeeld')]
+      : h('span', null, g.cat);
+    return h('div', { class: 'card', role: 'button', tabindex: 0, style: { animationDelay: Math.min(i * 18, 300) + 'ms' },
+      onclick: () => S.go('#/' + g.id), onkeydown: (e) => { if (e.key === 'Enter') S.go('#/' + g.id); } },
+      favBtn,
+      g.badge ? h('span', { class: 'badge' }, g.badge) : null,
+      S.gameIcon(g),
+      h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
+      h('div', { class: 'meta' }, metaLine));
+  }
+  function safe(fn) { try { return fn(); } catch (e) { return null; } }
+
+  function matches(g, favs) {
+    const q = query.trim().toLowerCase();
+    if (filter === 'Favorieten' && !favs.includes(g.id)) return false;
+    if (App.CATS[filter] && g.cat !== filter) return false;
+    return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + (g.tags || '')).toLowerCase().includes(q);
+  }
+
+  function featuredCard(g) {
+    return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
+      h('div', { class: 'f-body' },
+        h('span', { class: 'f-tag', style: { color: App.CATS[g.cat].color } }, App.svg(g.icon), g.cat + (g.badge ? ' · ' + g.badge : '')),
+        h('h3', null, g.name),
+        h('p', null, g.desc),
+        h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, 'Speel nu', icon('arrowR')))),
+      h('div', { class: 'f-art' }, g.preview ? safe(g.preview) : S.gameIcon(g)));
+  }
+
+  /** Profiel, dagelijkse uitdaging en speelvormen bovenaan het startscherm. */
+  function playStrip() {
+    const p = App.profile.active(), PR = App.progress;
+    const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();
+    const daily = PR.dailyGames(), done = PR.dailyDoneCount();
+    const tile = (ic, title, sub, hash, color) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
+      h('span', { class: 'mt-ic' }, icon(ic)), h('b', null, title), h('small', null, sub));
+    return h('div', { class: 'play-strip' },
+      h('div', { class: 'ps-top' },
+        h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
+          App.profile.avatar(p, 44),
+          h('div', { class: 'ps-main' },
+            h('div', { class: 'ps-name' }, h('b', null, p.name), h('span', null, 'Niveau ' + lv.level + ' · ' + lv.title)),
+            h('div', { class: 'progress' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } }))),
+          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: 'Dagelijkse reeks' }, icon('flame'), streak)),
+        h('button', { class: 'ps-daily' + (done >= daily.length && daily.length ? ' done' : ''), onclick: () => S.go('#/daily') },
+          h('span', { class: 'mt-ic' }, icon('calendar')),
+          h('div', null, h('b', null, 'Dagelijkse uitdaging #' + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? 'Alles voltooid. Morgen weer!' : done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels')),
+          h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
+      h('div', { class: 'mode-tiles' },
+        tile('trophy', 'Spelavond', '2 tot 8 spelers', '#/party', 'var(--c-kaart)'),
+        tile('wifi', 'Dichtbij', 'Zonder internet', '#/nearby', 'var(--c-woord)'),
+        tile('globe', 'Online', App.online.enabled() ? 'Speel op afstand' : 'Niet verbonden', '#/online', 'var(--c-logica)'),
+        tile('users', 'Vrienden', 'Ranglijsten', '#/friends', 'var(--c-arcade)')));
+  }
+
+  S.renderHome = function () {
+    const games = App.games, meta = S.meta.all(), favs = S.favs.all();
+    const counts = { Alles: games.length, Favorieten: favs.length };
+    games.forEach((g) => (counts[g.cat] = (counts[g.cat] || 0) + 1));
+    const cats = ['Alles', ...(favs.length ? ['Favorieten'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
+    if (!cats.includes(filter)) filter = 'Alles';
+
+    const gridEl = h('div', { class: 'grid' });
+    const fill = () => {
+      const list = games.filter((g) => matches(g, favs));
+      gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, 'Geen spellen gevonden.')]));
+    };
+    fill();
+
+    const chips = h('div', { class: 'chips' }, cats.map((c) =>
+      h('button', { class: 'chip' + (filter === c ? ' active' : ''), onclick: () => { filter = c; store.set('filter', c); S.render(); } },
+        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, c, h('span', { class: 'n' }, counts[c] || 0))));
+
+    const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);
+    const featured = games.find((g) => g.featured);
+    const hr = new Date().getHours();
+    const greet = hr < 6 ? 'Goedenacht' : hr < 12 ? 'Goedemorgen' : hr < 18 ? 'Goedemiddag' : 'Goedenavond';
+    const showExtras = !query && filter === 'Alles';
+
+    return h('main', { class: 'home' }, h('div', { class: 'wrap' },
+      h('section', { class: 'hero' },
+        h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), navigator.onLine ? 'Klaar voor offline gebruik' : 'Offline, alles werkt gewoon'),
+        h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, 'Wat spelen we?')),
+        h('p', null, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.')),
+      showExtras ? playStrip() : null,
+      h('div', { class: 'search' }, icon('search'),
+        h('input', { type: 'search', placeholder: 'Zoek een spel…', value: query, 'aria-label': 'Zoek een spel', oninput: (e) => { query = e.target.value; fill(); } }),
+        h('kbd', null, '/')),
+      showExtras && featured ? [h('div', { class: 'section-h' }, h('h2', null, 'Uitgelicht')), featuredCard(featured)] : null,
+      showExtras && recent.length ? [
+        h('div', { class: 'section-h' }, h('h2', null, 'Verder spelen')),
+        h('div', { class: 'recent' }, recent.map((g) => h('div', { class: 'recent-item', onclick: () => S.go('#/' + g.id) }, S.gameIcon(g), h('b', null, g.name)))),
+      ] : null,
+      h('div', { class: 'section-h' }, h('h2', null, 'Alle spellen')),
+      chips,
+      h('div', { style: { height: '12px' } }),
+      gridEl,
+      h('footer', { class: 'foot' },
+        h('span', null, 'Speelkamer · werkt volledig offline · voortgang blijft op dit apparaat'),
+        h('button', { onclick: S.openSettings }, 'Instellingen'))));
+  };
+})(window.App);
