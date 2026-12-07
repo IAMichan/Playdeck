@@ -47,6 +47,15 @@ test('wie al gespeeld heeft gaat direct naar de app, #/welkom opent de welkomstp
   await expect(page.locator('.game-top')).toBeVisible();
 });
 
+test('de tegels bovenaan openen hun spel', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#wk-tiles .lp-tile-link')).toHaveCount(12);
+  await page.locator('#wk-tiles .lp-tile-link[href="#/sudoku"]').click();
+  await expect(page).toHaveURL(/#\/sudoku$/);
+  await expect(page.locator('#welkom')).toBeHidden();
+  await expect(page.locator('.game-top')).toContainText('Sudoku');
+});
+
 test('/over/ stuurt door naar de welkomstpagina', async ({ page }) => {
   await page.goto('./over/');
   await expect(page).toHaveURL(/#\/welkom$/);

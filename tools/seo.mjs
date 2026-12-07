@@ -46,7 +46,8 @@ export const cardHtml = (g) => `<a class="card" href="#/${g.id}" data-cat="${esc
 function heroHtml(list) {
   const pick = HERO.map((id) => list.find((g) => g.id === id)).filter(Boolean);
   for (const g of list) { if (pick.length >= 12) break; if (!pick.includes(g)) pick.push(g); }
-  return pick.slice(0, 12).map((g, i) => tile(g, 'lp-tile').replace('<div ', `<div style="--i:${i}" title="${esc(g.name)}" `)).join('');
+  return pick.slice(0, 12).map((g, i) => `<a class="lp-tile-link" href="#/${g.id}" title="${esc(g.name)}" aria-label="Speel ${esc(g.name)}">` +
+    tile(g, 'lp-tile').replace('<div ', `<div style="--i:${i}" `) + '</a>').join('');
 }
 
 function jsonLd(list) {
