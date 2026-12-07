@@ -162,7 +162,7 @@
       const bar = ctx.bar([{ key: 'm', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: '0:00' }, { key: 'ok', label: T('In place', 'Op zijn plek'), value: '' }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
       const seg = isLevel ? null : ctx.optionSeg('size', [[3, '3×3'], [4, '4×4'], [5, '5×5']], 4);
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const inner = h('div', { class: 'sf-in' });
       const board = h('div', { class: 'sf board', style: { '--n': n } }, inner);
       const tiles = [];

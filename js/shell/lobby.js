@@ -34,6 +34,7 @@
     });
     return out;
   }
+  S.gamePrefs = prefs;
   const meMeta = () => { const p = App.profile.active(); return { n: p.name, a: p.avatar }; };
 
   /* ---------- start the game as soon as there is a connection ---------- */

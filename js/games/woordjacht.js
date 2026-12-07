@@ -46,7 +46,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
   // Levels: from four to seven letters, with fewer and fewer guesses and a clock at the end.
   const WORLDS = [[T('Four letters', 'Vier letters'), 1], [T('Five letters', 'Vijf letters'), 11], [T('Six letters', 'Zes letters'), 26], [T('Seven letters', 'Zeven letters'), 41], [T('Masterclass', 'Meesterklasse'), 53]];

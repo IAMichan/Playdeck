@@ -73,8 +73,6 @@
   .sl.spin .sl-card .c { font-size: calc(var(--cw) * .34); }
   .sl.spin .sl-card .b { display: none; }
   .sl-kind { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .sl-kind .seg.locked button { display: inline-flex; align-items: center; gap: 6px; }
-  .sl-kind .seg.locked svg { width: 14px; height: 14px; flex: none; }
   @media (max-width: 520px) { .sl-felt { padding: 7px; border-width: 6px; border-radius: 14px; } .sl-card { border-width: 1.2px; } }
   `;
 
@@ -238,7 +236,7 @@
       const segs = [];
       if (ctx.mode !== 'daily') {
         if (lockedKind) segs.push(ctx.optionSeg('kind', KINDS, 'klondike'));
-        else segs.push(ctx.seg(KINDS, kind, (nv) => { ctx.setSetting('kind', nv); ctx.restart(); }));
+        else segs.push(ctx.choice(KINDS, kind, (nv) => { ctx.setSetting('kind', nv); ctx.restart(); }, 'kind'));
       }
       if (!spin) segs.push(ctx.optionSeg('draw', [[1, T('Draw 1', 'Trek 1')], [3, T('Draw 3', 'Trek 3')]], 1));
       const board = h('div', { class: 'sl board' + (spin ? ' spin' : '') });

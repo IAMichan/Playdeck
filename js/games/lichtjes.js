@@ -107,7 +107,7 @@
       let moves = 0, done = false, t0 = 0;
       const bar = ctx.bar([{ key: 'm', label: T('Moves', 'Zetten'), value: 0 }, { key: 'par', label: limit ? T('Max', 'Maximaal') : T('Target', 'Doel'), value: limit ? limit : '≤ ' + presses }, { key: 'on', label: T('On', 'Aan'), value: '' }]);
       const seg = isLevel ? null : ctx.optionSeg('lvl', [[0, T('Easy', 'Makkelijk')], [1, T('Normal', 'Normaal')], [2, T('Hard', 'Moeilijk')]], 1);
-      const vseg = isLevel ? null : ctx.locked ? null : ctx.seg(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel ? null : ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'lo board' + (kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
       const cells = g.map((_, i) => { const b = h('button', { 'aria-label': T('light', 'lamp'), onclick: () => tap(i) }); board.appendChild(b); return b; });
       function render() { cells.forEach((b, i) => { b.classList.toggle('on', g[i] === 1); b.classList.toggle('s2', g[i] === 2); }); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }

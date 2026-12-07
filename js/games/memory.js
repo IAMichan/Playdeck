@@ -217,7 +217,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
   // Levels: five worlds, each with its own theme. Ever larger boards, fewer moves, triples and shuffling cards.
   const WORLDS = [[T('Fruit basket', 'Fruitmand'), 1], [T('Zoo', 'Dierentuin'), 13], [T('Kitchen', 'Keuken'), 25], [T('Observatory', 'Sterrenwacht'), 37], [T('Rush hour', 'Spitsuur'), 49]];
@@ -347,7 +347,7 @@
       const showMoves = () => bar.set('m', limit ? limit - moves : moves);
       const seg = isLevel && !['4x4', '4x6', '6x6'].includes(ctx.option('size', '4x4')) ? null : ctx.optionSeg('size', [['4x4', '4×4'], ['4x6', '4×6'], ['6x6', '6×6']], '4x4');
       const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['trio', T('Triples', 'Drietallen')], ['limit', T('Limited', 'Beperkt')], ['shuffle', T('Shuffle', 'Schuiven')]], 'classic');
-      const themeSeg = ctx.mode === 'solo' || multi ? ctx.seg(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }) : null;
+      const themeSeg = ctx.mode === 'solo' || multi ? ctx.choice(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }, 'theme') : null;
 
       const plEls = multi ? players.map((p, i) => h('div', { class: 'mm-p', style: { '--pc': p.color || 'var(--accent)' } }, h('i', null, p.avatar || (p.name || '?')[0]), h('span', null, p.name), h('b', null, '0'))) : null;
       const plRow = multi ? h('div', { class: 'mm-pl', 'aria-live': 'polite' }, plEls) : null;
@@ -484,7 +484,7 @@
       });
 
       if (multi) { const th = ctx.stat('themes', []); if (!th.includes(themeId)) ctx.setStat('themes', th.concat(themeId)); }
-      root.append(...[bar, plRow, seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, themeSeg ? h('div', { class: 'g-row' }, themeSeg) : null, board].filter(Boolean));
+      root.append(...[bar, plRow, seg || modeSeg || themeSeg ? h('div', { class: 'g-row' }, seg, modeSeg, themeSeg) : null, board].filter(Boolean));
       renderPlayers();
     },
   });

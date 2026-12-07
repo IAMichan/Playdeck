@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-28-E5382B)](js/games/registry.js)
+[![Games](https://img.shields.io/badge/games-30-E5382B)](js/games/registry.js)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby) or online against friends. With a daily challenge, duels via link/QR, levels, streaks and achievements.
+A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby), online against friends, or At your pace: taking turns, each whenever it suits you, with a notification when it's your move. With a daily challenge, duels via link/QR, levels, streaks and achievements.
 
 Live: **https://playdeck.infaris.app** · About Playdeck: [playdeck.infaris.app/over](https://playdeck.infaris.app/over/) · Open source under the [MIT license](LICENSE).
 
@@ -53,6 +53,7 @@ js/core/                 no UI screens, only building blocks
 js/games/registry.js     THE list of games (one line per game)
 js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
+  turns.js               At your pace: games, invitations and turn notifications
 sw.js                    service worker; reads js/games/registry.js for the offline cache
 server/                  database schema and functions for the online part
 tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version)
@@ -109,10 +110,10 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 | Part | What |
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online` |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size). Fixed in daily/duel; changing one restarts the game. |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace) |
+| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size) as a compact choice button. Fixed in daily/duel; changing one restarts the game. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily and the end screen. |
-| `ctx.bar([...])`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style |
+| `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
@@ -121,7 +122,9 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 
 ### Board games
 
-Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby and Online. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
+Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby, Online and At your pace.
+
+At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
 
 ## Languages
 
@@ -150,6 +153,8 @@ which is loaded before everything else:
 - Schema: `server/schema.sql`, apply with `infaris-guard hosting db change <databaseId> --file ...` (first `--dry-run`).
 - Tables have RLS on without policies; only the `sk_*` functions are exposed in the Data API (role anon). `sk_auth` stays closed.
 - `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
+- At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
+- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and via periodic background sync in `sw.js` where the browser supports it (installed app in Chrome or Edge). Real push notifications when the app is fully closed (also on iPhone) need a small push service with VAPID keys; that does not exist yet.
 
 ## Publishing
 

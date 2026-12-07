@@ -13,13 +13,19 @@
        ai?(state, level, rng) → move                 // custom AI (overrides minimax)
        autoPass?: true                               // with no moves the turn passes automatically (Reversi)
        pass?(state) → state                          // how a turn is passed
+       valid?(state, move) → bool                    // for games with too many moves to enumerate (Woordbord);
+                                                     // moves() then only returns [] once the game is over
      },
      view: { mount(el, api) → { render(state, info) } },
      undo?: false                                    // no 'Undo' against the computer (hidden information)
    })
 
    api.move(m) makes a move for the player to move (if that player is local),
-   api.legal(state) returns the legal moves, api.ctx is the regular game context. */
+   api.legal(state) returns the legal moves, api.ctx is the regular game context.
+
+   At your pace (mode 'async'): a two-player game stored on the server. Each player moves
+   whenever it suits them; the moves are replayed from the seed, so rules must be
+   deterministic and moves must stay small and JSON-serializable. */
 (function (App) {
   'use strict';
   /** Colour for the opponent: bright and clearly different from the player's own profile colour. */
@@ -76,7 +82,7 @@
   .tb-mode .gi { width: 44px; height: 44px; }
   .tb-mode b { display: block; font-size: 15px; font-weight: 620; }
   .tb-mode small { color: var(--muted); font-size: 13px; }
-  .tb-mode .chev { margin-left: auto; color: var(--muted); width: 18px; height: 18px; }
+  .tb-mode .chev { margin-left: auto; color: var(--muted); width: 18px; height: 18px; flex: none; }
   .tb-opts { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 6px 0 4px; }
   .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
@@ -102,8 +108,9 @@
     const { rules, view } = def;
     const game = {
       id: def.id, name: def.name, cat: def.cat || 'Bord', desc: def.desc, icon: def.icon,
-      help: def.help, tags: def.tags, badge: def.badge, order: def.order,
+      help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, setup: true,
+      async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
       bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + T('× beaten the computer', '× gewonnen van de computer') : null; },
       achievements: def.achievements,
@@ -115,6 +122,7 @@
           return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
+        if (mode === 'async') return startAsync(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
         return setupScreen(root, ctx);
       },
@@ -146,7 +154,8 @@
         }, 'var(--c-arcade)'),
         modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
         game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
-        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null));
+        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-kaart)') : null,
+        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/beurten/nieuw/' + game.id), 'var(--c-logica)') : null));
     }
 
     /* ---------- a round ---------- */
@@ -155,7 +164,8 @@
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
       let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
       const history = [state];
-      let over = false, last = null, busy = false, undos = 0;
+      let over = false, last = null, busy = false, undos = 0, played = 0;
+      const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
 
       const chips = players.map((p, i) => {
@@ -178,7 +188,7 @@
         /** Make a move for the player to move. Returns false if the move is not allowed. */
         move(m) {
           if (!isLocalTurn()) return false;
-          if (!rules.moves(state).some((x) => same(x, m))) { App.sfx.bad(); return false; }
+          if (!legal(state, m)) { App.sfx.bad(); return false; }
           play(m, true);
           return true;
         },
@@ -196,25 +206,27 @@
         });
         v.render(state, info());
       }
-      function play(m, local) {
+      /** Apply a move plus automatic passing; returns the result (or null). */
+      function step(m, quiet) {
         state = rules.apply(state, m);
-        last = m;
+        last = m; played++;
         history.push(state);
-        App.sfx.tap();
-        if (local && cfg.net) cfg.net.send({ t: 'move', n: history.length - 1, m });
-        afterMove();
-      }
-      function afterMove() {
-        const r = rules.result(state);
-        if (r) return end(r);
-        if (!rules.moves(state).length && rules.autoPass) {
+        let r = rules.result(state);
+        if (!r && !rules.moves(state).length && rules.autoPass) {
           const who = players[state.turn].name;
           state = rules.pass ? rules.pass(state) : Object.assign({}, state, { turn: (state.turn + 1) % players.length });
           history.push(state);
-          App.toast(who + T(' cannot move and passes', ' kan niet en past'));
-          const r2 = rules.result(state);
-          if (r2) return end(r2);
+          if (!quiet) App.toast(who + T(' cannot move and passes', ' kan niet en past'));
+          r = rules.result(state);
         }
+        return r;
+      }
+      function play(m, local) {
+        const r = step(m);
+        App.sfx.tap();
+        if (local && cfg.net) cfg.net.send({ t: 'move', n: history.length - 1, m });
+        if (local && cfg.onMove) cfg.onMove(m, played - 1, state.turn, r ? r.winner : null);
+        if (r) return end(r);
         render();
         maybeAI();
       }
@@ -228,14 +240,16 @@
           if (m != null) play(m, false); else render();
         }, 380 + ctx.rand(320));
       }
-      function end(r) {
+      function end(r, quiet) {
         over = true;
         render();
         const winner = r.winner >= 0 ? players[r.winner] : null;
         if (winner) score[r.winner] = (score[r.winner] || 0) + 1;
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
-        msg.replaceChildren(winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
+        const resigned = r.resigned != null ? players[r.resigned] : null;
+        msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
         tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
+        if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
         let pending = null;
@@ -252,6 +266,7 @@
       let flushEnd = () => {};
       const round = cfg.round || 0;
       function rematch() {
+        if (cfg.onRematch) { flushEnd(); return cfg.onRematch(); }
         if (cfg.net) cfg.net.send({ t: 'rematch', r: round + 1 });
         doRematch();
       }
@@ -284,7 +299,7 @@
         net._tb = {
           msg(msg) {
             if (msg.t === 'move' && !over) {
-              if (!rules.moves(state).some((x) => same(x, msg.m))) return console.warn('invalid move from opponent', msg);
+              if (!legal(state, msg.m)) return console.warn('invalid move from opponent', msg);
               play(msg.m, false);
             } else if (msg.t === 'rematch') {
               // both players can press rematch at the same time: only a newer round counts
@@ -299,8 +314,47 @@
           net.onClose && net.onClose(() => net._tb.close());
         }
       }
+      // At your pace: silently replay earlier moves
+      let done = null;
+      (cfg.replay || []).forEach((m) => { if (!done) done = step(m, true); });
+      if (cfg.resigned != null && !done) done = { winner: 1 - cfg.resigned, resigned: cfg.resigned };
+      if (done) { end(done, cfg.recorded); return ctl(); }
       render();
       maybeAI();
+      return ctl();
+      function ctl() {
+        return {
+          get state() { return state; }, get played() { return played; }, get over() { return over; },
+          /** Move from the opponent (At your pace). Returns false if it is not valid. */
+          receive(m) {
+            if (over || players[state.turn].local || !legal(state, m)) return false;
+            play(m, false);
+            return true;
+          },
+          resign(seat) { if (!over) end({ winner: 1 - seat, resigned: seat }); },
+        };
+      }
+    }
+
+    /* ---------- At your pace: the game comes from the server (js/shell/turns.js) ---------- */
+    function startAsync(root, ctx) {
+      const a = ctx.session.async;
+      const me = App.profile.active();
+      const ps = a.players.map((p, i) => i === a.seat
+        ? { name: me.name, avatar: me.avatar, color: me.color, local: true }
+        : { name: (p && p.name) || T('Opponent', 'Tegenstander'), avatar: (p && p.avatar) || '🙂', color: rival(me.color), remote: true });
+      const doneKey = 'async:done:' + a.id;
+      const recorded = a.status === 'done' && !!App.profile.get(doneKey, false);
+      const hooks = ctx.session.asyncHooks || {};
+      const m = startMatch(root, ctx, {
+        kind: 'async', seed: a.seed, options: Object.assign(readOptions(ctx), a.options), players: ps, seat: a.seat,
+        replay: a.moves, resigned: a.resigned, recorded,
+        onMove: (mv, n, next, winner) => hooks.send && hooks.send(mv, n, next, winner),
+        onRematch: hooks.rematch,
+      });
+      if (a.status === 'done') App.profile.set(doneKey, true);
+      hooks.attach && hooks.attach(m, () => App.profile.set(doneKey, true));
+      return m;
     }
 
     /* ---------- Nearby / Online: the transport comes from the lobby ---------- */

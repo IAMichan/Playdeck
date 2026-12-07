@@ -106,5 +106,17 @@
       const info = await rpc('sk_quickmatch', Object.assign(await auth(), { p_game: game.id, p_options: options || {} }));
       return { info, transport: roomTransport(info.room) };
     },
+
+    /** At your pace: turn-based games each player plays whenever it suits them. The server stores the moves. */
+    async: {
+      /** friend = friend code, or empty for an invitation code. */
+      async create(game, options, friend) { return rpc('sk_async_create', Object.assign(await auth(), { p_game: game.id, p_options: options || {}, p_friend: friend || '' })); },
+      async join(code) { return rpc('sk_async_join', Object.assign(await auth(), { p_code: String(code || '').trim().toUpperCase() })); },
+      async list() { return rpc('sk_async_list', await auth()); },
+      async get(id, after) { return rpc('sk_async_get', Object.assign(await auth(), { p_game: id, p_after: after || 0 })); },
+      async move(id, n, move, next, winner) { return rpc('sk_async_move', Object.assign(await auth(), { p_game: id, p_n: n, p_move: move, p_next: next, p_winner: winner == null ? null : winner })); },
+      async resign(id) { return rpc('sk_async_resign', Object.assign(await auth(), { p_game: id })); },
+      async inbox() { return rpc('sk_async_inbox', await auth()); },
+    },
   };
 })(window.App);

@@ -57,7 +57,7 @@
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
   const SHAPES = { rect: T('Rectangle', 'Rechthoek'), ruit: T('Diamond', 'Ruit'), kruis: T('Cross', 'Kruis'), donut: 'Donut', rooster: T('Grid', 'Rooster') };
   /** Cells that do not exist (1) for a shape. */
@@ -394,7 +394,7 @@
         else if ((e.key === 'f' || e.key === 'F') && cur >= 0) act(cur, true);
       });
 
-      root.append(...[bar, seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, shapeSeg ? h('div', { class: 'g-row' }, shapeSeg) : null, wrap].filter(Boolean));
+      root.append(...[bar, seg || modeSeg || shapeSeg ? h('div', { class: 'g-row' }, seg, modeSeg, shapeSeg) : null, wrap].filter(Boolean));
     },
   });
 })();

@@ -137,7 +137,7 @@
       const bar = ctx.bar([{ key: 'score', label: 'Score', value: 0, hl: true }, isLevel ? { key: 'best', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0 } : { key: 'best', label: T('Best', 'Record'), value: 0 }, { key: 'top', label: T('Highest', 'Hoogste'), value: 2 }]);
       const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo');
       const newBtn = ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('New game', 'Nieuw spel'), () => { if (isLevel) { ctx.clearSave(); ctx.restart(); } else if (st.moves && !over) stop(); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
-      const vseg = isLevel || ctx.locked ? null : ctx.seg(VARS, v, (nv) => { if (nv === v) return; ctx.setSetting('var', nv); ctx.restart(); });
+      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { if (nv === v) return; ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const cellsEl = h('div', { class: 'vd-cells' }, ctx.range(N * N).map((i) => h('i', { class: isStone(i) ? 'stone' : null })));
       const tilesEl = h('div', { class: 'vd-tiles' });
       const board = h('div', { class: 'vd board', style: { '--n': N, '--g': N >= 6 ? 'clamp(5px, 1.6vw, 8px)' : N === 5 ? 'clamp(6px, 2vw, 9px)' : null }, role: 'application', 'aria-label': T('Board, use the arrow keys', 'Speelveld, gebruik pijltjestoetsen') }, cellsEl, tilesEl);

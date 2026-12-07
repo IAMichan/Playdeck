@@ -1186,7 +1186,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     const v = ctx.setting(k, d);
     return v === d || (ok && !ok.includes(v)) ? d : ctx.option(k, d);
   };
-  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.seg(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); });
+  const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
 
   // Levels: first a round of everything, then theme worlds, and finally more questions, less time and fewer mistakes.
   const WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Globetrotter', 'Wereldburger'), 13], [T('Nature Buff', 'Natuurkenner'), 25], [T('Free Time', 'Vrije tijd'), 37], [T('Quiz Champion', 'Quizkampioen'), 49]];

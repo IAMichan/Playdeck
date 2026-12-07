@@ -6,6 +6,7 @@
    of all site files here (tools/version.mjs). Don't edit this line by hand. */
 const VERSION = 'dev';
 importScripts('js/games/registry.js');
+const META = 'sk-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
@@ -18,7 +19,7 @@ const SHELL = [
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/settings.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
@@ -33,7 +34,8 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    // sk-meta keeps the data for turn notifications (At your pace); it stays
+    for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -65,5 +67,52 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
     return (await fresh) || (nav ? clean(await cache.match('./')) : null) || Response.error();
+  })());
+});
+
+/* ---------- At your pace: notification when it's your move ----------
+   The app puts what is needed in the sk-meta cache ({ url, key, id, secret, seen, names, lang }).
+   Where the browser supports periodic background sync (installed app in Chrome/Edge on
+   Android and desktop), the service worker checks now and then whether it's your move, even when the app is closed. */
+async function checkTurns() {
+  const cache = await caches.open(META);
+  const res = await cache.match('beurten');
+  if (!res) return;
+  const m = await res.json();
+  if (!m.url || !m.id) return;
+  const r = await fetch(m.url.replace(/\/$/, '') + '/rpc/sk_async_inbox', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: m.key, Authorization: 'Bearer ' + m.key },
+    body: JSON.stringify({ p_id: m.id, p_secret: m.secret }),
+  });
+  if (!r.ok) return;
+  const box = await r.json();
+  const seen = m.seen || {}, next = {};
+  // the service worker has no App.T: the app stores its language in the meta (English by default)
+  const T = (en, nl) => (m.lang === 'nl' ? nl : en);
+  // if the app itself is open and visible, it already notifies
+  const visible = (await self.clients.matchAll({ type: 'window' })).some((c) => c.visibilityState === 'visible');
+  for (const g of box.games || []) {
+    next[g.id] = g.updated_at;
+    if (seen[g.id] === g.updated_at || visible) continue;
+    await self.registration.showNotification(T('Your move', 'Jij bent aan zet'), {
+      body: (g.from || T('Your opponent', 'Je tegenstander')) + T(' made a move in ', ' heeft gezet in ') + ((m.names || {})[g.game] || T('a game', 'een potje')),
+      tag: 'beurt-' + g.id, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: '#/beurt/' + g.id },
+    });
+  }
+  m.seen = next;
+  await cache.put('beurten', new Response(JSON.stringify(m)));
+  if (self.navigator.setAppBadge) (box.my_turn ? self.navigator.setAppBadge(box.my_turn) : self.navigator.clearAppBadge()).catch(() => {});
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'beurten') e.waitUntil(checkTurns().catch(() => {})); });
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL('./' + ((e.notification.data && e.notification.data.url) || ''), self.registration.scope).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((c) => c.url.startsWith(self.registration.scope));
+    if (win) { await win.focus(); return win.navigate ? win.navigate(url).catch(() => win.postMessage({ go: url })) : win.postMessage({ go: url }); }
+    return self.clients.openWindow(url);
   })());
 });
