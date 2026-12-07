@@ -10,7 +10,7 @@
       let t = store.get('theme', 'auto');
       if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.theme = t;
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', t === 'dark' ? '#0E0E10' : '#F5F5F3'));
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', t === 'dark' ? '#131117' : '#F4ECDD'));
     },
     set(v) { store.set('theme', v); S.theme.apply(); },
     toggle() { S.theme.set(S.theme.current() === 'dark' ? 'light' : 'dark'); },

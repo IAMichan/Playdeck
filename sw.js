@@ -3,11 +3,11 @@
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
    VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-c09f86ff2b';
+const VERSION = 'sk-17127ea14c';
 importScripts('js/games/registry.js');
 
 const SHELL = [
-  './', 'index.html', 'manifest.webmanifest',
+  './', 'manifest.webmanifest',
   'css/app.css', 'css/shell.css', 'css/toy.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
   'js/config.js',
@@ -37,6 +37,12 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+/** Een doorgestuurd antwoord uit een oudere cache opnieuw opbouwen, zodat de browser het als pagina accepteert. */
+function clean(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -44,13 +50,17 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
-    const key = req.mode === 'navigate' ? 'index.html' : req;
-    const hit = await cache.match(key, { ignoreSearch: true });
+    // Elke pagina is dezelfde app: navigaties delen één cache-item, de startpagina './'.
+    // Niet 'index.html': Cloudflare stuurt die door naar '/', en een doorgestuurd antwoord
+    // mag een browser niet als pagina tonen (ERR_FAILED bij herladen en offline).
+    const nav = req.mode === 'navigate';
+    const key = nav ? './' : req;
+    const hit = clean(await cache.match(key, { ignoreSearch: true }));
     const fresh = fetch(req).then((res) => {
-      if (res && res.ok && res.type === 'basic') cache.put(key, res.clone());
+      if (res && res.ok && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
       return res;
     }).catch(() => null);
     if (hit) { e.waitUntil(fresh); return hit; }
-    return (await fresh) || (req.mode === 'navigate' ? cache.match('index.html') : Response.error());
+    return (await fresh) || (nav ? clean(await cache.match('./')) : null) || Response.error();
   })());
 });
