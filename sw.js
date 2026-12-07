@@ -3,7 +3,7 @@
    - Daarna stale-while-revalidate: direct uit de cache, op de achtergrond bijwerken.
    - Alleen eigen bestanden (GET, zelfde origin); verkeer naar de server gaat altijd live.
    VERSION wordt door tools/check.mjs bijgewerkt als bestanden veranderen. */
-const VERSION = 'sk-7cc5e6b72a';
+const VERSION = 'sk-c1f9e40da1';
 importScripts('js/games/registry.js');
 
 const SHELL = [
