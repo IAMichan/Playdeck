@@ -21,28 +21,38 @@
   const fits = (w, m) => { const k = {}; for (const c of w) { k[c] = (k[c] || 0) + 1; if (k[c] > (m[c] || 0)) return false; } return true; };
 
   const css = `
-  .wd-time { width: min(100%, 520px); height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
-  .wd-time i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width 1s linear, background .3s; }
-  .wd-time.low i { background: var(--bad); }
-  .wd-input { height: 52px; display: flex; align-items: center; justify-content: center; gap: 3px; font-size: 30px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; min-width: 200px; border-bottom: 2px solid var(--line); padding: 0 12px; }
-  .wd-input.empty { color: var(--muted); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .wd-time { width: min(100%, 520px); height: 14px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); overflow: hidden; box-shadow: 0 2px 0 var(--ill-shadow); }
+  .wd-time i { display: block; height: 100%; background: var(--p-yellow); border-right: 2px solid var(--ill-ink); transition: width 1s linear, background .3s;
+    background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 6px, transparent 6px 12px); }
+  .wd-time.low i { background-color: var(--p-red); }
+  .wd-input { min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; min-width: 220px; padding: 0 12px; }
+  .wd-input.empty { color: var(--muted); font-size: 14px; font-weight: 500; }
+  .wd-input span { width: 38px; height: 44px; display: grid; place-items: center; border-radius: 7px; border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.45), inset 0 2px 0 rgba(255,255,255,.45); background-color: #F3DDB0; background-image: repeating-linear-gradient(100deg, rgba(168,116,63,.10) 0 2px, transparent 2px 9px); color: #231F2A; font-size: 22px; font-weight: 800; text-transform: uppercase; animation: wdIn .14s var(--ease); }
   .wd-input.shake { animation: shake .35s; }
-  .wd-input.good { color: var(--ok); }
-  .wd-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; width: min(100%, 420px); }
-  .wd-tiles button { aspect-ratio: 1; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm), inset 0 -3px 0 var(--surface-2); font-size: clamp(20px, 6vw, 26px); font-weight: 680; text-transform: uppercase; cursor: pointer; color: var(--ink); transition: transform .1s, opacity .15s, background .15s; padding: 0; }
-  .wd-tiles button:active { transform: scale(.92); }
-  .wd-tiles button.used { opacity: .25; transform: scale(.9); }
-  .wd-tiles button.vow { color: var(--accent); }
+  .wd-input.shake span { background-color: #F2B8B0; }
+  .wd-input.good span { background-color: var(--p-green); color: #fff; text-shadow: 0 2px 0 rgba(35,31,42,.35); animation: wj-hop .4s var(--ease) both; }
+  .wd-input.good span:nth-child(2) { animation-delay: .04s; } .wd-input.good span:nth-child(3) { animation-delay: .08s; } .wd-input.good span:nth-child(4) { animation-delay: .12s; } .wd-input.good span:nth-child(5) { animation-delay: .16s; } .wd-input.good span:nth-child(6) { animation-delay: .2s; } .wd-input.good span:nth-child(7) { animation-delay: .24s; }
+  @keyframes wdIn { from { transform: translateY(8px) scale(.8); opacity: 0; } }
+  @keyframes wj-hop { 0%, 100% { transform: none; } 45% { transform: translateY(-8px); } }
+  .wd-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; width: min(100%, 440px); padding: 10px 10px 14px; border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
+    background-color: var(--p-wood-d); background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, transparent 3px 12px, rgba(0,0,0,.07) 12px 14px, transparent 14px 23px); }
+  [data-theme="dark"] .wd-tiles { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+  .wd-tiles button { aspect-ratio: 1; border-radius: 9px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 rgba(35,31,42,.6), inset 0 2px 0 rgba(255,255,255,.5); font-size: clamp(20px, 6vw, 28px); font-weight: 800; text-transform: uppercase; cursor: pointer; color: #231F2A; transition: transform .1s, opacity .15s, box-shadow .1s; padding: 0;
+    background-color: #F3DDB0; background-image: repeating-linear-gradient(100deg, rgba(168,116,63,.12) 0 2px, transparent 2px 9px); }
+  .wd-tiles button.vow { background-color: #F6C98A; }
+  .wd-tiles button:hover { transform: translateY(-2px); box-shadow: 0 6px 0 rgba(35,31,42,.6), inset 0 2px 0 rgba(255,255,255,.5); }
+  .wd-tiles button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(35,31,42,.6); }
+  .wd-tiles button.used { opacity: .3; transform: translateY(4px); box-shadow: none; }
   .wd-tiles.mix button { animation: pop .3s var(--ease); }
-  .wd-found { width: min(100%, 520px); border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; min-height: 64px; }
-  .wd-found h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 650; display: flex; justify-content: space-between; }
-  .wd-found .list { display: flex; flex-wrap: wrap; gap: 5px; }
-  .wd-found .list span { padding: 3px 9px; border-radius: 99px; background: var(--surface-2); font-size: 13px; font-weight: 560; text-transform: uppercase; letter-spacing: .03em; }
-  .wd-found .list span.new { animation: pop .3s var(--ease); background: var(--ok-soft); color: var(--ok); }
-  .wd-found .list span.max { background: var(--accent-soft); color: var(--accent); }
-  .wd-found .list span small { font-size: 10px; opacity: .7; margin-left: 4px; }
-  .wd-found .list span.miss { background: transparent; border: 1px dashed var(--line-2); color: var(--muted); }
-  .wd-found p { margin: 0; color: var(--muted); font-size: 13px; }
+  .wd-found { width: min(100%, 520px); border: 2px solid var(--ill-ink); border-radius: 8px; background: var(--p-paper); box-shadow: 0 3px 0 var(--ill-shadow); padding: 12px 14px; min-height: 64px; color: #231F2A; }
+  .wd-found h4 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: #6B6372; font-weight: 700; display: flex; justify-content: space-between; }
+  .wd-found .list { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wd-found .list span { padding: 3px 9px; border-radius: 5px; background: #F3DDB0; border: 1.5px solid var(--ill-ink); font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+  .wd-found .list span.new { animation: pop .3s var(--ease); background: var(--p-green); color: #fff; }
+  .wd-found .list span.max { background: var(--p-yellow); color: #231F2A; }
+  .wd-found .list span small { font-size: 10px; opacity: .75; margin-left: 4px; }
+  .wd-found .list span.miss { background: transparent; border: 1.5px dashed rgba(35,31,42,.4); color: #6B6372; }
+  .wd-found p { margin: 0; color: #6B6372; font-size: 13px; }
   .wd-pass { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; width: min(100%, 400px); padding: 28px 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); animation: rise .3s var(--ease); }
   .wd-pass .av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; }
   .wd-pass h3 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
@@ -115,9 +125,10 @@
         const who = local ? h('div', { class: 'wd-p' }, h('i', { style: { background: p.color } }), h('span', null, 'Beurt van ', h('b', null, p.name))) : null;
 
         function layout() { tiles.replaceChildren(...order.map((i) => tileEls[i])); }
+        function showWord(w) { input.replaceChildren(...w.split('').map((c) => h('span', null, c))); }
         function renderInput(cls) {
           input.className = 'wd-input' + (cur.length ? '' : ' empty') + (cls ? ' ' + cls : '');
-          input.textContent = cur.length ? cur.map((i) => letters[i]).join('') : 'Tik op de letters';
+          if (cur.length) showWord(cur.map((i) => letters[i]).join('')); else input.textContent = 'Tik op de letters';
           tileEls.forEach((t, i) => t.classList.toggle('used', cur.includes(i)));
         }
         function tap(i) { if (over || cur.includes(i)) return; cur.push(i); ctx.sfx.tap(); renderInput(); }
@@ -127,7 +138,7 @@
         function fail(msg) {
           const w = cur.map((i) => letters[i]).join('');
           cur = []; renderInput();
-          input.className = 'wd-input'; void input.offsetWidth; input.className = 'wd-input shake'; input.textContent = w;
+          input.className = 'wd-input'; void input.offsetWidth; input.className = 'wd-input shake'; showWord(w);
           ctx.toast(msg); ctx.vibrate(15);
           ctx.timeout(() => { if (!cur.length) renderInput(); }, 600);
         }
@@ -146,7 +157,7 @@
           if (found.length === 1) list.replaceChildren();
           list.prepend(chip);
           bar.set('p', pts); bar.set('n', found.length + ' / ' + all.length);
-          cur = []; renderInput(); input.className = 'wd-input good'; input.textContent = w;
+          cur = []; renderInput(); input.className = 'wd-input good'; showWord(w);
           ctx.timeout(() => { if (!cur.length) renderInput(); }, 500);
           if (found.length === all.length) stop();
         }

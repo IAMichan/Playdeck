@@ -74,17 +74,22 @@
   }
 
   const css = `
-  .bn { display: grid; gap: 4px; width: min(100%, 460px); aspect-ratio: 1; }
-  .bn button { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; cursor: pointer; display: grid; place-items: center; padding: 0; transition: background .15s, border-color .15s; }
-  .bn button:hover { border-color: var(--line-2); }
-  .bn i { display: block; width: 62%; aspect-ratio: 1; border-radius: 50%; animation: pop .2s var(--ease); }
-  .bn .v0 i { background: var(--surface); box-shadow: inset 0 0 0 2.5px var(--ink); }
-  .bn .v1 i { background: var(--ink); }
-  .bn .given { background: var(--surface-2); cursor: default; }
-  .bn .given i { animation: none; }
-  .bn .given.v0 i { box-shadow: inset 0 0 0 2.5px var(--ink-2); }
-  .bn .given.v1 i { background: var(--ink-2); }
-  .bn .bad { border-color: var(--bad); background: var(--bad-soft); }
+  .bn { --bn-sh: var(--ill-shadow); display: grid; gap: 4px; width: min(100%, 460px); aspect-ratio: 1; padding: 8px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 8px;
+    background: var(--p-cream); box-shadow: 0 4px 0 var(--bn-sh); }
+  [data-theme="dark"] .bn { --bn-sh: rgba(0, 0, 0, .55); }
+  .bn button { position: relative; border: 1.5px solid color-mix(in srgb, var(--ill-ink) 22%, var(--p-paper)); background: var(--p-paper); border-radius: 5px; cursor: pointer; display: grid; place-items: center; padding: 0; transition: background .15s, border-color .15s; }
+  .bn button:hover { border-color: color-mix(in srgb, var(--ill-ink) 45%, var(--p-paper)); }
+  .bn i { position: relative; display: block; width: 66%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--ill-ink); box-sizing: border-box; animation: pop .2s var(--ease); box-shadow: 0 3px 0 var(--ill-ink); margin-top: -3px; }
+  .bn i::after { content: ""; position: absolute; left: 20%; top: 14%; width: 26%; height: 18%; border-radius: 50%; background: rgba(255, 255, 255, .7); transform: rotate(-30deg); }
+  .bn .v0 i { background: var(--p-yellow); }
+  .bn .v0 i::before { content: ""; position: absolute; inset: 24%; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ill-ink) 70%, var(--p-yellow)); background: color-mix(in srgb, var(--p-orange) 35%, var(--p-yellow)); }
+  .bn .v1 i { background: var(--p-navy); }
+  .bn .v1 i::after { background: rgba(255, 255, 255, .35); }
+  .bn .given { background: color-mix(in srgb, var(--p-wood) 22%, var(--p-paper)); cursor: default; border-color: color-mix(in srgb, var(--ill-ink) 30%, var(--p-paper)); }
+  .bn .given i { animation: none; box-shadow: 0 2px 0 var(--ill-ink); margin-top: -2px; }
+  .bn .given::after { content: ""; position: absolute; right: 4px; top: 4px; width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--ill-ink) 45%, transparent); }
+  .bn .bad { border-color: var(--p-red); background: color-mix(in srgb, var(--p-red) 18%, var(--p-paper)); }
+  .bn .bad i { box-shadow: 0 3px 0 var(--ill-ink), 0 0 0 3px color-mix(in srgb, var(--p-red) 55%, transparent); }
   `;
 
   App.register({
@@ -109,7 +114,7 @@
       const bar = ctx.bar([{ key: 'size', label: 'Raster', value: n + '×' + n }, { key: 'time', label: 'Tijd', value: '0:00' }, { key: 'left', label: 'Open', value: '' }]);
       const timer = ctx.timer((s) => bar.set('time', ctx.fmtTime(s)));
       const seg = ctx.optionSeg('size', [[6, '6×6'], [8, '8×8'], [10, '10×10']], 6);
-      const board = h('div', { class: 'bn board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '4px' } });
+      const board = h('div', { class: 'bn board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '5px' } });
       const cells = range(n * n).map((i) => { const b = h('button', { onclick: () => tap(i), 'aria-label': 'vak' }); board.appendChild(b); return b; });
       let showErr = ctx.setting('err', true);
 

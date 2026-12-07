@@ -1,10 +1,20 @@
 (function () {
   const css = `
-  .lo { display: grid; gap: 8px; width: min(100%, 420px); aspect-ratio: 1; }
-  .lo button { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); cursor: pointer; transition: background .2s, box-shadow .2s, transform .1s; }
-  .lo button:active { transform: scale(.94); }
-  .lo button.on { background: #F5B70A; border-color: #F5B70A; box-shadow: 0 0 22px rgba(245, 183, 10, .45), inset 0 -3px 0 rgba(0,0,0,.08); }
-  [data-theme="dark"] .lo button.on { box-shadow: 0 0 28px rgba(245, 183, 10, .35); }
+  .lo { --lo-sh: var(--ill-shadow); --lo-screw: radial-gradient(circle, color-mix(in srgb, var(--p-cream) 60%, var(--p-navy)) 0 3px, var(--ill-ink) 3px 4.5px, transparent 5px);
+    display: grid; gap: clamp(7px, 2.2vw, 11px); width: min(100%, 420px); aspect-ratio: 1; padding: clamp(16px, 5vw, 24px); box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 16px;
+    background: var(--lo-screw) 0 0 / 22px 22px no-repeat, var(--lo-screw) 100% 0 / 22px 22px no-repeat, var(--lo-screw) 0 100% / 22px 22px no-repeat, var(--lo-screw) 100% 100% / 22px 22px no-repeat, var(--p-navy);
+    background-origin: padding-box; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .3), 0 4px 0 var(--lo-sh); }
+  [data-theme="dark"] .lo { --lo-sh: rgba(0, 0, 0, .55); }
+  .lo button { position: relative; display: grid; place-items: center; padding: 0; border: 2px solid var(--ill-ink); border-radius: 12px; cursor: pointer;
+    background: color-mix(in srgb, var(--p-cream) 14%, var(--p-navy)); box-shadow: 0 4px 0 var(--ill-ink); transition: transform .08s, box-shadow .08s, background .2s; }
+  .lo button::before { content: ""; width: 58%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--ill-ink); box-sizing: border-box;
+    background: color-mix(in srgb, var(--p-yellow) 22%, var(--p-navy)); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .35); transition: background .18s, box-shadow .25s; }
+  .lo button::after { content: ""; position: absolute; left: 32%; top: 27%; width: 14%; height: 9%; border-radius: 50%; background: rgba(255, 255, 255, .18); transform: rotate(-30deg); transition: background .18s; }
+  .lo button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ill-ink); }
+  .lo button.on { background: color-mix(in srgb, var(--p-yellow) 22%, var(--p-navy)); }
+  .lo button.on::before { background: var(--p-yellow); box-shadow: inset 0 -4px 0 var(--p-orange), 0 0 0 4px color-mix(in srgb, var(--p-yellow) 30%, transparent), 0 0 22px 6px color-mix(in srgb, var(--p-yellow) 55%, transparent); animation: lo-on .22s var(--ease); }
+  .lo button.on::after { background: rgba(255, 255, 255, .85); }
+  @keyframes lo-on { 0% { transform: scale(.85); filter: brightness(1.4); } 100% { transform: none; filter: none; } }
   `;
   App.register({
     id: 'lichtjes', name: 'Lichtjes uit', cat: 'Logica',
@@ -26,7 +36,7 @@
       let moves = 0, done = false;
       const bar = ctx.bar([{ key: 'm', label: 'Zetten', value: 0 }, { key: 'par', label: 'Doel', value: '≤ ' + presses }, { key: 'on', label: 'Aan', value: '' }]);
       const seg = ctx.optionSeg('lvl', [[0, 'Makkelijk'], [1, 'Normaal'], [2, 'Moeilijk']], 1);
-      const board = h('div', { class: 'lo board', style: { gridTemplateColumns: `repeat(${n}, 1fr)` } });
+      const board = h('div', { class: 'lo board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)` } });
       const cells = g.map((_, i) => { const b = h('button', { 'aria-label': 'lamp', onclick: () => tap(i) }); board.appendChild(b); return b; });
       function render() { cells.forEach((b, i) => b.classList.toggle('on', !!g[i])); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }
       function tap(i) {

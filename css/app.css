@@ -24,6 +24,25 @@
   --c-bord: #D97706;
   --c-kaart: #0891B2;
   --c-kennis: #DB2777;
+  /* Illustratiepalet voor speelborden: platte kleuren met een donkere omlijning.
+     De schil blijft monochroom; borden, kaarten en stukken zijn "echte" voorwerpen. */
+  --ill-ink: #231F2A;
+  --ill-shadow: rgba(35, 31, 42, .22);
+  --p-red: #D6453D;
+  --p-orange: #EE8E33;
+  --p-yellow: #F2C641;
+  --p-green: #4E9F5E;
+  --p-teal: #2E9C9A;
+  --p-blue: #3A78C9;
+  --p-purple: #7B5CC8;
+  --p-pink: #E0679A;
+  --p-cream: #F6EBD3;
+  --p-paper: #FBF6EA;
+  --p-wood: #D9A86C;
+  --p-wood-d: #A8743F;
+  --p-felt: #2F6B4F;
+  --p-felt-d: #24553E;
+  --p-navy: #22324F;
   --r: 12px;
   --r-md: 10px;
   --r-sm: 8px;

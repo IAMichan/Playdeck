@@ -1,6 +1,10 @@
 (function () {
   const css = `
-  .tt-wrap { max-width: 720px; }
+  .tt-wrap { max-width: 720px; border: 2px solid var(--ill-ink); border-radius: 10px; background: #2B5F9E; box-shadow: 0 5px 0 var(--tt-sh); --tt-sh: var(--ill-shadow); }
+  [data-theme="dark"] .tt-wrap { --tt-sh: rgba(0, 0, 0, .6); }
+  .tt-wrap .overlay { background: rgba(20, 24, 40, .3); backdrop-filter: none; }
+  .tt-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
+  .tt-wrap .overlay p { color: #5b5560; }
   .tt-hint { font-size: 13px; color: var(--muted); text-align: center; }
   .tt-names { display: flex; justify-content: space-between; width: 100%; max-width: 720px; font-size: 14px; font-weight: 600; }
   .tt-names span { display: inline-flex; align-items: center; gap: 6px; }
@@ -41,11 +45,11 @@
         const t = document.documentElement.dataset.theme;
         if (t !== palTheme) {
           palTheme = t;
-          pal = { ink: ctx.css('--ink'), muted: ctx.css('--muted'), surface: ctx.css('--surface'), s2: ctx.css('--surface-2'), line: ctx.css('--line'), line2: ctx.css('--line-2'), accent: ctx.css('--accent'), bad: ctx.css('--bad'), font: ctx.css('--font') };
+          pal = { ink: ctx.css('--ill-ink'), red: ctx.css('--p-red'), blue: ctx.css('--p-blue'), navy: ctx.css('--p-navy'), wood: ctx.css('--p-wood'), woodD: ctx.css('--p-wood-d'), orange: ctx.css('--p-orange'), yellow: ctx.css('--p-yellow'), paper: ctx.css('--p-paper'), font: ctx.css('--font') };
         }
         return pal;
       };
-      const pcol = (i, P) => (local && names[i].color) || (i === 0 ? P.accent : P.ink);
+      const pcol = (i, P) => (local && names[i].color) || (i === 0 ? P.red : P.yellow);
 
       const pads = [{ y: H / 2, target: null, up: false, down: false }, { y: H / 2, target: null, up: false, down: false }];
       const score = [0, 0];
@@ -174,26 +178,51 @@
       });
 
       const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
+      const TABLE = '#2F6CB0', TABLE_D = '#2C66A6';
+      function drawBat(i, P) {
+        const p = pads[i], left = i === 0, x = left ? MARGIN : W - MARGIN - PW, fl = flash[i];
+        const top = p.y - PH / 2, bw = PW + 5 + fl * 2, bx = left ? x - 2 - fl : x - 3 - fl;
+        // handvat steekt naar buiten
+        const hx = left ? bx - 15 : bx + bw - 1, hy = p.y - 6;
+        g.fillStyle = 'rgba(0, 0, 0, .28)'; rr(bx + 2, top + 4, bw, PH, bw / 2); g.fill(); rr(hx + 2, hy + 3, 16, 12, 4); g.fill();
+        g.fillStyle = P.wood; rr(hx, hy, 16, 12, 4); g.fill();
+        g.fillStyle = P.woodD; g.fillRect(hx + (left ? 2 : 6), hy + 3, 8, 1.5); g.fillRect(hx + (left ? 2 : 6), hy + 7.5, 8, 1.5);
+        g.strokeStyle = P.ink; g.lineWidth = 1.8; rr(hx, hy, 16, 12, 4); g.stroke();
+        // blad met rubber in spelerkleur
+        g.fillStyle = pcol(i, P); rr(bx, top, bw, PH, bw / 2); g.fill();
+        g.fillStyle = 'rgba(255, 255, 255, .4)'; rr(bx + 3, top + 6, 3, PH * 0.38, 1.5); g.fill();
+        g.strokeStyle = P.ink; g.lineWidth = 2; rr(bx, top, bw, PH, bw / 2); g.stroke();
+      }
       function draw() {
         const P = colors();
-        g.fillStyle = P.surface; g.fillRect(0, 0, W, H);
-        // middenlijn
-        g.fillStyle = P.line2;
-        for (let y = 8; y < H; y += 22) rr(W / 2 - 1.5, y, 3, 12, 1.5), g.fill();
-        // score op de achtergrond
-        g.fillStyle = P.s2; g.font = '700 96px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(score[0], W / 4, H / 2 + 4); g.fillText(score[1], (W * 3) / 4, H / 2 + 4);
+        g.fillStyle = TABLE; g.fillRect(0, 0, W, H);
+        // subtiele plankstroken
+        g.fillStyle = TABLE_D;
+        for (let y = 0; y < H; y += 60) g.fillRect(0, y, W, 30);
+        // witte lijnen
+        g.strokeStyle = 'rgba(255, 255, 255, .92)'; g.lineWidth = 4; g.strokeRect(6, 6, W - 12, H - 12);
+        g.lineWidth = 2; g.beginPath(); g.moveTo(6, H / 2); g.lineTo(W - 6, H / 2); g.stroke();
+        // score op het blad
+        g.fillStyle = 'rgba(255, 255, 255, .16)'; g.font = '800 104px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(score[0], W / 4, H / 2 + 6); g.fillText(score[1], (W * 3) / 4, H / 2 + 6);
+        // net met paaltjes
+        const nx = W / 2;
+        g.fillStyle = 'rgba(0, 0, 0, .25)'; g.fillRect(nx - 1, 0, 8, H);
+        g.fillStyle = 'rgba(255, 255, 255, .85)'; g.fillRect(nx - 4, 0, 8, H);
+        g.strokeStyle = 'rgba(35, 31, 42, .45)'; g.lineWidth = 1;
+        g.beginPath(); for (let y = 0; y < H; y += 5) { g.moveTo(nx - 4, y); g.lineTo(nx + 4, y + 4); } g.stroke();
+        g.strokeStyle = P.ink; g.lineWidth = 1.6; g.strokeRect(nx - 4, -2, 8, H + 4);
+        for (const py of [0, H]) { g.fillStyle = P.navy; rr(nx - 7, py - 7, 14, 14, 3); g.fill(); g.strokeStyle = P.ink; g.lineWidth = 1.8; g.stroke(); }
         // batjes
-        for (let i = 0; i < 2; i++) {
-          const x = i === 0 ? MARGIN : W - MARGIN - PW;
-          g.fillStyle = pcol(i, P);
-          rr(x - flash[i] * 1.5, pads[i].y - PH / 2, PW + flash[i] * 3, PH, PW / 2); g.fill();
-        }
-        // bal
+        drawBat(0, P); drawBat(1, P);
+        // bal met schaduw
         {
           const blink = serveT > 0 && Math.floor(serveT * 6) % 2 === 0 && state === 'play';
           g.globalAlpha = blink ? 0.35 : 1;
-          g.fillStyle = P.ink; g.beginPath(); g.arc(ball.x, ball.y, R, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(0, 0, 0, .3)'; g.beginPath(); g.ellipse(ball.x + 3, ball.y + 5, R, R * 0.8, 0, 0, Math.PI * 2); g.fill();
+          g.fillStyle = P.orange; g.beginPath(); g.arc(ball.x, ball.y, R, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = P.ink; g.lineWidth = 1.6; g.stroke();
+          g.fillStyle = 'rgba(255, 255, 255, .75)'; g.beginPath(); g.arc(ball.x - 2, ball.y - 2, 1.8, 0, Math.PI * 2); g.fill();
           g.globalAlpha = 1;
         }
       }

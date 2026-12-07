@@ -11,23 +11,29 @@
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 
   const css = `
-  .wj { display: grid; grid-template-rows: repeat(6, 1fr); gap: 6px; width: min(100%, 318px); }
+  .wj { display: grid; grid-template-rows: repeat(6, 1fr); gap: 6px; width: min(100%, 338px); padding: 10px; border-radius: 14px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
+    background-color: var(--p-wood-d);
+    background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, transparent 3px 12px, rgba(0,0,0,.07) 12px 14px, transparent 14px 23px); }
+  [data-theme="dark"] .wj { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
   .wj-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
   .wj-row.shake { animation: shake .4s; }
-  .wj-t { aspect-ratio: 1; perspective: 400px; }
-  .wj-t > div { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 10px; font-size: clamp(22px, 7vw, 28px); font-weight: 680; text-transform: uppercase; letter-spacing: -.01em; background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); transition: border-color .12s; }
-  .wj-t.f > div { border-color: var(--line-2); animation: bump .14s; }
-  .wj-t.cur > div { border-color: var(--ink-2); }
+  .wj-t { aspect-ratio: 1; perspective: 400px; border-radius: 9px; background: rgba(60,36,18,.42); box-shadow: inset 0 3px 0 rgba(0,0,0,.25); }
+  .wj-t > div { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 9px; font-size: clamp(22px, 7vw, 28px); font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; color: #231F2A; border: 2px solid transparent; background: transparent; }
+  .wj-t.f > div, .wj-t.hit > div, .wj-t.near > div, .wj-t.miss > div { border-color: var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.55), inset 0 2px 0 rgba(255,255,255,.45);
+    background-color: #F3DDB0; background-image: repeating-linear-gradient(100deg, rgba(168,116,63,.10) 0 2px, transparent 2px 9px); }
+  .wj-t.f > div { animation: wjDrop .16s var(--ease); }
+  .wj-t.cur > div { border: 2px dashed rgba(246,235,211,.7); }
   .wj-t.flip > div { animation: wj-flip .5s var(--ease) both; }
-  .wj-t.hit > div, .wj-t.near > div, .wj-t.miss > div { color: #fff; border-color: transparent; }
-  .wj-t.hit > div { background: var(--ok); }
-  .wj-t.near > div { background: var(--warn); }
-  .wj-t.miss > div { background: var(--muted); }
+  .wj-t.hit > div { background-color: var(--p-green); color: #fff; }
+  .wj-t.near > div { background-color: var(--p-orange); color: #fff; }
+  .wj-t.miss > div { background-color: #8D7B6A; color: #F6EBD3; }
+  .wj-t.hit > div, .wj-t.near > div, .wj-t.miss > div { text-shadow: 0 2px 0 rgba(35,31,42,.35); }
   .wj-t.win > div { animation: wj-jump .45s var(--ease) both; }
-  @keyframes wj-flip { 0% { transform: rotateX(0); background: var(--surface); color: var(--ink); border-color: var(--line-2); } 49% { transform: rotateX(90deg); background: var(--surface); color: var(--ink); border-color: var(--line-2); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+  @keyframes wjDrop { 0% { transform: translateY(-6px) scale(1.08); } 100% { transform: none; } }
+  @keyframes wj-flip { 0% { transform: rotateX(0); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 49% { transform: rotateX(90deg); background-color: #F3DDB0; color: #231F2A; text-shadow: none; } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
   @keyframes wj-jump { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-12px); } 70% { transform: translateY(2px); } }
-  .wj-word { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-size: 14px; color: var(--muted); animation: rise .3s var(--ease); }
-  .wj-word b { color: var(--ink); font-size: 17px; letter-spacing: .14em; text-transform: uppercase; }
+  .wj-word { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 10px; background: var(--p-paper); border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 var(--ill-shadow); font-size: 14px; color: #5A5160; animation: pop .3s var(--ease); }
+  .wj-word b { color: #231F2A; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; }
   .wj-kb button.enter { font-size: 12px; }
   `;
 

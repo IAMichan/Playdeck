@@ -1,10 +1,18 @@
 (function () {
   const css = `
-  .sl-wrap { max-width: 460px; }
-  .sl-pad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 46px); gap: 6px; justify-content: center; }
-  .sl-pad button { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; color: var(--ink-2); display: grid; place-items: center; cursor: pointer; touch-action: none; transition: transform .08s, background .12s; }
-  .sl-pad button:active { transform: scale(.94); background: var(--surface-2); }
-  .sl-pad button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sl-wrap { max-width: 460px; padding: 9px; border: 2px solid var(--ill-ink); border-radius: 16px; box-shadow: 0 4px 0 var(--sl-sh);
+    background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(120, 72, 30, .14) 7px 9px, transparent 9px 17px), var(--p-wood); --sl-sh: var(--ill-shadow); }
+  .sl-wrap.sl-open { background: repeating-linear-gradient(45deg, var(--p-felt) 0 8px, var(--p-felt-d) 8px 16px); }
+  [data-theme="dark"] .sl-wrap { --sl-sh: rgba(0, 0, 0, .6); }
+  .sl-wrap canvas { border: 2px solid var(--ill-ink); border-radius: 8px; }
+  .sl-wrap .overlay { inset: 9px; border-radius: 8px; background: rgba(35, 31, 42, .28); backdrop-filter: none; }
+  .sl-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); animation: pop .3s; }
+  .sl-wrap .overlay p { color: #5b5560; }
+  .sl-pad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 50px); gap: 8px; justify-content: center; --sl-sh: var(--ill-shadow); }
+  [data-theme="dark"] .sl-pad { --sl-sh: rgba(0, 0, 0, .6); }
+  .sl-pad button { border: 2px solid var(--ill-ink); background: var(--p-cream); border-radius: 12px; color: var(--ill-ink); display: grid; place-items: center; cursor: pointer; touch-action: none; box-shadow: 0 4px 0 var(--sl-sh), inset 0 -3px 0 rgba(168, 116, 63, .35); transition: transform .06s, box-shadow .06s; }
+  .sl-pad button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--sl-sh), inset 0 -2px 0 rgba(168, 116, 63, .35); }
+  .sl-pad button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .sl-pad .up { grid-column: 2; grid-row: 1; }
   .sl-pad .left { grid-column: 1; grid-row: 2; }
   .sl-pad .down { grid-column: 2; grid-row: 2; }
@@ -36,13 +44,14 @@
       root.append(bar, h('div', { class: 'g-row' }, seg));
       const { wrap, cv, g } = ctx.canvas(W, W);
       wrap.classList.add('sl-wrap');
+      if (!walls) wrap.classList.add('sl-open');
 
       let pal = null, palTheme = null;
       const colors = () => {
         const t = document.documentElement.dataset.theme;
         if (t !== palTheme) {
           palTheme = t;
-          pal = { ink: ctx.css('--ink'), muted: ctx.css('--muted'), surface: ctx.css('--surface'), s2: ctx.css('--surface-2'), line: ctx.css('--line'), accent: ctx.css('--accent'), bad: ctx.css('--bad'), ok: ctx.css('--ok') };
+          pal = { ink: ctx.css('--ill-ink'), red: ctx.css('--p-red'), green: ctx.css('--p-green'), yellow: ctx.css('--p-yellow'), orange: ctx.css('--p-orange'), teal: ctx.css('--p-teal'), wood: ctx.css('--p-wood-d'), paper: ctx.css('--p-paper') };
         }
         return pal;
       };
@@ -167,21 +176,36 @@
         draw();
       });
 
-      function draw() {
-        const P = colors();
-        const f = state === 'play' ? Math.min(1, acc / interval()) : state === 'dead' ? 1 : 0;
-        g.fillStyle = P.surface; g.fillRect(0, 0, W, W);
-        g.fillStyle = P.s2; g.globalAlpha = 0.6;
+      // gras-veld: twee groentinten, met wat sprietjes (vast patroon)
+      const tufts = Array.from({ length: 46 }, (_, i) => ({ x: ((i * 97) % N) * C + 4 + ((i * 37) % 12), y: ((i * 53) % N) * C + 6 + ((i * 29) % 10) }));
+      function drawField() {
+        g.fillStyle = '#7DBB5C'; g.fillRect(0, 0, W, W);
+        g.fillStyle = '#6EAD4F';
         for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) g.fillRect(x * C, y * C, C, C);
-        g.globalAlpha = 1;
-        if (walls) { g.strokeStyle = P.line; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, W - 2); }
+        g.strokeStyle = '#5C9A40'; g.lineWidth = 1.3; g.lineCap = 'round';
+        for (const tf of tufts) { g.beginPath(); g.moveTo(tf.x, tf.y + 4); g.lineTo(tf.x - 1.5, tf.y); g.moveTo(tf.x + 2, tf.y + 4); g.lineTo(tf.x + 3, tf.y - 0.5); g.stroke(); }
+      }
+      function drawApple(cx, cy, r) {
+        g.fillStyle = 'rgba(35, 31, 42, .22)'; g.beginPath(); g.ellipse(cx + 1, cy + r + 1.5, r * 0.9, 2.4, 0, 0, Math.PI * 2); g.fill();
+        g.lineWidth = 1.6; g.strokeStyle = P_.ink;
+        // steeltje en blad
+        g.beginPath(); g.moveTo(cx, cy - r + 2); g.quadraticCurveTo(cx + 0.5, cy - r - 3, cx + 2.5, cy - r - 4.5); g.stroke();
+        g.fillStyle = P_.green; g.beginPath(); g.ellipse(cx + 5, cy - r - 2, 4.2, 2.2, -0.5, 0, Math.PI * 2); g.fill(); g.stroke();
+        g.fillStyle = P_.red; g.beginPath();
+        g.moveTo(cx, cy - r + 2.5);
+        g.bezierCurveTo(cx + r * 1.25, cy - r * 1.25, cx + r * 1.35, cy + r * 0.9, cx, cy + r);
+        g.bezierCurveTo(cx - r * 1.35, cy + r * 0.9, cx - r * 1.25, cy - r * 1.25, cx, cy - r + 2.5);
+        g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255, 255, 255, .75)'; g.beginPath(); g.ellipse(cx - r * 0.42, cy - r * 0.25, 1.7, 2.8, 0.4, 0, Math.PI * 2); g.fill();
+      }
+      let P_ = null;
+      function draw() {
+        const P = (P_ = colors());
+        const f = state === 'play' ? Math.min(1, acc / interval()) : state === 'dead' ? 1 : 0;
+        drawField();
 
         // eten
-        if (food) {
-          const cx = food.x * C + C / 2, cy = food.y * C + C / 2, r = C * 0.32 + Math.sin(t * 5) * 0.8;
-          g.fillStyle = P.bad; g.beginPath(); g.arc(cx, cy + 1, r, 0, Math.PI * 2); g.fill();
-          g.fillStyle = P.ok; g.beginPath(); g.ellipse(cx + 2.5, cy - r + 0.5, 3.4, 1.8, -0.6, 0, Math.PI * 2); g.fill();
-        }
+        if (food) drawApple(food.x * C + C / 2, food.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 5) * 0.6);
 
         // posities (geïnterpoleerd)
         const pts = snake.map((p, i) => {
@@ -190,11 +214,10 @@
           return { x: (q.x + (p.x - q.x) * f) * C + C / 2, y: (q.y + (p.y - q.y) * f) * C + C / 2 };
         });
         const dead = state === 'dead' && Math.floor(deadT * 8) % 2 === 0;
-        const body = dead ? P.bad : P.accent;
+        const body = dead ? P.red : P.yellow, stripe = dead ? '#9E2C26' : P.orange;
         g.lineCap = 'round'; g.lineJoin = 'round';
         // lijf: één brede lijn, onderbroken bij doorlopen langs de rand
-        const drawBody = (width, color, alpha) => {
-          g.globalAlpha = alpha; g.strokeStyle = color; g.lineWidth = width;
+        const path = () => {
           g.beginPath();
           for (let i = 0; i < pts.length; i++) {
             const p = pts[i], q = pts[i - 1];
@@ -202,19 +225,36 @@
             if (brk) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
             if (brk && i === pts.length - 1) g.lineTo(p.x + 0.01, p.y);
           }
-          g.stroke(); g.globalAlpha = 1;
         };
-        drawBody(C * 0.74 + eatT * 3, body, 1);
-        drawBody(C * 0.22, P.surface, 0.18);
+        const bw = C * 0.7 + eatT * 3;
+        // harde schaduw
+        g.save(); g.translate(0, 2.5); path(); g.strokeStyle = 'rgba(35, 31, 42, .25)'; g.lineWidth = bw + 3.2; g.stroke(); g.restore();
+        path(); g.strokeStyle = P.ink; g.lineWidth = bw + 3.2; g.stroke();
+        path(); g.strokeStyle = body; g.lineWidth = bw; g.stroke();
+        // dwarsstrepen
+        g.setLineDash([3.5, 8]); g.lineDashOffset = 0; g.lineCap = 'butt';
+        path(); g.strokeStyle = stripe; g.lineWidth = bw; g.stroke();
+        g.setLineDash([]); g.lineCap = 'round';
+        // glans
+        g.save(); g.translate(-1.5, -2); path(); g.strokeStyle = 'rgba(255, 255, 255, .35)'; g.lineWidth = 2.2; g.stroke(); g.restore();
 
-        // kop met oogjes
+        // kop met oogjes en tong
         const hd = pts[0], [dx, dy] = DIRS[dir];
-        g.fillStyle = body; g.beginPath(); g.arc(hd.x, hd.y, C * 0.43, 0, Math.PI * 2); g.fill();
         const px = -dy, py = dx;
+        if (state === 'play' && Math.sin(t * 7) > 0.55) {
+          const tx = hd.x + dx * C * 0.48, ty = hd.y + dy * C * 0.48;
+          g.strokeStyle = P.red; g.lineWidth = 1.6; g.beginPath();
+          g.moveTo(tx, ty); g.lineTo(tx + dx * 5, ty + dy * 5);
+          g.lineTo(tx + dx * 7 + px * 2, ty + dy * 7 + py * 2); g.moveTo(tx + dx * 5, ty + dy * 5); g.lineTo(tx + dx * 7 - px * 2, ty + dy * 7 - py * 2); g.stroke();
+        }
+        g.fillStyle = body; g.strokeStyle = P.ink; g.lineWidth = 1.8;
+        g.beginPath(); g.ellipse(hd.x + dx * 1.5, hd.y + dy * 1.5, C * (dx ? 0.55 : 0.48), C * (dy ? 0.55 : 0.48), 0, 0, Math.PI * 2); g.fill(); g.stroke();
         for (const s of [-1, 1]) {
-          const ex = hd.x + dx * 3 + px * s * 4.2, ey = hd.y + dy * 3 + py * s * 4.2;
-          g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, 3, 0, Math.PI * 2); g.fill();
-          g.fillStyle = '#141414'; g.beginPath(); g.arc(ex + dx * 1.1, ey + dy * 1.1, 1.5, 0, Math.PI * 2); g.fill();
+          const ex = hd.x + dx * 3 + px * s * 4.6, ey = hd.y + dy * 3 + py * s * 4.6;
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, 3.3, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.3; g.stroke();
+          if (state === 'dead') {
+            g.beginPath(); g.moveTo(ex - 1.6, ey - 1.6); g.lineTo(ex + 1.6, ey + 1.6); g.moveTo(ex + 1.6, ey - 1.6); g.lineTo(ex - 1.6, ey + 1.6); g.stroke();
+          } else { g.fillStyle = P.ink; g.beginPath(); g.arc(ex + dx * 1.2, ey + dy * 1.2, 1.6, 0, Math.PI * 2); g.fill(); }
         }
       }
     },

@@ -3,33 +3,35 @@
 
   const css = `
   .vd-wrap { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; }
-  .vd { --tb: var(--surface); --g: clamp(7px, 2.4vw, 11px); position: relative; width: 100%; aspect-ratio: 1; padding: var(--g); border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); touch-action: none; container-type: inline-size; overflow: hidden; }
-  .vd-cells, .vd-tiles { position: absolute; inset: var(--g); }
-  .vd-cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--g); }
-  .vd-cells i { border-radius: var(--r-sm); background: color-mix(in srgb, var(--surface-3) 55%, transparent); }
-  [data-theme="dark"] .vd { --tb: var(--surface-3); }
-  [data-theme="dark"] .vd-cells i { background: var(--surface); }
+  .vd { --vd-sh: var(--ill-shadow); --g: clamp(7px, 2.4vw, 11px); position: relative; width: 100%; aspect-ratio: 1; padding: var(--g); padding-bottom: calc(var(--g) + 3px); box-sizing: border-box; border-radius: 14px; touch-action: none; container-type: inline-size; overflow: hidden;
+    border: 2px solid var(--ill-ink); background: repeating-linear-gradient(90deg, transparent 0 13px, rgba(110, 62, 20, .1) 13px 15px, transparent 15px 31px, rgba(255, 240, 210, .14) 31px 33px), var(--p-wood-d);
+    box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .22), 0 4px 0 var(--vd-sh); }
+  [data-theme="dark"] .vd { --vd-sh: rgba(0, 0, 0, .55); }
+  .vd-cells, .vd-tiles { position: absolute; inset: var(--g); bottom: calc(var(--g) + 3px); }
+  .vd-cells { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr); gap: var(--g); }
+  .vd-cells i { border-radius: 9px; background: color-mix(in srgb, var(--ill-ink) 28%, var(--p-wood-d)); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .25); }
   .vd-t { position: absolute; left: 0; top: 0; width: calc((100% - 3 * var(--g)) / 4); height: calc((100% - 3 * var(--g)) / 4);
     transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform .11s ease-in-out; will-change: transform; }
-  .vd-t b { position: absolute; inset: 0; display: grid; place-items: center; border-radius: var(--r-sm); font-weight: 680; letter-spacing: -.03em; font-variant-numeric: tabular-nums; font-size: 10.5cqw;
-    background: var(--bg-t); color: var(--fg-t, var(--ink)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); transition: background .12s, color .12s; }
-  .vd-t.d3 b { font-size: 8.6cqw; } .vd-t.d4 b { font-size: 7cqw; } .vd-t.d5 b { font-size: 5.6cqw; }
+  .vd-t b { position: absolute; inset: 0 0 3px; display: grid; place-items: center; border-radius: 9px; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; font-size: 10.5cqw;
+    background: var(--bg-t); color: var(--fg-t, var(--ill-ink)); border: 2px solid var(--ill-ink); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .14), 0 3px 0 var(--ill-ink); transition: background .12s, color .12s; overflow: hidden; }
+  .vd-t b::before { content: ""; position: absolute; left: 11%; top: 10%; width: 22%; height: 9%; border-radius: 99px; background: rgba(255, 255, 255, .55); }
+  .vd-t.d3 b { font-size: 8.4cqw; } .vd-t.d4 b { font-size: 6.3cqw; } .vd-t.d5 b { font-size: 5.1cqw; }
   .vd-t.new b { animation: pop .2s var(--ease) .08s both; }
   .vd-t.merged b { animation: bump .2s var(--ease); }
   .vd-t.gone { z-index: 0; } .vd-t { z-index: 1; }
-  .vd-t.v2    { --bg-t: var(--tb); --fg-t: var(--ink-2); }
-  .vd-t.v4    { --bg-t: color-mix(in srgb, var(--accent) 9%, var(--tb)); }
-  .vd-t.v8    { --bg-t: color-mix(in srgb, var(--accent) 18%, var(--tb)); }
-  .vd-t.v16   { --bg-t: color-mix(in srgb, var(--accent) 28%, var(--tb)); }
-  .vd-t.v32   { --bg-t: color-mix(in srgb, var(--accent) 40%, var(--tb)); }
-  .vd-t.v64   { --bg-t: color-mix(in srgb, var(--accent) 54%, var(--tb)); --fg-t: var(--accent-ink); }
-  .vd-t.v128  { --bg-t: color-mix(in srgb, var(--accent) 68%, var(--tb)); --fg-t: var(--accent-ink); }
-  .vd-t.v256  { --bg-t: color-mix(in srgb, var(--accent) 80%, var(--tb)); --fg-t: var(--accent-ink); }
-  .vd-t.v512  { --bg-t: color-mix(in srgb, var(--accent) 91%, var(--tb)); --fg-t: var(--accent-ink); }
-  .vd-t.v1024 { --bg-t: var(--accent); --fg-t: var(--accent-ink); }
-  .vd-t.v2048 { --bg-t: color-mix(in srgb, var(--accent) 72%, var(--ink)); --fg-t: var(--accent-ink); }
-  .vd-t.vmax  { --bg-t: var(--ink); --fg-t: var(--bg); }
-  .vd-t.v2048 b, .vd-t.vmax b { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--accent) 60%, transparent); }
+  .vd-t.v2    { --bg-t: var(--p-paper); }
+  .vd-t.v4    { --bg-t: color-mix(in srgb, var(--p-wood) 45%, var(--p-cream)); }
+  .vd-t.v8    { --bg-t: var(--p-yellow); }
+  .vd-t.v16   { --bg-t: var(--p-orange); }
+  .vd-t.v32   { --bg-t: var(--p-red); --fg-t: var(--p-paper); }
+  .vd-t.v64   { --bg-t: var(--p-pink); --fg-t: var(--p-paper); }
+  .vd-t.v128  { --bg-t: var(--p-purple); --fg-t: var(--p-paper); }
+  .vd-t.v256  { --bg-t: var(--p-blue); --fg-t: var(--p-paper); }
+  .vd-t.v512  { --bg-t: var(--p-teal); --fg-t: var(--p-paper); }
+  .vd-t.v1024 { --bg-t: var(--p-green); --fg-t: var(--p-paper); }
+  .vd-t.v2048 { --bg-t: var(--p-navy); --fg-t: var(--p-yellow); }
+  .vd-t.vmax  { --bg-t: var(--ill-ink); --fg-t: var(--p-yellow); }
+  .vd-t.v2048 b::after, .vd-t.vmax b::after { content: ""; position: absolute; inset: 4px; border-radius: 6px; border: 1.5px dashed color-mix(in srgb, var(--p-yellow) 60%, transparent); }
   .vd .overlay { z-index: 5; cursor: default; border-radius: inherit; }
   .vd .overlay > div { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px; }
   .vd .overlay .g-row { margin-top: 12px; }

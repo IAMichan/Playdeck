@@ -48,22 +48,25 @@
   const LV = { easy: [40, 'Makkelijk'], medium: [32, 'Normaal'], hard: [27, 'Moeilijk'], expert: [23, 'Expert'] };
 
   const css = `
-  .sd { display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, 470px); aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--surface); }
-  .sd > div { position: relative; display: grid; place-items: center; font-size: clamp(17px, 5.2vw, 26px); font-weight: 520; cursor: pointer; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transition: background .1s; color: var(--accent); }
+  .sd { --sd-line: color-mix(in srgb, var(--ill-ink) 22%, var(--p-paper)); --sd-sh: var(--ill-shadow); display: grid; grid-template-columns: repeat(9, 1fr); width: min(100%, 470px); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 6px; overflow: hidden; color: var(--ill-ink);
+    background: var(--p-paper) repeating-linear-gradient(0deg, transparent 0 5px, color-mix(in srgb, var(--p-wood) 6%, transparent) 5px 6px); box-shadow: 0 4px 0 var(--sd-sh), 6px 8px 0 -2px var(--p-cream), 6px 8px 0 0 var(--ill-ink); margin-bottom: 8px; }
+  [data-theme="dark"] .sd { --sd-sh: rgba(0, 0, 0, .55); }
+  .sd > div { position: relative; display: grid; place-items: center; font-size: clamp(17px, 5.2vw, 26px); font-weight: 540; cursor: pointer; border-right: 1px solid var(--sd-line); border-bottom: 1px solid var(--sd-line); transition: background .12s; color: var(--p-blue); font-family: ui-rounded, "SF Pro Rounded", var(--font); }
   .sd > div:nth-child(9n) { border-right: 0; }
-  .sd > div:nth-child(9n+3), .sd > div:nth-child(9n+6) { border-right: 2px solid var(--ink); }
-  .sd > div:nth-child(n+19):nth-child(-n+27), .sd > div:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--ink); }
+  .sd > div:nth-child(9n+3), .sd > div:nth-child(9n+6) { border-right: 2px solid var(--ill-ink); }
+  .sd > div:nth-child(n+19):nth-child(-n+27), .sd > div:nth-child(n+46):nth-child(-n+54) { border-bottom: 2px solid var(--ill-ink); }
   .sd > div:nth-child(n+73) { border-bottom: 0; }
-  .sd .given { color: var(--ink); font-weight: 640; }
-  .sd .peer { background: var(--surface-2); }
-  .sd .same { background: var(--accent-soft); }
-  .sd .sel { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-  .sd .err { color: var(--bad); }
-  .sd .err::after { content: ""; position: absolute; inset: 0; background: var(--bad-soft); }
-  .sd .flash { animation: bump .4s; }
+  .sd .given { color: var(--ill-ink); font-weight: 700; font-family: var(--font); }
+  .sd .peer { background: color-mix(in srgb, var(--p-yellow) 13%, transparent); }
+  .sd .same { background: color-mix(in srgb, var(--p-teal) 22%, transparent); }
+  .sd .sel { background: color-mix(in srgb, var(--p-yellow) 62%, var(--p-paper)); box-shadow: inset 0 0 0 2px var(--ill-ink); }
+  .sd .err { color: var(--p-red); text-decoration: underline wavy var(--p-red) 1.5px; text-underline-offset: 3px; }
+  .sd .err::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-red) 14%, transparent); pointer-events: none; }
+  .sd .flash { animation: sd-flash .55s ease-out; }
+  @keyframes sd-flash { 0% { background: color-mix(in srgb, var(--p-green) 45%, var(--p-paper)); } 100% { background: transparent; } }
   .sd .notes { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; height: 100%; padding: 2px; }
-  .sd .notes span { display: grid; place-items: center; font-size: clamp(8px, 2.3vw, 11px); color: var(--muted); font-weight: 560; line-height: 1; }
-  .sd .notes span.hl { color: var(--accent); font-weight: 700; }
+  .sd .notes span { display: grid; place-items: center; font-size: clamp(8px, 2.3vw, 11px); color: #8A8273; font-weight: 500; line-height: 1; font-family: "Bradley Hand", "Segoe Print", "Comic Sans MS", var(--font); }
+  .sd .notes span.hl { color: var(--ill-ink); font-weight: 800; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); border-radius: 50%; }
   `;
 
   App.register({

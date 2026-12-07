@@ -2,30 +2,48 @@
   const CATS = { "Dieren": "olifant giraffe krokodil kangoeroe pinguin dolfijn eekhoorn schildpad vlinder libelle egeltje nijlpaard neushoorn zeehond flamingo papegaai struisvogel chimpansee luipaard jaguar hamster konijn kameel dromedaris wasbeer stinkdier vleermuis kikker salamander hagedis octopus kwallen zeepaardje walrus ijsbeer pelikaan ooievaar kolibrie spinnen sprinkhaan", "Eten en drinken": "pannenkoek stroopwafel boterham hagelslag bitterbal frikandel appeltaart chocolade spaghetti lasagne erwtensoep stamppot hutspot oliebol poffertjes ontbijt aardappel komkommer courgette paprika champignon spinazie broccoli bloemkool spruitjes avocado ananas framboos aardbei watermeloen mandarijn sinaasappel citroen pistache hazelnoot pindakaas yoghurt havermout croissant", "In huis": "slaapkamer badkamer keukentafel woonkamer zolder kelder trapleuning schoorsteen vensterbank gordijnen kussen dekbed matras boekenkast wasmachine koelkast vriezer magnetron stofzuiger strijkijzer vaatwasser kapstok voordeur brievenbus deurbel radiator spiegel klerenkast bureau", "Beroepen": "bakker slager timmerman loodgieter elektricien schilder kapper tandarts dokter apotheker brandweerman politieagent leraar juffrouw professor journalist fotograaf architect advocaat rechter piloot stewardess kapitein matroos boerin tuinman postbode chauffeur programmeur ingenieur", "Natuur": "regenboog onweer bliksem donder sneeuwvlok hagelsteen zonsopgang waterval vulkaan woestijn oerwoud gletsjer rivier beekje heuvel bergtop eilanden strand duinen paddenstoel eikenboom kastanje dennenboom zonnebloem madeliefje lavendel brandnetel klaproos", "Vrije tijd": "voetbal hockey tennis zwemmen schaatsen fietsen wandelen kamperen picknick vakantie dierentuin pretpark bioscoop museum theater concert gitaar trompet saxofoon drumstel schaakbord dammen kaartspel puzzelen tekenen knutselen voorlezen", "School": "schooltas potlood liniaal passer rekenmachine schrift woordenboek krijtje schoolbord gymzaal speelplaats klaslokaal huiswerk proefwerk rapport diploma tekenles", "Vervoer": "bromfiets motorfiets autobus vrachtwagen tractor vliegtuig helikopter zeilboot roeiboot veerpont luchtballon caravan camper ambulance skateboard", "Kleding": "spijkerbroek trainingspak regenjas winterjas sjaaltje handschoen sokken pantoffels laarzen sandalen sneakers stropdas overhemd blouse vestje pyjama badpak zwembroek ochtendjas capuchon riempje zonnebril horloge armband halsketting oorbellen", "Lichaam": "schouder elleboog vingers knieschijf wenkbrauw wimpers neusgat tandvlees hersenen longen nieren ruggengraat enkels voetzool duimnagel kuiten bovenarm", "Landen": "nederland frankrijk duitsland spanje portugal oostenrijk zwitserland denemarken zweden noorwegen finland ierland engeland schotland hongarije griekenland turkije marokko egypte canada mexico australie" };
   const MAX = 10;
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  // Galg: één lijn per fout (10 stuks).
+  // Galg als platte illustratie: één onderdeel per fout (10 stuks), elk een <g>.
+  const K = '#231F2A', WD = '#D9A86C', WDD = '#A8743F';
+  const limb = (d, col) => '<path d="' + d + '" stroke="' + K + '" stroke-width="7.5"/><path d="' + d + '" stroke="' + col + '" stroke-width="4"/>';
   const PARTS = [
-    '<path d="M14 112h52"/>', '<path d="M30 112V10"/>', '<path d="M30 10h44"/>', '<path d="M74 10v14"/>',
-    '<circle cx="74" cy="33" r="9"/>', '<path d="M74 42v32"/>', '<path d="M74 50l-13 12"/>', '<path d="M74 50l13 12"/>',
-    '<path d="M74 74l-11 18"/>', '<path d="M74 74l11 18"/>',
+    '<g><path d="M2 124c10-12 30-17 52-16s42 6 56 16z" fill="#6DB255"/><path d="M18 116l-2-5M22 116l1-6M86 114l-1-5M90 114l2-5" fill="none" stroke="#2F7140" stroke-width="1.6"/></g>',
+    '<g><path d="M24 112V12h9v100z" fill="' + WD + '"/><path d="M28.5 22v22M28.5 60v30" fill="none" stroke="' + WDD + '" stroke-width="1.4"/><path d="M19 113h19" stroke="' + K + '" stroke-width="2"/></g>',
+    '<g><path d="M20 10h68v9H20z" fill="' + WD + '"/><path d="M33 38l20-19h9L33 47z" fill="' + WDD + '"/><path d="M40 14.5h30" fill="none" stroke="' + WDD + '" stroke-width="1.4"/></g>',
+    '<g><path d="M76 19v15" fill="none" stroke="' + WDD + '" stroke-width="3"/><path d="M76 19v15" fill="none" stroke="' + K + '" stroke-width="1" opacity=".5"/><path d="M73 30h6v4h-6z" fill="' + WDD + '"/></g>',
+    '<g><circle cx="76" cy="44" r="10" fill="#F2C9A0"/><path d="M67 41c1-7 6-9 9-9s8 2 9 9c-4-3-12-3-18 0z" fill="#6E4A2C"/><g class="ey"><circle cx="72.5" cy="45" r="1.4" fill="' + K + '" stroke="none"/><circle cx="79.5" cy="45" r="1.4" fill="' + K + '" stroke="none"/><path d="M73 49.5c2 1.2 4 1.2 6 0" fill="none" stroke-width="1.4"/></g><g class="ex"><path d="M71 43.5l3 3M74 43.5l-3 3M78 43.5l3 3M81 43.5l-3 3M73 50h6" fill="none" stroke-width="1.4"/></g></g>',
+    '<g><path d="M68 55c0-1 3-1.5 8-1.5s8 .5 8 1.5l2 25H66z" fill="#3A78C9"/><path d="M72 54l4 5 4-5" fill="none" stroke-width="1.6"/></g>',
+    '<g fill="none" stroke-linecap="round">' + limb('M69 58l-10 15', '#3A78C9') + '<circle cx="58.5" cy="74" r="3" fill="#F2C9A0" stroke="' + K + '" stroke-width="1.6"/></g>',
+    '<g fill="none" stroke-linecap="round">' + limb('M83 58l10 15', '#3A78C9') + '<circle cx="93.5" cy="74" r="3" fill="#F2C9A0" stroke="' + K + '" stroke-width="1.6"/></g>',
+    '<g fill="none" stroke-linecap="round">' + limb('M71 80l-5 18', '#22324F') + '<path d="M60.5 101c0-3 2-4 6-4l1.5 4z" fill="#D6453D" stroke="' + K + '" stroke-width="1.6"/></g>',
+    '<g fill="none" stroke-linecap="round">' + limb('M81 80l5 18', '#22324F') + '<path d="M91.5 101c0-3-2-4-6-4l-1.5 4z" fill="#D6453D" stroke="' + K + '" stroke-width="1.6"/></g>',
   ];
 
   const css = `
-  .gg-wrap { display: grid; grid-template-columns: 120px 1fr; gap: 18px; align-items: center; width: min(100%, 520px); }
-  .gg-svg { width: 120px; height: 125px; color: var(--ink); stroke-width: 3.2; }
-  .gg-svg .base { stroke: var(--line); }
-  .gg-svg .on { stroke-dasharray: 160; stroke-dashoffset: 160; animation: gg-draw .45s var(--ease) forwards; }
-  .gg-svg.lost .on { stroke: var(--bad); }
-  @keyframes gg-draw { to { stroke-dashoffset: 0; } }
-  .gg-info { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-  .gg-cat { font-size: 11px; font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-  .gg-lives { display: flex; gap: 4px; }
-  .gg-lives i { flex: 1; max-width: 18px; height: 6px; border-radius: 3px; background: var(--surface-3); transition: background .25s; }
-  .gg-lives i.used { background: var(--bad); }
-  .gg-word { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 36px)); gap: 5px; justify-content: center; width: min(100%, 560px); }
-  .gg-word span { height: clamp(32px, 10vw, 46px); display: grid; place-items: center; border-bottom: 2.5px solid var(--ink-2); font-size: min(26px, calc((100vw - 40px) / var(--n) * .6)); font-weight: 680; text-transform: uppercase; }
+  .gg-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: center; width: min(100%, 520px); }
+  .gg-pic { width: 150px; padding: 6px; border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow); background: #CFE6EE; overflow: hidden; position: relative; }
+  [data-theme="dark"] .gg-pic { box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+  .gg-pic::before { content: ""; position: absolute; width: 15%; aspect-ratio: 1; right: 4%; top: 22%; border-radius: 50%; background: var(--p-yellow); border: 2px solid var(--ill-ink); }
+  .gg-pic::after { content: ""; position: absolute; width: 20%; height: 5%; left: 8%; top: 25%; border-radius: 99px; background: #fff; opacity: .8; box-shadow: 6px -4px 0 1px #fff; }
+  .gg-svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; aspect-ratio: 112 / 126; stroke: var(--ill-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .gg-svg .base, .gg-svg .base * { fill: none !important; stroke: rgba(35,31,42,.28) !important; stroke-width: 1.3 !important; stroke-dasharray: 3 3; }
+  .gg-svg .base .ex, .gg-svg .base .ey { display: none; }
+  .gg-svg .on { transform-box: fill-box; transform-origin: 50% 100%; animation: gg-in .4s var(--ease) both; }
+  .gg-svg .ex { display: none; }
+  .gg-svg.lost .on .ey { display: none; } .gg-svg.lost .on .ex { display: inline; }
+  .gg-svg.lost .parts { animation: gg-sway 1.6s ease-in-out .3s 2; transform-origin: 76px 19px; }
+  @keyframes gg-in { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+  @keyframes gg-sway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(3deg); } 75% { transform: rotate(-3deg); } }
+  .gg-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; align-items: flex-start; }
+  .gg-cat { font-size: 11px; font-weight: 750; color: #231F2A; text-transform: uppercase; letter-spacing: .08em; padding: 4px 10px; border-radius: 6px; background: var(--p-yellow); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 var(--ill-shadow); }
+  .gg-lives { display: flex; gap: 4px; flex-wrap: wrap; }
+  .gg-lives i { width: 14px; height: 14px; border-radius: 50%; background: var(--p-green); border: 2px solid var(--ill-ink); transition: background .25s, transform .25s; }
+  .gg-lives i.used { background: var(--p-red); transform: scale(.82); }
+  .gg-word { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 38px)); gap: 5px; justify-content: center; width: min(100%, 580px); padding-bottom: 3px; }
+  .gg-word span { height: clamp(34px, 10vw, 48px); display: grid; place-items: center; border-radius: 7px; border: 2px dashed color-mix(in srgb, var(--ink) 30%, transparent); font-size: min(26px, calc((100vw - 40px) / var(--n) * .6)); font-weight: 800; text-transform: uppercase; color: #231F2A; }
+  .gg-word span:not(:empty) { border: 2px solid var(--ill-ink); background: var(--p-paper); box-shadow: 0 3px 0 var(--ill-shadow); }
   .gg-word span.show { animation: pop .25s var(--ease); }
-  .gg-word span.missed { color: var(--bad); border-bottom-color: var(--bad); }
-  .gg-word.won span { color: var(--ok); border-bottom-color: var(--ok); }
+  .gg-word span.missed { color: #fff; background: var(--p-red); }
+  .gg-word.won span { background: var(--p-green); color: #fff; animation: pop .3s var(--ease); }
   .gg-setup { display: flex; flex-direction: column; gap: 12px; width: min(100%, 400px); padding: 20px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); box-shadow: var(--shadow-sm); }
   .gg-setup h3 { margin: 0; font-size: 17px; letter-spacing: -.015em; }
   .gg-setup p { margin: 0; color: var(--muted); font-size: 13.5px; }
@@ -36,7 +54,8 @@
   .gg-turn { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
   .gg-turn b { color: var(--ink); }
   .gg-dot { width: 10px; height: 10px; border-radius: 50%; }
-  @media (max-width: 380px) { .gg-wrap { grid-template-columns: 96px 1fr; gap: 12px; } .gg-svg { width: 96px; height: 100px; } }
+  @media (max-width: 380px) { .gg-wrap { grid-template-columns: 112px 1fr; gap: 12px; } .gg-pic { width: 112px; } }
+  @media (max-height: 760px) and (max-width: 500px) { .gg-wrap { grid-template-columns: 116px 1fr; } .gg-pic { width: 116px; } }
   `;
 
   App.register({
@@ -92,7 +111,8 @@
         const guessed = new Set();
         let miss = 0, over = false;
         const letters = [...new Set(word)];
-        const svg = ctx.svg(PARTS.map((p) => p.replace('<path', '<path class="base"').replace('<circle', '<circle class="base"')).join('') + '<g class="parts"></g>', 'gg-svg', '0 0 100 120');
+        const svg = ctx.svg(PARTS.map((p) => p.replace('<g', '<g class="base"')).join('') + '<g class="parts"></g>', 'gg-svg', '0 0 112 126');
+        const pic = h('div', { class: 'gg-pic' }, svg);
         const parts = svg.querySelector('.parts');
         const lives = h('div', { class: 'gg-lives' }, ctx.range(MAX).map(() => h('i')));
         const info = h('div', { class: 'gg-info' }, h('div', { class: 'gg-cat' }, cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
@@ -140,7 +160,7 @@
           } else ctx.timeout(() => ctx.finish({ win: false, score: MAX, title: 'Opgehangen', text: 'Het woord was <b>' + W + '</b>.', stats: [['Categorie', cat]] }), 700);
         }
         ctx.keys((e) => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^[a-zA-Z]$/.test(e.key)) guess(e.key.toLowerCase()); });
-        root.append(...[seg ? h('div', { class: 'g-row' }, seg) : null, turn, bar, h('div', { class: 'gg-wrap' }, svg, info), wordEl, kb].filter(Boolean));
+        root.append(...[seg ? h('div', { class: 'g-row' }, seg) : null, turn, bar, h('div', { class: 'gg-wrap' }, pic, info), wordEl, kb].filter(Boolean));
         render(false);
       }
     },

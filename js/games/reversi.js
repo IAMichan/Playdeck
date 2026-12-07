@@ -138,22 +138,30 @@
     players: { min: 2, max: 2 },
     rules,
     css: `
-    .rv { width: min(100%, 460px); }
-    .rv-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; padding: 7px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); aspect-ratio: 1; }
-    .rv-cell { position: relative; border: 0; padding: 0; border-radius: 7px; background: var(--surface-2); display: grid; place-items: center; cursor: default; perspective: 300px; transition: background .15s; }
+    .rv { width: min(100%, 460px); padding-bottom: 8px; }
+    .rv-grid { position: relative; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: 2px; padding: 12px; border-radius: 16px; aspect-ratio: 1;
+      background: linear-gradient(var(--p-felt-d), var(--p-felt-d)) content-box,
+        repeating-linear-gradient(94deg, transparent 0 10px, rgba(60, 30, 5, .13) 10px 12px, transparent 12px 21px, rgba(255, 230, 190, .1) 21px 23px), var(--p-wood-d);
+      border: 2px solid var(--ill-ink); box-shadow: inset 0 0 0 10px transparent, 0 5px 0 #7E5530, 0 5px 0 2px var(--ill-ink), 0 12px 0 2px var(--ill-shadow); }
+    .rv-grid::after { content: ""; position: absolute; inset: 10px; border: 2px solid var(--ill-ink); border-radius: 5px; pointer-events: none; }
+    .rv-cell { position: relative; border: 0; padding: 0; border-radius: 2px; min-height: 0; background: var(--p-felt); display: grid; place-items: center; cursor: default; perspective: 300px; transition: background .15s; min-width: 0;
+      background-image: radial-gradient(rgba(255,255,255,.05) 1px, transparent 1.4px); background-size: 5px 5px; }
     .rv-cell.ok { cursor: pointer; }
-    .rv-cell.ok::after { content: ""; width: 24%; aspect-ratio: 1; border-radius: 50%; background: var(--c); opacity: .45; transition: transform .15s, opacity .15s; }
-    .rv-cell.ok:hover { background: var(--surface-3); }
-    .rv-cell.ok:hover::after { transform: scale(1.5); opacity: .7; }
-    .rv-cell.last::before { content: ""; position: absolute; inset: 2px; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--line-2); }
-    .rv-disc { width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--to); box-shadow: inset 0 -3px 0 rgba(0,0,0,.16), inset 0 2px 2px rgba(255,255,255,.2), 0 1px 2px rgba(0,0,0,.12); }
-    .rv-disc.new { animation: pop .26s var(--ease); }
-    .rv-disc.flip { animation: rv-flip .46s var(--d, 0s) var(--ease) both; }
+    .rv-cell.ok::after { content: ""; width: 26%; aspect-ratio: 1; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1.5px var(--ill-ink); opacity: .55; transition: transform .15s, opacity .15s; }
+    .rv-cell.ok:hover { background-color: #3A7C5D; }
+    .rv-cell.ok:hover::after { transform: scale(1.6); opacity: .85; }
+    .rv-cell.last::before { content: ""; position: absolute; right: 9%; top: 9%; width: 16%; aspect-ratio: 1; border-radius: 50%; background: var(--p-yellow); box-shadow: 0 0 0 1.5px var(--ill-ink); z-index: 2; }
+    .rv-disc { position: relative; width: 80%; aspect-ratio: 1; border-radius: 50%; background: var(--to); margin-top: -6%;
+      box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 0 0 5px rgba(255,255,255,.16), 0 3.5px 0 -1.5px color-mix(in srgb, var(--to) 55%, #000), 0 3.5px 0 .5px var(--ill-ink); }
+    .rv-disc::after { content: ""; position: absolute; left: 22%; top: 18%; width: 24%; height: 14%; border-radius: 50%; background: rgba(255,255,255,.5); transform: rotate(-35deg); }
+    .rv-disc.new { animation: rv-drop .3s var(--ease); }
+    .rv-disc.flip { animation: rv-flip .5s var(--d, 0s) var(--ease) both; }
+    @keyframes rv-drop { 0% { transform: translateY(-30%) scale(1.2); opacity: 0; } 60% { transform: translateY(3%) scale(.95); opacity: 1; } 100% { transform: none; } }
     @keyframes rv-flip {
-      0% { transform: rotateY(0) scale(1); background: var(--from); }
+      0% { transform: translateY(0) rotateY(0); background: var(--from); }
       49.9% { background: var(--from); }
-      50% { transform: rotateY(90deg) scale(1.08); background: var(--to); }
-      100% { transform: rotateY(0) scale(1); background: var(--to); }
+      50% { transform: translateY(-18%) rotateY(90deg); background: var(--to); }
+      100% { transform: translateY(0) rotateY(0); background: var(--to); }
     }
     `,
     view: {

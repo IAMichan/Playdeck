@@ -86,18 +86,22 @@
   }
 
   const css = `
-  .ng { display: grid; width: min(100%, 520px); user-select: none; touch-action: none; }
-  .ng .cc, .ng .rc { color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ng { --ng-line: color-mix(in srgb, var(--ill-ink) 20%, var(--p-paper)); --ng-sh: var(--ill-shadow); display: grid; width: min(100%, 520px); user-select: none; touch-action: none; padding: 10px 12px 12px 6px; box-sizing: border-box;
+    background: var(--p-paper); border: 2px solid var(--ill-ink); border-radius: 6px; box-shadow: 0 4px 0 var(--ng-sh); color: var(--ill-ink); }
+  [data-theme="dark"] .ng { --ng-sh: rgba(0, 0, 0, .55); }
+  .ng .cc, .ng .rc { color: var(--ill-ink); font-weight: 700; font-variant-numeric: tabular-nums; transition: color .2s, opacity .2s; }
   .ng .cc { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 4px; gap: 1px; line-height: 1.05; }
+  .ng .cc:nth-child(odd), .ng .rc.alt { background: color-mix(in srgb, var(--p-yellow) 14%, transparent); border-radius: 3px 3px 0 0; }
+  .ng .rc.alt { border-radius: 3px 0 0 3px; }
   .ng .rc { display: flex; justify-content: flex-end; align-items: center; padding-right: 6px; gap: 5px; }
-  .ng .ok { color: var(--muted); opacity: .45; }
-  .ng .cl { background: var(--surface); box-shadow: inset 0 0 0 .5px var(--line-2); display: grid; place-items: center; cursor: pointer; }
-  .ng .cl.f { background: var(--ink); box-shadow: none; border-radius: 2px; transform: scale(.94); transition: transform .1s; }
-  .ng .cl.x::after { content: "×"; color: var(--muted); font-size: 70%; line-height: 1; }
-  .ng .cl.hl { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
-  .ng .cl.f.hl { background: var(--ink); }
+  .ng .ok { color: color-mix(in srgb, var(--ill-ink) 35%, var(--p-paper)); text-decoration: line-through 1.5px; }
+  .ng .cl { position: relative; background: var(--p-paper); box-shadow: inset -1px -1px 0 var(--ng-line); display: grid; place-items: center; cursor: pointer; }
+  .ng .cl.f::before { content: ""; position: absolute; inset: 2px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--ill-ink), inset 0 -3px 0 rgba(0, 0, 0, .28); animation: pop .16s var(--ease);
+    background: linear-gradient(rgba(255, 255, 255, .3), rgba(255, 255, 255, .3)) 22% 20% / 28% 14% no-repeat, var(--p-navy); transition: background .3s; }
+  .ng .cl.x::after { content: "×"; color: #8A8273; font-size: 78%; line-height: 1; font-weight: 600; }
+  .ng .cl.hl { background: color-mix(in srgb, var(--p-yellow) 26%, var(--p-paper)); }
   .ng.solved .cl.x::after { content: ""; }
-  .ng.solved .cl.f { background: var(--accent); transform: scale(1); border-radius: 0; }
+  .ng.solved .cl.f::before { inset: 0; border-radius: 0; box-shadow: none; background: var(--p-teal); animation: none; }
   `;
 
   App.register({
@@ -128,14 +132,16 @@
       const colEls = pz.cols.map((c) => { const e = h('div', { class: 'cc' }, c.map((x) => h('span', null, x))); board.appendChild(e); return e; });
       const rowEls = [], cells = [];
       for (let r = 0; r < n; r++) {
-        const e = h('div', { class: 'rc' }, pz.rows[r].map((x) => h('span', null, x)));
+        const e = h('div', { class: 'rc' + (r % 2 ? '' : ' alt') }, pz.rows[r].map((x) => h('span', null, x)));
         rowEls.push(e); board.appendChild(e);
         for (let c = 0; c < n; c++) {
           const i = r * n + c;
           const cl = h('div', { class: 'cl', style: { aspectRatio: '1' } });
           cl.dataset.i = i;
-          if (c % 5 === 4 && c < n - 1) cl.style.borderRight = '1.5px solid var(--ink-2)';
-          if (r % 5 === 4 && r < n - 1) cl.style.borderBottom = '1.5px solid var(--ink-2)';
+          if (c % 5 === 4 || c === n - 1) cl.style.borderRight = '2px solid var(--ill-ink)';
+          if (r % 5 === 4 || r === n - 1) cl.style.borderBottom = '2px solid var(--ill-ink)';
+          if (!c) cl.style.borderLeft = '2px solid var(--ill-ink)';
+          if (!r) cl.style.borderTop = '2px solid var(--ill-ink)';
           cells.push(cl); board.appendChild(cl);
         }
       }

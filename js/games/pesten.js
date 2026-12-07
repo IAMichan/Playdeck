@@ -24,6 +24,39 @@
     return { next, get seed() { return s; } };
   }
 
+  /* ---------- kaarttekeningen (eigen stijl, platte illustratie) ---------- */
+  const INK = '#231F2A';
+  const SUIT_SVG = {
+    h: '<path d="M12 21C5 15.6 2.5 12.2 2.5 8.6 2.5 5.7 4.7 3.5 7.4 3.5c1.9 0 3.6 1 4.6 2.7 1-1.7 2.7-2.7 4.6-2.7 2.7 0 4.9 2.2 4.9 5.1 0 3.6-2.5 7-9.5 12.4z"/>',
+    r: '<path d="M12 1.8l7.6 10.2L12 22.2 4.4 12z"/>',
+    s: '<path d="M12 2C9 6 3 9.5 3 14c0 2.7 2 4.6 4.5 4.6 1.6 0 3-.8 3.7-2L10 21.5h4l-1.2-4.9c.7 1.2 2.1 2 3.7 2 2.5 0 4.5-1.9 4.5-4.6C21 9.5 15 6 12 2z"/>',
+    k: '<circle cx="12" cy="7.3" r="4.4"/><circle cx="6.8" cy="14" r="4.4"/><circle cx="17.2" cy="14" r="4.4"/><path d="M12 11l-1.8 10.5h3.6z"/>',
+  };
+  const suitSvg = (su, cls) => '<svg class="' + (cls || 'su') + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + SUIT_SVG[su] + '</svg>';
+  function faceSvg(r, su) {
+    const isRed = su === 'h' || su === 'r', joker = r === 'X';
+    const tint = joker ? '#EFE6FA' : isRed ? '#FBE3DC' : '#E1E8F4';
+    const body = joker ? '#7B5CC8' : isRed ? '#D6453D' : '#22324F';
+    const st = ' stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round"';
+    let back = '', top = '';
+    if (r === 'V') back = '<path d="M9.5 34c-1.5-12 3-19 10.5-19s12 7 10.5 19c-2 1.5-4 1.5-5 0V26c-2.5-1-4.5-2.5-5.5-4.5-1 2-3 3.5-5.5 4.5v8c-1 1.5-3 1.5-5 0z" fill="#9A5530"' + st + '/>';
+    if (r === 'H') top = '<path d="M13 30c.5 6 3.5 8.5 7 8.5s6.5-2.5 7-8.5c-2 1.8-4.3 2.4-7 2.4s-5-.6-7-2.4z" fill="#F6EBD3"' + st + '/><path d="M17 30.6q3-1.6 6 0" fill="none" stroke="' + INK + '" stroke-width="1.2" stroke-linecap="round"/>'
+      + '<path d="M11.8 19.5l.8-9.5 3.9 4.6L20 8l3.5 6.6 3.9-4.6.8 9.5z" fill="#F2C641"' + st + '/><circle cx="20" cy="15.5" r="1.3" fill="#D6453D"/>';
+    if (r === 'V') top = '<path d="M14.5 18.5l1.6-3.6 2.4 1.8L20 13l1.5 3.7 2.4-1.8 1.6 3.6z" fill="#F2C641"' + st + '/>';
+    if (r === 'B') top = '<path d="M11.4 23.5c-.4-6.5 3.6-10 8.6-10s9 3.5 8.6 10c-2.6-1.4-5.5-2-8.6-2s-6 .6-8.6 2z" fill="#4E9F5E"' + st + '/><path d="M26.5 16c3-4.5 6.5-6 9-5-2 1.5-4.5 4-6.5 7.5z" fill="#F2C641"' + st + '/>';
+    if (joker) top = '<path d="M12 22.5L6 10.5l9 4.5L20 6l5 9 9-4.5-6 12z" fill="#7B5CC8"' + st + '/><path d="M20 6l5 9 9-4.5-6 12h-8z" fill="#F2C641"' + st + '/><circle cx="6" cy="10.5" r="2" fill="#F2C641"' + st + '/><circle cx="34" cy="10.5" r="2" fill="#7B5CC8"' + st + '/><circle cx="20" cy="5.5" r="2" fill="#E0679A"' + st + '/>';
+    const chest = joker ? '<circle cx="20" cy="46" r="2.4" fill="#F2C641"' + st + '/>' : '<g transform="translate(16.4 42.5) scale(.3)" fill="' + (isRed ? '#FBE3DC' : '#F6EBD3') + '">' + SUIT_SVG[su] + '</g>';
+    return '<svg class="fig" viewBox="0 0 40 54" aria-hidden="true"><rect x="1" y="1" width="38" height="52" rx="4" fill="' + tint + '"' + st + '/>'
+      + back + '<path d="M4.5 53c0-10.5 6.5-15.5 15.5-15.5s15.5 5 15.5 15.5z" fill="' + body + '"' + st + '/>'
+      + '<path d="M14 38.4l6 5.6 6-5.6" fill="none" stroke="#F2C641" stroke-width="2.4" stroke-linejoin="round"/>' + chest
+      + '<rect x="17.5" y="32" width="5" height="6" fill="#EFC39A"' + st + '/>'
+      + '<circle cx="20" cy="26.5" r="7.8" fill="#F5CFA8"' + st + '/>'
+      + '<circle cx="17.3" cy="26" r=".95" fill="' + INK + '"/><circle cx="22.7" cy="26" r=".95" fill="' + INK + '"/>'
+      + '<circle cx="15.6" cy="29" r="1.3" fill="#E0679A" opacity=".45"/><circle cx="24.4" cy="29" r="1.3" fill="#E0679A" opacity=".45"/>'
+      + (r === 'H' ? '' : '<path d="M18 29.6q2 1.5 4 0" fill="none" stroke="' + INK + '" stroke-width="1.1" stroke-linecap="round"/>')
+      + top + '</svg>';
+  }
+
   const top = (s) => s.discard[s.discard.length - 1];
   const nextSeat = (s, from, steps = 1) => { let t = from; for (let i = 0; i < steps; i++) t = (t + s.dir + s.n) % s.n; return t; };
 
@@ -193,39 +226,49 @@
     rules,
     css: `
     .pe { width: 100%; max-width: 760px; display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; }
-    .pe-table { max-width: 560px; display: flex; align-items: center; justify-content: center; gap: 22px; padding: 18px 16px; width: 100%; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
+    .pe-table { max-width: 560px; display: flex; align-items: center; justify-content: center; gap: 22px; padding: 22px 16px; width: 100%; border-radius: 22px; position: relative;
+      background: radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.08), transparent 70%), radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-felt);
+      border: 9px solid var(--p-wood-d); box-shadow: 0 0 0 2px var(--ill-ink), inset 0 0 0 2px var(--ill-ink), inset 0 4px 0 2px rgba(0,0,0,.18), 0 6px 0 2px var(--ill-shadow); outline: 2px solid var(--ill-ink); outline-offset: -2px; }
     .pe-pile { position: relative; width: 72px; height: 104px; flex: none; }
     .pe-pile > .pe-card { position: absolute; inset: 0; }
-    .pe-stock { border: 0; padding: 0; background: none; cursor: default; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+    .pe-stock { border: 0; padding: 0; background: none; cursor: default; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; color: #E8F2EA; }
+    .pe-stock .pe-pile::before, .pe-stock .pe-pile::after { content: ""; position: absolute; inset: 0; border-radius: 9px; background: #B83A33; border: 2px solid var(--ill-ink); }
+    .pe-stock .pe-pile::before { transform: translate(4px, 4px); } .pe-stock .pe-pile::after { transform: translate(2px, 2px); }
+    .pe-stock .pe-pile:has(.empty)::before, .pe-stock .pe-pile:has(.empty)::after { display: none; }
+    .pe-stock .pe-pile > .pe-card { z-index: 1; }
     .pe-stock.can { cursor: pointer; }
     .pe-stock.can .pe-pile { animation: pe-nudge 1.8s ease-in-out infinite; }
-    .pe-stock small { font-variant-numeric: tabular-nums; }
+    .pe-stock small { font-variant-numeric: tabular-nums; font-weight: 600; background: rgba(0,0,0,.22); padding: 1px 8px; border-radius: 99px; }
     .pe-status:empty { display: none; }
     .pe-status { display: flex; flex-direction: column; gap: 6px; min-width: 92px; }
-    .pe-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; animation: pop .25s var(--ease); }
-    .pe-chip.bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
-    .pe-chip .sy { font-size: 15px; line-height: 1; }
-    .pe-chip .sy.red { color: #D33A3A; }
-    .pe-card { width: 72px; height: 104px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 10px -6px rgba(0,0,0,.25); color: var(--ink); position: relative; user-select: none; flex: none; font-family: var(--font); }
-    .pe-card.red { color: #D33A3A; }
-    .pe-card .tl, .pe-card .br { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 700; font-size: 15px; letter-spacing: -.04em; }
-    .pe-card .tl { top: 6px; left: 6px; } .pe-card .br { bottom: 6px; right: 6px; transform: rotate(180deg); }
-    .pe-card .tl i, .pe-card .br i { font-style: normal; font-size: 13px; margin-top: 2px; }
-    .pe-card .pip { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; line-height: 1; }
-    .pe-card.face .pip { font-size: 26px; font-weight: 700; letter-spacing: -.04em; }
-    .pe-card.face .pip span { display: grid; place-items: center; width: 40px; height: 54px; border-radius: 6px; border: 1.5px solid currentColor; opacity: .9; }
-    .pe-card.joker .pip { font-size: 13px; font-weight: 700; letter-spacing: .14em; writing-mode: vertical-rl; text-transform: uppercase; color: var(--accent); }
-    .pe-card.joker .tl, .pe-card.joker .br { color: var(--accent); }
-    .pe-card.back { background: var(--accent); border-color: transparent; background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.14) 0 4px, transparent 4px 9px); box-shadow: inset 0 0 0 4px var(--accent), inset 0 0 0 5px rgba(255,255,255,.4), 0 1px 2px rgba(0,0,0,.08); }
+    .pe-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--p-cream); border: 2px solid var(--ill-ink); box-shadow: 0 2px 0 rgba(0,0,0,.25); font-size: 12.5px; font-weight: 650; color: var(--ill-ink); white-space: nowrap; animation: pop .25s var(--ease); }
+    .pe-chip.bad { background: var(--p-yellow); color: var(--ill-ink); }
+    .pe-chip .sy { display: inline-flex; color: var(--ill-ink); } .pe-chip .sy svg { width: 14px; height: 14px; }
+    .pe-chip .sy.red { color: var(--p-red); }
+    .pe-card { width: 72px; height: 104px; border-radius: 9px; background: #FFFCF3; border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.28); color: var(--ill-ink); position: relative; user-select: none; flex: none; font-family: var(--font); }
+    .pe-card.red { color: var(--p-red); }
+    .pe-card .tl, .pe-card .br { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: 1; font-weight: 800; font-size: 16px; letter-spacing: -.05em; }
+    .pe-card .tl { top: 5px; left: 5px; } .pe-card .br { bottom: 5px; right: 5px; transform: rotate(180deg); }
+    .pe-card .su { width: 12px; height: 12px; margin-top: 2px; }
+    .pe-card .pip { position: absolute; inset: 0; display: grid; place-items: center; }
+    .pe-card .pip .big { width: 40%; height: auto; filter: drop-shadow(0 1.5px 0 rgba(35,31,42,.25)); }
+    .pe-card .pip .fig { width: 58%; height: auto; }
+    .pe-card.joker { color: var(--p-purple); }
+    .pe-card.joker .tl, .pe-card.joker .br { font-size: 13px; }
+    .pe-card.back { background: #B83A33; border-color: var(--ill-ink);
+      background-image: radial-gradient(circle at 50% 50%, #F2C641 0 7px, var(--ill-ink) 7.5px 9px, transparent 9.5px),
+        repeating-linear-gradient(45deg, rgba(246,235,211,.35) 0 1.5px, transparent 1.5px 8px), repeating-linear-gradient(-45deg, rgba(246,235,211,.35) 0 1.5px, transparent 1.5px 8px);
+      box-shadow: inset 0 0 0 4px #FFFCF3, inset 0 0 0 5.5px var(--ill-ink), 0 3px 0 rgba(35,31,42,.28); }
+    .pe-card.empty { background: transparent; border: 2px dashed rgba(255,255,255,.35); box-shadow: none; }
     .pe-discard .pe-card { transform: rotate(var(--rot)); }
     .pe-discard .pe-card.in { animation: pe-in .38s var(--ease); }
     .pe-hand { display: flex; justify-content: center; width: 100%; padding: 14px 8px 4px; min-height: 126px; }
     .pe-slot { flex: 0 1 76px; min-width: 0; display: flex; }
     .pe-slot:last-child { flex: none; }
-    .pe-hand .pe-card { cursor: default; transition: transform .18s var(--ease), box-shadow .18s, opacity .18s; }
-    .pe-hand .pe-card.ok { cursor: pointer; transform: translateY(-10px); box-shadow: 0 0 0 2px var(--c, var(--accent)), 0 8px 18px -8px rgba(0,0,0,.35); }
-    .pe-hand .pe-card.ok:hover { transform: translateY(-16px); }
-    .pe-hand.mine .pe-card:not(.ok)::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; background: color-mix(in srgb, var(--bg) 42%, transparent); pointer-events: none; }
+    .pe-hand .pe-card { cursor: default; transition: transform .18s var(--ease), box-shadow .18s, filter .18s; }
+    .pe-hand .pe-card.ok { cursor: pointer; transform: translateY(-12px); box-shadow: 0 0 0 3px var(--p-yellow), 0 0 0 5px var(--ill-ink), 0 6px 0 3px rgba(35,31,42,.22); }
+    .pe-hand .pe-card.ok:hover { transform: translateY(-18px) rotate(-1.5deg); }
+    .pe-hand.mine .pe-card:not(.ok) { filter: brightness(.9) saturate(.75); }
     .pe-hand .pe-card.new { animation: pe-deal .4s var(--ease) both; }
     .pe-hand.backs .pe-slot { flex-basis: 26px; }
     .pe-actions { display: flex; gap: 8px; justify-content: center; min-height: 34px; }
@@ -235,10 +278,12 @@
     .pe-suits > div { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-lg); padding: 18px; display: flex; flex-direction: column; gap: 12px; align-items: center; animation: sheet .25s var(--ease); }
     .pe-suits b { font-size: 15px; }
     .pe-suits .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .pe-suits .row button { width: 64px; height: 72px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 28px; line-height: 1; color: var(--ink); transition: border-color .15s, transform .1s; }
-    .pe-suits .row button small { font-size: 11px; color: var(--muted); }
-    .pe-suits .row button.red { color: #D33A3A; }
-    .pe-suits .row button:hover { border-color: var(--ink); }
+    .pe-suits .row button svg { width: 30px; height: 30px; }
+    .pe-suits .row button { width: 64px; height: 72px; border-radius: 12px; border: 2px solid var(--ill-ink); background: #FFFCF3; box-shadow: 0 3px 0 rgba(35,31,42,.28); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 28px; line-height: 1; color: var(--ink); transition: border-color .15s, transform .1s; }
+    .pe-suits .row button small { font-size: 11px; color: #5B5560; }
+    .pe-suits .row button { color: var(--ill-ink); }
+    .pe-suits .row button.red { color: var(--p-red); }
+    .pe-suits .row button:hover { transform: translateY(-2px); }
     .pe-suits .row button:active { transform: scale(.95); }
     .pe-cover { width: 100%; max-width: 420px; padding: 22px; border-radius: 18px; border: 1px dashed var(--line-2); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; animation: fade .25s; }
     .pe-cover .av { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: color-mix(in srgb, var(--pc) 18%, var(--surface-2)); box-shadow: 0 0 0 3px var(--pc); }
@@ -256,8 +301,8 @@
       .pe-table { gap: 14px; padding: 14px 10px; }
       .pe-card, .pe-pile { width: 62px; height: 90px; }
       .pe-slot { flex-basis: 66px; }
-      .pe-card .pip { font-size: 28px; }
-      .pe-card.face .pip span { width: 34px; height: 46px; }
+      .pe-card .tl, .pe-card .br { font-size: 14px; }
+      .pe-card .su { width: 10px; height: 10px; }
       .pe-status { min-width: 0; }
     }
     `,
@@ -279,12 +324,12 @@
         const rot = (c, i) => { let x = 0; for (const ch of c) x = (x * 31 + ch.charCodeAt(0)) % 997; return ((x % 13) - 6) * 1.1 + (i % 2 ? 2 : -2) + 'deg'; };
 
         function cardEl(c) {
-          if (isJoker(c)) return h('div', { class: 'pe-card joker', 'aria-label': 'Joker' }, h('span', { class: 'tl' }, '★'), h('span', { class: 'pip' }, 'Joker'), h('span', { class: 'br' }, '★'));
-          const r = rank(c), sy = SUIT_SYM[suit(c)], face = 'BVH'.includes(r);
+          if (isJoker(c)) return h('div', { class: 'pe-card joker', 'aria-label': 'Joker' }, h('span', { class: 'tl' }, '★'), h('span', { class: 'pip', html: faceSvg('X') }), h('span', { class: 'br' }, '★'));
+          const r = rank(c), su = suit(c), face = 'BVH'.includes(r);
           return h('div', { class: 'pe-card' + (red(c) ? ' red' : '') + (face ? ' face' : ''), 'aria-label': cardName(c) },
-            h('span', { class: 'tl' }, r, h('i', null, sy)),
-            h('span', { class: 'pip' }, face ? h('span', null, r) : sy),
-            h('span', { class: 'br' }, r, h('i', null, sy)));
+            h('span', { class: 'tl', html: r + suitSvg(su) }),
+            h('span', { class: 'pip', html: face ? faceSvg(r, su) : suitSvg(su, 'big') }),
+            h('span', { class: 'br', html: r + suitSvg(su) }));
         }
         const back = () => h('div', { class: 'pe-card back' });
         const order = (c) => (isJoker(c) ? 100 : SUITS.indexOf(suit(c)) * 20 + RANKS.indexOf(rank(c)));
@@ -307,7 +352,7 @@
         function pickSuit(c) {
           const box = h('div', { class: 'pe-suits', onclick: (e) => { if (e.target === box) box.remove(); } },
             h('div', null, h('b', null, 'Welke kleur wordt het?'),
-              h('div', { class: 'row' }, SUITS.map((su) => h('button', { class: su === 'h' || su === 'r' ? 'red' : '', 'aria-label': SUIT_NAME[su], onclick: () => { box.remove(); doMove({ card: c, suit: su }); } }, SUIT_SYM[su], h('small', null, SUIT_NAME[su])))),
+              h('div', { class: 'row' }, SUITS.map((su) => h('button', { class: su === 'h' || su === 'r' ? 'red' : '', 'aria-label': SUIT_NAME[su], onclick: () => { box.remove(); doMove({ card: c, suit: su }); }, html: suitSvg(su) + '<small>' + SUIT_NAME[su] + '</small>' }))),
               h('button', { class: 'btn sm ghost', onclick: () => box.remove() }, 'Annuleren')));
           wrap.appendChild(box);
         }
@@ -346,13 +391,13 @@
           const over = !!info.result;
           wrap.querySelectorAll('.pe-suits').forEach((x) => x.remove());
           // tafel
-          stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card', style: { opacity: .3, borderStyle: 'dashed', boxShadow: 'none', background: 'transparent' } })), h('small', null, s.stock.length + ' over'));
+          stockBtn.replaceChildren(h('div', { class: 'pe-pile' }, s.stock.length ? back() : h('div', { class: 'pe-card empty' })), h('small', null, s.stock.length + ' over'));
           const shown = s.discard.slice(-3);
           const topChanged = !prevS || top(prevS) !== top(s) || prevS.discard.length !== s.discard.length;
           discardEl.replaceChildren(...shown.map((c, i) => { const e = cardEl(c); e.style.setProperty('--rot', rot(c, s.discard.length - shown.length + i)); if (i === shown.length - 1 && topChanged && prevS && s.log && s.log.a === 'play') e.classList.add('in'); return e; }));
           const chips = [];
           if (s.pending) chips.push(h('span', { class: 'pe-chip bad' }, 'Pakken: ' + s.pending));
-          if (s.suit) chips.push(h('span', { class: 'pe-chip' }, 'Kleur ', h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : '') }, SUIT_SYM[s.suit])));
+          if (s.suit) chips.push(h('span', { class: 'pe-chip' }, 'Kleur ', h('span', { class: 'sy' + (s.suit === 'h' || s.suit === 'r' ? ' red' : ''), html: suitSvg(s.suit), 'aria-label': SUIT_NAME[s.suit] })));
           if (s.free && !s.pending) chips.push(h('span', { class: 'pe-chip' }, 'Alles mag'));
           if (s.n > 2) chips.push(h('span', { class: 'pe-chip' }, s.dir > 0 ? 'Richting →' : 'Richting ←'));
           s.hands.forEach((hd, i) => { if (hd.length === 1 && !over) chips.push(h('span', { class: 'pe-chip bad' }, info.players[i].name + ': laatste kaart')); });

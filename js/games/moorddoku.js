@@ -1,22 +1,74 @@
-/* Moorddoku — moord-deductiepuzzel in een raster.
+/* Moorddoku: moord-deductiepuzzel op de plattegrond van een landhuis.
    Regels: elke rij en elke kolom bevat precies één persoon. Meubels blokkeren
    (tafel, plant, kast) of zijn betreedbaar (stoel, tapijt). De dader is de enige
-   verdachte die in dezelfde kamer staat als het slachtoffer. */
+   verdachte die in dezelfde kamer staat als het slachtoffer.
+   Vormgeving: platte illustratie. Elke kamer heeft een eigen vloer, wanden zijn dik,
+   meubels en portretten zijn kleine tekeningen met een donkere omlijning. */
 (function () {
   const NAMES = ['Anna', 'Bram', 'Cato', 'Daan', 'Eva', 'Floor', 'Gijs', 'Hugo'];
   const VICTIMS = ['Victor', 'Vera', 'Valentijn', 'Vivian', 'Vincent'];
-  const COLORS = ['#6E56CF', '#0E9F6E', '#D97706', '#0891B2', '#DB2777', '#4F46E5', '#65A30D'];
   const ROOMS = ['Keuken', 'Bibliotheek', 'Salon', 'Hal', 'Serre', 'Eetkamer', 'Studeerkamer', 'Wijnkelder', 'Biljartkamer', 'Balzaal'];
-  // kamers in grijstinten: de dikke wanden doen het werk, kleur blijft voor de verdachten
-  const SHADES = [0, 7, 3.5, 10.5, 1.5, 8.5, 5, 12];
-  const roomBg = (r, extra) => `color-mix(in srgb, var(--ink) ${SHADES[r % SHADES.length] + (extra || 0)}%, var(--surface))`;
+  // elke kamer heeft vast dezelfde vloer; [klasse, kleur voor het labeltje in de aanwijzingen]
+  const FLOOR = {
+    Keuken: ['checker', '#E3A28E'], Bibliotheek: ['darkwood', '#C99560'], Salon: ['wood', '#E7C595'],
+    Hal: ['tiles', '#F3E1A9'], Serre: ['garden', '#A9D4B5'], Eetkamer: ['parquet', '#DDB582'],
+    Studeerkamer: ['carpet', '#AFC1DA'], Wijnkelder: ['stone', '#CFC2B2'], Biljartkamer: ['mint', '#B9DDD7'],
+    Balzaal: ['marble', '#DCCFEA'],
+  };
   const LET = 'ABCDEFGH';
+  const floorOf = (name) => FLOOR[name] || ['wood', '#E7C595'];
+
+  /* ---------- personages: platte portretjes zonder gezicht, elk met een eigen silhouet ---------- */
+  const INK = '#231F2A';
+  const LOOK = {
+    Anna: { bg: '#D6453D', shirt: '#F6EBD3', skin: '#F1C7A5', hair: '#5A3522', style: 'long' },
+    Bram: { bg: '#3A78C9', shirt: '#22324F', skin: '#D9A27A', hair: '#2B2420', style: 'beard' },
+    Cato: { bg: '#F2C641', shirt: '#2E9C9A', skin: '#A86B47', hair: '#1E1A1A', style: 'bun' },
+    Daan: { bg: '#4E9F5E', shirt: '#F6EBD3', skin: '#F5D5BC', hair: '#C7782E', style: 'glasses' },
+    Eva: { bg: '#E0679A', shirt: '#22324F', skin: '#E8B48E', hair: '#E3B85C', style: 'bob' },
+    Floor: { bg: '#2E9C9A', shirt: '#F2C641', skin: '#8C5538', hair: '#1E1A1A', style: 'curly' },
+    Gijs: { bg: '#EE8E33', shirt: '#7B5CC8', skin: '#F1C7A5', hair: '#8A5A35', style: 'mustache' },
+    Hugo: { bg: '#7B5CC8', shirt: '#F6EBD3', skin: '#C68B62', hair: '#B5B5B5', style: 'bald' },
+  };
+  const VICTIM_STYLE = { Victor: 'mustache', Vera: 'bob', Valentijn: 'short', Vivian: 'long', Vincent: 'bald' };
+  const look = (name, victim) => victim
+    ? { bg: '#ECE6DA', shirt: '#9B948A', skin: '#DCD6CC', hair: '#8F887F', style: VICTIM_STYLE[name] || 'short', victim: true }
+    : LOOK[name] || { bg: '#3A78C9', shirt: '#22324F', skin: '#F1C7A5', hair: '#2B2420', style: 'short' };
+  /** Portret in viewBox 0 0 40 40: achtergrond, schouders, hoofd en haar. */
+  function portrait(lk) {
+    const s = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"`;
+    const hair = (d) => `<path d="${d}" fill="${lk.hair}" ${s}/>`;
+    const back = {
+      long: hair('M11.5 17c0-7 3.5-10.5 8.5-10.5S28.5 10 28.5 17v13h-17z'),
+      bob: hair('M11.5 18c0-7.5 3.5-11 8.5-11s8.5 3.5 8.5 11v6h-17z'),
+      curly: `<g fill="${lk.hair}" ${s}><circle cx="13" cy="14" r="4"/><circle cx="27" cy="14" r="4"/><circle cx="12.5" cy="20" r="3.6"/><circle cx="27.5" cy="20" r="3.6"/></g>`,
+    }[lk.style] || '';
+    const front = {
+      short: hair('M13 16.5c0-6 3-8.5 7-8.5s7 2.5 7 8.5c-2-2.5-4.5-3.5-7-3.5s-5 1-7 3.5z'),
+      beard: hair('M13 16.5c0-6 3-8.5 7-8.5s7 2.5 7 8.5c-2-2.5-4.5-3.5-7-3.5s-5 1-7 3.5z') + hair('M13.2 18.5c.5 5 3 7.5 6.8 7.5s6.3-2.5 6.8-7.5c-1.5 2-3.8 2.6-6.8 2.6s-5.3-.6-6.8-2.6z'),
+      mustache: hair('M13 16.5c0-6 3-8.5 7-8.5s7 2.5 7 8.5c-2-2.5-4.5-3.5-7-3.5s-5 1-7 3.5z') + hair('M15.5 21.3c1.6-1.4 3-1.5 4.5-.5 1.5-1 2.9-.9 4.5.5-1.6.8-3 .9-4.5.2-1.5.7-2.9.6-4.5-.2z'),
+      glasses: hair('M13 16.5c0-6 3-8.5 7-8.5s7 2.5 7 8.5c-2-2.5-4.5-3.5-7-3.5s-5 1-7 3.5z') + `<g fill="rgba(255,255,255,.55)" ${s}><circle cx="16.6" cy="18" r="2.3"/><circle cx="23.4" cy="18" r="2.3"/></g><path d="M18.9 18h2.2" ${s}/>`,
+      bun: `<circle cx="20" cy="6.8" r="3.4" fill="${lk.hair}" ${s}/>` + hair('M13 17c0-6 3-9 7-9s7 3 7 9c-1.5-3-4-4.5-7-4.5S14.5 14 13 17z'),
+      long: hair('M13 17c0-6 3-9 7-9s7 3 7 9c-3-1-5-3-6.5-5.5C19 14 16 16 13 17z'),
+      bob: hair('M12.8 18c0-6.5 3.2-9.5 7.2-9.5s7.2 3 7.2 9.5c-2.5-1-4.5-2.8-5.5-5-1.8 2.6-5 4.3-8.9 5z'),
+      curly: `<g fill="${lk.hair}" ${s}><circle cx="15" cy="10.5" r="3.6"/><circle cx="20" cy="8.6" r="3.8"/><circle cx="25" cy="10.5" r="3.6"/></g>`,
+      bald: `<path d="M13.3 15.5c-1.4 1-1.6 4.2-.2 5.4M26.7 15.5c1.4 1 1.6 4.2.2 5.4" stroke="${lk.hair}" stroke-width="3" stroke-linecap="round" fill="none"/>` + `<g fill="rgba(255,255,255,.55)" ${s}><circle cx="16.6" cy="18" r="2.3"/><circle cx="23.4" cy="18" r="2.3"/></g><path d="M18.9 18h2.2" ${s}/>`,
+    }[lk.style] || '';
+    return `<rect x="0" y="0" width="40" height="40" fill="${lk.bg}"/>` +
+      (lk.victim ? '' : `<path d="M0 40V30l40-14v24z" fill="rgba(255,255,255,.12)"/>`) + back +
+      `<path d="M7 41c0-8 5.5-12.5 13-12.5S33 33 33 41z" fill="${lk.shirt}" ${s}/>` +
+      `<path d="M17 23h6v6.5c-1 1-2 1.4-3 1.4s-2-.4-3-1.4z" fill="${lk.skin}" ${s}/>` +
+      `<ellipse cx="20" cy="17.5" rx="7" ry="8" fill="${lk.skin}" ${s}/>` + front;
+  }
+
+  /* ---------- meubels, van bovenaf getekend (viewBox 0 0 40 40) ---------- */
+  const st = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"`;
   const FURN = {
-    stoel: { stand: true, de: 'een stoel', art: '<path d="M8 3v18M8 13h8v8M8 9h0"/><path d="M8 13h8"/>' },
-    tapijt: { stand: true, de: 'een tapijt', art: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M8 6v12M16 6v12"/>' },
-    tafel: { stand: false, de: 'een tafel', art: '<path d="M3 10h18M6 10v9M18 10v9M4 10l2-3h12l2 3"/>' },
-    plant: { stand: false, de: 'een plant', art: '<path d="M8 15h8l-1 6H9z"/><path d="M12 15V9M12 11c-3 0-5-2-5-5 3 0 5 2 5 5zM12 9c0-3 2-5 5-5 0 3-2 5-5 5z"/>' },
-    kast: { stand: false, de: 'een kast', art: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M12 3v18M10 11v2M14 11v2"/>' },
+    stoel: { stand: true, de: 'een stoel', art: `<rect x="7" y="7" width="26" height="27" rx="5" fill="#F3E6C8" ${st}/><rect x="7" y="7" width="26" height="8" rx="4" fill="#E9D6AE" ${st}/><rect x="7" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><rect x="27" y="13" width="6" height="21" rx="3" fill="#E9D6AE" ${st}/><path d="M15 19h10" stroke="rgba(35,31,42,.25)" stroke-width="1.4" stroke-linecap="round"/>` },
+    tapijt: { stand: true, de: 'een tapijt', art: `<rect x="5" y="7" width="30" height="26" rx="1.5" fill="#B9483F" ${st}/><rect x="8.5" y="10.5" width="23" height="19" fill="none" stroke="#F3D9A4" stroke-width="1.4" stroke-dasharray="2.2 1.6"/><path d="M20 13.5l5.5 6.5-5.5 6.5-5.5-6.5z" fill="#F2C641" ${st}/><path d="M7 7V4.5M11 7V4.5M15 7V4.5M19 7V4.5M23 7V4.5M27 7V4.5M31 7V4.5M7 33v2.5M11 33v2.5M15 33v2.5M19 33v2.5M23 33v2.5M27 33v2.5M31 33v2.5" stroke="${INK}" stroke-width="1.2" stroke-linecap="round"/>` },
+    tafel: { stand: false, de: 'een tafel', art: `<circle cx="20" cy="20.5" r="15" fill="#E2B77A" ${st}/><circle cx="20" cy="20.5" r="11" fill="none" stroke="rgba(122,78,36,.35)" stroke-width="1.3"/><path d="M11 17c3-1 5-1 7 0M23 26c3 1 5 0 6.5-1.5" stroke="rgba(122,78,36,.35)" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="20" cy="20.5" r="5" fill="#F6EBD3" ${st}/><g fill="#E0679A" ${st} stroke-width="1.2"><circle cx="18.2" cy="19.2" r="1.9"/><circle cx="21.9" cy="19.4" r="1.9"/><circle cx="20" cy="22.3" r="1.9"/></g>` },
+    plant: { stand: false, de: 'een plant', art: `<g fill="#9CC9B0" ${st}><path d="M20 22C16 16 9.5 14 5 15c3 1.5 7 4 10 8z"/><path d="M20 22c4-6 10.5-8 15-7-3 1.5-7 4-10 8z"/><path d="M20 22c-3.5-6-3-12.5 0-17 3 4.5 3.5 11 0 17z"/><path d="M20 22c-5-4-10-10-9.5-15 3.5 2.5 7 8 9.5 15z"/><path d="M20 22c5-4 10-10 9.5-15-3.5 2.5-7 8-9.5 15z"/></g><path d="M11.5 23h17l-2.2 12h-12.6z" fill="#C8643B" ${st}/><rect x="10.5" y="21" width="19" height="4" rx="1.2" fill="#DE7C52" ${st}/>` },
+    kast: { stand: false, de: 'een kast', art: `<rect x="5" y="5" width="30" height="30" rx="1.5" fill="#8A5A35" ${st}/><rect x="8" y="8" width="24" height="10.5" fill="#5E3B22"/><rect x="8" y="21.5" width="24" height="10.5" fill="#5E3B22"/><g ${st} stroke-width="1.1"><rect x="9" y="9.5" width="3" height="9" fill="#D6453D"/><rect x="12" y="10.5" width="3" height="8" fill="#F6EBD3"/><rect x="15" y="9.5" width="2.6" height="9" fill="#3A78C9"/><rect x="17.6" y="11" width="3" height="7.5" fill="#F2C641"/><rect x="24" y="10" width="3" height="8.5" fill="#4E9F5E"/><rect x="27" y="9.5" width="3" height="9" fill="#F6EBD3"/><rect x="9" y="23" width="3" height="9" fill="#F2C641"/><rect x="12" y="23.5" width="3" height="8.5" fill="#4E9F5E"/><rect x="18" y="22.5" width="3" height="9.5" fill="#D6453D"/><rect x="21" y="23.5" width="3" height="8.5" fill="#F6EBD3"/><rect x="24" y="22.5" width="3" height="9.5" fill="#3A78C9"/></g><path d="M8 18.5h24M8 32h24" ${st}/>` },
   };
   const LEVELS = {
     easy: { n: 5, rooms: 4, min: 0, label: 'Makkelijk' },
@@ -222,47 +274,94 @@
   }
 
   const css = `
-  .md { width: 100%; display: grid; gap: 16px; align-items: start; justify-items: center; }
-  @media (min-width: 760px) { .md { grid-template-columns: minmax(0, 1fr) 280px; justify-items: stretch; } .md .md-side { position: sticky; top: 76px; } }
-  .md-left { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
-  .md-boardwrap { display: grid; grid-template-columns: 18px 1fr; grid-template-rows: 18px 1fr; gap: 4px; width: min(100%, 460px); }
-  .md-lbl { display: grid; font-size: 11px; color: var(--muted); font-weight: 600; text-align: center; }
+  .md { width: 100%; display: grid; gap: 18px; align-items: start; justify-items: center; }
+  @media (min-width: 760px) { .md { grid-template-columns: minmax(0, 1fr) 300px; justify-items: stretch; } .md .md-side { position: sticky; top: 76px; } }
+  .md-left { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+  .md-boardwrap { display: grid; grid-template-columns: 16px 1fr; grid-template-rows: 16px 1fr; gap: 5px; width: min(100%, 500px); }
+  .md-lbl { display: grid; font-size: 11px; color: var(--muted); font-weight: 650; text-align: center; }
   .md-lbl span { display: grid; place-items: center; }
-  .md-board { display: grid; gap: 1px; background: var(--line); border: 2px solid var(--ink); border-radius: 8px; overflow: hidden; aspect-ratio: 1; }
-  .md-cell { position: relative; display: grid; place-items: center; cursor: pointer; transition: background .15s; }
-  .md-cell .rn { position: absolute; top: 2px; left: 4px; font-size: 8.5px; font-weight: 650; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); opacity: .7; pointer-events: none; white-space: nowrap; z-index: 1; }
-  .md-cell .fu { width: 46%; height: 46%; color: var(--ink-2); opacity: .75; }
-  .md-cell.block .fu { opacity: .9; }
+  .md-board { position: relative; display: grid; gap: 0; background: ${INK}; border: 6px solid ${INK}; border-radius: 8px; aspect-ratio: 1; box-shadow: 0 6px 0 var(--ill-shadow); }
+  .md-cell { position: relative; display: grid; place-items: center; cursor: pointer; overflow: hidden; }
+  .md-cell > * { grid-area: 1 / 1; }
+  .md-cell::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; transition: background .15s; }
+  .md-cell:hover:not(.block)::before { background: rgba(255, 255, 255, .22); }
   .md-cell.block { cursor: not-allowed; }
-  .md-cell.block::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); }
-  .md-cell.rug::after { content: ""; position: absolute; inset: 14%; border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent); border-radius: 3px; pointer-events: none; }
-  .md-cell.rug .fu { display: none; }
-  .md-cell.dim { background-image: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 6%, transparent) 5px 6px); }
-  .md-cell.has .fu { position: absolute; right: 2px; bottom: 2px; width: 30%; height: 30%; opacity: .55; }
-  .md-cell .x { width: 34%; height: 34%; color: var(--muted); opacity: .8; }
-  .md-cell:hover:not(.block) { filter: brightness(.97); }
-  .md-av { width: 68%; aspect-ratio: 1; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 680; font-size: clamp(11px, 3.4vw, 17px); box-shadow: 0 2px 6px rgba(0,0,0,.18); animation: pop .25s var(--ease); z-index: 2; position: relative; }
-  .md-av.victim { background: var(--surface) !important; color: var(--bad); box-shadow: 0 0 0 2px var(--bad) inset, 0 2px 6px rgba(0,0,0,.12); }
-  .md-av.wrong { box-shadow: 0 0 0 3px var(--bad), 0 2px 6px rgba(0,0,0,.18); }
-  .md-roster { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; max-width: 460px; }
-  .md-p { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px 0 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 13.5px; font-weight: 560; transition: all .15s; }
-  .md-p .md-av { width: 28px; font-size: 12px; animation: none; box-shadow: none; }
+  .md-cell.dim::before { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(35, 31, 42, .1) 6px 7.5px), linear-gradient(rgba(35, 31, 42, .16), rgba(35, 31, 42, .16)); }
+  .md-cell.crime::before { background: rgba(214, 69, 61, .22); animation: md-crime 1.4s ease-in-out infinite alternate; }
+  @keyframes md-crime { from { opacity: .4; } to { opacity: 1; } }
+  .md-cell .fu { width: 90%; height: 90%; color: ${INK}; }
+  .md-cell .x { width: 46%; height: 46%; color: ${INK}; opacity: .75; z-index: 2; stroke-width: 3; }
+  .md-pt { position: relative; z-index: 2; width: 76%; aspect-ratio: 1; border: 2px solid ${INK}; border-radius: 4px; overflow: hidden; background: #fff; box-shadow: 0 3px 0 rgba(35, 31, 42, .4); animation: pop .25s var(--ease); }
+  .md-pt svg { display: block; width: 100%; height: 100%; }
+  .md-pt b { position: absolute; right: -1px; bottom: -1px; background: #fff; color: ${INK}; border-top: 2px solid ${INK}; border-left: 2px solid ${INK}; border-top-left-radius: 4px; font-size: clamp(8px, 2.1vw, 11px); line-height: 1.25; padding: 0 3px 0 4px; font-weight: 800; }
+  .md-pt.victim b { background: #D6453D; color: #fff; }
+  .md-pt.wrong { outline: 3px solid var(--bad); outline-offset: 1px; animation: shake .35s; }
+  .md-rooms { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .md-rl { position: absolute; transform: translate(-50%, -50%); background: #fff; color: ${INK}; border: 1.6px solid ${INK}; border-radius: 99px; padding: 1px 7px; font: 800 clamp(7.5px, 1.9vw, 10.5px)/1.3 var(--font); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 2px 0 rgba(35, 31, 42, .35); }
+  .md-rl.bottom { transform: translate(-50%, calc(-100% - 3px)); }
+
+  /* vloeren: patronen per vakje, naadloos omdat elk vakje even groot is */
+  .fl-wood { background-color: #E7C595; background-image: repeating-linear-gradient(90deg, transparent 0 calc(33.333% - 1px), rgba(122, 78, 36, .42) calc(33.333% - 1px) 33.333%), repeating-linear-gradient(90deg, transparent 0 4px, rgba(122, 78, 36, .07) 4px 5px), linear-gradient(transparent 62%, rgba(122, 78, 36, .35) 62% calc(62% + 1px), transparent 0); }
+  .fl-darkwood { background-color: #C99560; background-image: repeating-linear-gradient(180deg, transparent 0 calc(25% - 1px), rgba(80, 48, 20, .45) calc(25% - 1px) 25%), repeating-linear-gradient(180deg, transparent 0 3px, rgba(80, 48, 20, .08) 3px 4px); }
+  .fl-checker { background: conic-gradient(#C8705A 0 25%, #EDB9A6 0 50%, #C8705A 0 75%, #EDB9A6 0) 0 0 / 50% 50%; }
+  .fl-garden { background: #A9D4B5 url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><g fill='none' stroke='%2378AE8A' stroke-width='1.6' stroke-linecap='round'><path d='M6 12c2-3 4-4 7-4M9 13c0-3 1-6 3-8'/><path d='M26 30c2-3 4-4 7-4M29 31c0-3 1-6 3-8'/><path d='M27 9c1.5 1 3 1 4.5 0M29 6v4'/><path d='M8 31c1.5 1 3 1 4.5 0M10 28v4'/></g><g fill='%238EC09E'><ellipse cx='20' cy='20' rx='2.6' ry='1.2' transform='rotate(-30 20 20)'/><ellipse cx='36' cy='18' rx='2.2' ry='1' transform='rotate(25 36 18)'/><ellipse cx='17' cy='36' rx='2.2' ry='1' transform='rotate(-10 17 36)'/></g></svg>") 0 0 / 100% 100%; }
+  .fl-tiles { background-color: #F3E1A9; background-image: linear-gradient(rgba(176, 135, 62, .5) 1px, transparent 1px), linear-gradient(90deg, rgba(176, 135, 62, .5) 1px, transparent 1px), radial-gradient(circle at 50% 50%, #E5C072 0 10%, transparent 11%); background-size: 50% 50%; }
+  .fl-parquet { background-color: #DDB582; background-image: repeating-linear-gradient(90deg, rgba(110, 70, 35, .22) 0 1px, transparent 1px 12.5%), conic-gradient(#D3A46B 0 25%, #E7C79B 0 50%, #D3A46B 0 75%, #E7C79B 0); background-size: 100% 50%, 50% 50%; }
+  .fl-carpet { background-color: #AFC1DA; background-image: radial-gradient(circle, rgba(34, 50, 79, .28) 0 1.3px, transparent 1.8px); background-size: 25% 25%; }
+  .fl-stone { background: linear-gradient(rgba(100, 82, 62, .45) 1px, transparent 1px) 0 0 / 100% 50%, linear-gradient(90deg, rgba(100, 82, 62, .45) 1px, transparent 1px) 0 0 / 50% 100%, conic-gradient(#CFC2B2 0 25%, #C2B3A0 0 50%, #CFC2B2 0 75%, #C2B3A0 0) 0 0 / 50% 50%; }
+  .fl-mint { background-color: #BCE0DA; background-image: linear-gradient(rgba(46, 120, 110, .4) 1px, transparent 1px), linear-gradient(90deg, rgba(46, 120, 110, .4) 1px, transparent 1px), linear-gradient(45deg, transparent 42%, #9ACFC6 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, #9ACFC6 42% 58%, transparent 58%); background-size: 50% 50%; }
+  .fl-marble { background-color: #EDE5F5; background-image: linear-gradient(45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%), linear-gradient(-45deg, #CDBDE2 25%, transparent 25% 75%, #CDBDE2 75%); background-size: 50% 50%; }
+
+  .md-roster { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; width: 100%; max-width: 500px; }
+  .md-p { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 5px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font-size: 13.5px; font-weight: 600; transition: border-color .15s, opacity .15s, transform .15s; }
+  .md-p:active { transform: translateY(1px); }
+  .md-p .mini { width: 28px; height: 28px; border: 1.6px solid ${INK}; border-radius: 4px; overflow: hidden; flex: none; }
+  .md-p .mini svg { display: block; width: 100%; height: 100%; }
   .md-p.sel { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
-  .md-p.placed { opacity: .45; }
+  .md-p.placed { opacity: .42; }
   .md-p.placed.sel { opacity: 1; }
-  .md-side { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 10px; }
-  .md-clues { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
-  .md-clues h4 { margin: 0; padding: 12px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
-  .md-clue { display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; line-height: 1.4; transition: opacity .15s, background .15s; align-items: flex-start; }
+  .md-side { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 12px; }
+  .md-clues { background: var(--p-paper); color: ${INK}; border: 2px solid ${INK}; border-radius: 8px; box-shadow: 0 5px 0 var(--ill-shadow); overflow: hidden; }
+  .md-clues h4 { margin: 0; padding: 12px 14px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 800; letter-spacing: -.01em; border-bottom: 2px solid ${INK}; }
+  .md-clues h4 small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #B23A33; border: 1.6px solid #B23A33; border-radius: 4px; padding: 1px 6px; transform: rotate(-3deg); }
+  .md-clue { display: flex; gap: 10px; padding: 9px 14px; border-bottom: 1px dashed rgba(35, 31, 42, .2); cursor: pointer; font-size: 14px; line-height: 1.5; transition: opacity .15s, background .15s; align-items: flex-start; }
   .md-clue:last-child { border-bottom: 0; }
-  .md-clue:hover { background: var(--surface-2); }
-  .md-clue .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; }
-  .md-clue.done { opacity: .38; }
-  .md-clue.done span.t { text-decoration: line-through; }
-  .md-clue b { font-weight: 640; }
-  .md-clue i { font-style: normal; font-weight: 600; padding: 0 4px; border-radius: 4px; }
+  .md-clue:hover { background: rgba(35, 31, 42, .045); }
+  .md-clue .num { flex: none; width: 18px; font-size: 11px; font-weight: 800; color: rgba(35, 31, 42, .45); margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .md-clue.done { opacity: .4; }
+  .md-clue.done span.t { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .md-who { display: inline-flex; align-items: center; gap: 4px; font-weight: 750; white-space: nowrap; }
+  .md-who i { display: inline-block; width: 17px; height: 17px; border: 1.3px solid ${INK}; border-radius: 3px; overflow: hidden; vertical-align: -3px; }
+  .md-who i svg { display: block; width: 100%; height: 100%; }
+  .md-who.victim { color: #B23A33; }
+  .md-room { display: inline-block; font-weight: 700; padding: 0 6px; border: 1.3px solid ${INK}; border-radius: 4px; line-height: 1.35; }
   .md-rule { font-size: 12.5px; color: var(--muted); padding: 2px 4px; line-height: 1.5; }
+  .md-mini { display: grid; grid-template-columns: repeat(5, 1fr); width: min(220px, 72%); aspect-ratio: 1; background: ${INK}; border: 4px solid ${INK}; border-radius: 6px; box-shadow: 0 4px 0 var(--ill-shadow); }
+  .md-mini > div { position: relative; display: grid; place-items: center; }
+  .md-mini > div > * { grid-area: 1 / 1; }
+  .md-mini .fu { width: 88%; height: 88%; color: ${INK}; }
+  .md-mini .md-pt { width: 74%; border-width: 1.5px; border-radius: 3px; box-shadow: 0 2px 0 rgba(35, 31, 42, .4); animation: none; }
   `;
+
+  const LETTER = (name) => name[0];
+  /** Wanden: dikke binnenschaduw aan de kanten waar de buurman in een andere kamer ligt. */
+  function walls(reg, N, i) {
+    const r = reg[i], x = i % N, y = (i / N) | 0, sh = [], W = '2.5px', C = INK;
+    if (y > 0 && reg[i - N] !== r) sh.push(`inset 0 ${W} 0 ${C}`);
+    if (x > 0 && reg[i - 1] !== r) sh.push(`inset ${W} 0 0 ${C}`);
+    if (y < N - 1 && reg[i + N] !== r) sh.push(`inset 0 -${W} 0 ${C}`);
+    if (x < N - 1 && reg[i + 1] !== r) sh.push(`inset -${W} 0 0 ${C}`);
+    // dunne voeg tussen vakjes binnen dezelfde kamer
+    if (x < N - 1 && reg[i + 1] === r) sh.push('inset -1px 0 0 rgba(35,31,42,.12)');
+    if (y < N - 1 && reg[i + N] === r) sh.push('inset 0 -1px 0 rgba(35,31,42,.12)');
+    return sh.join(',');
+  }
+  function tile(name, victim, extra) {
+    const el = App.h('div', { class: 'md-pt' + (victim ? ' victim' : '') + (extra || '') });
+    el.appendChild(App.svg(portrait(look(name, victim)), null, '0 0 40 40'));
+    el.appendChild(App.h('b', null, victim ? '†' : LETTER(name)));
+    return el;
+  }
 
   App.register({
     id: 'moorddoku',
@@ -273,13 +372,16 @@
     /** Illustratie voor 'Uitgelicht': een klein plattegrondje met kamers, verdachten en het slachtoffer. */
     preview() {
       const h = App.h;
-      const rooms = ['a','a','b','b','b','a','a','b','c','c','d','d','e','c','c','d','d','e','e','c','d','e','e','e','c'];
-      const who = { 1: ['A'], 8: ['B'], 12: ['C'], 15: ['D'], 23: ['E'] };
-      return h('div', { class: 'mini-board', style: { gridTemplateColumns: 'repeat(5, 1fr)' } }, rooms.map((r, i) => {
-        const cell = h('div', { style: { background: (r.charCodeAt(0) % 2) ? 'var(--surface)' : 'var(--surface-2)' } });
-        if (who[i]) cell.append(h('span', { class: 'av', style: { background: 'var(--ink)', color: 'var(--bg)' } }, who[i][0]));
-        if (i === 19) cell.append(h('span', { class: 'av', style: { background: 'var(--accent)' } }, '?'));
-        if (i === 6 || i === 17) cell.append(h('span', { style: { color: 'var(--muted)', fontSize: '15px', fontWeight: 700 } }, '×'));
+      App.injectCss('moorddoku', css);
+      const reg = [0, 0, 1, 1, 1, 0, 0, 1, 2, 2, 3, 3, 4, 2, 2, 3, 3, 4, 4, 2, 3, 4, 4, 4, 2];
+      const fl = ['wood', 'garden', 'checker', 'tiles', 'marble'];
+      const furn = { 0: 'plant', 7: 'kast', 11: 'stoel', 14: 'tafel', 20: 'tapijt', 22: 'plant' };
+      const who = { 1: 'Anna', 8: 'Daan', 12: 'Eva', 15: 'Gijs', 23: 'Floor' };
+      return h('div', { class: 'md-mini' }, reg.map((r, i) => {
+        const cell = h('div', { class: 'fl-' + fl[r], style: { boxShadow: walls(reg, 5, i).replace(/2\.5px/g, '1.8px') } });
+        if (furn[i]) cell.appendChild(App.svg(FURN[furn[i]].art, 'fu', '0 0 40 40'));
+        if (who[i]) cell.appendChild(tile(who[i], false));
+        if (i === 19) cell.appendChild(tile('Victor', true));
         return cell;
       }));
     },
@@ -289,15 +391,15 @@
     tags: 'moord detective murder deductie sudoku',
     icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/><circle cx="10.5" cy="9" r="1.8"/><path d="M7.3 13.6c.7-1.3 1.8-2 3.2-2s2.5.7 3.2 2"/>',
     bestLabel: (s) => { const v = s.get('stat:solved', 0); return v ? v + ' opgelost' : null; },
-    help: `<p>Er is een moord gepleegd in het landhuis. Het huis is een raster met kamers. Zet iedere persoon op het juiste vakje met behulp van de aanwijzingen.</p>
+    help: `<p>Er is een moord gepleegd in het landhuis. Je ziet de plattegrond van bovenaf: dikke muren scheiden de kamers. Zet iedere persoon op het juiste vakje met behulp van de aanwijzingen.</p>
       <h3>Regels</h3><ul>
       <li>In elke <b>rij</b> en elke <b>kolom</b> staat precies één persoon.</li>
-      <li>Op een <b>tafel</b>, <b>plant</b> of <b>kast</b> kan niemand staan. Een <b>stoel</b> en een <b>tapijt</b> (gestippeld vak) wel.</li>
+      <li>Op een <b>tafel</b>, <b>plant</b> of <b>kast</b> kan niemand staan. Op een <b>stoel</b> en een <b>tapijt</b> wel.</li>
       <li>"Naast" betekent direct boven, onder, links of rechts.</li>
       <li>Alle aanwijzingen zijn waar en er is precies één oplossing.</li>
-      <li>De <b>dader</b> is de enige verdachte die in dezelfde kamer stond als het slachtoffer.</li></ul>
+      <li>De <b>dader</b> is de enige verdachte die in dezelfde kamer stond als het slachtoffer (†).</li></ul>
       <h3>Bediening</h3><ul>
-      <li>Kies een persoon onder het raster en tik op een vakje om die persoon te plaatsen. Tik nog eens om weg te halen.</li>
+      <li>Kies een persoon onder de plattegrond en tik op een vakje om die persoon te plaatsen. Tik nog eens om weg te halen.</li>
       <li>Schakel naar <b>Kruisje</b> om vakjes uit te sluiten.</li>
       <li>Tik op een aanwijzing om hem af te strepen.</li></ul>`,
     css,
@@ -340,34 +442,46 @@
       const clueBox = h('div', { class: 'md-clues' });
       const msg = h('div', { class: 'g-msg' });
 
-      const N = pz.N, ev = evaluator(pz);
+      const N = pz.N;
       boardEl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
       colLbl.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
       rowLbl.style.gridTemplateRows = `repeat(${N}, 1fr)`;
       for (let i = 0; i < N; i++) { colLbl.appendChild(h('span', null, LET[i])); rowLbl.appendChild(h('span', null, i + 1)); }
 
-      // room label positions: first cell (reading order) of each room
-      const firstOf = {};
-      pz.reg.forEach((r, i) => { if (firstOf[r] == null) firstOf[r] = i; });
-
-      const avatar = (p, extra) => h('span', { class: 'md-av' + (p === pz.victim ? ' victim' : '') + (extra || ''), style: { background: COLORS[p % COLORS.length] } }, pz.names[p][0]);
-
+      const isVictim = (p) => p === pz.victim;
       const cells = range(N * N).map((i) => {
-        const r = pz.reg[i], x = i % N, y = (i / N) | 0, sh = [];
-        if (y > 0 && pz.reg[i - N] !== r) sh.push('inset 0 2px 0 var(--ink)');
-        if (x > 0 && pz.reg[i - 1] !== r) sh.push('inset 2px 0 0 var(--ink)');
-        if (y < N - 1 && pz.reg[i + N] !== r) sh.push('inset 0 -1px 0 var(--ink)');
-        if (x < N - 1 && pz.reg[i + 1] !== r) sh.push('inset -1px 0 0 var(--ink)');
-        const f = pz.furn[i];
+        const r = pz.reg[i], f = pz.furn[i];
         const el = h('div', {
-          class: 'md-cell' + (f && !FURN[f].stand ? ' block' : '') + (f === 'tapijt' ? ' rug' : ''),
-          style: { background: roomBg(r), boxShadow: sh.join(',') },
+          class: 'md-cell fl-' + floorOf(pz.rooms[r])[0] + (f && !FURN[f].stand ? ' block' : ''),
+          style: { boxShadow: walls(pz.reg, N, i) },
           onclick: () => tapCell(i),
+          role: 'button',
+          'aria-label': pz.rooms[r] + ', ' + LET[i % N] + ((i / N | 0) + 1) + (f ? ', ' + f : ''),
         });
         el.title = pz.rooms[r] + (f ? ' · ' + f : '');
         return el;
       });
       cells.forEach((c) => boardEl.appendChild(c));
+
+      // kamerlabels: midden van de langste aaneengesloten strook in de onderste rij van elke kamer,
+      // op de muur als er een kamer onder ligt, anders net binnen de buitenmuur
+      const labels = h('div', { class: 'md-rooms' });
+      pz.rooms.forEach((name, r) => {
+        let maxY = -1;
+        pz.reg.forEach((rr, i) => { if (rr === r) maxY = Math.max(maxY, (i / N) | 0); });
+        let best = null, run = null;
+        for (let x = 0; x <= N; x++) {
+          const inRoom = x < N && pz.reg[maxY * N + x] === r;
+          if (inRoom) run = run ? [run[0], x] : [x, x];
+          if ((!inRoom || x === N) && run) { if (!best || run[1] - run[0] > best[1] - best[0]) best = run; run = null; }
+        }
+        const bottom = maxY === N - 1;
+        labels.appendChild(h('span', {
+          class: 'md-rl' + (bottom ? ' bottom' : ''),
+          style: { left: ((best[0] + best[1] + 1) / 2 / N) * 100 + '%', top: ((maxY + 1) / N) * 100 + '%' },
+        }, name));
+      });
+      boardEl.appendChild(labels);
 
       function renderCells() {
         const usedR = new Set(), usedC = new Set();
@@ -376,34 +490,34 @@
         cells.forEach((el, i) => {
           el.replaceChildren();
           const f = pz.furn[i];
-          if (firstOf[pz.reg[i]] === i) el.appendChild(h('span', { class: 'rn' }, pz.rooms[pz.reg[i]]));
           const p = place.indexOf(i);
-          if (f) el.appendChild(svg(FURN[f].art, 'fu'));
-          if (p >= 0) el.appendChild(avatar(p, el._wrong ? ' wrong' : ''));
+          if (f) el.appendChild(svg(FURN[f].art, 'fu', '0 0 40 40'));
+          if (p >= 0) el.appendChild(tile(pz.names[p], isVictim(p), el._wrong ? ' wrong' : ''));
           else if (marks.includes(i)) el.appendChild(svg('<path d="M6 6l12 12M18 6L6 18"/>', 'x'));
-          el.classList.toggle('has', p >= 0);
           el.classList.toggle('dim', assist && p < 0 && !(f && !FURN[f].stand) && (usedR.has((i / N) | 0) || usedC.has(i % N)));
         });
         bar.set('left', place.filter((c) => c < 0).length);
       }
 
+      const mini = (p) => { const m = h('span', { class: 'mini' }); m.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return m; };
       function renderRoster() {
         roster.replaceChildren(...range(pz.P).map((p) => h('button', {
           class: 'md-p' + (p === sel ? ' sel' : '') + (place[p] >= 0 ? ' placed' : ''),
           onclick: () => { sel = p; mode = 'place'; modeSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 0)); renderRoster(); },
-        }, avatar(p), pz.names[p] + (p === pz.victim ? ' †' : ''))));
+        }, mini(p), pz.names[p] + (isVictim(p) ? ' †' : ''))));
       }
 
       function renderClues() {
-        const nameEl = (p) => h('b', { style: { color: p === pz.victim ? 'var(--bad)' : COLORS[p % COLORS.length] } }, pz.names[p]);
+        const who = (p) => { const i = h('i'); i.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return h('span', { class: 'md-who' + (isVictim(p) ? ' victim' : '') }, i, pz.names[p]); };
+        const room = (k) => h('span', { class: 'md-room', style: { background: floorOf(pz.rooms[k])[1] } }, pz.rooms[k]);
         clueBox.replaceChildren(
-          h('h4', null, h('span', null, 'Aanwijzingen'), h('span', null, done.length + '/' + pz.clues.length)),
+          h('h4', null, h('span', null, 'Aanwijzingen ', h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, 'Zaak #' + caseNo)),
           ...pz.clues.map((cl, idx) => {
-            const parts = clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? nameEl(x.person) : h('i', { style: { background: roomBg(x.room, 6) } }, pz.rooms[x.room])));
+            const parts = clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? who(x.person) : room(x.room)));
             return h('div', {
               class: 'md-clue' + (done.includes(idx) ? ' done' : ''),
               onclick: () => { const j = done.indexOf(idx); if (j >= 0) done.splice(j, 1); else done.push(idx); ctx.sfx.tap(); renderClues(); persist(); },
-            }, h('span', { class: 'dot', style: { background: cl.p === pz.victim ? 'var(--bad)' : COLORS[cl.p % COLORS.length] } }), h('span', { class: 't' }, parts));
+            }, h('span', { class: 'num' }, idx + 1), h('span', { class: 't' }, parts));
           }));
       }
 
@@ -451,21 +565,21 @@
         const isBest = !hints && ctx.setBest('time:' + level, t, 'min');
         persist();
         ctx.clearSave();
-        const m = pz.murderer, room = pz.rooms[pz.reg[pz.sol[pz.victim]]];
+        const m = pz.murderer, crime = pz.reg[pz.sol[pz.victim]], room = pz.rooms[crime];
         msg.replaceChildren('De dader is ', h('b', null, pz.names[m]), '.');
-        cells.forEach((c, i) => { if (pz.reg[i] === pz.reg[pz.sol[pz.victim]]) c.style.outline = '0'; });
+        cells.forEach((c, i) => c.classList.toggle('crime', pz.reg[i] === crime));
         setTimeout(() => ctx.finish({
           win: true, score: t, hints,
           title: 'Zaak opgelost',
           text: `<b style="color:var(--ink)">${pz.names[m]}</b> was als enige samen met ${pz.names[pz.victim]} in de ${room}. De dader is ontmaskerd.`,
           stats: [['Tijd', ctx.fmtTime(t), isBest], ['Hints', hints], ['Opgelost', solved]],
           again: 'Nieuwe zaak',
-        }), 450);
+        }), 900);
       }
 
       function hint() {
         if (finished) return;
-        // first fix a wrong placement, otherwise place a missing person
+        // eerst een verkeerd geplaatste persoon aanwijzen, anders iemand die nog ontbreekt plaatsen
         let p = range(pz.P).find((k) => place[k] >= 0 && place[k] !== pz.sol[k]);
         if (p != null) {
           cells[place[p]]._wrong = true;

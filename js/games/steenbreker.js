@@ -1,7 +1,10 @@
 (function () {
   const css = `
-  .sb-wrap { max-width: 440px; cursor: none; }
-  .sb-wrap .overlay { cursor: pointer; }
+  .sb-wrap { max-width: 440px; cursor: none; border: 2px solid var(--ill-ink); border-radius: 14px; box-shadow: 0 4px 0 var(--sb-sh); background: var(--p-navy); --sb-sh: var(--ill-shadow); }
+  [data-theme="dark"] .sb-wrap { --sb-sh: rgba(0, 0, 0, .6); }
+  .sb-wrap .overlay { cursor: pointer; background: rgba(20, 24, 40, .35); backdrop-filter: none; }
+  .sb-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .4); animation: pop .3s; }
+  .sb-wrap .overlay p { color: #5b5560; }
   .sb-hint { font-size: 13px; color: var(--muted); text-align: center; }
   `;
   const W = 400, H = 500, COLS = 10, GAP = 4, SIDE = 14, TOP = 58, BH = 15;
@@ -34,8 +37,8 @@
         const t = document.documentElement.dataset.theme;
         if (t !== palTheme) {
           palTheme = t;
-          pal = { ink: ctx.css('--ink'), muted: ctx.css('--muted'), surface: ctx.css('--surface'), s2: ctx.css('--surface-2'), s3: ctx.css('--surface-3'), line: ctx.css('--line'), accent: ctx.css('--accent'), bad: ctx.css('--bad'), ok: ctx.css('--ok'), warn: ctx.css('--warn'),
-            rows: ['--c-logica', '--c-puzzel', '--c-kaart', '--c-woord', '--c-bord', '--c-arcade'].map((v) => ctx.css(v)) };
+          pal = { ink: ctx.css('--ill-ink'), navy: ctx.css('--p-navy'), red: ctx.css('--p-red'), green: ctx.css('--p-green'), orange: ctx.css('--p-orange'), cream: ctx.css('--p-cream'), paper: ctx.css('--p-paper'), wood: ctx.css('--p-wood'), woodD: ctx.css('--p-wood-d'), font: ctx.css('--font'),
+            rows: ['--p-red', '--p-orange', '--p-yellow', '--p-green', '--p-teal', '--p-blue', '--p-purple', '--p-pink'].map((v) => ctx.css(v)) };
         }
         return pal;
       };
@@ -118,7 +121,11 @@
           bricks.splice(bricks.indexOf(br), 1);
           score += 10 * level * br.max;
           ctx.tone(440 + (8 - br.r) * 40, 0.05, 'triangle', 0.05);
-          for (let i = 0; i < 6; i++) parts.push({ x: br.x + BW / 2, y: br.y + BH / 2, vx: (ctx.rng.next() - 0.5) * 160, vy: (ctx.rng.next() - 0.7) * 160, t: 0.5, c: br.r });
+          // rng-gebruik gelijk aan vroeger (6 × 2 trekkingen), extra scherven met Math.random
+          for (let i = 0; i < 9; i++) {
+            const vx = i < 6 ? (ctx.rng.next() - 0.5) * 200 : (Math.random() - 0.5) * 200, vy = i < 6 ? (ctx.rng.next() - 0.75) * 180 : (Math.random() - 0.75) * 180;
+            parts.push({ x: br.x + 4 + Math.random() * (BW - 8), y: br.y + BH / 2, vx, vy, t: 0.6, c: br.r, a: Math.random() * 6, va: (Math.random() - 0.5) * 14, s: 3 + Math.random() * 3 });
+          }
           if (ctx.rng.next() < 0.12) caps.push({ x: br.x + BW / 2, y: br.y + BH / 2, kind: ctx.rng.next() < 0.5 ? 'wide' : 'multi' });
         } else { score += 5 * level; ctx.tone(300, 0.05, 'triangle', 0.04); }
         bar.set('s', score);
@@ -196,7 +203,7 @@
 
       ctx.loop((dt) => {
         if (state === 'play') update(dt);
-        for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 400 * dt; p.t -= dt; }
+        for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.t -= dt; p.a += (p.va || 0) * dt; }
         parts = parts.filter((p) => p.t > 0);
         for (const br of bricks) br.hit = Math.max(0, br.hit - dt * 6);
         flash = Math.max(0, flash - dt * 2);
@@ -205,32 +212,74 @@
 
       /* ---------- tekenen ---------- */
       const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
+      // achtergrond: donkere muur met vaste sterretjes/stippen
+      const dots = Array.from({ length: 40 }, (_, i) => ({ x: (i * 131) % W, y: (i * 197) % (H - 60) + 10, r: (i % 3) * 0.4 + 0.6 }));
+      function drawBrick(br, P) {
+        const c = P.rows[br.r % P.rows.length];
+        const x = br.x, y = br.y;
+        g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, y + 3, BW, BH, 3); g.fill();
+        g.fillStyle = c; rr(x, y, BW, BH, 3); g.fill();
+        // onderrand iets donkerder, bovenrand een highlight
+        g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(x + 1, y + BH - 4, BW - 2, 3);
+        g.fillStyle = 'rgba(255, 255, 255, .45)'; rr(x + 3, y + 2.5, BW * 0.45, 2.5, 1.2); g.fill();
+        g.fillStyle = 'rgba(255, 255, 255, .45)'; g.fillRect(x + BW * 0.45 + 5, y + 2.5, 2.5, 2.5);
+        if (br.max === 2) {
+          // stevige steen: klinknagels; na één tik een barst
+          g.fillStyle = P.ink;
+          for (const sx of [5, BW - 5]) { g.beginPath(); g.arc(x + sx, y + BH / 2 + 1, 1.7, 0, Math.PI * 2); g.fill(); }
+          if (br.hp === 1) {
+            g.strokeStyle = P.ink; g.lineWidth = 1.3; g.beginPath();
+            g.moveTo(x + BW * 0.42, y + 1); g.lineTo(x + BW * 0.52, y + BH * 0.45); g.lineTo(x + BW * 0.44, y + BH * 0.62); g.lineTo(x + BW * 0.56, y + BH - 1); g.stroke();
+          }
+        }
+        g.strokeStyle = P.ink; g.lineWidth = 1.6; rr(x, y, BW, BH, 3); g.stroke();
+        if (br.hit) { g.globalAlpha = br.hit * 0.7; g.fillStyle = '#fff'; rr(x, y, BW, BH, 3); g.fill(); g.globalAlpha = 1; }
+      }
       function draw() {
         const P = colors();
-        g.fillStyle = P.surface; g.fillRect(0, 0, W, H);
-        if (flash) { g.fillStyle = P.bad; g.globalAlpha = flash * 0.12; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-        for (const br of bricks) {
-          g.fillStyle = P.rows[br.r % P.rows.length];
-          g.globalAlpha = br.max === 2 && br.hp === 2 ? 1 : br.max === 2 ? 0.55 : 0.82;
-          rr(br.x, br.y, BW, BH, 4); g.fill();
-          if (br.max === 2 && br.hp === 2) { g.globalAlpha = 0.35; g.fillStyle = '#000'; rr(br.x, br.y + BH - 3, BW, 3, [0, 0, 4, 4]); g.fill(); }
-          if (br.hit) { g.globalAlpha = br.hit * 0.6; g.fillStyle = '#fff'; rr(br.x, br.y, BW, BH, 4); g.fill(); }
-          g.globalAlpha = 1;
+        g.fillStyle = P.navy; g.fillRect(0, 0, W, H);
+        g.fillStyle = 'rgba(255, 255, 255, .07)';
+        for (const d of dots) { g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill(); }
+        // vloer onder de peddel
+        g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(0, PY + PH + 8, W, H - PY);
+        g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, PY + PH + 8); g.lineTo(W, PY + PH + 8); g.stroke(); g.setLineDash([]);
+        if (flash) { g.fillStyle = P.red; g.globalAlpha = flash * 0.25; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+        for (const br of bricks) drawBrick(br, P);
+        for (const p of parts) {
+          g.globalAlpha = Math.min(1, Math.max(0, p.t * 2.5));
+          g.save(); g.translate(p.x, p.y); g.rotate(p.a || 0);
+          const s = p.s || 4;
+          g.fillStyle = P.rows[p.c % P.rows.length]; g.fillRect(-s / 2, -s / 2, s, s * 0.7);
+          g.strokeStyle = P.ink; g.lineWidth = 1; g.strokeRect(-s / 2, -s / 2, s, s * 0.7);
+          g.restore();
         }
-        for (const p of parts) { g.globalAlpha = Math.max(0, p.t * 2); g.fillStyle = P.rows[p.c % P.rows.length]; g.fillRect(p.x - 2, p.y - 2, 4, 4); }
         g.globalAlpha = 1;
         for (const c of caps) {
-          g.fillStyle = c.kind === 'wide' ? P.ok : P.warn;
-          rr(c.x - 14, c.y - 7, 28, 14, 7); g.fill();
-          g.fillStyle = '#fff'; g.font = '700 10px ' + ctx.css('--font'); g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(c.x - 15, c.y - 5, 30, 15, 7.5); g.fill();
+          g.fillStyle = c.kind === 'wide' ? P.green : P.orange;
+          rr(c.x - 15, c.y - 8, 30, 15, 7.5); g.fill();
+          g.fillStyle = 'rgba(255, 255, 255, .45)'; rr(c.x - 10, c.y - 5.5, 12, 3, 1.5); g.fill();
+          g.strokeStyle = P.ink; g.lineWidth = 1.6; rr(c.x - 15, c.y - 8, 30, 15, 7.5); g.stroke();
+          g.fillStyle = '#fff'; g.font = '800 10px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
           g.fillText(c.kind === 'wide' ? 'B' : '3', c.x, c.y + 0.5);
         }
-        // peddel
-        g.fillStyle = wideT > 0 ? P.ok : P.ink;
-        rr(px - pw / 2, PY, pw, PH, 5); g.fill();
+        // peddel: houten plank met gekleurde uiteinden
+        {
+          const x = px - pw / 2;
+          g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, PY + 3.5, pw, PH + 1, 5); g.fill();
+          g.fillStyle = wideT > 0 ? P.green : P.wood; rr(x, PY, pw, PH + 1, 5); g.fill();
+          g.fillStyle = P.red; rr(x, PY, 13, PH + 1, [5, 0, 0, 5]); g.fill(); rr(x + pw - 13, PY, 13, PH + 1, [0, 5, 5, 0]); g.fill();
+          g.strokeStyle = 'rgba(80, 45, 15, .3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 16, PY + 4); g.lineTo(x + pw - 16, PY + 4); g.moveTo(x + 22, PY + 7.5); g.lineTo(x + pw - 26, PY + 7.5); g.stroke();
+          g.fillStyle = 'rgba(255, 255, 255, .5)'; rr(x + 3, PY + 2, pw * 0.35, 2, 1); g.fill();
+          g.strokeStyle = P.ink; g.lineWidth = 1.8; rr(x, PY, pw, PH + 1, 5); g.stroke();
+          g.beginPath(); g.moveTo(x + 13, PY); g.lineTo(x + 13, PY + PH + 1); g.moveTo(x + pw - 13, PY); g.lineTo(x + pw - 13, PY + PH + 1); g.stroke();
+        }
         // ballen
         for (const b of balls) {
-          g.fillStyle = P.accent; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(0, 0, 0, .3)'; g.beginPath(); g.arc(b.x + 1, b.y + 3, R, 0, Math.PI * 2); g.fill();
+          g.fillStyle = P.paper; g.beginPath(); g.arc(b.x, b.y, R, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = P.ink; g.lineWidth = 1.6; g.stroke();
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(b.x - 2, b.y - 2, 1.8, 0, Math.PI * 2); g.fill();
         }
       }
     },

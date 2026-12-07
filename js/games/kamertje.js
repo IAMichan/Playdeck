@@ -81,22 +81,31 @@
     options: [{ key: 'size', label: 'Formaat', choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 4 }],
     rules,
     css: `
-    .km { width: min(100%, 440px); }
+    .km { position: relative; width: min(100%, 440px); padding: 18px 16px 16px 30px; border-radius: 6px; transform: rotate(-.6deg); margin: 4px 0 10px;
+      background: linear-gradient(90deg, transparent 0 17px, rgba(214, 69, 61, .45) 17px 19px, transparent 19px),
+        repeating-linear-gradient(0deg, rgba(58, 120, 201, .13) 0 1px, transparent 1px 22px), var(--p-paper);
+      border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow), 4px 4px 0 -1px #E9DFC8, 4px 4px 0 1px var(--ill-ink); }
+    .km::before { content: ""; position: absolute; top: -9px; left: 50%; width: 88px; height: 20px; margin-left: -44px; transform: rotate(2deg); background: rgba(242, 198, 65, .6); border: 1.5px solid rgba(35, 31, 42, .3); }
     .km svg { width: 100%; height: auto; overflow: visible; touch-action: manipulation; }
     .km-box { opacity: 0; transition: opacity .3s; }
     .km-box.on { opacity: 1; animation: km-fill .35s var(--ease); transform-box: fill-box; transform-origin: center; }
-    .km-box rect { fill: var(--c); fill-opacity: .16; }
-    .km-box text { fill: var(--c); font: 700 .34px var(--font); text-anchor: middle; dominant-baseline: central; }
-    .km-line { stroke: var(--line-2); stroke-width: .07; stroke-linecap: round; stroke-dasharray: .02 .12; opacity: .9; transition: stroke .15s; }
-    .km-line.on { stroke: var(--c); stroke-width: .11; stroke-dasharray: none; animation: km-draw .28s var(--ease); }
-    .km-line.last { stroke-width: .14; }
+    .km-box rect { fill: var(--c); fill-opacity: .3; }
+    .km-box .hatch { fill: url(#km-hatch); stroke: none; }
+    .km-box text { fill: var(--c); stroke: var(--ill-ink); stroke-width: .018; paint-order: stroke; font: 800 .44px var(--font); letter-spacing: -.02px; text-anchor: middle; dominant-baseline: central; }
+    .km-line { stroke: rgba(35, 31, 42, .22); stroke-width: .035; stroke-linecap: round; stroke-dasharray: .03 .09; transition: stroke .15s; }
+    .km-line.on { stroke: var(--c); stroke-width: .075; stroke-dasharray: none; animation: km-draw .3s var(--ease); }
+    .km-ink { stroke: var(--ill-ink); stroke-width: .125; stroke-linecap: round; opacity: 0; pointer-events: none; }
+    .km-ink.on { opacity: 1; animation: km-draw .3s var(--ease); }
+    .km-line.last { stroke-width: .075; filter: brightness(1.15); }
     .km-hit { stroke: transparent; stroke-width: .46; stroke-linecap: butt; cursor: pointer; pointer-events: stroke; }
-    .km-hit:hover + .km-line:not(.on), .km-hit:focus-visible + .km-line:not(.on) { stroke: var(--turn); stroke-dasharray: none; opacity: .55; stroke-width: .09; }
+    .km-hit:hover + .km-ink + .km-line:not(.on), .km-hit:focus-visible + .km-ink + .km-line:not(.on) { stroke: var(--turn); stroke-dasharray: none; opacity: .6; stroke-width: .09; }
     .km.wait .km-hit { cursor: default; pointer-events: none; }
-    .km-dot { fill: var(--ink); pointer-events: none; }
+    .km-dot { fill: var(--ill-ink); pointer-events: none; }
     .km-line { pointer-events: none; }
+    [data-theme="dark"] .km { box-shadow: 0 4px 0 rgba(0,0,0,.5), 4px 4px 0 -1px #CFC4AC, 4px 4px 0 1px var(--ill-ink); }
     .tb-players:has(+ .board-stage .km) .tb-player b { display: block; }
     @media (max-width: 520px) {
+      .km { padding: 16px 10px 12px 24px; background-size: auto, auto, auto; }
       .tb-players:has(+ .board-stage .km):has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
       .tb-players:has(+ .board-stage .km):has(> :nth-child(3)) .tb-player { padding: 8px 10px; gap: 7px; }
     }
@@ -110,11 +119,15 @@
         const NS = 'http://www.w3.org/2000/svg', pad = 0.35;
         const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
         const svg = mk('svg', { viewBox: [-pad, -pad, g.n + 2 * pad, g.n + 2 * pad].join(' '), role: 'group', 'aria-label': 'Speelveld' });
+        const defs = mk('defs', {}, svg);
+        const pat = mk('pattern', { id: 'km-hatch', width: 0.09, height: 0.09, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(35)' }, defs);
+        mk('line', { x1: 0, y1: 0, x2: 0, y2: 0.09, stroke: 'rgba(35,31,42,.16)', 'stroke-width': 0.025 }, pat);
         const boxLayer = mk('g', {}, svg), lineLayer = mk('g', {}, svg), dotLayer = mk('g', {}, svg);
         const boxes = g.boxLines.map((_, k) => {
           const r = Math.floor(k / g.n), c = k % g.n;
           const gr = mk('g', { class: 'km-box' }, boxLayer);
-          mk('rect', { x: c + 0.06, y: r + 0.06, width: 0.88, height: 0.88, rx: 0.08 }, gr);
+          mk('rect', { x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
+          mk('rect', { class: 'hatch', x: c + 0.07, y: r + 0.07, width: 0.86, height: 0.86, rx: 0.05 }, gr);
           gr._t = mk('text', { x: c + 0.5, y: r + 0.53 }, gr);
           return gr;
         });
@@ -128,21 +141,23 @@
           const hit = mk('line', { class: 'km-hit', x1: hx1, y1: hy1, x2: hx2, y2: hy2, tabindex: 0, role: 'button', 'aria-label': 'Lijn ' + (l + 1) }, lineLayer);
           hit.addEventListener('click', () => api.move(l));
           hit.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.move(l); } });
+          const ink = mk('line', { class: 'km-ink', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
           const ln = mk('line', { class: 'km-line', x1, y1, x2, y2, pathLength: 1 }, lineLayer);
-          lineEls.push({ hit, ln });
+          lineEls.push({ hit, ln, ink });
         }
-        for (let r = 0; r <= g.n; r++) for (let c = 0; c <= g.n; c++) mk('circle', { class: 'km-dot', cx: c, cy: r, r: 0.075 }, dotLayer);
+        for (let r = 0; r <= g.n; r++) for (let c = 0; c <= g.n; c++) mk('circle', { class: 'km-dot', cx: c, cy: r, r: 0.07 }, dotLayer);
         const wrap = h('div', { class: 'km board' }, svg);
         el.appendChild(wrap);
         return {
           render(s, info) {
             wrap.classList.toggle('wait', !info.myTurn);
             svg.style.setProperty('--turn', info.players[s.turn].color);
-            lineEls.forEach(({ hit, ln }, l) => {
+            lineEls.forEach(({ hit, ln, ink }, l) => {
               const v = s.lines[l];
               const on = v != null;
               if (on) ln.style.setProperty('--c', info.players[v].color);
               ln.classList.toggle('on', on);
+              ink.classList.toggle('on', on);
               ln.classList.toggle('last', on && info.last === l);
               hit.style.display = on ? 'none' : '';
             });

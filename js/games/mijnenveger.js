@@ -1,28 +1,43 @@
 (function () {
   const LV = { easy: [9, 9, 10, 'Makkelijk'], normal: [12, 12, 24, 'Normaal'], hard: [16, 16, 48, 'Moeilijk'] };
-  const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M7.5 4h10l-2.6 4 2.6 4h-10z" fill="currentColor"/></svg>';
-  const MINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></g><circle cx="12" cy="12" r="5.6" fill="currentColor"/><circle cx="10" cy="10" r="1.5" fill="var(--surface)" opacity=".7"/></svg>';
+  const INK = '#231F2A';
+  const FLAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="11" cy="20.2" rx="6.2" ry="2" fill="#8A5A33" stroke="' + INK + '" stroke-width="1.4"/><path d="M8.6 20V4.2" stroke="' + INK + '" stroke-width="2.2" stroke-linecap="round"/><path d="M9.2 4.4h9.4l-2.5 3.6 2.5 3.6H9.2z" fill="#D6453D" stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round"/><path d="M10.8 6.2h3.2" stroke="#fff" stroke-width="1.3" stroke-linecap="round" opacity=".55"/></svg>';
+  const MINE = '<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.4" stroke-linecap="round"><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2M5.4 5.4l2.2 2.2M16.4 16.4l2.2 2.2M5.4 18.6l2.2-2.2M16.4 7.6l2.2-2.2"/></g><circle cx="12" cy="12" r="6.4" fill="#3B3546" stroke="' + INK + '" stroke-width="1.6"/><circle cx="9.8" cy="9.8" r="1.7" fill="#fff" opacity=".8"/></svg>';
+  // Een paar grasplukjes op dichte vakjes (vaste spreiding, puur decoratief).
+  const TUFT = "url(\"data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M8 17l-1.4-4M11 17l.2-5M14 17l1.6-4" stroke="#2F7140" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>') + "\")";
 
   const css = `
-  .mv-wrap { width: min(100%, var(--mv-max)); display: flex; flex-direction: column; gap: 12px; align-items: center; }
-  .mv { display: grid; width: 100%; aspect-ratio: var(--mv-ar); gap: var(--mv-gap); padding: var(--mv-gap); border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line); touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
-  .mv > button { all: unset; box-sizing: border-box; display: grid; place-items: center; border-radius: var(--mv-r); background: var(--surface-3); cursor: pointer; font-weight: 700; font-size: var(--mv-fs); line-height: 1; font-variant-numeric: tabular-nums; transition: background .12s, transform .08s; position: relative; min-width: 0; min-height: 0; }
-  .mv:not(.lost):not(.won) > button:not(.open):hover { background: color-mix(in srgb, var(--surface-3) 70%, var(--ink) 8%); }
-  .mv > button:not(.open):active { transform: scale(.92); }
-  .mv > button:focus-visible, .mv > button.cur { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
-  .mv > button.open { background: var(--surface); cursor: default; animation: mvOpen .18s var(--ease) both; }
-  .mv > button svg { width: 62%; height: 62%; }
-  .mv > button.flag { color: var(--accent); }
-  .mv > button.flag svg { animation: pop .18s var(--ease); }
-  .mv > button.mine { background: var(--surface); color: var(--ink-2); }
-  .mv > button.boom, .mv > button.boom:hover { background: var(--bad); color: #fff; }
-  .mv > button.wrong { color: var(--muted); }
-  .mv > button.wrong::after { content: ""; position: absolute; inset: 22%; background: linear-gradient(45deg, transparent 45%, var(--bad) 45%, var(--bad) 55%, transparent 55%); }
-  .mv > button.n1 { color: var(--accent); } .mv > button.n2 { color: var(--ok); } .mv > button.n3 { color: var(--bad); }
-  .mv > button.n4 { color: var(--c-logica); } .mv > button.n5 { color: var(--warn); } .mv > button.n6 { color: var(--c-kaart); }
-  .mv > button.n7 { color: var(--ink); } .mv > button.n8 { color: var(--muted); }
-  .mv.lost > button:not(.open):not(.mine):not(.boom) { opacity: .6; }
-  @keyframes mvOpen { from { transform: scale(.85); opacity: .4; } to { transform: none; opacity: 1; } }
+  .mv-wrap { width: min(100%, var(--mv-max)); display: flex; flex-direction: column; gap: 14px; align-items: center; }
+  .mv-frame { width: 100%; padding: var(--mv-pad); border-radius: 12px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
+    background-color: var(--p-wood-d);
+    background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 3px, transparent 3px 11px, rgba(0,0,0,.07) 11px 13px, transparent 13px 22px); }
+  .mv { display: grid; width: 100%; aspect-ratio: var(--mv-ar); gap: 0; border-radius: 6px; overflow: hidden; border: 2px solid var(--ill-ink); background: #6E4A2C; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
+  .mv > button { all: unset; box-sizing: border-box; display: grid; place-items: center; cursor: pointer; font-weight: 800; font-size: var(--mv-fs); line-height: 1; font-variant-numeric: tabular-nums; position: relative; min-width: 0; min-height: 0;
+    background: #6DB255; box-shadow: inset 0 2px 0 rgba(255,255,255,.22), inset 0 -3px 0 rgba(20,60,30,.22); transition: background-color .12s, filter .12s; }
+  .mv > button[data-k="1"] { background-color: #5FA34B; }
+  .mv > button[data-g]:not(.open):not(.flag):not(.mine):not(.boom) { background-image: ${TUFT}; background-size: 70% 70%; background-repeat: no-repeat; background-position: var(--mv-gp, 50% 60%); }
+  .mv:not(.lost):not(.won) > button:not(.open):hover { filter: brightness(1.1); }
+  .mv > button:not(.open):active { filter: brightness(.95); }
+  .mv > button:focus-visible, .mv > button.cur { outline: 2.5px solid var(--p-yellow); outline-offset: -3px; z-index: 1; }
+  .mv > button.open, .mv > button.mine, .mv > button.wrong.open { background: #EBCF9C; box-shadow: inset 0 2px 0 rgba(110,74,44,.18); cursor: default; }
+  .mv > button.open[data-k="1"], .mv > button.mine[data-k="1"] { background-color: #E2C38C; }
+  .mv > button.open { animation: mvOpen .2s var(--ease) both; }
+  .mv > button svg { width: 74%; height: 74%; overflow: visible; }
+  .mv > button.flag svg { animation: pop .2s var(--ease); }
+  .mv > button.open.shake { animation: shake .35s; }
+  .mv > button.boom, .mv > button.boom:hover { background: #D6453D; box-shadow: inset 0 0 0 2px var(--ill-ink); filter: none; }
+  .mv > button.boom svg { animation: mvBoom .45s var(--ease); }
+  .mv > button.boom::before { content: ""; position: absolute; inset: 6%; background: #F2C641; clip-path: polygon(50% 0, 61% 30%, 95% 18%, 72% 45%, 100% 62%, 66% 66%, 72% 100%, 50% 76%, 26% 100%, 32% 68%, 0 64%, 28% 46%, 6% 16%, 39% 31%); }
+  .mv > button.boom svg { position: relative; }
+  .mv > button.wrong::after { content: ""; position: absolute; inset: 18%; background: linear-gradient(45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%), linear-gradient(-45deg, transparent 43%, var(--ill-ink) 43%, var(--ill-ink) 57%, transparent 57%); }
+  .mv > button.n1 { color: #2F64B4; } .mv > button.n2 { color: #2E7D43; } .mv > button.n3 { color: #C2342C; }
+  .mv > button.n4 { color: #5B3FA6; } .mv > button.n5 { color: #A8521A; } .mv > button.n6 { color: #1F7F7D; }
+  .mv > button.n7 { color: #231F2A; } .mv > button.n8 { color: #6B6372; }
+  .mv.lost > button:not(.open):not(.mine):not(.boom):not(.flag) { filter: saturate(.45) brightness(.92); }
+  .mv.won > button.flag { animation: mvWave .5s var(--ease) both; }
+  @keyframes mvOpen { from { transform: scale(.7); opacity: .3; } to { transform: none; opacity: 1; } }
+  @keyframes mvBoom { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  @keyframes mvWave { 0%, 100% { transform: none; } 50% { transform: translateY(-12%); } }
   .mv-tools { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 100%; }
   .mv-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
   `;
@@ -63,13 +78,18 @@
       const bar = ctx.bar([{ key: 'm', label: 'Mijnen', value: M, hl: true }, { key: 't', label: 'Tijd', value: '0:00' }, { key: 'lv', label: 'Veld', value: W + '×' + H }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
       const seg = ctx.optionSeg('level', [['easy', 'Makkelijk'], ['normal', 'Normaal'], ['hard', 'Moeilijk']], 'easy');
-      const gap = W > 12 ? 2 : 3;
-      const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': 'Mijnenveld ' + W + ' bij ' + H, style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-gap': gap + 'px', '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.1 : W > 9 ? 5.2 : 6.4) + 'cqw', '--mv-r': (W > 12 ? 4 : 6) + 'px' } });
-      const cells = ctx.range(total).map((i) => { const b = h('button', { 'aria-label': 'Dicht', dataset: { i } }); board.appendChild(b); return b; });
+            const board = h('div', { class: 'mv board', role: 'grid', 'aria-label': 'Mijnenveld ' + W + ' bij ' + H, style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--mv-ar': W + ' / ' + H, '--mv-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
+      const cells = ctx.range(total).map((i) => {
+        const r = (i / W) | 0, c = i % W, ds = { i, k: (r + c) % 2 };
+        if ((r * r * 5 + c * c * 3 + r * c * 7 + c) % 7 === 0) ds.g = 1;
+        const b = h('button', { 'aria-label': 'Dicht', dataset: ds });
+        if (ds.g) b.style.setProperty('--mv-gp', (30 + (r * 17 + c * 29) % 40) + '% ' + (40 + (r * 11 + c * 5) % 30) + '%');
+        board.appendChild(b); return b;
+      });
       const flagBtn = ctx.btn('Vlag', () => setFlagMode(!flagMode), '', 'flag');
       flagBtn.setAttribute('aria-pressed', 'false');
-      const wrap = h('div', { class: 'mv-wrap', style: { '--mv-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px' } },
-        board,
+      const wrap = h('div', { class: 'mv-wrap', style: { '--mv-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--mv-pad': (W > 12 ? 7 : 10) + 'px' } },
+        h('div', { class: 'mv-frame' }, board),
         h('div', { class: 'mv-tools' }, ctx.btn('Nieuw', () => ctx.restart(), 'ghost', 'restart'), flagBtn),
         h('div', { class: 'mv-hint' }, 'Lang drukken of rechtsklik zet een vlag'));
 

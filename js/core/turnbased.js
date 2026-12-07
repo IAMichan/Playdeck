@@ -22,6 +22,8 @@
    api.legal(state) geeft de legale zetten, api.ctx is de gewone game-context. */
 (function (App) {
   'use strict';
+  /** Kleur voor de tegenstander: helder en duidelijk anders dan de eigen profielkleur. */
+  const rival = (mine) => ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33'].find((c) => c.toLowerCase() !== String(mine || '').toLowerCase());
   const { h, icon } = App;
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const AI_LEVELS = [['0', 'Makkelijk'], ['1', 'Normaal'], ['2', 'Moeilijk']];
@@ -116,7 +118,7 @@
         modeBtn('bolt', 'Tegen de computer', 'Niveau ' + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
           root.replaceChildren();
           const lv = +level;
-          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: '#78716C', ai: true }] });
+          startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: 'Computer', avatar: '🤖', color: rival(me.color), ai: true }] });
         }, 'var(--c-arcade)'),
         modeBtn('users', 'Samen op dit toestel', 'Om de beurt, ' + (game.players.max > 2 ? game.players.min + ' tot ' + game.players.max + ' spelers' : 'met z\'n tweeën'), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-bord)'),
         game.online ? modeBtn('wifi', 'Dichtbij', 'Twee toestellen, geen internet nodig', () => App.shell.go('#/nearby/' + game.id), 'var(--c-woord)') : null,
@@ -262,7 +264,7 @@
       if (!net) { root.append(h('p', { class: 'g-msg' }, 'Geen verbinding.')); return; }
       const me = App.profile.active();
       const meP = { name: me.name, avatar: me.avatar, color: me.color, local: true };
-      const them = { name: s.opponent || 'Tegenstander', avatar: s.opponentAvatar || '🙂', color: '#78716C', remote: true };
+      const them = { name: s.opponent || 'Tegenstander', avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };
       const players = s.host ? [meP, them] : [them, meP];
       startMatch(root, ctx, { kind: 'net', net, seed: s.seed, options: s.options || readOptions(ctx), players, seat: s.host ? 0 : 1 });
       ctx.cleanup(() => { try { net.send({ t: 'bye' }); } catch (e) {} });

@@ -1,21 +1,30 @@
 (function () {
-  const COLS = ['#E0383E', '#F59E0B', '#18945A', '#2B59FF', '#8B5CF6', '#EC4899', '#0891B2', '#78716C'];
+  const COLS = ['var(--p-red)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)', 'var(--p-orange)', 'var(--p-teal)'];
   const css = `
-  .ck { display: flex; flex-direction: column; gap: 6px; width: min(100%, 400px); }
-  .ck-row { display: grid; grid-template-columns: 22px 1fr 44px; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; border: 1px solid transparent; }
-  .ck-row.cur { border-color: var(--line); background: var(--surface); box-shadow: var(--shadow-sm); }
-  .ck-row .no { font-size: 11px; color: var(--muted); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .ck { --ck-sh: var(--ill-shadow); --ck-grain: repeating-linear-gradient(92deg, transparent 0 9px, rgba(110, 62, 20, .09) 9px 11px, transparent 11px 23px, rgba(255, 240, 210, .12) 23px 25px);
+    display: flex; flex-direction: column; gap: 4px; width: min(100%, 400px); padding: 10px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 14px;
+    background: var(--ck-grain), var(--p-wood); box-shadow: inset 0 -4px 0 var(--p-wood-d), 0 4px 0 var(--ck-sh); }
+  [data-theme="dark"] .ck, [data-theme="dark"] .ck-palette { --ck-sh: rgba(0, 0, 0, .55); }
+  .ck-row { display: grid; grid-template-columns: 22px 1fr 44px; align-items: center; gap: 10px; padding: 5px 10px; border-radius: 9px; border: 2px solid transparent; transition: opacity .2s; }
+  .ck-row.cur { border-color: var(--ill-ink); background: color-mix(in srgb, var(--p-cream) 55%, var(--p-wood)); box-shadow: 0 2px 0 var(--p-wood-d); }
+  .ck-row .no { font-size: 12px; color: color-mix(in srgb, var(--ill-ink) 70%, var(--p-wood-d)); font-weight: 750; text-align: right; font-variant-numeric: tabular-nums; }
   .ck-pegs { display: flex; gap: 8px; }
-  .ck-peg { width: 34px; height: 34px; border-radius: 50%; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); border: 0; padding: 0; cursor: pointer; }
-  .ck-peg.f { box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); animation: pop .2s var(--ease); }
-  .ck-fb { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-  .ck-fb i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); }
-  .ck-fb i.b { background: var(--ink); }
-  .ck-fb i.w { background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
-  .ck-palette { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .ck-palette button { width: 42px; height: 42px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 -3px 0 rgba(0,0,0,.15); transition: transform .1s; }
-  .ck-palette button:active { transform: scale(.9); }
-  .ck-secret { display: flex; gap: 8px; justify-content: center; padding: 10px; border-radius: 12px; background: var(--surface-2); }
+  .ck-peg { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; cursor: default; background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .35), 0 1px 0 rgba(255, 240, 210, .35); transform: scale(.62); transition: transform .12s; }
+  .ck-row.cur .ck-peg { cursor: pointer; }
+  .ck-peg.f { transform: none; box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 -4px 0 rgba(0, 0, 0, .22), 0 3px 0 var(--ill-ink); animation: pop .2s var(--ease); }
+  .ck-peg.f::after, .ck-palette button::after { content: ""; position: absolute; left: 22%; top: 16%; width: 30%; height: 20%; border-radius: 50%; background: rgba(255, 255, 255, .6); transform: rotate(-30deg); }
+  .ck-fb { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px; border-radius: 7px; background: color-mix(in srgb, var(--ill-ink) 14%, var(--p-wood)); }
+  .ck-fb i { width: 9px; height: 9px; border-radius: 50%; background: color-mix(in srgb, var(--ill-ink) 50%, var(--p-wood-d)); box-shadow: inset 0 1.5px 0 rgba(0, 0, 0, .35); }
+  .ck-fb i.b { background: var(--ill-ink); box-shadow: 0 0 0 1px var(--ill-ink), inset 1.5px 1.5px 0 rgba(255, 255, 255, .25); animation: pop .2s var(--ease); }
+  .ck-fb i.w { background: var(--p-paper); box-shadow: 0 0 0 1.5px var(--ill-ink); animation: pop .2s var(--ease); }
+  .ck-palette { --ck-sh: var(--ill-shadow); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; padding: 10px 14px 12px; border: 2px solid var(--ill-ink); border-radius: 30px; background: var(--p-felt); box-shadow: inset 0 3px 0 var(--p-felt-d), 0 4px 0 var(--ck-sh); }
+  .ck-palette button { position: relative; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 -4px 0 rgba(0, 0, 0, .22), 0 3px 0 var(--ill-ink); transition: transform .1s, box-shadow .1s; }
+  .ck-palette button:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 -4px 0 rgba(0, 0, 0, .22), 0 5px 0 var(--ill-ink); }
+  .ck-palette button:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 -4px 0 rgba(0, 0, 0, .22), 0 1px 0 var(--ill-ink); }
+  .ck-secret { display: flex; justify-content: center; margin: 4px 0 2px; padding: 8px 12px; border-radius: 9px; border: 2px solid var(--ill-ink); background: var(--p-navy); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .3); }
+  .ck-secret .ck-peg:not(.f) { transform: none; background: var(--p-navy); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--p-cream) 45%, var(--p-navy)); display: grid; place-items: center; color: color-mix(in srgb, var(--p-cream) 70%, var(--p-navy)); font-weight: 750; font-size: 15px; }
+  .ck-secret .ck-peg:not(.f)::before { content: "?"; }
+  .ck-secret.open { background: color-mix(in srgb, var(--p-cream) 55%, var(--p-wood)); box-shadow: none; }
   `;
   App.register({
     id: 'codekraker', name: 'Codekraker', cat: 'Logica',
@@ -61,10 +70,10 @@
         for (let r = 0; r < tries; r++) {
           const row = rows[r], isCur = !over && r === rows.length;
           const g = row ? row.g : isCur ? cur : Array(len).fill(-1);
-          const fb = h('div', { class: 'ck-fb' }, ctx.range(len).map((k) => h('i', { class: row ? (k < row.b ? 'b' : k < row.b + row.w ? 'w' : '') : '' })));
+          const fb = h('div', { class: 'ck-fb', style: { gridTemplateColumns: len === 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)' } }, ctx.range(len).map((k) => h('i', { class: row ? (k < row.b ? 'b' : k < row.b + row.w ? 'w' : '') : '' })));
           list.appendChild(h('div', { class: 'ck-row' + (isCur ? ' cur' : ''), style: { opacity: row || isCur ? 1 : 0.45 } }, h('span', { class: 'no' }, r + 1), pegs(g, isCur), fb));
         }
-        if (over) list.appendChild(h('div', { class: 'ck-secret' }, pegs(secret)));
+        list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? 'Geheime code' : 'Verborgen code' }, pegs(over ? secret : Array(len).fill(-1))));
         submit.disabled = over;
       }
       root.append(h('div', { class: 'g-row' }, seg), list, palette, submit);
