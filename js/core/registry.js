@@ -32,6 +32,7 @@
     setup: 'boolean', // true = the game picks players/opponent itself (otherwise the shell shows 'Play together')
     online: 'boolean', // playable via Nearby/Online (ctx.net), see js/core/turnbased.js
     async: 'boolean', // playable At your pace (taking turns via the server), see js/shell/turns.js
+    surprise: 'boolean', // false = needs other players or devices: left out of 'Surprise me' on the home screen
     art: 'string', // illustrated game icon, SVG content for viewBox 0 0 48 48 (otherwise App.GAME_ART[id] or icon)
     levels: 'object', // { count, get(n) → { options, goal?, pass?, stars? }, worlds? }, see js/core/levels.js
     achievements: 'object', // [{ id, name, desc, test(ev, stats) }] the game's own achievements

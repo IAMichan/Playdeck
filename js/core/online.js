@@ -69,6 +69,20 @@
 
   let catching = null;
 
+  function rankFriends(rows, game) {
+    const better = (game.score || {}).better === 'max' ? -1 : 1, me = App.online.friendCode();
+    const played = (rows || []).map((f) => Object.assign({}, f, { res: f.today && f.today[game.id], me: f.friend_code === me }));
+    const done = played.filter((f) => f.res && f.res.win && f.res.score != null)
+      .sort((a, b) => better * (a.res.score - b.res.score) || (a.res.hints || 0) - (b.res.hints || 0));
+    let rank = 0, prev = null;
+    done.forEach((f, i) => { const k = f.res.score + ':' + (f.res.hints || 0); if (k !== prev) rank = i + 1; prev = k; f.rank = rank; });
+    return { done, total: played.length, waiting: played.filter((f) => !f.res) };
+  }
+  function reminderArgs(on, hour) {
+    const s = App.progress.stats();
+    return { p_on: on, p_hour: hour, p_tz: -new Date().getTimezoneOffset(), p_streak: App.progress.currentStreak(), p_last: s.lastDaily || null };
+  }
+
   /** Transport via the server (polling), same interface as App.net. */
   function roomTransport(room) {
     // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
@@ -176,10 +190,41 @@
       if (!App.online.enabled()) return;
       await call('sk_submit_daily', { p_game: game.id, p_day: App.today(), p_win: !!res.win, p_score: res.score == null ? null : Math.round(res.score), p_hints: res.hints || 0 });
       App.online.syncProfile().catch(() => {});
+      App.online.reminder.sync();
     },
     dailyBoard: (game, day) => rpc('sk_daily_board', { p_game: game.id, p_day: day || App.today(), p_better: (game.score || {}).better || 'min', p_limit: 50 }),
     dailyCount: (game, day) => rpc('sk_daily_count', { p_game: game.id, p_day: day || App.today() }),
     friends: () => call('sk_friends', { p_day: App.today() }),
+    /** Friends (yourself included) ranked by today's result in one daily game: only won rounds count, then the
+        best score, then the fewest hints. Without an online player nothing is created: returns null. */
+    async friendsDaily(game) {
+      if (!App.online.enabled() || !P.get('online', null)) return null;
+      return rankFriends(await App.online.friends(), game);
+    },
+    rankFriends,
+
+    /** Streak reminder: a push notification in the evening while your streak is at risk (server: sk_reminder_set,
+        sent by server/functions/turn-push). The setting lives in the profile; the server gets the latest streak. */
+    reminder: {
+      get: () => P.get('remind', null),
+      async set(on, hour) {
+        hour = hour == null ? ((P.get('remind', null) || {}).hour ?? 19) : hour;
+        if (on) {
+          if (!App.online.enabled()) throw new Error('offline');
+          const perm = App.shell && App.shell.turns ? await App.shell.turns.ask() : 'unsupported';
+          if (perm !== 'granted') throw new Error(perm === 'denied' ? 'denied' : 'unsupported');
+        }
+        await call('sk_reminder_set', reminderArgs(!!on, hour));
+        P.set('remind', on ? { hour } : null);
+        return on;
+      },
+      /** After a daily challenge and when the app opens: keep the server's streak up to date. */
+      sync() {
+        const r = P.get('remind', null);
+        if (!r || !App.online.enabled()) return Promise.resolve();
+        return call('sk_reminder_set', reminderArgs(true, r.hour)).catch(() => {});
+      },
+    },
     addFriend: (code) => call('sk_add_friend', { p_code: code }),
     topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
 
@@ -225,7 +270,7 @@
 
   // a new name reaches the people you play with, also when you changed it offline or on another device
   const catchUp = () => App.online.catchUp();
-  (App.ready ? App.ready : Promise.resolve()).then(() => setTimeout(catchUp, 1500));
+  (App.ready ? App.ready : Promise.resolve()).then(() => setTimeout(() => { catchUp(); App.online.reminder.sync(); }, 1500));
   window.addEventListener('online', catchUp);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) catchUp(); });
   setInterval(() => { if (!document.hidden) catchUp(); }, 60000);

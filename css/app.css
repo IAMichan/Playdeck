@@ -409,3 +409,7 @@ svg { display: block; }
   textarea, select, [contenteditable]:not([contenteditable="false"]) { font-size: 16px !important; }
   .code-in { font-size: 18px !important; }
 }
+
+/* ---------- Streak reminder (Settings) ---------- */
+.remind-ctrl { display: flex; align-items: center; gap: 10px; }
+.remind-hour { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; }

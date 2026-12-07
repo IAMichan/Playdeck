@@ -239,6 +239,7 @@
     id: 'draw-guess',
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',
+    surprise: false, // needs at least two players: not for 'Surprise me'
     desc: T('One draws, the others guess. Around one device or on two.', 'Eén tekent, de rest raadt. Rond één toestel of op twee.'),
     icon: '<path d="M4 20l4-1L19 8l-3-3L5 16z"/><path d="M14 7l3 3"/>',
     art: ART,
