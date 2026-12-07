@@ -1,0 +1,53 @@
+name: Live
+
+# Infaris Hosting zet main automatisch live op https://playdeck.infaris.app.
+# Deze workflow wacht tot die versie echt online staat en test dan de live site; daarnaast elke 6 uur.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+env:
+  BASE_URL: https://playdeck.infaris.app/
+
+jobs:
+  smoke:
+    name: Live-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Wachten op de deploy van deze commit
+        if: github.event_name == 'push'
+        run: |
+          want=$(grep -o "sk-[0-9a-f]*" sw.js | head -1)
+          for i in $(seq 1 60); do
+            live=$(curl -fsS "${BASE_URL}sw.js?ci=$i" | grep -o "sk-[0-9a-f]*" | head -1 || true)
+            if [ "$live" = "$want" ]; then echo "Live: $live"; exit 0; fi
+            echo "Live ${live:-onbereikbaar}, wacht op $want"; sleep 10
+          done
+          echo "::error::Versie $want staat na 10 minuten nog niet live"; exit 1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --project=chromium-live
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-live
+          path: playwright-report/
+          retention-days: 14

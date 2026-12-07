@@ -1,0 +1,10 @@
+changelog:
+  exclude:
+    authors: [dependabot]
+  categories:
+    - title: Nieuwe spellen en functies
+      labels: [spel, functie]
+    - title: Opgelost
+      labels: [bug]
+    - title: Overig
+      labels: ['*']

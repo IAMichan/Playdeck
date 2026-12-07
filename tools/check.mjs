@@ -3,7 +3,8 @@
    - syntax van alle JavaScript
    - elk spel in js/games/registry.js heeft een bestand, en elk spelbestand staat in de lijst
    - elk script uit index.html staat ook in de precache van sw.js (anders werkt het offline niet)
-   - werkt VERSION in sw.js bij op basis van de inhoud, zodat installaties de update oppakken */
+   - werkt VERSION in sw.js bij op basis van de inhoud, zodat installaties de update oppakken
+     (met --ci: faalt als VERSION niet klopt in plaats van hem bij te werken) */
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -41,7 +42,11 @@ const hash = createHash('sha256');
 files.filter((f) => !f.endsWith('sw.js')).sort().forEach((f) => hash.update(relative(root, f)).update(readFileSync(f)));
 const version = 'sk-' + hash.digest('hex').slice(0, 10);
 const nextSw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`);
-if (nextSw !== sw) writeFileSync(join(root, 'sw.js'), nextSw);
+// in CI niets herschrijven maar falen: een vergeten versie betekent dat installaties de update niet krijgen
+if (nextSw !== sw) {
+  if (process.argv.includes('--ci')) errors.push(`sw.js: VERSION is niet bijgewerkt (verwacht '${version}'). Draai node tools/check.mjs en commit sw.js.`);
+  else writeFileSync(join(root, 'sw.js'), nextSw);
+}
 
 warn.forEach((w) => console.warn('let op: ' + w));
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
