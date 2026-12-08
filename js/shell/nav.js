@@ -55,7 +55,8 @@
   let bar = null;
   S.tabbar = {
     update() {
-      const tab = S.welcome && S.welcome.active() ? null : tabFor(location.hash);
+      // a game owns the whole screen, also one mounted without its own route (a test, an embed)
+      const tab = (S.welcome && S.welcome.active()) || (S.current && S.current()) ? null : tabFor(location.hash);
       document.body.classList.toggle('has-tabs', !!tab);
       if (!tab) { if (bar) bar.hidden = true; return; }
       const turns = S.turns ? S.turns.count() : 0;

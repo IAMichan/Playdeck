@@ -27,7 +27,11 @@ async function openEditor(page, id, data) {
   await page.goto('./#/make/' + id);
   await expect(page).toHaveURL(/#\/edit\//);
   const draft = page.url().split('#/edit/')[1];
+  // leave the editor first: it autosaves its blank draft 300 ms after opening, which could overwrite the data below
+  await page.evaluate(() => App.go('#/make'));
+  await expect(page.locator('.mk-games')).toBeVisible(); // the route ran, so the editor saved and closed
   await page.evaluate(([draft, data]) => { const d = App.creator.draft(draft); d.data = data; App.creator.saveDraft(d); }, [draft, data]);
+  await page.goto('./#/edit/' + draft);
   await page.reload();
   return draft;
 }
