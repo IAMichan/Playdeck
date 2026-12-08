@@ -9,19 +9,23 @@
   const box = (i) => (((((i / G.N) | 0) / G.BR) | 0) * (G.N / G.BC)) + (((i % G.N) / G.BC) | 0);
   const pc = (m) => { let c = 0; while (m) { m &= m - 1; c++; } return c; };
 
-  function search(grid, limit, randomize) {
+  /** Counts solutions up to `limit` (n), with the first one (found) and all found ones (sols).
+      With a node budget (Make: the editor's check) n is -1 when the budget runs out. */
+  function search(grid, limit, randomize, budget) {
     const N = G.N, NN = N * N, FULL = (1 << (N + 1)) - 2;
     const g = grid.slice(), R = Array(N).fill(0), C = Array(N).fill(0), B = Array(N).fill(0);
     for (let i = 0; i < NN; i++) if (g[i]) { const m = 1 << g[i]; R[(i / N) | 0] |= m; C[i % N] |= m; B[box(i)] |= m; }
-    let n = 0, found = null;
+    let n = 0, found = null, nodes = 0;
+    const sols = [];
     (function rec() {
       if (n >= limit) return;
+      if (budget && ++nodes > budget) return;
       let best = -1, bm = 0, bc = N + 1;
       for (let i = 0; i < NN; i++) if (!g[i]) {
         const m = ~(R[(i / N) | 0] | C[i % N] | B[box(i)]) & FULL, c = pc(m);
         if (c < bc) { bc = c; best = i; bm = m; if (c <= 1) break; }
       }
-      if (best < 0) { n++; if (!found) found = g.slice(); return; }
+      if (best < 0) { n++; if (!found) found = g.slice(); sols.push(g.slice()); return; }
       if (!bc) return;
       let vals = []; for (let v = 1; v <= N; v++) if (bm & (1 << v)) vals.push(v);
       if (randomize) shuffle(vals);
@@ -31,10 +35,10 @@
         g[best] = v; R[r] |= m; C[c] |= m; B[b] |= m;
         rec();
         g[best] = 0; R[r] &= ~m; C[c] &= ~m; B[b] &= ~m;
-        if (n >= limit) return;
+        if (n >= limit || (budget && nodes > budget)) return;
       }
     })();
-    return { n, found };
+    return { n: budget && nodes > budget && n < limit ? -1 : n, found, sols };
   }
 
   function generate(target, rng, N) {
@@ -100,9 +104,201 @@
     return out;
   })();
 
+  /* ---------- Make: a sudoku of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 6 | 9, givens: [n×n digits, 0 = empty] }
+     The check: no digit twice in a row, column or box, and the solver finds exactly one solution. */
+  const MIN_GIVENS = { 6: 8, 9: 17 }; // fewer givens never give a single solution
+  const geoBox = (N, i) => { const g = GEO[N]; return ((((i / N) | 0) / g.BR) | 0) * (N / g.BC) + (((i % N) / g.BC) | 0); };
+  const withGeo = (N, fn) => { const keep = G; G = GEO[N]; try { return fn(); } finally { G = keep; } };
+  /** Cells whose digit also stands elsewhere in the same row, column or box. */
+  function clashes(N, gv) {
+    const bad = new Set(), NN = N * N;
+    for (let i = 0; i < NN; i++) {
+      if (!gv[i]) continue;
+      for (let j = i + 1; j < NN; j++) {
+        if (gv[j] !== gv[i]) continue;
+        if (((i / N) | 0) === ((j / N) | 0) || i % N === j % N || geoBox(N, i) === geoBox(N, j)) { bad.add(i); bad.add(j); }
+      }
+    }
+    return bad;
+  }
+  function validSudoku(d) {
+    if (!d || typeof d !== 'object' || !GEO[d.n]) return [T('The grid must be 6×6 or 9×9.', 'Het rooster moet 6×6 of 9×9 zijn.')];
+    const N = d.n;
+    if (!Array.isArray(d.givens) || d.givens.length !== N * N || !d.givens.every((x) => Number.isInteger(x) && x >= 0 && x <= N))
+      return [T('This sudoku is damaged.', 'Deze sudoku is beschadigd.')];
+    const e = [];
+    if (clashes(N, d.givens).size) e.push(T('A digit appears twice in a row, column or box (marked in red).', 'Een cijfer staat twee keer in een rij, kolom of blok (rood gemarkeerd).'));
+    const k = d.givens.filter(Boolean).length;
+    if (k < MIN_GIVENS[N]) e.push(T(`Enter at least ${MIN_GIVENS[N]} givens (now ${k}).`, `Vul minstens ${MIN_GIVENS[N]} gegeven cijfers in (nu ${k}).`));
+    return e;
+  }
+  function solveSudoku(d) {
+    const r = withGeo(d.n, () => search(d.givens, 2, false, 600000));
+    if (r.n < 0) return { count: -1 };
+    if (r.n < 2) return { count: r.n, solution: r.found };
+    const [a, b] = r.sols, at = range(d.n * d.n).filter((i) => a[i] !== b[i]);
+    return { count: 2, solution: a, other: b, at,
+      msg: T(`More than one solution: the ${at.length} marked squares can be filled in more than one way. Add a given there (or tap “Add a given”).`,
+        `Meer dan één oplossing: de ${at.length} gemarkeerde vakjes kunnen op meer manieren. Zet daar een gegeven cijfer neer (of tik op “Cijfer erbij”).`) };
+  }
+  /** The puzzle to play, or null when the data is broken. */
+  function fromData(d) {
+    if (validSudoku(d).length) return null;
+    const r = solveSudoku(d);
+    if (r.count !== 1) return null;
+    const k = d.givens.filter(Boolean).length;
+    return { n: d.n, puzzle: d.givens.slice(), solution: r.solution, level: lvName(d.n, k) };
+  }
+  const sdLines = (N) => range(N * N).map((i) => {
+    const g = GEO[N], r = (i / N) | 0, c = i % N, out = [];
+    if (c === N - 1) out.push('lc'); else if ((c + 1) % g.BC === 0) out.push('br');
+    if (r === N - 1) out.push('lr'); else if ((r + 1) % g.BR === 0) out.push('bb');
+    return out.join(' ');
+  });
+
+  function sudokuEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, N = d.n, NN = N * N, lines = sdLines(N);
+    let sel = Math.max(0, d.givens.findIndex((x) => !x)), amb = [], solution = null, showSol = !!ed.setting('mk-sol', false);
+    const undo = [];
+    const board = h('div', { class: 'sd board sd-mk-board' + (N === 6 ? ' n6' : ''), style: { '--n': N }, role: 'grid', 'aria-label': 'Sudoku' });
+    const cells = range(NN).map((i) => { const c = h('div', { role: 'gridcell', onclick: () => { sel = i; render(); } }); board.appendChild(c); return c; });
+    const pad = h('div', { class: 'pad sd-mk-pad', style: { gridTemplateColumns: `repeat(${N + 1}, 1fr)` } });
+    range(N).forEach((k) => pad.appendChild(h('button', { 'aria-label': String(k + 1), onclick: () => put(k + 1) }, String(k + 1))));
+    pad.appendChild(h('button', { 'aria-label': T('Erase', 'Wis'), onclick: () => put(0) }, App.icon('erase')));
+    const status = h('p', { class: 'pg-note sd-mk-status', 'aria-live': 'polite' });
+
+    function edit(fn) { undo.push(d.givens.slice()); if (undo.length > 200) undo.shift(); fn(); amb = []; solution = null; ed.change(); render(); }
+    function put(x) {
+      if (sel < 0) return;
+      const v = x && d.givens[sel] === x ? 0 : x;
+      if (d.givens[sel] === v) return;
+      edit(() => { d.givens[sel] = v; });
+      App.sfx.tap();
+    }
+    function addGiven() {
+      if (validSudoku(d).length) { App.toast(T('First fix the rules in the checklist.', 'Los eerst de regels in de controle op.')); return; }
+      const r = solveSudoku(d);
+      if (r.count === 1) { App.toast(T('There is already exactly one solution.', 'Er is al precies één oplossing.')); return; }
+      if (r.count !== 2) { App.toast(T('There is no solution: remove a given first.', 'Er is geen oplossing: haal eerst een cijfer weg.')); return; }
+      // the cell where the two solutions differ that cuts away the most: try a few and keep the best
+      let best = r.at[0], bestLeft = Infinity;
+      for (const i of App.shuffle(r.at.slice()).slice(0, 6)) {
+        const g = d.givens.slice(); g[i] = r.solution[i];
+        const s = withGeo(N, () => search(g, 2, false, 40000));
+        const left = s.n === 1 ? 0 : s.n === 2 ? range(NN).filter((k) => s.sols[0][k] !== s.sols[1][k]).length : Infinity;
+        if (left < bestLeft) { bestLeft = left; best = i; }
+      }
+      sel = best;
+      edit(() => { d.givens[best] = r.solution[best]; });
+      App.sfx.good();
+    }
+    function trim() {
+      const r = validSudoku(d).length ? null : solveSudoku(d);
+      if (!r || r.count !== 1) { App.toast(T('This only works when there is exactly one solution.', 'Dit kan alleen als er precies één oplossing is.')); return; }
+      const g = d.givens.slice();
+      let gone = 0;
+      for (const i of App.shuffle(range(NN).filter((k) => g[k]))) {
+        const v = g[i]; g[i] = 0;
+        if (withGeo(N, () => search(g, 2, false, 40000)).n !== 1) g[i] = v; else gone++;
+      }
+      edit(() => { d.givens = g; });
+      App.toast(T(gone + ' removed', gone + ' weggehaald'));
+    }
+    function random() {
+      const level = ed.setting('mk-level', 'medium');
+      const p = withGeo(N, () => generate(N === 6 ? LV6[level] : LV[level][0], App.makeRng(App.randomSeed()), N));
+      edit(() => { d.givens = p.puzzle; });
+      App.sfx.good();
+    }
+    function render() {
+      const bad = clashes(N, d.givens), sr = (sel / N) | 0, sc = sel % N, sb = geoBox(N, sel);
+      cells.forEach((el, i) => {
+        const x = d.givens[i];
+        el.className = lines[i] + (x ? ' given' : '') + (i === sel ? ' sel' : ((i / N) | 0) === sr || i % N === sc || geoBox(N, i) === sb ? ' peer' : '')
+          + (bad.has(i) ? ' err' : '') + (amb.includes(i) ? ' sd-mk-amb' : '');
+        if (x) el.textContent = x;
+        else if (showSol && solution) el.replaceChildren(h('span', { class: 'sd-mk-sol' }, solution[i]));
+        else el.textContent = '';
+        el.setAttribute('aria-label', String.fromCharCode(65 + (i % N)) + (((i / N) | 0) + 1) + ': ' + (x || T('empty', 'leeg')));
+      });
+      const k = d.givens.filter(Boolean).length;
+      status.textContent = T(`${k} givens`, `${k} gegeven cijfers`) + (k >= MIN_GIVENS[N] ? ' · ' + T('level about ', 'niveau ongeveer ') + LV[lvName(N, k)][1].toLowerCase() : ' · ' + T(`at least ${MIN_GIVENS[N]} needed`, `minstens ${MIN_GIVENS[N]} nodig`));
+    }
+    ed.onCheck((res) => {
+      const s = res.solve;
+      amb = s && s.count === 2 && s.at ? s.at : [];
+      solution = s && s.count >= 1 ? s.solution : null;
+      render();
+    });
+    ed.keys((e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo(); return; }
+      if (new RegExp('^[1-' + N + ']$').test(e.key)) put(+e.key);
+      else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') put(0);
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        sel = (sel + { ArrowUp: -N, ArrowDown: N, ArrowLeft: -1, ArrowRight: 1 }[e.key] + NN) % NN; render();
+      }
+    });
+    function doUndo() { const u = undo.pop(); if (!u) return; d.givens = u; amb = []; solution = null; ed.change(); render(); }
+    const lvSeg = ed.seg(Object.entries(LV).map(([k, x]) => [k, x[1]]), ed.setting('mk-level', 'medium'), (v) => ed.setSetting('mk-level', v));
+    root.append(h('div', { class: 'sd-mk' },
+      h('div', { class: 'sd-mk-main' }, board, pad),
+      h('div', { class: 'sd-mk-side' },
+        h('p', { class: 'pg-note' }, T('Tap a square and enter the givens: the digits the player starts with. Red means a digit clashes; after the check, yellow squares can still go more than one way.',
+          'Tik op een vakje en vul de gegeven cijfers in: waarmee de speler begint. Rood betekent dat een cijfer botst; na de controle kunnen gele vakjes nog op meer manieren.')),
+        status,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+          ed.btn(T('Add a given', 'Cijfer erbij'), addGiven, '', 'bulb'),
+          ed.btn(T('Remove extra', 'Overbodige weg'), trim, 'ghost', 'erase')),
+        ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); }),
+        h('h4', { class: 'sd-mk-h' }, T('Start from a random sudoku', 'Begin met een willekeurige sudoku')),
+        h('div', { class: 'g-row' }, lvSeg, ed.btn(T('Random', 'Willekeurig'), random, '', 'restart'),
+          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(0); }), 'ghost', 'x')))));
+    render();
+  }
+  function thumbSudoku(d) {
+    const N = d.n, s = 44 / N, g = GEO[N];
+    let out = '<rect x="2" y="2" width="44" height="44" rx="3" fill="#FBF6EA"/>';
+    d.givens.forEach((x, i) => { if (x) out += `<rect x="${(2 + (i % N) * s + s * 0.2).toFixed(2)}" y="${(2 + ((i / N) | 0) * s + s * 0.2).toFixed(2)}" width="${(s * 0.6).toFixed(2)}" height="${(s * 0.6).toFixed(2)}" rx="1" fill="#3A78C9"/>`; });
+    let p = '';
+    for (let k = 1; k < N; k++) {
+      const w = k % g.BC === 0 ? 1.4 : 0.4, hgt = k % g.BR === 0 ? 1.4 : 0.4, x = (2 + k * s).toFixed(2);
+      p += `<path d="M${x} 2v44" stroke="#231F2A" stroke-width="${w}"/><path d="M2 ${x}h44" stroke="#231F2A" stroke-width="${hgt}"/>`;
+    }
+    return out + p + '<rect x="2" y="2" width="44" height="44" rx="3" fill="none" stroke="#231F2A" stroke-width="2"/>';
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: [[9, T('9×9 · classic', '9×9 · klassiek')], [6, T('6×6 · mini', '6×6 · mini')]],
+    blank: (n) => { n = +n === 6 ? 6 : 9; return { v: 1, n, givens: Array(n * n).fill(0) }; },
+    editor: sudokuEditor,
+    validate: validSudoku,
+    solve: solveSudoku,
+    summary: (d) => T(`${d.n}×${d.n} · ${d.givens.filter(Boolean).length} givens`, `${d.n}×${d.n} · ${d.givens.filter(Boolean).length} gegeven`),
+    thumb: thumbSudoku,
+    css: `
+    .sd-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .sd-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; }
+    .sd-mk-board { margin-inline: auto; }
+    .sd-mk-pad { width: min(100%, 470px); }
+    .sd-mk-pad svg { width: 20px; height: 20px; }
+    .sd-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 470px; }
+    .sd-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
+    .sd-mk-h { margin: 6px 0 0; font-size: 13px; color: var(--muted); font-weight: 650; }
+    .sd-mk-status { font-weight: 650; color: var(--ink-2); }
+    .sd .sd-mk-amb { background: color-mix(in srgb, var(--p-yellow) 55%, var(--p-paper)); }
+    .sd .sd-mk-amb.sel { background: color-mix(in srgb, var(--p-yellow) 80%, var(--p-paper)); }
+    .sd .sd-mk-sol { color: color-mix(in srgb, var(--ill-ink) 35%, var(--p-paper)); font-weight: 450; font-size: 85%; }
+    `,
+  };
+
   App.register({
     id: 'sudoku', name: 'Sudoku', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
@@ -122,6 +318,7 @@
       <h3>Tips</h3><ul><li>Gebruik <b>Notities</b> om kandidaten bij te houden.</li><li>Op een toetsenbord: cijfers, pijltjes, Backspace en N voor notities.</li><li>Je spel wordt automatisch bewaard.</li></ul>
       <p>In de <b>levels</b> begin je met mini-sudoku’s en werk je toe naar expert. Snel en zonder hints levert drie sterren op.</p>`),
     css,
+    create: CREATE,
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -151,15 +348,19 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
-      let level = isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
-      const N = isLevel ? lvOpt(ctx, 'n', 9) : v === 'mini' ? 6 : 9;
+      const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a sudoku someone made themselves
+      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This sudoku is damaged and cannot be played.', 'Deze sudoku is beschadigd en kan niet gespeeld worden.')))); return; }
+      const fixed = isLevel || !!custom;
+      const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      let level = custom ? custom.level : isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
+      const N = custom ? custom.n : isLevel ? lvOpt(ctx, 'n', 9) : v === 'mini' ? 6 : 9;
       const NN = N * N;
-      const target = isLevel ? lvOpt(ctx, 'givens', 36) : N === 6 ? LV6[level] : LV[level][0];
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
-      const maxmis = isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : -1;
+      const target = custom ? 0 : isLevel ? lvOpt(ctx, 'givens', 36) : N === 6 ? LV6[level] : LV[level][0];
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
+      const maxmis = custom ? -1 : isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : -1;
       let st = ctx.load();
-      if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v) {
+      if (custom) st = { level, n: N, var: v, puzzle: custom.puzzle, solution: custom.solution, grid: custom.puzzle.slice(), notes: Array(NN).fill(0), mistakes: 0, time: 0, hints: 0 };
+      else if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v) {
         const g = generate(target, ctx.rng, N);
         st = { level, n: N, var: v, puzzle: g.puzzle, solution: g.solution, grid: g.puzzle.slice(), notes: Array(NN).fill(0), mistakes: 0, time: 0, hints: 0 };
       }
@@ -179,8 +380,8 @@
       timer.reset(st.time);
       const persist = () => { st.time = timer.get(); ctx.save(st); };
 
-      const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1]]), 'easy');
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = fixed ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1]]), 'easy');
+      const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'sd board' + (N === 6 ? ' n6' : ''), style: { '--n': N } });
       const baseCls = range(NN).map((i) => {
         const r = (i / N) | 0, c = i % N, out = [];
@@ -265,10 +466,10 @@
         if (!st.grid.every((x, i) => x === st.solution[i])) return;
         st.done = true; timer.stop();
         const t = timer.get();
-        const nb = !isLevel && v === 'std' && st.hints === 0 && ctx.setBest(level, t, 'min');
+        const nb = !fixed && v === 'std' && st.hints === 0 && ctx.setBest(level, t, 'min');
         ctx.setStat('solved', ctx.stat('solved', 0) + 1);
         ctx.clearSave();
-        ctx.finish({ win: true, score: t, hints: st.hints, data: data(t), title: N === 6 ? T('Mini sudoku solved', 'Mini-sudoku opgelost') : T('Sudoku solved', 'Sudoku opgelost'), text: isLevel ? '' : T('Nicely done on ' + LV[level][1].toLowerCase() + ' level.', 'Netjes gedaan op niveau ' + LV[level][1].toLowerCase() + '.'), stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Mistakes', 'Fouten'), st.mistakes], ['Hints', st.hints]] });
+        ctx.finish({ win: true, score: t, hints: st.hints, data: data(t), title: N === 6 ? T('Mini sudoku solved', 'Mini-sudoku opgelost') : T('Sudoku solved', 'Sudoku opgelost'), text: fixed ? '' : T('Nicely done on ' + LV[level][1].toLowerCase() + ' level.', 'Netjes gedaan op niveau ' + LV[level][1].toLowerCase() + '.'), stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Mistakes', 'Fouten'), st.mistakes], ['Hints', st.hints]] });
       }
 
       ctx.keys((e) => {

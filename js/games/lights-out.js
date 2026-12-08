@@ -41,9 +41,176 @@
   })();
   const VNAME = { std: '', diag: T(' diagonal', ' schuin'), tri: T(' with three states', ' met drie standen') };
 
+  /* ---------- Make: a board of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 3..7, kind: 'std' | 'diag' | 'tri', g: [n*n light states, 0..1 or 0..2 for three states] }
+     The check: the rules, and a linear-algebra proof (over GF(2), or GF(3) for three states) that the lights can all be
+     turned off. The fewest taps that do it become the target of the round. */
+  const MK_KINDS = [['std', T('Classic', 'Klassiek')], ['diag', T('Diagonal', 'Schuin')], ['tri', T('Three states', 'Drie standen')]];
+  const MK_SIZES = [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']];
+  const PLUS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+  /** Cells that a tap on cell i switches. */
+  const reach = (n, kind, i) => { const r = (i / n) | 0, c = i % n, o = []; (kind === 'diag' ? DIAG : PLUS).forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) o.push(rr * n + cc); }); return o; };
+  /** The fewest taps that turn every light off: { taps, x: taps per cell }, or taps -1 when it cannot be done.
+      Gauss-Jordan elimination modulo 2 or 3, then the cheapest choice for the free taps. */
+  function solveBoard(n, kind, g) {
+    const mod = kind === 'tri' ? 3 : 2, N = n * n;
+    const A = [];
+    for (let cell = 0; cell < N; cell++) { const row = new Array(N + 1).fill(0); row[N] = (mod - g[cell]) % mod; A.push(row); }
+    for (let p = 0; p < N; p++) reach(n, kind, p).forEach((cell) => { A[cell][p] = 1; });
+    const piv = [];
+    let r = 0;
+    for (let c = 0; c < N && r < N; c++) {
+      let p = r;
+      while (p < N && !A[p][c]) p++;
+      if (p === N) continue;
+      [A[r], A[p]] = [A[p], A[r]];
+      const inv = A[r][c] === 1 ? 1 : 2; // 2 · 2 = 4 = 1 (mod 3)
+      for (let k = c; k <= N; k++) A[r][k] = (A[r][k] * inv) % mod;
+      for (let i = 0; i < N; i++) {
+        if (i === r || !A[i][c]) continue;
+        const f = A[i][c];
+        for (let k = c; k <= N; k++) A[i][k] = (((A[i][k] - f * A[r][k]) % mod) + mod) % mod;
+      }
+      piv.push(c); r++;
+    }
+    for (let i = r; i < N; i++) if (A[i][N]) return { taps: -1, x: null };
+    const isPiv = new Set(piv), free = [];
+    for (let c = 0; c < N; c++) if (!isPiv.has(c)) free.push(c);
+    const combos = Math.pow(mod, free.length) <= 4096 ? Math.pow(mod, free.length) : 1;
+    let best = null, bestN = Infinity;
+    for (let m = 0; m < combos; m++) {
+      const x = new Array(N).fill(0);
+      let k = m;
+      free.forEach((f) => { x[f] = k % mod; k = Math.floor(k / mod); });
+      for (let i = 0; i < piv.length; i++) {
+        let s = A[i][N];
+        free.forEach((f) => { s -= A[i][f] * x[f]; });
+        x[piv[i]] = ((s % mod) + mod) % mod;
+      }
+      const taps = x.reduce((a, b) => a + b, 0);
+      if (taps < bestN) { bestN = taps; best = x; }
+    }
+    return { taps: bestN, x: best };
+  }
+  function validateBoard(d) {
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.n) || d.n < 3 || d.n > 7) return [T('The board must be 3×3 to 7×7.', 'Het bord moet 3×3 tot 7×7 zijn.')];
+    if (!MK_KINDS.some(([k]) => k === d.kind)) return [T('Pick a variant: Classic, Diagonal or Three states.', 'Kies een variant: Klassiek, Schuin of Drie standen.')];
+    const mod = d.kind === 'tri' ? 3 : 2;
+    if (!Array.isArray(d.g) || d.g.length !== d.n * d.n || !d.g.every((x) => Number.isInteger(x) && x >= 0 && x < mod)) return [T('This board is damaged.', 'Dit bord is beschadigd.')];
+    if (!d.g.some(Boolean)) return [T('Turn on at least one light.', 'Zet minstens één lamp aan.')];
+    if (solveBoard(d.n, d.kind, d.g).taps < 0) return [T('These lights can never all be turned off. Change a few lights, or build the pattern with Tap mode: that always works.', 'Deze lampen kunnen nooit allemaal uit. Verander een paar lampen, of bouw het patroon met Tikken: dat lukt altijd.')];
+    return [];
+  }
+  function blankBoard(n) {
+    n = MK_SIZES.some(([s]) => s === +n) ? +n : 5;
+    const g = new Array(n * n).fill(0);
+    reach(n, 'std', ((n / 2) | 0) * n + ((n / 2) | 0)).forEach((c) => { g[c] = 1; }); // a plus in the middle: one tap
+    return { v: 1, n, kind: 'std', g };
+  }
+  function thumbBoard(d) {
+    if (!d || !Number.isInteger(d.n) || d.n < 3 || d.n > 7 || !Array.isArray(d.g)) return '';
+    const n = d.n, s = 44 / n;
+    let out = '<rect x="0" y="0" width="48" height="48" rx="7" fill="#22324F"/>';
+    for (let i = 0; i < n * n; i++) {
+      const x = 2 + (i % n) * s + s / 2, y = 2 + ((i / n) | 0) * s + s / 2;
+      out += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(s * 0.34).toFixed(2)}" fill="${d.g[i] === 2 ? '#D6453D' : d.g[i] ? '#F2C641' : '#3D4A66'}"/>`;
+    }
+    return out;
+  }
+  function boardEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, N = n * n, mod = d.kind === 'tri' ? 3 : 2;
+    let tool = ed.setting('mk-tool', 'paint'), paintTo = null, hints = false;
+    const sizeCh = ed.choice(MK_SIZES, n, (v) => ed.reset(Object.assign(blankBoard(v), { kind: d.kind })), 'size');
+    const kindCh = ed.choice(MK_KINDS, d.kind, (v) => ed.reset({ v: 1, n, kind: v, g: d.g.map((x) => (v === 'tri' ? x : Math.min(1, x))) }), 'var');
+    const note = h('p', { class: 'pg-note lo-mk-note' });
+    const toolSeg = ed.seg([['paint', T('Paint', 'Schilderen')], ['tap', T('Tap', 'Tikken')]], tool, (v) => { tool = v; ed.setSetting('mk-tool', v); renderNote(); });
+    const board = h('div', { class: 'lo board' + (d.kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
+    const cells = d.g.map((_, i) => {
+      const b = h('button', { type: 'button', 'aria-label': T('light ', 'lamp ') + (i + 1) });
+      ed.on(b, 'pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); act(i, true); });
+      ed.on(b, 'click', (e) => { if (e.detail === 0) act(i, true); }); // keyboard
+      board.appendChild(b);
+      return b;
+    });
+    ed.on(window, 'pointerup', () => { paintTo = null; });
+    ed.on(board, 'pointermove', (e) => {
+      if (paintTo == null) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), i = cells.indexOf(el && el.closest('button'));
+      if (i >= 0) act(i, false);
+    });
+    function act(i, first) {
+      if (tool === 'tap') { if (!first) return; reach(n, d.kind, i).forEach((c) => { d.g[c] = (d.g[c] + mod - 1) % mod; }); }
+      else {
+        if (first) paintTo = (d.g[i] + 1) % mod;
+        if (paintTo == null || d.g[i] === paintTo) return;
+        d.g[i] = paintTo;
+      }
+      ed.tone(d.g[i] ? 880 : 520, 0.05, 'sine', 0.03);
+      ed.change(); render();
+    }
+    const status = h('div', { class: 'lo-mk-status', 'aria-live': 'polite' });
+    const hintBtn = ed.btn(T('Show solution', 'Toon oplossing'), () => { hints = !hints; hintBtn.classList.toggle('on', hints); render(); }, 'ghost', 'bulb');
+    function render() {
+      const sol = d.g.some(Boolean) ? solveBoard(n, d.kind, d.g) : { taps: 0, x: null };
+      cells.forEach((b, i) => {
+        b.classList.toggle('on', d.g[i] === 1); b.classList.toggle('s2', d.g[i] === 2);
+        b.classList.toggle('hint', hints && !!sol.x && sol.x[i] > 0); b.classList.toggle('hint2', hints && !!sol.x && sol.x[i] === 2);
+      });
+      const on = d.g.filter(Boolean).length;
+      status.classList.toggle('bad', sol.taps < 0);
+      status.textContent = !on ? T('All lights are off. Switch some on.', 'Alle lampen zijn uit. Zet er een paar aan.')
+        : sol.taps < 0 ? T('Cannot be solved: these lights never all go off.', 'Niet op te lossen: deze lampen gaan nooit allemaal uit.')
+          : T(`${on} on · solvable in ${sol.taps} ${sol.taps === 1 ? 'tap' : 'taps'} (the target)`, `${on} aan · op te lossen in ${sol.taps} ${sol.taps === 1 ? 'tik' : 'tikken'} (het doel)`);
+    }
+    function renderNote() {
+      note.textContent = tool === 'tap' ? T('Each tap works like in the game: the light and its neighbours switch. A pattern made this way can always be solved.', 'Elke tik werkt zoals in het spel: de lamp en zijn buren schakelen. Een patroon dat je zo maakt is altijd op te lossen.')
+        : T('Tap or drag to switch lights on' + (mod === 3 ? ' (yellow, then red)' : '') + ' and off. Any pattern goes, as long as it can be solved.', 'Tik of sleep om lampen aan' + (mod === 3 ? ' (geel, dan rood)' : '') + ' en uit te zetten. Elk patroon mag, als het maar op te lossen is.');
+    }
+    const shuffle = () => {
+      const rng = App.makeRng(App.randomSeed());
+      d.g.fill(0);
+      rng.shuffle(App.range(N)).slice(0, Math.max(2, Math.round(N / 3))).forEach((p) => reach(n, d.kind, p).forEach((c) => { d.g[c] = (d.g[c] + mod - 1) % mod; }));
+      if (!d.g.some(Boolean)) d.g[0] = 1;
+      ed.change(); render();
+    };
+    root.append(h('div', { class: 'lo-mk' },
+      h('div', { class: 'g-row' }, sizeCh, kindCh, toolSeg),
+      note, board, status,
+      h('div', { class: 'g-row' },
+        ed.btn(T('Clear', 'Wissen'), () => { d.g.fill(0); ed.change(); render(); }, 'ghost', 'erase'),
+        ed.btn(T('Shuffle', 'Schudden'), shuffle, 'ghost', 'restart'),
+        hintBtn)));
+    renderNote(); render();
+  }
+  /** A creation ready to play, or null when it is damaged. */
+  function fromBoard(d) {
+    if (validateBoard(d).length) return null;
+    return { n: d.n, kind: d.kind, g: d.g.slice(), par: solveBoard(d.n, d.kind, d.g).taps };
+  }
+  const CREATE = {
+    check: 'valid',
+    sizes: MK_SIZES,
+    blank: (n) => blankBoard(n),
+    editor: boardEditor,
+    validate: validateBoard,
+    summary: (d) => { const s = solveBoard(d.n, d.kind, d.g).taps; return `${d.n}×${d.n} · ${(MK_KINDS.find(([k]) => k === d.kind) || MK_KINDS[0])[1]} · ` + T(s + (s === 1 ? ' tap' : ' taps'), s + (s === 1 ? ' tik' : ' tikken')); },
+    thumb: thumbBoard,
+    css: `
+    .lo-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .lo-mk .lo { touch-action: none; user-select: none; -webkit-user-select: none; }
+    .lo-mk .lo button.hint { outline: 3px dashed var(--p-green); outline-offset: -6px; }
+    .lo-mk .lo button.hint2 { outline-style: double; outline-width: 5px; }
+    .lo-mk-note { max-width: 420px; text-align: center; margin: 0; }
+    .lo-mk-status { font-size: 14px; font-weight: 650; text-align: center; }
+    .lo-mk-status.bad { color: var(--bad); }
+    `,
+  };
+
   App.register({
     id: 'lights-out', name: T('Lights Out', 'Lichtjes uit'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
     daily: true,
@@ -89,26 +256,32 @@
       { id: 'precise', name: T('Precision work', 'Precisiewerk'), desc: T('Solve a level with a move limit with three stars.', 'Los een level met zettenlimiet op met drie sterren.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.limit > 0 },
       { id: 'w100', name: T('Grid operator', 'Netbeheerder'), desc: T('Solve 100 puzzles.', 'Los 100 puzzels op.'), icon: 'crown', test: () => App.records('lights-out').get('stat:wins', 0) >= 100 },
     ],
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const lvl = isLevel ? 1 : ctx.option('lvl', 1);
-      const v = isLevel ? lvOpt(ctx, 'var', 'std') : vOpt(ctx, 'var', 'std');
+      const made = ctx.custom ? fromBoard(ctx.custom) : null; // Make: a board someone made themselves
+      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This board is damaged.', 'Dit bord is beschadigd.')))); return; }
+      const lvl = made ? -1 : isLevel ? 1 : ctx.option('lvl', 1);
+      const v = made ? made.kind : isLevel ? lvOpt(ctx, 'var', 'std') : vOpt(ctx, 'var', 'std');
       const kind = v === 'big' ? 'std' : v;
-      const n = isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
-      const presses = isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : 0;
+      const n = made ? made.n : isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
+      const presses = made ? made.par : isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
+      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : 0;
       const mod = kind === 'tri' ? 3 : 2;
       const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
       const g = Array(n * n).fill(0);
       const flip = (i, d) => { const r = (i / n) | 0, c = i % n; dirs.forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] = (g[rr * n + cc] + (d || 1)) % mod; }); };
-      // scramble: tap 'in reverse', so exactly the same taps turn the board off again
-      ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach((i) => flip(i, mod - 1));
-      if (!g.some(Boolean)) flip((n * n) >> 1, mod - 1);
+      if (made) made.g.forEach((x, i) => { g[i] = x; });
+      else {
+        // scramble: tap 'in reverse', so exactly the same taps turn the board off again
+        ctx.shuffle(ctx.range(n * n)).slice(0, presses).forEach((i) => flip(i, mod - 1));
+        if (!g.some(Boolean)) flip((n * n) >> 1, mod - 1);
+      }
       let moves = 0, done = false, t0 = 0;
       const bar = ctx.bar([{ key: 'm', label: T('Moves', 'Zetten'), value: 0 }, { key: 'par', label: limit ? T('Max', 'Maximaal') : T('Target', 'Doel'), value: limit ? limit : '≤ ' + presses }, { key: 'on', label: T('On', 'Aan'), value: '' }]);
-      const seg = isLevel ? null : ctx.optionSeg('lvl', [[0, T('Easy', 'Makkelijk')], [1, T('Normal', 'Normaal')], [2, T('Hard', 'Moeilijk')]], 1);
-      const vseg = isLevel ? null : ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = isLevel || made ? null : ctx.optionSeg('lvl', [[0, T('Easy', 'Makkelijk')], [1, T('Normal', 'Normaal')], [2, T('Hard', 'Moeilijk')]], 1);
+      const vseg = isLevel || made ? null : ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'lo board' + (kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
       const cells = g.map((_, i) => { const b = h('button', { 'aria-label': T('light', 'lamp'), onclick: () => tap(i) }); board.appendChild(b); return b; });
       function render() { cells.forEach((b, i) => { b.classList.toggle('on', g[i] === 1); b.classList.toggle('s2', g[i] === 2); }); bar.set('m', moves); bar.set('on', g.filter(Boolean).length); }

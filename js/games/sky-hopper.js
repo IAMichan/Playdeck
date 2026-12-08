@@ -13,6 +13,286 @@
   const W = 360, H = 560, GROUND = 64, R = 13, PX = 100, PW = 58, SPACING = 205;
   const GRAV = 1500, FLAP = -440;
 
+  /* ---------- drawing (the game and the editor) ---------- */
+  const cloudPath = (g, x, y, rx, ry) => { g.moveTo(x + rx, y); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); };
+  function starPath(g, cx, cy, r, rot) {
+    g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(cx + q * Math.cos(a), cy + q * Math.sin(a)); }
+    g.closePath();
+  }
+  function drawPost(g, x, y0, hgt, capAtBottom) {
+    g.fillStyle = '#A8743F'; g.fillRect(x + 4, y0, PW - 8, hgt);
+    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 10, y0, 6, hgt);
+    g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.strokeRect(x + 4, y0, PW - 8, hgt);
+    const cy = capAtBottom ? y0 + hgt - 20 : y0;
+    g.fillStyle = '#D9A86C'; g.fillRect(x, cy, PW, 20);
+    g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x, cy + 14, PW, 6);
+    g.strokeRect(x + 1, cy + 1, PW - 2, 18);
+  }
+  /** A pair of posts with the gap between them (top: where the gap starts). */
+  const drawGate = (g, x, top, gap) => { drawPost(g, x, -4, top + 4, true); drawPost(g, x, top + gap, H - GROUND - top - gap, false); };
+  function drawStar(g, x, y, t) { starPath(g, x, y, 12, Math.sin(t * 2) * 0.2); g.fillStyle = '#F2C641'; g.fill(); g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.stroke(); }
+  /** The finish: a chequered banner across the whole sky at x. */
+  function drawFinish(g, x) {
+    const s = 14;
+    for (let y = 0; y < H - GROUND; y += s) for (let k = 0; k < 2; k++) { g.fillStyle = (y / s + k) % 2 ? '#231F2A' : '#FBF6EA'; g.fillRect(x + k * s, y, s, Math.min(s, H - GROUND - y)); }
+    g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.strokeRect(x, 0, 2 * s, H - GROUND);
+  }
+  function drawGround(g, dist, w = W) {
+    g.fillStyle = '#6EAD4F'; g.fillRect(0, H - GROUND, w, GROUND);
+    g.fillStyle = '#5C9A40';
+    const off = ((dist % 28) + 28) % 28;
+    for (let x = -off; x < w; x += 28) g.fillRect(x, H - GROUND + 8, 14, 6);
+    g.fillStyle = '#C99A5E'; g.fillRect(0, H - GROUND + 22, w, GROUND - 22);
+    g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H - GROUND); g.lineTo(w, H - GROUND); g.moveTo(0, H - GROUND + 22); g.lineTo(w, H - GROUND + 22); g.stroke();
+  }
+  function drawSkyBack(g, w = W) {
+    const grad = g.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#8FCBEA'); grad.addColorStop(1, '#DDF0F5');
+    g.fillStyle = grad; g.fillRect(0, 0, w, H);
+    g.fillStyle = '#F8DC72'; g.beginPath(); g.arc(w - 70, 80, 30, 0, 7); g.fill();
+  }
+  function drawCopter(g, y, tilt, prop) {
+    g.save();
+    g.translate(PX, y);
+    g.rotate(tilt);
+    g.lineWidth = 2; g.strokeStyle = '#231F2A';
+    g.fillStyle = '#D6453D'; g.beginPath(); g.moveTo(-R + 2, -2); g.lineTo(-R - 12, -8); g.lineTo(-R - 10, 4); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#F2C641'; g.beginPath(); g.ellipse(0, 0, R + 3, R, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = '#BFE3F2'; g.beginPath(); g.ellipse(5, -3, 6, 5, 0, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-9, -7, 6, 2.5);
+    g.beginPath(); g.moveTo(0, -R); g.lineTo(0, -R - 6); g.stroke();
+    const span = Math.abs(Math.cos(prop)) * 18 + 2;
+    g.fillStyle = '#231F2A'; g.fillRect(-span, -R - 9, span * 2, 3.5);
+    g.restore();
+  }
+
+  /* ---------- Make: a course of your own (js/core/creator.js) ----------
+     data: { v: 1, wind: 0-3 (speed), gates: [[x, top, gap, star], ...] }: x is the distance from the start (the copter flies at
+     x = 100 and the first gate may come at 280), top where the gap starts, gap its height, star 0/1. After the last gate comes the finish.
+     The check: every gate within range, wide enough, not too close together, every gap reachable from the one before, and the
+     maker flew to the finish in Test. */
+  const WINDS = [130, 160, 190, 220], START_Y = 190, FINISH = 80, MAX_GATES = 80, MIN_GAP = 100, MAX_GAP = 320, MIN_DX = PW + 50, MAX_DX = 900;
+  const GATE_LO = 40, GATE_HI = H - GROUND - 40; // the gap stays between these heights
+  /** How far up or down the copter can get per pixel flown (it climbs about 200 px a second). */
+  const climb = (wind) => 200 / WINDS[wind];
+  const isNum = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  /** What is wrong with gate i (its neighbours are assumed fine), or null. */
+  function gateProblem(d, i) {
+    const [x, top, gap, star] = d.gates[i], n = i + 1, before = d.gates[i - 1];
+    if (star !== 0 && star !== 1) return T(`Gate ${n} is damaged.`, `Poort ${n} is beschadigd.`);
+    if (!isNum(gap, MIN_GAP, MAX_GAP)) return T(`The gap of gate ${n} must be ${MIN_GAP} to ${MAX_GAP} high.`, `De opening van poort ${n} moet ${MIN_GAP} tot ${MAX_GAP} hoog zijn.`);
+    if (!isNum(top, GATE_LO, GATE_HI - gap)) return T(`Gate ${n} sticks out of the sky.`, `Poort ${n} steekt buiten de lucht.`);
+    if (!before && !isNum(x, 280, 280 + MAX_DX)) return T('The first gate must come 280 to 1180 from the start.', 'De eerste poort moet 280 tot 1180 van de start staan.');
+    if (before && !isNum(x - before[0], MIN_DX, MAX_DX)) return T(`Gate ${n} is too close to or too far from the one before.`, `Poort ${n} staat te dicht bij of te ver van de vorige.`);
+    // the middle of the gap must be reachable from the middle of the one before (or the start)
+    const fx = before ? before[0] + PW : PX, fy = before ? before[1] + before[2] / 2 : START_Y;
+    if (Math.abs(top + gap / 2 - fy) > (x - fx) * climb(d.wind) + gap / 2 - 30) return T(`Gate ${n} is too high or too low to reach from the one before.`, `Poort ${n} is te hoog of te laag om vanaf de vorige te halen.`);
+    return null;
+  }
+  function validateCourse(d) {
+    if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.gates) || !d.gates.every((q) => Array.isArray(q) && q.length === 4 && q.every((v) => isNum(v, -1e6, 1e6)))) return [T('This course is damaged.', 'Deze baan is beschadigd.')];
+    const e = [];
+    if (![0, 1, 2, 3].includes(d.wind)) e.push(T('Choose a wind speed.', 'Kies een windkracht.'));
+    if (!d.gates.length) e.push(T('Place at least one gate.', 'Zet minstens één poort neer.'));
+    if (d.gates.length > MAX_GATES) e.push(T(`At most ${MAX_GATES} gates.`, `Maximaal ${MAX_GATES} poorten.`));
+    if (e.length) return e;
+    d.gates.forEach((q, i) => { const msg = gateProblem(d, i); if (msg) e.push(msg); });
+    return e.slice(0, 3);
+  }
+  const blankCourse = () => ({ v: 1, wind: 1, gates: [[480, 150, 170, 0], [685, 200, 170, 1], [890, 120, 170, 0], [1095, 230, 160, 0], [1300, 170, 160, 1], [1505, 260, 160, 0]] });
+  /** A random course, like the endless game makes them. */
+  function randomCourse(n, wind, rng) {
+    const out = [];
+    let x = 480, prev = (H - GROUND) / 2 - 80;
+    for (let i = 0; i < n; i++) {
+      const gap = Math.round(Math.max(124, 168 - i * 1.4) / 2) * 2;
+      const lo = Math.max(70, prev - 150), hi = Math.min(H - GROUND - 70 - gap, prev + 150);
+      const top = Math.round(lo + rng() * (hi - lo));
+      out.push([x, top, gap, rng() < 0.35 ? 1 : 0]);
+      prev = top; x += SPACING;
+    }
+    return { v: 1, wind, gates: out };
+  }
+  /** Where the finish line starts, and how long the course is. */
+  const finishOf = (d) => (d.gates.length ? d.gates[d.gates.length - 1][0] + PW + FINISH : 400);
+  const lengthOf = (d) => finishOf(d) + 120;
+  function thumbCourse(d) {
+    const len = lengthOf(d) + 40, sx = 48 / len, sy = 48 / H, f = (v) => v.toFixed(2);
+    let out = `<rect width="48" height="48" fill="#A9D8EE"/><rect y="${f((H - GROUND) * sy)}" width="48" height="${f(GROUND * sy)}" fill="#6EAD4F"/>`;
+    for (const [x, top, gap] of d.gates) {
+      const w = Math.max(0.8, PW * sx);
+      out += `<rect x="${f(x * sx)}" y="0" width="${f(w)}" height="${f(top * sy)}" fill="#A8743F"/><rect x="${f(x * sx)}" y="${f((top + gap) * sy)}" width="${f(w)}" height="${f((H - GROUND - top - gap) * sy)}" fill="#A8743F"/>`;
+    }
+    out += `<rect x="${f(finishOf(d) * sx)}" y="0" width="1.5" height="${f((H - GROUND) * sy)}" fill="#231F2A"/><circle cx="${f(PX * sx + 1)}" cy="${f(START_Y * sy)}" r="2" fill="#F2C641" stroke="#231F2A" stroke-width=".5"/>`;
+    return out;
+  }
+  /** The editor: the course side-on; scroll sideways, drag a gate to move it, its edges to size the gap. */
+  function courseEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    const EW = 520; // the editor shows a wider stretch of sky than the game
+    let sel = d.gates.length ? 0 : -1, drag = null, dirty = true, camX = 40, errAt = new Set();
+    const clampCam = () => { camX = Math.max(-40, Math.min(Math.max(0, lengthOf(d) - EW + 40), camX)); };
+    const snapV = (v) => Math.round(v / 5) * 5;
+    const changed = () => { ed.change(); showSel(); dirty = true; };
+    const selName = h('span', { class: 'sh-ed-selname' });
+    const bStar = ed.btn(T('Star', 'Ster'), () => { if (sel < 0) return; d.gates[sel][3] = d.gates[sel][3] ? 0 : 1; changed(); }, 'ghost', 'star');
+    const bDel = ed.btn(T('Delete', 'Weg'), () => { if (sel < 0) return; d.gates.splice(sel, 1); sel = Math.min(sel, d.gates.length - 1); changed(); }, 'ghost', 'x');
+    const bAdd = ed.btn(T('Gate', 'Poort'), () => addGate(), '', 'plus');
+    const selRow = h('div', { class: 'g-row sh-ed-sel' }, selName, bStar, bDel);
+    root.append(selRow);
+    const main = ed.canvas(EW, H);
+    main.wrap.classList.add('sh-wrap', 'sh-ed');
+    const strip = ed.canvas(EW, 56);
+    strip.wrap.classList.add('sh-ed-strip');
+    root.append(
+      h('div', { class: 'g-row' }, bAdd,
+        h('span', { class: 'sh-ed-opt' }, h('label', { class: 'sh-ed-lbl' }, T('Wind', 'Wind')), ed.seg([[0, T('Calm', 'Kalm')], [1, T('Breeze', 'Bries')], [2, T('Strong', 'Stevig')], [3, T('Storm', 'Storm')]], d.wind, (v) => { d.wind = v; changed(); }))),
+      h('div', { class: 'g-row' },
+        ed.btn(T('Random course', 'Willekeurige baan'), () => replace(() => { let a = (Date.now() % 2147483647) || 1; return randomCourse(15, d.wind, () => ((a = (a * 48271) % 2147483647) / 2147483647)); }), '', 'bolt'),
+        ed.btn(T('Empty', 'Leeg'), () => replace(() => ({ v: 1, wind: d.wind, gates: [] })), 'ghost', 'erase')),
+      h('div', { class: 'sh-hint' }, T('Drag a gate to move it, drag the edge of a gap to make it wider or narrower, and drag the sky to scroll. The strip below shows the whole course.', 'Sleep een poort om hem te verplaatsen, sleep de rand van een opening om hem breder of smaller te maken, en sleep de lucht om te scrollen. De strook eronder toont de hele baan.')));
+    function replace(make) {
+      App.modal((close) => [h('h2', null, T('Replace your course?', 'Je baan vervangen?')), h('p', { class: 'sub' }, T('This replaces all the gates you placed.', 'Dit vervangt alle poorten die je neerzette.')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn primary', onclick: () => { close(); ed.reset(make()); } }, T('Replace', 'Vervangen')))]);
+    }
+    function addGate() {
+      if (d.gates.length >= MAX_GATES) { ed.toast(T('That is the maximum of ' + MAX_GATES + ' gates.', 'Dat is het maximum van ' + MAX_GATES + ' poorten.')); return; }
+      const i = sel >= 0 ? sel : d.gates.length - 1, q = d.gates[i];
+      const next = d.gates[i + 1];
+      let x = q ? q[0] + SPACING : 480;
+      if (next && next[0] - q[0] < 2 * MIN_DX) { x = next[0] + SPACING; for (let j = i + 1; j < d.gates.length; j++) d.gates[j][0] += SPACING; }
+      else if (next) x = Math.round((q[0] + next[0]) / 2);
+      const gap = q ? q[2] : 170, top = q ? q[1] : 150;
+      d.gates.splice(i + 1, 0, [x, top, gap, 0]);
+      sel = i + 1;
+      camX = x - EW / 2; clampCam();
+      changed();
+    }
+    function showSel() {
+      const q = d.gates[sel];
+      selName.textContent = q ? T(`Gate ${sel + 1} of ${d.gates.length} · gap ${q[2]}`, `Poort ${sel + 1} van ${d.gates.length} · opening ${q[2]}`) : T('Tap a gate to change it', 'Tik op een poort om hem te veranderen');
+      selRow.classList.toggle('none', !q);
+      bStar.hidden = bDel.hidden = !q;
+      bStar.classList.toggle('on', !!(q && q[3]));
+      // mark the gates the rules complain about
+      errAt = new Set(d.gates.map((g, i) => (gateProblem(d, i) ? i : -1)).filter((i) => i >= 0));
+    }
+    const at = (e) => { const p = main.pt(e); return { x: p.x + camX, y: p.y, sx: p.x }; };
+    function pick(p) {
+      for (let i = d.gates.length - 1; i >= 0; i--) {
+        const [x, top, gap] = d.gates[i];
+        if (p.x < x - 8 || p.x > x + PW + 8) continue;
+        if (Math.abs(p.y - top) < 16) return { t: 'top', i };
+        if (Math.abs(p.y - top - gap) < 16) return { t: 'bot', i };
+        return { t: 'move', i };
+      }
+      return null;
+    }
+    ed.on(main.cv, 'pointerdown', (e) => {
+      e.preventDefault();
+      try { main.cv.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ }
+      const p = at(e), hit = pick(p);
+      drag = { hit, x0: p.sx, y0: p.y, cam0: camX, moved: false };
+      if (hit) { sel = hit.i; const q = d.gates[hit.i]; drag.ox = p.x - q[0]; drag.oy = p.y - q[1]; }
+      showSel(); dirty = true;
+    });
+    ed.on(main.cv, 'pointermove', (e) => {
+      if (!drag) return;
+      const p = at(e);
+      if (!drag.moved && Math.hypot(p.sx - drag.x0, p.y - drag.y0) < 4) return;
+      drag.moved = true;
+      const hit = drag.hit;
+      if (!hit) { camX = drag.cam0 - (p.sx - drag.x0); clampCam(); dirty = true; return; }
+      const q = d.gates[hit.i], prev = d.gates[hit.i - 1], next = d.gates[hit.i + 1];
+      if (hit.t === 'move') {
+        const lo = prev ? prev[0] + MIN_DX : 280, hi = next ? next[0] - MIN_DX : Infinity;
+        q[0] = Math.max(lo, Math.min(hi, snapV(p.x - drag.ox)));
+        q[1] = Math.max(GATE_LO, Math.min(GATE_HI - q[2], snapV(p.y - drag.oy)));
+      } else if (hit.t === 'top') {
+        const bottom = q[1] + q[2], top = Math.max(GATE_LO, Math.min(bottom - MIN_GAP, snapV(p.y)));
+        q[1] = Math.max(top, bottom - MAX_GAP); q[2] = bottom - q[1];
+      } else { q[2] = Math.max(MIN_GAP, Math.min(MAX_GAP, GATE_HI - q[1], snapV(p.y - q[1]))); }
+      showSel(); dirty = true;
+    });
+    const up = () => { if (!drag) return; const { hit, moved } = drag; drag = null; if (hit && moved) changed(); else if (!hit && !moved) { sel = -1; showSel(); } dirty = true; };
+    ed.on(main.cv, 'pointerup', up);
+    ed.on(main.cv, 'pointercancel', up);
+    ed.on(main.cv, 'wheel', (e) => { e.preventDefault(); camX += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY); clampCam(); dirty = true; }, { passive: false });
+    ed.keys((e) => {
+      if (sel < 0 || !d.gates[sel]) return;
+      const q = d.gates[sel], k = e.shiftKey ? 25 : 5;
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); q[1] = Math.max(GATE_LO, Math.min(GATE_HI - q[2], q[1] + (e.key === 'ArrowUp' ? -k : k))); changed(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); sel = Math.max(0, Math.min(d.gates.length - 1, sel + (e.key === 'ArrowLeft' ? -1 : 1))); camX = d.gates[sel][0] - EW / 2; clampCam(); showSel(); dirty = true; }
+      else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); bDel.click(); }
+    });
+    // the strip: the whole course; tap or drag to scroll there
+    let stripDown = false;
+    const stripScale = () => EW / (lengthOf(d) + 40);
+    const stripGo = (e) => { camX = strip.pt(e).x / stripScale() - EW / 2; clampCam(); dirty = true; };
+    ed.on(strip.cv, 'pointerdown', (e) => { e.preventDefault(); stripDown = true; try { strip.cv.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ } stripGo(e); });
+    ed.on(strip.cv, 'pointermove', (e) => { if (stripDown) stripGo(e); });
+    ed.on(strip.cv, 'pointerup', () => (stripDown = false));
+    ed.on(strip.cv, 'pointercancel', () => (stripDown = false));
+
+    ed.loop(() => { if (dirty) { dirty = false; draw(); } });
+    function draw() {
+      const g = main.g;
+      drawSkyBack(g, EW);
+      d.gates.forEach(([x, top, gap, star], i) => {
+        const sx = x - camX;
+        if (sx < -PW - 20 || sx > EW + 20) return;
+        drawGate(g, sx, top, gap);
+        if (star) drawStar(g, sx + PW / 2, top + gap / 2, 0);
+        if (errAt.has(i)) { g.fillStyle = 'rgba(214,69,61,.3)'; g.fillRect(sx - 4, top, PW + 8, gap); }
+        g.fillStyle = 'rgba(35,31,42,.55)'; g.font = '800 12px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(String(i + 1), sx + PW / 2, H - GROUND + 40);
+        if (i === sel) {
+          g.save(); g.strokeStyle = '#FBF6EA'; g.lineWidth = 2.5; g.setLineDash([6, 4]); g.strokeRect(sx - 5, -2, PW + 10, H - GROUND + 4); g.restore();
+          for (const y of [top, top + gap]) { g.fillStyle = '#FBF6EA'; g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.beginPath(); g.roundRect(sx + PW / 2 - 16, y - 6, 32, 12, 6); g.fill(); g.stroke(); g.beginPath(); g.moveTo(sx + PW / 2 - 7, y); g.lineTo(sx + PW / 2 + 7, y); g.stroke(); }
+        }
+      });
+      const fx = finishOf(d) - camX;
+      if (d.gates.length && fx > -40 && fx < EW + 10) drawFinish(g, fx);
+      drawGround(g, camX, EW);
+      if (PX - camX > -30) { g.save(); g.translate(-camX, 0); drawCopter(g, START_Y, 0, 0.6); g.restore(); }
+      drawStrip();
+    }
+    function drawStrip() {
+      const g = strip.g, s = stripScale(), hs = 56 / H;
+      g.fillStyle = '#A9D8EE'; g.fillRect(0, 0, EW, 56);
+      g.fillStyle = '#6EAD4F'; g.fillRect(0, (H - GROUND) * hs, EW, GROUND * hs);
+      d.gates.forEach(([x, top, gap], i) => {
+        g.fillStyle = errAt.has(i) ? '#D6453D' : i === sel ? '#231F2A' : '#A8743F';
+        const w = Math.max(2, PW * s);
+        g.fillRect(x * s, 0, w, top * hs); g.fillRect(x * s, (top + gap) * hs, w, (H - GROUND - top - gap) * hs);
+      });
+      g.fillStyle = '#F2C641'; g.beginPath(); g.arc(PX * s, START_Y * hs, 3, 0, 7); g.fill();
+      g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.strokeRect(camX * s + 1, 1, EW * s - 2, 54);
+    }
+    showSel();
+  }
+  const CREATE = {
+    check: 'beaten',
+    blank: blankCourse,
+    editor: courseEditor,
+    validate: validateCourse,
+    summary: (d) => T(`${d.gates.length} gates · ${d.gates.filter((q) => q[3]).length} stars`, `${d.gates.length} poorten · ${d.gates.filter((q) => q[3]).length} sterren`),
+    thumb: thumbCourse,
+    css: `
+    .sh-wrap.sh-ed { max-width: min(560px, calc((100vh - 260px) * 520 / 560 + 20px)); cursor: grab; touch-action: none; }
+    .sh-ed-strip { max-width: min(560px, calc((100vh - 260px) * 520 / 560 + 20px)); min-width: min(100%, 260px); border: 2px solid var(--ill-ink); border-radius: 10px; touch-action: none; cursor: pointer; }
+    .sh-ed-sel { height: 36px; flex-wrap: nowrap; gap: 4px; }
+    .sh-ed-sel .btn { flex: none; padding: 0 9px; }
+    .sh-ed-sel.none .sh-ed-selname { color: var(--muted); font-weight: 500; }
+    .sh-ed-selname { font-size: 13.5px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sh-ed-sel .btn.on { background: var(--surface-2); color: var(--ink); }
+    .sh-ed-opt { display: inline-flex; align-items: center; gap: 6px; }
+    .sh-ed-lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 6px; }
+    `,
+  };
+
   App.register({
     id: 'sky-hopper', name: 'Sky Hopper', cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
@@ -35,16 +315,21 @@
       { id: 'stars10', name: T('Stargazer', 'Sterrenvanger'), desc: T('Catch 10 stars in one flight.', 'Vang 10 sterren in één vlucht.'), icon: 'bolt', test: (e) => e.data && e.data.stars >= 10 },
     ],
     css,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
+      // Make: a course someone built themselves (checked again here: it can come from a link)
+      const custom = ctx.custom ? (validateCourse(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This course is damaged and cannot be played.', 'Deze baan is beschadigd en kan niet gespeeld worden.')))); return; }
       // difficulty: width of the gaps and speed of the wind (daily/duel without it: normal)
-      const lv = ctx.option('level', 'normal');
+      const lv = custom ? 'normal' : ctx.option('level', 'normal');
       const DIFF = { easy: { gap: 26, speed: 0.85 }, normal: { gap: 0, speed: 1 }, hard: { gap: -18, speed: 1.15 } }[lv] || { gap: 0, speed: 1 };
       const bestKey = lv === 'normal' ? 'score' : 'score:' + lv;
-      const best = ctx.best(bestKey) || 0;
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'st', label: T('Stars', 'Sterren'), value: 0 }, { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
+      const best = custom ? 0 : ctx.best(bestKey) || 0;
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'st', label: T('Stars', 'Sterren'), value: 0 }, custom ? { key: 'b', label: T('Gates', 'Poorten'), value: '0/' + custom.gates.length } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!ctx.locked || 'level' in ctx.session.options) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
+      if (!custom && (!ctx.locked || 'level' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       const { wrap, g } = ctx.canvas(W, H);
       wrap.classList.add('sh-wrap');
       root.appendChild(h('div', { class: 'sh-hint' }, T('Tap the sky or press space to fly', 'Tik in de lucht of druk op spatie om te vliegen')));
@@ -54,9 +339,12 @@
       const hills = Array.from({ length: 6 }, (_, i) => ({ x: i * 90 + ctx.rand(40), r: 50 + ctx.rand(40) }));
       const clouds = Array.from({ length: 5 }, (_, i) => ({ x: i * 90 + ctx.rand(60), y: 40 + ctx.rand(220), s: 0.6 + ctx.rng.next() * 0.6 }));
       let nextX = W + 120;
+      // Make: every gate is known from the start, and the finish comes after the last one
+      if (custom) posts = custom.gates.map(([x, top, gap, st]) => ({ x, top, gap, passed: false, star: st ? { got: false, dy: gap / 2 } : null }));
+      let finishX = custom ? finishOf(custom) : Infinity, won = false;
 
       const gapFor = () => Math.max(124, 168 - gates * 1.4) + DIFF.gap;
-      const speedFor = () => Math.min(235, 150 + gates * 2) * DIFF.speed;
+      const speedFor = () => (custom ? WINDS[custom.wind] : Math.min(235, 150 + gates * 2) * DIFF.speed);
       function addPost() {
         const gap = gapFor();
         const minY = 70, maxY = H - GROUND - 70 - gap;
@@ -73,8 +361,8 @@
       showOverlay(T('Tap to fly', 'Tik om te vliegen'), T('Keep tapping to stay up', 'Blijf tikken om in de lucht te blijven'));
 
       function flap() {
-        if (state === 'dead') return;
-        if (state === 'ready' || state === 'paused') { if (state === 'ready') { while (nextX < W + SPACING * 3) addPost(); } state = 'play'; ov.remove(); }
+        if (state === 'dead' || state === 'won') return;
+        if (state === 'ready' || state === 'paused') { if (state === 'ready' && !custom) { while (nextX < W + SPACING * 3) addPost(); } state = 'play'; ov.remove(); }
         vy = FLAP;
         ctx.tone(700, 0.04, 'sine', 0.03);
       }
@@ -82,6 +370,15 @@
         if (state !== 'play') return;
         state = 'dead';
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
+        if (custom) {
+          ctx.timeout(() => ctx.finish({
+            win: false, score, data: { stars, gates },
+            title: T('Crash landing', 'Noodlanding'),
+            text: T('You flew through ' + gates + ' of the ' + custom.gates.length + ' gates.', 'Je vloog door ' + gates + ' van de ' + custom.gates.length + ' poorten.'),
+            stats: [['Score', score], [T('Gates', 'Poorten'), gates + '/' + custom.gates.length], [T('Stars', 'Sterren'), stars]],
+          }), 1000);
+          return;
+        }
         ctx.setBest(bestKey, score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0 ? true : undefined, score,
@@ -90,6 +387,18 @@
           text: T('You flew through ' + gates + (gates === 1 ? ' gap' : ' gaps') + ' and caught ' + stars + (stars === 1 ? ' star.' : ' stars.'), 'Je vloog door ' + gates + (gates === 1 ? ' opening' : ' openingen') + ' en ving ' + stars + (stars === 1 ? ' ster.' : ' sterren.')),
           stats: [['Score', score], [T('Gaps', 'Openingen'), gates], [T('Stars', 'Sterren'), stars]],
         }), 1000);
+      }
+
+      function finishLine() {
+        if (won) return;
+        won = true; state = 'won';
+        ctx.sfx.win(); ctx.vibrate([20, 40, 20, 40, 60]);
+        ctx.timeout(() => ctx.finish({
+          win: true, score, data: { stars, gates },
+          title: T('Made it to the finish!', 'De finish gehaald!'),
+          text: T('You flew through all ' + gates + ' gates and caught ' + stars + (stars === 1 ? ' star.' : ' stars.'), 'Je vloog door alle ' + gates + ' poorten en ving ' + stars + (stars === 1 ? ' ster.' : ' sterren.')),
+          stats: [['Score', score], [T('Gates', 'Poorten'), gates], [T('Stars', 'Sterren'), stars]],
+        }), 900);
       }
 
       ctx.on(wrap, 'pointerdown', (e) => { e.preventDefault(); flap(); });
@@ -108,11 +417,11 @@
           vy = Math.min(620, vy + GRAV * dt);
           y += vy * dt;
           for (const p of posts) p.x -= v;
-          nextX -= v;
+          nextX -= v; finishX -= v;
           for (const c of clouds) { c.x -= v * 0.2; if (c.x < -80) c.x = W + 60; }
           for (const hl of hills) { hl.x -= v * 0.45; if (hl.x < -120) hl.x = W + 60; }
           if (posts.length && posts[0].x < -PW - 10) posts.shift();
-          while (nextX < W + SPACING * 2) addPost();
+          if (!custom) while (nextX < W + SPACING * 2) addPost();
           if (y < R) { y = R; vy = 0; }
           for (const p of posts) {
             if (!p.passed && p.x + PW < PX - R) { p.passed = true; gates++; score++; ctx.tone(880, 0.05, 'triangle', 0.04); }
@@ -125,7 +434,14 @@
           }
           if (y > H - GROUND - R) { y = H - GROUND - R; crash(); }
           bar.set('s', score); bar.set('st', stars);
-          if (score > best && best) bar.set('b', score);
+          if (custom) { bar.set('b', gates + '/' + custom.gates.length); if (state === 'play' && finishX + 14 < PX) finishLine(); }
+          else if (score > best && best) bar.set('b', score);
+        } else if (state === 'won') {
+          // glide on past the finish
+          const v = speedFor() * dt;
+          dist += v; finishX -= v;
+          for (const p of posts) p.x -= v;
+          vy *= 0.9; y += (START_Y - y) * Math.min(1, dt * 2);
         } else if (state === 'dead') {
           vy = Math.min(700, vy + GRAV * dt);
           y = Math.min(H - GROUND - R, y + vy * dt);
@@ -135,62 +451,25 @@
         draw();
       });
 
-      const cloud = (x, y, rx, ry) => { g.moveTo(x + rx, y); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); };
-      function star(cx, cy, r, rot) {
-        g.beginPath();
-        for (let i = 0; i < 10; i++) { const a = rot - Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(cx + q * Math.cos(a), cy + q * Math.sin(a)); }
-        g.closePath();
-      }
-      function post(x, y0, hgt, capAtBottom) {
-        g.fillStyle = '#A8743F'; g.fillRect(x + 4, y0, PW - 8, hgt);
-        g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 10, y0, 6, hgt);
-        g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.strokeRect(x + 4, y0, PW - 8, hgt);
-        const cy = capAtBottom ? y0 + hgt - 20 : y0;
-        g.fillStyle = '#D9A86C'; g.fillRect(x, cy, PW, 20);
-        g.fillStyle = 'rgba(0,0,0,.15)'; g.fillRect(x, cy + 14, PW, 6);
-        g.strokeRect(x + 1, cy + 1, PW - 2, 18);
-      }
       function draw() {
-        const grad = g.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, '#8FCBEA'); grad.addColorStop(1, '#DDF0F5');
-        g.fillStyle = grad; g.fillRect(0, 0, W, H);
-        // sun, clouds, hills
-        g.fillStyle = '#F8DC72'; g.beginPath(); g.arc(W - 70, 80, 30, 0, 7); g.fill();
+        drawSkyBack(g);
+        // clouds, hills
         g.fillStyle = 'rgba(255,255,255,.9)';
-        for (const c of clouds) { g.beginPath(); cloud(c.x, c.y, 30 * c.s, 11 * c.s); cloud(c.x + 18 * c.s, c.y - 7 * c.s, 18 * c.s, 12 * c.s); g.fill(); }
+        for (const c of clouds) { g.beginPath(); cloudPath(g, c.x, c.y, 30 * c.s, 11 * c.s); cloudPath(g, c.x + 18 * c.s, c.y - 7 * c.s, 18 * c.s, 12 * c.s); g.fill(); }
         g.fillStyle = '#9FCF86';
         for (const hl of hills) { g.beginPath(); g.arc(hl.x, H - GROUND + 10, hl.r, Math.PI, 0); g.fill(); }
         // posts and stars
         for (const p of posts) {
-          post(p.x, -4, p.top + 4, true);
-          post(p.x, p.top + p.gap, H - GROUND - p.top - p.gap, false);
-          if (p.star && !p.star.got) {
-            const sy = p.top + p.star.dy + Math.sin(t * 4 + p.x * 0.05) * 4;
-            star(p.x + PW / 2, sy, 12, Math.sin(t * 2) * 0.2);
-            g.fillStyle = '#F2C641'; g.fill(); g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.stroke();
-          }
+          if (p.x < -PW - 20 || p.x > W + 20) continue;
+          drawGate(g, p.x, p.top, p.gap);
+          if (p.star && !p.star.got) drawStar(g, p.x + PW / 2, p.top + p.star.dy + Math.sin(t * 4 + p.x * 0.05) * 4, t);
         }
+        if (finishX < W + 10 && finishX > -40) drawFinish(g, finishX);
         for (const p of pops) { g.globalAlpha = p.life / 0.6; g.font = '800 18px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#231F2A'; g.strokeText('+2', p.x, p.y); g.fillStyle = '#F2C641'; g.fillText('+2', p.x, p.y); g.globalAlpha = 1; }
         // ground with scrolling stripes
-        g.fillStyle = '#6EAD4F'; g.fillRect(0, H - GROUND, W, GROUND);
-        g.fillStyle = '#5C9A40';
-        const off = dist % 28;
-        for (let x = -off; x < W; x += 28) g.fillRect(x, H - GROUND + 8, 14, 6);
-        g.fillStyle = '#C99A5E'; g.fillRect(0, H - GROUND + 22, W, GROUND - 22);
-        g.strokeStyle = '#231F2A'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, H - GROUND); g.lineTo(W, H - GROUND); g.moveTo(0, H - GROUND + 22); g.lineTo(W, H - GROUND + 22); g.stroke();
+        drawGround(g, dist);
         // the copter, tilted with its speed
-        g.save();
-        g.translate(PX, y);
-        g.rotate(Math.max(-0.45, Math.min(state === 'dead' ? 1.4 : 0.9, vy / 900)));
-        g.lineWidth = 2; g.strokeStyle = '#231F2A';
-        g.fillStyle = '#D6453D'; g.beginPath(); g.moveTo(-R + 2, -2); g.lineTo(-R - 12, -8); g.lineTo(-R - 10, 4); g.closePath(); g.fill(); g.stroke();
-        g.fillStyle = '#F2C641'; g.beginPath(); g.ellipse(0, 0, R + 3, R, 0, 0, 7); g.fill(); g.stroke();
-        g.fillStyle = '#BFE3F2'; g.beginPath(); g.ellipse(5, -3, 6, 5, 0, 0, 7); g.fill(); g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(-9, -7, 6, 2.5);
-        g.beginPath(); g.moveTo(0, -R); g.lineTo(0, -R - 6); g.stroke();
-        const span = Math.abs(Math.cos(prop)) * 18 + 2;
-        g.fillStyle = '#231F2A'; g.fillRect(-span, -R - 9, span * 2, 3.5);
-        g.restore();
+        drawCopter(g, y, Math.max(-0.45, Math.min(state === 'dead' ? 1.4 : 0.9, vy / 900)), prop);
         if (state !== 'ready') {
           g.font = '800 44px system-ui, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round';
           g.lineWidth = 6; g.strokeStyle = '#231F2A'; g.strokeText(String(score), W / 2, 66);

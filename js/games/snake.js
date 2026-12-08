@@ -65,6 +65,226 @@
     };
   }
 
+  /* ---------- drawing (the game and the editor) ---------- */
+  const TUFTS = (N, C) => Array.from({ length: 46 }, (_, i) => ({ x: ((i * 97) % N) * C + 4 + ((i * 37) % 12), y: ((i * 53) % N) * C + 6 + ((i * 29) % 10) }));
+  function drawField(g, N, C, tufts) {
+    const W = N * C;
+    g.fillStyle = '#7DBB5C'; g.fillRect(0, 0, W, W);
+    g.fillStyle = '#6EAD4F';
+    for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) g.fillRect(x * C, y * C, C, C);
+    g.strokeStyle = '#5C9A40'; g.lineWidth = 1.3; g.lineCap = 'round';
+    for (const tf of tufts) { g.beginPath(); g.moveTo(tf.x, tf.y + 4); g.lineTo(tf.x - 1.5, tf.y); g.moveTo(tf.x + 2, tf.y + 4); g.lineTo(tf.x + 3, tf.y - 0.5); g.stroke(); }
+  }
+  function drawStone(g, x, y, C, ink) {
+    g.fillStyle = 'rgba(35, 31, 42, .25)'; g.fillRect(x + 1, y + 3, C - 1, C - 1);
+    g.fillStyle = '#B9A68C'; g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, y + 0.5, C - 1, C - 1, 4) : g.rect(x + 0.5, y + 0.5, C - 1, C - 1); g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, .35)'; g.fillRect(x + 3, y + 3, C * 0.45, 2.5);
+    g.fillStyle = 'rgba(0, 0, 0, .14)'; g.fillRect(x + 2, y + C - 5, C - 4, 3);
+    g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, y + 0.5, C - 1, C - 1, 4) : g.rect(x + 0.5, y + 0.5, C - 1, C - 1); g.stroke();
+  }
+  function drawApple(g, P, t, cx, cy, r, golden) {
+    g.fillStyle = 'rgba(35, 31, 42, .22)'; g.beginPath(); g.ellipse(cx + 1, cy + r + 1.5, r * 0.9, 2.4, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 1.6; g.strokeStyle = P.ink;
+    // stalk and leaf
+    g.beginPath(); g.moveTo(cx, cy - r + 2); g.quadraticCurveTo(cx + 0.5, cy - r - 3, cx + 2.5, cy - r - 4.5); g.stroke();
+    g.fillStyle = P.green; g.beginPath(); g.ellipse(cx + 5, cy - r - 2, 4.2, 2.2, -0.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = golden ? '#F2C641' : P.red; g.beginPath();
+    g.moveTo(cx, cy - r + 2.5);
+    g.bezierCurveTo(cx + r * 1.25, cy - r * 1.25, cx + r * 1.35, cy + r * 0.9, cx, cy + r);
+    g.bezierCurveTo(cx - r * 1.35, cy + r * 0.9, cx - r * 1.25, cy - r * 1.25, cx, cy - r + 2.5);
+    g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255, 255, 255, .75)'; g.beginPath(); g.ellipse(cx - r * 0.42, cy - r * 0.25, 1.7, 2.8, 0.4, 0, Math.PI * 2); g.fill();
+    if (golden) {
+      const a = t * 3;
+      g.strokeStyle = '#fff'; g.lineWidth = 1.4;
+      for (let k = 0; k < 2; k++) { const sx = cx + Math.cos(a + k * 3) * (r + 3), sy = cy + Math.sin(a + k * 3) * (r + 3); g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); }
+    }
+  }
+  const snakeColors = (css) => ({ ink: css('--ill-ink'), red: css('--p-red'), green: css('--p-green'), yellow: css('--p-yellow'), orange: css('--p-orange'), teal: css('--p-teal'), wood: css('--p-wood-d'), paper: css('--p-paper') });
+
+  /* ---------- Make: a field of your own (js/core/creator.js) ----------
+     data: { v: 1, walls: [cell, ...], apples: [cell, ...], start: [x, y, dir] (dir 0-3: right, down, left, up; the body trails behind),
+             goal: 'score' (eat target random apples) or 'apples' (eat every apple you placed), target, wrap: 0/1, speed: 1-8 }
+     Cells are y × 17 + x. The check: everything on the field, the snake starts free with room ahead, the apples (or enough room for
+     the score) can be reached, and the maker reached the goal in Test. */
+  const DIR_IDS = ['right', 'down', 'left', 'up'];
+  const MAX_WALLS = 200, MAX_APPLES = 40;
+  const isCell = (c) => Number.isInteger(c) && c >= 0 && c < N17 * N17;
+  /** The three cells of the snake at the start, head first. */
+  function startCells(st) {
+    const [dx, dy] = DIRS[DIR_IDS[st[2]]];
+    return [0, 1, 2].map((i) => ({ x: st[0] - dx * i, y: st[1] - dy * i }));
+  }
+  /** Cells reachable from the head (through everything but walls). */
+  function reach(d) {
+    const walls = new Set(d.walls), seen = new Set(), [hx, hy] = d.start, stack = [hy * N17 + hx];
+    seen.add(stack[0]);
+    while (stack.length) {
+      const c = stack.pop(), x = c % N17, y = (c - x) / N17;
+      for (const [dx, dy] of Object.values(DIRS)) {
+        let nx = x + dx, ny = y + dy;
+        if (d.wrap) { nx = (nx + N17) % N17; ny = (ny + N17) % N17; }
+        if (nx < 0 || ny < 0 || nx >= N17 || ny >= N17) continue;
+        const n = ny * N17 + nx;
+        if (walls.has(n) || seen.has(n)) continue;
+        seen.add(n); stack.push(n);
+      }
+    }
+    return seen;
+  }
+  function validateField(d) {
+    if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.walls) || !Array.isArray(d.apples) || !Array.isArray(d.start) || d.start.length !== 3
+      || !d.walls.every(isCell) || !d.apples.every(isCell) || !d.start.every(Number.isInteger)) return [T('This field is damaged.', 'Dit veld is beschadigd.')];
+    const e = [];
+    if (d.walls.length > MAX_WALLS) e.push(T(`At most ${MAX_WALLS} stones.`, `Maximaal ${MAX_WALLS} stenen.`));
+    if (d.apples.length > MAX_APPLES) e.push(T(`At most ${MAX_APPLES} apples.`, `Maximaal ${MAX_APPLES} appels.`));
+    if (d.wrap !== 0 && d.wrap !== 1) e.push(T('Choose walls or wrap around the edge.', 'Kies muren of doorlopen langs de rand.'));
+    if (!Number.isInteger(d.speed) || d.speed < 1 || d.speed > 8) e.push(T('Choose a speed.', 'Kies een snelheid.'));
+    if (d.goal !== 'score' && d.goal !== 'apples') e.push(T('Choose a goal.', 'Kies een doel.'));
+    if (d.goal === 'score' && !(Number.isInteger(d.target) && d.target >= 1 && d.target <= 100)) e.push(T('The score to reach must be 1 to 100.', 'De score om te halen moet 1 tot 100 zijn.'));
+    if (d.goal === 'apples' && !d.apples.length) e.push(T('Place at least one apple, or choose a score as the goal.', 'Leg minstens één appel neer, of kies een score als doel.'));
+    if (e.length) return e;
+    const walls = new Set(d.walls), apples = new Set(d.apples);
+    if (d.apples.some((c) => walls.has(c))) e.push(T('An apple lies on a stone.', 'Er ligt een appel op een steen.'));
+    if (d.start[2] < 0 || d.start[2] > 3) return [T('This field is damaged.', 'Dit veld is beschadigd.')];
+    const body = startCells(d.start);
+    if (body.some((p) => p.x < 0 || p.y < 0 || p.x >= N17 || p.y >= N17)) return e.concat(T('The snake must start completely on the field.', 'De slang moet helemaal op het veld beginnen.'));
+    if (body.some((p) => walls.has(p.y * N17 + p.x) || apples.has(p.y * N17 + p.x))) e.push(T('The snake starts on a stone or an apple.', 'De slang begint op een steen of een appel.'));
+    const [dx, dy] = DIRS[DIR_IDS[d.start[2]]];
+    let ax = d.start[0] + dx, ay = d.start[1] + dy;
+    if (d.wrap) { ax = (ax + N17) % N17; ay = (ay + N17) % N17; }
+    if (ax < 0 || ay < 0 || ax >= N17 || ay >= N17 || walls.has(ay * N17 + ax)) e.push(T('The snake runs into a wall right away. Turn it or make room.', 'De slang loopt meteen tegen een muur. Draai hem of maak ruimte.'));
+    if (e.length) return e;
+    const r = reach(d);
+    if (d.goal === 'apples') { const lost = d.apples.filter((c) => !r.has(c)).length; if (lost) e.push(T(`${lost === 1 ? 'An apple' : lost + ' apples'} can't be reached.`, `${lost === 1 ? 'Een appel is' : lost + ' appels zijn'} niet te bereiken.`)); }
+    else if (r.size < d.target + 8) e.push(T('There is too little room to reach that score. Remove stones or lower the score.', 'Er is te weinig ruimte voor die score. Haal stenen weg of verlaag de score.'));
+    return e;
+  }
+  function thumbField(d) {
+    const s = 48 / N17, f = (v) => v.toFixed(2);
+    let out = '<rect width="48" height="48" fill="#7DBB5C"/>';
+    for (const c of d.walls) out += `<rect x="${f((c % N17) * s)}" y="${f(Math.floor(c / N17) * s)}" width="${f(s)}" height="${f(s)}" fill="#B9A68C" stroke="#231F2A" stroke-width=".3"/>`;
+    for (const c of d.apples) out += `<circle cx="${f((c % N17 + 0.5) * s)}" cy="${f((Math.floor(c / N17) + 0.5) * s)}" r="${f(s * 0.42)}" fill="#D6453D"/>`;
+    const body = startCells(d.start);
+    out += `<path d="M${body.map((p) => f((p.x + 0.5) * s) + ' ' + f((p.y + 0.5) * s)).join('L')}" stroke="#F2C641" stroke-width="${f(s * 0.8)}" stroke-linecap="round" fill="none"/>`;
+    return out;
+  }
+  /** The editor: stones, apples and the start on the real field. */
+  function fieldEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    const N = N17, C = 20, W = N * C, tufts = TUFTS(N, C);
+    let tool = 'wall', paint = null, P = null;
+    const walls = new Set(d.walls), apples = new Set(d.apples);
+    const store = () => { d.walls = [...walls].sort((a, b) => a - b); d.apples = [...apples].sort((a, b) => a - b); ed.change(); draw(); };
+    const TOOLS = [['wall', T('Stone', 'Steen')], ['apple', T('Apple', 'Appel')], ['start', T('Snake', 'Slang')], ['erase', T('Eraser', 'Gum')]];
+    const tools = ed.seg(TOOLS, tool, (v) => { tool = v; });
+    const TARGETS = [5, 10, 15, 20, 30, 40, 50, 75, 100];
+    const target = ed.choice(TARGETS.map((n) => [n, T(n + ' points', n + ' punten')]), d.target || 10, (v) => { d.target = v; ed.change(); }, T('Score', 'Score'));
+    const goalInfo = h('span', { class: 'sn-ed-goal' });
+    const showGoal = () => {
+      target.hidden = d.goal !== 'score';
+      goalInfo.textContent = d.goal === 'apples' ? T(`Eat all ${d.apples.length} apples`, `Eet alle ${d.apples.length} appels`) : '';
+    };
+    const mazes = ed.choice([['', T('Load a maze…', 'Doolhof laden…')]].concat(MAZE_IDS.map((id) => [id, MAZE_NAMES[id]])), '', (v) => {
+      if (!v) return;
+      walls.clear();
+      const body = startCells(d.start).map((p) => p.y * N + p.x);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const c = y * N + x; if (MAZES[v](x, y) && !body.includes(c) && !apples.has(c)) walls.add(c); }
+      store();
+      mazes.choose('');
+    }, T('Maze', 'Doolhof'));
+    root.append(h('div', { class: 'g-row' }, tools));
+    const { wrap, cv, g, pt } = ed.canvas(W, W);
+    wrap.classList.add('sn-wrap', 'sn-ed');
+    root.append(
+      h('div', { class: 'g-row sn-ed-opts' },
+        h('label', null, T('Goal', 'Doel')),
+        ed.seg([['score', T('Score', 'Score')], ['apples', T('All apples', 'Alle appels')]], d.goal, (v) => { d.goal = v; if (v === 'apples' && !apples.size) tools.querySelectorAll('button')[1].click(); showGoal(); ed.change(); }),
+        target, goalInfo),
+      h('div', { class: 'g-row sn-ed-opts' },
+        h('span', null, h('label', null, T('Edge', 'Rand')), ed.seg([[0, T('Walls', 'Muren')], [1, T('Wrap', 'Doorlopend')]], d.wrap, (v) => { d.wrap = v; wrap.classList.toggle('sn-open', !!v); ed.change(); })),
+        h('span', null, h('label', null, T('Speed', 'Snelheid')), ed.seg([[1, T('Slow', 'Traag')], [3, T('Normal', 'Normaal')], [5, T('Fast', 'Snel')], [7, T('Very fast', 'Heel snel')]], d.speed, (v) => { d.speed = v; ed.change(); }))),
+      h('div', { class: 'g-row' },
+        mazes,
+        ed.btn(T('Border', 'Rand'), () => {
+          const body = startCells(d.start).map((p) => p.y * N + p.x);
+          const ring = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x === 0 || y === 0 || x === N - 1 || y === N - 1) ring.push(y * N + x);
+          const all = ring.every((c) => walls.has(c) || body.includes(c) || apples.has(c));
+          ring.forEach((c) => { if (all) walls.delete(c); else if (!body.includes(c) && !apples.has(c)) walls.add(c); });
+          store();
+        }, '', 'plus'),
+        ed.btn(T('Empty', 'Leeg'), () => { walls.clear(); apples.clear(); store(); showGoal(); }, 'ghost', 'erase')),
+      h('div', { class: 'sn-hint' }, T('Paint stones and apples with a tap or a drag. With Snake, tap where the head goes; tap the head again to turn it.', 'Teken stenen en appels met een tik of door te slepen. Met Slang tik je waar de kop komt; tik nog eens op de kop om hem te draaien.')));
+    if (d.wrap) wrap.classList.add('sn-open');
+    const cellAt = (e) => { const p = pt(e), x = Math.floor(p.x / C), y = Math.floor(p.y / C); return x >= 0 && y >= 0 && x < N && y < N ? { x, y, c: y * N + x } : null; };
+    const onBody = (c) => startCells(d.start).some((p) => p.y * N + p.x === c);
+    function apply(at) {
+      if (paint === 'wall') { if (walls.has(at.c) || onBody(at.c) || walls.size >= MAX_WALLS) return false; apples.delete(at.c); walls.add(at.c); return true; }
+      if (paint === 'apple') { if (apples.has(at.c) || onBody(at.c) || apples.size >= MAX_APPLES) return false; walls.delete(at.c); apples.add(at.c); return true; }
+      if (paint === 'erase') return walls.delete(at.c) || apples.delete(at.c);
+      return false;
+    }
+    ed.on(cv, 'pointerdown', (e) => {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ }
+      const at = cellAt(e);
+      if (!at) return;
+      if (tool === 'start') {
+        if (at.x === d.start[0] && at.y === d.start[1]) d.start[2] = (d.start[2] + 1) % 4;
+        else d.start = [at.x, at.y, d.start[2]];
+        // keep the body on the field: turn it until it fits
+        for (let k = 0; k < 4 && startCells(d.start).some((p) => p.x < 0 || p.y < 0 || p.x >= N || p.y >= N); k++) d.start[2] = (d.start[2] + 1) % 4;
+        startCells(d.start).forEach((p) => { walls.delete(p.y * N + p.x); apples.delete(p.y * N + p.x); });
+        store(); showGoal();
+        return;
+      }
+      // tapping a stone with the stone tool (or an apple with the apple tool) removes it
+      paint = (tool === 'wall' && walls.has(at.c)) || (tool === 'apple' && apples.has(at.c)) ? 'erase' : tool;
+      if (apply(at)) draw();
+    });
+    ed.on(cv, 'pointermove', (e) => { if (!paint) return; const at = cellAt(e); if (at && apply(at)) draw(); });
+    const up = () => { if (paint) { paint = null; store(); showGoal(); } };
+    ed.on(cv, 'pointerup', up);
+    ed.on(cv, 'pointercancel', up);
+    function draw() {
+      if (!P) P = snakeColors(ed.css);
+      drawField(g, N, C, tufts);
+      for (const c of walls) drawStone(g, (c % N) * C, Math.floor(c / N) * C, C, P.ink);
+      for (const c of apples) drawApple(g, P, 0, (c % N) * C + C / 2, Math.floor(c / N) * C + C / 2 + 1, C * 0.42);
+      // the snake at its start, with an arrow where it heads
+      const body = startCells(d.start), [dx, dy] = DIRS[DIR_IDS[d.start[2]]];
+      g.lineCap = 'round'; g.lineJoin = 'round';
+      const path = () => { g.beginPath(); body.forEach((p, i) => (i ? g.lineTo : g.moveTo).call(g, p.x * C + C / 2, p.y * C + C / 2)); };
+      path(); g.strokeStyle = P.ink; g.lineWidth = C * 0.7 + 3.2; g.stroke();
+      path(); g.strokeStyle = P.yellow; g.lineWidth = C * 0.7; g.stroke();
+      const hx = body[0].x * C + C / 2, hy = body[0].y * C + C / 2, px = -dy, py = dx;
+      g.fillStyle = P.yellow; g.strokeStyle = P.ink; g.lineWidth = 1.8;
+      g.beginPath(); g.ellipse(hx + dx * 1.5, hy + dy * 1.5, C * (dx ? 0.55 : 0.48), C * (dy ? 0.55 : 0.48), 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      for (const sd of [-1, 1]) { const ex = hx + dx * 3 + px * sd * 4.6, ey = hy + dy * 3 + py * sd * 4.6; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, 3.3, 0, Math.PI * 2); g.fill(); g.lineWidth = 1.3; g.stroke(); g.fillStyle = P.ink; g.beginPath(); g.arc(ex + dx * 1.2, ey + dy * 1.2, 1.6, 0, Math.PI * 2); g.fill(); }
+      const ax = hx + dx * C * 1.1, ay = hy + dy * C * 1.1;
+      g.strokeStyle = 'rgba(35, 31, 42, .55)'; g.lineWidth = 2.4; g.beginPath();
+      g.moveTo(ax - dx * 5 + px * 5, ay - dy * 5 + py * 5); g.lineTo(ax + dx * 3, ay + dy * 3); g.lineTo(ax - dx * 5 - px * 5, ay - dy * 5 - py * 5); g.stroke();
+    }
+    showGoal();
+    draw();
+  }
+  const CREATE = {
+    check: 'beaten',
+    blank: () => ({ v: 1, walls: [], apples: [], start: [6, 8, 0], goal: 'score', target: 10, wrap: 0, speed: 3 }),
+    editor: fieldEditor,
+    validate: validateField,
+    summary: (d) => (d.goal === 'apples' ? T(`Eat ${d.apples.length} apples`, `Eet ${d.apples.length} appels`) : T(`Score ${d.target}`, `Haal ${d.target}`)) + T(` · ${d.walls.length} stones`, ` · ${d.walls.length} stenen`) + (d.wrap ? T(' · wrap', ' · doorlopend') : ''),
+    thumb: thumbField,
+    css: `
+    .sn-ed { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .sn-ed-opts { gap: 8px 12px; }
+    .sn-ed-opts > span { display: inline-flex; align-items: center; gap: 6px; }
+    .sn-ed-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 4px; }
+    .sn-ed-goal { font-size: 13px; font-weight: 650; }
+    `,
+  };
+
   App.register({
     id: 'snake', name: T('Snake', 'Slang'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
@@ -84,6 +304,8 @@
       <ul><li><b>Goud</b>: soms verschijnt een gouden appel. Die is 3 punten waard, maar verdwijnt snel weer.</li><li><b>Portalen</b>: stap in een gekleurde ring en je komt uit bij de ring met dezelfde kleur.</li><li><b>Krimp</b>: na elke 6 punten groeit er een rand van stenen naar binnen.</li></ul>
       <p>In de <b>levels</b> haal je een vast aantal punten. Hoe sneller, hoe meer sterren.</p>`),
     css,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    create: CREATE,
     levels: {
       count: 60,
       get: snakeLevel,
@@ -102,19 +324,24 @@
       const { h } = ctx;
       const N = N17, C = 20, W = N * C;
       const lvl = ctx.mode === 'level';
+      // Make: a field someone built themselves (checked again here: it can come from a link)
+      const custom = ctx.custom ? (validateField(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.')))); return; }
+      const fixed = lvl || !!custom; // a goal to reach instead of a high score
+      const appleGoal = !!custom && custom.goal === 'apples';
       // new options: always the default in daily (locked without this option)
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
-      const wallOpt = ctx.option('walls', 1);
+      const wallOpt = custom ? (custom.wrap ? 0 : 1) : ctx.option('walls', 1);
       const walls = wallOpt !== 0;
-      const variant = opt('var', 'classic');
+      const variant = custom ? 'classic' : opt('var', 'classic');
       const hasGold = variant === 'gold', hasPortal = variant === 'portal', hasShrink = variant === 'shrink';
-      let mazeId = opt('maze', '');
+      let mazeId = custom ? '' : opt('maze', '');
       if (!mazeId && wallOpt === 2) mazeId = ctx.pick(MAZE_IDS);
-      const target = opt('target', 0), speed = opt('speed', 0), limit = opt('limit', 0);
+      const target = custom ? (appleGoal ? custom.apples.length : custom.target) : opt('target', 0), speed = custom ? custom.speed : opt('speed', 0), limit = custom ? 0 : opt('limit', 0);
       const best = ctx.best('score') || 0;
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: target ? '0/' + target : 0, hl: true }, { key: 'l', label: T('Length', 'Lengte'), value: 3 }, lvl ? { key: 'b', label: limit ? T('Time left', 'Tijd over') : T('Time', 'Tijd'), value: limit ? limit + ' s' : '0 s' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
+      const bar = ctx.bar([{ key: 's', label: appleGoal ? T('Apples', 'Appels') : 'Score', value: target ? '0/' + target : 0, hl: true }, { key: 'l', label: T('Length', 'Lengte'), value: 3 }, fixed ? { key: 'b', label: limit ? T('Time left', 'Tijd over') : T('Time', 'Tijd'), value: limit ? limit + ' s' : '0 s' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!lvl) {
+      if (!fixed) {
         const segs = [ctx.optionSeg('walls', [[1, T('Walls', 'Muren')], [0, T('Wrap', 'Doorlopend')], [2, T('Maze', 'Doolhof')]], 1)];
         if (!ctx.locked || 'var' in ctx.session.options) segs.push(ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['gold', T('Gold', 'Goud')], ['portal', T('Portals', 'Portalen')], ['shrink', T('Shrink', 'Krimp')]], 'classic'));
         root.appendChild(h('div', { class: 'g-row sn-opts' }, segs));
@@ -126,6 +353,8 @@
       // obstacles: maze, portals and shrinking border
       const cell = (x, y) => y * N + x;
       const blocks = new Set(), pending = new Set();
+      if (custom) custom.walls.forEach((c) => blocks.add(c));
+      const appleSet = new Set(appleGoal ? custom.apples : []); // Make: apples placed by the maker, all to be eaten
       if (mazeId && MAZES[mazeId]) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (MAZES[mazeId](x, y) && !(y === MID && x >= 1 && x <= 12)) blocks.add(cell(x, y));
       const portals = hasPortal ? PORTALS : [];
       portals.forEach((pr) => pr.forEach((p) => blocks.delete(cell(p.x, p.y))));
@@ -137,28 +366,29 @@
         const t = document.documentElement.dataset.theme;
         if (t !== palTheme) {
           palTheme = t;
-          pal = { ink: ctx.css('--ill-ink'), red: ctx.css('--p-red'), green: ctx.css('--p-green'), yellow: ctx.css('--p-yellow'), orange: ctx.css('--p-orange'), teal: ctx.css('--p-teal'), wood: ctx.css('--p-wood-d'), paper: ctx.css('--p-paper') };
+          pal = snakeColors(ctx.css);
         }
         return pal;
       };
 
       // state
-      let snake = [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 4, y: 8 }];
+      let snake = custom ? startCells(custom.start) : [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 4, y: 8 }];
       let prev = snake.map((p) => ({ ...p }));
-      let dir = 'right', queue = [], food = null, score = 0, acc = 0, state = 'ready', deadT = 0, eatT = 0, t = 0;
+      let dir = custom ? DIR_IDS[custom.start[2]] : 'right', queue = [], food = null, score = 0, acc = 0, state = 'ready', deadT = 0, eatT = 0, t = 0;
       const interval = speed ? () => Math.max(0.06, 0.17 - speed * 0.014 - score * 0.0025) : () => Math.max(0.065, 0.15 - score * 0.0035);
 
       function freeCells() {
         const free = [];
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
           const c = cell(x, y);
-          if (blocks.has(c) || pending.has(c) || portalAt(x, y) || (gold && gold.x === x && gold.y === y) || (food && food.x === x && food.y === y)) continue;
+          if (blocks.has(c) || pending.has(c) || appleSet.has(c) || portalAt(x, y) || (gold && gold.x === x && gold.y === y) || (food && food.x === x && food.y === y)) continue;
           if (!snake.some((p) => p.x === x && p.y === y)) free.push({ x, y });
         }
         return free;
       }
       function placeFood() {
         food = null;
+        if (appleGoal) return;
         const free = freeCells();
         food = free.length ? ctx.pick(free) : null;
       }
@@ -252,7 +482,8 @@
           const out = portalAt(nx, ny);
           if (out) { nx = out.x; ny = out.y; portalUses++; ctx.tone(760, 0.08, 'sine', 0.04); }
         }
-        const eats = food && nx === food.x && ny === food.y;
+        const eatsSet = appleSet.has(cell(nx, ny));
+        const eats = eatsSet || (food && nx === food.x && ny === food.y);
         const eatsGold = gold && nx === gold.x && ny === gold.y;
         const body = eats || eatsGold ? snake : snake.slice(0, -1);
         if (nx < 0 || ny < 0 || nx >= N || ny >= N || blocks.has(cell(nx, ny)) || pending.has(cell(nx, ny)) || body.some((p) => p.x === nx && p.y === ny)) return die();
@@ -268,9 +499,10 @@
           ctx.vibrate(6);
           showScore(); bar.set('l', snake.length);
           if (hasShrink && Math.floor(score / 6) > Math.floor(before / 6)) shrink();
-          if (eats) { placeFood(); maybeGold(); }
+          if (eatsSet) appleSet.delete(cell(nx, ny));
+          else if (eats) { placeFood(); maybeGold(); }
           if (target && score >= target) return die(false, true);
-          if (!food) return die(true);
+          if (!food && !appleGoal) return die(true);
         } else snake.pop();
         if (pending.size) settle();
       }
@@ -283,13 +515,14 @@
         ctx.timeout(() => {
           const data = { length: snake.length, gold: goldEaten, portals: portalUses, shrinks, time: Math.round(playT) };
           const stats = [['Score', score], [T('Length', 'Lengte'), snake.length]];
-          if (lvl) {
+          if (fixed) {
             stats.push([T('Time', 'Tijd'), Math.round(playT) + ' s']);
             const timeUp = limit && playT >= limit;
             return ctx.finish({
               win: !!won, score, data, stats,
               title: won ? T('Made it', 'Gehaald') : timeUp ? T("Time's up", 'Tijd op') : T('Crash', 'Botsing'),
-              text: won ? T('You scored ' + target + ' points in ' + Math.round(playT) + ' seconds.', 'Je haalde ' + target + ' punten in ' + Math.round(playT) + ' seconden.') : T('You had ' + score + ' of the ' + target + ' points.', 'Je had ' + score + ' van de ' + target + ' punten.'),
+              text: appleGoal ? (won ? T('You ate every apple in ' + Math.round(playT) + ' seconds.', 'Je at alle appels op in ' + Math.round(playT) + ' seconden.') : T('You ate ' + score + ' of the ' + target + ' apples.', 'Je at ' + score + ' van de ' + target + ' appels.'))
+                : won ? T('You scored ' + target + ' points in ' + Math.round(playT) + ' seconds.', 'Je haalde ' + target + ' punten in ' + Math.round(playT) + ' seconden.') : T('You had ' + score + ' of the ' + target + ' points.', 'Je had ' + score + ' van de ' + target + ' punten.'),
             });
           }
           ctx.setBest('score', score, 'max');
@@ -307,7 +540,7 @@
         t += dt;
         if (state === 'play') {
           playT += dt;
-          if (lvl) {
+          if (fixed) {
             const sec = Math.floor(playT);
             if (sec !== lastSec) { lastSec = sec; bar.set('b', limit ? Math.max(0, limit - sec) + ' s' : sec + ' s'); }
             if (limit && playT >= limit) { die(); return draw(); }
@@ -322,23 +555,9 @@
       });
 
       // grass field: two shades of green, with some blades (fixed pattern)
-      const tufts = Array.from({ length: 46 }, (_, i) => ({ x: ((i * 97) % N) * C + 4 + ((i * 37) % 12), y: ((i * 53) % N) * C + 6 + ((i * 29) % 10) }));
-      function drawField() {
-        g.fillStyle = '#7DBB5C'; g.fillRect(0, 0, W, W);
-        g.fillStyle = '#6EAD4F';
-        for (let y = 0; y < N; y++) for (let x = (y % 2); x < N; x += 2) g.fillRect(x * C, y * C, C, C);
-        g.strokeStyle = '#5C9A40'; g.lineWidth = 1.3; g.lineCap = 'round';
-        for (const tf of tufts) { g.beginPath(); g.moveTo(tf.x, tf.y + 4); g.lineTo(tf.x - 1.5, tf.y); g.moveTo(tf.x + 2, tf.y + 4); g.lineTo(tf.x + 3, tf.y - 0.5); g.stroke(); }
-      }
+      const tufts = TUFTS(N, C);
       function drawBlocks(P) {
-        for (const c of blocks) {
-          const x = (c % N) * C, y = Math.floor(c / N) * C;
-          g.fillStyle = 'rgba(35, 31, 42, .25)'; g.fillRect(x + 1, y + 3, C - 1, C - 1);
-          g.fillStyle = '#B9A68C'; g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, y + 0.5, C - 1, C - 1, 4) : g.rect(x + 0.5, y + 0.5, C - 1, C - 1); g.fill();
-          g.fillStyle = 'rgba(255, 255, 255, .35)'; g.fillRect(x + 3, y + 3, C * 0.45, 2.5);
-          g.fillStyle = 'rgba(0, 0, 0, .14)'; g.fillRect(x + 2, y + C - 5, C - 4, 3);
-          g.strokeStyle = P.ink; g.lineWidth = 1.5; g.beginPath(); g.roundRect ? g.roundRect(x + 0.5, y + 0.5, C - 1, C - 1, 4) : g.rect(x + 0.5, y + 0.5, C - 1, C - 1); g.stroke();
-        }
+        for (const c of blocks) drawStone(g, (c % N) * C, Math.floor(c / N) * C, C, P.ink);
         if (pending.size) {
           g.save(); g.setLineDash([3, 3]); g.strokeStyle = P.ink; g.lineWidth = 1.2; g.globalAlpha = 0.55 + Math.sin(t * 6) * 0.25;
           for (const c of pending) { const x = (c % N) * C, y = Math.floor(c / N) * C; g.fillStyle = 'rgba(185, 166, 140, .45)'; g.fillRect(x + 2, y + 2, C - 4, C - 4); g.strokeRect(x + 2.5, y + 2.5, C - 5, C - 5); }
@@ -357,35 +576,17 @@
           }
         });
       }
-      function drawApple(cx, cy, r, golden) {
-        g.fillStyle = 'rgba(35, 31, 42, .22)'; g.beginPath(); g.ellipse(cx + 1, cy + r + 1.5, r * 0.9, 2.4, 0, 0, Math.PI * 2); g.fill();
-        g.lineWidth = 1.6; g.strokeStyle = P_.ink;
-        // stalk and leaf
-        g.beginPath(); g.moveTo(cx, cy - r + 2); g.quadraticCurveTo(cx + 0.5, cy - r - 3, cx + 2.5, cy - r - 4.5); g.stroke();
-        g.fillStyle = P_.green; g.beginPath(); g.ellipse(cx + 5, cy - r - 2, 4.2, 2.2, -0.5, 0, Math.PI * 2); g.fill(); g.stroke();
-        g.fillStyle = golden ? '#F2C641' : P_.red; g.beginPath();
-        g.moveTo(cx, cy - r + 2.5);
-        g.bezierCurveTo(cx + r * 1.25, cy - r * 1.25, cx + r * 1.35, cy + r * 0.9, cx, cy + r);
-        g.bezierCurveTo(cx - r * 1.35, cy + r * 0.9, cx - r * 1.25, cy - r * 1.25, cx, cy - r + 2.5);
-        g.fill(); g.stroke();
-        g.fillStyle = 'rgba(255, 255, 255, .75)'; g.beginPath(); g.ellipse(cx - r * 0.42, cy - r * 0.25, 1.7, 2.8, 0.4, 0, Math.PI * 2); g.fill();
-        if (golden) {
-          const a = t * 3;
-          g.strokeStyle = '#fff'; g.lineWidth = 1.4;
-          for (let k = 0; k < 2; k++) { const sx = cx + Math.cos(a + k * 3) * (r + 3), sy = cy + Math.sin(a + k * 3) * (r + 3); g.beginPath(); g.moveTo(sx - 2.5, sy); g.lineTo(sx + 2.5, sy); g.moveTo(sx, sy - 2.5); g.lineTo(sx, sy + 2.5); g.stroke(); }
-        }
-      }
-      let P_ = null;
       function draw() {
-        const P = (P_ = colors());
+        const P = colors();
         const f = state === 'play' ? Math.min(1, acc / interval()) : state === 'dead' ? 1 : 0;
-        drawField();
+        drawField(g, N, C, tufts);
 
         drawBlocks(P);
         drawPortals(P);
         // food
-        if (food) drawApple(food.x * C + C / 2, food.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 5) * 0.6);
-        if (gold && (gold.life > 10 || Math.floor(t * 8) % 2 === 0)) drawApple(gold.x * C + C / 2, gold.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 9) * 0.8, true);
+        for (const c of appleSet) drawApple(g, P, t, (c % N) * C + C / 2, Math.floor(c / N) * C + C / 2 + 1, C * 0.42 + Math.sin(t * 5 + c) * 0.6);
+        if (food) drawApple(g, P, t, food.x * C + C / 2, food.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 5) * 0.6);
+        if (gold && (gold.life > 10 || Math.floor(t * 8) % 2 === 0)) drawApple(g, P, t, gold.x * C + C / 2, gold.y * C + C / 2 + 1, C * 0.42 + Math.sin(t * 9) * 0.8, true);
 
         // positions (interpolated)
         const pts = snake.map((p, i) => {

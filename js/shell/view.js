@@ -53,7 +53,7 @@
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
-    else if (App.levels.has(game)) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
+    else if (App.levels.has(game) && session.mode !== 'custom') { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
@@ -156,6 +156,9 @@
           h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
             onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
       ] : null,
+      App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
+        h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
+        h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
       S.gameCredits ? S.gameCredits(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
     ], { wide: true });
@@ -173,6 +176,8 @@
     if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), T(' · against ', ' · tegen ') + (s.opponent || T('opponent', 'tegenstander'))));
     if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), ' · ' + (s.player ? s.player.avatar + ' ' + s.player.name + T("'s turn", ' is aan de beurt') : '')));
     if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')));
+    if (s.mode === 'custom' && s.creation) return h('div', { class: 'mode-banner custom' }, S.art('star'), h('span', null, h('b', null, s.creation.title || T('Untitled', 'Zonder naam')),
+      s.test ? T(' · test round of your draft', ' · testronde van je concept') : s.creation.author ? T(' · made by ', ' · gemaakt door ') + s.creation.author : ''));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
   };

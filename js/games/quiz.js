@@ -1276,9 +1276,204 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   .qz-who i { width: 10px; height: 10px; border-radius: 50%; }
   `;
 
+  /* ---------- Make: a quiz of your own (js/core/creator.js) ----------
+     data: { v: 1, topic: 'Family' (optional), secs: 10 | 15 | 20 | 30, mix: true, qs: [{ q, a: [2 to 4 answers], ok: index of the right one, c: category key or '' }] }
+     The check is 'valid': the questions are the creation. */
+  const MK = { MIN: 5, MAX: 50, QLEN: 140, ALEN: 60, TOPIC: 24, SECS: [10, 15, 20, 30] };
+  /** Control characters and invisible direction marks have no place in a quiz. */
+  const MK_BAD = { test: (s) => App.creator.badChars(s) };
+  const mkClean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const mkKey = (s) => mkClean(s).toLowerCase();
+  const blankQ = () => ({ q: '', a: ['', '', '', ''], ok: 0, c: '' });
+  /** Problems of one question, in words (also for the inline hints in the editor). */
+  function qProblems(q) {
+    const e = [];
+    if (!q || typeof q !== 'object' || typeof q.q !== 'string' || !Array.isArray(q.a) || q.a.some((x) => typeof x !== 'string')) return [T('This question is damaged.', 'Deze vraag is beschadigd.')];
+    const qt = mkClean(q.q), ans = q.a.map(mkClean);
+    if (qt.length < 3) e.push(T('Type the question.', 'Typ de vraag.'));
+    else if (qt.length > MK.QLEN) e.push(T(`The question can be at most ${MK.QLEN} characters.`, `De vraag mag maximaal ${MK.QLEN} tekens zijn.`));
+    if (q.a.length < 2 || q.a.length > 4) e.push(T('Give 2 to 4 answers.', 'Geef 2 tot 4 antwoorden.'));
+    else if (ans.some((x) => !x)) e.push(T('Fill in every answer, or remove the empty one.', 'Vul elk antwoord in, of haal het lege weg.'));
+    if (ans.some((x) => x.length > MK.ALEN)) e.push(T(`An answer can be at most ${MK.ALEN} characters.`, `Een antwoord mag maximaal ${MK.ALEN} tekens zijn.`));
+    if (new Set(ans.filter(Boolean).map((x) => x.toLowerCase())).size !== ans.filter(Boolean).length) e.push(T('Two answers are the same.', 'Twee antwoorden zijn gelijk.'));
+    if (!Number.isInteger(q.ok) || q.ok < 0 || q.ok >= q.a.length) e.push(T('Mark exactly one answer as the right one.', 'Markeer precies één antwoord als het goede.'));
+    if (MK_BAD.test(q.q) || q.a.some((x) => MK_BAD.test(x))) e.push(T('There is an invisible or control character in it.', 'Er zit een onzichtbaar teken of stuurteken in.'));
+    if (q.c != null && q.c !== '' && !CATS[q.c]) e.push(T('Unknown category.', 'Onbekende categorie.'));
+    return e;
+  }
+  function validateQuiz(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.qs)) return [T('This quiz is damaged.', 'Deze quiz is beschadigd.')];
+    const e = [];
+    const n = d.qs.length;
+    if (n < MK.MIN) e.push(T(`Make at least ${MK.MIN} questions (${n} now).`, `Maak minstens ${MK.MIN} vragen (nu ${n}).`));
+    if (n > MK.MAX) e.push(T(`Use at most ${MK.MAX} questions.`, `Gebruik maximaal ${MK.MAX} vragen.`));
+    if (!MK.SECS.includes(d.secs)) e.push(T('Pick the time per question.', 'Kies de tijd per vraag.'));
+    if (d.topic != null && (typeof d.topic !== 'string' || mkClean(d.topic).length > MK.TOPIC || MK_BAD.test(d.topic))) e.push(T(`The topic can be at most ${MK.TOPIC} characters.`, `Het onderwerp mag maximaal ${MK.TOPIC} tekens zijn.`));
+    const bad = [];
+    d.qs.slice(0, MK.MAX + 1).forEach((q, i) => { const p = qProblems(q); if (p.length) bad.push(i + 1); });
+    if (bad.length) e.push(T('Check question ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + '.', 'Kijk vraag ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + ' na.'));
+    else {
+      const keys = d.qs.map((q) => mkKey(q.q));
+      const dup = keys.findIndex((k, i) => keys.indexOf(k) !== i);
+      if (dup >= 0) e.push(T(`Question ${dup + 1} is asked twice.`, `Vraag ${dup + 1} komt twee keer voor.`));
+    }
+    return e;
+  }
+  /** Questions of a creation in the shape the game plays: the right answer first, as in the built-in bank. */
+  function customQuestions(d) {
+    const topic = mkClean(d.topic);
+    return d.qs.map((q) => {
+      const a = q.a.map(mkClean), right = a[q.ok];
+      return { c: q.c && CATS[q.c] ? q.c : 'L', q: mkClean(q.q), a: [right].concat(a.filter((_, i) => i !== q.ok)), label: q.c && CATS[q.c] ? CATS[q.c] : topic || T('Your quiz', 'Eigen quiz') };
+    });
+  }
+  /** Paste: one question per line, 'question | right answer | wrong | wrong'. */
+  function parseQuiz(text) {
+    return String(text || '').split(/\r?\n/).map((l) => l.split('|').map(mkClean)).filter((p) => p[0])
+      .map((p) => ({ q: p[0].slice(0, MK.QLEN), a: p.slice(1, 5).map((x) => x.slice(0, MK.ALEN)).concat(['', '']).slice(0, Math.max(2, Math.min(4, p.length - 1))), ok: 0, c: '' }));
+  }
+
+  function quizEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.qs)) d.qs = [];
+    if (!MK.SECS.includes(d.secs)) d.secs = 15;
+    const list = h('div', { class: 'qzm-list' });
+    const count = h('p', { class: 'qzm-count', 'aria-live': 'polite' });
+    const catOpts = [['', T('No category', 'Geen categorie')]].concat(Object.keys(CATS).map((k) => [k, CATS[k]]));
+    const changed = () => { ed.change(); count.textContent = T(`${d.qs.length} questions · at least ${MK.MIN}, at most ${MK.MAX}`, `${d.qs.length} vragen · minstens ${MK.MIN}, hoogstens ${MK.MAX}`); count.classList.toggle('bad', d.qs.length < MK.MIN || d.qs.length > MK.MAX); };
+
+    const topic = h('input', { class: 'input', value: d.topic || '', maxlength: MK.TOPIC, placeholder: T('Topic, e.g. Grandpa', 'Onderwerp, bijv. Opa'), 'aria-label': T('Topic', 'Onderwerp'),
+      oninput: () => { d.topic = topic.value; changed(); } });
+    const secs = ed.seg(MK.SECS.map((s) => [s, s + ' s']), d.secs, (v) => { d.secs = v; changed(); });
+    const mix = ed.toggle(T('Mix the order', 'Volgorde husselen'), d.mix !== false, (on) => { d.mix = on; changed(); });
+
+    function card(q, i) {
+      const errs = h('ul', { class: 'qzm-errs', 'aria-live': 'polite' });
+      const showErrs = () => {
+        const p = qProblems(q);
+        const dirty = mkClean(q.q) || q.a.some((x) => mkClean(x));
+        errs.replaceChildren(...(dirty ? p : []).map((m) => h('li', null, m)));
+        el.classList.toggle('bad', dirty && p.length > 0);
+      };
+      const qIn = h('textarea', { class: 'input qzm-q', rows: 2, maxlength: MK.QLEN, placeholder: T('Type a question…', 'Typ een vraag…'), 'aria-label': T('Question ' + (i + 1), 'Vraag ' + (i + 1)),
+        oninput: () => { q.q = qIn.value.replace(/[\t\r\n]+/g, ' '); showErrs(); changed(); } }, q.q);
+      const answers = h('div', { class: 'qzm-ans' }, q.a.map((a, k) => {
+        const inp = h('input', { class: 'input', value: a, maxlength: MK.ALEN, placeholder: k === q.ok ? T('Right answer', 'Goed antwoord') : T('Wrong answer', 'Fout antwoord'), 'aria-label': T('Answer ' + (k + 1), 'Antwoord ' + (k + 1)),
+          oninput: () => { q.a[k] = inp.value.replace(/\t/g, ' '); showErrs(); changed(); } });
+        return h('div', { class: 'qzm-a' + (k === q.ok ? ' ok' : '') },
+          h('button', { type: 'button', class: 'qzm-ok', 'aria-pressed': String(k === q.ok), 'aria-label': T('This is the right answer', 'Dit is het goede antwoord'), title: T('Right answer', 'Goed antwoord'),
+            onclick: () => { q.ok = k; changed(); render(); } }, App.icon('check')),
+          inp,
+          q.a.length > 2 ? h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove answer', 'Antwoord weg'), onclick: () => {
+            q.a.splice(k, 1); if (q.ok === k) q.ok = 0; else if (q.ok > k) q.ok--; changed(); render();
+          } }, App.icon('x')) : null);
+      }));
+      const cat = h('select', { class: 'qzm-cat', 'aria-label': T('Category', 'Categorie'), onchange: () => { q.c = cat.value; changed(); } },
+        catOpts.map(([k, label]) => h('option', { value: k, selected: (q.c || '') === k }, label)));
+      const move = (to) => { if (to < 0 || to >= d.qs.length) return; d.qs.splice(i, 1); d.qs.splice(to, 0, q); changed(); render(); };
+      const el = h('div', { class: 'qzm-card' },
+        h('div', { class: 'qzm-head' },
+          h('b', null, T('Question ', 'Vraag ') + (i + 1)), cat,
+          h('span', { class: 'qzm-tools' },
+            h('button', { type: 'button', class: 'icon-btn qzm-up', disabled: i === 0, 'aria-label': T('Move up', 'Omhoog'), onclick: () => move(i - 1) }, App.icon('chevD')),
+            h('button', { type: 'button', class: 'icon-btn', disabled: i === d.qs.length - 1, 'aria-label': T('Move down', 'Omlaag'), onclick: () => move(i + 1) }, App.icon('chevD')),
+            h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove question', 'Vraag weg'), onclick: () => { d.qs.splice(i, 1); changed(); render(); } }, App.icon('x')))),
+        qIn, answers,
+        q.a.length < 4 ? h('button', { type: 'button', class: 'btn sm ghost qzm-add-a', onclick: () => { q.a.push(''); changed(); render(); } }, App.icon('plus'), T('Answer', 'Antwoord')) : null,
+        errs);
+      showErrs();
+      return el;
+    }
+    function render() {
+      list.replaceChildren(...d.qs.map(card));
+      if (!d.qs.length) list.appendChild(h('p', { class: 'pg-note' }, T('No questions yet. Add one, or paste a list.', 'Nog geen vragen. Voeg er een toe, of plak een lijst.')));
+    }
+    function add() {
+      if (d.qs.length >= MK.MAX) { App.toast(T('That is the maximum', 'Dat is het maximum')); return; }
+      d.qs.push(blankQ()); changed(); render();
+      const last = list.lastElementChild && list.lastElementChild.querySelector('textarea');
+      if (last) last.focus();
+    }
+    function paste() {
+      App.modal((close) => {
+        const ta = h('textarea', { class: 'input qzm-paste', rows: 8, placeholder: T('Where was grandpa born? | Utrecht | Amsterdam | Delft\nWhat is his favourite food? | Pea soup | Pizza', 'Waar is opa geboren? | Utrecht | Amsterdam | Delft\nWat eet hij het liefst? | Erwtensoep | Pizza') });
+        return [h('h2', null, T('Paste questions', 'Vragen plakken')),
+          h('p', { class: 'sub' }, T('One question per line. Put | between the question and the answers; the first answer is the right one.', 'Eén vraag per regel. Zet | tussen de vraag en de antwoorden; het eerste antwoord is het goede.')),
+          ta,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+            h('button', { class: 'btn primary', onclick: () => {
+              const got = parseQuiz(ta.value).slice(0, Math.max(0, MK.MAX - d.qs.length));
+              if (!got.length) { App.toast(T('Nothing to add', 'Niets om toe te voegen')); return; }
+              // replace an untouched empty question
+              if (d.qs.length === 1 && !mkClean(d.qs[0].q) && !d.qs[0].a.some((x) => mkClean(x))) d.qs.length = 0;
+              d.qs.push(...got); changed(); render(); close();
+              App.toast(T(got.length + ' added', got.length + ' toegevoegd'));
+            } }, T('Add', 'Toevoegen')))];
+      }, { wide: true });
+    }
+    root.append(h('div', { class: 'qzm' },
+      h('div', { class: 'qzm-set' },
+        h('label', { class: 'qzm-field' }, h('span', null, T('Topic (optional)', 'Onderwerp (optioneel)')), topic),
+        h('div', { class: 'qzm-field' }, h('span', null, T('Time per question', 'Tijd per vraag')), secs),
+        mix),
+      count, list,
+      h('div', { class: 'g-row' }, ed.btn(T('Add question', 'Vraag toevoegen'), add, 'primary', 'plus'), ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'))));
+    render();
+    changed();
+  }
+
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, topic: '', secs: 15, mix: true, qs: [blankQ()] }),
+    editor: quizEditor,
+    validate: validateQuiz,
+    texts: (d) => [d.topic || ''].concat(...(Array.isArray(d.qs) ? d.qs : []).map((q) => [q && q.q].concat(q && Array.isArray(q.a) ? q.a : []))).filter((s) => typeof s === 'string' && s.trim()),
+    summary: (d) => { const n = (d.qs || []).length, t = mkClean(d.topic); return T(n + (n === 1 ? ' question' : ' questions'), n + (n === 1 ? ' vraag' : ' vragen')) + (t ? ' · ' + t : ''); },
+    thumb: (d) => {
+      const n = Math.min(4, Math.max(2, ...(d.qs || []).map((q) => (q && Array.isArray(q.a) ? q.a.length : 2))));
+      let s = '<rect x="3" y="3" width="42" height="18" rx="4" fill="#F6EBD3" stroke="#231F2A" stroke-width="1.6"/><path d="M21 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.4v.6M24 17h.01" stroke="#231F2A" stroke-width="2" fill="none" stroke-linecap="round"/>';
+      for (let i = 0; i < n; i++) s += `<rect x="${i % 2 ? 25 : 3}" y="${i < 2 ? 25 : 36}" width="20" height="8.5" rx="2.5" fill="${OPT_COL[i]}" stroke="#231F2A" stroke-width="1.4"/>`;
+      return s;
+    },
+    css: `
+    .qzm { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 640px; margin: 0 auto; }
+    .qzm-set { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: end; }
+    @media (min-width: 620px) { .qzm-set { grid-template-columns: 1fr auto; } .qzm-set .toggle { grid-column: 1 / -1; } }
+    .qzm-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; min-width: 0; }
+    .qzm-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .qzm-count.bad { color: var(--bad); }
+    .qzm-list { display: flex; flex-direction: column; gap: 10px; }
+    .qzm-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r-md, 14px); background: var(--surface); border: 1px solid var(--line); }
+    .qzm-card.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+    .qzm-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .qzm-head b { font-size: 14px; }
+    .qzm-cat { flex: 1 1 120px; min-width: 0; max-width: 200px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; padding: 0 6px; }
+    .qzm-tools { display: flex; gap: 2px; margin-left: auto; }
+    .qzm-tools .icon-btn { width: 34px; height: 34px; }
+    .qzm-tools .icon-btn:disabled { opacity: .3; }
+    .qzm-up svg { transform: rotate(180deg); }
+    .qzm-q { height: auto; min-height: 60px; padding: 10px 12px; resize: vertical; line-height: 1.35; }
+    .qzm-ans { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    @media (min-width: 620px) { .qzm-ans { grid-template-columns: 1fr 1fr; } }
+    .qzm-a { display: flex; align-items: center; gap: 6px; }
+    .qzm-a .input { height: 40px; min-width: 0; }
+    .qzm-a .icon-btn { width: 32px; height: 32px; flex: none; }
+    .qzm-ok { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface-2); color: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+    .qzm-ok svg { width: 18px; height: 18px; }
+    .qzm-a.ok .qzm-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .qzm-a.ok .input { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
+    .qzm-add-a { align-self: flex-start; }
+    .qzm-errs { margin: 0; padding-left: 18px; color: var(--bad); font-size: 12.5px; }
+    .qzm-errs:empty { display: none; }
+    .qzm-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; margin: 10px 0; }
+    `,
+  };
+
   App.register({
     id: 'quiz', name: 'Quiz', cat: 'trivia',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
     badge: T('New', 'Nieuw'),
@@ -1306,6 +1501,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'perfect', name: T('Know-It-All', 'Alleskenner'), desc: T('Answer all ten questions of a regular round correctly.', 'Beantwoord alle tien vragen van een gewone ronde goed.'), icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
       { id: 'sudden', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Answer 20 questions in a row correctly in sudden death.', 'Beantwoord 20 vragen op rij goed in sudden death.'), icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },
@@ -1317,19 +1513,23 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     ],
     mount(root, ctx) {
       const { h } = ctx;
+      // Make: a quiz someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
+      const custom = ctx.custom ? (validateQuiz(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This quiz is damaged and cannot be played.', 'Deze quiz is beschadigd en kan niet gespeeld worden.')))); return; }
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const players = local ? ctx.players : [null];
       const isLevel = ctx.mode === 'level';
-      const mode = local || isLevel ? 'std' : variant(ctx, 'mode', 'std', ['std', 'sudden', 'race']);
+      const mode = local || isLevel || custom ? 'std' : variant(ctx, 'mode', 'std', ['std', 'sudden', 'race']);
       const endless = mode !== 'std';
       const cat = isLevel ? ctx.option('cat', 'mix') : 'mix';
-      const QSECS = isLevel ? ctx.option('secs', SECS) : SECS;
+      const QSECS = isLevel ? ctx.option('secs', SECS) : custom ? custom.secs : SECS;
       const need = isLevel ? ctx.option('need', 0) : 0;
-      const src = questions().filter((q) => cat === 'mix' || q.c === cat);
-      const total = local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
-      // pick questions: random, never the same category twice in a row
-      const pool = ctx.shuffle(src.slice());
+      const src = custom ? customQuestions(custom) : questions().filter((q) => cat === 'mix' || q.c === cat);
+      const total = custom ? src.length : local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
+      // pick questions: random, never the same category twice in a row (your own quiz: in its order, or shuffled)
+      const pool = custom && custom.mix === false ? src.slice() : ctx.shuffle(src.slice());
       const set = [];
+      if (custom) set.push(...pool.splice(0));
       while (set.length < total && pool.length) {
         const last = set.length ? set[set.length - 1].c : null;
         let k = pool.findIndex((q) => q.c !== last);
@@ -1374,7 +1574,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
         box.replaceChildren(h('div', { class: 'qz-pass' },
           h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
           h('h3', null, qi === 0 ? T(`${p.name} starts`, p.name + ' begint') : T(`${p.name}'s turn`, p.name + ' is aan de beurt')),
-          h('p', null, T(`Question ${qi + 1} of ${total}`, 'Vraag ' + (qi + 1) + ' van ' + total) + ' · ' + CATS[set[qi].c]),
+          h('p', null, T(`Question ${qi + 1} of ${total}`, 'Vraag ' + (qi + 1) + ' van ' + total) + ' · ' + (set[qi].label || CATS[set[qi].c])),
           qi > 0 ? board(pi) : null,
           h('button', { class: 'btn primary block', onclick: ask }, T("I'm ready", 'Ik ben er klaar voor'))));
       }
@@ -1391,7 +1591,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
         const card = h('div', { class: 'qz-card', style: { '--cc': CAT_COL[q.c] || CAT_COL.L } },
           local ? h('div', { class: 'qz-who' }, h('i', { style: { background: p.color } }), h('span', null, h('b', null, p.name), ' · ' + T(`${score[pi]} points`, score[pi] + ' punten'))) : null,
           h('div', { class: 'qz-qc' },
-            h('div', { class: 'qz-head' }, h('span', { class: 'qz-badge' }, ctx.svg(CAT_ICON[q.c] || CAT_ICON.L)), h('span', { class: 'qz-cat' }, CATS[q.c]), h('span', { class: 'qz-num' }, label())),
+            h('div', { class: 'qz-head' }, h('span', { class: 'qz-badge' }, ctx.svg(CAT_ICON[q.c] || CAT_ICON.L)), h('span', { class: 'qz-cat' }, q.label || CATS[q.c]), h('span', { class: 'qz-num' }, label())),
             h('div', { class: 'qz-body' }, mode === 'race' ? null : timeEl, h('div', { class: 'qz-q' }, q.q))),
           optsEl, fb);
         box.replaceChildren(card);
@@ -1417,7 +1617,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
           let gain = 0;
           if (good) {
             streak[pi]++; right[pi]++; bestStreak = Math.max(bestStreak, streak[pi]);
-            if (!local) { catsRight.add(q.c); fastest = fastest == null ? used : Math.min(fastest, used); }
+            if (!local && !custom) { catsRight.add(q.c); fastest = fastest == null ? used : Math.min(fastest, used); }
             const speed = mode === 'race' ? 0 : Math.round((left / QSECS) * 100), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
             gain = 100 + speed + bonus; score[pi] += gain;
             ctx.sfx.good(); ctx.vibrate(10);
@@ -1446,11 +1646,14 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
           token++;
           const r0 = right[0], asked = endless ? Math.min(set.length, qi + 1) : total;
           const bk = mode === 'std' ? 'pts' : 'pts:' + mode;
-          const pts = score[0], nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
-          ctx.setStat('right', ctx.stat('right', 0) + r0);
-          const cs = ctx.stat('cats', []), add = [...catsRight].filter((c) => !cs.includes(c));
-          if (add.length) ctx.setStat('cats', cs.concat(add));
-          const data = { mode, right: r0, total: asked, streak: bestStreak, fastest };
+          const pts = score[0], nb = !isLevel && !custom && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
+          if (!custom) {
+            ctx.setStat('right', ctx.stat('right', 0) + r0);
+            const cs = ctx.stat('cats', []), add = [...catsRight].filter((c) => !cs.includes(c));
+            if (add.length) ctx.setStat('cats', cs.concat(add));
+          }
+          // your own quiz has its own leaderboard: it does not count for the records of the built-in rounds
+          const data = { mode: custom ? 'custom' : mode, right: r0, total: asked, streak: custom ? 0 : bestStreak, fastest: custom ? null : fastest };
           const win = isLevel ? r0 >= need : endless ? r0 >= 10 : r0 >= total / 2;
           const title = endless ? (mode === 'sudden' ? T(`${r0} in a row`, r0 + ' op rij goed') : T(`${r0} correct in a minute`, r0 + ' goed in een minuut')) : r0 === total ? T('All correct!', 'Alles goed!') : isLevel ? (win ? T('Level complete', 'Level gehaald') : T('So close', 'Net niet')) : r0 >= 7 ? T('Great game', 'Sterk gespeeld') : r0 >= 5 ? T('Well done', 'Goed gedaan') : T('Better luck next time', 'Volgende keer beter');
           const text = mode === 'sudden' ? T(`Your first mistake came at question ${asked}.`, 'Je eerste fout kwam bij vraag ' + asked + '.') : mode === 'race' ? T(`${r0} of ${asked} questions correct in ${RACE} seconds.`, r0 + ' van de ' + asked + ' vragen goed in ' + RACE + ' seconden.') : T(`${r0} of ${total} questions correct.`, r0 + ' van de ' + total + ' vragen goed.') + (isLevel ? T(` Needed: ${need}.`, ' Nodig: ' + need + '.') : '');

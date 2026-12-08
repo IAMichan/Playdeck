@@ -113,7 +113,8 @@
         tile('nearby', T('Nearby', 'Dichtbij'), T('No internet needed', 'Zonder internet'), '#/nearby', 'var(--c-words)'),
         tile('online', 'Online', App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden'), '#/online', 'var(--c-logic)'),
         tile('clock', T('At your pace', 'Op je gemak'), turns ? T('Your move', 'Jij bent aan zet') : T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), '#/turns', 'var(--c-board)', turns),
-        tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)')));
+        tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)'),
+        tile('star', T('Make & gallery', 'Maken & galerij'), T('Your own puzzles and maps', 'Je eigen puzzels en kaarten'), '#/make', 'var(--c-puzzle)')));
   }
 
   /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.

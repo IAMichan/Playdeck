@@ -48,8 +48,10 @@
   ];
   const LOCK = {
     safe: [T('safe', 'kluis'), 'safe'], fuse: [T('fuse box', 'stroomkast'), 'bolt'], seq: [T('code console', 'codeconsole'), 'console'], sync: [T('hydraulic door', 'hydraulische deur'), 'lever'], exit: [T('exit door', 'uitgang'), 'door'],
+    // only in rooms that players make themselves (Make)
+    code: [T('code lock', 'codeslot'), 'lock'], word: [T('riddle lock', 'raadselslot'), 'book'],
   };
-  const PENALTY = { safe: 30, fuse: 30, seq: 15, exit: 45 };
+  const PENALTY = { safe: 30, fuse: 30, seq: 15, exit: 45, code: 30, word: 15 };
   /* Symbols for consoles and diagrams: something you can say out loud. Drawn as SVG (shape, name, colour). */
   const GL = [['tri', T('triangle', 'driehoek'), 'red'], ['circ', T('circle', 'cirkel'), 'blue'], ['sq', T('square', 'vierkant'), 'green'], ['dia', T('diamond', 'ruit'), 'yellow'],
     ['star', T('star', 'ster'), 'orange'], ['cross', T('cross', 'kruis'), 'teal'], ['moon', T('moon', 'maan'), 'purple'], ['heart', T('heart', 'hart'), 'pink'],
@@ -280,6 +282,7 @@
       jam: {}, blk: 0, scr: {}, cd: 30, frz: {}, out: [], caught: -1, meet: [], vote: null,
       tools: {}, log: [], lid: 0, res: null,
     };
+    if (W.custom) st.cd = 0; // one player, no saboteur: no cooldown ticking in the view
     W.locks.forEach((L) => {
       if (L.k === 'fuse') st.sw[L.i] = L.target.map(() => 0);
       if (L.k === 'seq') st.sq[L.i] = 0;
@@ -309,7 +312,7 @@
     const solve = (li) => {
       st.sol[li] = 1;
       log('ok', li);
-      if (W.locks[li].k === 'exit') return finish(true);
+      if (W.locks[li].k === 'exit' || W.locks[li].last) return finish(true);
       dirty(true);
     };
     const releaseHolds = (seat) => W.locks.forEach((L) => {
@@ -398,9 +401,15 @@
           return;
         }
         case 'key': {
-          if (!L || st.sol[L.i] || (L.k !== 'safe' && L.k !== 'exit') || !here(L.room) || (st.scr[L.room] || 0) > t) return;
+          if (!L || st.sol[L.i] || (L.k !== 'safe' && L.k !== 'exit' && L.k !== 'code') || !here(L.room) || (st.scr[L.room] || 0) > t) return;
           if (String(m.c) === L.code) return solve(L.i);
           penalty(PENALTY[L.k]); log('bad', L.i, seat);
+          return dirty(true);
+        }
+        case 'ans': {
+          if (!L || L.k !== 'word' || st.sol[L.i] || !here(L.room)) return;
+          if (answers(L.answer).includes(normAnswer(m.c))) return solve(L.i);
+          penalty(PENALTY.word); log('bad', L.i, seat);
           return dirty(true);
         }
         case 'sw': {
@@ -492,10 +501,287 @@
     return host;
   }
 
+  /* ---------- Make: an escape room of your own (js/core/creator.js) ----------
+     data: { v: 1, min: minutes, story, rooms: [{ k: room kind (ROOM), lock, notes: [{ title, text }] }] }
+     Rooms snake through a grid (2 to 6 rooms), so room i always borders room i + 1. Each room has one lock: the lock
+     in room i opens the door to room i + 1, the lock in the last room opens the exit. Locks:
+       { t: 'code', code: '123' }                    a keypad; the maker hides the code in notes
+       { t: 'word', q: 'riddle', a: 'answer / alt' } a riddle with one or more answers (separated by /)
+       { t: 'seq', seq: [glyph, ...], at: room }     a code console; the screen with the order hangs in room at (≤ i)
+       { t: 'fuse', rows, cols, on: [0|1], at: room } a fuse box; the wiring diagram hangs in room at (≤ i)
+     Custom rooms are played alone, on one device: the same host and view as the multiplayer game, with one player and
+     no saboteur. The check is 'beaten': the maker plays it out in Test (the answers are only proven by playing). */
+  const CUSTOM_N = { 2: [2, 1], 3: [3, 1], 4: [2, 2], 6: [3, 2] };
+  const CUSTOM_T = ['code', 'word', 'seq', 'fuse'];
+  const ROOM_KEYS = Object.keys(ROOM);
+  const normAnswer = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  /** The accepted answers of a riddle, normalized. */
+  const answers = (a) => String(a == null ? '' : a).split('/').map(normAnswer).filter(Boolean);
+  /** Room positions: a path that snakes through the grid. */
+  const snake = (n) => Array.from({ length: n }, (_, i) => { const C = CUSTOM_N[n][0], y = Math.floor(i / C); return [y % 2 ? C - 1 - (i % C) : i % C, y]; });
+  const newLock = (t, i) => (t === 'word' ? { t, q: '', a: '' } : t === 'seq' ? { t, seq: [], at: i } : t === 'fuse' ? { t, rows: 2, cols: 3, on: [1, 0, 1, 0, 1, 1], at: i } : { t: 'code', code: '' });
+  function blankRoom(n) {
+    n = CUSTOM_N[+n] ? +n : 4;
+    const kinds = { 2: ['hall', 'study'], 3: ['hall', 'library', 'study'], 4: ['stairs', 'storage', 'boiler', 'wine'], 6: ['lobby', 'office', 'archive', 'lab', 'server', 'vault'] }[n];
+    return { v: 1, min: 10, story: '', rooms: kinds.map((k, i) => ({ k, lock: newLock('code', i), notes: [] })) };
+  }
+  function validateRoom(d) {
+    const damaged = T('This escape room is damaged.', 'Deze escaperoom is beschadigd.');
+    if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.rooms) || !CUSTOM_N[d.rooms.length]) return [damaged];
+    if (!Number.isInteger(d.min) || d.min < 3 || d.min > 30 || (d.story != null && typeof d.story !== 'string')) return [damaged];
+    const n = d.rooms.length;
+    if (d.rooms.some((r) => !r || typeof r !== 'object' || !ROOM_KEYS.includes(r.k) || !r.lock || typeof r.lock !== 'object' || !CUSTOM_T.includes(r.lock.t)
+      || (r.notes != null && (!Array.isArray(r.notes) || r.notes.some((x) => !x || typeof x !== 'object' || typeof x.text !== 'string' || (x.title != null && typeof x.title !== 'string')))))) return [damaged];
+    const e = [];
+    if ((d.story || '').length > 300) e.push(T('The story is too long (at most 300 characters).', 'Het verhaal is te lang (hoogstens 300 tekens).'));
+    if (new Set(d.rooms.map((r) => r.k)).size !== n) e.push(T('Every room needs a different kind.', 'Elke kamer moet een andere soort zijn.'));
+    d.rooms.forEach((r, i) => {
+      const c = r.lock, pre = T(`Room ${i + 1}: `, `Kamer ${i + 1}: `);
+      const isAt = (x) => Number.isInteger(x) && x >= 0 && x <= i;
+      if (c.t === 'code') {
+        if (typeof c.code !== 'string' || !/^\d{3,6}$/.test(c.code)) e.push(pre + T('the code needs 3 to 6 digits.', 'de code heeft 3 tot 6 cijfers nodig.'));
+        else if (!d.rooms.slice(0, i + 1).some((x) => (x.notes || []).length)) e.push(pre + T('leave a note with a clue to the code, in this room or an earlier one.', 'leg een briefje met een aanwijzing voor de code neer, in deze kamer of een eerdere.'));
+      } else if (c.t === 'word') {
+        if (typeof c.q !== 'string' || c.q.trim().length < 5) e.push(pre + T('write a riddle (at least 5 characters).', 'schrijf een raadsel (minstens 5 tekens).'));
+        else if (c.q.length > 200) e.push(pre + T('the riddle is too long (at most 200 characters).', 'het raadsel is te lang (hoogstens 200 tekens).'));
+        if (typeof c.a !== 'string' || !answers(c.a).length) e.push(pre + T('give the answer to the riddle.', 'geef het antwoord op het raadsel.'));
+        else if (c.a.length > 40) e.push(pre + T('the answer is too long (at most 40 characters).', 'het antwoord is te lang (hoogstens 40 tekens).'));
+      } else if (c.t === 'seq') {
+        if (!Array.isArray(c.seq) || c.seq.some((g) => !Number.isInteger(g) || g < 0 || g >= GL.length) || !isAt(c.at)) e.push(damaged);
+        else if (c.seq.length < 3 || c.seq.length > 10) e.push(pre + T('the console needs 3 to 10 symbols.', 'de console heeft 3 tot 10 symbolen nodig.'));
+      } else if (c.t === 'fuse') {
+        if (![1, 2, 3].includes(c.rows) || ![2, 3, 4].includes(c.cols) || !Array.isArray(c.on) || c.on.length !== c.rows * c.cols || c.on.some((b) => b !== 0 && b !== 1) || !isAt(c.at)) e.push(damaged);
+        else if (!c.on.includes(1)) e.push(pre + T('switch at least one switch ON in the fuse box.', 'zet minstens één schakelaar AAN in de stroomkast.'));
+      }
+      const notes = r.notes || [];
+      if (notes.length > 4) e.push(pre + T('at most 4 notes per room.', 'hoogstens 4 briefjes per kamer.'));
+      if (notes.some((x) => !x.text.trim())) e.push(pre + T('a note is empty.', 'een briefje is leeg.'));
+      if (notes.some((x) => x.text.length > 200 || (x.title || '').length > 30)) e.push(pre + T('a note is too long.', 'een briefje is te lang.'));
+    });
+    return [...new Set(e)];
+  }
+  /** The house for a custom room, in the same shape as world(). */
+  function customWorld(d, seed, title) {
+    const n = d.rooms.length, [C, R] = CUSTOM_N[n], at = snake(n);
+    const rng = App.makeRng((seed ^ App.hash('escape:custom')) >>> 0);
+    const sc = { id: 'custom', name: title || T('Escape room', 'Escaperoom'), level: '', min: d.min, cols: C, rows: R,
+      story: (d.story || '').trim() || T('The door slams shut behind you. Find the way out before the time runs out.', 'De deur slaat achter je dicht. Vind de uitweg voor de tijd op is.') };
+    const rooms = d.rooms.map((r, i) => ({ i, k: r.k, x: at[i][0], y: at[i][1], name: ROOM[r.k][0], icon: ROOM[r.k][1] }));
+    const doors = rooms.slice(1).map((_, i) => ({ i, a: i, b: i + 1, l: i }));
+    const objs = [];
+    let oid = 0;
+    const add = (o) => { o.id = 'o' + oid++; objs.push(o); return o; };
+    const locks = d.rooms.map((r, li) => {
+      const c = r.lock, k = c.t === 'code' ? 'code' : c.t;
+      const L = { i: li, k, room: li, name: LOCK[k][0], icon: LOCK[k][1], last: li === n - 1 };
+      if (c.t === 'code') { L.code = c.code; add({ kind: 'keypad', room: li, lock: li }); }
+      else if (c.t === 'word') { L.q = c.q; L.answer = c.a; add({ kind: 'riddle', room: li, lock: li }); }
+      else if (c.t === 'seq') {
+        L.seq = c.seq.slice(); L.timed = 0;
+        const used = [...new Set(L.seq)];
+        const glyphs = used.concat(rng.shuffle(GL.map((_, g) => g).filter((g) => !used.includes(g))).slice(0, Math.max(0, 6 - used.length))).sort((a, b) => a - b);
+        L.where = {};
+        glyphs.forEach((g) => (L.where[g] = li));
+        add({ kind: 'console', room: li, lock: li, glyphs });
+        add({ kind: 'display', room: c.at, lock: li, from: 0, to: L.seq.length, part: 0, parts: 1 });
+      } else if (c.t === 'fuse') {
+        L.rows = c.rows; L.cols = c.cols; L.target = c.on.slice(); L.links = [];
+        const g = rng.shuffle(GL.map((_, x) => x)).slice(0, 4);
+        L.on = [g[0], g[1]]; L.off = [g[2], g[3]];
+        L.sym = L.target.map((b) => (b ? rng.pick(L.on) : rng.pick(L.off)));
+        add({ kind: 'fuse', room: li, lock: li });
+        add({ kind: 'diagram', room: c.at, lock: li, from: 0, to: c.rows - 1, part: 0, parts: 1 });
+      }
+      return L;
+    });
+    d.rooms.forEach((r, ri) => (r.notes || []).forEach((x, k) => add({ kind: 'note', room: ri, lock: null, uv: false, text: x.text, title: (x.title || '').trim() || NOTE_NAMES[(ri + k) % NOTE_NAMES.length] })));
+    const tools = locks.some((L) => L.k === 'fuse') ? ['dec', 'kit'] : [];
+    return { sc, rooms, doors, locks, objs, tools, n: 1, custom: true };
+  }
+  const FLOOR_FILL = { wood: '#D9A86C', tile: '#F4EFE6', stone: '#C9C2B4' };
+  function thumbRoom(d) {
+    const rs = d && Array.isArray(d.rooms) && CUSTOM_N[d.rooms.length] ? d.rooms : blankRoom(4).rooms;
+    const n = rs.length, [C, R] = CUSTOM_N[n], at = snake(n), s = Math.min(44 / C, 36 / R), ox = (48 - s * C) / 2, oy = (48 - s * R) / 2;
+    let o = '';
+    rs.forEach((r, i) => { o += `<rect x="${(ox + at[i][0] * s).toFixed(2)}" y="${(oy + at[i][1] * s).toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="${FLOOR_FILL[(ROOM[r && r.k] || ROOM.hall)[2]]}" stroke="#231F2A" stroke-width="1.6"/>`; });
+    for (let i = 0; i < n - 1; i++) {
+      const cx = ox + ((at[i][0] + at[i + 1][0]) / 2 + 0.5) * s, cy = oy + ((at[i][1] + at[i + 1][1]) / 2 + 0.5) * s;
+      o += `<circle cx="${cx.toFixed(2)}" cy="${cy.toFixed(2)}" r="2.6" fill="#D6453D" stroke="#231F2A" stroke-width="1"/>`;
+    }
+    const [lx, ly] = at[n - 1], ex = lx === C - 1 ? ox + C * s : ox + (lx + 0.5) * s, ey = lx === C - 1 ? oy + (ly + 0.5) * s : oy + R * s;
+    return o + `<circle cx="${ex.toFixed(2)}" cy="${ey.toFixed(2)}" r="2.8" fill="#5BAA5E" stroke="#231F2A" stroke-width="1"/>`;
+  }
+  const glyphEl = (g) => {
+    const s = App.svg(SHAPE[GL[g][0]], 'er-g');
+    s.style.color = 'var(--p-' + GL[g][2] + ')';
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', GL[g][1]);
+    return s;
+  };
+
+  function roomEditor(root, ed) {
+    const d = ed.data, n = d.rooms.length, [C, R] = CUSTOM_N[n], at = snake(n);
+    let cur = Math.min(n - 1, Math.max(0, ed.setting('mk-room', 0) | 0));
+    const TYPE_LABEL = { code: T('Code', 'Code'), word: T('Riddle', 'Raadsel'), seq: T('Symbols', 'Symbolen'), fuse: T('Fuse box', 'Stroomkast') };
+    const TYPE_ICON = { code: 'lock', word: 'book', seq: 'console', fuse: 'bolt' };
+    const map = h('div', { class: 'mk-er-map', role: 'group', 'aria-label': T('Rooms', 'Kamers') });
+    map.style.gridTemplateColumns = `repeat(${C}, minmax(0, 1fr))`;
+    const panel = h('div', { class: 'mk-er-panel' });
+    const roomName = (i) => ROOM[d.rooms[i].k][0];
+
+    function renderMap() {
+      const cells = [];
+      for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+        const i = at.findIndex(([a, b]) => a === x && b === y), r = d.rooms[i], nn = (r.notes || []).length;
+        cells.push(h('button', { type: 'button', class: 'mk-er-room fl-' + ROOM[r.k][2] + (i === cur ? ' on' : ''), 'aria-pressed': String(i === cur), onclick: () => { cur = i; ed.setSetting('mk-room', i); renderMap(); renderPanel(); } },
+          h('span', { class: 'mk-er-no' }, String(i + 1)),
+          icon(ROOM[r.k][1]),
+          h('b', null, ROOM[r.k][0]),
+          h('small', null, icon(TYPE_ICON[r.lock.t]), TYPE_LABEL[r.lock.t] + (i === n - 1 ? ' · ' + T('exit', 'uitgang') : ' → ' + (i + 2))),
+          nn ? h('small', null, icon('note'), T(nn + (nn === 1 ? ' note' : ' notes'), nn + (nn === 1 ? ' briefje' : ' briefjes'))) : null));
+      }
+      map.replaceChildren(...cells);
+    }
+    const field = (label, el, hint) => h('label', { class: 'mk-er-field' }, h('span', null, label), el, hint ? h('small', null, hint) : null);
+    const roomSelect = (c, i, label) => field(label, h('select', { class: 'input', onchange: (e) => { c.at = +e.target.value; ed.change(); } },
+      d.rooms.slice(0, i + 1).map((_, j) => h('option', { value: j, selected: j === c.at }, (j + 1) + '. ' + roomName(j)))));
+
+    function lockBody(i) {
+      const c = d.rooms[i].lock, box = h('div', { class: 'mk-er-lock' });
+      if (c.t === 'code') {
+        const input = h('input', { class: 'input mk-er-code', value: c.code, inputmode: 'numeric', maxlength: 6, placeholder: '1234', 'aria-label': T('Code', 'Code'),
+          oninput: () => { input.value = input.value.replace(/\D/g, '').slice(0, 6); c.code = input.value; ed.change(); } });
+        box.append(field(T('The code (3 to 6 digits)', 'De code (3 tot 6 cijfers)'), input, T('Hide the code in notes: in this room or an earlier one. A wrong code costs 30 s.', 'Verstop de code in briefjes: in deze kamer of een eerdere. Een foute code kost 30 s.')));
+      } else if (c.t === 'word') {
+        const q = h('textarea', { class: 'input mk-er-text', rows: 3, maxlength: 200, placeholder: T('What has keys but can’t open a single door?', 'Wat heeft toetsen maar opent geen enkele deur?'), 'aria-label': T('Riddle', 'Raadsel'), oninput: () => { c.q = q.value; ed.change(); } }, c.q);
+        const a = h('input', { class: 'input', value: c.a, maxlength: 40, placeholder: T('piano / a piano', 'piano / een piano'), 'aria-label': T('Answer', 'Antwoord'), oninput: () => { c.a = a.value; ed.change(); } });
+        box.append(field(T('Riddle', 'Raadsel'), q), field(T('Answer', 'Antwoord'), a, T('More answers are fine: separate them with /. Capitals and accents don’t matter.', 'Meer antwoorden mag: scheid ze met /. Hoofdletters en accenten tellen niet.')));
+      } else if (c.t === 'seq') {
+        const chips = h('div', { class: 'mk-er-seq', 'aria-live': 'polite' });
+        const drawSeq = () => chips.replaceChildren(...(c.seq.length ? c.seq.map((g, k) => h('span', { class: 'mk-er-step' }, h('small', null, k + 1), glyphEl(g))) : [h('small', { class: 'mk-er-empty' }, T('Tap symbols below to add them.', 'Tik hieronder op symbolen om ze toe te voegen.'))]));
+        drawSeq();
+        box.append(
+          h('div', { class: 'mk-er-field' }, h('span', null, T('The order on the console (3 to 10)', 'De volgorde op de console (3 tot 10)')), chips),
+          h('div', { class: 'mk-er-glyphs' }, GL.map((g, k) => h('button', { type: 'button', class: 'er-gb', 'aria-label': g[1], onclick: () => { if (c.seq.length >= 10) return App.toast(T('At most 10 symbols', 'Hoogstens 10 symbolen')); c.seq.push(k); App.sfx.tap(); ed.change(); drawSeq(); } }, glyphEl(k), h('small', null, g[1])))),
+          h('div', { class: 'g-row' },
+            ed.btn(T('Undo', 'Terug'), () => { c.seq.pop(); ed.change(); drawSeq(); }, 'ghost', 'undo'),
+            ed.btn(T('Clear', 'Wissen'), () => { c.seq.length = 0; ed.change(); drawSeq(); }, 'ghost', 'erase')),
+          roomSelect(c, i, T('The screen with the order hangs in', 'Het scherm met de volgorde hangt in')));
+      } else if (c.t === 'fuse') {
+        const grid = h('div', { class: 'mk-er-fuse' });
+        const drawFuse = () => grid.replaceChildren(...Array.from({ length: c.rows }, (_, r) => h('div', { class: 'er-swrow' }, h('small', null, T('Row ', 'Rij ') + (r + 1)),
+          Array.from({ length: c.cols }, (_, k) => {
+            const x = r * c.cols + k;
+            return h('button', { type: 'button', class: 'er-sw' + (c.on[x] ? ' on' : ''), 'aria-pressed': String(!!c.on[x]), 'aria-label': T(`Row ${r + 1} switch ${k + 1}`, `Rij ${r + 1} schakelaar ${k + 1}`), onclick: () => { c.on[x] ^= 1; App.sfx.tap(); ed.change(); drawFuse(); } }, h('i'));
+          }))));
+        const resize = (rows, cols) => { c.on = Array.from({ length: rows * cols }, (_, x) => (x % 2 === 0 ? 1 : 0)); c.rows = rows; c.cols = cols; ed.change(); drawFuse(); };
+        drawFuse();
+        box.append(
+          h('div', { class: 'mk-er-two' },
+            h('div', { class: 'mk-er-field' }, h('span', null, T('Rows', 'Rijen')), ed.seg([[1, '1'], [2, '2'], [3, '3']], c.rows, (v) => resize(v, c.cols))),
+            h('div', { class: 'mk-er-field' }, h('span', null, T('Switches per row', 'Schakelaars per rij')), ed.seg([[2, '2'], [3, '3'], [4, '4']], c.cols, (v) => resize(c.rows, v)))),
+          h('div', { class: 'mk-er-field' }, h('span', null, T('Set the switches the way they must end up (green is ON)', 'Zet de schakelaars zoals ze moeten eindigen (groen is AAN)')), grid),
+          roomSelect(c, i, T('The wiring diagram hangs in', 'Het schakelschema hangt in')));
+      }
+      return box;
+    }
+    function notesBody(i) {
+      const r = d.rooms[i];
+      r.notes = r.notes || [];
+      const list = h('div', { class: 'mk-er-notes' }, r.notes.map((x, k) => {
+        const title = h('input', { class: 'input', value: x.title || '', maxlength: 30, placeholder: NOTE_NAMES[(i + k) % NOTE_NAMES.length], 'aria-label': T('Title', 'Titel'), oninput: () => { x.title = title.value; ed.change(); } });
+        const text = h('textarea', { class: 'input mk-er-text', rows: 2, maxlength: 200, placeholder: T('The first digit is the number of legs of a spider.', 'Het eerste cijfer is het aantal poten van een spin.'), 'aria-label': T('Text', 'Tekst'), oninput: () => { x.text = text.value; ed.change(); } }, x.text);
+        return h('div', { class: 'mk-er-note' }, h('div', { class: 'mk-er-nh' }, icon('note'), title,
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove note', 'Briefje weg'), onclick: () => { r.notes.splice(k, 1); ed.change(); renderMap(); renderPanel(); } }, App.icon('x'))), text);
+      }));
+      return h('div', { class: 'mk-er-sec' },
+        h('h3', null, T('Notes in this room', 'Briefjes in deze kamer')),
+        h('p', { class: 'pg-note' }, T('Clues, hints or a red herring. Players read them by searching the room.', 'Aanwijzingen, hints of een dwaalspoor. Spelers lezen ze door de kamer te doorzoeken.')),
+        list,
+        r.notes.length < 4 ? ed.btn(T('Add note', 'Briefje erbij'), () => { r.notes.push({ title: '', text: '' }); ed.change(); renderMap(); renderPanel(); const t = panel.querySelectorAll('.mk-er-note textarea'); if (t.length) t[t.length - 1].focus(); }, '', 'plus') : null);
+    }
+    function renderPanel() {
+      const i = cur, r = d.rooms[i];
+      const kind = h('select', { class: 'input', 'aria-label': T('Kind of room', 'Soort kamer'), onchange: (e) => { r.k = e.target.value; ed.change(); renderMap(); renderPanel(); } },
+        ROOM_KEYS.filter((k) => k === r.k || !d.rooms.some((x) => x.k === k)).map((k) => h('option', { value: k, selected: k === r.k }, ROOM[k][0])));
+      const types = h('div', { class: 'mk-er-types', role: 'group', 'aria-label': T('Kind of lock', 'Soort slot') }, CUSTOM_T.map((t) => h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(t === r.lock.t),
+        onclick: () => { if (t === r.lock.t) return; r.lock = newLock(t, i); App.sfx.tap(); ed.change(); renderMap(); renderPanel(); } }, icon(TYPE_ICON[t]), TYPE_LABEL[t])));
+      panel.replaceChildren(
+        h('div', { class: 'mk-er-sec' },
+          h('h3', null, T(`Room ${i + 1}`, `Kamer ${i + 1}`)),
+          field(T('Kind of room', 'Soort kamer'), kind)),
+        h('div', { class: 'mk-er-sec' },
+          h('h3', null, i === n - 1 ? T('The lock on the exit door', 'Het slot op de uitgang') : T(`The lock on the door to room ${i + 2}`, `Het slot op de deur naar kamer ${i + 2}`)),
+          types, lockBody(i)),
+        notesBody(i));
+    }
+    const mins = [5, 8, 10, 12, 15, 20, 25, 30];
+    if (!mins.includes(d.min)) mins.push(d.min), mins.sort((a, b) => a - b);
+    const story = h('textarea', { class: 'input mk-er-text', rows: 2, maxlength: 300, placeholder: T('The door slams shut behind you…', 'De deur slaat achter je dicht…'), 'aria-label': T('Story', 'Verhaal'), oninput: () => { d.story = story.value; ed.change(); } }, d.story || '');
+    const house = h('div', { class: 'mk-er-sec' },
+      h('div', { class: 'g-row' }, ed.choice(mins.map((m) => [m, T(m + ' minutes', m + ' minuten')]), d.min, (v) => { d.min = +v; ed.change(); }, T('Time', 'Tijd'))),
+      field(T('Story (optional)', 'Verhaal (optioneel)'), story),
+      h('p', { class: 'pg-note' }, T('Players walk from room 1 to the exit. Every room has a lock that opens the next door. Custom rooms are played alone, on one device. Play it out with Test to share it.', 'Spelers lopen van kamer 1 naar de uitgang. Elke kamer heeft een slot dat de volgende deur opent. Eigen kamers speel je alleen, op één toestel. Speel hem uit met Testen om hem te delen.')));
+    root.append(h('div', { class: 'mk-er' }, h('div', { class: 'mk-er-side' }, house, map), panel));
+    renderMap(); renderPanel();
+  }
+
+  const CREATE = {
+    check: 'beaten',
+    sizes: [[2, T('2 rooms', '2 kamers')], [3, T('3 rooms', '3 kamers')], [4, T('4 rooms', '4 kamers')], [6, T('6 rooms', '6 kamers')]],
+    blank: (n) => blankRoom(n),
+    editor: roomEditor,
+    validate: validateRoom,
+    texts: (d) => [d.story || ''].concat(...(Array.isArray(d.rooms) ? d.rooms : []).map((r) => [].concat(
+      r && r.lock && r.lock.t === 'word' ? [r.lock.q, r.lock.a] : [],
+      ...((r && Array.isArray(r.notes) ? r.notes : []).map((x) => [x && x.title, x && x.text]))))).filter((x) => typeof x === 'string' && x.trim()),
+    summary: (d) => { const n = Array.isArray(d.rooms) ? d.rooms.length : 0; return T(`${n} rooms · ${n} locks · ${d.min} min`, `${n} kamers · ${n} sloten · ${d.min} min`); },
+    thumb: thumbRoom,
+    css: `
+    .mk-er { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .mk-er-side, .mk-er-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .mk-er-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    @media (max-width: 420px) { .mk-er-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .mk-er-types .btn { justify-content: center; margin: 0; padding-left: 8px; padding-right: 8px; }
+    .mk-er-types .btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+    .mk-er-two { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+    .mk-er-sec { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .mk-er-sec h3 { margin: 0; font-size: 15px; }
+    .mk-er-map { display: grid; gap: 6px; padding: 6px; border-radius: var(--r); background: var(--p-navy); }
+    .mk-er-room { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 92px; padding: 10px 10px 8px; border-radius: 8px; border: 3px solid var(--ill-ink); color: var(--ill-ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
+    .mk-er-room.fl-wood { background: color-mix(in srgb, var(--p-wood) 55%, var(--p-paper)); }
+    .mk-er-room.fl-tile { background: var(--p-paper); }
+    .mk-er-room.fl-stone { background: color-mix(in srgb, var(--ill-ink) 10%, var(--p-cream)); }
+    .mk-er-room.on { outline: 3px solid var(--p-yellow); outline-offset: -1px; }
+    .mk-er-room b { font-size: 14px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .mk-er-room small { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; opacity: .8; }
+    .mk-er-room small .er-ic { width: 13px; height: 13px; }
+    .mk-er-no { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ill-ink); color: var(--p-paper); font-size: 12px; font-weight: 800; }
+    .mk-er-field { display: flex; flex-direction: column; gap: 4px; }
+    .mk-er-field > span { font-size: 13px; font-weight: 650; }
+    .mk-er-field > small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+    .mk-er-field .input { margin: 0; }
+    .mk-er-text { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.4; }
+    .mk-er-code { font-family: var(--mono); font-size: 20px; letter-spacing: 3px; max-width: 200px; }
+    .mk-er-lock { display: flex; flex-direction: column; gap: 10px; }
+    .mk-er-seq { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; padding: 8px; border-radius: var(--r-sm); background: var(--p-navy); color: var(--p-cream); align-items: center; }
+    .mk-er-step { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 32px; }
+    .mk-er-step small { font-size: 10px; opacity: .75; }
+    .mk-er-empty { opacity: .75; }
+    .mk-er-glyphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+    .mk-er-fuse { display: flex; flex-direction: column; gap: 6px; }
+    .mk-er-notes { display: flex; flex-direction: column; gap: 8px; }
+    .mk-er-note { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: var(--r-sm); background: var(--surface-2); }
+    .mk-er-nh { display: flex; align-items: center; gap: 6px; }
+    .mk-er-nh .input { flex: 1; min-width: 0; margin: 0; height: 38px; }
+    .mk-er-nh .icon-btn { flex: none; }
+    `,
+  };
+
   /* ---------- the game ---------- */
   App.register({
     id: 'escape-room',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     name: T('Escape room', 'Escaperoom'),
     cat: 'logic',
     surprise: false, // needs 2 to 6 devices: not for 'Surprise me'
@@ -524,12 +810,13 @@
       '<p>Iedereen krijgt <b>uitrusting</b>: de UV-lamp leest onzichtbare inkt, de decoder vertaalt schema\'s, alleen met de gereedschapskist open je een stroomkast. Foute codes kosten tijd.</p>' +
       '<p>Met de <b>saboteur</b> aan werkt één speler stiekem tegen jullie: liegen over aanwijzingen, stroomstoringen, deuren blokkeren. Sabotage laat sporen na. Roep een <b>noodvergadering</b> uit om iemand weg te stemmen: goed is +60 s, fout is −60 s.</p>'),
     achievements: [
-      { id: 'escaped', name: T('Out!', 'Buiten!'), desc: T('Escape from a house', 'Ontsnap uit een huis'), icon: 'lock', test: (ev) => ev.win && ev.data && !ev.data.sab },
+      { id: 'escaped', name: T('Out!', 'Buiten!'), desc: T('Escape from a house', 'Ontsnap uit een huis'), icon: 'lock', test: (ev) => ev.win && ev.data && !ev.data.sab && !ev.data.custom },
       { id: 'mansion', name: T('Lord of the manor', 'Heer van het landhuis'), desc: T('Escape from the Mansion', 'Ontsnap uit het Landhuis'), icon: 'crown', test: (ev) => ev.win && ev.data && !ev.data.sab && ev.data.sc === 'mansion' },
       { id: 'unmasked', name: T('Unmasked', 'Ontmaskerd'), desc: T('Vote out the saboteur', 'Stem de saboteur weg'), icon: 'users', test: (ev) => ev.data && ev.data.caught && !ev.data.sab },
       { id: 'saboteur', name: T('Perfect crime', 'De perfecte misdaad'), desc: T('Win as the saboteur without getting caught', 'Win als saboteur zonder gepakt te worden'), icon: 'bolt', test: (ev) => ev.win && ev.data && ev.data.sab && !ev.data.caught },
     ],
     css: CSS(),
+    create: CREATE,
     mount,
   });
 
@@ -746,6 +1033,18 @@
       start();
     }
 
+    /* ---------- Make: a room someone made themselves, played alone on this device ---------- */
+    function solo() {
+      if (validateRoom(ctx.custom).length) { put(wrap, h('div', { class: 'empty' }, h('p', null, T('This escape room is damaged.', 'Deze escaperoom is beschadigd.')))); return; }
+      const cr = ctx.session.creation;
+      const W = customWorld(ctx.custom, ctx.seed, cr && cr.title);
+      const players = [{ n: me.name, a: me.avatar }];
+      game = { W, seat: 0, sab: false, so: 'off', players, traces: [], D: null, solo: true };
+      game.host = makeHost(W, players, -1, () => {}, (seat, m) => onPrivate(m), (m) => onState(m.s));
+      view();
+      game.host.flush();
+    }
+
     /* ---------- starting a round ---------- */
     function begin() {
       if (!net || net.kind !== 'host' || net.peers.length < 1) return;
@@ -885,7 +1184,7 @@
     function view() {
       stopView();
       const G = game, W = G.W;
-      V = { open: '', typed: {}, lastLid: 0, sig: {}, holding: null };
+      V = { open: '', typed: {}, ans: {}, lastLid: 0, sig: {}, holding: null };
       V.hud = h('div', { class: 'er-hud' });
       V.plan = floorPlan(W);
       V.map = h('div', { class: 'er-map', style: { maxWidth: Math.round(W.sc.cols * 150) + 'px' } }, V.plan.el);
@@ -922,6 +1221,15 @@
 
     function roleCard() {
       const G = game;
+      if (G.solo) {
+        put(V.over, h('div', { class: 'er-overlay' }, h('div', { class: 'er-card' },
+          h('div', { class: 'er-role-ico' }, icon('door')),
+          h('h2', null, G.W.sc.name),
+          h('p', null, G.W.sc.story),
+          h('p', { class: 'er-note' }, T(`${G.W.locks.length} locks, ${G.W.sc.min} minutes. Wrong answers cost time.`, `${G.W.locks.length} sloten, ${G.W.sc.min} minuten. Foute antwoorden kosten tijd.`)),
+          h('button', { class: 'btn primary block', onclick: () => put(V.over) }, T("Let's go", 'Aan de slag')))));
+        return;
+      }
       const sabTxt = G.sab
         ? T('You are the <b>saboteur</b>. Make sure the team does not escape in time. Lie about clues, cause power failures and jam doors (in the Sabotage panel below your gear), but don\'t get caught: every sabotage leaves a trace.', 'Jij bent de <b>saboteur</b>. Zorg dat het team niet op tijd ontsnapt. Lieg over aanwijzingen, veroorzaak stroomstoringen en blokkeer deuren (in het Sabotage-paneel onder je uitrusting), maar laat je niet pakken: elke sabotage laat een spoor na.')
         : G.so === 'off' ? T('You are part of the <b>crew</b>. Work together and get out in time.', 'Jij hoort bij het <b>team</b>. Werk samen en kom op tijd naar buiten.')
@@ -961,7 +1269,7 @@
       const [, k, a, b, c] = e, W = game.W;
       switch (k) {
         case 'ok': return ['unlock', T('Opened: ', 'Open: ') + W.locks[a].name];
-        case 'bad': return ['x', T(`Wrong code at the ${W.locks[a].name} by `, `Foute code bij de ${W.locks[a].name} door `) + name(b) + ` (−${PENALTY[W.locks[a].k]} s)`];
+        case 'bad': return ['x', (W.locks[a].k === 'word' ? T(`Wrong answer at the ${W.locks[a].name} by `, `Fout antwoord bij het ${W.locks[a].name} door `) : T(`Wrong code at the ${W.locks[a].name} by `, `Foute code bij de ${W.locks[a].name} door `)) + name(b) + ` (−${PENALTY[W.locks[a].k]} s)`];
         case 'fbad': return ['x', T(`Fuse box: ${b} of ${c} rows correct`, `Stroomkast: ${b} van ${c} rijen goed`) + ` (−${PENALTY.fuse} s)`];
         case 'sbad': return ['x', T(`Wrong button in the ${W.rooms[b].name}, the console resets`, `Verkeerde knop in ${W.rooms[b].name}, de console begint opnieuw`) + ` (−${PENALTY.seq} s)`];
         case 'cool': return ['hourglass', T('Too slow: the code console reset', 'Te traag: de codeconsole begint opnieuw')];
@@ -1006,8 +1314,8 @@
       put(V.hud,
         h('div', { class: 'er-clock' }, App.icon('clock'), V.clock = h('b', null, App.fmtTime(Math.ceil(left())))),
         h('div', { class: 'er-locks', role: 'img', 'aria-label': T(`${open} of ${D.sol.length} locks open`, `${open} van ${D.sol.length} sloten open`) }, icon(open === D.sol.length ? 'unlock' : 'lock'), h('b', null, open + '/' + D.sol.length), h('span', { class: 'er-pips' }, D.sol.map((x, i) => h('i', { class: x ? 'on' : '', title: G.W.locks[i].name })))),
-        h('button', { class: 'btn sm er-rolebtn', title: T('Your role', 'Jouw rol'), 'aria-label': T('Your role', 'Jouw rol'), onclick: () => { V.over.children.length ? put(V.over) : roleCard(); } }, icon(G.sab ? 'spy' : 'crew')),
-        h('button', { class: 'btn sm accent er-meetbtn', disabled: meetUsed || !!D.vote, 'aria-label': T('Emergency meeting', 'Noodvergadering'), title: T('Emergency meeting: vote someone out (once per player)', 'Noodvergadering: stem iemand weg (één keer per speler)'),
+        h('button', { class: 'btn sm er-rolebtn', title: G.solo ? T('Story', 'Verhaal') : T('Your role', 'Jouw rol'), 'aria-label': G.solo ? T('Story', 'Verhaal') : T('Your role', 'Jouw rol'), onclick: () => { V.over.children.length ? put(V.over) : roleCard(); } }, icon(G.solo ? 'door' : G.sab ? 'spy' : 'crew')),
+        G.solo ? null : h('button', { class: 'btn sm accent er-meetbtn', disabled: meetUsed || !!D.vote, 'aria-label': T('Emergency meeting', 'Noodvergadering'), title: T('Emergency meeting: vote someone out (once per player)', 'Noodvergadering: stem iemand weg (één keer per speler)'),
           onclick: () => App.modal((close) => [h('h2', null, T('Emergency meeting?', 'Noodvergadering?')), h('p', { class: 'sub' }, T('Everyone votes on who the saboteur is. The clock keeps running. You can call only one meeting per game.', 'Iedereen stemt wie de saboteur is. De klok loopt door. Je kunt maar één vergadering per spel uitroepen.')),
             h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: () => { close(); send({ a: 'meet' }); } }, T('Call meeting', 'Uitroepen')))]) }, icon('megaphone'), h('span', { class: 'er-lbl' }, T('Meeting', 'Vergadering'))));
     }
@@ -1125,6 +1433,7 @@
         return h('button', { class: 'btn sm er-exitbtn' + (locked || jam ? ' locked' : ''), onclick: () => goTo(o) }, icon(locked ? 'lock' : jam ? 'noentry' : 'arrowR'), icon(W.rooms[o].icon), W.rooms[o].name);
       });
       const objs = roomObjs(here);
+      const typing = document.activeElement && document.activeElement.classList.contains('er-ans') && V.room.contains(document.activeElement);
       put(V.room,
         h('div', { class: 'er-rh' }, h('span', { class: 'er-ri' }, icon(R.icon)), h('div', null, h('b', null, R.name),
           h('small', null, others.length ? [T('Here with you: ', 'Hier bij jou: '), others.map(tag)] : T('You are alone here', 'Je bent hier alleen')))),
@@ -1132,6 +1441,7 @@
         (D.scr[here] || 0) > t ? h('div', { class: 'er-stuck scr' }, icon('spin'), T(`Panels in this room are scrambled: rebooting (${Math.ceil(D.scr[here] - t)} s)`, `De panelen in deze kamer zijn verstoord: herstarten (${Math.ceil(D.scr[here] - t)} s)`)) : null,
         h('div', { class: 'er-objs' }, objs.length ? objs.map(objCard) : h('p', { class: 'er-note' }, T('Nothing interesting here.', 'Niks interessants hier.'))),
         h('div', { class: 'er-exits' }, exits));
+      if (typing) { const el = V.room.querySelector('.er-ans'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }
     }
     /** While you hold a lever the button must stay the same element; only the status around it changes. */
     function updateLever() {
@@ -1150,13 +1460,14 @@
     function objTitle(o) {
       const L = o.lock != null ? game.W.locks[o.lock] : null;
       switch (o.kind) {
-        case 'keypad': return ['safe', T('Safe', 'Kluis')];
+        case 'keypad': return L && L.k === 'code' ? ['lock', T('Code lock', 'Codeslot')] : ['safe', T('Safe', 'Kluis')];
+        case 'riddle': return ['book', T('Riddle', 'Raadsel')];
         case 'exitpad': return ['door', T('Exit door', 'Uitgang')];
         case 'note': return ['note', o.title];
         case 'fuse': return ['bolt', T('Fuse box', 'Stroomkast')];
         case 'diagram': return ['diagram', T('Wiring diagram', 'Schakelschema') + (o.parts > 1 ? ' ' + (o.part + 1) + '/' + o.parts : '')];
         case 'console': return ['console', T('Code console', 'Codeconsole')];
-        case 'display': return ['screen', T('Screen', 'Scherm') + ' ' + (o.part + 1) + '/2'];
+        case 'display': return ['screen', T('Screen', 'Scherm') + (o.parts === 1 ? '' : ' ' + (o.part + 1) + '/2')];
         case 'lever': return ['lever', T('Lever ', 'Hendel ') + (o.n + 1) + '/' + L.levers.length];
         case 'frag': return ['tag', T('Metal tag', 'Metalen label')];
         case 'decoy': return [o.icon, o.title];
@@ -1185,7 +1496,17 @@
       switch (o.kind) {
         case 'note':
           if (o.uv && D.tools.uv !== G.seat) return h('p', { class: 'er-paper blank' }, T('The paper looks blank… but it smells faintly of lemon. Someone with the ', 'Het papier lijkt leeg… maar ruikt vaag naar citroen. Iemand met de '), toolName('uv'), T(' could read it.', ' kan het lezen.'));
-          return h('div', { class: 'er-paper' + (o.uv ? ' uv' : '') }, h('small', null, o.uv ? [icon('flashlight'), T('Invisible ink · ', 'Onzichtbare inkt · ')] : null, T('About the ', 'Over de ') + L.name + ' (' + W.rooms[L.room].name + ')'), h('p', null, o.text));
+          return h('div', { class: 'er-paper' + (o.uv ? ' uv' : '') }, L ? h('small', null, o.uv ? [icon('flashlight'), T('Invisible ink · ', 'Onzichtbare inkt · ')] : null, T('About the ', 'Over de ') + L.name + ' (' + W.rooms[L.room].name + ')') : null, h('p', null, o.text));
+        case 'riddle': {
+          if (D.sol[L.i]) return h('p', { class: 'er-note' }, T('Solved: the lock clicks open.', 'Opgelost: het slot klikt open.'));
+          const input = h('input', { class: 'input er-ans', value: V.ans[L.i] || '', maxlength: 40, autocomplete: 'off', placeholder: T('Your answer', 'Jouw antwoord'), 'aria-label': T('Your answer', 'Jouw antwoord'), oninput: () => { V.ans[L.i] = input.value; } });
+          const submit = () => { if (blocked || !input.value.trim()) return; App.sfx.tap(); send({ a: 'ans', l: L.i, c: input.value }); V.ans[L.i] = ''; input.value = ''; };
+          input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+          return h('div', { class: 'er-riddle' + (blocked ? ' off' : '') },
+            h('div', { class: 'er-paper' }, h('p', null, L.q)),
+            h('div', { class: 'er-ansrow' }, input, h('button', { class: 'btn primary', onclick: submit }, T('Answer', 'Antwoord'))),
+            h('p', { class: 'er-note' }, T(`A wrong answer costs ${PENALTY.word} s.`, `Een fout antwoord kost ${PENALTY.word} s.`)));
+        }
         case 'decoy': return h('p', { class: 'er-note' }, o.text);
         case 'frag': return h('div', { class: 'er-paper' }, h('p', null, T('Behind the opened ', 'Achter de geopende ') + W.locks[o.lock].name + T(' hangs a tag:', ' hangt een label:')), h('div', { class: 'er-frag' }, String(o.digit)), h('small', null, T(`Digit ${o.n} of ${W.locks[W.locks.length - 1].frags} of the exit code`, `Cijfer ${o.n} van ${W.locks[W.locks.length - 1].frags} van de uitgangscode`)));
         case 'keypad': case 'exitpad': {
@@ -1234,7 +1555,7 @@
           if (D.sol[L.i]) return h('p', { class: 'er-note' }, T('The screen shows: ACCESS GRANTED', 'Op het scherm: TOEGANG VERLEEND'));
           const part = L.seq.slice(o.from, o.to);
           return h('div', { class: 'er-screen' },
-            h('small', null, T(`Part ${o.part + 1} of 2 · press in this order, on the consoles`, `Deel ${o.part + 1} van 2 · druk in deze volgorde, op de consoles`)),
+            h('small', null, o.parts === 1 ? T('Press in this order, on the console', 'Druk in deze volgorde, op de console') : T(`Part ${o.part + 1} of 2 · press in this order, on the consoles`, `Deel ${o.part + 1} van 2 · druk in deze volgorde, op de consoles`)),
             h('div', { class: 'er-seq' }, part.map((g, k) => h('span', { class: 'er-step' }, h('small', null, o.from + k + 1), glyph(g, true), h('small', null, GL[g][1])))));
         }
         case 'console': {
@@ -1315,6 +1636,10 @@
       const title = res.win ? (G.sab ? T('They escaped…', 'Ze zijn ontsnapt…') : T('You escaped!', 'Jullie zijn ontsnapt!')) : (G.sab ? T('Sabotage succeeded!', 'Sabotage geslaagd!') : T('Time is up', 'De tijd is op'));
       const text = (res.win ? T(`Out with ${App.fmtTime(res.left)} to spare. `, `Buiten met nog ${App.fmtTime(res.left)} op de klok. `) : T(`${s.sol.filter(Boolean).length} of ${s.sol.length} locks opened. `, `${s.sol.filter(Boolean).length} van ${s.sol.length} sloten geopend. `)) + who;
       setTimeout(() => {
+        if (G.solo) {
+          ctx.finish({ win, title: res.win ? T('You escaped!', 'Je bent ontsnapt!') : title, text, data: { sc: 'custom', sab: false, caught: false, custom: true }, stats: [[T('Room', 'Kamer'), G.W.sc.name], [T('Time left', 'Tijd over'), App.fmtTime(res.left)]] });
+          return;
+        }
         ctx.finish({ win, title, text, data: { sc: G.W.sc.id, sab: G.sab, caught }, stats: [[T('House', 'Huis'), G.W.sc.name], [T('Time left', 'Tijd over'), App.fmtTime(res.left)]],
           again: G.host ? T('Back to the lobby', 'Terug naar de lobby') : T('Wait for the next round', 'Wacht op de volgende ronde'),
           onAgain: () => {
@@ -1328,7 +1653,7 @@
     // for tests and debugging: what this device knows (never used by the game itself)
     App.escapeRoom.view = () => (game ? { W: game.W, D: game.D, seat: game.seat, sab: game.sab } : null);
     ctx.cleanup(() => (App.escapeRoom.view = () => null));
-    start();
+    if (ctx.custom) solo(); else start();
   }
 
   App.escapeRoom = { world, makeHost, SCEN, view: () => null };
@@ -1547,6 +1872,10 @@
 .er-paper small .er-ic { width: 12px; height: 12px; margin-right: 3px; }
 .er-prog small { display: inline-flex; align-items: center; gap: 3px; }
 .er-prog small .er-ic { width: 13px; height: 13px; }
+.er-riddle { display: flex; flex-direction: column; gap: 8px; }
+.er-riddle.off { opacity: .45; pointer-events: none; }
+.er-ansrow { display: flex; gap: 8px; }
+.er-ansrow .input { flex: 1; min-width: 0; margin: 0; }
 `;
   }
 })();

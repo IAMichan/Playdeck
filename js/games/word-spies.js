@@ -26,9 +26,9 @@
   const wordList = (lang) => listCache[lang] || (listCache[lang] = Array.from(new Set(WORDS[lang === 'nl' ? 'nl' : 'en'].split(/\s+/).filter(Boolean))));
 
   /** Board and key from a seed: the same seed and language give the same board everywhere. */
-  function makeBoard(seed, lang) {
+  function makeBoard(seed, lang, own) {
     const rng = App.makeRng(seed >>> 0);
-    const words = rng.shuffle(wordList(lang).slice()).slice(0, 25);
+    const words = rng.shuffle((own || wordList(lang)).slice()).slice(0, 25);
     const key = [];
     COUNTS.forEach(([k, n]) => { for (let i = 0; i < n; i++) key.push(k); });
     return { words, key: rng.shuffle(key) };
@@ -138,9 +138,190 @@
     return s;
   })();
 
+  /* ---------- Make: a word list of your own (js/core/creator.js) ----------
+     The check is 'valid': the words are the creation. The editor: add, paste a list (one per line), edit, reorder, remove. */
+  const MKW_CTRL = (s) => App.creator.badChars(s);
+  const mkwClean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const mkwKey = (s) => mkwClean(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  /** What is wrong with one word ('' = fine); cfg: { len, re, reMsg }. */
+  function wordProblem(w, cfg) {
+    if (typeof w !== 'string') return T('Damaged entry.', 'Beschadigd item.');
+    const c = mkwClean(w);
+    if (c.length < 2) return T('At least 2 characters.', 'Minstens 2 tekens.');
+    if (c.length > cfg.len) return T(`At most ${cfg.len} characters.`, `Maximaal ${cfg.len} tekens.`);
+    if (MKW_CTRL(w) || !cfg.re.test(c)) return cfg.reMsg();
+    return '';
+  }
+  /** Rule errors for a whole list; cfg: { min, max, len, re, reMsg }. */
+  function wordsErrors(words, cfg) {
+    if (!Array.isArray(words)) return [T('This list is damaged.', 'Deze lijst is beschadigd.')];
+    const e = [];
+    if (words.length < cfg.min) e.push(T(`Add at least ${cfg.min} words (${words.length} now).`, `Voeg minstens ${cfg.min} woorden toe (nu ${words.length}).`));
+    if (words.length > cfg.max) e.push(T(`Use at most ${cfg.max} words.`, `Gebruik maximaal ${cfg.max} woorden.`));
+    const bad = [];
+    words.slice(0, cfg.max + 1).forEach((w, i) => { if (wordProblem(w, cfg)) bad.push(i + 1); });
+    if (bad.length) e.push(T('Check word ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + '.', 'Kijk woord ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + ' na.'));
+    else {
+      const keys = words.map(mkwKey), dup = keys.findIndex((k, i) => keys.indexOf(k) !== i);
+      if (dup >= 0) e.push(T(`"${mkwClean(words[dup])}" is in the list twice.`, `"${mkwClean(words[dup])}" staat twee keer in de lijst.`));
+    }
+    return e;
+  }
+  /** The list editor; cfg: { min, max, len, re, reMsg, cls, placeholder, note, top?(el) }. Edits ed.data.words. */
+  function wordsEditor(root, ed, cfg) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.words)) d.words = [];
+    const P = cfg.cls;
+    const list = h('ol', { class: P + '-list' });
+    const count = h('p', { class: P + '-count', 'aria-live': 'polite' });
+    const keys = () => d.words.map(mkwKey);
+    const changed = () => {
+      ed.change();
+      const n = d.words.length;
+      count.textContent = T(`${n} ${n === 1 ? 'word' : 'words'} · at least ${cfg.min}, at most ${cfg.max}`, `${n} ${n === 1 ? 'woord' : 'woorden'} · minstens ${cfg.min}, hoogstens ${cfg.max}`);
+      count.classList.toggle('bad', n < cfg.min || n > cfg.max);
+    };
+    const problem = (i) => {
+      const p = wordProblem(d.words[i], cfg);
+      if (p) return p;
+      const k = keys(), me = mkwKey(d.words[i]);
+      return k.indexOf(me) !== i ? T('Already in the list.', 'Staat al in de lijst.') : App.creator.rude(d.words[i]) ? T('This word is not allowed.', 'Dit woord mag niet.') : '';
+    };
+    function row(w, i) {
+      const msg = h('small', { class: P + '-err', 'aria-live': 'polite' });
+      const inp = h('input', { class: 'input', value: w, maxlength: cfg.len + 4, 'aria-label': T('Word ', 'Woord ') + (i + 1),
+        oninput: () => { d.words[i] = inp.value.replace(/[\t\r\n]+/g, ' '); show(); changed(); },
+        onchange: () => { d.words[i] = mkwClean(inp.value); inp.value = d.words[i]; marks(); changed(); },
+        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addIn.focus(); } } });
+      const li = h('li', { class: P + '-row' },
+        h('span', { class: P + '-n' }, String(i + 1)), inp,
+        h('button', { type: 'button', class: 'icon-btn ' + P + '-up', disabled: i === 0, 'aria-label': T('Move up', 'Omhoog'), onclick: () => move(i, i - 1) }, App.icon('chevD')),
+        h('button', { type: 'button', class: 'icon-btn', disabled: i === d.words.length - 1, 'aria-label': T('Move down', 'Omlaag'), onclick: () => move(i, i + 1) }, App.icon('chevD')),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove ', 'Verwijder ') + (w || T('word', 'woord')), onclick: () => { d.words.splice(i, 1); changed(); render(); } }, App.icon('x')),
+        msg);
+      function show() { const p = problem(i); msg.textContent = p; li.classList.toggle('bad', !!p); }
+      li.show = show;
+      show();
+      return li;
+    }
+    /** Duplicates depend on the other rows: refresh every row's message. */
+    function marks() { Array.from(list.children).forEach((li) => li.show && li.show()); }
+    function move(i, to) {
+      if (to < 0 || to >= d.words.length) return;
+      const [w] = d.words.splice(i, 1); d.words.splice(to, 0, w);
+      changed(); render();
+      const btn = list.children[to] && list.children[to].querySelectorAll('.icon-btn')[to < i ? 0 : 1];
+      if (btn && !btn.disabled) btn.focus();
+    }
+    function render() {
+      list.replaceChildren(...d.words.map(row));
+      empty.hidden = d.words.length > 0;
+    }
+    /** Add words (from the box or a pasted list); returns how many were added. */
+    function addWords(raw) {
+      const have = new Set(keys());
+      let added = 0, skipped = 0;
+      raw.map(mkwClean).filter(Boolean).forEach((w) => {
+        if (d.words.length >= cfg.max || have.has(mkwKey(w))) { skipped++; return; }
+        d.words.push(w.slice(0, cfg.len + 4)); have.add(mkwKey(w)); added++;
+      });
+      if (added) { changed(); render(); }
+      if (skipped) App.toast(T(skipped + ' skipped (already in the list, or the list is full)', skipped + ' overgeslagen (staat er al, of de lijst is vol)'));
+      return added;
+    }
+    const addIn = h('input', { class: 'input', maxlength: cfg.len + 4, placeholder: cfg.placeholder, 'aria-label': T('New word', 'Nieuw woord'),
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addOne(); } } });
+    function addOne() {
+      const v = addIn.value;
+      if (!mkwClean(v)) return;
+      // a pasted list in the single box also works
+      if (addWords(v.split(/[\n;,]+/)) || !mkwClean(v)) addIn.value = '';
+      addIn.focus();
+      list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
+    }
+    function paste() {
+      App.modal((close) => {
+        const ta = h('textarea', { class: 'input ' + P + '-paste', rows: 8, placeholder: cfg.pasteHint });
+        return [h('h2', null, T('Paste a list', 'Lijst plakken')),
+          h('p', { class: 'sub' }, T('One word per line (or separated by commas). Words that are already in the list are skipped.', 'Eén woord per regel (of gescheiden door komma’s). Woorden die er al in staan worden overgeslagen.')),
+          ta,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+            h('button', { class: 'btn primary', onclick: () => {
+              const n = addWords(ta.value.split(/[\n;,]+/));
+              close();
+              App.toast(T(n + ' added', n + ' toegevoegd'));
+            } }, T('Add', 'Toevoegen')))];
+      }, { wide: true });
+    }
+    function clearAll() {
+      if (!d.words.length) return;
+      App.modal((close) => [h('h2', null, T('Remove all words?', 'Alle woorden weghalen?')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn danger', onclick: () => { d.words.length = 0; changed(); render(); close(); } }, T('Remove all', 'Alles weghalen')))]);
+    }
+    const empty = h('p', { class: 'pg-note' }, T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
+    const wrap = h('div', { class: P });
+    if (cfg.top) cfg.top(wrap);
+    wrap.append(
+      h('p', { class: 'pg-note' }, cfg.note),
+      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, 'primary', 'plus')),
+      h('div', { class: 'g-row ' + P + '-acts' }, ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'), ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, 'ghost'), ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
+      count, empty, list);
+    root.append(wrap);
+    render();
+    changed();
+  }
+  const wordsCss = (P) => `
+    .${P} { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .${P}-add { display: flex; gap: 8px; }
+    .${P}-add .input { min-width: 0; }
+    .${P}-add .btn { flex: none; }
+    .${P}-acts { justify-content: flex-start; }
+    .${P}-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .${P}-count.bad { color: var(--bad); }
+    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .${P}-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 34px 34px 34px; align-items: center; gap: 4px; }
+    .${P}-row .input { height: 40px; }
+    .${P}-row.bad .input { border-color: var(--bad); }
+    .${P}-row .icon-btn { width: 34px; height: 34px; }
+    .${P}-row .icon-btn:disabled { opacity: .3; }
+    .${P}-up svg { transform: rotate(180deg); }
+    .${P}-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .${P}-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
+    .${P}-err:empty { display: none; }
+    .${P}-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; margin: 10px 0; }
+    .${P}-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  `;
+
+  /* Word Spies: data { v: 1, words: [25 to 400 words] }; every game deals 25 of them, the key follows from the seed. */
+  const WSM = { min: 25, max: 400, len: 14, cls: 'ws-mk',
+    re: /^[\p{L}][\p{L}\p{M}'’ -]*$/u,
+    reMsg: () => T('Only letters, spaces, hyphens and apostrophes.', 'Alleen letters, spaties, streepjes en apostrofs.'),
+    placeholder: T('A word, e.g. Lighthouse', 'Een woord, bijv. Vuurtoren'),
+    pasteHint: T('Lighthouse\nPiano\nBridge', 'Vuurtoren\nPiano\nBrug'),
+    note: T('Every game deals 25 of your words on the grid, so at least 25. Short nouns with more than one meaning make the best hints.', 'Elk spel legt 25 van je woorden op het raster, dus minstens 25. Korte zelfstandige naamwoorden met meer dan één betekenis geven de beste hints.') };
+  const validateWords = (d) => (!d || typeof d !== 'object' ? [T('This list is damaged.', 'Deze lijst is beschadigd.')] : wordsErrors(d.words, WSM));
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, words: [] }),
+    editor: (root, ed) => wordsEditor(root, ed, WSM),
+    validate: validateWords,
+    texts: (d) => (Array.isArray(d.words) ? d.words : []).filter((w) => typeof w === 'string'),
+    summary: (d) => { const n = Array.isArray(d.words) ? d.words.length : 0; return T(n + (n === 1 ? ' word' : ' words'), n + (n === 1 ? ' woord' : ' woorden')); },
+    // a 5×5 grid of face-down cards: no words and no key
+    thumb: () => {
+      let s = '<rect x="1" y="1" width="46" height="46" rx="10" fill="#4E9F5E" stroke="#231F2A" stroke-width="1.6"/>';
+      for (let i = 0; i < 25; i++) s += `<rect x="${5 + (i % 5) * 7.8}" y="${5 + ((i / 5) | 0) * 7.8}" width="6.4" height="6.4" rx="1.4" fill="${i === 7 ? '#D6453D' : i === 16 ? '#3A78C9' : '#FBF6EA'}" stroke="#231F2A" stroke-width="1"/>`;
+      return s;
+    },
+    css: wordsCss('ws-mk'),
+  };
+
   App.register({
     id: 'word-spies',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
     name: T('Word Spies', 'Woordspionnen'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'
@@ -180,10 +361,14 @@
       <li>Een agent: raad verder. Een omstander: de beurt is voorbij en het woord krijgt een streepje. Een verrader: jullie verliezen allebei.</li>
       <li>Vind alle 13 agenten binnen <b>9 hints</b> en jullie winnen. Zijn al je eigen agenten gevonden, dan geeft je partner de hints.</li></ul>`),
     css,
+    create: CREATE,
 
     mount(root, ctx) {
       const { h } = ctx;
       const S = App.shell;
+      // Make: a word list someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
+      const custom = ctx.custom ? (validateWords(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This word list is damaged and cannot be played.', 'Deze woordenlijst is beschadigd en kan niet gespeeld worden.')))); return; }
 
       /* ---------- the key on a handler's own phone ---------- */
 
@@ -244,7 +429,7 @@
 
       function start() {
         teams = st.teams || teams;
-        board = makeBoard(st.seed, st.lang);
+        board = makeBoard(st.seed, st.lang, custom ? custom.words.map(mkwClean) : null);
         const wrap = h('div', { class: 'ws' });
         ui.wrap = wrap;
         ui.teams = h('div', { class: 'ws-teams' });
@@ -330,7 +515,7 @@
         ui.overText = TEAM[win].team + T(' wins. ', ' wint. ') + why;
         ctx.clearSave();
         render();
-        ctx.setStat('games', ctx.stat('games', 0) + 1);
+        if (!custom) ctx.setStat('games', ctx.stat('games', 0) + 1);
         const data = { bestRun: st.bestRun, turns: st.turns, traitor: board.key.some((k, i) => k === TRAITOR && st.rev[i]) };
         const stats = [[TEAM.r.team, (9 - leftOf(RED)) + ' / 9'], [TEAM.b.team, (8 - leftOf(BLUE)) + ' / 8'], [T('Turns', 'Beurten'), st.turns]];
         const o = { title: TEAM[win].team + T(' wins', ' wint'), text: why, data, stats };
@@ -349,7 +534,8 @@
         App.modal((close) => {
           const body = h('div', { class: 'ws-key' });
           const reveal = () => {
-            const qr = App.qr && App.qr.svg ? App.qr.svg(keyUrl(st.seed, st.lang), 3) : null;
+            // the QR code rebuilds the board from the seed with the built-in words: not for your own list
+            const qr = !custom && App.qr && App.qr.svg ? App.qr.svg(keyUrl(st.seed, st.lang), 3) : null;
             body.replaceChildren(
               keyGrid(board, st.rev), legend(),
               qr ? h('div', { class: 'ws-qr' }, h('div', { class: 'qr-box', html: qr }), h('span', null, T('Handlers can scan this to keep the key on their own phone for this round.', 'Contactpersonen kunnen dit scannen om de sleutel deze ronde op hun eigen telefoon te hebben.'))) : null,

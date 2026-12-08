@@ -30,6 +30,7 @@
     text-shadow: 0 3px 0 var(--ill-ink), 2px 0 0 var(--ill-ink), -2px 0 0 var(--ill-ink), 0 -2px 0 var(--ill-ink); animation: bfup .9s ease-out forwards; white-space: nowrap; }
   @keyframes bfup { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -140%) scale(1); } }
   .bf-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .bf-goal { font-size: 14px; font-weight: 700; color: var(--ink); text-align: center; }
   `;
   const COLORS = ['var(--p-red)', 'var(--p-orange)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-teal)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)'];
   /* Shapes as lists of [row, col]. Weight = how often they come up. */
@@ -47,9 +48,231 @@
   const BAG = []; SHAPES.forEach(([, w], i) => { for (let k = 0; k < w; k++) BAG.push(i); });
   const dims = (cells) => [Math.max(...cells.map((c) => c[0])) + 1, Math.max(...cells.map((c) => c[1])) + 1];
 
+  /* ---------- Make: a puzzle of your own (js/core/creator.js) ----------
+     data: { v: 1, grid: [64 × colour 0..8, 0 = empty], pieces: [shape index, ...], goal: 'clear' | 'place' }
+     The pieces come three at a time, in this order, like in the game. Goal 'clear': empty the whole board;
+     'place': put every piece on the board. The check: the rules below, and the solver finds a way to win. */
+  const HEX = ['#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#2E9C9A', '#3A78C9', '#7B5CC8', '#E0679A'];
+  const MAX_PIECES = 12;
+  const pieceCol = (i) => ((i * 3) % COLORS.length) + 1;
+  /** Every placement of every shape as two 32-bit masks (cells 0..31 and 32..63). */
+  const PLACES = SHAPES.map(([cells]) => {
+    const [rows, cols] = dims(cells), out = [];
+    for (let r = 0; r + rows <= N; r++) for (let c = 0; c + cols <= N; c++) {
+      let lo = 0, hi = 0;
+      cells.forEach(([y, x]) => { const i = (r + y) * N + c + x; if (i < 32) lo |= 1 << i; else hi |= 1 << (i - 32); });
+      out.push([lo, hi]);
+    }
+    return out;
+  });
+  const LINES = [];
+  for (let k = 0; k < N; k++) {
+    let rl = 0, rh = 0, cl = 0, ch = 0;
+    for (let j = 0; j < N; j++) {
+      const ri = k * N + j, ci = j * N + k;
+      if (ri < 32) rl |= 1 << ri; else rh |= 1 << (ri - 32);
+      if (ci < 32) cl |= 1 << ci; else ch |= 1 << (ci - 32);
+    }
+    LINES.push([rl, rh], [cl, ch]);
+  }
+  /** Put a placement on a board (lo, hi) and clear full lines: [lo, hi, lines]. */
+  function drop(lo, hi, m) {
+    lo |= m[0]; hi |= m[1];
+    let cl = 0, ch = 0, n = 0;
+    for (const [a, b] of LINES) if ((lo & a) === a && (hi & b) === b) { cl |= a; ch |= b; n++; }
+    return [lo & ~cl, hi & ~ch, n];
+  }
+  const SIZE = SHAPES.map(([cells]) => cells.length);
+  /** The fewest squares still needed to clear a board: the hardest filled square, by its emptier line. */
+  function need(lo, hi) {
+    const on = (i) => (i < 32 ? (lo >>> i) & 1 : (hi >>> (i - 32)) & 1);
+    let most = 0;
+    for (let i = 0; i < N * N; i++) {
+      if (!on(i)) continue;
+      const r = (i / N) | 0, c = i % N;
+      let er = 0, ec = 0;
+      for (let k = 0; k < N; k++) { if (!on(r * N + k)) er++; if (!on(k * N + c)) ec++; }
+      most = Math.max(most, Math.min(er, ec));
+    }
+    return most;
+  }
+  /** Can the puzzle be won? { ok, moves } or { ok: false, gaveUp } when it took too long to find out. */
+  function solveFit(d) {
+    let lo = 0, hi = 0;
+    d.grid.forEach((v, i) => { if (v) { if (i < 32) lo |= 1 << i; else hi |= 1 << (i - 32); } });
+    const P = d.pieces, seen = new Set();
+    let nodes = 0, gaveUp = false, best = null;
+    const path = [];
+    // tray: the chunk of three that starts at `at`; used: which of those are placed
+    function go(lo, hi, at, used) {
+      if (++nodes > 200000) { gaveUp = true; return false; }
+      const size = Math.min(3, P.length - at);
+      if (used === (1 << size) - 1) { at += 3; used = 0; }
+      if (at >= P.length) { if (d.goal === 'place') { best = path.slice(); return true; } return false; }
+      if (d.goal === 'clear') {
+        // every square left must end up in a full row or column: not enough squares in the pieces left = no way
+        let left = 0;
+        for (let i = at; i < P.length; i++) if (i - at >= 3 || !(used & (1 << (i - at)))) left += SIZE[P[i]];
+        if (left < need(lo, hi)) return false;
+      }
+      const key = lo + ',' + hi + ',' + at + ',' + used;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const n = Math.min(3, P.length - at);
+      for (let k = 0; k < n; k++) {
+        if (used & (1 << k)) continue;
+        let twin = false; // the same shape twice in the tray: trying one of them is enough
+        for (let j = 0; j < k; j++) if (!(used & (1 << j)) && P[at + j] === P[at + k]) twin = true;
+        if (twin) continue;
+        for (const m of PLACES[P[at + k]]) {
+          if ((lo & m[0]) || (hi & m[1])) continue;
+          const [nl, nh] = drop(lo, hi, m);
+          path.push(at + k);
+          if (d.goal === 'clear' && !nl && !nh) { best = path.slice(); return true; }
+          if (go(nl, nh, at, used | (1 << k))) return true;
+          path.pop();
+          if (gaveUp) return false;
+        }
+      }
+      return false;
+    }
+    const ok = go(lo, hi, 0, 0);
+    return ok ? { ok: true, moves: best.length } : { ok: false, gaveUp };
+  }
+  const solveCache = new Map();
+  function solveCached(d) {
+    const k = JSON.stringify([d.grid, d.pieces, d.goal]);
+    if (!solveCache.has(k)) { if (solveCache.size > 40) solveCache.clear(); solveCache.set(k, solveFit(d)); }
+    return solveCache.get(k);
+  }
+  function validFit(d) {
+    const e = [];
+    if (!d || typeof d !== 'object' || !Array.isArray(d.grid) || d.grid.length !== N * N || !d.grid.every((v) => Number.isInteger(v) && v >= 0 && v <= COLORS.length)) return [T('The board is damaged.', 'Het bord is beschadigd.')];
+    if (!Array.isArray(d.pieces) || !d.pieces.every((p) => Number.isInteger(p) && p >= 0 && p < SHAPES.length)) return [T('The blocks are damaged.', 'De blokken zijn beschadigd.')];
+    if (d.goal !== 'clear' && d.goal !== 'place') return [T('Choose a goal.', 'Kies een doel.')];
+    if (!d.pieces.length) e.push(T('Add at least one block to place.', 'Voeg minstens één blok toe om te plaatsen.'));
+    if (d.pieces.length > MAX_PIECES) e.push(T(`At most ${MAX_PIECES} blocks.`, `Maximaal ${MAX_PIECES} blokken.`));
+    const filled = d.grid.filter(Boolean).length;
+    if (d.goal === 'clear' && !filled) e.push(T('Put some squares on the board to clear.', 'Zet wat vakjes op het bord om weg te spelen.'));
+    let lo = 0, hi = 0;
+    d.grid.forEach((v, i) => { if (v) { if (i < 32) lo |= 1 << i; else hi |= 1 << (i - 32); } });
+    if (LINES.some(([a, b]) => (lo & a) === a && (hi & b) === b)) e.push(T('A row or column is already full at the start.', 'Een rij of kolom is aan het begin al vol.'));
+    if (e.length) return e;
+    const r = solveCached(d);
+    if (!r.ok) e.push(r.gaveUp ? T('This puzzle is too big for the solver to check. Use fewer blocks.', 'Deze puzzel is te groot voor de oplosser. Gebruik minder blokken.')
+      : d.goal === 'clear' ? T('The board can never be cleared with these blocks.', 'Het bord kan met deze blokken nooit leeg.') : T('These blocks can never all be placed.', 'Deze blokken passen nooit allemaal.'));
+    return e;
+  }
+  /** A shape as a small SVG (for palettes and the gallery). */
+  function shapeSvg(si, col, size) {
+    const cells = SHAPES[si][0], [rows, cols] = dims(cells), s = size / Math.max(rows, cols, 3);
+    const ox = (size - cols * s) / 2, oy = (size - rows * s) / 2;
+    return cells.map(([y, x]) => `<rect x="${(ox + x * s + 0.5).toFixed(1)}" y="${(oy + y * s + 0.5).toFixed(1)}" width="${(s - 1).toFixed(1)}" height="${(s - 1).toFixed(1)}" rx="${(s * 0.18).toFixed(1)}" fill="${col}" stroke="#231F2A" stroke-width="1"/>`).join('');
+  }
+  function thumbFit(d) {
+    const s = 44 / N;
+    let out = '<rect x="0" y="0" width="48" height="48" rx="8" fill="#22324F"/>';
+    d.grid.forEach((v, i) => {
+      const x = 2 + (i % N) * s, y = 2 + ((i / N) | 0) * s;
+      out += `<rect x="${(x + 0.4).toFixed(2)}" y="${(y + 0.4).toFixed(2)}" width="${(s - 0.8).toFixed(2)}" height="${(s - 0.8).toFixed(2)}" rx="1.2" fill="${v ? HEX[v - 1] : 'rgba(255,255,255,.1)'}"/>`;
+    });
+    return out;
+  }
+
+  function fitEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let tool = ed.setting('mk-tool', 1), painting = null;
+    const cells = ed.range(N * N).map((i) => {
+      const el = h('div', { class: 'bf-c', role: 'button', tabindex: '0', 'aria-label': T('Square ', 'Vakje ') + (i + 1) });
+      ed.on(el, 'keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); paint(i, true); } });
+      return el;
+    });
+    const grid = h('div', { class: 'bf-grid' }, cells);
+    const board = h('div', { class: 'bf-board mk-bf-board' }, grid);
+    const cellOf = (e) => { const r = grid.getBoundingClientRect(), c = Math.floor(((e.clientX - r.left) / r.width) * N), w = Math.floor(((e.clientY - r.top) / r.height) * N); return c >= 0 && c < N && w >= 0 && w < N ? w * N + c : -1; };
+    function paint(i, first) {
+      if (i < 0) return;
+      if (first) painting = tool && d.grid[i] === tool ? 0 : tool; // tapping a square of the same colour clears it
+      if (d.grid[i] === painting) return;
+      d.grid[i] = painting;
+      renderBoard(); ed.change();
+    }
+    ed.on(board, 'pointerdown', (e) => { e.preventDefault(); paint(cellOf(e), true); });
+    ed.on(board, 'pointermove', (e) => { if (painting != null && e.buttons) paint(cellOf(e), false); });
+    ed.on(window, 'pointerup', () => { painting = null; });
+    const swatches = h('div', { class: 'mk-bf-pal' });
+    function renderPal() {
+      swatches.replaceChildren(...HEX.map((c, k) => h('button', { class: 'mk-bf-sw' + (tool === k + 1 ? ' on' : ''), style: { background: c }, 'aria-label': T('Colour ', 'Kleur ') + (k + 1), onclick: () => { tool = k + 1; ed.setSetting('mk-tool', tool); renderPal(); } })),
+        h('button', { class: 'mk-bf-sw er' + (tool === 0 ? ' on' : ''), 'aria-label': T('Eraser', 'Gum'), title: T('Eraser', 'Gum'), onclick: () => { tool = 0; ed.setSetting('mk-tool', 0); renderPal(); } }, App.icon('x')));
+    }
+    const goal = ed.seg([['clear', T('Clear the board', 'Maak het bord leeg')], ['place', T('Place every block', 'Plaats elk blok')]], d.goal, (v) => { d.goal = v; ed.change(); });
+    const list = h('div', { class: 'mk-bf-list' });
+    const shapes = h('div', { class: 'mk-bf-shapes' }, SHAPES.map((_, si) => h('button', { class: 'mk-bf-shape', 'aria-label': T('Add block ', 'Blok toevoegen ') + (si + 1),
+      html: `<svg viewBox="0 0 30 30">${shapeSvg(si, '#9aa3b5', 30)}</svg>`,
+      onclick: () => { if (d.pieces.length >= MAX_PIECES) { App.toast(T(`At most ${MAX_PIECES} blocks`, `Maximaal ${MAX_PIECES} blokken`)); return; } d.pieces.push(si); renderList(); ed.change(); } })));
+    const status = h('p', { class: 'mk-bf-status', 'aria-live': 'polite' });
+    function renderList() {
+      list.replaceChildren(...(d.pieces.length ? d.pieces.map((si, k) => h('button', { class: 'mk-bf-piece' + (k % 3 === 0 && k ? ' gap' : ''), title: T('Remove', 'Weghalen'), 'aria-label': T('Remove block ', 'Blok weghalen ') + (k + 1),
+        html: `<svg viewBox="0 0 30 30">${shapeSvg(si, HEX[pieceCol(k) - 1], 30)}</svg><small>${k + 1}</small>`,
+        onclick: () => { d.pieces.splice(k, 1); renderList(); ed.change(); } })) : [h('p', { class: 'mk-bf-empty' }, T('No blocks yet: tap the shapes below.', 'Nog geen blokken: tik op de vormen hieronder.'))]));
+    }
+    function renderBoard() {
+      d.grid.forEach((v, i) => { cells[i].className = 'bf-c' + (v ? ' f' : ''); cells[i].style.setProperty('--bc', v ? COLORS[v - 1] : ''); });
+    }
+    ed.onCheck((res) => {
+      const rules = res.items.find((i) => i.id === 'rules');
+      if (!rules || rules.state !== 'ok') { status.textContent = ''; return; }
+      const r = solveCached(d);
+      status.textContent = r.ok ? (d.goal === 'clear' ? T(`Solvable: the board can be cleared with ${r.moves} ${r.moves === 1 ? 'block' : 'blocks'}.`, `Oplosbaar: het bord kan leeg met ${r.moves} ${r.moves === 1 ? 'blok' : 'blokken'}.`) : T('Solvable: every block fits.', 'Oplosbaar: elk blok past.')) : '';
+    });
+    root.append(
+      h('div', { class: 'g-row' }, goal),
+      h('div', { class: 'mk-bf' },
+        h('div', { class: 'mk-bf-left' }, board, swatches, h('p', { class: 'bf-hint' }, T('Tap or drag to paint squares. Tap a square of the same colour to clear it.', 'Tik of sleep om vakjes te kleuren. Tik op een vakje met dezelfde kleur om het te wissen.'))),
+        h('div', { class: 'mk-bf-right' },
+          h('h3', null, T('Blocks, three at a time', 'Blokken, steeds drie')), list, status,
+          h('h3', null, T('Add a block', 'Blok toevoegen')), shapes,
+          h('div', { class: 'g-row' }, ed.btn(T('Clear board', 'Bord leegmaken'), () => { d.grid.fill(0); renderBoard(); ed.change(); }, 'ghost', 'restart')))));
+    renderPal(); renderList(); renderBoard();
+  }
+
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, grid: Array(N * N).fill(0), pieces: [], goal: 'clear' }),
+    editor: fitEditor,
+    validate: validFit,
+    summary: (d) => (d.goal === 'clear' ? T('Clear the board', 'Maak het bord leeg') : T('Place every block', 'Plaats elk blok')) + ' · ' + T(`${d.pieces.length} blocks`, `${d.pieces.length} blokken`),
+    thumb: thumbFit,
+    css: `
+    .mk-bf { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-bf-left { display: flex; flex-direction: column; gap: 10px; align-items: center; width: min(100%, 420px); justify-self: center; }
+    .mk-bf-board { cursor: pointer; }
+    .mk-bf-pal { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+    .mk-bf-sw { width: 38px; height: 38px; border-radius: 10px; border: 2px solid var(--ill-ink); cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--ink); }
+    .mk-bf-sw.er { background: var(--surface-2); }
+    .mk-bf-sw svg { width: 18px; height: 18px; }
+    .mk-bf-sw.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .mk-bf-right { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 440px; }
+    .mk-bf-right h3 { margin: 4px 0 0; font-size: 14px; }
+    .mk-bf-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; }
+    .mk-bf-piece { position: relative; width: 52px; height: 52px; border-radius: 10px; border: 2px solid var(--line-2); background: var(--surface); padding: 4px; cursor: pointer; }
+    .mk-bf-piece.gap { margin-left: 10px; }
+    .mk-bf-piece small { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: var(--muted); }
+    .mk-bf-piece:hover { border-color: var(--bad); }
+    .mk-bf-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
+    .mk-bf-shape { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--line-2); background: var(--surface); padding: 4px; cursor: pointer; }
+    .mk-bf-shape:hover { border-color: var(--ink); }
+    .mk-bf-piece svg, .mk-bf-shape svg { width: 100%; height: 100%; display: block; }
+    .mk-bf-empty { color: var(--muted); font-size: 13px; margin: 0; }
+    .mk-bf-status { margin: 0; font-size: 13px; font-weight: 650; color: var(--ok); min-height: 1em; }
+    `,
+  };
+
   App.register({
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
     desc: T('Drop blocks on the board and clear full rows and columns.', 'Zet blokken op het bord en maak rijen en kolommen vol.'),
     tags: 'blokken puzzel rijen kolommen blocks grid lines combo',
     daily: true,
@@ -72,25 +295,33 @@
       { id: 'empty', name: T('Clean slate', 'Schone lei'), desc: T('Empty the whole board.', 'Maak het hele bord leeg.'), icon: 'trophy', test: (e) => e.data && e.data.wipes > 0 },
     ],
     css,
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
-      let st = ctx.load();
+      // Make: a puzzle someone made (fixed board, fixed blocks and a goal) instead of an endless game
+      const damaged = (d) => !d || !Array.isArray(d.grid) || d.grid.length !== N * N || !Array.isArray(d.pieces) || !d.pieces.length || d.pieces.some((p) => !SHAPES[p]);
+      const custom = ctx.custom && !damaged(ctx.custom) ? ctx.custom : null;
+      let st = custom ? null : ctx.load();
       const fresh = !st || !Array.isArray(st.grid) || st.grid.length !== N * N;
-      if (fresh) st = { grid: Array(N * N).fill(0), tray: [], score: 0, combo: 0, maxCombo: 0, maxLines: 0, lines: 0, wipes: 0, draws: 0 };
+      if (fresh) st = { grid: custom ? custom.grid.map((v) => (v >= 1 && v <= COLORS.length ? v : 0)) : Array(N * N).fill(0), tray: [], score: 0, combo: 0, maxCombo: 0, maxLines: 0, lines: 0, wipes: 0, draws: 0 };
       // a fixed draw sequence, so the same seed always gives the same blocks
       const draws = [];
       const draw = (i) => { while (draws.length <= i) draws.push([BAG[ctx.rand(BAG.length)], 1 + ctx.rand(COLORS.length)]); return draws[i]; };
       const best = ctx.best('score') || 0;
       let over = false, sel = -1, drag = null;
 
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
+      const bar = custom
+        ? ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Blocks left', 'Blokken over'), value: custom.pieces.length }])
+        : ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
       const cells = ctx.range(N * N).map(() => h('div', { class: 'bf-c' }));
       const grid = h('div', { class: 'bf-grid' }, cells);
       const board = h('div', { class: 'bf-board', role: 'grid', 'aria-label': T('Board', 'Speelbord') }, grid);
       const slots = [0, 1, 2].map((i) => h('div', { class: 'bf-slot', role: 'button', tabindex: 0, 'aria-label': T('Block ' + (i + 1), 'Blok ' + (i + 1)) }));
       const tray = h('div', { class: 'bf-tray' }, slots);
-      const newBtn = ctx.btn(T('New game', 'Nieuw spel'), () => { if (st.score && !over) end(T('Stopped', 'Gestopt')); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
-      root.append(bar, h('div', { class: 'bf-wrap' }, board, tray, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'bf-hint' }, T('Drag a block onto the board, or tap a block and then a square', 'Sleep een blok naar het bord, of tik een blok en daarna een vakje'))));
+      const newBtn = custom ? ctx.btn(T('Start over', 'Opnieuw'), () => { if (!over) ctx.restart(); }, 'ghost', 'restart')
+        : ctx.btn(T('New game', 'Nieuw spel'), () => { if (st.score && !over) end(T('Stopped', 'Gestopt')); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
+      const goalEl = custom ? h('div', { class: 'bf-goal' }, custom.goal === 'place' ? T('Goal: place every block', 'Doel: plaats elk blok') : T('Goal: clear the whole board', 'Doel: maak het hele bord leeg')) : null;
+      root.append(bar, h('div', { class: 'bf-wrap' }, goalEl, board, tray, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'bf-hint' }, T('Drag a block onto the board, or tap a block and then a square', 'Sleep een blok naar het bord, of tik een blok en daarna een vakje'))));
 
       const shapeOf = (p) => SHAPES[p.s][0];
       function fits(cellsOf, r, c) {
@@ -106,8 +337,15 @@
         return false;
       }
       function refill() {
+        if (custom) {
+          // a fixed list of blocks, three at a time
+          st.tray = [0, 1, 2].map((k) => { const i = st.draws + k; return i < custom.pieces.length ? { s: custom.pieces[i], col: pieceCol(i) } : null; });
+          st.draws = Math.min(custom.pieces.length, st.draws + 3);
+          return;
+        }
         st.tray = [0, 1, 2].map(() => { const [s, col] = draw(st.draws++); return { s, col }; });
       }
+      const piecesLeft = () => (custom ? custom.pieces.length - st.draws + st.tray.filter(Boolean).length : 0);
 
       function renderBoard() {
         st.grid.forEach((v, i) => {
@@ -134,7 +372,8 @@
       function update() {
         bar.set('s', App.fmtNum(st.score));
         bar.set('c', st.combo > 1 ? '×' + st.combo : '–');
-        if (st.score > best) bar.set('b', App.fmtNum(st.score));
+        if (custom) bar.set('b', piecesLeft());
+        else if (st.score > best) bar.set('b', App.fmtNum(st.score));
       }
 
       // ghost preview
@@ -198,13 +437,30 @@
         }
         if (st.tray.every((x) => !x)) refill();
         update(); renderTray();
+        if (custom) {
+          const won = custom.goal === 'clear' ? st.grid.every((v) => !v) : !piecesLeft();
+          if (won) { over = true; ctx.timeout(() => end(T('Solved!', 'Gelukt!'), true), 600); }
+          else if (!st.tray.some((x) => x && anyFit(x))) { over = true; ctx.timeout(() => end(piecesLeft() ? T('No room left', 'Geen ruimte meer') : T('Out of blocks', 'Geen blokken meer'), false), 700); }
+          return true;
+        }
         if (!st.tray.some((x) => x && anyFit(x))) { over = true; ctx.save(st); ctx.timeout(() => end(T('No room left', 'Geen ruimte meer')), 700); }
         else ctx.save(st);
         return true;
       }
 
-      function end(title) {
+      function end(title, won) {
         over = true;
+        if (custom) {
+          if (!won) ctx.sfx.lose();
+          ctx.finish({
+            win: !!won, score: st.score,
+            data: { lines: st.lines, maxCombo: st.maxCombo, maxLines: st.maxLines, wipes: st.wipes, custom: true },
+            title,
+            text: won ? T('You solved the puzzle.', 'Je hebt de puzzel opgelost.') : T('Try another order or another spot.', 'Probeer een andere volgorde of een andere plek.'),
+            stats: [['Score', App.fmtNum(st.score)], [T('Lines', 'Lijnen'), st.lines]],
+          });
+          return;
+        }
         ctx.clearSave();
         ctx.setBest('score', st.score, 'max');
         if (title !== T('Stopped', 'Gestopt')) ctx.sfx.lose();

@@ -87,9 +87,120 @@
   @media (max-height: 760px) and (max-width: 500px) { .hm-wrap { grid-template-columns: 116px 1fr; } .hm-pic { width: 116px; } }
   `;
 
+  /* ---------- Make: your own words (js/core/creator.js) ----------
+     data: { v: 1, lives: 6 | 8 | 10, words: [{ w: 'lighthouse', hint: 'building' }] }
+     1 to 10 secret words of 3 to 14 letters, played in order; the hint is optional. The check is 'valid' (the rules). */
+  const MK_MAX = 10, MK_LIVES = [6, 8, 10];
+  const mkClean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z]/g, '');
+  const mkWord = (x) => (x && typeof x.w === 'string' ? x.w : '');
+  const mkHint = (x) => (x && typeof x.hint === 'string' ? x.hint.trim() : '');
+  function validateWords(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.words)) return [T('This creation is damaged.', 'Deze creatie is beschadigd.')];
+    const e = [];
+    if (!MK_LIVES.includes(d.lives)) e.push(T('Choose 6, 8 or 10 lives.', 'Kies 6, 8 of 10 levens.'));
+    if (!d.words.length) e.push(T('Add at least one word.', 'Voeg minstens één woord toe.'));
+    if (d.words.length > MK_MAX) e.push(T('Use at most ' + MK_MAX + ' words.', 'Gebruik maximaal ' + MK_MAX + ' woorden.'));
+    const seen = new Set();
+    d.words.slice(0, MK_MAX + 1).forEach((x, i) => {
+      const w = mkWord(x), n = i + 1;
+      if (!w) e.push(T(`Word ${n} is still empty.`, `Woord ${n} is nog leeg.`));
+      else if (!/^[a-z]{3,14}$/.test(w)) e.push(T(`Word ${n}: use 3 to 14 letters, without spaces or accents.`, `Woord ${n}: gebruik 3 tot 14 letters, zonder spaties of accenten.`));
+      else if (seen.has(w)) e.push(T(`Word ${n} is already in the list.`, `Woord ${n} staat al in de lijst.`));
+      seen.add(w);
+      if (x && x.hint != null && (typeof x.hint !== 'string' || x.hint.length > 24)) e.push(T(`Hint ${n} can be at most 24 characters.`, `Hint ${n} mag maximaal 24 tekens zijn.`));
+    });
+    return e;
+  }
+  function wordsEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.words)) d.words = [];
+    if (!MK_LIVES.includes(d.lives)) d.lives = MAX;
+    const list = h('ol', { class: 'hm-mk-list' });
+    const count = h('span', { class: 'hm-mk-count' });
+    function mark() {
+      const seen = new Set();
+      [...list.children].forEach((li, i) => {
+        const w = mkWord(d.words[i]);
+        li.classList.toggle('bad', !!w && (!/^[a-z]{3,14}$/.test(w) || seen.has(w)));
+        seen.add(w);
+      });
+      count.textContent = d.words.length + ' / ' + MK_MAX;
+      addBtn.disabled = d.words.length >= MK_MAX;
+    }
+    function render(focus) {
+      list.replaceChildren(...d.words.map((x, i) => {
+        if (!x || typeof x !== 'object') x = d.words[i] = { w: '', hint: '' };
+        const word = h('input', { class: 'input hm-mk-word', value: mkWord(x), maxlength: 14, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+          placeholder: T('Secret word', 'Geheim woord'), 'aria-label': T('Word ' + (i + 1), 'Woord ' + (i + 1)),
+          oninput: () => { const v = mkClean(word.value); if (v !== word.value) word.value = v; x.w = v; ed.change(); mark(); } });
+        const hint = h('input', { class: 'input hm-mk-hint', value: typeof x.hint === 'string' ? x.hint : '', maxlength: 24, autocomplete: 'off',
+          placeholder: T('Hint (optional)', 'Hint (optioneel)'), 'aria-label': T('Hint for word ' + (i + 1), 'Hint bij woord ' + (i + 1)),
+          oninput: () => { x.hint = hint.value; ed.change(); } });
+        const del = h('button', { class: 'icon-btn', 'aria-label': T('Remove word ' + (i + 1), 'Woord ' + (i + 1) + ' weg'), title: T('Remove', 'Weg'),
+          onclick: () => { d.words.splice(i, 1); if (!d.words.length) d.words.push({ w: '', hint: '' }); ed.change(); render(); } }, App.icon('x'));
+        return h('li', { class: 'hm-mk-row' }, h('span', { class: 'hm-mk-n' }, String(i + 1)), word, hint, del);
+      }));
+      mark();
+      if (focus) { const ins = list.querySelectorAll('.hm-mk-word'); if (ins.length) ins[ins.length - 1].focus(); }
+    }
+    const addBtn = ed.btn(T('Add word', 'Woord toevoegen'), () => {
+      if (d.words.length >= MK_MAX) return;
+      d.words.push({ w: '', hint: '' }); ed.change(); render(true);
+    }, '', 'plus');
+    const lives = ed.seg(MK_LIVES.map((n) => [n, T(n + ' lives', n + ' levens')]), d.lives, (v) => { d.lives = v; ed.change(); });
+    root.append(h('div', { class: 'hm-mk' },
+      h('p', { class: 'pg-note' }, T('Type up to ten secret words. Players guess them one after another; a hint (like a category) helps them along. Letters a to z only.',
+        'Typ tot tien geheime woorden. Spelers raden ze na elkaar; een hint (zoals een categorie) helpt ze op weg. Alleen letters a tot z.')),
+      h('div', { class: 'hm-mk-head' }, h('b', null, T('Words', 'Woorden')), count),
+      list,
+      h('div', { class: 'g-row hm-mk-tools' }, addBtn),
+      h('div', { class: 'hm-mk-head' }, h('b', null, T('Lives per word', 'Levens per woord'))),
+      h('div', { class: 'g-row' }, lives)));
+    render();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, lives: MAX, words: [{ w: '', hint: '' }] }),
+    editor: wordsEditor,
+    validate: validateWords,
+    texts: (d) => (d && Array.isArray(d.words) ? d.words : []).flatMap((x) => [mkWord(x), mkHint(x)]).filter(Boolean),
+    summary: (d) => {
+      const n = d && Array.isArray(d.words) ? d.words.length : 0;
+      return T(n + (n === 1 ? ' word' : ' words') + ' · ' + d.lives + ' lives', n + (n === 1 ? ' woord' : ' woorden') + ' · ' + d.lives + ' levens');
+    },
+    // the gallows with a few blanks; never the words themselves (the gallery is public)
+    thumb: () => '<rect x="1" y="1" width="46" height="46" rx="8" fill="#CFE6EE" stroke="#231F2A" stroke-width="2"/>' +
+      '<path d="M4 46c6-6 18-8 30-7s10 3 12 7z" fill="#6DB255"/>' +
+      '<path d="M11 40V8h20" fill="none" stroke="#A8743F" stroke-width="3.2" stroke-linecap="round"/><path d="M11 15l7-7" stroke="#A8743F" stroke-width="2.4"/>' +
+      '<path d="M29 8v6" stroke="#231F2A" stroke-width="1.4"/><circle cx="29" cy="18" r="4" fill="#F2C9A0" stroke="#231F2A" stroke-width="1.4"/>' +
+      '<path d="M29 22v8M25 26h8M29 30l-3 5M29 30l3 5" fill="none" stroke="#231F2A" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M18 43h4M24 43h4M30 43h4M36 43h4" stroke="#231F2A" stroke-width="1.8" stroke-linecap="round"/>',
+    css: `
+    .hm-mk { display: flex; flex-direction: column; gap: 10px; width: min(100%, 620px); }
+    .hm-mk .pg-note { margin: 0; }
+    .hm-mk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .hm-mk-head b { font-size: 15px; }
+    .hm-mk-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .hm-mk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    .hm-mk-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+    .hm-mk-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+    .hm-mk-word { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .hm-mk-word::placeholder { letter-spacing: 0; text-transform: none; font-weight: 450; }
+    .hm-mk-row.bad .hm-mk-word { border-color: var(--bad); }
+    .hm-mk-row .icon-btn { width: 40px; height: 40px; }
+    .hm-mk-tools { justify-content: flex-start; }
+    @media (max-width: 520px) {
+      .hm-mk-row { grid-template-columns: 26px minmax(0, 1fr) 40px; row-gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+      .hm-mk-hint { grid-column: 2; grid-row: 2; }
+    }
+    `,
+  };
+
   App.register({
     id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
     daily: true,
@@ -116,6 +227,7 @@
       <h3>Levels</h3><p>Zestig levels: langere woorden, minder levens, geen hint en tot slot tegen de klok. Minder fouten geeft meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'flawless', name: T('Flawless and long', 'Foutloos lang'), desc: T('Guess a word of 10 letters or more without a mistake.', 'Raad een woord van 10 letters of meer zonder fout.'), icon: 'bulb', test: (e) => e.win && e.score === 0 && e.data && e.data.len >= 10 },
       { id: 'blind', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word without seeing the category.', 'Raad een woord zonder de categorie te zien.'), icon: 'scan', test: (e) => e.win && e.data && e.data.blind },
@@ -129,9 +241,12 @@
       const { h } = ctx;
       const duo = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const isLevel = ctx.mode === 'level';
+      // Make: someone's own list of words, played in order (damaged data falls back to a normal round)
+      const custom = ctx.custom && !validateWords(ctx.custom).length ? ctx.custom : null;
+      let total = 0;
       const lvl = duo || isLevel ? 'all' : ctx.option('lvl', 'all');
       const mode = duo || isLevel ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'blind', 'strict', 'race']);
-      const LIVES = isLevel ? ctx.option('lives', MAX) : mode === 'strict' ? 6 : MAX;
+      const LIVES = custom ? custom.lives : isLevel ? ctx.option('lives', MAX) : mode === 'strict' ? 6 : MAX;
       const BLIND = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
       const TIME = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE : 0;
       const minL = isLevel ? ctx.option('minLen', 6) : 0, maxL = isLevel ? ctx.option('maxLen', 12) : 99;
@@ -144,10 +259,16 @@
         if (w.length < minL || w.length > maxL) continue;
         pool.push([w, cat]);
       }
-      const seg = duo || isLevel ? null : ctx.optionSeg('lvl', [['all', T('All words', 'Alle woorden')], ['short', T('Short', 'Kort')], ['long', T('Long', 'Lang')]], 'all');
+      const seg = duo || isLevel || custom ? null : ctx.optionSeg('lvl', [['all', T('All words', 'Alle woorden')], ['short', T('Short', 'Kort')], ['long', T('Long', 'Lang')]], 'all');
       const modeSeg = duo ? null : variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['blind', T('Blind', 'Blind')], ['strict', T('Strict', 'Streng')], ['race', T('Time race', 'Tijdrace')]], 'classic');
 
-      if (duo) setup(); else play(...ctx.pick(pool));
+      if (duo) setup(); else if (custom) playCustom(0); else play(...ctx.pick(pool));
+
+      function playCustom(k) {
+        const x = custom.words[k], n = custom.words.length;
+        root.replaceChildren();
+        play(x.w, mkHint(x) || (n > 1 ? T('Word ' + (k + 1) + ' of ' + n, 'Woord ' + (k + 1) + ' van ' + n) : T('No hint', 'Geen hint')), k);
+      }
 
       function setup() {
         const [p1, p2] = ctx.players;
@@ -171,7 +292,7 @@
         ctx.timeout(() => word.focus(), 50);
       }
 
-      function play(word, cat) {
+      function play(word, cat, k) {
         const guessed = new Set();
         let miss = 0, over = false;
         const letters = [...new Set(word)];
@@ -180,7 +301,7 @@
         const parts = svg.querySelector('.parts');
         const lives = h('div', { class: 'hm-lives' }, ctx.range(LIVES).map(() => h('i')));
         const info = h('div', { class: 'hm-info' }, h('div', { class: 'hm-cat' }, BLIND ? T('No hint', 'Geen hint') : cat), lives, h('div', { class: 'g-msg', style: { textAlign: 'left' } }, h('b', null, word.length), ' letters'));
-        const bar = ctx.bar([{ key: 'f', label: T('Mistakes', 'Fouten'), value: '0 / ' + LIVES }, TIME ? { key: 't', label: T('Time', 'Tijd'), value: TIME + 's' } : null, { key: 'l', label: T('To go', 'Te gaan'), value: '', hl: true }].filter(Boolean));
+        const bar = ctx.bar([{ key: 'f', label: T('Mistakes', 'Fouten'), value: '0 / ' + LIVES }, TIME ? { key: 't', label: T('Time', 'Tijd'), value: TIME + 's' } : null, custom && custom.words.length > 1 ? { key: 'w', label: T('Word', 'Woord'), value: (k + 1) + ' / ' + custom.words.length } : null, { key: 'l', label: T('To go', 'Te gaan'), value: '', hl: true }].filter(Boolean));
         let drawn = 0;
         const clock = TIME ? ctx.timer((sec) => { const left = Math.max(0, TIME - sec); bar.set('t', left + 's'); if (left <= 0 && !over) { miss = LIVES; drawTo(MAX); render(false); end(false, true); } }) : null;
         function drawTo(n) { while (drawn < n) { parts.insertAdjacentHTML('beforeend', PARTS[drawn].replace(/^<(\w+)/, '<$1 class="on"')); drawn++; } }
@@ -218,6 +339,19 @@
           if (!won) { svg.classList.add('lost'); word.split('').forEach((c, i) => { const s = wordEl.children[i]; if (!s.textContent) { s.textContent = c; s.classList.add('missed'); } }); }
           else wordEl.classList.add('won');
           const W = word.toUpperCase();
+          if (custom) {
+            const n = custom.words.length;
+            total += miss;
+            if (won && k + 1 < n) { ctx.timeout(() => playCustom(k + 1), 1200); return; }
+            if (won) ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+            const stats = [[T('Mistakes', 'Fouten'), String(total)], [T('Words', 'Woorden'), (won ? n : k) + ' / ' + n]];
+            ctx.timeout(() => ctx.finish(won
+              ? { win: true, score: total, title: total === 0 ? T('Flawless', 'Foutloos') : T('Guessed it', 'Geraden'), data, stats,
+                text: n > 1 ? T('You guessed all ' + n + ' words.', 'Je hebt alle ' + n + ' woorden geraden.') : T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.') }
+              : { win: false, title: T('Hanged', 'Opgehangen'), data, stats,
+                text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.') + (n > 1 ? T(' (word ' + (k + 1) + ' of ' + n + ')', ' (woord ' + (k + 1) + ' van ' + n + ')') : '') }), 700);
+            return;
+          }
           if (duo) {
             const [p1, p2] = ctx.players, winner = won ? 1 : 0;
             ctx.timeout(() => ctx.finish({ win: true, winner, ranking: won ? [1, 0] : [0, 1], score: miss, title: T((won ? p2 : p1).name + ' wins', (won ? p2 : p1).name + ' wint'), text: won ? T(p2.name + ' guessed <b>' + W + '</b> with ' + miss + ' ' + (miss === 1 ? 'mistake' : 'mistakes') + '.', p2.name + ' raadde <b>' + W + '</b> met ' + miss + ' ' + (miss === 1 ? 'fout' : 'fouten') + '.') : T(p2.name + " couldn't work it out. The word was <b>" + W + '</b>.', p2.name + ' kwam er niet uit. Het woord was <b>' + W + '</b>.'), stats: [[T('Word', 'Woord'), W], [T('Mistakes', 'Fouten'), miss + ' / ' + MAX]] }), 700);

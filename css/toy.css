@@ -104,7 +104,8 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 /* ---------- surfaces: cards, tiles, panels ---------- */
 .card, .feature, .ps-profile, .ps-daily, .mode-tile, .surprise-btn, .stat, .lv-head, .ach, .ach-sum, .ach-head, .ach-rows, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
 .pf-head, .pf-stats .stat, .rivals, .friends, .fc-card, .party-hero, .party-g, .party-board, .party-next, .pn-game.big, .lb-step, .room-code,
-.recent-item, .mode-banner, .ghost-hud, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score {
+.recent-item, .mode-banner, .ghost-hud, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score,
+.mk-hero, .mk-game, .mk-row, .mk-card, .mk-panel, .mk-thumb.lg, .mk-board li {
   border: 2px solid var(--edge); box-shadow: var(--toy);
 }
 .card, .feature, .ps-profile, .ps-daily, .mode-tile, .surprise-btn, .lv-head, .pf-head, .daily-hero, .duel-card, .party-hero, .fc-card, .lb-step, .room-code, .party-next { border-radius: var(--r); }

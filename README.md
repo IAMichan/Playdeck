@@ -146,6 +146,32 @@ Turn-based games use `App.registerBoardGame` and only supply rules and a view. T
 
 At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
 
+### Make your own (editor and gallery)
+
+A game can let players build their own puzzles, levels or maps by adding a `create` block to `App.register`. The shell then gives it everything else: a draft on the device, a live checklist, Test, a share link, publishing to the gallery, likes, reports and a leaderboard per creation (`js/shell/make.js`, routes `#/make`, `#/gallery`, `#/c/<code>`).
+
+```js
+create: {
+  check: 'unique',        // how Playdeck proves a creation works before it can be shared:
+                          //   'unique'  the game's solver finds exactly one solution (logic puzzles)
+                          //   'beaten'  the maker played it to the end in Test (maps and levels)
+                          //   'valid'   the rules are enough (word lists, quiz questions)
+  sizes: [[6, '6×6'], ...],          // optional: what to pick when starting (passed to blank)
+  blank(size) { return { ... } },    // a new creation: plain JSON, at most 16 kB
+  editor(el, ed) { ... },            // build the editor; ed is a ctx (seg, btn, on, canvas, ...) plus
+                                     //   ed.data (mutate it), ed.change() after every change,
+                                     //   ed.reset(data) to replace it, ed.onCheck(fn) for every check result
+  validate(data) { return [] },      // rule errors in words for the maker (also guards against damaged data)
+  solve(data) { return { count } },  // 'unique' only: count up to 2; optional msg and at (cells) for the editor
+  texts(data) { return [...] },      // optional: every text the maker typed, checked for bad language
+  summary(data), thumb(data),        // optional: one line and a 48×48 SVG for the gallery
+  options(data),                     // optional: options to lock while playing (e.g. { level: 'hard' })
+  css: '...',                        // optional: styles for the editor
+}
+```
+
+In `mount`, play `ctx.custom` (the creation's data) instead of a generated round when it is set; `ctx.mode` is then `'custom'` and nothing is saved. `js/games/murderdoku.js` is the full example. The generic check (`App.creator.check` in `js/core/creator.js`) runs size, name, texts, `validate` and then the proof of its kind; `tests/make.spec.mjs` opens the editor of every game that has one.
+
 ## Weekly tasks, family leaderboard and share images
 
 - **Weekly tasks** (`App.progress.weeklyQuests`, `weekState`): every Monday three tasks, picked from a seed per week, so
@@ -203,6 +229,7 @@ which is loaded before everything else:
 - Storage: localStorage first; a value that no longer fits moves to IndexedDB (`js/core/idb.js`, `js/core/store.js`) and is read back into memory before the app starts, so nothing is lost on a full device.
 
 - Daily challenge among friends: the daily screen and the end screen rank your friends with `sk_friends` (no extra server function).
+- Make & gallery: tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_reports` and the functions `sk_creation_publish`, `_update`, `_get`, `_me`, `_play`, `_finish`, `_like`, `_report`, `sk_creations_mine` and `sk_gallery` (expose them in the Data API; `sk_gallery` and `sk_creation_get` also for anon). Migration: `server/migrations/2026-12-creations.sql`. Publishing needs a signed-in player (at most 20 a day); a creation is hidden from the gallery after reports from 3 different signed-in players. To keep one up after a look, set `reviewed = true`; to take it down, `status = 'deleted'`.
 - Streak reminder (Settings, optional): the app keeps its streak on the server with `sk_reminder_set` (expose it in the Data API for `authenticated`). The `turn-push` function calls `sk_push_remind` every minute (only with its token, like `sk_push_take`), which queues one reminder per day for players who played yesterday but not yet today, after the hour they chose. The reminder uses the same push subscription as the turn notifications.
 
 ### Account and cloud (optional)

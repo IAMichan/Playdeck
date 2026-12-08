@@ -235,9 +235,188 @@
   const guessPts = (left, total) => 30 + Math.round((70 * left) / total / 5) * 5;
   const DRAWER_PTS = 40;
 
+  /* ---------- Make: a word list of your own (js/core/creator.js) ----------
+     The check is 'valid': the words are the creation. The editor: add, paste a list (one per line), edit, reorder, remove. */
+  const MKW_CTRL = (s) => App.creator.badChars(s);
+  const mkwClean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const mkwKey = (s) => mkwClean(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  /** What is wrong with one word ('' = fine); cfg: { len, re, reMsg }. */
+  function wordProblem(w, cfg) {
+    if (typeof w !== 'string') return T('Damaged entry.', 'Beschadigd item.');
+    const c = mkwClean(w);
+    if (c.length < 2) return T('At least 2 characters.', 'Minstens 2 tekens.');
+    if (c.length > cfg.len) return T(`At most ${cfg.len} characters.`, `Maximaal ${cfg.len} tekens.`);
+    if (MKW_CTRL(w) || !cfg.re.test(c)) return cfg.reMsg();
+    return '';
+  }
+  /** Rule errors for a whole list; cfg: { min, max, len, re, reMsg }. */
+  function wordsErrors(words, cfg) {
+    if (!Array.isArray(words)) return [T('This list is damaged.', 'Deze lijst is beschadigd.')];
+    const e = [];
+    if (words.length < cfg.min) e.push(T(`Add at least ${cfg.min} words (${words.length} now).`, `Voeg minstens ${cfg.min} woorden toe (nu ${words.length}).`));
+    if (words.length > cfg.max) e.push(T(`Use at most ${cfg.max} words.`, `Gebruik maximaal ${cfg.max} woorden.`));
+    const bad = [];
+    words.slice(0, cfg.max + 1).forEach((w, i) => { if (wordProblem(w, cfg)) bad.push(i + 1); });
+    if (bad.length) e.push(T('Check word ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + '.', 'Kijk woord ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + ' na.'));
+    else {
+      const keys = words.map(mkwKey), dup = keys.findIndex((k, i) => keys.indexOf(k) !== i);
+      if (dup >= 0) e.push(T(`"${mkwClean(words[dup])}" is in the list twice.`, `"${mkwClean(words[dup])}" staat twee keer in de lijst.`));
+    }
+    return e;
+  }
+  /** The list editor; cfg: { min, max, len, re, reMsg, cls, placeholder, note, top?(el) }. Edits ed.data.words. */
+  function wordsEditor(root, ed, cfg) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.words)) d.words = [];
+    const P = cfg.cls;
+    const list = h('ol', { class: P + '-list' });
+    const count = h('p', { class: P + '-count', 'aria-live': 'polite' });
+    const keys = () => d.words.map(mkwKey);
+    const changed = () => {
+      ed.change();
+      const n = d.words.length;
+      count.textContent = T(`${n} ${n === 1 ? 'word' : 'words'} · at least ${cfg.min}, at most ${cfg.max}`, `${n} ${n === 1 ? 'woord' : 'woorden'} · minstens ${cfg.min}, hoogstens ${cfg.max}`);
+      count.classList.toggle('bad', n < cfg.min || n > cfg.max);
+    };
+    const problem = (i) => {
+      const p = wordProblem(d.words[i], cfg);
+      if (p) return p;
+      const k = keys(), me = mkwKey(d.words[i]);
+      return k.indexOf(me) !== i ? T('Already in the list.', 'Staat al in de lijst.') : App.creator.rude(d.words[i]) ? T('This word is not allowed.', 'Dit woord mag niet.') : '';
+    };
+    function row(w, i) {
+      const msg = h('small', { class: P + '-err', 'aria-live': 'polite' });
+      const inp = h('input', { class: 'input', value: w, maxlength: cfg.len + 4, 'aria-label': T('Word ', 'Woord ') + (i + 1),
+        oninput: () => { d.words[i] = inp.value.replace(/[\t\r\n]+/g, ' '); show(); changed(); },
+        onchange: () => { d.words[i] = mkwClean(inp.value); inp.value = d.words[i]; marks(); changed(); },
+        onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addIn.focus(); } } });
+      const li = h('li', { class: P + '-row' },
+        h('span', { class: P + '-n' }, String(i + 1)), inp,
+        h('button', { type: 'button', class: 'icon-btn ' + P + '-up', disabled: i === 0, 'aria-label': T('Move up', 'Omhoog'), onclick: () => move(i, i - 1) }, App.icon('chevD')),
+        h('button', { type: 'button', class: 'icon-btn', disabled: i === d.words.length - 1, 'aria-label': T('Move down', 'Omlaag'), onclick: () => move(i, i + 1) }, App.icon('chevD')),
+        h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove ', 'Verwijder ') + (w || T('word', 'woord')), onclick: () => { d.words.splice(i, 1); changed(); render(); } }, App.icon('x')),
+        msg);
+      function show() { const p = problem(i); msg.textContent = p; li.classList.toggle('bad', !!p); }
+      li.show = show;
+      show();
+      return li;
+    }
+    /** Duplicates depend on the other rows: refresh every row's message. */
+    function marks() { Array.from(list.children).forEach((li) => li.show && li.show()); }
+    function move(i, to) {
+      if (to < 0 || to >= d.words.length) return;
+      const [w] = d.words.splice(i, 1); d.words.splice(to, 0, w);
+      changed(); render();
+      const btn = list.children[to] && list.children[to].querySelectorAll('.icon-btn')[to < i ? 0 : 1];
+      if (btn && !btn.disabled) btn.focus();
+    }
+    function render() {
+      list.replaceChildren(...d.words.map(row));
+      empty.hidden = d.words.length > 0;
+    }
+    /** Add words (from the box or a pasted list); returns how many were added. */
+    function addWords(raw) {
+      const have = new Set(keys());
+      let added = 0, skipped = 0;
+      raw.map(mkwClean).filter(Boolean).forEach((w) => {
+        if (d.words.length >= cfg.max || have.has(mkwKey(w))) { skipped++; return; }
+        d.words.push(w.slice(0, cfg.len + 4)); have.add(mkwKey(w)); added++;
+      });
+      if (added) { changed(); render(); }
+      if (skipped) App.toast(T(skipped + ' skipped (already in the list, or the list is full)', skipped + ' overgeslagen (staat er al, of de lijst is vol)'));
+      return added;
+    }
+    const addIn = h('input', { class: 'input', maxlength: cfg.len + 4, placeholder: cfg.placeholder, 'aria-label': T('New word', 'Nieuw woord'),
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addOne(); } } });
+    function addOne() {
+      const v = addIn.value;
+      if (!mkwClean(v)) return;
+      // a pasted list in the single box also works
+      if (addWords(v.split(/[\n;,]+/)) || !mkwClean(v)) addIn.value = '';
+      addIn.focus();
+      list.lastElementChild && list.lastElementChild.scrollIntoView({ block: 'nearest' });
+    }
+    function paste() {
+      App.modal((close) => {
+        const ta = h('textarea', { class: 'input ' + P + '-paste', rows: 8, placeholder: cfg.pasteHint });
+        return [h('h2', null, T('Paste a list', 'Lijst plakken')),
+          h('p', { class: 'sub' }, T('One word per line (or separated by commas). Words that are already in the list are skipped.', 'Eén woord per regel (of gescheiden door komma’s). Woorden die er al in staan worden overgeslagen.')),
+          ta,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+            h('button', { class: 'btn primary', onclick: () => {
+              const n = addWords(ta.value.split(/[\n;,]+/));
+              close();
+              App.toast(T(n + ' added', n + ' toegevoegd'));
+            } }, T('Add', 'Toevoegen')))];
+      }, { wide: true });
+    }
+    function clearAll() {
+      if (!d.words.length) return;
+      App.modal((close) => [h('h2', null, T('Remove all words?', 'Alle woorden weghalen?')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn danger', onclick: () => { d.words.length = 0; changed(); render(); close(); } }, T('Remove all', 'Alles weghalen')))]);
+    }
+    const empty = h('p', { class: 'pg-note' }, T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
+    const wrap = h('div', { class: P });
+    if (cfg.top) cfg.top(wrap);
+    wrap.append(
+      h('p', { class: 'pg-note' }, cfg.note),
+      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, 'primary', 'plus')),
+      h('div', { class: 'g-row ' + P + '-acts' }, ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'), ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, 'ghost'), ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
+      count, empty, list);
+    root.append(wrap);
+    render();
+    changed();
+  }
+  const wordsCss = (P) => `
+    .${P} { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .${P}-add { display: flex; gap: 8px; }
+    .${P}-add .input { min-width: 0; }
+    .${P}-add .btn { flex: none; }
+    .${P}-acts { justify-content: flex-start; }
+    .${P}-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .${P}-count.bad { color: var(--bad); }
+    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .${P}-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 34px 34px 34px; align-items: center; gap: 4px; }
+    .${P}-row .input { height: 40px; }
+    .${P}-row.bad .input { border-color: var(--bad); }
+    .${P}-row .icon-btn { width: 34px; height: 34px; }
+    .${P}-row .icon-btn:disabled { opacity: .3; }
+    .${P}-up svg { transform: rotate(180deg); }
+    .${P}-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .${P}-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
+    .${P}-err:empty { display: none; }
+    .${P}-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; margin: 10px 0; }
+    .${P}-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+  `;
+
+  /* Draw & Guess: data { v: 1, words: [9 to 300 words] }; the drawer picks one of three each turn. */
+  const DGM = { min: 9, max: 300, len: 24, cls: 'dg-mk',
+    re: /^[\p{L}\p{N}][\p{L}\p{M}\p{N}'’ -]*$/u,
+    reMsg: () => T('Only letters, digits, spaces, hyphens and apostrophes.', 'Alleen letters, cijfers, spaties, streepjes en apostrofs.'),
+    placeholder: T('Something to draw, e.g. Grandma’s bike', 'Iets om te tekenen, bijv. Oma’s fiets'),
+    pasteHint: T('Birthday cake\nOur dog\nCamping', 'Verjaardagstaart\nOnze hond\nKamperen'),
+    note: T('Things to draw. The drawer picks one of three each turn, so at least 9. Things you can see work best.', 'Dingen om te tekenen. De tekenaar kiest er elke beurt één uit drie, dus minstens 9. Dingen die je kunt zien werken het best.') };
+  const validateWords = (d) => (!d || typeof d !== 'object' ? [T('This list is damaged.', 'Deze lijst is beschadigd.')] : wordsErrors(d.words, DGM));
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, words: [] }),
+    editor: (root, ed) => wordsEditor(root, ed, DGM),
+    validate: validateWords,
+    texts: (d) => (Array.isArray(d.words) ? d.words : []).filter((w) => typeof w === 'string'),
+    summary: (d) => { const n = Array.isArray(d.words) ? d.words.length : 0; return T(n + (n === 1 ? ' word' : ' words'), n + (n === 1 ? ' woord' : ' woorden')); },
+    // a sheet of paper with a scribble and a pencil: none of the words
+    thumb: () => '<rect x="4" y="6" width="40" height="34" rx="4" fill="#FFFDF7" stroke="#231F2A" stroke-width="1.6"/>'
+      + '<path d="M10 30c4-10 8-12 10-6s5 6 8-2 6-8 9-3" fill="none" stroke="#3A78C9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<path d="M28 42l3-1 12-12-2-2-12 12z" fill="#F2C641" stroke="#231F2A" stroke-width="1.4" stroke-linejoin="round"/>',
+    css: wordsCss('dg-mk'),
+  };
+
   App.register({
     id: 'draw-guess',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'
@@ -260,15 +439,28 @@
       <li>Snel geraden levert tot 100 punten op, de tekenaar krijgt er ${DRAWER_PTS} als het woord geraden wordt. Wie na alle rondes de meeste punten heeft, wint.</li>
       <li>Geen letters of cijfers tekenen!</li></ul>`),
     css,
+    create: CREATE,
 
     mount(root, ctx) {
       const { h } = ctx;
+      // Make: a word list someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
+      const custom = ctx.custom ? (validateWords(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This word list is damaged and cannot be played.', 'Deze woordenlijst is beschadigd en kan niet gespeeld worden.')))); return; }
+      // your own words count in every language: the same word for 'en' and 'nl'
+      const own = custom ? custom.words.map((w) => { const c = mkwClean(w); return { en: [c], nl: [c] }; }) : null;
+      const words = (lvl) => own || pool(lvl);
       const app = h('div', { class: 'dg' });
       root.appendChild(app);
       const ROUNDS = [[1, T('1 round', '1 ronde')], [2, T('2 rounds', '2 rondes')], [3, T('3 rounds', '3 rondes')]];
       const TIMES = [[60, '60 s'], [80, '80 s'], [120, '120 s']];
       const LEVELS = [['easy', T('Easy words', 'Makkelijke woorden')], ['mixed', T('Mixed words', 'Gemengde woorden')], ['hard', T('Hard words', 'Moeilijke woorden')]];
-      const optRow = () => h('div', { class: 'g-row' }, ctx.optionSeg('rounds', ROUNDS, 2), ctx.optionSeg('time', TIMES, 80), ctx.optionSeg('level', LEVELS, 'mixed'));
+      // your own list: no word level, and rounds and time are a preference (session options are locked for a creation)
+      const opt = (k, d) => (custom ? ctx.setting(k, d) : ctx.option(k, d));
+      const optRow = (again) => custom
+        ? h('div', { class: 'g-row' },
+          ctx.choice(ROUNDS, +opt('rounds', 2), (v) => { ctx.setSetting('rounds', +v); if (again) again(); }, 'rounds'),
+          ctx.choice(TIMES, +opt('time', 80), (v) => { ctx.setSetting('time', +v); if (again) again(); }, 'time'))
+        : h('div', { class: 'g-row' }, ctx.optionSeg('rounds', ROUNDS, 2), ctx.optionSeg('time', TIMES, 80), ctx.optionSeg('level', LEVELS, 'mixed'));
       const clear = () => { app.textContent = ''; };
 
       if (ctx.net) return network();
@@ -284,14 +476,15 @@
               ico('users'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players, pass one device around', '2 tot 8 spelers, geef één toestel door')))),
             h('button', { class: 'dg-mode', type: 'button', onclick: sketchpad },
               ico('pen'), h('div', null, h('b', null, T('Sketchpad', 'Tekenblok')), h('small', null, T('Just draw, to practise', 'Gewoon tekenen, om te oefenen'))))),
-          h('p', { class: 'g-msg' }, T('Two devices? Open Draw & Guess via Nearby or Online.', 'Twee toestellen? Open Teken & Raad via Dichtbij of Online.')));
+          custom ? h('p', { class: 'g-msg' }, h('b', null, (ctx.session.creation && ctx.session.creation.title) || T('Your own words', 'Eigen woorden')), ' · ' + T(own.length + ' words', own.length + ' woorden'))
+            : h('p', { class: 'g-msg' }, T('Two devices? Open Draw & Guess via Nearby or Online.', 'Twee toestellen? Open Teken & Raad via Dichtbij of Online.')));
       }
 
       function sketchpad() {
         clear();
         let word = null;
         const wEl = h('div', { class: 'dg-word' });
-        const next = () => { word = ctx.pick(pool('mixed')); wEl.textContent = T('Try: ', 'Probeer: ') + say(word); };
+        const next = () => { word = ctx.pick(words('mixed')); wEl.textContent = T('Try: ', 'Probeer: ') + say(word); };
         app.append(h('div', { class: 'dg-head' }, wEl, ctx.btn(T('Other word', 'Ander woord'), next)));
         const b = makeBoard(ctx, app, { editable: true });
         next();
@@ -299,10 +492,10 @@
       }
 
       /* ---------- one device: pass it around ---------- */
-      function party(players) {
-        players = players.map((p) => ({ name: p.name, avatar: p.avatar || '🙂' }));
+      function party(players0) {
+        const players = players0.map((p) => ({ name: p.name, avatar: p.avatar || '🙂' }));
         const N = players.length;
-        const R = +ctx.option('rounds', 2), TIME = +ctx.option('time', 80), LVL = ctx.option('level', 'mixed');
+        const R = +opt('rounds', 2), TIME = +opt('time', 80), LVL = custom ? 'mixed' : ctx.option('level', 'mixed');
         const total = N * R;
         const pts = players.map(() => 0), drew = players.map(() => 0), got = players.map(() => 0);
         const used = new Set();
@@ -310,7 +503,7 @@
         const scores = h('div', { class: 'dg-scores' });
         const stage = h('div', { class: 'dg', style: { gap: '10px' } });
         clear();
-        const opts = optRow();
+        const opts = optRow(() => party(players0));
         app.append(opts, scores, stage);
         const drawer = () => turn % N;
         function renderScores() {
@@ -330,7 +523,8 @@
         }
         function choose() {
           if (opts.parentNode) opts.remove();
-          const list = pool(LVL).filter((w) => !used.has(w));
+          let list = words(LVL).filter((w) => !used.has(w));
+          if (list.length < 3) { used.clear(); list = words(LVL).slice(); } // a short list of your own: start over
           const choices = [];
           while (choices.length < 3 && list.length) choices.push(list.splice(ctx.rand(list.length), 1)[0]);
           stage.textContent = '';

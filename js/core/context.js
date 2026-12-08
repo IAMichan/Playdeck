@@ -1,7 +1,8 @@
 /* Game context: the only API a game needs.
    - lifecycle: on/interval/timeout/loop/keys are cleaned up automatically
    - random:    ctx.rng (seeded); ctx.rand/pick/shuffle use it too
-   - mode:      ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online'), ctx.session
+   - mode:      ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online' | 'custom'), ctx.session
+   - make:      ctx.custom: a creation from the editor or the gallery to play (see js/core/creator.js)
    - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
    - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
    See README.md for the full contract. */
@@ -33,6 +34,8 @@
       game, root, h, svg: App.svg, icon: App.icon,
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked,
       players: session.players || null, net: session.net || null,
+      /** Make: the data of a player's own creation to play instead of a generated round (js/core/creator.js). */
+      custom: session.custom || null,
       rand: rng.int, pick: rng.pick, range: App.range, shuffle: rng.shuffle,
       fmtTime: App.fmtTime, toast: App.toast, sfx: App.sfx, vibrate: App.vibrate, tone: App.tone,
       css: App.cssVar,

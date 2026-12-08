@@ -106,9 +106,91 @@
   @media (max-width: 380px), (max-height: 760px) { .letter-lock { --ll-dial: 44px; } .letter-lock-dial { aspect-ratio: 1 / 1.05; } .letter-lock-row { gap: 5px; } .letter-lock-plate { padding: 10px 8px 8px; gap: 5px; } .letter-lock-shackle { width: 104px; height: 34px; } .letter-lock-kb button { height: 48px; } }
   `;
 
+  /* ---------- Make: a lock of your own (js/core/creator.js) ----------
+     data: { v: 1, lang: 'en' | 'nl', mode: 'std' | 'strict', word: 'apple' }
+     The secret word must be in the word list of its language: players can only try real words, so a made-up
+     combination could never be opened. The check is 'valid' (the rules). */
+  const LANG_NAME = () => ({ en: T('English', 'Engels'), nl: T('Dutch', 'Nederlands') });
+  const LIST_NAME = () => ({ en: T('the English word list', 'de Engelse woordenlijst'), nl: T('the Dutch word list', 'de Nederlandse woordenlijst') });
+  function validateLock(d) {
+    if (!d || typeof d !== 'object') return [T('This lock is damaged.', 'Dit slot is beschadigd.')];
+    if (!WORDS[d.lang]) return [T('Choose a language.', 'Kies een taal.')];
+    const e = [], w = typeof d.word === 'string' ? d.word : '';
+    if (!['std', 'strict'].includes(d.mode)) e.push(T('Choose Classic or Strict.', 'Kies Klassiek of Streng.'));
+    if (!w) e.push(T('Type the secret word.', 'Typ het geheime woord.'));
+    else if (!/^[a-z]{5}$/.test(w)) e.push(T('The secret word needs exactly five letters a to z.', 'Het geheime woord heeft precies vijf letters a tot z nodig.'));
+    else if (!lists(d.lang).valid.has(w)) e.push(T(`"${w.toUpperCase()}" is not in ${LIST_NAME()[d.lang]}. Players can only try real words, so pick one that is.`, `"${w.toUpperCase()}" staat niet in ${LIST_NAME()[d.lang]}. Spelers kunnen alleen echte woorden proberen, dus kies er een die erin staat.`));
+    return e;
+  }
+  function lockEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!WORDS[d.lang]) d.lang = App.lang === 'nl' ? 'nl' : 'en';
+    if (!['std', 'strict'].includes(d.mode)) d.mode = 'std';
+    if (typeof d.word !== 'string') d.word = '';
+    const clean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 5);
+    const dials = ed.range(5).map(() => h('div', { class: 'letter-lock-dial letter-lock-blank' }, h('span')));
+    const status = h('p', { class: 'll-mk-status', 'aria-live': 'polite' });
+    const input = h('input', { class: 'input ll-mk-input', value: d.word, maxlength: 5, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+      placeholder: T('5 letters', '5 letters'), 'aria-label': T('Secret word', 'Geheim woord'),
+      oninput: () => { const v = clean(input.value); if (v !== input.value) input.value = v; d.word = v; ed.change(); paint(); } });
+    function paint() {
+      const w = d.word, ok = w.length === 5 && lists(d.lang).valid.has(w);
+      dials.forEach((el, i) => {
+        el.className = 'letter-lock-dial' + (!w[i] ? ' letter-lock-blank' : ok ? ' letter-lock-set' : w.length === 5 ? ' letter-lock-off' : '');
+        el.firstChild.textContent = w[i] || '';
+      });
+      status.className = 'll-mk-status' + (w.length === 5 ? (ok ? ' ok' : ' bad') : '');
+      status.textContent = w.length < 5 ? T((5 - w.length) + ' more ' + (5 - w.length === 1 ? 'letter' : 'letters'), 'Nog ' + (5 - w.length) + (5 - w.length === 1 ? ' letter' : ' letters'))
+        : ok ? T('In ' + LIST_NAME()[d.lang] + '. Players can open this lock.', 'Staat in ' + LIST_NAME()[d.lang] + '. Spelers kunnen dit slot openen.')
+          : T('Not in ' + LIST_NAME()[d.lang] + '.', 'Staat niet in ' + LIST_NAME()[d.lang] + '.');
+    }
+    const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
+    const mode = ed.seg([['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], d.mode, (v) => { d.mode = v; ed.change(); });
+    const random = ed.btn(T('Surprise me', 'Verras me'), () => { d.word = ed.pick(lists(d.lang).answers); input.value = d.word; ed.change(); paint(); }, 'ghost', 'restart');
+    root.append(h('div', { class: 'll-mk' },
+      h('p', { class: 'pg-note' }, T('Pick the five-letter combination. It must be a real word from the word list, because players can only try real words.', 'Kies de combinatie van vijf letters. Het moet een echt woord uit de woordenlijst zijn, want spelers kunnen alleen echte woorden proberen.')),
+      h('div', { class: 'll-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
+      h('div', { class: 'll-mk-label' }, T('Secret word', 'Geheim woord')),
+      h('div', { class: 'letter-lock ll-mk-lock' }, h('div', { class: 'letter-lock-plate' }, h('div', { class: 'letter-lock-row ll-mk-row' }, dials))),
+      h('div', { class: 'll-mk-word' }, input, random),
+      status,
+      h('div', { class: 'll-mk-label' }, T('Mode', 'Modus')), h('div', { class: 'g-row' }, mode),
+      h('p', { class: 'pg-note' }, T('Strict: pins must stay put and ring letters must be used again.', 'Streng: pinnen blijven staan en ringletters moet je opnieuw gebruiken.'))));
+    paint();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, lang: App.lang === 'nl' ? 'nl' : 'en', mode: 'std', word: '' }),
+    editor: lockEditor,
+    validate: validateLock,
+    texts: (d) => [d && typeof d.word === 'string' ? d.word : ''].filter(Boolean),
+    summary: (d) => [T('5 letters', '5 letters'), LANG_NAME()[d.lang] || '', d.mode === 'strict' ? T('Strict', 'Streng') : T('Classic', 'Klassiek')].filter(Boolean).join(' · '),
+    // a closed lock with five blank dials: the word stays secret in the gallery
+    thumb: (d) => '<rect x="1" y="1" width="46" height="46" rx="10" fill="#4E9F5E" stroke="#231F2A" stroke-width="2"/>' +
+      '<path d="M15 20v-5a9 9 0 0 1 18 0v5" fill="none" stroke="#231F2A" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M15 20v-5a9 9 0 0 1 18 0v5" fill="none" stroke="#D9DEE6" stroke-width="3.6" stroke-linecap="round"/>' +
+      '<rect x="5" y="19" width="38" height="21" rx="5" fill="#F2C641" stroke="#231F2A" stroke-width="2"/>' +
+      [0, 1, 2, 3, 4].map((i) => `<rect x="${8 + i * 6.6}" y="24" width="5.4" height="11" rx="1.4" fill="${d && d.mode === 'strict' && i === 2 ? '#2E9C9A' : '#FBF6EA'}" stroke="#231F2A" stroke-width="1.2"/>`).join(''),
+    css: `
+    .ll-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 440px); }
+    .ll-mk .pg-note { margin: 0; }
+    .ll-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
+    .ll-mk-lock { margin: 2px auto 0; max-width: 340px; }
+    .ll-mk-row { grid-template-columns: repeat(5, minmax(0, var(--ll-dial))); }
+    .ll-mk-word { display: flex; gap: 8px; align-items: center; }
+    .ll-mk-input { flex: 1; min-width: 0; font: 700 20px/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+    .ll-mk-input::placeholder { letter-spacing: 0; text-transform: none; font: 450 15px/1 inherit; }
+    .ll-mk-status { margin: 0; min-height: 20px; font-size: 13.5px; color: var(--muted); }
+    .ll-mk-status.ok { color: var(--ok); }
+    .ll-mk-status.bad { color: var(--bad); }
+    `,
+  };
+
   App.register({
     id: 'letter-lock',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
     name: T('Letter Lock', 'Letterslot'),
     cat: 'words',
     desc: T('Crack the five-letter combination in six tries. Every dial tells you a little more.', 'Kraak de combinatie van vijf letters in zes pogingen. Elke draaischijf verraadt iets meer.'),
@@ -146,6 +228,7 @@
       <p>Een letter die twee keer in je poging staat, krijgt alleen zo vaak een pin of ring als hij in het woord voorkomt. De streepjes naast elke rij tellen je pinnen en ringen; het toetsenbord onthoudt elke letter. De ij telt als twee letters.</p>
       <p><b>Streng</b>: pinnen blijven staan en ringletters moet je opnieuw gebruiken. Het dagelijkse slot is voor iedereen in jouw taal hetzelfde. Minder pogingen is beter.</p>`),
     css,
+    create: CREATE,
     achievements: [
       { id: 'first', name: T('Lucky pick', 'Gelukstreffer'), desc: T('Open the lock on your first try.', 'Open het slot in één poging.'), icon: 'star', test: (e) => e.win && e.score === 1 },
       { id: 'two', name: T('Safecracker', 'Kluiskraker'), desc: T('Open the lock in two tries.', 'Open het slot in twee pogingen.'), icon: 'bolt', test: (e) => e.win && e.score === 2 },
@@ -157,15 +240,17 @@
     mount(root, ctx) {
       const { h } = ctx;
       // The language is fixed in daily/duel, so everyone gets a word from the same list.
-      const lang = ctx.option('lang', App.lang) === 'nl' ? 'nl' : 'en';
-      const mode = ctx.option('mode', 'std');
+      // Make: someone's own lock (damaged data falls back to a normal round)
+      const custom = ctx.custom && !validateLock(ctx.custom).length ? ctx.custom : null;
+      const lang = custom ? custom.lang : ctx.option('lang', App.lang) === 'nl' ? 'nl' : 'en';
+      const mode = custom ? custom.mode : ctx.option('mode', 'std');
       const L = lists(lang);
-      const answer = ctx.pick(L.answers);
+      const answer = custom ? custom.word : ctx.pick(L.answers);
       let st = ctx.load();
       if (!st || st.done || st.answer !== answer || st.mode !== mode) st = { answer, mode, tries: [] };
       let cur = '', busy = false;
 
-      const seg = ctx.optionSeg('mode', [['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], 'std');
+      const seg = custom ? null : ctx.optionSeg('mode', [['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], 'std');
       const bar = ctx.bar([{ key: 't', label: T('Try', 'Poging'), value: '1 / ' + MAXTRY }, { key: 'p', label: T('Pins', 'Pinnen'), value: '0 / 5', hl: true }]);
       const shackle = ctx.svg('<path d="M20 50V26a44 22 0 0 1 88 0v24"/><path d="M20 50V26a44 22 0 0 1 88 0v24"/>', 'letter-lock-shackle', '0 0 128 46');
       const plate = h('div', { class: 'letter-lock-plate', role: 'grid', 'aria-label': T('Combination lock', 'Combinatieslot') });
@@ -244,7 +329,7 @@
       function submit() {
         if (busy || st.done) return;
         if (cur.length < 5) return say(T('Five letters needed', 'Er zijn vijf letters nodig'), true);
-        if (!L.valid.has(cur)) return say(T('Not in the word list', 'Staat niet in de woordenlijst'), true);
+        if (!L.valid.has(cur) && cur !== answer) return say(T('Not in the word list', 'Staat niet in de woordenlijst'), true);
         if (st.tries.some((t) => t.word === cur)) return say(T('You already tried that word', 'Dat woord heb je al geprobeerd'), true);
         if (mode === 'strict') { const err = strictError(cur, st.tries); if (err) return say(err, true); }
         const fb = feedback(cur, answer);
@@ -271,7 +356,7 @@
         if (won) {
           lock.classList.add('letter-lock-open');
           ctx.setStat('wins', ctx.stat('wins', 0) + 1);
-          const had = ctx.best(mode) != null, nb = ctx.setBest(mode, n, 'min') && had;
+          const had = !custom && ctx.best(mode) != null, nb = !custom && ctx.setBest(mode, n, 'min') && had;
           msg.replaceChildren(T('Click! ', 'Klik! '), h('b', null, W));
           ctx.timeout(() => ctx.finish({ win: true, score: n, data, shareGrid, title: n === 1 ? T('First try!', 'In één keer!') : T('Lock opened', 'Slot open'),
             text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Tries', 'Pogingen'), n + ' / ' + MAXTRY, nb], [T('Word', 'Woord'), W]] }), 700);
@@ -289,7 +374,8 @@
         else if (e.key === 'Enter') { e.preventDefault(); submit(); }
       });
 
-      root.append(h('div', { class: 'g-row' }, seg), bar, lock, msg, kb, legend);
+      root.append(...[seg ? h('div', { class: 'g-row' }, seg) : null, bar, lock, msg, kb, legend].filter(Boolean));
+      if (custom && mode === 'strict') msg.textContent = T('Strict: pins stay put and ring letters must be used again.', 'Streng: pinnen blijven staan en ringletters moet je opnieuw gebruiken.');
       st.tries.forEach((t, k) => paintRow(k, t.word, t.fb, false));
       paintKeys(); status(); paintCurrent();
     },

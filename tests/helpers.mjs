@@ -26,3 +26,12 @@ export async function loadGames(page, ids) {
   const ok = await page.evaluate((ids) => Promise.all(ids.map((id) => App.loadGame(id))).then((gs) => gs.every(Boolean)), ids);
   if (!ok) throw new Error('could not load ' + ids.join(', '));
 }
+
+/** For tests that read a game's internals (game.create …): load these game files after every goto and reload,
+    since the app only loads a game file when the game opens (js/core/loader.js). */
+export function autoLoad(page, ids) {
+  for (const m of ['goto', 'reload']) {
+    const f = page[m].bind(page);
+    page[m] = async (...a) => { const r = await f(...a); await loadGames(page, ids); return r; };
+  }
+}
