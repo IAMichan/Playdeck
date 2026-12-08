@@ -356,6 +356,7 @@
 
   const game = App.registerBoardGame({
     id: 'checkers', name: T('Checkers', 'Dammen'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Jump diagonally over your opponent\'s pieces and crown your own.', 'Spring schuin over de stukken van de ander en haal een dam.'),
     tags: 'checkers draughts dammen damspel dam king schijven',
     icon: '<ellipse cx="12" cy="15.5" rx="8" ry="3.2"/><path d="M4 15.5v2.3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-2.3"/><path d="M8 12.6L7 5.5l3 2.5 2-3.5 2 3.5 3-2.5-1 7.1"/>',

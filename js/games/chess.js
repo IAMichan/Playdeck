@@ -693,6 +693,9 @@
     },
   });
 
+  /* Shared with Chess Puzzles (js/games/chess-puzzles.js): rules engine, pieces and the board CSS. */
+  App.chess = { Pos, load, boardStr, toMove, encode, pieceSVG, artPiece, css: game.css, NAMES, sqName, isWhite };
+
   /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;
   game.mount = function (root, ctx) {
