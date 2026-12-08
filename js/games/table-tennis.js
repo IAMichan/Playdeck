@@ -41,6 +41,7 @@
     score: { unit: 'points', better: 'max' },
     duel: false,
     players: { min: 2, max: 2 },
+    computer: true,
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>

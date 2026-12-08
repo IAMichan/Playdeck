@@ -94,6 +94,11 @@
 .lp .card { text-decoration: none; color: var(--ink); }
 .lp-cat { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
 .lp-cat::before { content: ""; width: 9px; height: 9px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1.5px var(--edge); }
+/* links to the static game pages (games/, nl/spellen/, see tools/pages.mjs) */
+.lp-guide { font: 700 14px var(--round); color: var(--ink-2); text-underline-offset: 3px; }
+.lp-guide:hover { color: var(--ink); }
+.lp-more { margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+.lp-more a { font-weight: 700; color: var(--ink-2); text-underline-offset: 3px; }
 .lp-add {
   display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 16px 18px; text-decoration: none;
   border: 2px dashed var(--line-2); border-radius: var(--r); background: transparent; transition: border-color .15s, background .15s;

@@ -1,10 +1,17 @@
+# Categories of the generated release notes (Release workflow, GitHub's "Generate release notes").
+# Pull requests are grouped by their first matching label; see docs/releasing.md and the label list in CONTRIBUTING.md.
 changelog:
   exclude:
-    authors: [dependabot]
+    labels: [dependencies, skip-changelog]
+    authors: [dependabot, 'dependabot[bot]']
   categories:
-    - title: New games and features
+    - title: New games
+      labels: [new-game]
+    - title: New features and improvements
       labels: [enhancement]
     - title: Fixed
       labels: [bug]
+    - title: Documentation
+      labels: [documentation]
     - title: Other
       labels: ['*']

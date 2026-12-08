@@ -1,5 +1,5 @@
 /* Registry: namespace, categories and the game contract.
-   Every game calls App.register({...}). The contract is described in README.md. */
+   Every game calls App.register({...}). The contract is described in docs/game-contract.md. */
 (function () {
   'use strict';
   const App = (window.App = window.App || {});
@@ -32,6 +32,7 @@
     setup: 'boolean', // true = the game picks players/opponent itself (otherwise the shell shows 'Play together')
     online: 'boolean', // playable via Nearby/Online (ctx.net / ctx.room), see js/core/turnbased.js
     multiplayer: 'any', // true or { min?, max?, devicesOnly? }: uses ctx.multiplayer() (2..6+ devices Nearby & Online)
+    computer: 'boolean', // true = has its own computer opponent (board games always have one); shown on the game's web page
     board: 'boolean', // set by App.registerBoardGame so lazy-loaded stubs still report board-game capabilities
     async: 'boolean', // playable At your pace (taking turns via the server), see js/shell/turns.js
     surprise: 'boolean', // false = needs other players or devices: left out of 'Surprise me' on the home screen
@@ -77,6 +78,27 @@
   };
   /** Link to a maker's GitHub profile. */
   App.authorUrl = (name) => 'https://github.com/' + encodeURIComponent(name);
+
+  /** How a game plays over Nearby/Online: { min, max, kind } devices, or null when it doesn't. Kinds: 'component'
+      (`multiplayer`, its own lobby), 'board' (App.registerBoardGame), 'versus' (`players` up to 2 or more: head to head
+      on two devices) and 'race' (a `score`: the same puzzle at the same time). The lobby (js/shell/lobby.js) and the
+      static game pages (tools/pages.mjs) both use this, so they always agree. */
+  App.netRange = function (g) {
+    if (!g) return null;
+    const p = g.players;
+    if (g.multiplayer) {
+      const m = typeof g.multiplayer === 'object' ? g.multiplayer : {};
+      const min = Math.max(2, m.min || (p && p.min) || 2);
+      return { min, max: Math.max(min, Math.min(6, m.max || (p && p.max) || 6)), kind: 'component' };
+    }
+    if (App.turnbased && App.turnbased.has(g) && g.online !== false) {
+      const min = Math.max(2, (p && p.min) || 2);
+      return { min, max: Math.max(min, Math.min(6, (p && p.max) || 2)), kind: 'board' };
+    }
+    if (p && p.max >= 2 && g.online !== false) return { min: 2, max: 2, kind: 'versus' };
+    if (g.score && g.duel !== false && g.race !== false) return { min: 2, max: 6, kind: 'race' };
+    return null;
+  };
 
   /** Checks a game against the contract. Returns a list of errors (empty = OK). */
   App.validateGame = function (g) {

@@ -1,0 +1,18 @@
+name: Documentation
+description: Something in the README, the docs or a code comment is wrong, missing or unclear
+labels: [documentation]
+body:
+  - type: input
+    id: where
+    attributes: { label: 'Which page or file?', placeholder: 'e.g. docs/game-contract.md, section Levels' }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: "What's wrong or missing?", description: 'Quote the text if it is wrong, and say what you expected to find.' }
+    validations: { required: true }
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to fix this myself.

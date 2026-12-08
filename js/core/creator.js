@@ -1,6 +1,6 @@
 /* Creator: puzzles, levels and maps that players make themselves (Make), and the gallery where they share them.
 
-   A game takes part by adding a `create` block to App.register (see README.md, "Make your own"):
+   A game takes part by adding a `create` block to App.register (see docs/game-contract.md, "Make your own"):
      create: {
        check: 'unique' | 'beaten' | 'valid',
          // how Playdeck proves that a creation works before it can be published:

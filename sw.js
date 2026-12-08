@@ -5,6 +5,8 @@
      network (a new version arrives as a new sw.js). Without HASHES (in the repository, 'dev') it is
      stale-while-revalidate: serve from the cache, update in the background.
    - Own files only (GET, same origin); traffic to the server always goes live.
+   - Only the start page is the app. The static pages (over/, games/, nl/, see tools/pages.mjs) are their own documents:
+     network first, a copy for offline, and without one the same game in the app.
    VERSION stays 'dev' and HASHES stays {} in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
    of all site files and one per cached file here (tools/version.mjs, tools/hashes.mjs). Don't edit these lines by hand. */
 const VERSION = 'dev';
@@ -17,6 +19,7 @@ const SHELL = [
   'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
   'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
+  'css/page.css',
   'js/boot.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/idb.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
@@ -103,9 +106,23 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
+    // A worker from before the static pages (its cache has no css/page.css) showed the app at every address. A static
+    // page opened under it (e.g. from a search result) is index.html at the wrong folder, without its styles and scripts:
+    // reload those tabs once, so they get the real page through page() below.
+    let appEverywhere = false;
     // playdeck-meta keeps the data for turn notifications (At your pace); it stays
-    for (const k of await caches.keys()) if (k !== VERSION && k !== META) await caches.delete(k);
+    for (const k of await caches.keys()) {
+      if (k === VERSION || k === META) continue;
+      if (!(await (await caches.open(k)).match('css/page.css', { ignoreSearch: true }))) appEverywhere = true;
+      await caches.delete(k);
+    }
     await self.clients.claim();
+    if (!appEverywhere) return;
+    const base = new URL(self.registration.scope).pathname;
+    for (const c of await self.clients.matchAll({ type: 'window' })) {
+      const rel = new URL(c.url).pathname.slice(base.length);
+      if (rel && rel !== 'index.html' && !/^over(\/|$)/.test(rel)) c.navigate(c.url).catch(() => {});
+    }
   })());
 });
 
@@ -130,6 +147,25 @@ self.addEventListener('message', (e) => {
   })().catch((err) => e.ports[0].postMessage({ total: ALL.length, missing: ALL, error: String(err) })));
 });
 
+/** The app for a static page that is not on the device: games/<id>/ → ?lang=en#/<id>, nl/spellen/<id>/ → ?lang=nl#/<id>. */
+function appFor(rel) {
+  const game = /^(?:games|nl\/spellen)\/([a-z0-9-]+)\/?$/.exec(rel);
+  const to = (/^nl(\/|$)/.test(rel) ? '?lang=nl' : /^games(\/|$)/.test(rel) ? '?lang=en' : '') + (game ? '#/' + game[1] : /^over(\/|$)/.test(rel) ? '#/welcome' : '');
+  return new URL(to, self.registration.scope).href;
+}
+/** A static page: always the network first (it changes with every deploy), a copy for offline. */
+async function page(req, rel) {
+  const cache = await caches.open(VERSION);
+  try {
+    const res = await timed(req, 8000);
+    // (an app file opened as a page stays as this version cached it)
+    if (res.ok && res.type === 'basic' && !res.redirected && !IS_FILE.has(rel)) cache.put(req, res.clone()).catch(() => {});
+    return res;
+  } catch (_err) {
+    return clean(await cache.match(req, { ignoreSearch: true })) || clean(await older(req)) || Response.redirect(appFor(rel), 302);
+  }
+}
+
 /** Rebuild a redirected response from an older cache, so the browser accepts it as a page. */
 function clean(res) {
   if (!res || !res.redirected) return res;
@@ -141,8 +177,14 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  // over/ only redirects to the welcome page; always fetch it live, don't show it as the app.
-  if (url.pathname.startsWith(new URL('over', self.registration.scope).pathname)) return;
+  const base = new URL(self.registration.scope).pathname;
+  if (!url.pathname.startsWith(base)) return;
+  const rel = url.pathname.slice(base.length);
+  // generated text files (robots.txt, sitemap.xml, llms.txt) and the 404 page: always live
+  if (/^(?:robots\.txt|sitemap\.xml|llms\.txt|404\.html)$/.test(rel)) return;
+  // Only the start page is the app. Any other page (over/, games/<id>/, nl/spellen/, an unknown address) is its own
+  // document from the network; offline a copy, else the same game in the app.
+  if (req.mode === 'navigate' && rel !== '' && rel !== 'index.html') { e.respondWith(page(req, rel)); return; }
   e.respondWith((async () => {
     const cache = await caches.open(VERSION);
     // Every page is the same app: navigations share one cache entry, the start page './'.
@@ -152,7 +194,7 @@ self.addEventListener('fetch', (e) => {
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));
     // a published version: a cached file is final, no need to ask the network again
-    if (hit && PINNED && (nav || IS_FILE.has(url.pathname.slice(new URL(self.registration.scope).pathname.length)))) return hit;
+    if (hit && PINNED && (nav || IS_FILE.has(rel))) return hit;
     const fresh = timed(req, hit ? 30000 : 8000).then((res) => {
       if (res && res.ok && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
       return res;
@@ -201,7 +243,7 @@ async function checkTurns() {
 // The payload has the English text plus the Dutch text under `nl`; pick by the language the app cached.
 self.addEventListener('push', (e) => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  try { d = e.data ? e.data.json() : {}; } catch (_err) { d = { body: e.data && e.data.text() }; }
   e.waitUntil((async () => {
     const m = await caches.open(META).then((c) => c.match('turns')).then((r) => (r ? r.json() : {})).catch(() => ({}));
     const T = (en, nl) => (m.lang === 'nl' ? nl : en);

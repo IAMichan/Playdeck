@@ -6,6 +6,9 @@
      and every later change to a game (changes) names who made it, when and what changed
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
    - every game registers in the sandbox of tools/meta.mjs (lazy loading), and its needs and data exist
+   - the pages for search engines (tools/pages.mjs): one in English and one in Dutch per game, each with its own title;
+     every category has a label and a colour (App.CATS); help only uses the HTML the static pages allow
+   - the games badge in README.md shows the number of games
    - the performance budget: startup size, size per game file and per game in js/games/meta.js
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -15,6 +18,8 @@ import { execFileSync } from 'node:child_process';
 import { join, relative } from 'node:path';
 import { root, siteFiles, siteVersion } from './version.mjs';
 import { games, renderIndex } from './seo.mjs';
+import { ROUTES, cleanHelp, staticFiles } from './pages.mjs';
+import { catalog } from './catalog.mjs';
 import { META_FILE, gamesMeta } from './meta.mjs';
 
 const errors = [], warn = [];
@@ -43,7 +48,8 @@ for (const id of ids.filter((id) => gameFiles.includes(id))) {
 
 const html = readFileSync(join(root, 'index.html'), 'utf8');
 const sw = readFileSync(join(root, 'sw.js'), 'utf8');
-const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]);
+// links to pages (games/, nl/spellen/) are not files of the app
+const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((r) => !r.endsWith('/'));
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' from index.html is not in SHELL`));
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).filter((r) => r !== META_FILE).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
 
@@ -70,6 +76,30 @@ try {
   }
   renderIndex(html);
 } catch (e) { errors.push('welcome page: ' + e.message); }
+
+// pages for search engines: a page per game and language, a label and colour per category, help within the allow-list
+try {
+  const C = catalog(), files = staticFiles(), titles = new Map();
+  for (const lang of Object.keys(ROUTES)) {
+    for (const g of C[lang].games) {
+      if (!C[lang].cats[g.cat]) errors.push(`${g.id}.js: category '${g.cat}' is not in App.CATS (js/core/registry.js): use one of ${Object.keys(C[lang].cats).join(', ')}`);
+      const issues = cleanHelp(g.help).issues;
+      if (issues.length) errors.push(`${g.id}.js (${lang}): help uses HTML the game pages leave out: ${[...new Set(issues)].join('; ')}. Use p, h3, h4, ul, ol, li, b, strong, i, em, br, code, kbd.`);
+      const f = ROUTES[lang].game(g.id).slice(1) + 'index.html', page = files[f];
+      if (!page) { errors.push(`pages: ${f} was not generated (tools/pages.mjs)`); continue; }
+      const title = (/<title>([^<]*)<\/title>/.exec(page) || [])[1];
+      if (titles.has(title)) errors.push(`pages: ${f} has the same title as ${titles.get(title)}: "${title}"`);
+      titles.set(title, f);
+    }
+    if (!files[ROUTES[lang].hub.slice(1) + 'index.html']) errors.push(`pages: the ${lang} hub ${ROUTES[lang].hub} was not generated`);
+  }
+} catch (e) { errors.push('pages (tools/pages.mjs): ' + e.message); }
+
+// the games badge in README.md: https://img.shields.io/badge/games-<n>-...
+try {
+  const badge = /img\.shields\.io\/badge\/games-(\d+)-/.exec(readFileSync(join(root, 'README.md'), 'utf8'));
+  if (badge && Number(badge[1]) !== ids.length) errors.push(`README.md: the games badge says ${badge[1]}, but there are ${ids.length} games. Change "games-${badge[1]}" into "games-${ids.length}" in README.md.`);
+} catch { /* no README.md: nothing to check */ }
 
 /* Performance budget: Playdeck stays fast however many games it gets.
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)

@@ -6,10 +6,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from './version.mjs';
 
-export function csp() {
+/** The policy of the <meta http-equiv> in index.html; the static pages (tools/pages.mjs) carry the same tag. */
+export function metaCsp() {
   const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(readFileSync(join(root, 'index.html'), 'utf8'));
   if (!m) throw new Error('index.html: Content-Security-Policy meta tag is missing');
-  return m[1] + "; frame-ancestors 'self'";
+  return m[1];
+}
+
+export function csp() {
+  return metaCsp() + "; frame-ancestors 'self'";
 }
 
 export function securityHeaders() {

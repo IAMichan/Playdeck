@@ -10,10 +10,14 @@ if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(
     document.documentElement.dataset.theme = t;
   } catch (e) { document.documentElement.dataset.theme = 'light'; }
   // Language, so the English welcome HTML stays hidden until js/shell/welcome.js has made it Dutch (css/welcome.css).
+  // A ?lang= link (the static game pages) wins; js/core/i18n.js saves it and removes it from the address.
+  var l = 'en';
   try {
-    var l = JSON.parse(localStorage.getItem('playdeck:lang') || localStorage.getItem('speelkamer:lang') || '"en"');
-    if (l === 'nl') document.documentElement.dataset.lang = 'nl';
+    l = JSON.parse(localStorage.getItem('playdeck:lang') || localStorage.getItem('speelkamer:lang') || '"en"');
   } catch (e) { /* English */ }
+  var q = /[?&]lang=(en|nl)(?:&|$)/.exec(location.search);
+  if (q) l = q[1];
+  if (l === 'nl') document.documentElement.dataset.lang = 'nl';
   // New visitors (and search engines) see the welcome page first; anyone who already plays or has
   // installed the app goes straight to the home screen. See js/shell/welcome.js.
   // Theme and language alone don't count: they can be set on the welcome page itself.

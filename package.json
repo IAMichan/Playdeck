@@ -2,8 +2,32 @@
   "name": "playdeck",
   "version": "1.0.0",
   "private": true,
-  "description": "Playdeck: a PWA with dozens of games, solo, together, Nearby (WebRTC) and online.",
+  "description": "Playdeck: a free, open-source PWA with 50+ browser games (puzzles, word, arcade, board and card games). Play solo, with daily challenges and duels, together on one device, nearby over WebRTC without internet, or online. Works offline, no ads, no trackers, no runtime dependencies.",
+  "keywords": [
+    "pwa",
+    "progressive-web-app",
+    "games",
+    "browser-games",
+    "html5-games",
+    "offline",
+    "offline-first",
+    "puzzle",
+    "sudoku",
+    "word-games",
+    "board-games",
+    "card-games",
+    "multiplayer",
+    "webrtc",
+    "service-worker",
+    "vanilla-javascript",
+    "no-dependencies",
+    "open-source"
+  ],
+  "author": "IAMichan (https://github.com/IAMichan)",
   "homepage": "https://playdeck.infaris.app",
+  "bugs": {
+    "url": "https://github.com/IAMichan/playdeck/issues"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/IAMichan/playdeck.git"

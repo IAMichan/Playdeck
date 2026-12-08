@@ -66,6 +66,7 @@
       <p><b>Tegen de computer</b>: kies een tegenstander en scoor in dezelfde 60 seconden meer dan hij. In een <b>race</b> (Dichtbij of Online) zie je de score van je tegenstander live; de klok start zodra jullie allebei klaar zijn.</p>`),
     score: { unit: 'points', better: 'max' },
     daily: true,
+    computer: true,
     css,
     achievements: [
       { id: 'swish5', name: T('Nothing but Net', 'Alleen net'), desc: T('Make 5 swishes in one round.', 'Maak 5 swishes in één ronde.'), icon: 'starFill', test: (e) => e.data && e.data.swishes >= 5 },

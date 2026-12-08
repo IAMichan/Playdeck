@@ -5,7 +5,7 @@
    - make:      ctx.custom: a creation from the editor or the gallery to play (see js/core/creator.js)
    - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
    - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
-   See README.md for the full contract. */
+   See docs/game-contract.md for the full contract. */
 (function (App) {
   'use strict';
   const { h, append } = App;
