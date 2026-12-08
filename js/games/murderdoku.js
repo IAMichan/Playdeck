@@ -478,6 +478,21 @@
   .md-mini > div > * { grid-area: 1 / 1; }
   .md-mini .fu { width: 88%; height: 88%; color: ${INK}; }
   .md-mini .md-pt { width: 74%; border-width: 1.5px; border-radius: 3px; box-shadow: 0 2px 0 rgba(35, 31, 42, .4); animation: none; }
+  /* Dark mode: the case file becomes a dim sheet instead of bright paper. Room chips keep their floor colour, so their text stays dark. */
+  [data-theme="dark"] .md-clues, [data-theme="dark"] .md-dossier { background: #1A181F; color: var(--ink-2); border-color: var(--line-2); box-shadow: 0 5px 0 rgba(0, 0, 0, .55); }
+  [data-theme="dark"] .md-clues h4, [data-theme="dark"] .md-story { border-bottom-color: var(--line-2); }
+  [data-theme="dark"] .md-clues h4 { color: var(--ink); }
+  [data-theme="dark"] .md-story { background: color-mix(in srgb, #F2C641 9%, #1A181F); }
+  [data-theme="dark"] .md-story b { color: #F2D98A; }
+  [data-theme="dark"] .md-clue { border-bottom-color: rgba(255, 255, 255, .09); }
+  [data-theme="dark"] .md-clue:hover { background: rgba(255, 255, 255, .04); }
+  [data-theme="dark"] .md-clue .num { color: rgba(255, 255, 255, .38); }
+  [data-theme="dark"] .md-clues .md-clue.mine { background: color-mix(in srgb, #F2C641 13%, transparent); }
+  [data-theme="dark"] .md-who { color: var(--ink); }
+  [data-theme="dark"] .md-who.victim, [data-theme="dark"] .md-p.victim .nm { color: #F0837B; }
+  [data-theme="dark"] .md-clues h4 small { color: #F0837B; border-color: #F0837B; }
+  [data-theme="dark"] .md-room { color: ${INK}; }
+  [data-theme="dark"] .md-none { color: var(--muted); }
   `;
 
   const LETTER = (name) => name[0];
