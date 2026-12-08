@@ -19,12 +19,17 @@
      #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/achievements[/games|/<id>] · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/turns[/new[/<id>]|/join/<code>] · #/turn/<id>
      #/changelog · #/credits (who made which game, see credits.js)
+     #/together (every way to play with others, see nav.js)
      #/make[/<id>] · #/edit/<draft> · #/test/<draft> · #/gallery[/<id>] · #/c/<code> · #/play/<code> (Make & Gallery, see make.js)
      #/welcome (welcome page, see welcome.js) */
   const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
-    make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie') };
+    together: T('Together', 'Samen'), make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie') };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
+    routeTo();
+    S.tabbar.update();
+  }
+  function routeTo() {
     const old = App.legacy.route(location.hash); // links with old Dutch ids keep working
     if (old) history.replaceState(null, '', location.pathname + location.search + old);
     const path = location.hash.replace(/^#\/?/, '');
@@ -73,6 +78,7 @@
     if (S.current() || !/^#?\/?$/.test(location.hash)) return;
     const y = scrollY;
     root.replaceChildren(S.topbar(null), S.renderHome());
+    S.tabbar.update();
     window.scrollTo(0, y);
   };
   /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */

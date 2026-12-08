@@ -5,7 +5,7 @@ test('Surprise me opens a random solo game with a one-time XP bonus', async ({ p
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/');
-  await page.locator('.surprise-btn').click();
+  await page.locator('.btn.surprise').click();
   await expect(page.locator('.mode-banner.surprise')).toBeVisible();
   const id = await page.evaluate(() => App.shell.current().game.id);
   expect(await page.evaluate((g) => App.byId[g].surprise, id)).not.toBe(false);

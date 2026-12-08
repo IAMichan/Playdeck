@@ -84,7 +84,7 @@ test('the home screen starts without loading game files, and a game loads when i
   // only the page's own requests: the service worker meanwhile caches every game for offline play
   page.on('request', (r) => { if (r.serviceWorker()) return; const m = /\/js\/games\/([a-z0-9-]+)\.js$/.exec(r.url()); if (m && m[1] !== 'registry' && m[1] !== 'meta') loaded.push(m[1]); });
   await page.goto('./#/');
-  await expect(page.locator('.grid .card').first()).toBeVisible();
+  await expect(page.locator('.shelves .tile').first()).toBeVisible();
   expect(await page.evaluate(() => App.lazy)).toBe(true);
   expect(await page.evaluate(() => App.games.length)).toBeGreaterThan(40);
   // only the featured game loads (for its illustration)
@@ -111,7 +111,7 @@ test('an installed version serves its files from the cache without asking the ne
   const fetched = [];
   context.on('request', (r) => { if (r.serviceWorker() && /\/(js|css)\//.test(r.url())) fetched.push(r.url()); });
   await page.reload();
-  await expect(page.locator('.grid .card').first()).toBeVisible();
+  await expect(page.locator('.shelves .tile').first()).toBeVisible();
   await page.goto('./#/sudoku');
   await expect(page.locator('.stage .choice').first()).toBeAttached();
   expect(fetched).toEqual([]);

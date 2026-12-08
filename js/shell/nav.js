@@ -1,0 +1,72 @@
+/* Navigation: the play modes (one list for the home screen and the 'Together' screen) and the tab bar.
+   A new mode is one entry in S.modes; the home row and #/together pick it up without layout changes.
+   The tab bar sits outside #app, so screens that redraw themselves never lose it; it shows only on the
+   five tab screens (home, daily, together, make, profile) and hides inside games and sub-screens. */
+(function (App) {
+  'use strict';
+  const { h, icon } = App;
+  const S = App.shell;
+  const T = App.T;
+  S.screens = S.screens || {};
+
+  /** The ways to play with others, plus the gallery. Labels are functions so they follow the language.
+      group 'together' = play with other people; 'more' = other places to find games. */
+  S.modes = [
+    { id: 'party', art: 'trophy', color: 'var(--c-cards)', title: () => T('Game night', 'Spelavond'), sub: () => T('2 to 8 players, one device', '2 tot 8 spelers, één toestel'), hash: '#/party', group: 'together' },
+    { id: 'nearby', art: 'nearby', color: 'var(--c-words)', title: () => T('Nearby', 'Dichtbij'), sub: () => T('Phones side by side, no internet', 'Telefoons naast elkaar, zonder internet'), hash: '#/nearby', group: 'together' },
+    { id: 'online', art: 'online', color: 'var(--c-logic)', title: () => 'Online', sub: () => (App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden')), hash: '#/online', group: 'together' },
+    { id: 'turns', art: 'clock', color: 'var(--c-board)', title: () => T('At your pace', 'Op je gemak'), sub: () => T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), hash: '#/turns', group: 'together', count: () => (S.turns ? S.turns.count() : 0) },
+    { id: 'friends', art: 'friends', color: 'var(--c-arcade)', title: () => T('Friends', 'Vrienden'), sub: () => T('Rivals and leaderboards', 'Rivalen en ranglijsten'), hash: '#/friends', group: 'together' },
+    { id: 'gallery', art: 'star', color: 'var(--c-puzzle)', title: () => T('Gallery', 'Galerij'), sub: () => T('Puzzles and maps made by players', 'Puzzels en kaarten van spelers'), hash: '#/gallery', group: 'more' },
+  ];
+
+  /** A badge with a number ('3 games waiting for your move'), or nothing. */
+  S.modeBadge = (m) => {
+    const n = m.count ? m.count() : 0;
+    return n ? h('span', { class: 'mt-badge', 'aria-label': T(n === 1 ? '1 game waiting for your move' : `${n} games waiting for your move`, n + ' keer aan zet') }, n) : null;
+  };
+
+  /* ---------- #/together: every mode as a big coloured card ---------- */
+  S.screens.together = function (root) {
+    const card = (m) => h('button', { class: 'tg-card', style: { '--m': m.color }, onclick: () => S.go(m.hash) },
+      S.art(m.art, 'tg-art'), S.modeBadge(m),
+      h('span', { class: 'tg-text' }, h('b', null, m.title()), h('small', null, m.sub())));
+    S.page(root, T('Together', 'Samen'), T('Play with others', 'Speel met anderen'), [
+      h('div', { class: 'tg-grid' }, S.modes.filter((m) => m.group === 'together').map(card)),
+      h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Made by players', 'Van spelers')),
+        h('div', { class: 'tg-grid tg-wide' }, S.modes.filter((m) => m.group !== 'together').map(card))),
+    ]);
+  };
+
+  /* ---------- tab bar ---------- */
+  const TABS = [
+    { hash: '#/', icon: 'home', label: () => T('Play', 'Spelen') },
+    { hash: '#/daily', icon: 'calendar', label: () => T('Today', 'Vandaag') },
+    { hash: '#/together', icon: 'users', label: () => T('Together', 'Samen') },
+    { hash: '#/make', icon: 'pencil', label: () => T('Make', 'Maken') },
+    { hash: '#/profile', icon: 'user', label: () => T('Me', 'Ik') },
+  ];
+  /** The tab that belongs to this hash, or null when the tab bar should hide (games, sub-screens, welcome page). */
+  function tabFor(hash) {
+    const path = (hash || '').replace(/^#\/?/, '');
+    if (path === '') return TABS[0];
+    return TABS.find((t) => t.hash === '#/' + path) || null;
+  }
+  let bar = null;
+  S.tabbar = {
+    update() {
+      // a game owns the whole screen, also one mounted without its own route (a test, an embed)
+      const tab = (S.welcome && S.welcome.active()) || (S.current && S.current()) ? null : tabFor(location.hash);
+      document.body.classList.toggle('has-tabs', !!tab);
+      if (!tab) { if (bar) bar.hidden = true; return; }
+      const turns = S.turns ? S.turns.count() : 0;
+      const next = h('nav', { class: 'tabbar', 'aria-label': T('Main menu', 'Hoofdmenu') },
+        TABS.map((t) => h('a', { href: t.hash, class: t === tab ? 'on' : '', 'aria-current': t === tab ? 'page' : null,
+          onclick: (e) => { if (t === tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } } },
+        icon(t.icon), h('span', null, t.label()),
+        t.hash === '#/together' && turns ? h('i', { class: 'tab-dot', 'aria-label': T('Your move', 'Jij bent aan zet') }) : null)));
+      if (bar) bar.replaceWith(next); else document.body.appendChild(next);
+      bar = next;
+    },
+  };
+})(window.App);

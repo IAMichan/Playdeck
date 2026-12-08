@@ -27,23 +27,7 @@
 .mode-banner.net svg { color: var(--c-words); }
 .mode-banner.party svg { color: var(--c-cards); }
 
-/* home screen: profile, daily, play modes */
-.play-strip { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 22px; }
-.ps-top { display: grid; grid-template-columns: 1fr 1.3fr; gap: 10px; }
-.ps-profile, .ps-daily { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; transition: border-color .15s, transform .1s; box-shadow: var(--shadow-sm); }
-.ps-profile:hover, .ps-daily:hover { border-color: var(--line-2); }
-.ps-profile:active, .ps-daily:active, .mode-tile:active { transform: scale(.985); }
-.ps-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
-.ps-name { display: flex; flex-direction: column; line-height: 1.25; }
-.ps-name b { font-weight: 620; }
-.ps-name span { font-size: 12px; color: var(--muted); }
-.ps-streak { display: inline-flex; align-items: center; gap: 3px; font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ps-streak svg { width: 18px; height: 18px; }
-.ps-streak.on { color: var(--warn); }
-.ps-daily > div:not(.ps-dots) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ps-daily b { font-weight: 620; }
-.ps-daily small { color: var(--muted); font-size: 12px; }
-.ps-daily.done { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+/* play mode tiles (welcome page) and the 'your move' alert */
 .ps-dots { display: flex; gap: 4px; flex-wrap: wrap; max-width: 64px; justify-content: flex-end; }
 .ps-dots i { width: 9px; height: 9px; border-radius: 3px; background: var(--surface-3); }
 .ps-dots i.win { background: var(--ok); }
@@ -52,7 +36,6 @@
 .mt-ic svg { width: 20px; height: 20px; }
 .mode-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .mode-tile { position: relative; }
-@media (min-width: 721px) { .play-strip .mode-tile:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
 .mt-badge { position: absolute; top: 8px; right: 8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .turn-alert { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 2px solid var(--accent); background: var(--accent-soft); cursor: pointer; text-align: left; color: var(--ink); }
 .turn-alert .ui-art { width: 40px; height: 40px; flex: none; }
@@ -65,7 +48,6 @@
 .mode-tile b { font-weight: 620; font-size: 14px; }
 .mode-tile small { color: var(--muted); font-size: 12px; }
 @media (max-width: 720px) {
-  .ps-top { grid-template-columns: 1fr; }
   .mode-tiles { grid-template-columns: repeat(2, 1fr); }
   .mode-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
@@ -474,7 +456,6 @@
 .fb-error:empty { display: none; }
 
 /* ---------- weekly theme ---------- */
-.ps-week { grid-column: 1 / -1; }
 .week-card { margin: 18px 0; padding: 14px 16px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); }
 .week-card.all { border-color: color-mix(in srgb, var(--ok) 60%, var(--edge)); }
 .wk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
@@ -523,14 +504,6 @@ button.wk-q:hover { border-color: var(--line-2); }
 .lb > .btn { margin: 0 14px 14px; align-self: flex-start; }
 
 /* ---------- Surprise me ---------- */
-.surprise-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); cursor: pointer; text-align: left; color: var(--ink); transition: border-color .15s, transform .1s; }
-.surprise-btn:hover { border-color: var(--line-2); }
-.surprise-btn:active { transform: scale(.985); }
-.surprise-btn .ui-art { width: 40px; height: 40px; flex: none; }
-.surprise-btn > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.surprise-btn b { font-weight: 620; }
-.surprise-btn small { color: var(--muted); font-size: 13px; }
-.surprise-btn .chev { width: 18px; height: 18px; color: var(--muted); }
 .mode-banner.surprise .btn { margin-left: auto; }
 .surprise-note { text-align: center; margin-top: 6px; }
 

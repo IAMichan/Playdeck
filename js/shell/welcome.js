@@ -75,6 +75,7 @@
       html.dataset.view = 'welcome';
       document.title = TITLE;
       window.scrollTo(0, 0);
+      if (S.tabbar) S.tabbar.update();
     },
     /** To the app; from then on the home screen skips the welcome page. */
     hide() {
@@ -82,6 +83,7 @@
       html.dataset.view = 'app';
       store.set('welcome', true);
       window.scrollTo(0, 0);
+      if (S.tabbar) S.tabbar.update();
     },
   };
   if (!el) return;
