@@ -548,6 +548,45 @@ button.wk-q:hover { border-color: var(--line-2); }
 /* changelog and credits (js/shell/credits.js) */
 .cr-tabs { align-self: flex-start; width: auto; }
 .made-by { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+/* ---------- unified multiplayer room (js/core/room.js & lobby.js) ---------- */
+.rm { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; width: 100%; }
+.rm-stage { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.rm-hero { display: flex; gap: 14px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.rm-hero p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.rm-sec { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.rm-sec h3 { margin: 0; font-size: 15px; }
+.rm-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.rm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rm-two .btn { justify-content: center; }
+.rm-joinrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rm-joinrow .btn, .rm-joinrow .input { height: 44px; margin: 0; }
+.rm-join { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
+.rm-join .input { min-width: 0; flex: 1; }
+.rm-crew { display: flex; flex-direction: column; gap: 6px; }
+.rm-pl { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--r-sm); background: var(--surface-2); transition: opacity .2s; }
+.rm-pl.off { opacity: .48; }
+.rm-pl b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rm-pl small { color: var(--muted); }
+.rm-ava { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--sc, var(--accent)); color: var(--p-paper, #fff); font-weight: 800; font-size: 14px; border: 2px solid var(--ill-ink, var(--ink)); }
+.rm-qr { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.rm-qr .qr-box { align-self: center; }
+.rm-code-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+.rm-join-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 10px; }
+.rm-join-qr[hidden] { display: none; }
+.rm-conn-warn { padding: 8px 12px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--warn, #D97706) 16%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn, #D97706) 45%, var(--line)); color: var(--ink); font-size: 13px; font-weight: 600; text-align: center; }
+.rm-conn-warn[hidden] { display: none; }
+.mb-conn { margin-left: auto; padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--warn, #D97706) 20%, var(--surface)); color: var(--ink); font-size: 11.5px; font-weight: 650; flex: none; }
+.mb-conn[hidden] { display: none; }
+.rm-race-list { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 10px 0; }
+.rm-race-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.rm-race-row.me { border-color: var(--ink); }
+.rm-race-row.win { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.rm-race-row.off { opacity: .55; }
+.rm-race-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.rm-race-rank { font-weight: 750; color: var(--muted); min-width: 24px; font-variant-numeric: tabular-nums; }
+.rm-race-val { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
 .made-by p { margin: 0 0 4px; }
 .made-by a, .cl-main a, .cr-main a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

@@ -32,7 +32,7 @@
     if (session.surprise) stage.appendChild(h('div', { class: 'mode-banner surprise' }, S.art('dice'), h('span', null, h('b', null, T('Surprise!', 'Verrassing!')), T(` · +${App.progress.SURPRISE_XP} XP bonus when you finish this round`, ` · +${App.progress.SURPRISE_XP} XP bonus als je dit potje uitspeelt`)),
       h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
-    else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session));
+    else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session, ctx));
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
     else if (App.levels.has(game)) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
@@ -142,17 +142,26 @@
   };
 
   /** Bar above the game showing which mode you are playing in. */
-  S.modeBanner = function (game, s) {
+  S.modeBanner = function (game, s, ctx) {
     const lv = Object.values(s.options || {}).join(' · ');
+    const n = s.room && s.room.players ? s.room.players.length : 2;
+    const link = s.room || s.net;
+    const connBadge = () => {
+      if (!link || !link.onStatus) return null;
+      const badge = h('span', { class: 'mb-conn', hidden: link.status !== 'reconnecting' }, T('Reconnecting…', 'Opnieuw verbinden…'));
+      const off = link.onStatus((st) => { badge.hidden = st !== 'reconnecting'; });
+      if (ctx && ctx.cleanup && typeof off === 'function') ctx.cleanup(off);
+      return badge;
+    };
     if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()),
       s.ranked ? T(' · everyone plays this puzzle today; only your first attempt counts', ' · iedereen speelt vandaag deze puzzel; alleen je eerste poging telt') : T(' · practice, your first attempt already counts', ' · oefenen, je eerste poging telt al')));
     if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
-    if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))));
+    if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
     if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander'))),
       s.async && s.async.status !== 'done' ? h('button', { class: 'btn sm', onclick: () => S.turns.resign() }, T('Resign', 'Opgeven')) : null);
-    if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), T(' · against ', ' · tegen ') + (s.opponent || T('opponent', 'tegenstander'))));
+    if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · against ', ' · tegen ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
     if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), ' · ' + (s.player ? s.player.avatar + ' ' + s.player.name + T("'s turn", ' is aan de beurt') : '')));
-    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')));
+    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')), connBadge());
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
   };

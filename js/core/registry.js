@@ -30,7 +30,8 @@
     duel: 'boolean', // false = no duel codes (on by default when score exists)
     players: 'object', // { min, max } players on one device (ctx.players)
     setup: 'boolean', // true = the game picks players/opponent itself (otherwise the shell shows 'Play together')
-    online: 'boolean', // playable via Nearby/Online (ctx.net), see js/core/turnbased.js
+    online: 'boolean', // playable via Nearby/Online (ctx.net / ctx.room), see js/core/turnbased.js
+    multiplayer: 'any', // true or { min?, max?, devicesOnly? }: uses ctx.multiplayer() (2..6+ devices Nearby & Online)
     async: 'boolean', // playable At your pace (taking turns via the server), see js/shell/turns.js
     surprise: 'boolean', // false = needs other players or devices: left out of 'Surprise me' on the home screen
     art: 'string', // illustrated game icon, SVG content for viewBox 0 0 48 48 (otherwise App.GAME_ART[id] or icon)
@@ -89,6 +90,10 @@
     if (g.score && (!['time', 'points', 'moves'].includes(g.score.unit) || !['min', 'max'].includes(g.score.better))) errors.push('"score" must be { unit: time|points|moves, better: min|max }');
     if (g.daily && !g.score) errors.push('"daily" requires "score"');
     if (g.players && !(g.players.min >= 1 && g.players.max >= g.players.min)) errors.push('"players" must be { min, max }');
+    if (g.multiplayer != null && typeof g.multiplayer !== 'boolean') {
+      if (typeof g.multiplayer !== 'object') errors.push('"multiplayer" must be true or { min?, max?, devicesOnly? }');
+      else if ((g.multiplayer.min != null && g.multiplayer.min < 2) || (g.multiplayer.max != null && g.multiplayer.max < (g.multiplayer.min || 2))) errors.push('"multiplayer" min/max must be >= 2 with max >= min');
+    }
     return errors;
   };
 

@@ -11,15 +11,26 @@
   const cfg = () => (App.config && App.config.online) || {};
 
   /** Call an sk_* function. With auth: as the player (Infaris Auth token), otherwise anonymously (read only). */
-  async function rpc(fn, args, auth) {
+  async function rpc(fn, args, auth, timeoutMs) {
     const c = cfg();
     if (!c.url || !c.key) throw new Error('offline');
     const bearer = auth ? (await App.cloud.onlineAuth()).token : c.key;
-    const res = await fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + bearer },
-      body: JSON.stringify(args || {}),
-    });
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs || 12000) : null;
+    let res;
+    try {
+      res = await fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + bearer },
+        body: JSON.stringify(args || {}),
+        signal: ctl ? ctl.signal : undefined,
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') { const err = new Error('timeout'); err.timeout = true; throw err; }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     const text = await res.text();
     let data = null;
     try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
@@ -57,13 +68,24 @@
     return pending;
   }
   /** Call as the player; if it now belongs to another user, take it over again first. */
-  async function call(fn, args) {
-    const run = async () => rpc(fn, Object.assign({ p_id: (await account()).id }, args), true);
+  async function call(fn, args, timeoutMs) {
+    const run = async () => rpc(fn, Object.assign({ p_id: (await account()).id }, args), true, timeoutMs);
     try { return await run(); } catch (e) {
       if (!/not owner/.test(e.message)) throw e;
       const a = P.get('online', null);
       if (a) P.set('online', Object.assign({}, a, { owner: null }));
       return run();
+    }
+  }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const isTerminal = (e) => !!(e && (/not in room|room not found|unauthorized/i.test(e.message || '') || (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429)));
+  async function sendReliable(fn, args) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try { return await call(fn, args, 10000); }
+      catch (e) {
+        if (attempt === 2 || isTerminal(e)) throw e;
+        await wait(attempt === 0 ? 300 : 800);
+      }
     }
   }
 
@@ -83,79 +105,138 @@
     return { p_on: on, p_hour: hour, p_tz: -new Date().getTimezoneOffset(), p_streak: App.progress.currentStreak(), p_last: s.lastDaily || null };
   }
 
-  /** Transport via the server (polling), same interface as App.net. */
+  /** Transport via the server (polling), same interface as App.net.
+      Sends are serialized with retry so rapid moves stay in order and survive brief network blips. */
   function roomTransport(room) {
     // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
     // even when polling fast, one player stays well below the Data API limit of 600 requests per minute
-    let after = 0, alive = true, timer = null, fails = 0, busy = false, active = Date.now();
-    const HOT = 250, CALM = 700, HOT_FOR = 60000;
-    const t = App.net.makeTransport(async (s) => {
+    let after = 0, alive = true, timer = null, fails = 0, rateHits = 0, busy = false, active = Date.now(), chain = Promise.resolve();
+    const HOT = 250, CALM = 750, HOT_FOR = 60000;
+    const t = App.net.makeTransport((s) => {
       active = Date.now();
-      try { await call('sk_room_send', { p_room: room, p_body: JSON.parse(s) }); }
-      catch (e) { App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); }
+      const body = JSON.parse(s);
+      chain = chain.then(() => sendReliable('sk_room_send', { p_room: room, p_body: body }))
+        .catch((e) => { if (alive && !/not in room/i.test((e && e.message) || '')) App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); });
     });
+    const stop = () => {
+      alive = false; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('online', wake);
+    };
     async function poll() {
       if (!alive || busy) return;
       busy = true; clearTimeout(timer);
       try {
-        const rows = await call('sk_room_poll', { p_room: room, p_after: after });
-        fails = 0;
+        const rows = await call('sk_room_poll', { p_room: room, p_after: after }, 8000);
+        fails = 0; rateHits = 0;
+        t._status('ok');
         (rows || []).forEach((r) => {
           if (r.id > after) after = r.id;
-          if (r.body) { active = Date.now(); t._receive(r.body); }
-          if (r.status === 'closed' && alive) { alive = false; t._closed(); }
+          if (r.body && alive) { active = Date.now(); t._receive(r.body); }
+          if (r.status === 'closed' && alive) { stop(); t._closed(); }
         });
-      } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
+      } catch (e) {
+        if (/not in room/i.test((e && e.message) || '')) { stop(); t._closed(); busy = false; return; }
+        if (e && e.status === 429) rateHits = Math.min(4, rateHits + 1);
+        else {
+          fails++;
+          if (fails >= 3) t._status('reconnecting');
+          if (fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg'));
+        }
+      }
       busy = false;
-      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
+      if (alive) {
+        const delay = document.hidden ? 3000 : rateHits ? Math.min(5000, 1500 * rateHits) : fails ? Math.min(4000, 1000 * fails) : Date.now() - active < HOT_FOR ? HOT : CALM;
+        timer = setTimeout(poll, delay);
+      }
     }
-    // back in the app: check right away instead of waiting for the slow background timer
-    const wake = () => { if (!document.hidden) { active = Date.now(); poll(); } };
+    // back in the app or network restored: check right away instead of waiting for the slow timer
+    const wake = () => { if (!document.hidden && navigator.onLine) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
     poll();
-    t.close = () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); call('sk_room_leave', { p_room: room }).catch(() => {}); };
+    t.close = () => {
+      if (!alive) return;
+      stop(); t._closed();
+      chain.then(() => call('sk_room_leave', { p_room: room }, 5000)).catch(() => {});
+    };
     return t;
   }
 
-  /** Party room transport (2 to 8 players, Escape room): like roomTransport, but every message has a sender and
+  /** Party room transport (2 to 8 players): like roomTransport, but every message has a sender and
       an optional recipient. send(obj, to) with to = player id, or null for everyone. onMessage(fn(body, from)).
-      Sends go one after another, so a quick series of moves arrives in order. */
+      Sends go one after another with retry, so a quick series of moves arrives in order. */
   function partyTransport(room, after) {
-    let alive = true, timer = null, fails = 0, busy = false, chain = Promise.resolve();
-    const handlers = [], closers = [], queue = [];
+    let alive = true, timer = null, fails = 0, rateHits = 0, busy = false, active = Date.now(), status = 'ok', chain = Promise.resolve();
+    const HOT = 280, CALM = 800, HOT_FOR = 45000;
+    const handlers = [], closers = [], statuses = [], queue = [];
+    const setStatus = (next) => { if (next !== status) { status = next; statuses.slice().forEach((fn) => fn(next)); } };
     const deliver = (m, from) => { if (!handlers.length) queue.push([m, from]); else handlers.slice().forEach((fn) => fn(m, from)); };
-    const closed = () => { if (!alive) return; alive = false; clearTimeout(timer); closers.forEach((fn) => fn()); };
+    const stop = () => {
+      alive = false; clearTimeout(timer);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('online', wake);
+    };
+    const closed = () => { if (!alive) return; stop(); setStatus('closed'); closers.slice().forEach((fn) => fn()); };
     async function poll() {
       if (!alive || busy) return;
       busy = true; clearTimeout(timer);
       try {
-        const rows = await call('sk_party_poll', { p_room: room, p_after: after });
-        fails = 0;
+        const rows = await call('sk_party_poll', { p_room: room, p_after: after }, 8000);
+        fails = 0; rateHits = 0;
+        setStatus('ok');
         (rows || []).forEach((r) => {
           if (r.id > after) after = r.id;
-          if (r.body && alive) deliver(r.body, r.sender);
+          if (r.body && alive) { active = Date.now(); deliver(r.body, r.sender); }
           if (r.status === 'closed') closed();
         });
-      } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
+      } catch (e) {
+        if (/not in room/i.test((e && e.message) || '')) { closed(); busy = false; return; }
+        if (e && e.status === 429) rateHits = Math.min(4, rateHits + 1);
+        else {
+          fails++;
+          if (fails >= 3) setStatus('reconnecting');
+          if (fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg'));
+        }
+      }
       busy = false;
-      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : 250);
+      if (alive) {
+        const delay = document.hidden ? 3000 : rateHits ? Math.min(5000, 1500 * rateHits) : fails ? Math.min(4000, 1000 * fails) : Date.now() - active < HOT_FOR ? HOT : CALM;
+        timer = setTimeout(poll, delay);
+      }
     }
-    const wake = () => { if (!document.hidden) poll(); };
+    const wake = () => { if (!document.hidden && navigator.onLine) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
+    window.addEventListener('online', wake);
     poll();
     return {
+      get closed() { return !alive; },
+      get status() { return status; },
       send(obj, to) {
+        active = Date.now();
         // also after close(): a goodbye sent just before closing still goes out
-        chain = chain.then(() => call('sk_party_send', { p_room: room, p_body: obj, p_to: to || null }))
-          .catch(() => App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')));
+        chain = chain.then(() => sendReliable('sk_party_send', { p_room: room, p_body: obj, p_to: to || null }))
+          .catch((e) => { if (alive && !/not in room/i.test((e && e.message) || '')) App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); });
         return chain;
       },
-      onMessage(fn) { handlers.push(fn); queue.splice(0).forEach(([m, f]) => fn(m, f)); },
-      onClose(fn) { closers.push(fn); },
+      onMessage(fn) {
+        handlers.push(fn);
+        queue.splice(0).forEach(([m, f]) => fn(m, f));
+        return () => { const i = handlers.indexOf(fn); if (i >= 0) handlers.splice(i, 1); };
+      },
+      onClose(fn) {
+        if (!alive) { fn(); return () => {}; }
+        closers.push(fn);
+        return () => { const i = closers.indexOf(fn); if (i >= 0) closers.splice(i, 1); };
+      },
+      onStatus(fn) {
+        statuses.push(fn);
+        return () => { const i = statuses.indexOf(fn); if (i >= 0) statuses.splice(i, 1); };
+      },
       close() {
         if (!alive) return;
-        alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake);
-        chain.then(() => call('sk_party_leave', { p_room: room })).catch(() => {});
+        stop(); setStatus('closed');
+        chain.then(() => call('sk_party_leave', { p_room: room }, 5000)).catch(() => {});
       },
     };
   }
@@ -243,13 +324,14 @@
     addFriend: (code) => call('sk_add_friend', { p_code: code }),
     topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
 
-    /** Rooms. Returns { info, transport }; info = { room, code, seed, options, host, opponent? } */
+    /** Rooms (2 players). Returns { info, transport }; info = { room, code, seed, options, host, opponent? } */
     async createRoom(game, options) {
       const info = await call('sk_room_create', { p_game: game.id, p_options: options || {}, p_public: false });
       return { info, transport: roomTransport(info.room) };
     },
     async joinRoom(code) {
       const info = await call('sk_room_join', { p_code: String(code).trim() });
+      if (!info || !info.room) throw new Error('room not found');
       return { info, transport: roomTransport(info.room) };
     },
     async quickmatch(game, options) {
@@ -257,16 +339,46 @@
       return { info, transport: roomTransport(info.room) };
     },
 
-    /** Party rooms (2 to 8 players). info = { room, code, seed, host, me, hostId?, hostName?, hostAvatar? } */
+    /** Party rooms (2 to 8 players). info = { room, code, game, seed, options, host, me, hostId?, hostName?, hostAvatar? } */
     party: {
       async create(game, options) {
-        const info = await call('sk_party_create', { p_game: game.id, p_options: options || {} });
-        return { info, transport: partyTransport(info.room, info.after || 0) };
+        try {
+          const info = await call('sk_party_create', { p_game: game.id, p_options: options || {} });
+          if (!info || !info.room) throw new Error('room not created');
+          return { info, transport: partyTransport(info.room, info.after || 0) };
+        } catch (e) {
+          if ((e && e.status === 404) || /function|schema/i.test((e && e.message) || '')) e.partyUnsupported = true;
+          throw e;
+        }
       },
       async join(code) {
-        const info = await call('sk_party_join', { p_code: String(code).trim() });
-        return { info, transport: partyTransport(info.room, info.after || 0) };
+        try {
+          const info = await call('sk_party_join', { p_code: String(code).trim() });
+          if (!info || !info.room) throw new Error('room not found');
+          return { info, transport: partyTransport(info.room, info.after || 0) };
+        } catch (e) {
+          if ((e && e.status === 404) || /function|schema/i.test((e && e.message) || '')) e.partyUnsupported = true;
+          throw e;
+        }
       },
+    },
+
+    /** Join any open room by code (works for both 2-player rooms and 2–8 player party rooms). */
+    async joinAny(code) {
+      const clean = String(code || '').trim();
+      try {
+        const r = await App.online.joinRoom(clean);
+        return Object.assign({ kind: 'room' }, r);
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || /offline|network|failed to fetch|timed out/i.test(e.message || ''))) throw e;
+        try {
+          const r = await App.online.party.join(clean);
+          return Object.assign({ kind: 'party' }, r);
+        } catch (e2) {
+          if (e2 && e2.partyUnsupported) throw e;
+          throw e2;
+        }
+      }
     },
 
     /** At your pace: turn-based games each player plays whenever it suits them. The server stores the moves. */

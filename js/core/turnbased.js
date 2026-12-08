@@ -68,12 +68,14 @@
 
   const css = `
   .tb-players { display: flex; gap: 8px; width: 100%; max-width: 520px; }
-  .tb-player { flex: 1; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color .2s, box-shadow .2s; min-width: 0; }
+  .tb-player { flex: 1; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color .2s, box-shadow .2s, opacity .2s; min-width: 0; }
+  .tb-player.gone { opacity: .48; }
   .tb-player > div { min-width: 0; }
   .tb-player b { display: block; font-size: 14px; font-weight: 620; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tb-player small { display: block; font-size: 11.5px; color: var(--muted); }
   .tb-player .sw { width: 14px; height: 14px; border-radius: 50%; flex: none; }
   .tb-player.turn { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .tb-players:has(.tb-player:nth-child(4)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
   @media (max-width: 520px) { .tb-players:has(.tb-player:nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; } }
   .tb-player .sc { margin-left: auto; font-weight: 680; font-variant-numeric: tabular-nums; font-size: 17px; }
   .tb-setup { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; }
@@ -86,6 +88,8 @@
   .tb-opts { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 6px 0 4px; }
   .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
+
+  const boardGames = new Set();
 
   /** Default levels for a board game: 30 rounds against an ever stronger computer,
       across the variants of the game. A game can pass its own `levels` (or false for no levels). */
@@ -145,6 +149,13 @@
       const TB_ART = { bolt: 'robot', users: 'friends', wifi: 'nearby', globe: 'online' };
       const modeBtn = (ic, title, sub, fn, color) => h('button', { class: 'tb-mode', onclick: fn },
         App.shell.art ? App.shell.art(TB_ART[ic] || ic, 'tb-art') : h('div', { class: 'gi', style: { '--c': color || 'var(--accent)' } }, icon(ic)), h('div', null, h('b', null, title), h('small', null, sub)), icon('arrowR', 'chev'));
+      const maxP = Math.min(6, game.players.max || 2);
+      const nearbySub = maxP > 2
+        ? T(`2 to ${maxP} devices, no internet needed`, `2 tot ${maxP} toestellen, geen internet nodig`)
+        : T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig');
+      const onlineSub = maxP > 2
+        ? T(`Play with up to ${maxP} friends from afar`, `Speel met tot ${maxP} vrienden op afstand`)
+        : T('Play a friend from afar', 'Speel tegen een vriend op afstand');
       root.append(h('div', { class: 'tb-setup' },
         ...optionControls(ctx),
         h('div', { class: 'tb-opts' }, h('label', null, T('Computer', 'Computer')), ctx.optionSeg('ai', AI_LEVELS, '1')),
@@ -154,8 +165,8 @@
           startMatch(root, ctx, { kind: 'ai', level: lv, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }, 'var(--c-arcade)'),
         modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-board)'),
-        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), T('Two devices, no internet needed', 'Twee toestellen, geen internet nodig'), () => App.shell.go('#/nearby/' + game.id), 'var(--c-words)') : null,
-        game.online ? modeBtn('globe', 'Online', T('Play a friend from afar', 'Speel tegen een vriend op afstand'), () => App.shell.go('#/online/' + game.id), 'var(--c-cards)') : null,
+        game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), nearbySub, () => App.shell.go('#/nearby/' + game.id), 'var(--c-words)') : null,
+        game.online ? modeBtn('globe', 'Online', onlineSub, () => App.shell.go('#/online/' + game.id), 'var(--c-cards)') : null,
         game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/turns/new/' + game.id), 'var(--c-logic)') : null));
     }
 
@@ -223,9 +234,11 @@
         return r;
       }
       function play(m, local) {
+        const moveIdx = played;
         const r = step(m);
         App.sfx.tap();
-        if (local && cfg.net) cfg.net.send({ t: 'move', n: history.length - 1, m });
+        const link = cfg.room || cfg.net;
+        if (local && link) link.send({ t: 'move', n: history.length - 1, p: moveIdx, m });
         if (local && cfg.onMove) cfg.onMove(m, played - 1, state.turn, r ? r.winner : null);
         if (r) return end(r);
         render();
@@ -266,9 +279,10 @@
       }
       let flushEnd = () => {};
       const round = cfg.round || 0;
+      const link = cfg.room || cfg.net;
       function rematch() {
         if (cfg.onRematch) { flushEnd(); return cfg.onRematch(); }
-        if (cfg.net) cfg.net.send({ t: 'rematch', r: round + 1 });
+        if (link) link.send({ t: 'rematch', r: round + 1 });
         doRematch();
       }
       function doRematch() {
@@ -277,8 +291,8 @@
         root.replaceChildren();
         // alternate who starts by rotating the player order for local and AI
         const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
-        if (cfg.net) next.seed = (cfg.seed + 1) >>> 0;
-        if (!cfg.net) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
+        if (link) next.seed = (cfg.seed + 1) >>> 0;
+        if (!link) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
         ctx.finishedReset && ctx.finishedReset();
         startMatch(root, ctx, next);
       }
@@ -293,26 +307,37 @@
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));
       }
-      if (cfg.net) {
-        // a transport outlives a single round: register the handlers once
+      if (link) {
+        // a transport/room outlives a single round: register the handlers once
         // and let them always serve the current round, otherwise they pile up with every rematch
-        const net = cfg.net;
-        net._tb = {
-          msg(msg) {
+        link._tb = {
+          msg(msg, fromSeat) {
+            if (!msg) return;
             if (msg.t === 'move' && !over) {
+              if (fromSeat != null && fromSeat !== state.turn) return console.warn('out-of-turn move ignored', fromSeat, state.turn, msg);
+              if (msg.p != null && msg.p !== played) return console.warn('stale move ignored', msg.p, played);
               if (!legal(state, msg.m)) return console.warn('invalid move from opponent', msg);
               play(msg.m, false);
             } else if (msg.t === 'rematch') {
-              // both players can press rematch at the same time: only a newer round counts
+              // several players can press rematch at the same time: only a newer round counts
               if ((msg.r == null ? round + 1 : msg.r) > round) doRematch();
-            } else if (msg.t === 'bye') App.toast((players.find((p) => p.remote) || {}).name + T(' has left the game', ' heeft het spel verlaten'));
+            } else if (msg.t === 'bye' && !cfg.room) {
+              App.toast((players.find((p) => p.remote) || {}).name + T(' has left the game', ' heeft het spel verlaten'));
+            }
           },
-          close() { if (!over) App.toast(T('Connection lost', 'Verbinding verbroken')); },
+          leave(p) {
+            if (p && chips[p.seat]) chips[p.seat].classList.add('gone');
+            App.toast(((p && p.name) || T('A player', 'Een speler')) + T(' has left the game', ' heeft het spel verlaten'));
+          },
+          close(reason) {
+            if (!over && reason !== 'local') App.toast(T('Connection lost', 'Verbinding verbroken'));
+          },
         };
-        if (!net._tbBound) {
-          net._tbBound = true;
-          net.onMessage((msg) => net._tb.msg(msg));
-          net.onClose && net.onClose(() => net._tb.close());
+        if (!link._tbBound) {
+          link._tbBound = true;
+          link.onMessage((msg, fromSeat) => link._tb.msg(msg, fromSeat));
+          if (cfg.room && cfg.room.onLeave) cfg.room.onLeave((p) => link._tb.leave(p));
+          link.onClose && link.onClose((reason) => link._tb.close(reason));
         }
       }
       // At your pace: silently replay earlier moves
@@ -358,9 +383,17 @@
       return m;
     }
 
-    /* ---------- Nearby / Online: the transport comes from the lobby ---------- */
+    /* ---------- Nearby / Online: the room or transport comes from the lobby ---------- */
     function startNet(root, ctx) {
-      const net = ctx.net, s = ctx.session;
+      const room = ctx.room, net = ctx.net, s = ctx.session;
+      if (room) {
+        const players = room.players.map((p) => Object.assign({}, p));
+        const seed = room.seed != null ? room.seed : s.seed;
+        const options = Object.assign(readOptions(ctx), room.options || s.options || {});
+        startMatch(root, ctx, { kind: 'net', room, seed, options, players, seat: room.seat });
+        ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
+        return;
+      }
       if (!net) { root.append(h('p', { class: 'g-msg' }, T('No connection.', 'Geen verbinding.'))); return; }
       const me = App.profile.active();
       const meP = { name: me.name, avatar: me.avatar, color: me.color, local: true };
@@ -370,9 +403,9 @@
       ctx.cleanup(() => { try { net.send({ t: 'bye' }); } catch (e) {} });
     }
 
-    App.register(game);
+    if (App.register(game)) boardGames.add(game.id);
     return game;
   };
 
-  App.turnbased = { minimaxAI };
+  App.turnbased = { minimaxAI, has: (g) => !!(g && boardGames.has(g.id)) };
 })(window.App);
