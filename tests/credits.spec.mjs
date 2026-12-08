@@ -20,7 +20,8 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await page.locator('.settings-row', { hasText: 'Changelog' }).getByRole('button').click();
   await expect(page).toHaveURL(/#\/changelog$/);
   await expect(page.locator('.cl-row').first()).toBeVisible();
-  expect(await page.locator('.cl-row').count()).toBe(gameIds.length);
+  const totalEntries = await page.evaluate(() => App.games.reduce((n, g) => n + 1 + (g.changes ? g.changes.length : 0), 0));
+  expect(await page.locator('.cl-row').count()).toBe(totalEntries);
   await expect(page.locator('.cl-row', { hasText: 'Sudoku' })).toContainText('Added by @IAMichan');
   await expect(page.locator('.cl-row a').first()).toHaveAttribute('href', 'https://github.com/IAMichan');
 
@@ -58,8 +59,12 @@ test('the gear in a game shows its settings, its makers and every change', async
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/sudoku');
-  await page.evaluate(() => {
+  const base = await page.evaluate(() => {
+    const other = App.games.filter((g) => g.id !== 'sudoku');
+    const total = other.reduce((n, g) => n + (g.changes ? g.changes.length : 0), 0);
+    const byMaker = other.reduce((n, g) => n + (g.changes || []).filter((c) => (Array.isArray(c.by) ? c.by : [c.by]).includes('IAMichan')).length, 0);
     App.byId.sudoku.changes = Array.from({ length: 6 }, (_, i) => ({ by: i % 2 ? 'helper-one' : ['helper-two', 'IAMichan'], date: '2026-12-1' + i, what: 'Change ' + (i + 1) }));
+    return { total, byMaker };
   });
   await page.getByRole('button', { name: 'Game settings' }).click();
   const dlg = page.locator('.modal');
@@ -83,10 +88,10 @@ test('the gear in a game shows its settings, its makers and every change', async
   await page.getByRole('button', { name: 'How to play' }).click();
   await expect(page.locator('.made-by')).toContainText('improved by @helper-one and @helper-two');
   await page.locator('.made-by').getByRole('button', { name: 'All credits' }).click();
-  await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText('3 changes');
+  await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText(`${base.byMaker + 3} changes`);
   await expect(page.locator('.pg-sec', { hasText: 'Improved by' }).locator('.cr-maker')).toHaveCount(2);
   await page.getByRole('button', { name: 'New games' }).click();
-  await expect(page.locator('.cl-row.cl-change')).toHaveCount(6);
+  await expect(page.locator('.cl-row.cl-change')).toHaveCount(base.total + 6);
   await expect(page.locator('.cl-row.cl-change').first()).toContainText('Changed by @helper-one');
   expect(errors).toEqual([]);
 });
