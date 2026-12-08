@@ -13,7 +13,16 @@ export function watchErrors(page) {
   return errors;
 }
 
-/** Skips the first-play introduction. */
+/** Skips the first-play introduction. Also keeps tests off the real Realtime server: its WebSocket goes to a stub
+    that never answers, so the app keeps polling as without Realtime (tests that test Realtime route it themselves). */
 export async function skipIntros(page) {
+  await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {}); // also for pages opened later
   await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), gameIds);
+}
+
+/** Games load lazily (js/core/loader.js): load these game files before a test reads their internals (App.byId.x.rules). */
+export async function loadGames(page, ids) {
+  await page.waitForFunction(() => window.App && App.loadGame);
+  const ok = await page.evaluate((ids) => Promise.all(ids.map((id) => App.loadGame(id))).then((gs) => gs.every(Boolean)), ids);
+  if (!ok) throw new Error('could not load ' + ids.join(', '));
 }

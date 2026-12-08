@@ -30,6 +30,7 @@ export function games() {
   const ctx = vm.createContext({ window: { App }, self: {}, App, console, crypto: globalThis.crypto });
   for (const f of ['js/core/rng.js', 'js/shell/gameart.js', 'js/games/registry.js']) vm.runInContext(read(f), ctx, { filename: f });
   const ids = ctx.self.PLAYDECK_GAMES || [];
+  for (const name of ctx.self.PLAYDECK_DATA || []) vm.runInContext(read(`js/data/${name}.js`), ctx, { filename: name });
   for (const id of ids) {
     try { vm.runInContext(read(`js/games/${id}.js`), ctx, { filename: id }); }
     catch (e) { console.warn(`note: ${id}.js not read for the welcome page (${e.message})`); }

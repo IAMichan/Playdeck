@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { root, siteVersion, swSource } from './version.mjs';
 import { renderIndex, robotsTxt, sitemapXml } from './seo.mjs';
 import { headersFile, securityTxt } from './headers.mjs';
+import { META_FILE, metaSource } from './meta.mjs';
+import { fileHashes } from './hashes.mjs';
 
 const dist = join(root, 'dist');
 export const SITE = ['index.html', 'over', 'sw.js', 'manifest.webmanifest', 'css', 'js', 'icons', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
@@ -17,7 +19,8 @@ export const SITE = ['index.html', 'over', 'sw.js', 'manifest.webmanifest', 'css
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 for (const f of SITE) cpSync(join(root, f), join(dist, f), { recursive: true });
-writeFileSync(join(dist, 'sw.js'), swSource());
+writeFileSync(join(dist, META_FILE), metaSource());
+writeFileSync(join(dist, 'sw.js'), swSource(fileHashes()));
 writeFileSync(join(dist, 'index.html'), renderIndex());
 writeFileSync(join(dist, 'robots.txt'), robotsTxt());
 writeFileSync(join(dist, 'sitemap.xml'), sitemapXml());

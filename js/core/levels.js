@@ -36,7 +36,8 @@
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   App.levels = {
-    has: (game) => !!(game && game.levels && game.levels.count > 0 && typeof game.levels.get === 'function'),
+    // a game that isn't loaded yet (js/core/loader.js) only has count and worlds; levels.get comes with the game file
+    has: (game) => !!(game && game.levels && game.levels.count > 0 && (typeof game.levels.get === 'function' || (App.loaded && !App.loaded(game)))),
     cfg,
     /** { n: stars } of the active profile. */
     data: (id) => P.get(key(id), {}),

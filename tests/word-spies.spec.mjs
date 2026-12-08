@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, skipIntros } from './helpers.mjs';
+import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Word Spies duo on two devices, over App.net.loopback(): the host is mounted by the shell,
    the guest is a second game instance on the same page with its own context.
@@ -9,6 +9,7 @@ test('Word Spies duo: hint, tap, turn, lose, win and leave', async ({ page }) =>
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./');
+  await loadGames(page, ['word-spies']);
   await page.evaluate(() => {
     const game = App.byId['word-spies'];
     const [a, b] = App.net.loopback();

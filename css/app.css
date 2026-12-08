@@ -420,3 +420,14 @@ svg { display: block; }
 /* ---------- Streak reminder (Settings) ---------- */
 .remind-ctrl { display: flex; align-items: center; gap: 10px; }
 .remind-hour { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; }
+
+/* sync status in the top bar (js/shell/chrome.js): only shown while offline or while changes wait to be sent */
+.sync-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sync-chip[hidden] { display: none; }
+.sync-chip svg { width: 16px; height: 16px; }
+.sync-chip b { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--surface-2); color: var(--ink); font-size: 11px; display: inline-grid; place-items: center; }
+.sync-chip.off { color: var(--warn); }
+.sync-chip.busy svg { animation: sync-pulse 1.2s ease-in-out infinite; }
+@keyframes sync-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .sync-chip.busy svg { animation: none; } }
+@media (max-width: 420px) { .sync-chip > span { display: none; } }

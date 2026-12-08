@@ -25,9 +25,115 @@
   };
   const opp = (r) => r.players[1 - r.seat] || null;
 
+  /* ---------- outbox: moves that still have to reach the server ----------
+     A move goes into the outbox first and leaves it once the server has it. The outbox is in localStorage (per player,
+     outside "playdeck:", so it isn't synced to other devices), so a move made without a connection survives closing the
+     app: it is sent as soon as there is a connection again (on start, when the app comes back into view, when the
+     browser goes online, and on a timer). Reopening the game shows your move right away.
+     Every move is also copied to IndexedDB (store 'outbox', see js/core/idb.js) with what the service worker needs to
+     send it by itself (player id and secret, the server address): where the browser has Background Sync, the move goes
+     out as soon as there is a connection, also with the app closed (sw.js, sk_async_move_secret). Whoever sends first
+     wins; the server takes the same move only once, and the other side then sees it is already there. */
+  const OUTBOX = () => 'playdeck-outbox:' + App.profile.active().id;
+  const DB = self.PlaydeckDB;
+  const recKey = (id, n) => App.profile.active().id + '|' + id + '|' + n;
+  /** The copy for the service worker: only with an online player (id and secret) and a configured server. */
+  function mirror(id, q) {
+    const a = App.profile.get('online', null), c = (App.config && App.config.online) || {};
+    if (!DB || !a || !a.id || !a.secret || !c.url) return;
+    DB.set('outbox', recKey(id, q.n), { profile: App.profile.active().id, game: id, n: q.n, mv: q.mv, next: q.next, winner: q.winner,
+      player: a.id, secret: a.secret, url: c.url, key: c.key, at: Date.now() }).catch(() => {});
+  }
+  const unmirror = (id, list) => { if (DB) list.forEach((q) => DB.del('outbox', recKey(id, q.n)).catch(() => {})); };
+  const outbox = {
+    all() { try { return JSON.parse(localStorage.getItem(OUTBOX())) || {}; } catch (e) { return {}; } },
+    save(o) {
+      Object.keys(o).forEach((id) => { if (!o[id] || !o[id].length) delete o[id]; });
+      try { if (Object.keys(o).length) localStorage.setItem(OUTBOX(), JSON.stringify(o)); else localStorage.removeItem(OUTBOX()); } catch (e) {}
+    },
+    pending: (id) => outbox.all()[id] || [],
+    count: () => Object.values(outbox.all()).reduce((n, q) => n + q.length, 0),
+    add(id, q) { const o = outbox.all(); (o[id] = o[id] || []).push(q); outbox.save(o); mirror(id, q); },
+    shift(id) { const o = outbox.all(); if (o[id]) unmirror(id, o[id].splice(0, 1)); outbox.save(o); },
+    drop(id) { const o = outbox.all(); unmirror(id, o[id] || []); delete o[id]; outbox.save(o); },
+  };
+  /** Ask the browser to wake the service worker as soon as there is a connection (Background Sync, Chrome and Edge). */
+  function backgroundSend() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then((reg) => reg.sync && reg.sync.register('pd-outbox')).catch(() => {});
+  }
+  let flushing = null, retryTimer = null, retryMs = 5000;
+  const CONFLICT = /out of sync|not your turn|not active|not found/;
+  /** Send everything in the outbox, oldest first. Resolves to true when it is empty. */
+  function flushOutbox() {
+    if (flushing) return flushing;
+    clearTimeout(retryTimer);
+    flushing = (async () => {
+      for (;;) {
+        const o = outbox.all(), id = Object.keys(o)[0];
+        if (!id) return true;
+        if (!App.online.enabled()) return false;
+        const q = o[id][0];
+        try {
+          await App.online.async.move(id, q.n, q.mv, q.next, q.winner);
+        } catch (e) {
+          if (!CONFLICT.test(e.message)) return false; // no connection: later
+          // the server may already have this move (the answer got lost on the way): then it's sent
+          const d = await App.online.async.get(id, q.n).catch(() => null);
+          if (!d) return false;
+          if (!(d.moves && d.moves.length && JSON.stringify(d.moves[0]) === JSON.stringify(q.mv))) {
+            outbox.drop(id);
+            App.toast(T('This game has changed in the meantime', 'Dit potje is intussen veranderd'));
+            if (live && live.id === id) live.reload();
+            continue;
+          }
+        }
+        outbox.shift(id);
+        retryMs = 5000;
+        if (live && live.id === id) live.sent(q);
+      }
+    })().catch(() => false).then((empty) => {
+      flushing = null;
+      if (!empty && outbox.count()) { retryTimer = setTimeout(flushOutbox, retryMs); retryMs = Math.min(retryMs * 2, 60000); backgroundSend(); }
+      if (S.syncState) S.syncState.update();
+      return empty;
+    });
+    return flushing;
+  }
+  S.turnsOutbox = { count: outbox.count, flush: flushOutbox, pending: (id) => outbox.pending(id) };
+
+  /* Last known list and games, per player (localStorage, not synced): without a connection you still see your games,
+     open them and make your move; it waits in the outbox. */
+  const SEEN = () => 'playdeck-turns:' + App.profile.active().id;
+  const seen = {
+    get() { try { return JSON.parse(localStorage.getItem(SEEN())) || { list: null, games: {} }; } catch (e) { return { list: null, games: {} }; } },
+    put(fn) { const d = seen.get(); fn(d); try { localStorage.setItem(SEEN(), JSON.stringify(d)); } catch (e) {} },
+    list(rows) { seen.put((d) => { d.list = rows; const ids = new Set(rows.map((r) => r.id)); Object.keys(d.games).forEach((id) => { if (!ids.has(id)) delete d.games[id]; }); }); },
+    game(a) { seen.put((d) => { d.games[a.id] = a; }); },
+    /** The list as last seen, with what each opened game showed since (newer); null if there is nothing. */
+    rows() {
+      const d = seen.get(), by = {};
+      (d.list || []).forEach((r) => (by[r.id] = r));
+      Object.values(d.games).forEach((a) => { if (!by[a.id] || String(a.updated_at) >= String(by[a.id].updated_at)) { const { moves, ...r } = a; by[a.id] = r; } });
+      const rows = Object.values(by);
+      return rows.length ? rows : null;
+    },
+  };
+  /** The game with the moves that are still in the outbox: you see your own move, also before the server has it. */
+  function withPending(a) {
+    const moves = (a.moves || []).slice(), keep = [];
+    outbox.pending(a.id).forEach((q) => { if (q.n === moves.length) { moves.push(q.mv); keep.push(q); } });
+    if (keep.length !== outbox.pending(a.id).length) { const o = outbox.all(); const kept = new Set(keep.map((q) => q.n)); unmirror(a.id, (o[a.id] || []).filter((q) => !kept.has(q.n))); o[a.id] = keep; outbox.save(o); }
+    return Object.assign({}, a, { moves, n: moves.length });
+  }
+  window.addEventListener('online', () => { retryMs = 5000; flushOutbox(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && outbox.count()) flushOutbox(); });
+  App.ready.then(() => { if (outbox.count()) setTimeout(flushOutbox, 1000); });
+
   S.turnsCleanup = function () {
     if (!live) return;
     clearTimeout(live.timer);
+    if (live.signal) live.signal.close();
     document.removeEventListener('visibilitychange', live.wake);
     live = null;
   };
@@ -115,10 +221,18 @@
   function badge(n) { try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {} }
 
   // background check: every minute while the app is open, and right away on return
-  let pollTimer = null;
+  // Realtime: any change in one of your games (RLS only lets your own through) checks the inbox right away;
+  // the minute timer is then a slow safety net
+  let pollTimer = null, inboxSignal = null, soon = null;
   function loop() {
     clearTimeout(pollTimer);
-    N.poll().finally(() => { pollTimer = setTimeout(loop, document.hidden ? 120000 : 60000); });
+    if (!inboxSignal && App.realtime && App.profile.get('online', null)) {
+      // only games with this player in them (one filter per column: Realtime filters on one column), not every open game
+      const me = App.profile.get('online', null).id;
+      inboxSignal = App.realtime.listen('pd:inbox:' + me, [{ event: 'UPDATE', table: 'sk_async', filter: 'p0=eq.' + me }, { event: '*', table: 'sk_async', filter: 'p1=eq.' + me }],
+        () => { clearTimeout(soon); soon = setTimeout(loop, 300); });
+    }
+    N.poll().finally(() => { pollTimer = setTimeout(loop, document.hidden ? 120000 : inboxSignal && inboxSignal.live() ? 300000 : 60000); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loop(); });
   App.ready.then(() => { if (App.profile.get('online', null)) { loop(); if (N.state() === 'granted') N.background(); } });
@@ -143,8 +257,9 @@
   }
 
   S.screens.turns = function (root, param) {
-    if (!App.online.enabled()) return offline(root);
     const [sub, arg] = String(param || '').split('/');
+    const cached = seen.rows();
+    if (!App.online.enabled() && !(App.online.configured() && cached && !sub)) return offline(root);
     if (sub === 'new') return newScreen(root, arg && App.byId[arg]);
     if (sub === 'join') return joinScreen(root, arg);
     const list = h('div', { class: 'tn-list' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
@@ -160,23 +275,32 @@
     document.removeEventListener('visibilitychange', S.turns._again || again);
     S.turns._again = again;
     document.addEventListener('visibilitychange', again);
-    App.online.async.list().then((rows) => {
+    const show = (rows, stale) => {
+      // a move in the outbox already counts as made
+      rows = rows.map((r) => (outbox.pending(r.id).length && r.my_turn ? Object.assign({}, r, { my_turn: false, sending: true }) : r));
       const mine = rows.filter((r) => r.my_turn), wait = rows.filter((r) => r.status === 'active' && !r.my_turn),
         open = rows.filter((r) => r.status === 'open'), done = rows.filter((r) => r.status === 'done');
-      App.profile.set('turns:inbox', { my_turn: mine.length, games: mine.map((r) => ({ id: r.id, game: r.game, updated_at: r.updated_at, from: (opp(r) || {}).name })) });
-      badge(mine.length);
+      if (!stale) {
+        App.profile.set('turns:inbox', { my_turn: mine.length, games: mine.map((r) => ({ id: r.id, game: r.game, updated_at: r.updated_at, from: (opp(r) || {}).name })) });
+        badge(mine.length);
+      }
       const sec = (title, items) => (items.length ? h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, title), h('div', { class: 'tn-rows' }, items.map(row))) : null);
       list.replaceChildren(...[
         sec(T('Your move', 'Jij bent aan zet'), mine), sec(T('Waiting for the other player', 'Wachten op de ander'), wait), sec(T('Invitations', 'Uitnodigingen'), open), sec(T('Finished', 'Afgelopen'), done.slice(0, 10)),
       ].filter(Boolean));
       if (!rows.length) list.replaceChildren(h('p', { class: 'pg-note' }, T('No games yet. Start one against a friend; you\'ll see here when it\'s your turn.', 'Nog geen potjes. Begin er een tegen een vriend; je ziet hier wanneer je aan zet bent.')));
-    }).catch((e) => list.replaceChildren(h('p', { class: 'pg-note' }, T('Couldn\'t load your games. Check your connection.', 'Kon je potjes niet laden. Controleer je verbinding.'))));
+      if (stale) list.prepend(h('p', { class: 'pg-note tn-stale' }, T('No connection. These are your games as you last saw them; moves you make now are sent as soon as you\'re back online.', 'Geen verbinding. Dit zijn je potjes zoals je ze het laatst zag; zetten die je nu doet gaan zodra je weer verbinding hebt.')));
+    };
+    if (!App.online.enabled()) return show(cached, true);
+    App.online.async.list().then((rows) => { seen.list(rows); show(rows, false); })
+      .catch(() => (cached ? show(cached, true) : list.replaceChildren(h('p', { class: 'pg-note' }, T('Couldn\'t load your games. Check your connection.', 'Kon je potjes niet laden. Controleer je verbinding.')))));
   };
 
   function row(r) {
     const g = App.byId[r.game], o = opp(r);
     const status = r.status === 'open' ? T('Code ', 'Code ') + r.code + T(' · waiting for someone to join', ' · wacht tot iemand meedoet')
       : r.status === 'done' ? (r.winner === -1 ? T('Draw', 'Gelijkspel') : r.winner === r.seat ? T('Won', 'Gewonnen') : T('Lost', 'Verloren')) + (r.resigned != null ? (r.resigned === r.seat ? T(', resigned', ', opgegeven') : ', ' + (o ? o.name : T('the other player', 'de ander')) + T(' resigned', ' gaf op')) : '')
+      : r.sending ? T('Your move is sent as soon as you\'re online', 'Je zet gaat zodra je online bent')
       : (r.my_turn ? T('Your move', 'Jij bent aan zet') : (o ? o.name : T('The other player', 'De ander')) + T('\'s move', ' is aan zet')) + ' · ' + ago(r.updated_at);
     const open = () => (r.status === 'open' ? shareInvite(g, r) : S.go('#/turn/' + r.id));
     return h('button', { class: 'tn-row' + (r.my_turn ? ' mine' : '') + (r.status === 'done' ? ' done' : ''), onclick: open },
@@ -260,26 +384,46 @@
 
   /* ---------- a game ---------- */
   S.screens.turn = function (root, id) {
-    if (!App.online.enabled()) return offline(root);
+    const cached = seen.get().games[id];
+    if (!App.online.enabled() && !(App.online.configured() && cached)) return offline(root);
     S.page(root, T('At your pace', 'Op je gemak'), null, [h('p', { class: 'pg-note' }, T('Loading game…', 'Potje laden…'))], { back: () => S.go('#/turns') });
-    App.online.async.get(id, 0).then((a) => {
+    const open = (a) => {
       const game = App.byId[a.game];
       if (!game) { App.toast(T('This game isn\'t on this device. Update the app.', 'Dit spel staat niet op dit toestel. Werk de app bij.')); return S.go('#/turns'); }
       if (location.hash !== '#/turn/' + id) return; // navigated away in the meantime
-      play(root, game, a);
-    }).catch(() => { App.toast(T('Couldn\'t load the game', 'Kon het potje niet laden')); S.go('#/turns'); });
+      play(root, game, withPending(a), a.moves || []);
+    };
+    // without a connection: the game as you last saw it (the other player's new moves come in once you're online)
+    if (!App.online.enabled()) return open(cached);
+    App.online.async.get(id, 0).then((a) => { seen.game(a); open(a); })
+      .catch(() => { if (cached) return open(cached); App.toast(T('Couldn\'t load the game', 'Kon het potje niet laden')); S.go('#/turns'); });
   };
 
-  function play(root, game, a) {
+  function play(root, game, a, confirmed) {
     S.turnsCleanup();
-    const L = live = { id: a.id, a, game, m: null, timer: null, queue: [], sending: false, warned: false, markDone: () => {} };
+    const L = live = { id: a.id, a, game, m: null, timer: null, warned: false, markDone: () => {} };
     const reload = () => { if (live === L) S.go('#/turn/' + a.id); };
+    L.reload = reload;
+    // the moves the server has (without the outbox): what the offline copy of this game keeps
+    L.confirmed = confirmed.slice();
+    L.remember = () => seen.game(Object.assign({}, a, { moves: L.confirmed, n: L.confirmed.length }));
+    /** The server has a move from the outbox. */
+    L.sent = (q) => {
+      L.warned = false;
+      L.confirmed.push(q.mv); L.remember();
+      if (!outbox.pending(a.id).length && q.winner == null) App.toast(((a.players[1 - a.seat] || {}).name || T('The other player', 'De ander')) + T(' gets a notification', ' krijgt een melding'), 1800);
+      schedule(4000);
+    };
     const hooks = {
       attach(m, markDone) { L.m = m; L.markDone = markDone; schedule(1500); },
       send(mv, n, next, winner) {
-        L.queue.push({ mv, n, next, winner });
+        outbox.add(a.id, { mv, n, next, winner });
         if (winner != null) L.markDone();
-        flush();
+        flushOutbox().then((empty) => {
+          if (empty || live !== L || L.warned || !outbox.pending(a.id).length) return;
+          L.warned = true;
+          App.toast(T('Move saved. It will be sent as soon as you\'re back online.', 'Zet bewaard. Hij gaat zodra je weer verbinding hebt.'), 3500);
+        });
       },
       rematch() {
         const o = a.players[1 - a.seat];
@@ -287,33 +431,16 @@
         App.online.async.create(game, a.options, o.friend_code).then((r) => S.go('#/turn/' + r.id)).catch(err);
       },
     };
-    async function flush() {
-      if (L.sending || !L.queue.length || live !== L) return;
-      L.sending = true;
-      const q = L.queue[0];
-      try {
-        await App.online.async.move(a.id, q.n, q.mv, q.next, q.winner);
-        L.queue.shift(); L.warned = false;
-        if (!L.queue.length && q.winner == null) App.toast(((a.players[1 - a.seat] || {}).name || T('The other player', 'De ander')) + T(' gets a notification', ' krijgt een melding'), 1800);
-      } catch (e) {
-        if (/out of sync|not your turn|not active|not found/.test(e.message)) { L.queue = []; App.toast(T('This game has changed in the meantime', 'Dit potje is intussen veranderd')); L.sending = false; return reload(); }
-        if (!L.warned) { L.warned = true; App.toast(T('Move not sent yet. It will go as soon as you\'re back online.', 'Zet nog niet verstuurd. Hij gaat zodra je weer verbinding hebt.'), 3500); }
-        L.sending = false;
-        return void setTimeout(flush, 5000);
-      }
-      L.sending = false;
-      flush();
-      schedule(4000);
-    }
     // fetch the other player's new moves while this game is open
     async function check() {
       if (live !== L || !L.m) return;
-      if (!L.m.over && !L.queue.length) {
+      if (!L.m.over && !outbox.pending(a.id).length) {
         try {
           const d = await App.online.async.get(a.id, L.m.played);
           if (live !== L) return;
           const before = L.m.played;
           for (const mv of d.moves || []) if (!L.m.receive(mv)) return reload();
+          if ((d.moves || []).length) { L.confirmed.push(...d.moves); L.remember(); }
           if (d.resigned != null && !L.m.over) L.m.resign(d.resigned);
           if (L.m.over) L.markDone();
           if (L.m.played > before && !L.m.over) { App.vibrate && App.vibrate(30); }
@@ -321,10 +448,12 @@
       }
       schedule();
     }
+    // Realtime: the other player's move arrives right away; the timer is then only a slow safety net
+    L.signal = App.realtime ? App.realtime.listen('pd:async:' + a.id, [{ event: 'UPDATE', table: 'sk_async', filter: 'id=eq.' + a.id }], () => schedule(50)) : null;
     function schedule(ms) {
       clearTimeout(L.timer);
       if (live !== L || (L.m && L.m.over)) return;
-      L.timer = setTimeout(check, ms || (document.hidden ? 30000 : 5000));
+      L.timer = setTimeout(check, ms || (document.hidden ? 30000 : L.signal && L.signal.live() ? 30000 : 5000));
     }
     L.wake = () => { if (!document.hidden) schedule(200); };
     document.addEventListener('visibilitychange', L.wake);

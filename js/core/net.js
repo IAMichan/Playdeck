@@ -259,7 +259,7 @@
       // candidates that arrived before we started listening (pre-gathered via the candidate pool)
       if (sdpHas(/^a=candidate:\S+\s+1\s+udp\s.*?\styp\s+srflx/im)) srflx = true;
       if (sdpHas(/^a=candidate:\S+\s+1\s+udp\s.*?\styp\s+host/im)) onCand({ candidate: { candidate: ' 1 udp 0 0 0 typ host' } });
-      const cap = setTimeout(done, 2500); // nothing usable yet: don't wait forever
+      const cap = setTimeout(done, 4500); // nothing usable yet: don't wait forever
     });
   }
 

@@ -115,7 +115,7 @@
           body.screen = `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio || 1}x`;
         }
         // form-encoded with only an Accept header: a "simple" request without a CORS preflight; Hosting answers in JSON
-        fetch(App.config.feedback.form, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(body) }).then((r) => {
+        App.fetch(App.config.feedback.form, { method: 'POST', headers: { accept: 'application/json' }, body: new URLSearchParams(body) }).then((r) => {
           if (r.ok) {
             close();
             App.toast(kind === 'bug' ? T('Thanks! Your report has been sent.', 'Bedankt! Je melding is verstuurd.') : T('Thanks! Your idea has been sent.', 'Bedankt! Je idee is verstuurd.'), 3000);

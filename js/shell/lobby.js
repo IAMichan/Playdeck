@@ -70,6 +70,7 @@
   /** The settings a game offers (ctx.optionSeg), found by mounting it briefly off screen.
       Returns [{ key, label, options: [[value, label]], value }]. The computer opponent ('ai', 'play') is left out. */
   function probeOptions(game) {
+    if (!App.loaded(game)) return []; // routes with a game id load it first (js/shell/main.js); this is only a safety net
     const stage = h('div', { class: 'stage', style: { position: 'fixed', left: '-10000px', top: '0', width: '480px', visibility: 'hidden' }, 'aria-hidden': 'true' });
     document.body.appendChild(stage);
     const noop = () => {};

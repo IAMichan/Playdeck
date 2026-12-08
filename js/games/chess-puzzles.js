@@ -289,6 +289,7 @@
 
   App.register({
     id: 'chess-puzzles',
+    needs: ['chess'], // uses App.chess: the loader loads chess.js first
     name: T('Chess Puzzles', 'Schaakpuzzels'),
     cat: 'board',
     by: 'IAMichan',
