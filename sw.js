@@ -26,8 +26,9 @@ const SHELL = [
   'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/credits.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
+const DATA = (self.PLAYDECK_DATA || []).map((name) => 'js/data/' + name + '.js');
 
-const ALL = SHELL.concat(GAMES);
+const ALL = SHELL.concat(DATA, GAMES);
 const OWN = (k) => k !== META && k !== VERSION;
 const PINNED = Object.keys(HASHES).length > 0; // a published version: its files are fixed
 const IS_FILE = new Set(ALL);

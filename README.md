@@ -51,7 +51,8 @@ js/core/                 no UI screens, only building blocks
   net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
   online.js              connection to the server (friends, rooms, leaderboards)
   loader.js              loads all games from js/games/registry.js
-js/games/registry.js     THE list of games (one line per game)
+js/games/registry.js     THE list of games (one line per game), plus PLAYDECK_DATA: shared data files
+js/data/<name>.js        shared data, such as the dictionaries of Word Duel and Word Board
 js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
   turns.js               At your pace: games, invitations and turn notifications
@@ -109,6 +110,8 @@ App.register({
   ],                            //   → shown in the game's settings (gear at the top), the changelog and the credits
   art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
   needs: ['chess'],             // only if your file uses another game's file (App.chess): that one loads first
+  data: ['dict-nl'],            // shared data files your game reads (js/data/<name>.js → App.DATA['dict-nl']), loaded first;
+                                //   list new ones in PLAYDECK_DATA in js/games/registry.js
 });
 ```
 

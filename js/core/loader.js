@@ -14,16 +14,20 @@
   const meta = self.PLAYDECK_META;
   const loading = {};
 
-  function script(id) {
+  function load(src) {
     return new Promise((resolve) => {
       const s = document.createElement('script');
-      s.src = 'js/games/' + id + '.js';
+      s.src = src;
       s.async = false; // keeps the order from registry.js
       s.onload = () => resolve(true);
-      s.onerror = () => { console.error('[Playdeck] could not load js/games/' + id + '.js'); s.remove(); resolve(false); };
+      s.onerror = () => { console.error('[Playdeck] could not load ' + src); s.remove(); resolve(false); };
       document.head.appendChild(s);
     });
   }
+  const script = (id) => load('js/games/' + id + '.js');
+  /** A shared data file (js/data/<name>.js, see PLAYDECK_DATA in js/games/registry.js), once. */
+  const data = {};
+  const loadData = (name) => data[name] || (data[name] = load('js/data/' + name + '.js').then((ok) => { if (!ok) delete data[name]; return ok; }));
 
   /** Is this the real game (with mount) rather than a stub from meta.js? */
   App.loaded = (g) => !!(g && typeof g.mount === 'function');
@@ -36,8 +40,9 @@
     if (!g) return Promise.resolve(null);
     if (App.loaded(g)) return Promise.resolve(g);
     if (!loading[id]) {
-      // games this one builds on (needs: ['chess']) first: their file sets what this game reads while it loads
-      loading[id] = Promise.all((g.needs || []).map(App.loadGame)).then(() => script(id)).then(() => {
+      // games this one builds on (needs: ['chess']) and its shared data (data: ['dict-nl']) first:
+      // they set what this game reads while it loads
+      loading[id] = Promise.all((g.needs || []).map((n) => App.loadGame(n)).concat((g.data || []).map(loadData))).then(() => script(id)).then(() => {
         const real = App.byId[id];
         if (App.loaded(real)) return real;
         delete loading[id];
@@ -71,6 +76,8 @@
     App.ready = Promise.resolve([]);
   } else {
     App.lazy = false;
+    // shared data first: the scripts run in insertion order, so every game finds its data
+    (self.PLAYDECK_DATA || []).forEach(loadData);
     App.ready = Promise.all(list.map((id) => script(id).then((ok) => ({ id, ok })))).then((results) => {
       // sort by registry order, regardless of load order
       sort();

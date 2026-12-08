@@ -23,7 +23,7 @@ const CORE = ['js/config.js', 'js/core/legacy.js', 'js/core/i18n.js', 'js/core/r
 /** Kept: the fields of the game contract (js/core/registry.js) that are data. Left out: functions (mount, bestLabel,
     preview), large fields only a running game needs (css, help) and a game's own private fields. */
 const KEEP = new Set(['id', 'name', 'cat', 'desc', 'icon', 'tags', 'badge', 'order', 'featured', 'score', 'daily', 'duel', 'players', 'setup',
-  'online', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs']);
+  'online', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs', 'data']);
 
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
@@ -59,6 +59,7 @@ export function gamesIn(lang) {
   const ctx = sandbox(lang);
   for (const f of CORE) vm.runInContext(read(f), ctx, { filename: f });
   const ids = ctx.PLAYDECK_GAMES || [];
+  for (const name of ctx.PLAYDECK_DATA || []) vm.runInContext(read(`js/data/${name}.js`), ctx, { filename: `js/data/${name}.js` });
   for (const id of ids) {
     try { vm.runInContext(read(`js/games/${id}.js`), ctx, { filename: `js/games/${id}.js` }); }
     catch (e) { throw new Error(`js/games/${id}.js could not be read for ${META_FILE}: ${e.message}`); }

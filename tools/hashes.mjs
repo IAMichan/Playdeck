@@ -19,7 +19,8 @@ export function cachedFiles() {
   if (!shell) throw new Error('sw.js: const SHELL = [...] not found');
   const reg = readFileSync(join(root, 'js/games/registry.js'), 'utf8');
   const games = [...reg.matchAll(/^\s*'([a-z0-9-]+)',/gm)].map((m) => `js/games/${m[1]}.js`);
-  return [...shell[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).concat(games);
+  const data = [.../self\.PLAYDECK_DATA = \[([^\]]*)\]/.exec(reg)?.[1].matchAll(/'([a-z0-9-]+)'/g) ?? []].map((m) => `js/data/${m[1]}.js`);
+  return [...shell[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).concat(data, games);
 }
 
 /** { url: hash } for every cached file. */

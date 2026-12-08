@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros } from './helpers.mjs';
+import { skipIntros, loadGames } from './helpers.mjs';
 
 /* Bad networks and a full device: the app must say what is going on instead of hanging or losing data silently. */
 
@@ -74,4 +74,18 @@ test('an installed version serves its files from the cache without asking the ne
   await page.goto('./#/sudoku');
   await expect(page.locator('.stage .choice').first()).toBeAttached();
   expect(fetched).toEqual([]);
+});
+
+test('word games share their dictionaries, loaded once before the game', async ({ page }) => {
+  await skipIntros(page);
+  const data = [];
+  page.on('request', (r) => { if (!r.serviceWorker() && /\/js\/data\//.test(r.url())) data.push(r.url().split('/').pop()); });
+  await page.goto('./#/');
+  await loadGames(page, ['word-duel', 'word-board']);
+  expect(data.sort()).toEqual(['dict-en-x.js', 'dict-en.js', 'dict-nl.js']);
+  const sizes = await page.evaluate(() => Object.fromEntries(Object.entries(App.DATA).map(([k, v]) => [k, v.length])));
+  expect(Object.keys(sizes).sort()).toEqual(['dict-en', 'dict-en-x', 'dict-nl']);
+  Object.values(sizes).forEach((n) => expect(n).toBeGreaterThan(40000));
+  await page.goto('./#/word-board');
+  await expect(page.locator('.tb-mode').first()).toBeVisible();
 });

@@ -2,6 +2,9 @@
    Each id refers to js/games/<id>.js. The order here is the order on the home screen.
    The loader (js/core/loader.js) and the service worker (sw.js) both read this list.
    New game? Use: node tools/new-game.mjs <id> "<Name>" <Category> */
+/* Shared data (js/data/<name>.js), such as dictionaries several games use: a game lists what it needs in its `data`
+   field and the loader loads that first. Cached for offline use like the games. Keep this on one line. */
+self.PLAYDECK_DATA = ['dict-nl', 'dict-en', 'dict-en-x'];
 self.PLAYDECK_GAMES = [
   'murderdoku',
   'escape-room',
