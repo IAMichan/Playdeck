@@ -156,8 +156,9 @@
     w.u8(h); const fb = val.split(':').map((x) => parseInt(x, 16)); w.uv(fb.length); w.raw(fb);
     w.uv(+get('sctp-port') || 5000); w.uv(+get('max-message-size') || 0);
     const cands = [];
+    // Chrome sometimes labels a pooled candidate with component 0 instead of 1; both are the data channel address
     L.forEach((l) => {
-      const m = /^a=candidate:\S+ 1 udp (\d+) (\S+) (\d+) typ (\w+)/i.exec(l);
+      const m = /^a=candidate:\S+ [01] udp (\d+) (\S+) (\d+) typ (\w+)/i.exec(l);
       if (m && TYPES.includes(m[4]) && !cands.some((c) => c[1] === m[2] && c[2] === m[3])) cands.push(m.slice(1));
     });
     w.uv(cands.length);
@@ -240,7 +241,7 @@
       const onCand = (e) => {
         if (!e.candidate) return done();
         // sdpToBytes packs UDP candidates only, so ignore TCP candidates when deciding readiness
-        const typ = /\s1\s+udp\s.*?\styp\s+(\w+)/i.exec(e.candidate.candidate);
+        const typ = /\s[01]\s+udp\s.*?\styp\s+(\w+)/i.exec(e.candidate.candidate);
         if (!typ) return;
         if (typ[1] === 'srflx') {
           srflx = true;
@@ -257,15 +258,15 @@
       pc.addEventListener('icecandidate', onCand);
       pc.addEventListener('icegatheringstatechange', onState);
       // candidates that arrived before we started listening (pre-gathered via the candidate pool)
-      if (sdpHas(/^a=candidate:\S+\s+1\s+udp\s.*?\styp\s+srflx/im)) srflx = true;
-      if (sdpHas(/^a=candidate:\S+\s+1\s+udp\s.*?\styp\s+host/im)) onCand({ candidate: { candidate: ' 1 udp 0 0 0 typ host' } });
+      if (sdpHas(/^a=candidate:\S+\s+[01]\s+udp\s.*?\styp\s+srflx/im)) srflx = true;
+      if (sdpHas(/^a=candidate:\S+\s+[01]\s+udp\s.*?\styp\s+host/im)) onCand({ candidate: { candidate: ' 1 udp 0 0 0 typ host' } });
       const cap = setTimeout(done, 4500); // nothing usable yet: don't wait forever
     });
   }
 
   /** Number of UDP network addresses in an SDP. 0 means this device has no usable local network
       (airplane mode with Wi-Fi off): then no other device can reach it. */
-  const candidates = (sdp) => (String(sdp).match(/^a=candidate:\S+\s+1\s+udp\s/gim) || []).length;
+  const candidates = (sdp) => (String(sdp).match(/^a=candidate:\S+\s+[01]\s+udp\s/gim) || []).length;
 
   function rtcConfig() {
     // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
