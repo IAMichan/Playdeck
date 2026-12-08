@@ -39,10 +39,37 @@
     by: 'any', // who made the game: a GitHub username, or a list of them (credits, changelog and the help dialog)
     added: 'string', // when the game was added, 'YYYY-MM-DD' (changelog in Settings)
     credits: 'string', // optional thanks: inspiration, sounds, word lists or other work by others
+    changes: 'object', // changes to the game after it was added: [{ by, date: 'YYYY-MM-DD', what }], oldest first
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
   App.authors = (g) => (g && g.by ? [].concat(g.by) : []);
+  /** Changes made to a game after it was added, newest first, each with its makers as a list. */
+  App.changes = (g) => (g && Array.isArray(g.changes) ? g.changes : []).map((c, i) => ({ by: [].concat(c.by), date: c.date, what: c.what, i }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.i - a.i);
+  /** Everyone who worked on a game: the makers first, then whoever changed it (most changes first). */
+  App.contributors = function (g) {
+    const makers = App.authors(g), count = {};
+    App.changes(g).forEach((c) => c.by.forEach((n) => { count[n] = (count[n] || 0) + 1; }));
+    const others = Object.keys(count).filter((n) => !makers.includes(n)).sort((a, b) => count[b] - count[a] || a.localeCompare(b));
+    return makers.concat(others).map((name) => ({ name, maker: makers.includes(name), changes: count[name] || 0 }));
+  };
+  /** Errors in a game's list of changes (empty = OK); shared with tools/check.mjs. */
+  App.changeErrors = function (changes) {
+    if (changes == null) return [];
+    if (!Array.isArray(changes)) return ['"changes" must be a list of { by, date, what }'];
+    const errors = [];
+    changes.forEach((c, i) => {
+      const at = `"changes"[${i}]`;
+      if (!c || typeof c !== 'object') { errors.push(`${at} must be { by, date, what }`); return; }
+      const by = [].concat(c.by == null ? [] : c.by);
+      if (!by.length || !by.every((n) => typeof n === 'string' && GITHUB_NAME.test(n) && n !== 'your-github-name')) errors.push(`${at}.by must be a GitHub username or a list of them`);
+      if (typeof c.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) errors.push(`${at}.date must be a date as YYYY-MM-DD`);
+      if (typeof c.what !== 'string' || !c.what.trim()) errors.push(`${at}.what must say in a short sentence what changed`);
+      for (const k of Object.keys(c)) if (!['by', 'date', 'what'].includes(k)) errors.push(`${at} has an unknown field "${k}"`);
+    });
+    return errors;
+  };
   /** Link to a maker's GitHub profile. */
   App.authorUrl = (name) => 'https://github.com/' + encodeURIComponent(name);
 
@@ -54,6 +81,7 @@
     for (const [k, t] of Object.entries(OPTIONAL)) if (g[k] != null && t !== 'any' && typeof g[k] !== t) errors.push(`"${k}" must be a ${t}`);
     if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
     if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
+    errors.push(...App.changeErrors(g.changes));
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');
     if (g.cat && !App.CATS[g.cat]) errors.push(`unknown category "${g.cat}" (choose from ${Object.keys(App.CATS).join(', ')})`);

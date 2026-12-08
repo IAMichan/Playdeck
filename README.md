@@ -104,6 +104,9 @@ App.register({
     get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: T('Solve within 3 minutes', 'Los op binnen 3 minuten'), stars: [300, 180, 120] }),
   },
   credits: T('Sounds by …', 'Geluiden van …'),  // optional thanks: inspiration, sounds, word lists by others
+  changes: [                    // optional: every change to the game after it was added, oldest first
+    { by: 'your-github-name', date: '2026-12-09', what: T('Added a hard mode', 'Moeilijke stand toegevoegd') },
+  ],                            //   → shown in the game's settings (gear at the top), the changelog and the credits
   art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
 });
 ```

@@ -35,6 +35,7 @@ writeFileSync(file, `/* ${name}. See README.md for the contract and all ctx func
     cat: '${cat}',
     by: '${by || 'your-github-name'}', // your GitHub username (or a list): shown in the credits and the changelog
     added: '${added}', // the day the game was added
+    // changes: [{ by: 'github-name', date: 'YYYY-MM-DD', what: T('What changed', 'Wat er veranderde') }], // later changes, oldest first
     desc: T('Short one-sentence description.', 'Korte omschrijving van één zin.'),
     icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
     help: T('<p>Explain in a few sentences how the game works.</p>', '<p>Leg hier in een paar zinnen uit hoe het spel werkt.</p>'),

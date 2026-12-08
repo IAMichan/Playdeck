@@ -121,22 +121,24 @@
     queueMicrotask(scan);
   }
 
-  /** Settings dialog: each setting as a group of buttons, all options visible at once.
-      A choice restarts the game, which closes the dialog. */
+  /** Settings of a game, behind the gear at the top: each setting as a group of buttons (all options
+      visible at once; a choice restarts the game, which closes the dialog), then who made the game and
+      everyone who changed it since (S.gameCredits). */
   S.openGameOptions = function (game, stage) {
-    if (!stage) return;
     const choices = [];
-    optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
-    if (!choices.length) return;
+    if (stage) optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
     App.modal((close) => [
-      h('h2', null, T('Settings', 'Instellingen')),
-      h('p', { class: 'sub' }, T('Changing a setting starts a new game.', 'Een andere keuze start een nieuw potje.')),
-      h('div', { class: 'opt-list' }, choices.map((c) => h('div', { class: 'opt-group', role: 'group', 'aria-label': c.dataset.label || null },
-        c.dataset.label ? h('span', { class: 'opt-label' }, c.dataset.label) : null,
-        h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
-          onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
+      h('div', { class: 'gs-head' }, S.gameIcon(game), h('div', null, h('h2', null, game.name), h('small', null, T('Settings', 'Instellingen')))),
+      choices.length ? [
+        h('p', { class: 'sub' }, T('Changing a setting starts a new game.', 'Een andere keuze start een nieuw potje.')),
+        h('div', { class: 'opt-list' }, choices.map((c) => h('div', { class: 'opt-group', role: 'group', 'aria-label': c.dataset.label || null },
+          c.dataset.label ? h('span', { class: 'opt-label' }, c.dataset.label) : null,
+          h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
+            onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
+      ] : null,
+      S.gameCredits ? S.gameCredits(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
-    ]);
+    ], { wide: true });
   };
 
   /** Bar above the game showing which mode you are playing in. */

@@ -36,7 +36,7 @@ export function games() {
   }
   const rank = Object.fromEntries(ids.map((id, i) => [id, i]));
   return meta.sort((a, b) => (rank[a.id] ?? 999) - (rank[b.id] ?? 999))
-    .map((g) => ({ id: g.id, name: g.name, cat: g.cat, desc: g.desc, art: g.art || (App.GAME_ART || {})[g.id] || null, icon: g.icon, by: g.by, added: g.added }));
+    .map((g) => ({ id: g.id, name: g.name, cat: g.cat, desc: g.desc, art: g.art || (App.GAME_ART || {})[g.id] || null, icon: g.icon, by: g.by, added: g.added, changes: g.changes }));
 }
 
 const tile = (g, cls) => g.art
