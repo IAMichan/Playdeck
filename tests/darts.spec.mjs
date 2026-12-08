@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, skipIntros } from './helpers.mjs';
+import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Darts: the computer's choices, a match against the computer and a match on two devices.
    Two devices: each page gets a loopback transport whose far end is relayed to the other page,
@@ -9,6 +9,7 @@ async function open(page, hash = '#/') {
   await skipIntros(page);
   await page.goto('./' + hash);
   await expect(page.locator('#app .topbar')).toBeVisible();
+  await loadGames(page, ['darts']); // App.dartsRules comes with the game file
 }
 
 /** Throws one dart at a target { n, mult } (or 'miss') with the mouse. */

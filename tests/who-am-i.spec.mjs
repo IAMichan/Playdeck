@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, skipIntros } from './helpers.mjs';
+import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Who am I?: tap/keyboard fallbacks, tilt detection with synthetic deviceorientation events
    (one tilt counts once, then back to neutral), and a 2-player local game that finishes with a ranking. */
@@ -26,6 +26,7 @@ async function open(page, session) {
     localStorage.setItem('playdeck:sound', 'false');
   });
   await page.goto('./');
+  await loadGames(page, ['who-am-i']);
   await page.evaluate((session) => {
     App.profile.set('g:who-am-i:set:time', 30);
     App.shell.mount(App.byId['who-am-i'], document.getElementById('app'), session);
