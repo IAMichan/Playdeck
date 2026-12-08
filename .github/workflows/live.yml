@@ -1,9 +1,13 @@
 name: Live
 
-# Infaris Hosting deploys main automatically to https://playdeck.infaris.app.
-# This workflow waits until that version is actually online and then tests the live site; also every 6 hours.
+# Infaris Hosting deploys main automatically to https://playdeck.infaris.app, but only once the
+# required CI checks have passed. So this workflow starts when CI on main has finished successfully,
+# waits until that version is actually online and then tests the live site; also every 6 hours.
+# (Triggering on push raced the CI tests: the deploy only starts after they finish, ~10 minutes.)
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   schedule:
     - cron: '17 */6 * * *'
@@ -22,27 +26,33 @@ env:
 jobs:
   smoke:
     name: Live test
+    # After CI: only for a successful run of a push to main (a failed CI is never deployed).
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # workflow_run checks out the default branch; test the commit CI just passed instead.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - name: Wait for the deploy of this commit
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_run'
         run: |
           want=$(node tools/version.mjs)
-          for i in $(seq 1 60); do
+          for i in $(seq 1 90); do
             live=$(curl -fsS "${BASE_URL}sw.js?ci=$i" | grep -o "pd-[0-9a-f]*" | head -1 || true)
             if [ "$live" = "$want" ]; then echo "Live: $live"; exit 0; fi
             echo "Live ${live:-unreachable}, waiting for $want"; sleep 10
           done
-          echo "::error::Version $want is still not live after 10 minutes"; exit 1
+          echo "::error::Version $want is still not live after 15 minutes"; exit 1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --project=chromium-live
       - if: ${{ !cancelled() }}
