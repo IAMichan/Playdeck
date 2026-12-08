@@ -2,17 +2,56 @@ name: Report a bug
 description: Something doesn't work the way it should
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time! Found a **security** problem? Don't report it here; see the [security policy](https://github.com/IAMichan/playdeck/security/policy).
   - type: input
     id: game
-    attributes: { label: Which game or screen?, placeholder: 'e.g. Sudoku level 12, or Online play' }
+    attributes: { label: 'Which game or screen?', placeholder: 'e.g. Sudoku level 12, the daily challenge, or the Online lobby' }
     validations: { required: true }
+  - type: dropdown
+    id: mode
+    attributes:
+      label: How were you playing?
+      options:
+        - Solo
+        - Daily challenge
+        - Level
+        - Duel (link or QR code)
+        - Together on one device or Game night
+        - Nearby (devices next to each other)
+        - Online
+        - At your pace
+        - Make or the gallery
+        - Not in a game (home screen, settings, profile)
+    validations: { required: false }
   - type: textarea
     id: what
-    attributes: { label: 'What happened, and what did you expect?', description: 'Steps to reproduce help a lot.' }
+    attributes:
+      label: 'What happened, and what did you expect?'
+      description: 'Steps to reproduce help a lot.'
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. ...
     validations: { required: true }
+  - type: dropdown
+    id: language
+    attributes:
+      label: App language
+      options: [English, Nederlands]
+    validations: { required: false }
   - type: input
     id: device
-    attributes: { label: Device and browser, placeholder: 'e.g. iPhone 15, Safari, installed as an app' }
+    attributes: { label: 'Device and browser', placeholder: 'e.g. iPhone 15, Safari, installed on the Home Screen' }
   - type: textarea
     id: extra
-    attributes: { label: Screenshot or error message, description: 'Drag an image here.' }
+    attributes: { label: 'Screenshot or error message', description: 'Drag an image here. Errors from the browser console are very welcome.' }
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [existing issues](https://github.com/IAMichan/playdeck/issues?q=is%3Aissue) and this is not a duplicate.
+          required: true

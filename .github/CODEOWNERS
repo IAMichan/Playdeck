@@ -1,0 +1,17 @@
+# Who is asked to review what. Playdeck has one maintainer for now, so everything goes to @IAMichan;
+# the explicit lines mark the sensitive paths, so a second maintainer can be added to them later.
+# Don't turn on "Require review from Code Owners" while there is only one maintainer: it would block their own PRs.
+
+*                     @IAMichan
+
+# CI/CD, release notes, issue templates and this file
+/.github/             @IAMichan
+# database schema, RLS and edge functions
+/server/              @IAMichan
+# Content-Security-Policy and security headers
+/index.html           @IAMichan
+/tools/headers.mjs    @IAMichan
+# public configuration (server addresses and the publishable key)
+/js/config.js         @IAMichan
+# service worker: offline cache and update strategy
+/sw.js                @IAMichan

@@ -1,0 +1,224 @@
+# Playdeck server
+
+Everything Playdeck needs for its online features: the database schema with its security rules, one-off migrations,
+and two small edge functions. The app works fully without any of it (see
+[docs/self-hosting.md](../docs/self-hosting.md)); with it, players get Online rooms, friends, leaderboards,
+At your pace, the Make gallery, cloud sync, push notifications and the ideas-and-bugs form.
+
+The production instance runs on Infaris Hosting (managed PostgreSQL 17 with a Data API, Infaris Auth, Realtime and
+edge functions). The commands below use its CLI, `infaris-guard`; on another stack use the equivalent.
+
+Contents: [Files](#files) · [Design](#design) · [Requirements](#requirements) · [Fresh install](#fresh-install) ·
+[Functions to expose](#functions-to-expose) · [Migrations](#migrations) · [Edge functions](#edge-functions) ·
+[Realtime](#realtime) · [Make and gallery](#make-and-gallery) · [Account and cloud](#account-and-cloud) ·
+[Operations](#operations)
+
+## Files
+
+| Path | What |
+|---|---|
+| [`schema.sql`](schema.sql) | The complete schema: tables, indexes, RLS policies, grants, `sk_*` functions and triggers. Idempotent: every statement can be re-run. Statements are separated by a line ending in `;;` |
+| [`migrations/`](migrations/) | One-off changes for databases created before a feature existed. Named `YYYY-MM-<topic>.sql`; see [Migrations](#migrations) |
+| [`functions/turn-push/`](functions/turn-push/) | Private edge function (Deno, no dependencies), run every minute: sends turn notifications and streak reminders as Web Push. `webpush.js` implements VAPID (RFC 8292) and message encryption (RFC 8291) with WebCrypto only |
+| [`functions/feedback/`](functions/feedback/) | Public edge function: receives "Share an idea" and "Report a bug" from the app and mails them to the team. `mail.js` renders the email |
+| [`infaris.toml`](infaris.toml) | Infaris Hosting deployment of both functions: paths, access, memory, public environment variables and the every-minute schedule of `turn-push` |
+
+Both functions are tested without a server in `tests/webpush.spec.mjs` and `tests/feedback.spec.mjs`.
+
+## Design
+
+- **Identity.** Every player has an auth identity: the account they sign in with, or otherwise an anonymous account of
+  the device, created on the first online action. With that token the Data API runs as role `authenticated` and
+  `auth.uid()` is the user. A player (profile, table `sk_players`) belongs to one user (`owner_id`); one user can have
+  several players (family profiles on one device).
+- **Authorization lives in the database.** Almost all `sk_*` functions are `SECURITY INVOKER`: they run with the
+  caller's rights, and RLS policies on the tables decide what the caller may do. Only leaderboards, counts and the
+  gallery can also be read without a token (role `anon`).
+- **A few `SECURITY DEFINER` functions** check a secret themselves instead of a token: `sk_async_inbox` and
+  `sk_async_move_secret` (player id + secret, used by the service worker, which has no token) and `sk_push_take`,
+  `sk_push_forget`, `sk_push_remind` (the `turn-push` function's own token). The trigger function `sk_push_enqueue`
+  is also `SECURITY DEFINER`. All of them set `search_path = public`.
+- **Secrets are stored hashed.** A player's secret (only used to move a player to another user with `sk_claim`, for
+  example after signing in or on a new device) and the push token are stored as SHA-256 hashes.
+- **The server stores, the app plays.** Game rules, solvers and the board game engine run in the app; the server
+  guards turn order, sizes, rate limits and ownership.
+- `js/config.js` only contains public values (the Data API URL and its publishable key, the auth and Realtime
+  addresses, the public VAPID key, the feedback form URL). Never put a secret key in the app.
+
+## Requirements
+
+- PostgreSQL (production runs 17) with the `pgcrypto` extension available.
+- A PostgREST-style Data API that exposes functions as `POST /rpc/<name>` and switches to the roles `anon` and
+  `authenticated` based on the request's JWT, passing the JWT claims as `request.jwt.claims`.
+- An auth provider whose JWTs end up in `auth.uid()` (the `sub` claim), with anonymous accounts enabled and, for
+  cloud sync, sign-in by emailed code. A claim `is_anonymous` and an `email` claim are used to tell signed-in players
+  apart (`sk_players.registered`).
+- Optional: Realtime (Supabase-compatible, Phoenix protocol). Without a `realtime` schema the Realtime statements in
+  `schema.sql` are skipped.
+- Optional: an edge runtime with secrets and a scheduler for `turn-push`, and app mail for `feedback`.
+
+## Fresh install
+
+1. **Create the database and auth project.** Enable anonymous sign-in. Allow new accounts (`signupPolicy` open on
+   Infaris Auth) if players may sign in for cloud sync.
+2. **Apply the schema**, as the database owner, dry run first:
+
+   ```bash
+   infaris-guard hosting db change <databaseId> --file server/schema.sql --dry-run
+   infaris-guard hosting db change <databaseId> --file server/schema.sql
+   ```
+
+   With plain `psql`: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/schema.sql` (the extra `;` of each `;;` is an
+   empty statement to psql). A fresh install does **not** need anything from `migrations/`.
+3. **Expose the functions** listed below in the Data API, each for the roles shown.
+4. **Turn on Realtime** (optional), see [Realtime](#realtime).
+5. **Deploy the edge functions** (optional), see [Edge functions](#edge-functions).
+6. **Configure the app**: put the Data API URL and its publishable key, the auth URL, the Realtime URL and the public
+   VAPID key in `js/config.js`, and add those hosts to `connect-src` in the Content-Security-Policy in `index.html`.
+
+## Functions to expose
+
+Expose these in the Data API. Do not expose the internal helpers `sk_me` and `sk_async_row` (other functions call
+them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_creation_reports_counts`, …).
+
+| Feature | Functions | Roles |
+|---|---|---|
+| Players and friends | `sk_register`, `sk_claim`, `sk_update_profile`, `sk_add_friend`, `sk_friends` | authenticated |
+| Daily challenge | `sk_submit_daily` | authenticated |
+| Leaderboards and counts | `sk_daily_board`, `sk_daily_count`, `sk_top_players` | anon, authenticated |
+| Online rooms (2 players) | `sk_room_create`, `sk_room_join`, `sk_quickmatch`, `sk_room_send`, `sk_room_poll`, `sk_room_leave` | authenticated |
+| Party rooms (2 to 8 players) | `sk_party_create`, `sk_party_join`, `sk_party_send`, `sk_party_poll`, `sk_party_leave` | authenticated |
+| At your pace | `sk_async_create`, `sk_async_join`, `sk_async_list`, `sk_async_get`, `sk_async_move`, `sk_async_resign` | authenticated |
+| At your pace without a token | `sk_async_inbox`, `sk_async_move_secret` (player id + secret) | anon, authenticated |
+| Cloud sync | `sk_cloud_info`, `sk_cloud_pull`, `sk_cloud_push`, `sk_cloud_reset` | authenticated |
+| Push and streak reminder | `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_reminder_set` | authenticated |
+| Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
+| Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_report`, `sk_creations_mine` | authenticated |
+| Gallery for everyone | `sk_gallery`, `sk_creation_get` | anon, authenticated |
+
+The grants in `schema.sql` already match this table; exposing is the Data API's own allow-list on top of them.
+
+## Migrations
+
+`schema.sql` is always the complete, current state. A migration is a copy of the statements one change added, for
+databases that already existed before that change. Each file says in its header when and how to run it. Run them once,
+in date order, as the owner, dry run first:
+
+```bash
+infaris-guard hosting db change <databaseId> --file server/migrations/<file>.sql --dry-run
+```
+
+Some headers contain the production database id; substitute your own.
+
+| File | What | In `schema.sql`? | Needed on a fresh install? |
+|---|---|---|---|
+| `2026-12-english-game-ids.sql` | Converts the old Dutch game ids in `sk_daily`, `sk_rooms` and `sk_async`, and adds `sk_game_id_trigger` to convert ids from installations that have not updated yet | No | No (only for databases that stored the old ids) |
+| `2026-12-creations.sql` | Make and the gallery: `sk_creations`, plays, likes, reports and their functions | Yes | No |
+| `2026-12-leaderboards-signed-in.sql` | `sk_players.registered`: only signed-in players appear on leaderboards | Yes | No |
+| `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
+
+A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
+`drop … if exists`), put a copy in `migrations/YYYY-MM-<topic>.sql` with a header that says what it does and when to
+run it, and mention it in the Unreleased section of [CHANGELOG.md](../CHANGELOG.md).
+
+## Edge functions
+
+Deploy both with the configuration in `infaris.toml`:
+
+```bash
+infaris-guard hosting dev push --file server/infaris.toml
+```
+
+Variables are public and live in `infaris.toml`; secrets live only on Hosting and are set from stdin so they never
+appear in the shell history or the repository:
+
+```bash
+infaris-guard hosting functions secrets set <function> <NAME> --value-stdin
+```
+
+| Function | Access | Variables (`infaris.toml`) | Secrets (names only) |
+|---|---|---|---|
+| `turn-push` | private, called by the schedule every minute | `DATA_URL`, `DATA_KEY` (the Data API URL and its publishable key, as in `js/config.js`) | `PUSH_TOKEN`, `VAPID_PRIVATE_JWK` |
+| `feedback` | public, called by the app | `INFARIS_API_URL`, `ALLOWED_ORIGINS` (comma-separated origins allowed to post) | `INFARIS_MAIL_KEY`, `FEEDBACK_TO` (comma-separated recipients) |
+
+### turn-push setup
+
+A trigger on `sk_async` queues messages in `sk_push_queue` when it becomes someone's turn; `sk_push_remind` queues one
+streak reminder per day for players who played yesterday but not yet today, after the hour they chose. Every minute
+`turn-push` calls `sk_push_remind`, then empties the queue with `sk_push_take` and sends one encrypted notification per
+device. Devices the push service no longer knows (404/410) are removed with `sk_push_forget`.
+
+1. **VAPID keys.** Generate a P-256 key pair once:
+
+   ```bash
+   node -e "(async()=>{const s=crypto.subtle,k=await s.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign']);const j=await s.exportKey('jwk',k.privateKey);console.log('VAPID_PRIVATE_JWK='+JSON.stringify({d:j.d,x:j.x,y:j.y}));console.log('online.vapid='+Buffer.from(await s.exportKey('raw',k.publicKey)).toString('base64url'))})()"
+   ```
+
+   Store the JSON as the secret `VAPID_PRIVATE_JWK` and put the public key in `js/config.js` (`online.vapid`).
+   Changing the key pair invalidates every existing push subscription. The VAPID subject defaults to
+   `https://playdeck.infaris.app` (`server/functions/turn-push/webpush.js`); change it for your own domain.
+2. **Push token.** Generate a random token, store it as the secret `PUSH_TOKEN`, and store only its SHA-256 hash in the
+   database:
+
+   ```sql
+   insert into sk_push_config (k, v) values ('token_sha256', encode(digest('<the token>', 'sha256'), 'hex'))
+   on conflict (k) do update set v = excluded.v;
+   ```
+
+3. Deploy, and check the function's logs for `turn-push {"sent":…}` lines.
+
+Push works in every modern browser, and on iPhone and iPad when Playdeck is added to the Home Screen (iOS 16.4 or
+newer).
+
+### feedback setup
+
+The app posts the form (form-encoded, so there is no CORS preflight) to the address in `js/config.js`
+(`feedback.form`). The function rejects other origins, ignores honeypot and link spam, allows 5 messages per visitor
+per 10 minutes, and sends the mail through Hosting's app mail. With an empty `feedback.form` the app links to the
+GitHub issue forms instead, and this function is not needed.
+
+## Realtime
+
+The app (`js/core/realtime.js`) opens one WebSocket and listens to changes in `sk_messages`, `sk_rooms`, `sk_async` and
+`sk_cloud`, only as a signal: on a change it fetches the news through the usual functions right away. Polling stays as
+the safety net, just much slower while Realtime is live (rooms every 3 s, an open game every 30 s, the inbox and the
+cloud every 5 min), so a blocked WebSocket only makes things slower. Subscriptions filter on the player's own rows.
+
+Channels are private (topics `pd:…`); joining needs the SELECT policy `pd_realtime_read` on `realtime.messages`, which
+`schema.sql` creates when the `realtime` schema exists. Every change still passes the RLS of its table. On Infaris
+Hosting:
+
+```bash
+infaris-guard hosting db realtime set <databaseId> --enabled true --auth-project <authProjectId> \
+  --tables '[{"schema":"public","table":"sk_messages"},{"schema":"public","table":"sk_rooms"},{"schema":"public","table":"sk_async"},{"schema":"public","table":"sk_cloud"}]'
+infaris-guard hosting db change <databaseId> --file server/schema.sql   # re-run once Realtime exists, for the policy
+infaris-guard hosting db realtime <databaseId> --json                   # websocketUrl → js/config.js online.realtime
+infaris-guard hosting db realtime lint <databaseId>                     # check the setup
+```
+
+## Make and gallery
+
+Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes` and `sk_creation_reports`. Publishing needs a
+signed-in player (at most 20 a day). A creation goes live at once; reports from 3 different signed-in players hide it
+from the gallery. To keep a reported creation up after a look, set `reviewed = true`; to take it down, set
+`status = 'deleted'`.
+
+## Account and cloud
+
+- Signing in is never required. Players sign in in the app with a code by email (or the auth provider's hosted page,
+  for example for a passkey or a second step); the app uses PKCE without an SDK (`js/core/cloud.js`).
+- `sk_cloud` holds one row per user and key; RLS lets every user see only their own rows and `anon` has no access.
+  The `sk_cloud_*` functions are `SECURITY INVOKER` and need a signed-in token (role `authenticated`).
+- What syncs: everything under `playdeck:` except language, theme, sound, vibration, active player and the home screen
+  filter (those stay per device). Per key the latest change wins.
+- The first sign-in on a device that has its own progress while the account has progress too asks the player which one
+  to keep. Signing out leaves the progress on the device. Players can delete their cloud data themselves in Settings
+  (`sk_cloud_reset`).
+- The daily challenge among friends uses `sk_friends`; no extra function is needed.
+
+## Operations
+
+- **Logs.** Function logs and database errors are in the Infaris Hosting dashboard.
+- **Housekeeping.** `sk_push_take` deletes queued push messages older than a day; rooms without activity for two hours
+  are closed when new rooms are created. Nothing else is cleaned up automatically.
+- **Security problems** in the schema or the functions: report them privately, see [SECURITY.md](../SECURITY.md).

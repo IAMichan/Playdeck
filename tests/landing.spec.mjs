@@ -29,6 +29,9 @@ test('the welcome page is plain HTML in the page (SEO)', async ({ request }) => 
   expect(html).toContain('<link rel="canonical" href="https://playdeck.infaris.app/">');
   expect(html).toContain('"@type":"ItemList"');
   expect((html.match(/class="card"/g) || []).length).toBe(gameIds.length);
+  // every card is a real link for crawlers: the game's static page (tools/pages.mjs)
+  for (const id of gameIds) expect(html).toContain(`<a class="card" href="games/${id}/" data-game="${id}"`);
+  expect(html).not.toContain('href="#/sudoku"');
   const robots = await (await request.get('./robots.txt')).text();
   expect(robots).toContain('sitemap.xml');
   expect(await (await request.get('./sitemap.xml')).text()).toContain('<urlset');
@@ -50,7 +53,10 @@ test('returning players go straight to the app, #/welcome opens the welcome page
 test('the tiles at the top open their game', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#wc-tiles .lp-tile-link')).toHaveCount(12);
-  await page.locator('#wc-tiles .lp-tile-link[href="#/sudoku"]').click();
+  // the link is the static page (for crawlers and new tabs); a click plays the game in the app
+  const tile = page.locator('#wc-tiles .lp-tile-link[data-game="sudoku"]');
+  await expect(tile).toHaveAttribute('href', 'games/sudoku/');
+  await tile.click();
   await expect(page).toHaveURL(/#\/sudoku$/);
   await expect(page.locator('#welcome')).toBeHidden();
   await expect(page.locator('.game-top')).toContainText('Sudoku');

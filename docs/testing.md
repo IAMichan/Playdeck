@@ -1,0 +1,108 @@
+# Testing
+
+Playdeck has three layers of checks. All of them run in CI on every pull request, and the first two take seconds.
+
+| Check | Command | What it covers |
+|---|---|---|
+| Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games badge in `README.md` |
+| Lint | `npx biome ci .` (CI) or `npm run lint` | [Biome](https://biomejs.dev) with the rules in `biome.json`; the formatter is off, so only real problems are reported |
+| End-to-end | `npm test` | [Playwright](https://playwright.dev) tests in `tests/`, against `tools/serve.mjs` on port 4173 |
+
+`npm run ci` runs all three in a row, like CI does.
+
+## Setup
+
+Requirements: Node.js 22 or newer (the version CI uses).
+
+```bash
+npm ci                                   # dev tools only: Biome and Playwright
+npx playwright install chromium webkit   # the browsers (add --with-deps on a fresh Linux machine)
+```
+
+The app itself has no dependencies; `node_modules` is never published.
+
+## Running tests
+
+```bash
+npm test                                                # every project (chromium and webkit-mobile)
+npx playwright test --project=chromium                  # desktop Chrome only (fastest)
+npx playwright test --project=webkit-mobile             # iPhone 13 profile in WebKit (Safari engine)
+npx playwright test tests/daily.spec.mjs                # one file
+npx playwright test tests/games.spec.mjs -g "sudoku"    # one test by name (here: the smoke test of one game)
+npx playwright test --project=chromium --ui             # Playwright's interactive UI
+npx playwright show-report                              # open the HTML report of the last run
+npm run test:live                                       # the live site, see below
+```
+
+Playwright starts `node tools/serve.mjs 4173` itself and reuses a server that is already running there outside CI. The
+dev server on port 3000 (`npm start`) is separate, so you can keep it open while testing.
+
+## Projects and tags
+
+Defined in [`playwright.config.mjs`](../playwright.config.mjs):
+
+| Project | Browser | Notes |
+|---|---|---|
+| `chromium` | Desktop Chrome | Runs every test |
+| `webkit-mobile` | iPhone 13 (WebKit) | Skips tests tagged `@chromium-only` |
+| `chromium-live` | Desktop Chrome | Only when `BASE_URL` is set (`npm run test:live`); skips tests tagged `@local` |
+
+| Tag (in the test or `describe` title) | Meaning |
+|---|---|
+| `@chromium-only` | Needs WebRTC between two browser contexts or Chromium-only offline emulation |
+| `@local` | Uses a simulated server or local-only routes; skipped against the live site |
+
+In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the run.
+
+## What is tested automatically
+
+- **Every game**: `tests/games.spec.mjs` reads the game list from `js/games/registry.js` and, for each game, opens it,
+  its level map and a few levels, and fails on any page or console error. A new game is covered without writing a test.
+- **The welcome page**: `tests/landing.spec.mjs` checks that every game is listed for new visitors.
+- **Pages for search engines**: `tests/seo.spec.mjs` checks the static page of every game in both languages (title,
+  canonical, `hreflang`, JSON-LD, Play link), the hubs, the sitemap, real 404s for unknown addresses, `?lang=` and how
+  the service worker treats these pages.
+- **Offline**: `tests/offline.spec.mjs` reloads the app offline through the service worker.
+- **Nearby and rooms**: `tests/multiplayer.spec.mjs`, `tests/room-multiplayer.spec.mjs` and
+  `tests/escape-room.spec.mjs` connect several browser contexts over real WebRTC.
+- **Make**: `tests/make.spec.mjs` opens the editor of every game that has a `create` block.
+- **Server code**: `tests/webpush.spec.mjs` and `tests/feedback.spec.mjs` import the edge functions in `server/functions/`
+  and test them with mocked network calls.
+- **Languages**, **legacy migration**, **cloud sync**, **At your pace**, **credits**, **resilience** (full storage,
+  failing network) and more: one spec file each in `tests/`.
+
+## Helpers
+
+[`tests/helpers.mjs`](../tests/helpers.mjs):
+
+| Helper | Use |
+|---|---|
+| `gameIds` | All game ids from the registry, so loops over games stay complete |
+| `watchErrors(page)` | Collects page errors and console errors; assert it stays `[]` |
+| `skipIntros(page)` | Marks every game's introduction as seen (so the app opens on the home screen, not the welcome page) and stubs the Realtime WebSocket so tests never reach the real server |
+| `loadGames(page, ids)` | Games load lazily: load these game files before reading their internals (`App.byId.x.rules`) |
+| `autoLoad(page, ids)` | Same, after every `goto` and `reload` |
+
+## Test policy
+
+- Every game gets the smoke test for free. Add a spec when a game has logic worth protecting (a solver, a scoring rule,
+  a multiplayer flow).
+- New behaviour in the shell, a new mode, the editor or the online part needs a spec in `tests/`.
+- A bug fix should come with a test that fails without the fix, when that is practical.
+- Tests must not call real external services. Route or stub network calls (see `skipIntros` and the `@local` specs).
+- Keep tests independent: `fullyParallel` is on, so each test gets its own browser context and storage.
+
+## The live site
+
+After every deploy to `main`, and every 6 hours, the [Live workflow](../.github/workflows/live.yml) waits until the new
+version is online (it compares the cache version in the live `sw.js` with `node tools/version.mjs`) and then runs the
+`chromium-live` project against https://playdeck.infaris.app. Run the same locally with `npm run test:live`.
+
+## Troubleshooting
+
+- **"Executable doesn't exist"**: run `npx playwright install chromium webkit`.
+- **WebKit fails to start on Linux**: `npx playwright install --with-deps webkit`.
+- **Port 4173 in use**: another `tools/serve.mjs` is running. Outside CI Playwright reuses it, so make sure it serves
+  this checkout, or pick another port: `TEST_PORT=4174 npx playwright test` (handy with several checkouts or worktrees).
+- **A failure only in CI**: download the `playwright-report-<project>` artifact from the workflow run and open it with
+  `npx playwright show-report <folder>`.

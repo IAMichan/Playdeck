@@ -34,7 +34,7 @@ if (existsSync(file)) { console.error(file + ' already exists'); process.exit(1)
 const q = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 const byVal = by || 'your-github-name';
 
-const soloTemplate = () => `/* ${name}. See README.md for the contract and all ctx functions. */
+const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contract and all ctx functions. */
 (function (App) {
   'use strict';
   const T = App.T; // T('English', 'Nederlands'): every visible text in both languages
@@ -221,7 +221,14 @@ writeFileSync(file, isMultiplayer ? multiplayerTemplate() : isBoard ? boardTempl
 
 const regFile = join(root, 'js/games/registry.js');
 const reg = readFileSync(regFile, 'utf8');
-writeFileSync(regFile, reg.replace(/\n\];/, `\n  '${id}',\n];`));
-console.log(`Created js/games/${id}.js (${isMultiplayer ? '2-6p multiplayer' : isBoard ? '2-4p board' : 'solo'}) and added it to registry.js.\nOpen the app, your game is at the bottom. Then run: node tools/check.mjs`);
+const newReg = reg.replace(/\n\];/, `\n  '${id}',\n];`);
+writeFileSync(regFile, newReg);
+// the games badge at the top of README.md shows the number of games (tools/check.mjs fails when it doesn't)
+const games = (/PLAYDECK_GAMES\s*=\s*\[([^\]]*)\]/.exec(newReg) || ['', ''])[1].match(/'[^']+'/g) || [];
+const readmeFile = join(root, 'README.md');
+const readme = readFileSync(readmeFile, 'utf8');
+const bumped = readme.replace(/(img\.shields\.io\/badge\/games-)\d+(-)/, `$1${games.length}$2`);
+if (bumped !== readme) writeFileSync(readmeFile, bumped);
+console.log(`Created js/games/${id}.js (${isMultiplayer ? '2-6p multiplayer' : isBoard ? '2-4p board' : 'solo'}), added it to registry.js and set the games badge in README.md to ${games.length}.\nOpen the app, your game is at the bottom. Add a row for it to the Games table in README.md. Then run: node tools/check.mjs`);
 if (!by) console.log(`Set "by" in js/games/${id}.js to your GitHub username, so you get the credits (or pass --by <username>).`);
 

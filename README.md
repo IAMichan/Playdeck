@@ -9,304 +9,360 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-56-E5382B)](js/games/registry.js)
+[![Games](https://img.shields.io/badge/games-56-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-A PWA with dozens of games you can play solo, together on one device, with someone next to you without internet (Nearby), online against friends, or At your pace: taking turns, each whenever it suits you, with a notification when it's your move. With a daily challenge, duels via link/QR, levels, streaks and achievements.
+**Free, open-source browser games that work offline: 56 puzzle, word, arcade, board and card games in one
+installable web app, to play alone, together on one device, with someone next to you without internet, or online with
+friends.**
 
-Live: **https://playdeck.infaris.app** · Open source under the [MIT license](LICENSE).
+**Play now: https://playdeck.infaris.app** · No account, no ads, no trackers · [MIT license](LICENSE)
 
-The app is in English by default; Dutch can be chosen in Settings. See [Languages](#languages).
+[![Playdeck: a grid of game tiles next to the Playdeck logo](icons/og.png)](https://playdeck.infaris.app)
 
-No bundler, no dependencies: plain JavaScript files, served directly from any static host (`tools/build.mjs` only copies the site files to `dist/`). See [CONCEPT.md](CONCEPT.md) for the product idea.
+## Contents
+
+- **Use it**: [Features](#features) · [Games](#games) · [Quick start](#quick-start)
+- **Build on it**: [Adding a game](#adding-a-game) · [The game contract](#the-game-contract) ·
+  [Playing together](#playing-together) · [Make your own](#make-your-own) · [Languages](#languages) ·
+  [Project layout](#project-layout)
+- **Run it**: [Online server](#online-server) · [Welcome page and SEO](#welcome-page-and-seo) · [CI/CD](#cicd) ·
+  [Self-hosting](#self-hosting)
+- **More**: [Documentation](#documentation) · [Contributing](#contributing) ·
+  [Community and support](#community-and-support) · [License](#license)
+
+## Features
+
+- **56 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+  Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
+- **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
+  runs without a connection.
+- **Daily challenge**: the same puzzle for everyone each day (36 games), with a streak and a shareable result.
+- **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
+- **Levels**: over 2,000 fixed levels with stars and unlocking, in 40 games.
+- **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
+  devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
+  and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
+- **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
+- **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
+  per device and a family leaderboard. Optional sign-in syncs progress between devices.
+- **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
+- **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
+
+## Games
+
+The list below is based on [`js/games/registry.js`](js/games/registry.js) and each game's `name`, `cat` and `desc`, and is
+kept up to date by hand, like the counts in the Features list and the headings below (run `node tools/seo.mjs` for the
+current list). Only the games badge is checked: `tools/new-game.mjs` sets it and `tools/check.mjs` fails when it doesn't
+match the number of games. "Also" shows what a game supports besides
+solo play; games with a score also get duels, leaderboards and 2–6 player races.
+
+### Logic (11)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Murderdoku](js/games/murderdoku.js) | Place every suspect and unmask the murderer. | daily · 100 levels · Make |
+| [Escape room](js/games/escape-room.js) | 2 to 6 players, each on their own phone. Split up, share clues, escape in time. Is one of you a saboteur? | 2–6 devices · Make |
+| [Sudoku](js/games/sudoku.js) | The classic, with notes, hints and four levels. | daily · 80 levels · Make |
+| [Binairo](js/games/binairo.js) | Fill the grid with zeros and ones following three rules. | daily · 60 levels · Make |
+| [Nonogram](js/games/nonogram.js) | Fill in squares based on the numbers along the edges. | daily · 80 levels · Make |
+| [Kakuro](js/games/kakuro.js) | Cross sums: fill the white cells so every run adds up to its clue, without repeating a digit. | daily · 40 levels · Make |
+| [Codebreaker](js/games/codebreaker.js) | Crack the secret colour code in as few guesses as possible. | daily · 60 levels · Make |
+| [Alchemy](js/games/alchemy.js) | Combine Water, Fire, Earth and Air to discover 120 elements. | daily · 24 levels · Make |
+| [Lights Out](js/games/lights-out.js) | Each tap toggles a light and its neighbours. Turn them all off. | daily · 60 levels · Make |
+| [Transit](js/games/transit.js) | Draw metro lines and get every passenger home on time. | daily · Make |
+| [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
+
+### Puzzle (8)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Link Up](js/games/link-up.js) | Join every pair of dots and fill the whole board with lines. | daily · 60 levels · Make |
+| [Double Up](js/games/double-up.js) | Slide matching tiles together until you reach 2048. | daily · 60 levels |
+| [Block Fit](js/games/block-fit.js) | Drop blocks on the board and clear full rows and columns. | daily · Make |
+| [Merge](js/games/merge-tiles.js) | Slide the board and melt equal orbs together into ever bigger numbers. | daily · 24 levels |
+| [Gem Swap](js/games/gem-swap.js) | Swap gems to make rows of three and set off chain reactions. | daily |
+| [Sliding Puzzle](js/games/sliding-puzzle.js) | Slide the tiles back into order. | daily · 60 levels · Make |
+| [Little Bot](js/games/little-bot.js) | Guide a little robot across 3D dioramas with stairs, switches and sliding lifts. | daily · 30 levels · Make |
+| [Memory](js/games/memory.js) | Turn over cards and find all the pairs. | daily · 60 levels · 1–4 players · Make |
+
+### Words (8)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Word Hunt](js/games/word-hunt.js) | Find the five-letter word in six tries. | daily · 60 levels · Make |
+| [Hangman](js/games/hangman.js) | Guess the word letter by letter before the gallows is finished. | daily · 60 levels · 1–2 players · Make |
+| [Letter Lock](js/games/letter-lock.js) | Crack the five-letter combination in six tries. Every dial tells you a little more. | daily · Make |
+| [Word Search](js/games/word-search.js) | Find all the hidden words around a theme. | daily · 60 levels · Make |
+| [Word Duel](js/games/word-duel.js) | Seven letters, ninety seconds: make as many words as you can. | daily · 60 levels · 1–6 players · Make |
+| [Word Board](js/games/word-board.js) | Place letters on the board and cross words with your opponent. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Draw & Guess](js/games/draw-guess.js) | One draws, the others guess. Around one device or on two. | 2–8 players · Make |
+| [Word Spies](js/games/word-spies.js) | Two teams, one hint word at a time. Find your agents, avoid the traitor. | 2–8 players · Make |
+
+### Trivia (2)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Quiz](js/games/quiz.js) | Ten questions, fifteen seconds each. Fast and right = lots of points. | daily · 60 levels · 1–8 players · Make |
+| [Who am I?](js/games/who-am-i.js) | Phone on your forehead, the others give hints: tilt down when you guess it. | 2–8 players · Make |
+
+### Arcade (14)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Snake](js/games/snake.js) | Eat, grow and don't hit yourself. Faster and faster. | daily · 60 levels · Make |
+| [Tower Stack](js/games/tower-stack.js) | Tap at the right moment and stack your tower to the clouds. | daily |
+| [Sky Hopper](js/games/sky-hopper.js) | Tap to stay in the air and fly through the gaps. | daily · Make |
+| [Brick Breaker](js/games/brick-breaker.js) | Bounce the ball off the bricks and clear every level. | daily · 60 levels · Make |
+| [Scrap Climb](js/games/scrap-climb.js) | Climb a wobbly tower of junk with nothing but a plunger on a stick. | Make |
+| [Ricochet](js/games/ricochet.js) | Clear every block in a single shot with clever angled bounces. | daily · 40 levels · Make |
+| [Table Tennis](js/games/table-tennis.js) | Fast back and forth. Against the computer or together on one screen. | 50 levels · 2 players |
+| [Hoops](js/games/hoops.js) | Flick the ball into the basket. As many points as you can in 60 seconds. | daily |
+| [Darts](js/games/darts.js) | Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online. | daily · 1–4 players |
+| [Blaster Duel](js/games/blaster-duel.js) | Two screens face to face: your shots fly off your screen and onto theirs. | 2 players |
+| [Sequence](js/games/sequence.js) | Remember the sequence of lights and tones. One longer every round. | daily · 50 levels |
+| [Reflex](js/games/reflex.js) | Wait for green and tap as fast as you can. | daily · 50 levels |
+| [Reaction Duel](js/games/reaction-duel.js) | 2 to 4 players around one screen: who taps right first? | 50 levels · 2–4 players |
+| [Schwazi](js/games/schwazi.js) | Everyone puts a finger on the screen: who gets picked? |  |
+
+### Board (11)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Tic-Tac-Toe](js/games/tic-tac-toe.js) | Three in a row. Against the computer or together. | 45 levels · vs computer · Nearby & Online · At your pace |
+| [Four in a Row](js/games/four-in-a-row.js) | Drop discs and get four in a row. | 43 levels · vs computer · Nearby & Online · At your pace |
+| [Reversi](js/games/reversi.js) | Trap discs and flip them to your colour. | 47 levels · vs computer · Nearby & Online · At your pace |
+| [Chess](js/games/chess.js) | The classic strategy game: checkmate the other king. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Checkers](js/games/checkers.js) | Jump diagonally over your opponent's pieces and crown your own. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Mancala](js/games/mancala.js) | Sow seeds around the board and fill your store. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Chess Puzzles](js/games/chess-puzzles.js) | Find the winning checkmate in 1, 2 or 3 moves. | daily · 45 levels · Make |
+| [Dots and Boxes](js/games/dots-and-boxes.js) | Draw lines and close the most boxes. | 45 levels · vs computer · Nearby & Online · At your pace |
+| [Sea Battle](js/games/sea-battle.js) | Hide your fleet and sink your opponent's. | 47 levels · vs computer · Nearby & Online · At your pace |
+| [Pool](js/games/pool.js) | Eight-ball on a felt table. Pocket your group, then the black. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Dice Five](js/games/dice-five.js) | Roll five dice up to three times a turn and fill all thirteen rows for the highest score. | daily · 2–6 players |
+
+### Cards (2)
+
+| Game | What it is | Also |
+|---|---|---|
+| [Crazy Eights](js/games/crazy-eights.js) | The classic card game: who gets rid of their cards first? | 45 levels · vs computer · Nearby & Online · At your pace |
+| [Solitaire](js/games/solitaire.js) | Classic Klondike: build up every suit in order. | daily · 60 levels |
+
+## Quick start
+
+**Play**: open https://playdeck.infaris.app. Nothing to install.
+
+**Run it locally** (Node.js 22 or newer; no `npm install` needed to run the app):
 
 ```bash
-npm start                   # run locally on http://localhost:3000 (or: npx serve .)
-node tools/check.mjs        # syntax, registry and offline cache
-npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
-node tools/new-game.mjs spaceship "Spaceship" arcade                # solo game
-node tools/new-game.mjs heist "Heist" logic --multiplayer           # 2–6p Online + Offline game
-node tools/new-game.mjs hex "Hex" board --board                     # 2–4p turn-based board game
+git clone https://github.com/IAMichan/playdeck.git && cd playdeck
+npm start                                # http://localhost:3000
 ```
 
-## Folders
+**Check and test** (the dev tools are the only dependencies):
 
+```bash
+node tools/check.mjs                     # syntax, registry, credits, offline cache, performance budget
+npm ci                                   # Biome and Playwright
+npm run lint                             # Biome
+npx playwright install chromium webkit   # once
+npm test                                 # Playwright: every game on desktop Chrome and an iPhone profile (WebKit)
 ```
-index.html               welcome page (plain HTML for new visitors and search engines) and loads core → games/registry.js → loader → shell
-css/app.css              design tokens (light/dark) and shared components
-css/shell.css            screens outside a game (profile, game night, lobby)
-js/core/                 no UI screens, only building blocks
-  legacy.js              migrates data from the old Dutch internal names (game ids, storage prefix); loaded first
-  i18n.js                App.T(), App.lang, App.locale: English by default, Dutch optional
-  registry.js            App.register(), the game contract and its validation
-  store.js · utils.js · dom.js · rng.js · feedback.js · modal.js
-  profile.js             profiles; all progress belongs to the active profile
-  progress.js            XP, levels, streaks, achievements, rivals, daily challenge, weekly tasks, family leaderboard
-  duel.js                duel codes and sharing
-  sharecard.js           a result as a share image (canvas → PNG), shared via the share sheet or saved
-  context.js             ctx: the only API a game uses
-  turnbased.js           board game engine (AI, together, 2–6p Nearby & Online, At your pace)
-  net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
-  online.js              connection to the server (friends, rooms, party rooms, leaderboards)
-  room.js                unified 2–8p Online & Offline room engine + drop-in ctx.multiplayer() component
-  loader.js              loads all games from js/games/registry.js
-js/games/registry.js     THE list of games (one line per game), plus PLAYDECK_DATA: shared data files
-js/data/<name>.js        shared data, such as the dictionaries of Word Duel and Word Board
-js/games/<id>.js         one file per game
-js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
-  turns.js               At your pace: games, invitations and turn notifications
-  welcome.js              welcome page: interactivity, Dutch texts and the language toggle
-sw.js                    service worker; reads js/games/registry.js for the offline cache
-server/                  database schema and functions for the online part
-tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache version), seo.mjs (games in the welcome page, robots.txt, sitemap.xml), og.mjs (share image)
-```
+
+`npm run build` writes the publishable site to `dist/`. More: [docs/testing.md](docs/testing.md) and
+[tools/README.md](tools/README.md).
 
 ## Adding a game
 
-1. `node tools/new-game.mjs <id> "<Name>" <Category>` creates `js/games/<id>.js` from the template and adds the id to `js/games/registry.js` (pass `--multiplayer` for a 2–6 player Online + Offline room game, or `--board` for a turn-based board game).
-2. Build the game in `mount(root, ctx)`.
-3. Run `node tools/check.mjs` and you're done. The game shows up on the home screen, works offline and automatically gets XP, records, achievements and (with `score`) duels and leaderboards.
+```bash
+node tools/new-game.mjs spaceship "Spaceship" arcade                # solo game
+node tools/new-game.mjs heist "Heist" logic --multiplayer           # 2–6 player Online + Offline game
+node tools/new-game.mjs hex "Hex" board --board                     # 2–4 player turn-based board game
+```
 
-### The contract
+1. `tools/new-game.mjs` creates `js/games/<id>.js` from a working template, adds the id to
+   `js/games/registry.js` (with your GitHub username in `by`: pass `--by <username>` or set `git config github.user`)
+   and sets the games badge in this README to the new number of games.
+2. Build the game in `mount(root, ctx)`, and add a row for it to the [Games](#games) table (and to the counts there).
+3. Run `node tools/check.mjs` and you're done. The game shows up on the home screen, works offline and automatically
+   gets XP, records, achievements and (with `score`) duels and leaderboards. It is smoke-tested in CI without writing a
+   test.
+
+Please [propose a new game](https://github.com/IAMichan/playdeck/issues/new?template=new-game.yml) before you start, and
+read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## The game contract
+
+Every game is one file that calls `App.register({...})`. The required fields are `id`, `name`, `cat`, `desc`, `icon`
+and `mount(root, ctx)`; `tools/check.mjs` also requires `by` (your GitHub username) and `added` (the date). Optional
+fields switch features on: `score` (records, duels, leaderboards), `daily`, `levels`, `players`, `multiplayer`,
+`achievements`, `create` (Make), `changes` (credits for later improvements) and more.
 
 ```js
-const T = App.T;                // every user-visible string: T('English', 'Nederlands')
+const T = App.T; // every visible text in English and Dutch
 App.register({
-  id: 'mygame',                 // required: lowercase letters, digits, -
-  name: T('My game', 'Mijn spel'),  // required
-  cat: 'puzzle',                // required: logic | puzzle | words | arcade | board | cards | trivia
-                                //   (internal keys; display with App.catLabel(cat))
-  desc: T('One sentence.', 'Eén zin.'),  // required
-  by: 'your-github-name',       // required by tools/check.mjs: your GitHub username, or a list of them
-  added: '2026-12-07',          // required by tools/check.mjs: the day the game was added
-                                //   → shown with the game, in the changelog (#/changelog) and the credits (#/credits)
-  icon: '<path d="…"/>',        // required: SVG content, viewBox 0 0 24 24, stroke 1.8
-  mount(root, ctx) {},          // required: build the game in root
-
-  help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
-  css: '.mygame { … }',         // own CSS, only loaded when the game opens; prefix your classes
-  tags: 'search words',
-  badge: T('New', 'Nieuw'),
-  score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, leaderboards
-  daily: true,                  // takes part in the daily challenge (requires score)
-  duel: false,                  // turn duels off (on whenever there is a score)
-  players: { min: 2, max: 4 },  // players on one device; they are then in ctx.players
-  multiplayer: { min: 2, max: 6, devicesOnly: true }, // custom 2–6p Online + Offline game using ctx.multiplayer()
-  setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
-  surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
-  // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
-  // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
-  bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
-  achievements: [{ id: 'snel', name: T('Fast', 'Snel'), desc: T('Win in under 1 minute', 'Win onder 1 minuut'), icon: 'bolt', test: (ev) => ev.win && ev.score < 60 }],
-  // ev = { game, mode, win, score, hints, options, level?, levelStars?, data? }; data = ctx.finish({ data })
-  levels: {                     // level map with stars and unlocking (#/<id>/levels), see js/core/levels.js
-    count: 60,
-    worlds: [[T('Beginner', 'Begin'), 1], [T('Advanced', 'Gevorderd'), 21], [T('Expert', 'Expert'), 41]],
-    get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: T('Solve within 3 minutes', 'Los op binnen 3 minuten'), stars: [300, 180, 120] }),
+  id: 'mygame', name: T('My game', 'Mijn spel'), cat: 'puzzle', desc: T('One sentence.', 'Eén zin.'),
+  by: 'your-github-name', added: '2026-12-07', icon: '<path d="…"/>',
+  score: { unit: 'points', better: 'max' }, daily: true,
+  mount(root, ctx) {
+    const target = 5 + ctx.rand(5);         // all randomness through the seeded ctx.rng
+    // ... build the game in root ...
+    ctx.finish({ win: true, score: 42 });   // the shell handles XP, records, duel, daily and the end screen
   },
-  credits: T('Sounds by …', 'Geluiden van …'),  // optional thanks: inspiration, sounds, word lists by others
-  changes: [                    // optional: every change to the game after it was added, oldest first
-    { by: 'your-github-name', date: '2026-12-09', what: T('Added a hard mode', 'Moeilijke stand toegevoegd') },
-  ],                            //   → shown in the game's settings (gear at the top), the changelog and the credits
-  art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
-  needs: ['chess'],             // only if your file uses another game's file (App.chess): that one loads first
-  data: ['dict-nl'],            // shared data files your game reads (js/data/<name>.js → App.DATA['dict-nl']), loaded first;
-                                //   list new ones in PLAYDECK_DATA in js/games/registry.js
 });
 ```
 
-**Games load lazily.** The build (`tools/meta.mjs`) runs every game once and writes the data fields above into
-`js/games/meta.js`; the app starts on that alone and only loads `js/games/<id>.js` when the game opens. So keep
-`name`, `desc`, `levels.count`/`worlds` and `achievements` (without `test`) plain data that doesn't depend on
-anything outside your file, and don't read another game's file at load time without `needs`.
+`ctx` is the only API a game uses: seeded randomness, options, UI building blocks in the house style, canvas and game
+loop helpers, timers that clean up after themselves, save and resume, sound and haptics. Turn-based games use
+`App.registerBoardGame` and only supply rules and a view; the engine adds the computer opponent, Nearby, Online and At
+your pace. Games load lazily: the app starts on generated metadata and loads a game file when it opens.
 
-Every game automatically gets achievements for playing and winning, and with `levels` also for levels and stars.
-In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.rng` and the options are fixed,
-so level n is the same for everyone. Board games get 30 standard levels against an ever stronger computer.
+The full contract, every `ctx` function, levels, board games and the quality rules:
+**[docs/game-contract.md](docs/game-contract.md)**.
 
-### ctx in short
+## Playing together
 
-| Part | What |
-|---|---|
-| `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace) |
-| `ctx.multiplayer(cfg)` | **Drop-in 2–6 player Online + Offline component**: renders host/join/QR/code/lobby UI and passes a unified `room` (`room.send`, `room.sendTo`, `room.sendToHost`, `room.onMessage`, `room.players`, `room.seat`, `room.host`, `room.returnToLobby`) to `onStart(room, stage, info)`. |
-| `ctx.room` | Unified room object in shell-launched Nearby/Online games (2–6 players). |
-| `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size) as a compact choice button. Fixed in daily/duel; changing one restarts the game. |
-| `ctx.finish({ win, score, hints?, title?, text?, stats?, shareGrid? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily, weekly tasks and the end screen. `shareGrid` (an array of emoji rows) goes into the share text and the share image. |
-| `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
-| `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
-| `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
-| `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
-| `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
-| `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
-| `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
+One room engine (`js/core/room.js`) works the same over **Nearby** (a star of WebRTC data channels paired by QR code,
+no internet required) and **Online** (room codes, `#/join/<code>` links and Join QR codes). Games with a score get 2–6
+player races and board games get Nearby and Online without any networking code; custom real-time games drop in
+`ctx.multiplayer({...})` (see `js/games/escape-room.js`). Details: **[docs/multiplayer.md](docs/multiplayer.md)**.
 
-### Board games
+## Make your own
 
-Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, 2–6 player Nearby & Online, and At your pace.
-
-At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
-
-### Multiplayer (2 to 6 devices, Online & Offline)
-
-Every multiplayer game in Playdeck shares one room engine (`js/core/room.js`) that works identically over **Offline Nearby** (a star of WebRTC data channels paired by QR code, no internet required) and **Online** (room codes, shareable `#/join/<code>` links, and scannable Join QR codes via `sk_party_*` in `server/schema.sql`).
-
-- **Score races & board games**: get 2–6 player Nearby and Online lobbies automatically from the shell — no networking code needed in the game.
-- **Custom real-time / hidden-role games**: scaffold with `node tools/new-game.mjs my-game "My Game" logic --multiplayer`, declare `multiplayer: { min: 2, max: 6, devicesOnly: true }`, and drop `ctx.multiplayer({...})` into `mount(root, ctx)`:
-
-```js
-const mp = ctx.multiplayer({
-  min: 2, max: 6,
-  options: [{ key: 'mode', label: T('Mode', 'Stand'), choices: [['a', 'A'], ['b', 'B']], def: 'a' }],
-  beforeStart(room) { return { seed: App.randomSeed(), privateFor: (seat) => ({ secret: seat === 0 }) }; },
-  onStart(room, stage, info) {
-    room.onMessage((msg, fromSeat) => { /* broadcast, host, or private messages */ });
-    // room.send(msg) · room.sendToHost(msg) · room.sendTo(seat, msg) · room.players · room.seat · room.host
-  },
-  onStop() { /* clean up round timers/listeners */ },
-});
-// After a round finishes, call mp.showLobby() to play another round without reconnecting.
-```
-
-`js/games/escape-room.js` is a full real-world example of `ctx.multiplayer()` with 2–6 players, secret roles, and real-time state sync.
-
-### Make your own (editor and gallery)
-
-A game can let players build their own puzzles, levels or maps by adding a `create` block to `App.register`. The shell then gives it everything else: a draft on the device, a live checklist, Test, a share link, publishing to the gallery, likes, reports and a leaderboard per creation (`js/shell/make.js`, routes `#/make`, `#/gallery`, `#/c/<code>`).
-
-```js
-create: {
-  check: 'unique',        // how Playdeck proves a creation works before it can be shared:
-                          //   'unique'  the game's solver finds exactly one solution (logic puzzles)
-                          //   'beaten'  the maker played it to the end in Test (maps and levels)
-                          //   'valid'   the rules are enough (word lists, quiz questions)
-  sizes: [[6, '6×6'], ...],          // optional: what to pick when starting (passed to blank)
-  blank(size) { return { ... } },    // a new creation: plain JSON, at most 16 kB
-  editor(el, ed) { ... },            // build the editor; ed is a ctx (seg, btn, on, canvas, ...) plus
-                                     //   ed.data (mutate it), ed.change() after every change,
-                                     //   ed.reset(data) to replace it, ed.onCheck(fn) for every check result
-  validate(data) { return [] },      // rule errors in words for the maker (also guards against damaged data)
-  solve(data) { return { count } },  // 'unique' only: count up to 2; optional msg and at (cells) for the editor
-  texts(data) { return [...] },      // optional: every text the maker typed, checked for bad language
-  summary(data), thumb(data),        // optional: one line and a 48×48 SVG for the gallery
-  options(data),                     // optional: options to lock while playing (e.g. { level: 'hard' })
-  css: '...',                        // optional: styles for the editor
-}
-```
-
-In `mount`, play `ctx.custom` (the creation's data) instead of a generated round when it is set; `ctx.mode` is then `'custom'` and nothing is saved. `js/games/murderdoku.js` is the full example. The generic check (`App.creator.check` in `js/core/creator.js`) runs size, name, texts, `validate` and then the proof of its kind; `tests/make.spec.mjs` opens the editor of every game that has one.
-
-## Weekly tasks, family leaderboard and share images
-
-- **Weekly tasks** (`App.progress.weeklyQuests`, `weekState`): every Monday three tasks, picked from a seed per week, so
-  everyone gets the same ones without a server (for example "Play Sudoku 3 times", "Win 2 games on Hard", "Play 3 games with others").
-  Every finished round counts automatically via `App.progress.record`; a task gives +60 XP, all three another +100 XP.
-  Progress is stored per profile under `week:<monday>`. Shown on the home screen, the daily challenge screen and the end screen.
-- **Family leaderboard** (`App.progress.familyBoard`): all profiles on this device ranked by XP, on the profile screen.
-- **Share image** (`js/core/sharecard.js`): the end screen and the daily challenge screen can share a result as a PNG card with the
-  game's art, score and (with `shareGrid`) an emoji grid. Without file sharing the image is shown to save or copy.
+A game can let players build their own puzzles, levels or maps by adding a `create` block. The shell adds drafts, a
+live checklist that proves a creation works (a unique solution, beaten in Test, or valid by the rules), a share link,
+the gallery, likes, reports and a leaderboard per creation. `js/games/murderdoku.js` is the full example; see
+[docs/game-contract.md](docs/game-contract.md#make-your-own-editor-and-gallery).
 
 ## Languages
 
-English is the default language; Dutch can be selected in Settings. The choice is stored on the device and
-switching reloads the app, so every text is built again in the new language. The core is `js/core/i18n.js`,
-which is loaded before everything else:
+English is the default; Dutch can be chosen in Settings. Every visible text is written as
+`App.T('English', 'Nederlands')` ([`js/core/i18n.js`](js/core/i18n.js)), so each text sits next to its translation,
+and word games carry real content for both languages. See
+[docs/game-contract.md](docs/game-contract.md#languages) and [CONTRIBUTING.md](CONTRIBUTING.md#languages).
 
-- `App.T('English', 'Nederlands')` returns the text for the active language. Every user-visible string in the
-  app and in the games is written this way, so each text sits right next to its translation.
-- `App.lang` is `'en'` or `'nl'`; `App.locale` (`'en-GB'` or `'nl-NL'`) is for numbers and dates.
-- Category keys (`logic`, `puzzle`, …) are internal; show them with `App.catLabel(cat)`.
-- Games with word lists or questions carry real content for both languages and pick it by `App.lang`.
+## Project layout
 
-## Quality rules
+```
+index.html               welcome page and app shell; loads core → games/registry.js → loader → shell
+sw.js                    service worker: the whole app offline
+css/                     design tokens, shell, toy style, welcome page
+js/core/                 building blocks, no screens: contract, ctx, storage, progress, board game engine, multiplayer, online
+js/shell/                screens: home, game view, results, daily, profile, game night, lobby, At your pace, Make, settings
+js/games/registry.js     THE list of games (one line per game)
+js/games/<id>.js         one file per game
+js/data/                 shared word lists
+server/                  database schema, migrations and edge functions for the online part
+tools/                   dev server, checks, build, game scaffold, artwork
+tests/                   Playwright end-to-end tests
+docs/                    documentation
+```
 
-- UI text is in English and Dutch via `App.T`; short and direct.
-- Only colours from the CSS variables (`--ink`, `--surface`, `--accent` …), so light and dark both look right.
-- Works with mouse, touch and keyboard; no hover-dependent controls.
-- Playable at 360 px wide.
-- No network requests in games; online goes exclusively through `ctx.net`/`App.online`.
+Every file, the startup order, the service worker and the build: **[docs/architecture.md](docs/architecture.md)**.
 
+## Online server
 
-## Online (server)
-
-- Guard Hosting, personal workspace: site `playdeck.infaris.app` (Cloudflare), database `speelkamer` (PostgreSQL 17, internal name) with Data API.
-- Schema: `server/schema.sql`, apply with `infaris-guard hosting db change <databaseId> --file ...` (first `--dry-run`).
-- One-off migrations live in `server/migrations/` (e.g. `2026-12-english-game-ids.sql`, which converts the old Dutch game ids); apply them the same way, once, after deploying the matching app version.
-- Every player has an Infaris Auth identity: the account they sign in with, or otherwise an anonymous account of the device (created on the first online action). All `sk_*` functions are SECURITY INVOKER; RLS policies on the tables decide what a user may do (`auth.uid()` = a player's `owner_id`). Only leaderboards and counts also work without a token (role anon).
-- A player moves to another user (signing in, new device) with their secret via `sk_claim`; the secret is stored hashed in the database.
-- `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
-- At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign`, `_inbox` and `_move_secret` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
-- Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and as a real push notification when the app is closed, also on iPhone (Playdeck on the Home Screen, iOS 16.4 or newer).
-- Push service: a trigger on `sk_async` puts messages in `sk_push_queue`; the private edge function `server/functions/turn-push` (Deno, no dependencies) sends them every minute as Web Push with VAPID. Configuration in `server/infaris.toml`, deploy with `infaris-guard hosting dev push --file server/infaris.toml`. In the Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` and `sk_push_forget` (the last two only with the function's token). Secrets only on Hosting: `infaris-guard hosting functions secrets set turn-push PUSH_TOKEN --value-stdin` and likewise `VAPID_PRIVATE_JWK`; the hash of the token is in `sk_push_config`. The public VAPID key is in `js/config.js`.
-
-- Realtime (`js/core/realtime.js`, no SDK): one WebSocket to Infaris Hosting Realtime, address in `js/config.js` (`online.realtime`, from `infaris-guard hosting db realtime <db> --json`). It publishes `sk_messages`, `sk_rooms`, `sk_async` and `sk_cloud`, and is used only as a signal: on a change the app fetches the news through the usual `sk_*` functions right away. Polling stays as the safety net, just much slower while Realtime is live (rooms 3 s, an open game 30 s, the inbox 5 min, the cloud every 5 min), so a blocked WebSocket only makes things slower. Channels are private (topics `pd:…`, policy `pd_realtime_read` on `realtime.messages`) and every change passes the RLS of its table; subscriptions filter on the player's own rows. Check with `infaris-guard hosting db realtime lint <db>`.
-- Moves from the background: a move made without a connection waits in the outbox (localStorage, with a copy in IndexedDB for the service worker). Where the browser has Background Sync (Chrome, Edge, Android) the service worker sends it as soon as there is a connection again, also with the app closed, through `sk_async_move_secret` (player id and secret instead of a token, SECURITY DEFINER, exposed for anon, idempotent). Elsewhere the app sends it on the next start, as before.
-- Storage: localStorage first; a value that no longer fits moves to IndexedDB (`js/core/idb.js`, `js/core/store.js`) and is read back into memory before the app starts, so nothing is lost on a full device.
-
-- Daily challenge among friends: the daily screen and the end screen rank your friends with `sk_friends` (no extra server function).
-- Make & gallery: tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_reports` and the functions `sk_creation_publish`, `_update`, `_get`, `_me`, `_play`, `_finish`, `_like`, `_report`, `sk_creations_mine` and `sk_gallery` (expose them in the Data API; `sk_gallery` and `sk_creation_get` also for anon). Migration: `server/migrations/2026-12-creations.sql`. Publishing needs a signed-in player (at most 20 a day); a creation is hidden from the gallery after reports from 3 different signed-in players. To keep one up after a look, set `reviewed = true`; to take it down, `status = 'deleted'`.
-- Streak reminder (Settings, optional): the app keeps its streak on the server with `sk_reminder_set` (expose it in the Data API for `authenticated`). The `turn-push` function calls `sk_push_remind` every minute (only with its token, like `sk_push_take`), which queues one reminder per day for players who played yesterday but not yet today, after the hour they chose. The reminder uses the same push subscription as the turn notifications.
-
-### Account and cloud (optional)
-
-- Signing in is never required: without an account everything stays local, exactly as always.
-- Anyone who wants to sync signs in (or creates an account) via the hosted login page of Infaris Auth, project `playdeck` (code by email or passkey). The app uses PKCE without an SDK: `js/core/cloud.js`.
-- With an access token the Data API runs as role `authenticated` and `auth.uid()` is the user. The `sk_cloud_*` functions in `server/schema.sql` are SECURITY INVOKER: RLS on `sk_cloud` lets every user see only their own rows, and anon cannot access it.
-- What syncs: everything under `playdeck:` except language, theme, sound, vibration, active player and the home screen filter (those stay per device). Per key the latest change wins.
-- First sign-in on a device with its own progress while the cloud has progress too: the app asks which one to keep.
-- Signing out leaves the progress on the device. Under Settings the player can delete the cloud data themselves.
-- Production: the `sk_cloud_*` functions must be exposed in the Data API for role `authenticated` and the auth project must allow new accounts (`signupPolicy` open).
+The online features (Online rooms, friends, leaderboards, At your pace, the gallery, cloud sync, push notifications)
+use a PostgreSQL database with a Data API, an auth provider and two small edge functions on Infaris Hosting. All rules
+live in the database as Row Level Security, `js/config.js` only holds public values, and the app works without any of
+it. Signing in is never required. Schema, functions per role, migrations, push and Realtime:
+**[server/README.md](server/README.md)**.
 
 ## Welcome page and SEO
 
 New visitors to `/` first see the welcome page (`#welcome` in `index.html`, `js/shell/welcome.js`, `css/welcome.css`);
 anyone who has played before or installed the app goes straight to the home screen. `#/welcome` always opens it, also via
-Settings and the footer of the home screen.
+Settings and the footer of the home screen. Its English text is plain HTML in `index.html`; the Dutch texts are in
+`js/shell/welcome.js`, keyed by the `data-i18n` / `data-i18n-attr` attributes, so a change to the welcome copy needs both.
+The NL/EN button switches language.
 
-- The content is plain HTML in `index.html`, in English, with meta tags, Open Graph, structured data (WebApplication, FAQ) and `icons/og.png`.
-  The Dutch texts are in `js/shell/welcome.js` (keys in `data-i18n` / `data-i18n-attr`); the NL/EN button switches language.
-- At build time (and in `npm start`) `tools/seo.mjs` puts the game cards and an ItemList of all games into the page and creates
-  `robots.txt` and `sitemap.xml`. In the repository those markers stay empty, so a new game doesn't cause conflicts.
+Every app route is a hash route (`#/sudoku`), which search engines see as one page. So the build also writes plain,
+crawlable pages from the games themselves:
+
+| URL | What |
+| --- | --- |
+| `/` | the welcome page, in English (Dutch is applied in the browser) |
+| `/games/`, `/nl/spellen/` | every game by category, in English and Dutch |
+| `/games/<id>/`, `/nl/spellen/<id>/` | one page per game: description, how to play (the game's `help`), facts, achievements, makers, related games and a **Play** button |
+| `/sitemap.xml`, `/robots.txt`, `/llms.txt` | every page with its language alternates; a plain-text summary for answer engines |
+| `/404.html` | a noindex "page not found" for unknown addresses |
+
+- `tools/catalog.mjs` runs the real core once per language, so names, descriptions, help and category labels (`App.CATS`)
+  are exactly what the app shows. `tools/pages.mjs` renders the pages; `tools/seo.mjs` fills the welcome page (game cards,
+  tiles, structured data, the number of games). None of it is in the repository: `tools/build.mjs` writes it into `dist/`
+  and `npm start` (`tools/serve.mjs`) serves the same output on the fly, including real 404s.
+- The static pages run no JavaScript, use the site's Content-Security-Policy and style (`css/page.css`), and each has its
+  own title, description, canonical URL, `hreflang` pair (en, nl, x-default), Open Graph tags and JSON-LD (VideoGame,
+  BreadcrumbList; the hubs an ItemList).
+- **Play** opens the game in the app in the language of the page: `/?lang=en#/<id>` or `/?lang=nl#/<id>`. `?lang=`
+  switches the app's language, remembers it and is removed from the address. The brand and breadcrumb link to `/` itself.
+- Game cards on the welcome page link to their static page (for search engines and new tabs); a normal click plays the
+  game in the app. The service worker only serves `/` from its cache; static pages come from the network, with an
+  offline copy or else the same game in the app.
+- `help` may only use `p`, `h3`, `h4`, `ul`, `ol`, `li`, `b`, `strong`, `i`, `em`, `br`, `code`, `kbd` (and
+  `style="color:var(--…)"`): `node tools/check.mjs` fails otherwise, and also when a page is missing or the games badge
+  at the top of this README doesn't match the number of games.
 - `npm run og` regenerates the share image. `/over/` redirects to the welcome page.
-
-## Publishing
-
-Merge to `main`: Infaris Hosting builds and deploys https://playdeck.infaris.app automatically, and the
-[Live](.github/workflows/live.yml) workflow then checks the real site. The service worker's cache version is a hash
-of all site files that `tools/build.mjs` writes into `dist/sw.js`; in the repository it stays `'dev'`, so pull requests
-don't conflict on it.
-
-## Self-hosting
-
-Playdeck works without a server: empty `online.url` in `js/config.js` and everything except Online and Friends keeps working.
-Want online play on your own installation too? Use your own PostgreSQL with a PostgREST-style Data API:
-apply `server/schema.sql`, expose the `sk_*` functions in the API (not `sk_me`) and provide sign-in with JWTs whose `sub`
-ends up in `auth.uid()`, with anonymous accounts enabled (like Infaris Auth). Put your own URLs and public key in `js/config.js`. The bundled key only works from playdeck.infaris.app.
 
 ## CI/CD
 
 | Workflow | When | What |
 | --- | --- | --- |
-| [CI](.github/workflows/ci.yml) | every push and pull request | `check.mjs`, Biome, Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
+| [CI](.github/workflows/ci.yml) | every pull request and push to `main` | `check.mjs`, Biome, a test build, and Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and deploys `dist/` once CI is green (check, Chromium and WebKit); every pull request gets a preview link |
 | [Live](.github/workflows/live.yml) | after every deploy and every 6 hours | waits until the new version is live and tests https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | security analysis of the JavaScript and the workflows |
 | [Scorecard](.github/workflows/scorecard.yml) | push to `main`, weekly | OpenSSF security score of the project |
 | [Release](.github/workflows/release.yml) | tag `v*.*.*` | GitHub release with release notes and a zip of the site |
 
-Dependabot keeps the dev tools and actions up to date. See [CONTRIBUTING.md](CONTRIBUTING.md) to get involved.
+Dependabot keeps the dev tools and actions up to date. The service worker's cache version is a hash of all site files
+that the build writes into `dist/sw.js`; in the repository it stays `'dev'`, so pull requests don't conflict on it.
+Versions, releases and release notes: **[docs/releasing.md](docs/releasing.md)**.
+
+## Self-hosting
+
+Playdeck works without a server: run `node tools/build.mjs`, publish `dist/` on any static host over HTTPS, and empty
+`online.url` in `js/config.js`; everything except the online features keeps working. The bundled key only works from
+playdeck.infaris.app. For online play on your own installation you need PostgreSQL with a PostgREST-style Data API and
+JWT auth with anonymous accounts. Step by step: **[docs/self-hosting.md](docs/self-hosting.md)**.
+
+## Documentation
+
+| | |
+|---|---|
+| [docs/game-contract.md](docs/game-contract.md) | the game contract, `ctx`, levels, board games, Make, languages, quality rules |
+| [docs/multiplayer.md](docs/multiplayer.md) | ways to play together, the room engine, Nearby, At your pace |
+| [docs/architecture.md](docs/architecture.md) | every file, startup, routes, lazy loading, offline, build, online stack |
+| [docs/testing.md](docs/testing.md) | checks, Playwright projects and tags, helpers, test policy |
+| [docs/releasing.md](docs/releasing.md) | CI, deploys, versions and release notes |
+| [docs/self-hosting.md](docs/self-hosting.md) | running your own copy |
+| [server/README.md](server/README.md) | database, functions, migrations, edge functions |
+| [tools/README.md](tools/README.md) | every dev and build script |
+| [CHANGELOG.md](CHANGELOG.md) | where to find what changed (in the app, in releases, for self-hosters) |
+| [CONCEPT.md](CONCEPT.md) | the original product idea (its architecture and phases sections are historical) |
 
 ## Contributing
 
-New games are welcome. Start with `node tools/new-game.mjs`, stick to the contract above and run
-`node tools/check.mjs` before you open a pull request ([CONTRIBUTING.md](CONTRIBUTING.md)). All randomness goes through `ctx.rng`, so daily challenges,
-duels and races are the same for everyone. UI text is in English and Dutch via `App.T`.
+New games, levels, translations, tests and fixes are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md): setup, how
+to add or improve a game, tests, commit and pull request conventions, and how review and deploys work. In short: open an
+issue before a new game or a large change, keep all randomness in `ctx.rng`, write every text in English and Dutch with
+`App.T`, add no external requests, and run `node tools/check.mjs` before you open a pull request.
+
+Looking for a place to start? See the issues labelled
+[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue).
+
+## Community and support
+
+- Questions, bugs and ideas: [SUPPORT.md](SUPPORT.md) and the [issue forms](https://github.com/IAMichan/playdeck/issues/new/choose).
+  In the app: Settings → Ideas and bugs.
+- Security problems: privately, see [SECURITY.md](SECURITY.md).
+- Code of conduct: [Contributor Covenant 2.1](CODE_OF_CONDUCT.md).
+- Who decides what: [GOVERNANCE.md](GOVERNANCE.md). Citing Playdeck: [CITATION.cff](CITATION.cff).
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Third-party code is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT, see [LICENSE](LICENSE). Third-party code and word lists are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

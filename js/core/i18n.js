@@ -11,6 +11,25 @@
     const v = JSON.parse(localStorage.getItem(KEY));
     if (LANGS[v]) lang = v;
   } catch (e) {}
+  // ?lang=nl or ?lang=en in a link (the static game pages, tools/pages.mjs): use that language from now on, and drop the
+  // parameter from the address (keeping the rest and the hash), so a reload or the language button doesn't flip it back.
+  // Only a known language is used; any other value is just removed.
+  try {
+    const url = new URL(location.href);
+    if (url.searchParams.has('lang')) {
+      const q = url.searchParams.get('lang');
+      if (typeof LANGS[q] === 'string') { // a known language, never 'toString' and the like
+        lang = q;
+        try { localStorage.setItem(KEY, JSON.stringify(q)); } catch (_err) { /* private mode: only for this visit */ }
+      }
+      url.searchParams.delete('lang');
+      history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+    }
+  } catch (_err) { /* no URL or history: keep the stored language */ }
+  // css/welcome.css keeps the English welcome page hidden until js/shell/welcome.js has made it Dutch (js/boot.js sets this
+  // before the first paint, from storage or a ?lang= link)
+  if (lang === 'nl') document.documentElement.dataset.lang = 'nl';
+  else delete document.documentElement.dataset.lang;
 
   App.LANGS = LANGS;
   App.lang = lang;

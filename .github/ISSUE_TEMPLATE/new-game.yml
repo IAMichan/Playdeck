@@ -1,0 +1,54 @@
+name: New game
+description: Propose a new game for Playdeck (please do this before you start building one)
+labels: [new-game, enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New games are the heart of Playdeck. A short proposal first avoids two people building the same game, and lets us agree on the name, modes and content before you write code. See [CONTRIBUTING.md](https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md) and the [game contract](https://github.com/IAMichan/playdeck/blob/main/docs/game-contract.md).
+  - type: input
+    id: name
+    attributes: { label: 'Name (English)', placeholder: 'e.g. Hex' }
+    validations: { required: true }
+  - type: input
+    id: name-nl
+    attributes: { label: 'Name (Dutch)', description: 'Optional; we can help with the translation.', placeholder: 'e.g. Hex' }
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [logic, puzzle, words, arcade, board, cards, trivia]
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes: { label: 'How do you play it?', description: 'The rules in a few sentences, and what makes a round fun.' }
+    validations: { required: true }
+  - type: checkboxes
+    id: modes
+    attributes:
+      label: Ways to play
+      description: Games with a score get duels, leaderboards and races automatically; turn-based board games get the computer opponent, Nearby, Online and At your pace.
+      options:
+        - label: Solo
+        - label: Daily challenge (the same round for everyone each day)
+        - label: Levels
+        - label: Together on one device
+        - label: On several devices (Nearby / Online)
+        - label: At your pace (turn-based, moves whenever it suits you)
+        - label: Make (players build their own puzzles or maps)
+  - type: input
+    id: players
+    attributes: { label: 'Number of players', placeholder: 'e.g. 1, or 2 to 4' }
+  - type: textarea
+    id: prior-art
+    attributes:
+      label: Prior art, content and licences
+      description: Is it based on an existing game? Does it need word lists, questions, sounds or images, and where would they come from? Everything bundled must be your own work or under an MIT-compatible licence (CC0, CC BY, MIT, Apache-2.0).
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to build this game myself.
+        - label: I searched the [existing issues](https://github.com/IAMichan/playdeck/issues?q=is%3Aissue+label%3Anew-game) and this game hasn't been proposed yet.
+          required: true

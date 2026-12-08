@@ -25,6 +25,7 @@
     party: 'Spelavond', 'mode.party': '2 tot 8 spelers op één toestel, met rondes en een podium', nearby: 'Dichtbij',
     'mode.nearby': 'Twee toestellen via een QR-code, ook zonder internet', 'mode.online': 'Vrienden toevoegen, live potjes en ranglijsten',
     'games.title': 'Alle spellen', 'games.more': '<span data-count>28</span> en er komen er meer bij', 'games.filter': 'Filter op categorie',
+    'games.guide': 'Uitleg en tips bij elk spel', 'games.all': 'Bekijk alle spellen met uitleg', 'games.href': 'nl/spellen/', 'games.lang': 'nl',
     'add.title': 'Jouw spel hier?', 'add.text': 'Playdeck is open source. Voeg je eigen spel toe met één bestand.',
     'oss.tag': 'MIT-licentie · voor iedereen', 'oss.title': 'Van iedereen, voor iedereen. Bouw mee.',
     'oss.text': 'Alle code van Playdeck staat openbaar op GitHub. Je mag hem lezen, aanpassen, zelf hosten en verbeteren. Nieuwe spellen, levels, verbeteringen en bugfixes zijn welkom.',
@@ -50,9 +51,12 @@
     'final.aria': 'Begin met spelen', 'final.title': 'Klaar voor een potje?', 'final.text': '<span data-count>28</span> spellen, direct in je browser',
     foot: 'Playdeck · open source onder de <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT-licentie</a>',
     'foot.contrib': 'Bijdragen', 'foot.sec': 'Beveiliging', 'foot.app': 'Naar de app',
-    title: 'Playdeck: gratis spellen online en offline | Puzzels, woordspellen, bord- en kaartspellen',
-    desc: 'Speel tientallen gratis spellen in je browser: Moorddoku, Sudoku, Patience, Pesten, Vier op een rij en meer. Alleen, samen, zonder internet of online. Geen account nodig, geen advertenties, open source.',
+    'foot.games': 'Alle spellen', 'foot.other': 'All games in English', 'foot.otherHref': 'games/', 'foot.otherLang': 'en',
   };
+  // title and description: the build writes the number of games into the English title (tools/seo.mjs)
+  const count = (/\d+/.exec(document.title) || [])[0];
+  NL.title = count ? `Playdeck: ${count} gratis spellen, online en offline` : 'Playdeck: gratis spellen, online en offline';
+  NL.desc = `Speel ${count || 'tientallen'} gratis spellen in je browser: Moorddoku, Sudoku, Patience, Vier op een rij en meer. Werkt offline. Geen account, geen advertenties, open source.`;
   if (el && App.lang === 'nl') {
     // static, trusted strings from the table above
     el.querySelectorAll('[data-i18n]').forEach((n) => { const v = NL[n.dataset.i18n]; if (v != null) n.innerHTML = v; });
@@ -92,7 +96,9 @@
   const grid = el.querySelector('#wc-games');
   const chips = el.querySelector('#wc-cats');
 
-  const card = (g) => h('a', { class: 'card', href: '#/' + g.id, dataset: { cat: g.cat } },
+  // every game links to its static page (tools/pages.mjs) for search engines and new tabs; a plain click opens it in the app
+  const pageHref = (id) => (App.lang === 'nl' ? 'nl/spellen/' : 'games/') + id + '/';
+  const card = (g) => h('a', { class: 'card', href: pageHref(g.id), dataset: { game: g.id, cat: g.cat } },
     S.gameIcon(g),
     h('div', null, h('h3', null, g.name), h('p', null, g.desc)),
     h('div', { class: 'meta' }, h('span', { class: 'lp-cat', style: { '--c': App.CATS[g.cat].color } }, App.catLabel(g.cat))));
@@ -117,9 +123,9 @@
     el.querySelectorAll('[data-art]').forEach((n) => n.replaceChildren(...S.art(n.dataset.art).childNodes));
     el.querySelectorAll('[data-count]').forEach((n) => { n.textContent = App.games.length; });
     // the hero tiles come from tools/seo.mjs in English: give them the names in the active language
-    el.querySelectorAll('.lp-tile-link').forEach((a) => {
-      const g = App.byId[a.getAttribute('href').replace(/^#\//, '')];
-      if (g) { a.title = g.name; a.setAttribute('aria-label', T(`Play ${g.name}`, `Speel ${g.name}`)); }
+    el.querySelectorAll('.lp-tile-link[data-game]').forEach((a) => {
+      const g = App.byId[a.dataset.game];
+      if (g) { a.title = g.name; a.setAttribute('aria-label', T(`Play ${g.name}`, `Speel ${g.name}`)); a.setAttribute('href', pageHref(g.id)); }
     });
     renderChips();
     renderGames();
@@ -139,6 +145,13 @@
       e.preventDefault();
       S.welcome.hide();
       S.go('#/');
+      return;
+    }
+    // a game card or tile: play it in the app; a new tab or window (Ctrl/Cmd/Shift, middle click) gets its static page
+    if (a && a.dataset.game && App.byId[a.dataset.game] && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button)) {
+      e.preventDefault();
+      S.welcome.hide();
+      S.go('#/' + a.dataset.game);
       return;
     }
     // anchors within the page: scroll without the router (which listens to the hash)

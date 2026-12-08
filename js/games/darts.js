@@ -116,6 +116,7 @@
     score: { unit: 'moves', better: 'min' },
     daily: true,
     players: { min: 1, max: 4 },
+    computer: true,
     achievements: [
       { id: 'bullseye', name: T('Bullseye', 'In de roos'), desc: T('Hit the bullseye.', 'Raak de roos.'), icon: 'starFill', test: (e) => e.data && e.data.bulls > 0 },
       { id: 'ton', name: T('Ton', 'Honderd'), desc: T('Score 100 or more in one turn.', 'Gooi 100 of meer in één beurt.'), icon: 'flame', test: (e) => e.data && e.data.maxTurn >= 100 },

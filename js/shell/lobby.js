@@ -29,28 +29,8 @@
     try { a.net && a.net.close(); } catch (_e) {}
   };
 
-  const isBoard = (g) => !!(App.turnbased && App.turnbased.has && App.turnbased.has(g));
-  const versus = (g) => g.players && g.players.max >= 2 && g.online !== false && !g.multiplayer;
-  const racer = (g) => g.score && g.duel !== false && g.race !== false && !g.multiplayer;
-
-  /** Network capabilities for a game, or null if not playable over Nearby/Online. */
-  function netRange(g) {
-    if (!g) return null;
-    if (g.multiplayer) {
-      const m = typeof g.multiplayer === 'object' ? g.multiplayer : {};
-      const min = Math.max(2, m.min || (g.players && g.players.min) || 2);
-      const max = Math.max(min, Math.min(6, m.max || (g.players && g.players.max) || 6));
-      return { min, max, kind: 'component' };
-    }
-    if (isBoard(g) && g.online !== false) {
-      const min = Math.max(2, (g.players && g.players.min) || 2);
-      const max = Math.max(min, Math.min(6, (g.players && g.players.max) || 2));
-      return { min, max, kind: 'board' };
-    }
-    if (versus(g)) return { min: 2, max: 2, kind: 'versus' };
-    if (racer(g)) return { min: 2, max: 6, kind: 'race' };
-    return null;
-  }
+  /** Network capabilities for a game, or null if not playable over Nearby/Online (js/core/registry.js). */
+  const netRange = App.netRange;
 
   const netGames = () => App.games.filter((g) => !!netRange(g));
 

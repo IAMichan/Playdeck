@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use or refer to Playdeck, please cite it using these metadata."
+type: software
+title: Playdeck
+abstract: >-
+  A free, open-source Progressive Web App with dozens of browser games (logic, puzzle, word, arcade, board, card and
+  trivia games) that work fully offline. Play solo, with a daily challenge, duels and levels, together on one device,
+  with devices next to each other over WebRTC without internet, or online with friends. Plain JavaScript without
+  runtime dependencies.
+authors:
+  - given-names: Michan
+    name-particle: van der
+    family-names: Hoek
+    alias: IAMichan
+    website: "https://github.com/IAMichan"
+repository-code: "https://github.com/IAMichan/playdeck"
+url: "https://playdeck.infaris.app"
+license: MIT
+keywords:
+  - progressive web app
+  - browser games
+  - offline-first
+  - puzzle games
+  - word games
+  - board games
+  - multiplayer
+  - WebRTC
+  - service worker
+  - vanilla JavaScript

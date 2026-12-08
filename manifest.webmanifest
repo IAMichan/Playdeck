@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "Playdeck",
   "short_name": "Playdeck",
   "description": "Dozens of games that work fully offline, with daily challenges, duels, game nights and multiplayer without internet.",
@@ -17,8 +18,8 @@
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Daily challenge", "url": "./#/daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Game night", "url": "./#/party", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Play nearby", "url": "./#/nearby", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Daily challenge", "short_name": "Daily", "description": "Today's puzzles, the same for everyone", "url": "./#/daily", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Game night", "short_name": "Game night", "description": "2 to 8 players on one device", "url": "./#/party", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Play nearby", "short_name": "Nearby", "description": "Play on two devices, even without internet", "url": "./#/nearby", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

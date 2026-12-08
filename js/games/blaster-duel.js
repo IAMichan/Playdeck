@@ -50,6 +50,7 @@
     icon: '<path d="M12 20l-4 2h8z"/><path d="M12 19V9"/><circle cx="12" cy="6" r="2"/><path d="M5 3l1.5 3M19 3l-1.5 3"/>',
     art: ART,
     players: { min: 2, max: 2 },
+    computer: true,
     css,
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     help: T(`<p>Two screens face each other. Your cannon sits at the bottom of your screen; every shot that leaves the top of your screen drops onto your opponent's screen, and theirs onto yours.</p>

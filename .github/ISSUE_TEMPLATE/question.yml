@@ -1,0 +1,15 @@
+name: Question
+description: Ask how something works, in the app or in the code
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions are welcome here. Please check the [README](https://github.com/IAMichan/playdeck#readme) and the [docs](https://github.com/IAMichan/playdeck/tree/main/docs) first; maybe the answer is already there.
+  - type: textarea
+    id: question
+    attributes: { label: 'Your question' }
+    validations: { required: true }
+  - type: textarea
+    id: context
+    attributes: { label: 'Context', description: 'What are you trying to do? What have you tried?' }

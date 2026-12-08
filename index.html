@@ -4,29 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://hosting-api.infaris.com https://*.app.infaris.com wss://*.app.infaris.com https://fn-feedback-9e2d01.infaris.app; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-  <title>Playdeck: free games online and offline | Puzzles, word games, board and card games</title>
-  <meta name="description" content="Play dozens of free games in your browser: Murderdoku, Sudoku, Solitaire, Crazy Eights, Four in a Row and more. Alone, together, offline or online. No account needed, no ads, open source.">
+  <title>Playdeck: 56 free puzzle, word, board &amp; card games</title>
+  <meta name="description" content="Play 56 free games in your browser: Murderdoku, Sudoku, Solitaire, Four in a Row and more. Works offline. No account, no ads, open source.">
   <link rel="canonical" href="https://playdeck.infaris.app/">
-  <link rel="alternate" hreflang="en" href="https://playdeck.infaris.app/">
-  <link rel="alternate" hreflang="x-default" href="https://playdeck.infaris.app/">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="application-name" content="Playdeck">
-  <meta name="author" content="Playdeck">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Playdeck">
   <meta property="og:locale" content="en_GB">
-  <meta property="og:locale:alternate" content="nl_NL">
   <meta property="og:url" content="https://playdeck.infaris.app/">
-  <meta property="og:title" content="Playdeck: dozens of free games, even without internet">
+  <meta property="og:title" content="Playdeck: 56 free games, even without internet">
   <meta property="og:description" content="Puzzles, word games, arcade, board and card games in one app. Play alone, together or online. Free, no ads and open source.">
   <meta property="og:image" content="https://playdeck.infaris.app/icons/og.png">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Playdeck: dozens of games in one app">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Playdeck: dozens of free games, even without internet">
+  <meta name="twitter:title" content="Playdeck: 56 free games, even without internet">
   <meta name="twitter:description" content="Puzzles, word games, arcade, board and card games in one app. Free, no ads and open source.">
   <meta name="twitter:image" content="https://playdeck.infaris.app/icons/og.png">
+  <meta name="twitter:image:alt" content="Playdeck: dozens of games in one app">
   <meta name="theme-color" content="#F4ECDD" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#131117" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,6 +39,8 @@
   <link rel="stylesheet" href="css/toy.css">
   <link rel="stylesheet" href="css/welcome.css">
   <script src="js/boot.js"></script>
+  <!-- The site and the app. tools/seo.mjs adds the page, an ItemList of every game page and the FAQ (read from the
+       visible questions below) at the marker. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -50,44 +50,47 @@
         "@id": "https://playdeck.infaris.app/#website",
         "url": "https://playdeck.infaris.app/",
         "name": "Playdeck",
-        "inLanguage": ["en", "nl"]
+        "inLanguage": ["en", "nl"],
+        "publisher": { "@id": "https://github.com/IAMichan#person" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://github.com/IAMichan#person",
+        "name": "IAMichan",
+        "url": "https://github.com/IAMichan"
       },
       {
         "@type": ["WebApplication", "VideoGame"],
         "@id": "https://playdeck.infaris.app/#app",
         "name": "Playdeck",
         "url": "https://playdeck.infaris.app/",
-        "description": "Dozens of free games in one app: puzzles, word games, arcade, board and card games. Alone, together on one device, without internet via Nearby or online against friends.",
+        "description": "56 free games in one app: puzzles, word games, arcade, board and card games. Alone, together on one device, without internet via Nearby or online against friends.",
         "applicationCategory": "GameApplication",
         "genre": ["Puzzle", "Logic", "Word game", "Arcade", "Board game", "Card game", "Quiz"],
+        "gamePlatform": ["Web browser", "PC", "Mobile"],
         "operatingSystem": "Web, iOS, Android, Windows, macOS",
         "browserRequirements": "A modern browser with JavaScript",
         "inLanguage": ["en", "nl"],
         "isAccessibleForFree": true,
-        "playMode": ["SinglePlayer", "MultiPlayer", "CoOp"],
+        "playMode": ["https://schema.org/SinglePlayer", "https://schema.org/MultiPlayer", "https://schema.org/CoOp"],
         "image": "https://playdeck.infaris.app/icons/og.png",
         "screenshot": "https://playdeck.infaris.app/icons/og.png",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
         "license": "https://opensource.org/licenses/MIT",
+        "author": { "@id": "https://github.com/IAMichan#person" },
+        "publisher": { "@id": "https://github.com/IAMichan#person" },
         "isPartOf": { "@id": "https://playdeck.infaris.app/#website" }
       },
       {
         "@type": "SoftwareSourceCode",
+        "@id": "https://github.com/IAMichan/playdeck#code",
         "name": "Playdeck",
+        "url": "https://github.com/IAMichan/playdeck",
         "codeRepository": "https://github.com/IAMichan/playdeck",
         "programmingLanguage": "JavaScript",
         "license": "https://opensource.org/licenses/MIT",
+        "author": { "@id": "https://github.com/IAMichan#person" },
         "targetProduct": { "@id": "https://playdeck.infaris.app/#app" }
-      },
-      {
-        "@type": "FAQPage",
-        "mainEntity": [
-          { "@type": "Question", "name": "What does Playdeck cost?", "acceptedAnswer": { "@type": "Answer", "text": "Nothing. Playdeck is free, without ads and without in-app purchases." } },
-          { "@type": "Question", "name": "How do I install Playdeck as an app?", "acceptedAnswer": { "@type": "Answer", "text": "Open Playdeck in your browser. On iPhone and iPad, tap Share and then Add to Home Screen. On Android and in Chrome or Edge on a computer, choose Install in the menu." } },
-          { "@type": "Question", "name": "Does Playdeck work without internet?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. After your first visit all games are on your device. Only Online and Friends need internet. Nearby works over the same Wi-Fi network or a phone's hotspot, even without internet." } },
-          { "@type": "Question", "name": "What happens to my data?", "acceptedAnswer": { "@type": "Answer", "text": "Without an account, your progress and profiles are stored only on your own device. If you sign in with an Infaris account, your progress is also saved in the cloud and synced between your devices. You can delete that cloud data yourself under Settings. There are no trackers. If you play Online without signing in, an anonymous account is created, without email or password." } },
-          { "@type": "Question", "name": "May I use Playdeck's code?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Playdeck is under the MIT license: you may use, change and distribute the code, as long as the license text stays with it." } }
-        ]
       }
     ]
   }
@@ -152,9 +155,10 @@
         </section>
 
         <section id="wc-all-games" class="lp-sec" aria-labelledby="wc-h-games">
-          <div class="section-h"><h2 id="wc-h-games" data-i18n="games.title">All games</h2><span data-i18n="games.more"><span data-count>28</span> and more on the way</span></div>
+          <div class="section-h"><h2 id="wc-h-games" data-i18n="games.title">All games</h2><a class="lp-guide" href="games/" data-i18n="games.guide" data-i18n-attr="href:games.href;hreflang:games.lang">Rules and tips for every game</a></div>
           <div class="chips" id="wc-cats" role="group" aria-label="Filter by category" data-i18n-attr="aria-label:games.filter"></div>
           <div class="grid" id="wc-games"><!-- games:start --><!-- games:end --></div>
+          <p class="lp-more"><span data-i18n="games.more"><span data-count>28</span> and more on the way</span> · <a href="games/" data-i18n="games.all" data-i18n-attr="href:games.href;hreflang:games.lang">See all games with their rules</a></p>
           <a class="lp-add" href="#wc-open-source">
             <span class="ui-art" data-art="plus"></span>
             <span><b data-i18n="add.title">Your game here?</b><small data-i18n="add.text">Playdeck is open source. Add your own game with a single file.</small></span>
@@ -250,6 +254,8 @@ node tools/check.mjs
         <footer class="foot">
           <span data-i18n="foot">Playdeck · open source under the <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT license</a></span>
           <span class="lp-foot-links">
+            <a href="games/" data-i18n="foot.games" data-i18n-attr="href:games.href;hreflang:games.lang">All games</a>
+            <a href="nl/spellen/" hreflang="nl" lang="nl" data-i18n="foot.other" data-i18n-attr="href:foot.otherHref;hreflang:foot.otherLang;lang:foot.otherLang">Alle spellen in het Nederlands</a>
             <a href="https://github.com/IAMichan/playdeck" rel="noopener">GitHub</a>
             <a href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener" data-i18n="foot.contrib">Contributing</a>
             <a href="https://github.com/IAMichan/playdeck/blob/main/SECURITY.md" rel="noopener" data-i18n="foot.sec">Security</a>

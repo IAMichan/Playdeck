@@ -1,11 +1,21 @@
-name: Idea or new game
-description: A proposal for a feature, game or level
+name: Idea or improvement
+description: A proposal for a feature, a mode, levels or an improvement to an existing game
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a complete **new game** in mind? The [New game form](https://github.com/IAMichan/playdeck/issues/new?template=new-game.yml) asks for everything we need.
   - type: textarea
     id: idea
-    attributes: { label: "What's your idea?", description: 'For a new game: how do you play it, solo or with more players?' }
+    attributes: { label: "What's your idea?", description: 'Which game or screen is it about, and how would it work?' }
     validations: { required: true }
   - type: textarea
     id: why
-    attributes: { label: Why would this be fun or useful? }
+    attributes: { label: 'Why would this be fun or useful?' }
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to build this myself.

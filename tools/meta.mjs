@@ -23,7 +23,7 @@ const CORE = ['js/config.js', 'js/core/legacy.js', 'js/core/i18n.js', 'js/core/r
 /** Kept: the fields of the game contract (js/core/registry.js) that are data. Left out: functions (mount, bestLabel,
     preview), large fields only a running game needs (css, help) and a game's own private fields. */
 const KEEP = new Set(['id', 'name', 'cat', 'desc', 'icon', 'tags', 'badge', 'order', 'featured', 'score', 'daily', 'duel', 'players', 'setup',
-  'online', 'multiplayer', 'board', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs', 'data', 'create']);
+  'online', 'multiplayer', 'computer', 'board', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs', 'data', 'create']);
 
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
