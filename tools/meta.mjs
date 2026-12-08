@@ -23,7 +23,7 @@ const CORE = ['js/config.js', 'js/core/legacy.js', 'js/core/i18n.js', 'js/core/r
 /** Kept: the fields of the game contract (js/core/registry.js) that are data. Left out: functions (mount, bestLabel,
     preview), large fields only a running game needs (css, help) and a game's own private fields. */
 const KEEP = new Set(['id', 'name', 'cat', 'desc', 'icon', 'tags', 'badge', 'order', 'featured', 'score', 'daily', 'duel', 'players', 'setup',
-  'online', 'multiplayer', 'board', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs', 'data']);
+  'online', 'multiplayer', 'board', 'async', 'surprise', 'art', 'levels', 'achievements', 'by', 'added', 'credits', 'changes', 'needs', 'data', 'create']);
 
 const read = (f) => readFileSync(join(root, f), 'utf8');
 
@@ -48,6 +48,7 @@ function strip(g) {
   for (const [k, v] of Object.entries(g)) {
     if (!KEEP.has(k) || v === undefined || typeof v === 'function') continue;
     if (k === 'levels') { if (v && v.count > 0) out.levels = { count: v.count, worlds: v.worlds || undefined }; continue; }
+    if (k === 'create') { if (v && v.check) out.create = { check: v.check }; continue; } // Make: only which check; the editor stays in the game file
     if (k === 'achievements') { out.achievements = (v || []).map(({ test, ...a }) => a); continue; }
     out[k] = v;
   }

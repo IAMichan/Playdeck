@@ -125,9 +125,171 @@
   .ws-list span.done { color: #6B6372; text-decoration: line-through 2px; text-decoration-color: #231F2A; box-shadow: none; transform: translateY(2px); }
   `;
 
+  /* ---------- Make: your own word list (js/core/creator.js) ----------
+     data: { v: 1, lang: 'en' | 'nl', size: 8 | 10 | 12, dirs: 'plus' | 'fwd' | 'all' | 'diag', theme: '', words: ['...'], seed }
+     The grid is built from the data itself (seeded by it), so the maker, the gallery and every player get the same grid;
+     Shuffle in the editor only changes the seed. The check is 'valid': every word must fit (and appear only once). */
+  const MK_SIZES = [8, 10, 12], MK_DIRS = ['plus', 'fwd', 'all', 'diag'], MK_MAXW = { 8: 10, 10: 14, 12: 18 };
+  const mkCache = new Map();
+  /** The grid for a creation: { grid, words: [{ w, cells }] } or null when the words don't fit. Same data, same grid. */
+  function buildCustom(d) {
+    const key = [d.lang, d.size, d.dirs, d.seed, d.words.join(' ')].join('|');
+    if (mkCache.has(key)) return mkCache.get(key);
+    const r = App.makeRng(App.hash('word-search:make:' + key));
+    const res = build({ mine: d.words.join(' ') }, d.lang === 'nl' ? FILL_NL : FILL_EN, d.size, 'mine', { shuffle: r.shuffle, rand: r.int, pick: r.pick }, d.dirs, d.words.length);
+    if (mkCache.size > 40) mkCache.clear();
+    mkCache.set(key, res);
+    return res;
+  }
+  const mkRev = (w) => w.split('').reverse().join('');
+  /** Rule errors without building the grid (cheap, for typing). */
+  function wordErrors(d) {
+    const e = [], seen = new Set(), n = d.size, ws = d.words;
+    ws.forEach((w, i) => {
+      if (typeof w !== 'string' || !/^[a-z]{3,12}$/.test(w)) e.push(T(`Word ${i + 1}: use 3 to 12 letters, without spaces or accents.`, `Woord ${i + 1}: gebruik 3 tot 12 letters, zonder spaties of accenten.`));
+      else if (w.length > n) e.push(T(`"${w}" is too long for a ${n}×${n} grid.`, `"${w}" is te lang voor een raster van ${n}×${n}.`));
+      else if (seen.has(w)) e.push(T(`"${w}" is in the list twice.`, `"${w}" staat twee keer in de lijst.`));
+      seen.add(w);
+    });
+    if (e.length) return e;
+    for (const a of ws) for (const b of ws) if (a !== b && (b.includes(a) || b.includes(mkRev(a)))) { e.push(T(`"${a}" is hidden inside "${b}": players would find it twice. Leave one out.`, `"${a}" zit verstopt in "${b}": spelers zouden het twee keer vinden. Laat er een weg.`)); return e; }
+    return e;
+  }
+  function validateSearch(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.words)) return [T('This creation is damaged.', 'Deze creatie is beschadigd.')];
+    const e = [];
+    if (d.lang !== 'en' && d.lang !== 'nl') e.push(T('Choose a language.', 'Kies een taal.'));
+    if (!MK_SIZES.includes(d.size)) return e.concat(T('Choose a grid of 8×8, 10×10 or 12×12.', 'Kies een raster van 8×8, 10×10 of 12×12.'));
+    if (!MK_DIRS.includes(d.dirs)) e.push(T('Choose the directions.', 'Kies de richtingen.'));
+    if (!Number.isInteger(d.seed) || d.seed < 0) e.push(T('This creation is damaged.', 'Deze creatie is beschadigd.'));
+    if (d.theme != null && (typeof d.theme !== 'string' || d.theme.length > 24)) e.push(T('The theme can be at most 24 characters.', 'Het thema mag maximaal 24 tekens zijn.'));
+    const max = MK_MAXW[d.size];
+    if (d.words.length < 3) e.push(T('Add at least 3 words.', 'Voeg minstens 3 woorden toe.'));
+    if (d.words.length > max) e.push(T(`A ${d.size}×${d.size} grid holds at most ${max} words.`, `Een raster van ${d.size}×${d.size} past hooguit ${max} woorden.`));
+    if (e.length) return e;
+    const we = wordErrors(d);
+    if (we.length) return we;
+    if (!buildCustom(d)) e.push(T('These words don\'t fit in the grid together. Use a bigger grid, more directions, or fewer or shorter words.', 'Deze woorden passen samen niet in het raster. Gebruik een groter raster, meer richtingen, of minder of kortere woorden.'));
+    return e;
+  }
+  const DIR_LABEL = () => ({ plus: T('Straight', 'Recht'), fwd: T('Forwards and diagonal', 'Vooruit en schuin'), all: T('All directions', 'Alle richtingen'), diag: T('Diagonal and back', 'Schuin en terug') });
+  function searchEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.words)) d.words = [];
+    if (d.lang !== 'en' && d.lang !== 'nl') d.lang = App.lang === 'nl' ? 'nl' : 'en';
+    if (!MK_SIZES.includes(d.size)) d.size = 10;
+    if (!MK_DIRS.includes(d.dirs)) d.dirs = 'fwd';
+    if (!Number.isInteger(d.seed) || d.seed < 0) d.seed = 1;
+    const clean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 12);
+    const chips = h('div', { class: 'ws-list ws-mk-chips' });
+    const count = h('span', { class: 'ws-mk-count' });
+    const err = h('p', { class: 'ws-mk-err', 'aria-live': 'polite' });
+    const preview = h('div', { class: 'ws-mk-preview' });
+    const add = h('input', { class: 'input ws-mk-add', maxlength: 12, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: T('Type a word, then Enter', 'Typ een woord, dan Enter'), 'aria-label': T('New word', 'Nieuw woord'),
+      oninput: () => { const v = clean(add.value); if (v !== add.value) add.value = v; } });
+    function addWord() {
+      // several at once works too: "cat, dog bird"
+      const parts = String(add.value).split(/[\s,;]+/).map(clean).filter(Boolean);
+      if (!parts.length) return;
+      for (const w of parts) {
+        if (d.words.length >= MK_MAXW[d.size]) { App.toast(T('The list is full for this grid', 'De lijst is vol voor dit raster')); break; }
+        if (!d.words.includes(w)) d.words.push(w);
+      }
+      add.value = ''; ed.change(); render(); add.focus();
+    }
+    ed.on(add, 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addWord(); } });
+    const theme = h('input', { class: 'input', value: typeof d.theme === 'string' ? d.theme : '', maxlength: 24, placeholder: T('For example: our holiday', 'Bijvoorbeeld: onze vakantie'), 'aria-label': T('Theme', 'Thema'),
+      oninput: () => { d.theme = theme.value; ed.change(); } });
+    function render() {
+      chips.replaceChildren(...d.words.map((w, i) => h('span', { class: 'ws-mk-chip' }, h('b', null, w),
+        h('button', { class: 'ws-mk-x', 'aria-label': T('Remove ' + w, w + ' weg'), onclick: () => { d.words.splice(i, 1); ed.change(); render(); } }, App.icon('x')))));
+      if (!d.words.length) chips.appendChild(h('p', { class: 'pg-note' }, T('No words yet.', 'Nog geen woorden.')));
+      count.textContent = d.words.length + ' / ' + MK_MAXW[d.size];
+      const we = d.words.length ? wordErrors(d) : [];
+      const res = !we.length && d.words.length >= 3 && d.words.length <= MK_MAXW[d.size] ? buildCustom(d) : null;
+      err.textContent = we[0] || (d.words.length >= 3 && d.words.length <= MK_MAXW[d.size] && !res ? T('These words don\'t fit together. Try Shuffle, a bigger grid or more directions.', 'Deze woorden passen niet samen. Probeer Schudden, een groter raster of meer richtingen.') : '');
+      drawPreview(res);
+    }
+    function drawPreview(res) {
+      const n = d.size;
+      const cells = h('div', { class: 'ws-cells', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, '--ws-fs': `clamp(11px, ${(52 / n).toFixed(1)}vw, ${Math.round(210 / n)}px)` } },
+        ed.range(n * n).map((i) => h('div', null, res ? res.grid[i] : '')));
+      const lines = res ? res.words.map((w, i) => {
+        const a = w.cells[0], b = w.cells[w.cells.length - 1];
+        return `<line x1="${(a % n) + 0.5}" y1="${((a / n) | 0) + 0.5}" x2="${(b % n) + 0.5}" y2="${((b / n) | 0) + 0.5}" class="found" style="stroke:${HUES[i % HUES.length]}"/>`;
+      }).join('') : '';
+      const svg = ed.svg(lines, 'ws-svg', `0 0 ${n} ${n}`);
+      svg.setAttribute('stroke-width', '0.8');
+      preview.replaceChildren(...[h('div', { class: 'ws-grid ws-mk-grid', style: { '--ws-n': n } }, svg, cells),
+        res ? null : h('p', { class: 'pg-note ws-mk-empty' }, T('The grid appears once you have 3 words that fit.', 'Het raster verschijnt zodra je 3 woorden hebt die passen.'))].filter(Boolean));
+    }
+    const size = ed.seg(MK_SIZES.map((n) => [n, n + ' × ' + n]), d.size, (v) => { d.size = v; ed.change(); render(); });
+    const dirs = ed.seg(MK_DIRS.map((k) => [k, DIR_LABEL()[k]]), d.dirs, (v) => { d.dirs = v; ed.change(); render(); });
+    dirs.classList.add('scroll');
+    const lang = ed.seg([['en', T('English', 'Engels')], ['nl', T('Dutch', 'Nederlands')]], d.lang, (v) => { d.lang = v; ed.change(); render(); });
+    const shuffle = ed.btn(T('Shuffle grid', 'Raster schudden'), () => { d.seed = (d.seed % 999983) + 1; ed.change(); render(); }, 'ghost', 'restart');
+    root.append(h('div', { class: 'ws-mk' },
+      h('div', { class: 'ws-mk-side' },
+        h('p', { class: 'pg-note' }, T('Make a word search about anything: your class, a holiday, a birthday. Type 3 or more words; Playdeck hides them in the grid.', 'Maak een woordzoeker over wat je maar wilt: je klas, een vakantie, een verjaardag. Typ 3 of meer woorden; Playdeck verstopt ze in het raster.')),
+        h('div', { class: 'ws-mk-label' }, T('Theme (optional)', 'Thema (optioneel)')), theme,
+        h('div', { class: 'ws-mk-label' }, h('span', null, T('Words', 'Woorden')), count),
+        h('div', { class: 'ws-mk-addrow' }, add, ed.btn(T('Add', 'Toevoegen'), addWord, '', 'plus')),
+        chips, err,
+        h('div', { class: 'ws-mk-label' }, T('Grid', 'Raster')), h('div', { class: 'g-row' }, size),
+        h('div', { class: 'ws-mk-label' }, T('Directions', 'Richtingen')), h('div', { class: 'g-row' }, dirs),
+        h('div', { class: 'ws-mk-label' }, T('Filler letters', 'Opvulletters')), h('div', { class: 'g-row' }, lang)),
+      h('div', { class: 'ws-mk-main' }, preview, h('div', { class: 'g-row' }, shuffle))));
+    render();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, lang: App.lang === 'nl' ? 'nl' : 'en', size: 10, dirs: 'fwd', theme: '', words: [], seed: 1 }),
+    editor: searchEditor,
+    validate: validateSearch,
+    texts: (d) => (d && Array.isArray(d.words) ? d.words : []).concat(d && typeof d.theme === 'string' ? [d.theme] : []).filter((x) => typeof x === 'string' && x.trim()),
+    summary: (d) => {
+      const n = d && Array.isArray(d.words) ? d.words.length : 0;
+      return [d.size + '×' + d.size, T(n + ' words', n + ' woorden'), DIR_LABEL()[d.dirs] || ''].filter(Boolean).join(' · ');
+    },
+    // the grid with the highlighter lines where the words are (the letters are too small to read at this size)
+    thumb: (d) => {
+      let res = null;
+      try { res = !validateSearch(d).length ? buildCustom(d) : null; } catch (e) { res = null; }
+      const n = MK_SIZES.includes(d && d.size) ? d.size : 10, s = 40 / n;
+      let out = '<rect x="1" y="1" width="46" height="46" rx="6" fill="#FBF6EA" stroke="#231F2A" stroke-width="2"/>';
+      for (let i = 1; i < n; i++) out += `<path d="M${(4 + i * s).toFixed(2)} 4V44M4 ${(4 + i * s).toFixed(2)}H44" stroke="rgba(58,120,201,.16)" stroke-width=".5"/>`;
+      (res ? res.words : []).forEach((w, i) => {
+        const a = w.cells[0], b = w.cells[w.cells.length - 1], p = (c) => [(4 + ((c % n) + 0.5) * s).toFixed(2), (4 + (((c / n) | 0) + 0.5) * s).toFixed(2)];
+        const [x1, y1] = p(a), [x2, y2] = p(b);
+        out += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${HUES[i % HUES.length]}" stroke-width="${(s * 0.8).toFixed(2)}" stroke-linecap="round" opacity=".85"/>`;
+      });
+      return out;
+    },
+    css: `
+    .ws-mk { display: flex; flex-direction: column; gap: 16px; width: min(100%, 560px); }
+    .ws-mk-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .ws-mk-side .pg-note { margin: 0; }
+    .ws-mk-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; margin-top: 6px; }
+    .ws-mk-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+    .ws-mk-addrow { display: flex; gap: 8px; align-items: center; }
+    .ws-mk-add { flex: 1; min-width: 0; }
+    .ws-mk-chips { justify-content: flex-start; width: 100%; }
+    .ws-mk-chip { padding-right: 4px !important; }
+    .ws-mk-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6B6372; cursor: pointer; }
+    .ws-mk-x svg { width: 14px; height: 14px; }
+    .ws-mk-err { margin: 0; min-height: 18px; font-size: 13px; color: var(--bad); }
+    .ws-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+    .ws-mk-preview { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .ws-mk-grid { width: min(100%, 420px); touch-action: auto; }
+    .ws-mk-empty { position: absolute; top: 45%; left: 10%; right: 10%; text-align: center; }
+    `,
+  };
+
   App.register({
     id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
@@ -153,6 +315,7 @@
       <h3>Levels</h3><p>Zestig levels met grotere rasters, meer woorden, lastigere richtingen en een geheime lijst. Sneller klaar geeft meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'fast', name: T('Eagle eye', 'Arendsoog'), desc: T('Find everything in a 10×10 grid within 90 seconds.', 'Vind alles in een 10×10-raster binnen 90 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },
       { id: 'big', name: T('Sleuth', 'Speurneus'), desc: T('Complete a grid of 12×12 or bigger.', 'Maak een raster van 12×12 of groter vol.'), icon: 'scan', test: (e) => e.win && e.data && e.data.size >= 12 },
@@ -163,10 +326,12 @@
     ],
     mount(root, ctx) {
       const { h } = ctx;
-      const n = ctx.option('size', 10);
+      // Make: someone's own word list (damaged data falls back to a normal round)
+      const custom = ctx.custom && !validateSearch(ctx.custom).length ? ctx.custom : null;
+      const n = custom ? custom.size : ctx.option('size', 10);
       const isLevel = ctx.mode === 'level';
-      const mode = isLevel ? 'level' : variant(ctx, 'mode', 'std', ['std', 'diag', 'blind', 'race']);
-      const dirSet = isLevel ? ctx.option('dirs', 'all') : mode === 'diag' ? 'diag' : null;
+      const mode = isLevel ? 'level' : custom ? 'custom' : variant(ctx, 'mode', 'std', ['std', 'diag', 'blind', 'race']);
+      const dirSet = custom ? custom.dirs : isLevel ? ctx.option('dirs', 'all') : mode === 'diag' ? 'diag' : null;
       const count = isLevel ? ctx.option('count', 10) : null;
       const blind = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
       const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE[n] || 180 : 0;
@@ -174,14 +339,16 @@
       const nl = ctx.option('lang', App.lang) === 'nl';
       const THEMES = nl ? THEMES_NL : THEMES_EN, FILL = nl ? FILL_NL : FILL_EN;
       const themeNames = Object.keys(THEMES);
-      let theme = ctx.pick(themeNames), data = build(THEMES, FILL, n, theme, ctx, dirSet, count);
+      let theme, data;
+      if (custom) { theme = (custom.theme || '').trim() || T('Your own words', 'Eigen woorden'); data = buildCustom(custom); data = { grid: data.grid.slice(), words: data.words.map((w) => ({ w: w.w, cells: w.cells.slice() })) }; }
+      else { theme = ctx.pick(themeNames); data = build(THEMES, FILL, n, theme, ctx, dirSet, count); }
       for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(THEMES, FILL, n, theme, ctx, dirSet, count); }
       const { grid, words } = data;
       words.forEach((w, i) => { w.hue = HUES[i % HUES.length]; });
       const found = new Set();
       let done = false;
 
-      const seg = isLevel ? null : ctx.optionSeg('size', [[8, '8 × 8'], [10, '10 × 10'], [12, '12 × 12']], 10);
+      const seg = isLevel || custom ? null : ctx.optionSeg('size', [[8, '8 × 8'], [10, '10 × 10'], [12, '12 × 12']], 10);
       const modeSeg = variantSeg(ctx, 'mode', [['std', T('Standard', 'Standaard')], ['diag', T('Diagonal and back', 'Schuin en terug')], ['blind', T('Secret list', 'Geheime lijst')], ['race', T('Time race', 'Tijdrace')]], 'std');
       const bar = ctx.bar([{ key: 't', label: limit ? T('Left', 'Over') : T('Time', 'Tijd'), value: ctx.fmtTime(limit || 0) }, { key: 'f', label: T('Found', 'Gevonden'), value: '0 / ' + words.length, hl: true }]);
       const timer = ctx.timer((s) => {
@@ -257,10 +424,10 @@
       function win() {
         done = true; timer.stop();
         const t = Math.max(1, timer.get()), bk = mode === 'std' ? n : n + ':' + mode;
-        const nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, t, 'min');
+        const nb = !isLevel && !custom && ctx.best(bk) != null & ctx.setBest(bk, t, 'min');
         ctx.setStat('wins', ctx.stat('wins', 0) + 1);
         ctx.setStat('words', ctx.stat('words', 0) + words.length);
-        const ts = ctx.stat('themes', []); if (!ts.includes(theme)) ctx.setStat('themes', ts.concat(theme));
+        const ts = ctx.stat('themes', []); if (!custom && !ts.includes(theme)) ctx.setStat('themes', ts.concat(theme));
         ctx.timeout(() => ctx.finish({ win: true, score: t, title: T('All found', 'Alles gevonden'), text: T('Theme: ', 'Thema: ') + theme.toLowerCase() + '.', data: data2(), stats: [[T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Words', 'Woorden'), words.length], [T('Grid', 'Raster'), n + ' × ' + n]] }), 500);
       }
       function timeUp() {
@@ -318,4 +485,6 @@
       timer.start();
     },
   });
+  // for the tests
+  if (App.byId && App.byId['word-search']) App.byId['word-search']._ws = { buildCustom };
 })();

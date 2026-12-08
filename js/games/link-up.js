@@ -83,6 +83,289 @@
     return rng.shuffle(best).map((s) => [s[0], s[s.length - 1]]);
   }
 
+  /* ---------- Make: a board of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 5..8, pairs: [[cell, cell], ...] } (while editing the second cell of a pair can be -1)
+     The check: the rules, and the solver below finds exactly one way to fill the board. */
+  /** Count the ways to fill the board (up to 2): every pair joined, every cell used. Lines grow from the most constrained
+      end; dead cells, cut-off pairs and regions nobody can reach end a branch early. Gives up (-1) after `budget` steps. */
+  function solveLinks(n, pairs, budget) {
+    budget = budget || 200000;
+    const N = n * n, K = pairs.length;
+    const nb = [];
+    for (let i = 0; i < N; i++) { const r = (i / n) | 0, c = i % n, o = []; if (r > 0) o.push(i - n); if (r < n - 1) o.push(i + n); if (c > 0) o.push(i - 1); if (c < n - 1) o.push(i + 1); nb.push(o); }
+    const own = new Int8Array(N).fill(-1);
+    pairs.forEach(([a, b], c) => { own[a] = c; own[b] = c; });
+    const head = pairs.map((p) => p[0]), tgt = pairs.map((p) => p[1]), done = new Uint8Array(K);
+    const paths = pairs.map((p) => [p[0]]);
+    const isEnd = new Int8Array(N).fill(-1); // live line ends (heads and targets of unfinished pairs) → colour
+    const region = new Int16Array(N);
+    let count = 0, nodes = 0, aborted = false, empty = N - 2 * K;
+    const sols = [];
+    const stack = new Int16Array(N);
+    function feasible() {
+      isEnd.fill(-1);
+      for (let c = 0; c < K; c++) if (!done[c]) { isEnd[head[c]] = c; isEnd[tgt[c]] = c; }
+      // every empty cell needs two ways in; every target needs one
+      for (let i = 0; i < N; i++) {
+        if (own[i] === -1) {
+          let deg = 0;
+          for (const j of nb[i]) if (own[j] === -1 || isEnd[j] >= 0) deg++;
+          if (deg < 2) return false;
+        }
+      }
+      for (let c = 0; c < K; c++) {
+        if (done[c]) continue;
+        let ok = false;
+        for (const j of nb[tgt[c]]) if (own[j] === -1 || j === head[c]) { ok = true; break; }
+        if (!ok) return false;
+      }
+      // regions of empty cells: each unfinished pair must reach its twin, each region must be filled by some pair
+      region.fill(-1);
+      let R = 0;
+      for (let i = 0; i < N; i++) {
+        if (own[i] !== -1 || region[i] >= 0) continue;
+        let sp = 0; stack[sp++] = i; region[i] = R;
+        while (sp) { const k = stack[--sp]; for (const j of nb[k]) if (own[j] === -1 && region[j] < 0) { region[j] = R; stack[sp++] = j; } }
+        R++;
+      }
+      if (!R) return true;
+      const served = new Uint8Array(R), mark = new Int32Array(R).fill(-1);
+      for (let c = 0; c < K; c++) {
+        if (done[c]) continue;
+        for (const j of nb[head[c]]) if (own[j] === -1) mark[region[j]] = c;
+        let reach = false;
+        for (const j of nb[tgt[c]]) {
+          if (j === head[c]) reach = true;
+          else if (own[j] === -1 && mark[region[j]] === c) { reach = true; served[region[j]] = 1; }
+        }
+        if (!reach) return false;
+      }
+      for (let r = 0; r < R; r++) if (!served[r]) return false;
+      return true;
+    }
+    function search() {
+      if (count >= 2 || aborted) return;
+      if (++nodes > budget) { aborted = true; return; }
+      let best = -1, bestN = 99;
+      for (let c = 0; c < K; c++) {
+        if (done[c]) continue;
+        let m = 0;
+        for (const j of nb[head[c]]) if (own[j] === -1 || j === tgt[c]) m++;
+        if (m < bestN) { bestN = m; best = c; if (m <= 1) break; }
+      }
+      if (best < 0) { if (!empty) { count++; sols.push(paths.map((p) => p.slice())); } return; }
+      if (!bestN) return;
+      const c = best, h0 = head[c];
+      for (const j of nb[h0]) {
+        if (j === tgt[c]) {
+          done[c] = 1; paths[c].push(j);
+          if (feasible()) search();
+          paths[c].pop(); done[c] = 0;
+        } else if (own[j] === -1) {
+          own[j] = c; head[c] = j; empty--; paths[c].push(j);
+          if (feasible()) search();
+          paths[c].pop(); empty++; head[c] = h0; own[j] = -1;
+        }
+        if (count >= 2 || aborted) return;
+      }
+    }
+    if (feasible()) search();
+    return { count: aborted && count < 2 ? -1 : count, sols, nodes };
+  }
+  const solveMemo = new Map();
+  function solveLinksMemo(n, pairs) {
+    const key = n + ':' + JSON.stringify(pairs);
+    if (!solveMemo.has(key)) { if (solveMemo.size > 40) solveMemo.clear(); solveMemo.set(key, solveLinks(n, pairs)); }
+    return solveMemo.get(key);
+  }
+  function validateLinks(d) {
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.n) || d.n < 5 || d.n > 8) return [T('The board must be 5×5 to 8×8.', 'Het bord moet 5×5 tot 8×8 zijn.')];
+    const N = d.n * d.n, cell = (x) => Number.isInteger(x) && x >= 0 && x < N;
+    if (!Array.isArray(d.pairs) || d.pairs.length > COLORS.length || !d.pairs.every((p) => Array.isArray(p) && p.length === 2 && cell(p[0]) && (cell(p[1]) || p[1] === -1)))
+      return [T('This board is damaged.', 'Dit bord is beschadigd.')];
+    const dots = d.pairs.flat().filter((x) => x >= 0);
+    if (new Set(dots).size !== dots.length) return [T('This board is damaged.', 'Dit bord is beschadigd.')];
+    const e = [];
+    const open = d.pairs.map((p, c) => (p[1] < 0 ? c + 1 : 0)).filter(Boolean);
+    if (open.length) e.push(T(`Pair ${open.join(', ')} needs a second dot.`, `Paar ${open.join(', ')} heeft nog een tweede stip nodig.`));
+    if (d.pairs.length < 2) e.push(T('Place at least 2 pairs of dots.', 'Zet minstens 2 paren stippen neer.'));
+    return e;
+  }
+  function solveData(d) {
+    const r = solveLinksMemo(d.n, d.pairs);
+    const out = { count: r.count, solution: r.sols[0] || null };
+    if (r.count === 2) {
+      const own = (s) => { const o = new Array(d.n * d.n).fill(-1); s.forEach((p, c) => p.forEach((x) => { o[x] = c; })); return o; };
+      const a = own(r.sols[0]), b = own(r.sols[1]);
+      out.at = a.map((x, i) => (x !== b[i] ? i : -1)).filter((i) => i >= 0);
+      if (!out.at.length) out.at = r.sols[0].flatMap((p, c) => (p.join() !== r.sols[1][c].join() ? p : []));
+      out.msg = T('There is more than one way to fill the board: the marked squares can go either way. Add a pair or move a dot.', 'Het bord kan op meer dan één manier gevuld worden: de gemarkeerde vakjes kunnen alle kanten op. Voeg een paar toe of verplaats een stip.');
+    }
+    return out;
+  }
+  const MK_SIZES = SIZES.map(([n, label]) => [n, label]);
+  /** A random board with exactly one solution, from the game's own generator (null if none turned up). */
+  function uniqueBoard(n, rng) {
+    const hi = { 5: 6, 6: 9, 7: 12, 8: 12 }[n];
+    for (let t = 0; t < 400; t++) {
+      const pairs = generate(n, hi - rng.int(2), rng);
+      if (solveLinks(n, pairs, 40000).count === 1) return pairs;
+    }
+    return null;
+  }
+  function blankLinks(n) {
+    n = n >= 5 && n <= 8 ? +n : 6;
+    return { v: 1, n, pairs: [] };
+  }
+  function linksEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, N = n * n;
+    let sel = d.pairs.length && d.pairs[d.pairs.length - 1][1] < 0 ? d.pairs.length - 1 : d.pairs.length, drag = null, cur = -1;
+    let sol = null, at = [], showSol = false;
+    const sizeCh = ed.choice(MK_SIZES, n, (v) => {
+      const map = (x) => { if (x < 0) return -1; const r = (x / n) | 0, c = x % n; return r < v && c < v ? r * v + c : -1; };
+      const pairs = d.pairs.map(([a, b]) => [map(a), map(b)]).map(([a, b]) => (a < 0 ? [b, -1] : [a, b])).filter(([a]) => a >= 0);
+      ed.reset({ v: 1, n: v, pairs });
+    }, 'size');
+    const board = h('div', { class: 'lu-board lu-mk-board', tabindex: '0', 'aria-label': T('Board editor', 'Bord-editor') });
+    const chips = h('div', { class: 'lu-mk-chips' });
+    const note = h('p', { class: 'pg-note lu-mk-note' }, T('Tap two squares to place a pair of dots. Drag a dot to move it; tap a dot of the chosen pair to remove it. Every square must end up in a line.', 'Tik op twee vakjes om een paar stippen te zetten. Sleep een stip om hem te verplaatsen; tik op een stip van het gekozen paar om hem weg te halen. Elk vakje moet in een lijntje komen.'));
+    const dotAt = () => { const m = new Map(); d.pairs.forEach(([a, b], c) => { m.set(a, [c, 0]); if (b >= 0) m.set(b, [c, 1]); }); return m; };
+    const changed = () => { sol = null; at = []; ed.change(); render(); };
+    function place(cell) {
+      if (sel < d.pairs.length && d.pairs[sel][1] < 0) { d.pairs[sel][1] = cell; ed.sfx.tap(); changed(); return; }
+      if (d.pairs.length >= COLORS.length) { ed.toast(T('All 12 colours are in use', 'Alle 12 kleuren zijn in gebruik')); return; }
+      d.pairs.push([cell, -1]); sel = d.pairs.length - 1; ed.sfx.tap(); changed();
+    }
+    function remove(c, e) {
+      const p = d.pairs[c];
+      if (e === 0) { p[0] = p[1]; p[1] = -1; } else p[1] = -1;
+      if (p[0] < 0) { d.pairs.splice(c, 1); sel = d.pairs.length; }
+      changed();
+    }
+    const cellAt = (e) => {
+      const r = board.getBoundingClientRect(), pad = parseFloat(getComputedStyle(board).paddingLeft) || 0, b = parseFloat(getComputedStyle(board).borderLeftWidth) || 0;
+      const x = ((e.clientX - r.left - pad - b) / (r.width - 2 * (pad + b))) * n, y = ((e.clientY - r.top - pad - b) / (r.height - 2 * (pad + b))) * n;
+      return x < 0 || y < 0 || x >= n || y >= n ? -1 : ((y | 0) * n) + (x | 0);
+    };
+    ed.on(board, 'pointerdown', (e) => {
+      if (e.button > 0) return;
+      const cell = cellAt(e);
+      if (cell < 0) return;
+      e.preventDefault();
+      board.classList.remove('kb');
+      const hit = dotAt().get(cell);
+      if (!hit) { place(cell); return; }
+      drag = { c: hit[0], e: hit[1], cell, moved: false, wasSel: sel === hit[0], id: e.pointerId };
+      sel = hit[0];
+      try { board.setPointerCapture(e.pointerId); } catch (_e) { /* synthetic event */ }
+      render();
+    });
+    ed.on(board, 'pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const cell = cellAt(e);
+      if (cell < 0 || cell === drag.cell || dotAt().has(cell)) return;
+      d.pairs[drag.c][drag.e] = cell; drag.cell = cell; drag.moved = true;
+      changed();
+    });
+    const up = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const g = drag; drag = null;
+      if (!g.moved && g.wasSel) remove(g.c, g.e);
+    };
+    ed.on(board, 'pointerup', up);
+    ed.on(board, 'pointercancel', () => { drag = null; });
+    ed.keys((e) => {
+      if (document.activeElement !== board) return;
+      const dir = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (dir != null) {
+        e.preventDefault(); board.classList.add('kb');
+        if (cur < 0) cur = 0;
+        else { const nx = cur + dir; if (nx >= 0 && nx < N && (Math.abs(dir) === n || ((nx / n) | 0) === ((cur / n) | 0))) cur = nx; }
+        render();
+      } else if ((e.key === 'Enter' || e.key === ' ') && cur >= 0) {
+        e.preventDefault();
+        const hit = dotAt().get(cur);
+        if (!hit) place(cur);
+        else if (sel === hit[0]) remove(hit[0], hit[1]);
+        else { sel = hit[0]; render(); }
+      }
+    });
+    const solBtn = ed.btn(T('Show solution', 'Toon oplossing'), () => { showSol = !showSol; solBtn.classList.toggle('on', showSol); render(); }, 'ghost', 'bulb');
+    function render() {
+      const ctr = (i) => [(i % n) + 0.5, ((i / n) | 0) + 0.5];
+      let s = '';
+      for (let i = 0; i < N; i++) s += `<rect class="lu-cell" x="${(i % n) + 0.04}" y="${((i / n) | 0) + 0.04}" width=".92" height=".92" rx=".14"/>`;
+      for (let j = 1; j < n; j++) s += `<path class="lu-gl" d="M${j} .1V${n - 0.1}M.1 ${j}H${n - 0.1}"/>`;
+      at.forEach((i) => { s += `<rect class="lu-mk-at" x="${(i % n) + 0.04}" y="${((i / n) | 0) + 0.04}" width=".92" height=".92" rx=".14"/>`; });
+      if (showSol && sol) sol.forEach((p, c) => { if (p.length > 1 && COLORS[c]) s += `<polyline class="lu-line lu-mk-sol" points="${p.map((x) => ctr(x).join(',')).join(' ')}" stroke="${COLORS[c]}"/>`; });
+      d.pairs.forEach((p, c) => p.forEach((x) => {
+        if (x < 0) return;
+        const [cx, cy] = ctr(x);
+        s += `<g class="lu-dot${c === sel ? ' lu-mk-sel' : ''}"><circle class="lu-dsh" cx="${cx}" cy="${cy + 0.05}" r=".33"/><circle class="lu-dc" cx="${cx}" cy="${cy}" r=".33" fill="${COLORS[c]}"/><text x="${cx}" y="${cy + 0.01}">${c + 1}</text></g>`;
+        if (c === sel) s += `<circle class="lu-mk-ring" cx="${cx}" cy="${cy}" r=".44"/>`;
+      }));
+      if (cur >= 0) { const [cx, cy] = ctr(cur); s += `<rect class="lu-cur" x="${cx - 0.45}" y="${cy - 0.45}" width=".9" height=".9" rx=".16"/>`; }
+      board.innerHTML = `<svg viewBox="0 0 ${n} ${n}" role="img">${s}</svg>`;
+      chips.replaceChildren(...d.pairs.map((p, c) => h('button', { type: 'button', class: 'lu-mk-chip' + (c === sel ? ' on' : ''), 'aria-pressed': String(c === sel), 'aria-label': T('Pair ', 'Paar ') + (c + 1), onclick: () => { sel = c; render(); } },
+        h('i', { style: { background: COLORS[c] } }, String(c + 1)), h('span', null, p[1] < 0 ? '1/2' : '2/2'))),
+      d.pairs.length < COLORS.length ? h('button', { type: 'button', class: 'lu-mk-chip new' + (sel >= d.pairs.length ? ' on' : ''), 'aria-pressed': String(sel >= d.pairs.length), onclick: () => { sel = d.pairs.length; render(); } }, App.icon('plus'), h('span', null, T('New pair', 'Nieuw paar'))) : '');
+      solBtn.disabled = !sol;
+    }
+    ed.onCheck((res) => {
+      sol = res.solve && res.solve.count >= 1 ? res.solve.solution : null;
+      at = res.solve && res.solve.count === 2 && res.solve.at ? res.solve.at : [];
+      render();
+    });
+    const gen = () => {
+      const pairs = uniqueBoard(n, App.makeRng(App.randomSeed()));
+      if (!pairs) { ed.toast(T('No board turned up this time. Try again.', 'Er kwam deze keer geen bord uit. Probeer het nog eens.')); return; }
+      d.pairs = pairs; ed.data.pairs = pairs; sel = pairs.length; changed();
+    };
+    root.append(h('div', { class: 'lu-mk' },
+      h('div', { class: 'g-row' }, sizeCh), note, board, chips,
+      h('div', { class: 'g-row' },
+        ed.btn(T('Clear', 'Wissen'), () => { d.pairs = []; ed.data.pairs = d.pairs; sel = 0; changed(); }, 'ghost', 'erase'),
+        ed.btn(T('Make one for me', 'Maak er een'), gen, 'ghost', 'restart'),
+        solBtn)));
+    render();
+  }
+  function fromLinks(d) { return validateLinks(d).length ? null : { n: d.n, pairs: d.pairs.map((p) => p.slice()) }; }
+  function thumbLinks(d) {
+    if (validateLinks(d).length && !(d && Number.isInteger(d.n) && d.n >= 5 && d.n <= 8 && Array.isArray(d.pairs))) return '';
+    const s = 44 / d.n;
+    let out = '<rect x="1" y="1" width="46" height="46" rx="7" fill="#FBF6EA" stroke="#231F2A" stroke-width="2"/>';
+    for (let j = 1; j < d.n; j++) out += `<path d="M${(2 + j * s).toFixed(2)} 3V45M3 ${(2 + j * s).toFixed(2)}H45" stroke="rgba(35,31,42,.13)" stroke-width=".8"/>`;
+    d.pairs.forEach((p, c) => (Array.isArray(p) ? p : []).forEach((x) => {
+      if (!Number.isInteger(x) || x < 0) return;
+      out += `<circle cx="${(2 + (x % d.n) * s + s / 2).toFixed(2)}" cy="${(2 + ((x / d.n) | 0) * s + s / 2).toFixed(2)}" r="${(s * 0.34).toFixed(2)}" fill="${COLORS[c % COLORS.length]}" stroke="#231F2A" stroke-width=".9"/>`;
+    }));
+    return out;
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: MK_SIZES,
+    blank: (n) => blankLinks(n),
+    editor: linksEditor,
+    validate: validateLinks,
+    solve: solveData,
+    summary: (d) => T(`${d.n}×${d.n} · ${d.pairs.length} pairs`, `${d.n}×${d.n} · ${d.pairs.length} paren`),
+    thumb: thumbLinks,
+    css: `
+    .lu-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .lu-mk-note { margin: 0; max-width: 460px; text-align: center; }
+    .lu-mk-board .lu-mk-ring { fill: none; stroke: var(--ill-ink); stroke-width: .06; stroke-dasharray: .12 .08; }
+    .lu-mk-board .lu-mk-at { fill: color-mix(in srgb, var(--p-orange) 45%, transparent); }
+    .lu-mk-board .lu-mk-sol { opacity: .55; }
+    .lu-mk-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 460px; }
+    .lu-mk-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 650; }
+    .lu-mk-chip.new { padding-left: 10px; }
+    .lu-mk-chip.new svg { width: 16px; height: 16px; }
+    .lu-mk-chip.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+    .lu-mk-chip i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--ill-ink); box-sizing: border-box; color: #fff; font-style: normal; font-weight: 900; font-size: 12px; text-shadow: 0 1px 0 var(--ill-ink); }
+    `,
+  };
+
   /* ---------- levels: four worlds, one per board size ---------- */
   const LEVELS = (() => {
     const out = [];
@@ -98,6 +381,7 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-08',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Join every pair of dots and fill the whole board with lines.', 'Verbind elk paar stippen en vul het hele bord met lijntjes.'),
     tags: 'numberlink lines paths pipes connect dots lijnen paden verbinden stippen',
     badge: T('New', 'Nieuw'),
@@ -153,19 +437,23 @@
       { id: 'w50', name: T('Line master', 'Lijnenmeester'), desc: T('Solve 50 puzzles.', 'Los 50 puzzels op.'), icon: 'crown', test: () => App.records('link-up').get('stat:wins', 0) >= 50 },
     ],
 
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
+      const made = ctx.custom ? fromLinks(ctx.custom) : null; // Make: a board someone made themselves
+      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This board is damaged.', 'Dit bord is beschadigd.')))); return; }
       const lockedOpt = (k) => ctx.locked && k in (ctx.session.options || {});
-      let n = +ctx.option('size', 6);
+      let n = made ? made.n : +ctx.option('size', 6);
       if (!(n >= 5 && n <= 8)) n = 6;
       const N = n * n;
 
       // puzzle: resume a saved game of the same size, otherwise generate one from the seed
-      const st = ctx.load();
-      const resume = st && st.v === 1 && st.n === n && Array.isArray(st.pairs) && st.pairs.length >= 2 && Array.isArray(st.paths) && st.paths.length === st.pairs.length && (!lockedOpt('pairs') || st.pairs.length === ctx.option('pairs', 0));
+      const st = made ? null : ctx.load();
+      const resume = !!st && st.v === 1 && st.n === n && Array.isArray(st.pairs) && st.pairs.length >= 2 && Array.isArray(st.paths) && st.paths.length === st.pairs.length && (!lockedOpt('pairs') || st.pairs.length === ctx.option('pairs', 0));
       let pairs;
-      if (resume) pairs = st.pairs;
+      if (made) pairs = made.pairs;
+      else if (resume) pairs = st.pairs;
       else {
         const k = lockedOpt('pairs') ? ctx.option('pairs', 6) : { 5: 4 + ctx.rand(2), 6: 5 + ctx.rand(3), 7: 7 + ctx.rand(2), 8: 8 + ctx.rand(3) }[n];
         pairs = generate(n, Math.max(2, Math.min(COLORS.length, k, Math.floor(N / 3))), ctx.rng);
@@ -402,7 +690,7 @@
         update(true); ctx.save({ v: 1, n, pairs, paths, moves, last });
       }, 'ghost', 'erase');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
-      const sizeSeg = isLevel ? null : ctx.optionSeg('size', SIZES, 6);
+      const sizeSeg = isLevel || made ? null : ctx.optionSeg('size', SIZES, 6);
       root.append(bar, h('div', { class: 'g-row' }, sizeSeg, clearBtn, newBtn), board,
         h('div', { class: 'lu-keys' }, T('Arrows move · Enter picks up a dot or line · arrows draw', 'Pijltjes verplaatsen · Enter pakt een stip of lijntje · pijltjes tekenen')));
       update(true);

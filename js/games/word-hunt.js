@@ -32,9 +32,9 @@
     }
     return out;
   }
-  const answersFor = (len) => (LANG === 'en' ? EN[len].answers.split(' ') : len === 5 ? ANSWERS : MORE[len].answers.split(' '));
-  const validFor = (len, w) => {
-    if (LANG === 'en') return (SETS['en' + len] || (SETS['en' + len] = decode(EN[len].guess))).has(w);
+  const answersFor = (len, lang = LANG) => (lang === 'en' ? EN[len].answers.split(' ') : len === 5 ? ANSWERS : MORE[len].answers.split(' '));
+  const validFor = (len, w, lang = LANG) => {
+    if (lang === 'en') return (SETS['en' + len] || (SETS['en' + len] = decode(EN[len].guess))).has(w);
     return len === 5 ? valid(w) : (SETS[len] || (SETS[len] = decode(MORE[len].guess))).has(w);
   };
   const TITLES = [T('Genius', 'Geniaal'), T('Fantastic', 'Fantastisch'), T('Impressive', 'Knap'), T('Well done', 'Goed zo'), T('Nice', 'Netjes'), T('Phew!', 'Op het nippertje')];
@@ -97,9 +97,102 @@
   .wh-kb button.enter { font-size: 12px; }
   `;
 
+  /* ---------- Make: a word of your own (js/core/creator.js) ----------
+     data: { v: 1, lang: 'en' | 'nl', word: 'lantern', tries: 3..8 }
+     The word (4 to 7 letters) must be in the word list of its language, because only real words count as a try.
+     The check is 'valid' (the rules). */
+  const MK_TRIES = [3, 4, 5, 6, 7, 8];
+  const LANG_NAME = () => ({ en: T('English', 'Engels'), nl: T('Dutch', 'Nederlands') });
+  const LIST_NAME = () => ({ en: T('the English word list', 'de Engelse woordenlijst'), nl: T('the Dutch word list', 'de Nederlandse woordenlijst') });
+  const known = (w, lang) => w.length >= 4 && w.length <= 7 && (validFor(w.length, w, lang) || answersFor(w.length, lang).includes(w));
+  function validateHunt(d) {
+    if (!d || typeof d !== 'object') return [T('This creation is damaged.', 'Deze creatie is beschadigd.')];
+    if (d.lang !== 'en' && d.lang !== 'nl') return [T('Choose a language.', 'Kies een taal.')];
+    const e = [], w = typeof d.word === 'string' ? d.word : '';
+    if (!MK_TRIES.includes(d.tries)) e.push(T('Choose 3 to 8 tries.', 'Kies 3 tot 8 pogingen.'));
+    if (!w) e.push(T('Type the secret word.', 'Typ het geheime woord.'));
+    else if (!/^[a-z]{4,7}$/.test(w)) e.push(T('The secret word needs 4 to 7 letters a to z.', 'Het geheime woord heeft 4 tot 7 letters a tot z nodig.'));
+    else if (!known(w, d.lang)) e.push(T(`"${w.toUpperCase()}" is not in ${LIST_NAME()[d.lang]}. Only real words count as a try, so pick one that is.`, `"${w.toUpperCase()}" staat niet in ${LIST_NAME()[d.lang]}. Alleen echte woorden tellen als poging, dus kies er een die erin staat.`));
+    return e;
+  }
+  function huntEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (d.lang !== 'en' && d.lang !== 'nl') d.lang = LANG;
+    if (!MK_TRIES.includes(d.tries)) d.tries = 6;
+    if (typeof d.word !== 'string') d.word = '';
+    const clean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 7);
+    const row = h('div', { class: 'wh-row' });
+    const board = h('div', { class: 'wh wh-mk-board', style: { '--wh-r': 1 } }, row);
+    const status = h('p', { class: 'wh-mk-status', 'aria-live': 'polite' });
+    const input = h('input', { class: 'input wh-mk-input', value: d.word, maxlength: 7, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+      placeholder: T('4 to 7 letters', '4 tot 7 letters'), 'aria-label': T('Secret word', 'Geheim woord'),
+      oninput: () => { const v = clean(input.value); if (v !== input.value) input.value = v; d.word = v; ed.change(); paint(); } });
+    function paint() {
+      const w = d.word, n = Math.max(4, Math.min(7, w.length || 5)), ok = /^[a-z]{4,7}$/.test(w) && known(w, d.lang);
+      board.style.setProperty('--wh-c', n);
+      board.style.setProperty('--wh-w', Math.round(n * 64 + 18) + 'px');
+      row.replaceChildren(...ed.range(n).map((i) => h('div', { class: 'wh-t' + (w[i] ? (ok ? ' hit' : ' f') : '') }, h('div', null, w[i] || ''))));
+      status.className = 'wh-mk-status' + (w.length >= 4 ? (ok ? ' ok' : ' bad') : '');
+      status.textContent = w.length < 4 ? T('At least 4 letters, at most 7.', 'Minstens 4 letters, hooguit 7.')
+        : ok ? T(w.length + ' letters, in ' + LIST_NAME()[d.lang] + '.', w.length + ' letters, staat in ' + LIST_NAME()[d.lang] + '.')
+          : T('Not in ' + LIST_NAME()[d.lang] + '.', 'Staat niet in ' + LIST_NAME()[d.lang] + '.');
+    }
+    const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
+    const tries = ed.seg(MK_TRIES.map((n) => [n, String(n)]), d.tries, (v) => { d.tries = v; ed.change(); });
+    const random = ed.btn(T('Surprise me', 'Verras me'), () => {
+      const len = /^[a-z]{4,7}$/.test(d.word) ? d.word.length : 5;
+      d.word = ed.pick(answersFor(len, d.lang)); input.value = d.word; ed.change(); paint();
+    }, 'ghost', 'restart');
+    root.append(h('div', { class: 'wh-mk' },
+      h('p', { class: 'pg-note' }, T('Pick a secret word of 4 to 7 letters from the word list. Players only see how many letters it has.', 'Kies een geheim woord van 4 tot 7 letters uit de woordenlijst. Spelers zien alleen hoeveel letters het heeft.')),
+      h('div', { class: 'wh-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
+      h('div', { class: 'wh-mk-label' }, T('Secret word', 'Geheim woord')),
+      board,
+      h('div', { class: 'wh-mk-word' }, input, random),
+      status,
+      h('div', { class: 'wh-mk-label' }, T('Tries', 'Pogingen')), h('div', { class: 'g-row' }, tries)));
+    paint();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, lang: LANG, word: '', tries: 6 }),
+    editor: huntEditor,
+    validate: validateHunt,
+    texts: (d) => [d && typeof d.word === 'string' ? d.word : ''].filter(Boolean),
+    summary: (d) => {
+      const n = d && typeof d.word === 'string' ? d.word.length : 0;
+      return [T(n + ' letters', n + ' letters'), T(d.tries + ' tries', d.tries + ' pogingen'), LANG_NAME()[d.lang] || ''].filter(Boolean).join(' · ');
+    },
+    // an empty board of the right size: the word itself stays secret in the gallery
+    thumb: (d) => {
+      const c = Math.max(4, Math.min(7, d && typeof d.word === 'string' ? d.word.length : 5)), r = Math.max(3, Math.min(8, +d.tries || 6));
+      const s = Math.min(40 / c, 40 / r), gx = (48 - s * c) / 2, gy = (48 - s * r) / 2, fill = ['#6DB255', '#EE8E33', '#8D7B6A'];
+      let out = '<rect x="1" y="1" width="46" height="46" rx="8" fill="#A8743F" stroke="#231F2A" stroke-width="2"/>';
+      for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) {
+        const f = y === r - 1 ? '#F3DDB0' : y < 2 ? fill[(x * 7 + y * 3) % 3] : 'rgba(60,36,18,.42)';
+        out += `<rect x="${(gx + x * s + 0.6).toFixed(2)}" y="${(gy + y * s + 0.6).toFixed(2)}" width="${(s - 1.2).toFixed(2)}" height="${(s - 1.2).toFixed(2)}" rx="1.2" fill="${f}"/>`;
+      }
+      return out;
+    },
+    css: `
+    .wh-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 460px); }
+    .wh-mk .pg-note { margin: 0; }
+    .wh-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
+    .wh-mk-board { margin: 2px auto; }
+    .wh-mk-word { display: flex; gap: 8px; align-items: center; }
+    .wh-mk-input { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; text-align: center; }
+    .wh-mk-input::placeholder { letter-spacing: 0; text-transform: none; font-size: 15px; font-weight: 450; }
+    .wh-mk-status { margin: 0; min-height: 20px; font-size: 13.5px; color: var(--muted); }
+    .wh-mk-status.ok { color: var(--ok); }
+    .wh-mk-status.bad { color: var(--bad); }
+    `,
+  };
+
   App.register({
     id: 'word-hunt', name: T('Word Hunt', 'Woordjacht'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
     desc: T('Find the five-letter word in six tries.', 'Vind het woord van vijf letters in zes pogingen.'),
     tags: T('lingo wordle word guess letters', 'lingo wordle woord raden letters'),
     daily: true,
@@ -122,6 +215,7 @@
       <h3>Levels</h3><p>Zestig levels: van vier naar zeven letters, met steeds minder pogingen. In de meesterklasse loopt ook de klok. Hoe minder pogingen, hoe meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'one', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word in one try.', 'Raad een woord in één poging.'), icon: 'bulb', test: (e) => e.win && e.score === 1 },
       { id: 'two', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Guess a six- or seven-letter word in two tries.', 'Raad een woord van zes of zeven letters in twee pogingen.'), icon: 'bolt', test: (e) => e.win && e.score <= 2 && e.data && e.data.len >= 6 },
@@ -133,10 +227,13 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const LEN = isLevel ? ctx.option('len', 5) : variant(ctx, 'len', 5, [4, 5, 6, 7]);
-      const TRIES = isLevel ? ctx.option('tries', 6) : 6;
-      const TIME = isLevel ? ctx.option('time', 0) : 0;
-      const fresh = ctx.pick(answersFor(LEN));
+      // Make: someone's own word (damaged data falls back to a normal round)
+      const custom = ctx.custom && !validateHunt(ctx.custom).length ? ctx.custom : null;
+      const LG = custom ? custom.lang : LANG;
+      const LEN = custom ? custom.word.length : isLevel ? ctx.option('len', 5) : variant(ctx, 'len', 5, [4, 5, 6, 7]);
+      const TRIES = custom ? custom.tries : isLevel ? ctx.option('tries', 6) : 6;
+      const TIME = custom ? 0 : isLevel ? ctx.option('time', 0) : 0;
+      const fresh = custom ? custom.word : ctx.pick(answersFor(LEN));
       let st = ctx.load();
       if (!st || st.done || !Array.isArray(st.guesses) || st.answer.length !== LEN || (st.lang || 'nl') !== LANG || ctx.mode !== 'solo' && st.answer !== fresh) st = { answer: fresh, guesses: [], lang: LANG };
       const answer = st.answer;
@@ -198,7 +295,7 @@
       function submit() {
         if (busy || over) return;
         if (cur.length < LEN) return invalid(T('Not enough letters', 'Te weinig letters'));
-        if (!validFor(LEN, cur)) return invalid(T("We don't know that word", 'Dit woord kennen we niet'));
+        if (!validFor(LEN, cur, LG) && cur !== answer) return invalid(T("We don't know that word", 'Dit woord kennen we niet'));
         const ri = st.guesses.length, g = cur, res = score(g);
         st.guesses.push(g); cur = ''; busy = true;
         ctx.save(st);
@@ -217,14 +314,15 @@
         reveal.replaceChildren(h('div', { class: 'wh-word' }, won ? T('Found:', 'Gevonden:') : T('The word was', 'Het woord was'), h('b', null, answer)));
         if (won) {
           rows[n - 1].tiles.forEach((t, i) => { t.firstChild.style.animationDelay = i * 90 + 'ms'; t.classList.remove('flip'); t.classList.add('win'); });
-          ctx.setStat('wins', ctx.stat('wins', 0) + 1); ctx.setStat('streak', ctx.stat('streak', 0) + 1);
+          ctx.setStat('wins', ctx.stat('wins', 0) + 1);
+          if (!custom) ctx.setStat('streak', ctx.stat('streak', 0) + 1);
           const lens = ctx.stat('lens', []); if (!lens.includes(LEN)) ctx.setStat('lens', lens.concat(LEN));
           const bk = LEN === 5 ? 'tries' : 'tries' + LEN;
-          const nb = ctx.best(bk) != null & ctx.setBest(bk, n, 'min');
+          const nb = !custom && ctx.best(bk) != null & ctx.setBest(bk, n, 'min');
           bar.set('w', ctx.stat('wins', 0)); bar.set('s', ctx.stat('streak', 0));
           ctx.timeout(() => ctx.finish({ win: true, score: n, title: n === TRIES ? T('Phew!', 'Op het nippertje') : TITLES[n - 1] || T('Well done', 'Goed zo'), text: T('The word was <b>', 'Het woord was <b>') + answer.toUpperCase() + '</b>.', data: { len: LEN, tries: TRIES }, stats: [[T('Tries', 'Pogingen'), n + ' / ' + TRIES, nb], [T('Streak', 'Reeks'), ctx.stat('streak', 0)]] }), 900);
         } else {
-          ctx.setStat('streak', 0); bar.set('s', 0);
+          if (!custom) { ctx.setStat('streak', 0); bar.set('s', 0); }
           ctx.timeout(() => ctx.finish({ win: false, score: TRIES + 1, title: timeUp ? T("Time's up", 'Tijd is om') : T('Not guessed', 'Niet geraden'), text: T('The word was <b>', 'Het woord was <b>') + answer.toUpperCase() + '</b>.', data: { len: LEN, tries: TRIES }, stats: [[T('Tries', 'Pogingen'), n + ' / ' + TRIES]] }), 500);
         }
       }

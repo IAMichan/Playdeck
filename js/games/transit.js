@@ -33,9 +33,145 @@
     g.closePath();
   }
 
+
+  /* ---------- Make: a map of your own (js/core/creator.js) ----------
+     data: { v: 1, st: [[x, y, shape], ...], goal: passengers to deliver, lines: lines at the start, trains: spare trains,
+             grow: new stations keep appearing, river: draw the river }
+     The check: the rules below, and the maker delivered the goal in Test (it is a real-time game, there is no solver). */
+  const GOALS = [25, 50, 75, 100, 150, 200, 300];
+  const SHAPE_NAMES = () => [T('Circle', 'Rondje'), T('Triangle', 'Driehoek'), T('Square', 'Vierkant'), T('Diamond', 'Ruit'), T('Star', 'Ster')];
+  const MIN_GAP = 44;
+  function validMap(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.st) || !d.st.every((p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite))) return [T('The map is damaged.', 'De kaart is beschadigd.')];
+    const e = [];
+    if (!GOALS.includes(d.goal)) e.push(T('Choose how many passengers to deliver.', 'Kies hoeveel reizigers je moet vervoeren.'));
+    if (!Number.isInteger(d.lines) || d.lines < 1 || d.lines > MAX_LINES) e.push(T('Choose 1 to 7 lines.', 'Kies 1 tot 7 lijnen.'));
+    if (!Number.isInteger(d.trains) || d.trains < 1 || d.trains > 7) e.push(T('Choose 1 to 7 trains.', 'Kies 1 tot 7 treinen.'));
+    if (typeof d.grow !== 'boolean' || typeof d.river !== 'boolean') e.push(T('The map settings are damaged.', 'De instellingen van de kaart zijn beschadigd.'));
+    if (d.st.length < 3) e.push(T('Place at least 3 stations.', 'Zet minstens 3 stations neer.'));
+    if (d.st.length > 18) e.push(T('At most 18 stations.', 'Maximaal 18 stations.'));
+    if (d.st.some(([x, y, sh]) => x < 20 || x > W - 20 || y < 20 || y > H - 20 || !Number.isInteger(sh) || sh < 0 || sh > 4)) e.push(T('A station is off the map.', 'Er staat een station buiten de kaart.'));
+    if (new Set(d.st.map((p) => p[2])).size < 2) e.push(T('Use at least two different shapes, or nobody has anywhere to go.', 'Gebruik minstens twee verschillende vormen, anders kan niemand ergens heen.'));
+    const close = d.st.some((a, i) => d.st.some((b, j) => j > i && Math.hypot(a[0] - b[0], a[1] - b[1]) < MIN_GAP));
+    if (close) e.push(T('Two stations are too close together.', 'Twee stations staan te dicht bij elkaar.'));
+    return e;
+  }
+  function thumbMap(d) {
+    const k = 48 / H, ox = (48 - W * k) / 2;
+    let out = `<rect x="0" y="0" width="48" height="48" rx="8" fill="#F4EAD5"/>`;
+    if (d.river) out += `<path d="M${ox} ${150 * k} Q ${ox + 180 * k} ${270 * k} ${ox + W * k} ${380 * k}" stroke="#BFDCE6" stroke-width="3" fill="none"/>`;
+    const pts = { 0: (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`, 1: (x, y, r) => `<path d="M${x} ${y - r * 1.15}L${x + r * 1.1} ${y + r * 0.8}H${x - r * 1.1}z"/>`, 2: (x, y, r) => `<rect x="${x - r * 0.9}" y="${y - r * 0.9}" width="${r * 1.8}" height="${r * 1.8}"/>`,
+      3: (x, y, r) => `<path d="M${x} ${y - r * 1.2}L${x + r * 1.1} ${y}L${x} ${y + r * 1.2}L${x - r * 1.1} ${y}z"/>`, 4: (x, y, r) => `<path d="M${x} ${y - r * 1.2}L${x + r * 0.4} ${y - r * 0.3}L${x + r * 1.1} ${y - r * 0.3}L${x + r * 0.5} ${y + r * 0.3}L${x + r * 0.7} ${y + r * 1.1}L${x} ${y + r * 0.6}L${x - r * 0.7} ${y + r * 1.1}L${x - r * 0.5} ${y + r * 0.3}L${x - r * 1.1} ${y - r * 0.3}L${x - r * 0.4} ${y - r * 0.3}z"/>` };
+    out += `<g fill="${PAPER}" stroke="${INK}" stroke-width="1.2">`;
+    d.st.forEach(([x, y, sh]) => { out += (pts[sh] || pts[0])((ox + x * k).toFixed(1), (y * k).toFixed(1), 2.6); });
+    return out + '</g>';
+  }
+  function mapEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let tool = ed.setting('mk-tool', 0), drag = null;
+    const { wrap, cv, g, pt } = ed.canvas(W, H, h('div'));
+    wrap.classList.add('tr-wrap', 'mk-tr-wrap');
+    const atPt = (p) => d.st.findIndex(([x, y]) => Math.hypot(x - p.x, y - p.y) < 22);
+    const snap = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v / 10) * 10));
+    ed.on(cv, 'pointerdown', (e) => {
+      e.preventDefault();
+      const p = pt(e), i = atPt(p);
+      if (i >= 0) {
+        if (tool === 'erase') { d.st.splice(i, 1); ed.change(); render(); return; }
+        drag = { i, moved: false, sx: p.x, sy: p.y };
+        cv.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (tool === 'erase') return;
+      if (d.st.length >= 18) { App.toast(T('At most 18 stations', 'Maximaal 18 stations')); return; }
+      d.st.push([snap(p.x, 20, W - 20), snap(p.y, 20, H - 20), tool]);
+      ed.change(); render();
+    });
+    ed.on(cv, 'pointermove', (e) => {
+      if (!drag) return;
+      const p = pt(e);
+      if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 6) return;
+      drag.moved = true;
+      d.st[drag.i][0] = snap(p.x, 20, W - 20); d.st[drag.i][1] = snap(p.y, 20, H - 20);
+      render();
+    });
+    const up = () => {
+      if (!drag) return;
+      const { i, moved } = drag;
+      drag = null;
+      // a tap on a station gives it the chosen shape
+      if (!moved && tool !== 'erase' && d.st[i][2] !== tool) d.st[i][2] = tool;
+      ed.change(); render();
+    };
+    ed.on(cv, 'pointerup', up);
+    ed.on(cv, 'pointercancel', up);
+    function render() {
+      g.fillStyle = '#F4EAD5'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(35,31,42,.08)'; g.lineWidth = 1;
+      g.beginPath(); for (let x = 30; x < W; x += 30) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 30; y < H; y += 30) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
+      if (d.river) { g.strokeStyle = '#BFDCE6'; g.lineWidth = 26; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, 180); g.bezierCurveTo(120, 235, 230, 325, W + 10, 390); g.stroke(); }
+      d.st.forEach(([x, y, sh], i) => {
+        const near = d.st.some((b, j) => j !== i && Math.hypot(x - b[0], y - b[1]) < MIN_GAP);
+        if (near) { g.strokeStyle = '#D6453D'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 20, 0, Math.PI * 2); g.stroke(); }
+        shapePath(g, sh, x, y, 12);
+        g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 3.2; g.stroke();
+      });
+      if (!d.st.length) { g.fillStyle = 'rgba(35,31,42,.55)'; g.font = '600 14px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(T('Tap the map to place a station', 'Tik op de kaart om een station te zetten'), W / 2, H / 2); }
+    }
+    const shapeBtn = (sh) => h('button', { class: 'mk-tr-tool' + (tool === sh ? ' on' : ''), 'aria-label': SHAPE_NAMES()[sh], title: SHAPE_NAMES()[sh], onclick: () => pick(sh) }, (() => {
+      const c = h('canvas', { width: 64, height: 64 }), cg = c.getContext('2d');
+      shapePath(cg, sh, 32, 32, 16); cg.fillStyle = PAPER; cg.fill(); cg.strokeStyle = INK; cg.lineWidth = 5; cg.stroke();
+      return c;
+    })());
+    const tools = h('div', { class: 'mk-tr-tools' });
+    function pick(t) { tool = t; ed.setSetting('mk-tool', t); renderTools(); }
+    function renderTools() {
+      tools.replaceChildren(...[0, 1, 2, 3, 4].map(shapeBtn), h('button', { class: 'mk-tr-tool er' + (tool === 'erase' ? ' on' : ''), 'aria-label': T('Eraser', 'Gum'), title: T('Eraser', 'Gum'), onclick: () => pick('erase') }, App.icon('x')));
+    }
+    const num = (k, list, label) => ed.choice(list.map((v) => [v, String(v)]), d[k], (v) => { d[k] = v; ed.change(); }, label);
+    const settings = h('div', { class: 'mk-tr-set' },
+      h('label', null, h('span', null, T('Deliver', 'Vervoer')), num('goal', GOALS, T('Passengers', 'Reizigers'))),
+      h('label', null, h('span', null, T('Lines', 'Lijnen')), num('lines', [1, 2, 3, 4, 5, 6, 7], T('Lines', 'Lijnen'))),
+      h('label', null, h('span', null, T('Trains', 'Treinen')), num('trains', [1, 2, 3, 4, 5, 6, 7], T('Trains', 'Treinen'))),
+      ed.toggle(T('New stations appear', 'Er komen stations bij'), d.grow, (v) => { d.grow = v; ed.change(); }),
+      ed.toggle(T('River', 'Rivier'), d.river, (v) => { d.river = v; ed.change(); render(); }));
+    root.append(h('div', { class: 'mk-tr' },
+      h('div', { class: 'mk-tr-left' }, wrap, h('p', { class: 'tr-hint' }, T('Tap to place a station, tap a station to give it the chosen shape, drag to move it.', 'Tik om een station te zetten, tik op een station voor de gekozen vorm, sleep om het te verplaatsen.'))),
+      h('div', { class: 'mk-tr-right' }, h('h3', null, T('Stations', 'Stations')), tools, h('h3', null, T('Rules', 'Regels')), settings,
+        h('div', { class: 'g-row' }, ed.btn(T('Clear map', 'Kaart leegmaken'), () => { d.st = []; ed.change(); render(); }, 'ghost', 'restart')))));
+    renderTools(); render();
+  }
+  const CREATE = {
+    check: 'beaten',
+    blank: () => ({ v: 1, st: [[90, 130, 0], [260, 220, 1], [120, 380, 2]], goal: 50, lines: 3, trains: 3, grow: false, river: true }),
+    editor: mapEditor,
+    validate: validMap,
+    summary: (d) => T(`${d.st.length} stations · deliver ${d.goal}`, `${d.st.length} stations · vervoer ${d.goal}`),
+    thumb: thumbMap,
+    css: `
+    .mk-tr { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-tr-left { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-self: center; width: min(100%, 400px); }
+    .mk-tr-wrap { width: 100%; max-width: 400px; box-sizing: border-box; }
+    .mk-tr-wrap canvas { width: 100%; cursor: crosshair; }
+    .mk-tr-right { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 400px; }
+    .mk-tr-right h3 { margin: 4px 0 0; font-size: 14px; }
+    .mk-tr-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mk-tr-tool { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--line-2); background: #F4EAD5; display: grid; place-items: center; padding: 4px; cursor: pointer; color: var(--ill-ink); }
+    .mk-tr-tool canvas { width: 32px; height: 32px; }
+    .mk-tr-tool.er { background: var(--surface-2); color: var(--ink); }
+    .mk-tr-tool svg { width: 20px; height: 20px; }
+    .mk-tr-tool.on { border-color: var(--ink); outline: 3px solid var(--accent); outline-offset: 1px; }
+    .mk-tr-set { display: flex; flex-direction: column; gap: 8px; }
+    .mk-tr-set label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+    .mk-tr-set label.toggle { justify-content: flex-start; }
+    `,
+  };
+
   App.register({
     id: 'transit', name: T('Transit', 'Spitsuur'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
     desc: T('Draw metro lines and get every passenger home on time.', 'Teken metrolijnen en breng elke reiziger op tijd thuis.'),
     tags: 'metro trein lijnen netwerk stad reizigers subway train lines network city passengers strategy',
     daily: true,
@@ -61,10 +197,16 @@
       { id: 'week8', name: T('Long haul', 'Lange adem'), desc: T('Keep your city running until week 8.', 'Houd je stad draaiende tot week 8.'), icon: 'clock', test: (e) => e.data && e.data.week >= 8 },
     ],
     css,
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
-      const best = ctx.best('score') || 0;
-      const bar = ctx.bar([{ key: 's', label: T('Delivered', 'Vervoerd'), value: 0, hl: true }, { key: 'w', label: T('Week', 'Week'), value: 1 }, { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
+      // Make: a map someone made (fixed stations, a goal) instead of a random city
+      const custom = ctx.custom && Array.isArray(ctx.custom.st) && ctx.custom.st.length >= 2 ? ctx.custom : null;
+      const goal = custom ? (GOALS.includes(custom.goal) ? custom.goal : 50) : 0;
+      const best = custom ? 0 : ctx.best('score') || 0;
+      const bar = custom
+        ? ctx.bar([{ key: 's', label: T('Delivered', 'Vervoerd'), value: 0, hl: true }, { key: 'w', label: T('Week', 'Week'), value: 1 }, { key: 'b', label: T('Goal', 'Doel'), value: goal }])
+        : ctx.bar([{ key: 's', label: T('Delivered', 'Vervoerd'), value: 0, hl: true }, { key: 'w', label: T('Week', 'Week'), value: 1 }, { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('tr-wrap');
@@ -72,8 +214,11 @@
       root.append(legend, h('div', { class: 'tr-hint' }, T('Drag from station to station to draw a line. Drag the round end of a line to extend it.', 'Sleep van station naar station om een lijn te tekenen. Sleep het rondje aan het eind om een lijn te verlengen.')));
 
       let stations = [], lines = [], nextId = 1, state = 'ready', time = 0, delivered = 0, week = 1, slots = 3, spare = 3;
+      if (custom) { slots = Math.max(1, Math.min(MAX_LINES, custom.lines | 0 || 3)); spare = Math.max(1, Math.min(7, custom.trains | 0 || 3)); }
+      const grow = !custom || custom.grow === true, showRiver = !custom || custom.river !== false;
       let stationT = 0, paxT = 0, weekT = 0, dist = {}, draw = null, failed = null, overT = 0;
-      const river = [[-10, 150 + ctx.rand(60)], [120, 210 + ctx.rand(50)], [230, 300 + ctx.rand(50)], [W + 10, 360 + ctx.rand(60)]];
+      let river = [[-10, 150 + ctx.rand(60)], [120, 210 + ctx.rand(50)], [230, 300 + ctx.rand(50)], [W + 10, 360 + ctx.rand(60)]];
+      if (custom) river = [[-10, 180], [120, 235], [230, 325], [W + 10, 390]]; // the same river as in the editor
 
       // ---------- stations and passengers ----------
       function addStation(s) {
@@ -98,7 +243,8 @@
         const st = ctx.pick(stations), opts = shapes().filter((s) => s !== st.s);
         if (opts.length) st.q.push(ctx.pick(opts));
       }
-      [0, 1, 2].forEach((s) => addStation(s));
+      if (custom) custom.st.forEach(([x, y, s]) => stations.push({ id: nextId++, x: +x || 0, y: +y || 0, s: s >= 0 && s <= 4 ? s | 0 : 0, q: [], crowd: 0, born: -1 }));
+      else [0, 1, 2].forEach((s) => addStation(s));
 
       // ---------- network ----------
       const byId = (id) => stations.find((s) => s.id === id);
@@ -135,7 +281,7 @@
         // off: arrived, or this train no longer brings them closer
         const stay = [];
         for (const p of tr.pax) {
-          if (p === st.s) { delivered++; got++; moved++; continue; }
+          if (p === st.s) { delivered++; got++; moved++; if (custom && delivered >= goal && state === 'play') reachGoal(); continue; }
           if (hops(p, next) >= hops(p, st.id) && hops(p, st.id) !== Infinity) { st.q.push(p); moved++; continue; }
           stay.push(p);
         }
@@ -150,7 +296,7 @@
         tr.to = tr.at + tr.dir; tr.t = 0;
         tr.wait = 0.3 + moved * 0.1;
         bar.set('s', delivered);
-        if (delivered > best && best) bar.set('b', delivered);
+        if (!custom && delivered > best && best) bar.set('b', delivered);
       }
       function moveTrain(L, tr, dt) {
         if (L.st.length < 2) return;
@@ -267,9 +413,30 @@
         ctx.sfx.good();
         renderLegend();
       }
+      function reachGoal() {
+        state = 'over';
+        ctx.sfx.good(); ctx.vibrate([12, 24, 18]);
+        ctx.timeout(() => ctx.finish({
+          win: true, score: delivered,
+          data: { week, stations: stations.length, lines: lines.length, custom: true },
+          title: T('Goal reached', 'Doel gehaald'),
+          text: T('Your network delivered ' + delivered + ' passengers in ' + week + (week === 1 ? ' week.' : ' weeks.'), 'Je netwerk vervoerde ' + delivered + ' reizigers in ' + week + (week === 1 ? ' week.' : ' weken.')),
+          stats: [[T('Delivered', 'Vervoerd'), delivered], [T('Weeks', 'Weken'), week]],
+        }), 900);
+      }
       function gameOver(st) {
         state = 'over'; failed = st;
         ctx.sfx.lose(); ctx.vibrate([30, 50, 30]);
+        if (custom) {
+          ctx.timeout(() => ctx.finish({
+            win: false, score: delivered,
+            data: { week, stations: stations.length, lines: lines.length, custom: true },
+            title: T('Station overcrowded', 'Station overvol'),
+            text: T(`You delivered ${delivered} of the ${goal} passengers.`, `Je vervoerde ${delivered} van de ${goal} reizigers.`),
+            stats: [[T('Delivered', 'Vervoerd'), delivered + ' / ' + goal], [T('Weeks', 'Weken'), week]],
+          }), 1600);
+          return;
+        }
         ctx.setBest('score', delivered, 'max');
         ctx.timeout(() => ctx.finish({
           win: delivered >= 100, score: delivered,
@@ -284,7 +451,7 @@
         if (state === 'play') {
           time += dt;
           stationT += dt; paxT += dt; weekT += dt;
-          if (stationT >= Math.max(7, 13 - week)) { stationT = 0; if (stations.length < 22) { addStation(newStationShape()); recompute(); } }
+          if (stationT >= Math.max(7, 13 - week)) { stationT = 0; if (grow && stations.length < 22) { addStation(newStationShape()); recompute(); } }
           const every = Math.max(0.55, 2.6 - time * 0.006) * (5 / Math.max(5, stations.length)) * 1.4;
           if (paxT >= every) { paxT = 0; addPassenger(); }
           if (weekT >= WEEK) { weekT = 0; newWeek(); }
@@ -317,9 +484,11 @@
         g.beginPath(); for (let x = 30; x < W; x += 30) { g.moveTo(x, 0); g.lineTo(x, H); } for (let y = 30; y < H; y += 30) { g.moveTo(0, y); g.lineTo(W, y); } g.stroke();
         // the river
         g.lineCap = 'round'; g.lineJoin = 'round';
-        g.strokeStyle = '#BFDCE6'; g.lineWidth = 26;
-        g.beginPath(); g.moveTo(river[0][0], river[0][1]);
-        g.bezierCurveTo(river[1][0], river[1][1], river[2][0], river[2][1], river[3][0], river[3][1]); g.stroke();
+        if (showRiver) {
+          g.strokeStyle = '#BFDCE6'; g.lineWidth = 26;
+          g.beginPath(); g.moveTo(river[0][0], river[0][1]);
+          g.bezierCurveTo(river[1][0], river[1][1], river[2][0], river[2][1], river[3][0], river[3][1]); g.stroke();
+        }
         const off = segOffsets();
         const all = lines.concat(draw && draw.isNew && draw.L.st.length > 1 ? [draw.L] : []);
         // lines: ink first, then colour

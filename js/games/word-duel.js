@@ -99,6 +99,126 @@
   .wd-p i { width: 10px; height: 10px; border-radius: 50%; }
   `;
 
+  /* ---------- Make: letters of your own (js/core/creator.js) ----------
+     data: { v: 1, lang: 'en' | 'nl', letters: 'abcdefg' (7 letters), time: 90 | 45 | 0 (zen), minLen: 3 | 4, target: 0 (none) or points }
+     The check is 'valid': the letters must make at least MK_MIN words in the dictionary of that language. */
+  const MK_MIN = 5, MK_TIMES = [TIME, BLITZ, 0];
+  const LANG_NAME = () => ({ en: T('English', 'Engels'), nl: T('Dutch', 'Nederlands') });
+  const DL = {};
+  const wordsFor = (lang) => DL[lang] || (DL[lang] = decode(lang === 'nl' ? DICT : DICT_EN));
+  const extrasFor = (lang) => DL['x' + lang] || (DL['x' + lang] = lang === 'nl' ? [] : decode(DICT_EN_X));
+  /** What can be made with these letters: the dictionary words (longest first) and the points they are worth. */
+  function analyse(letters, lang, minLen) {
+    const lm = count(letters);
+    const all = wordsFor(lang).filter((w) => w.length >= minLen && fits(w, lm)).sort((a, b) => b.length - a.length || a.localeCompare(b));
+    return { all, max: all.reduce((s, w) => s + points(w), 0), full: all.filter((w) => w.length === 7) };
+  }
+  function validateDuel(d) {
+    if (!d || typeof d !== 'object') return [T('This creation is damaged.', 'Deze creatie is beschadigd.')];
+    if (d.lang !== 'en' && d.lang !== 'nl') return [T('Choose a language.', 'Kies een taal.')];
+    const e = [], L = typeof d.letters === 'string' ? d.letters : '';
+    if (!MK_TIMES.includes(d.time)) e.push(T('Choose 90 seconds, 45 seconds or Zen.', 'Kies 90 seconden, 45 seconden of Zen.'));
+    if (d.minLen !== 3 && d.minLen !== 4) e.push(T('Words must count from 3 or from 4 letters.', 'Woorden tellen vanaf 3 of vanaf 4 letters.'));
+    if (!/^[a-z]{7}$/.test(L)) { e.push(T('Choose exactly seven letters a to z.', 'Kies precies zeven letters a tot z.')); return e; }
+    if (e.length) return e;
+    const a = analyse(L, d.lang, d.minLen);
+    if (a.all.length < MK_MIN) e.push(T(`Only ${a.all.length} words can be made with these letters. Choose letters that make at least ${MK_MIN} (more vowels help).`, `Met deze letters zijn maar ${a.all.length} woorden te maken. Kies letters die er minstens ${MK_MIN} maken (meer klinkers helpen).`));
+    if (d.target != null && d.target !== 0 && (!Number.isInteger(d.target) || d.target < 1 || d.target > a.max)) e.push(T(`The target must be between 1 and ${a.max} points (or none).`, `Het doel moet tussen 1 en ${a.max} punten liggen (of geen).`));
+    return e;
+  }
+  function duelEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (d.lang !== 'en' && d.lang !== 'nl') d.lang = NL ? 'nl' : 'en';
+    if (!MK_TIMES.includes(d.time)) d.time = TIME;
+    if (d.minLen !== 3 && d.minLen !== 4) d.minLen = 3;
+    if (typeof d.letters !== 'string') d.letters = '';
+    if (!Number.isInteger(d.target) || d.target < 0) d.target = 0;
+    const clean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 7);
+    const tiles = h('div', { class: 'wd-mk-tiles', 'aria-hidden': 'true' });
+    const info = h('div', { class: 'wd-mk-info', 'aria-live': 'polite' });
+    const sample = h('div', { class: 'wd-found wd-mk-found' });
+    const input = h('input', { class: 'input wd-mk-input', value: d.letters, maxlength: 7, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+      placeholder: T('7 letters', '7 letters'), 'aria-label': T('Letters', 'Letters'),
+      oninput: () => { const v = clean(input.value); if (v !== input.value) input.value = v; d.letters = v; ed.change(); paint(); } });
+    const target = h('input', { class: 'input wd-mk-target', type: 'number', inputmode: 'numeric', min: 0, step: 1, value: d.target || '', placeholder: T('None', 'Geen'), 'aria-label': T('Target score', 'Doelscore'),
+      oninput: () => { const v = Math.floor(+target.value); d.target = Number.isFinite(v) && v > 0 ? v : 0; ed.change(); paint(); } });
+    function paint() {
+      const L = d.letters;
+      tiles.replaceChildren(...ed.range(7).map((i) => h('span', { class: (L[i] ? 'on' : '') + ('aeiouy'.includes(L[i] || '-') ? ' vow' : '') }, L[i] || '')));
+      if (L.length < 7) {
+        info.className = 'wd-mk-info';
+        info.textContent = T('Still ' + (7 - L.length) + ' to go.', 'Nog ' + (7 - L.length) + ' te gaan.');
+        sample.replaceChildren(h('p', null, T('The words players can make appear here.', 'Hier verschijnen de woorden die spelers kunnen maken.')));
+        return;
+      }
+      const a = analyse(L, d.lang, d.minLen), ok = a.all.length >= MK_MIN;
+      info.className = 'wd-mk-info ' + (ok ? 'ok' : 'bad');
+      info.replaceChildren(h('b', null, T(a.all.length + (a.all.length === 1 ? ' word' : ' words'), a.all.length + (a.all.length === 1 ? ' woord' : ' woorden'))),
+        T(' · at most ' + a.max + ' points · ', ' · hooguit ' + a.max + ' punten · '),
+        a.full.length ? T('a word with all seven letters', 'een woord met alle zeven letters') : T('no word with all seven letters', 'geen woord met alle zeven letters'));
+      target.max = a.max;
+      sample.replaceChildren(h('h4', null, h('span', null, T('Words to find', 'Te vinden woorden')), h('span', null, a.all.length > 24 ? T('longest 24', 'langste 24') : '')),
+        a.all.length ? h('div', { class: 'list' }, a.all.slice(0, 24).map((w) => h('span', { class: w.length === 7 ? 'max' : '' }, w))) : h('p', null, T('No words yet: try other letters.', 'Nog geen woorden: probeer andere letters.')));
+    }
+    const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
+    const time = ed.seg([[TIME, T('90 seconds', '90 seconden')], [BLITZ, 'Blitz 45 s'], [0, 'Zen']], d.time, (v) => { d.time = v; ed.change(); });
+    const minLen = ed.seg([[3, T('From 3 letters', 'Vanaf 3 letters')], [4, T('From 4 letters', 'Vanaf 4 letters')]], d.minLen, (v) => { d.minLen = v; ed.change(); paint(); });
+    const tools = h('div', { class: 'g-row' },
+      ed.btn(T('Surprise me', 'Verras me'), () => { d.letters = ed.shuffle(ed.pick(d.lang === 'nl' ? SEEDS : SEEDS_EN).split('')).join(''); input.value = d.letters; ed.change(); paint(); }, 'ghost', 'restart'),
+      ed.btn(T('Shuffle', 'Schud'), () => { if (!d.letters) return; d.letters = ed.shuffle(d.letters.split('')).join(''); input.value = d.letters; ed.change(); paint(); }, 'ghost', 'restart'));
+    root.append(h('div', { class: 'wd-mk' },
+      h('p', { class: 'pg-note' }, T('Choose seven letters. Players make as many words with them as they can; a word that uses all seven is worth a bonus.', 'Kies zeven letters. Spelers maken er zoveel mogelijk woorden mee; een woord met alle zeven letters levert een bonus op.')),
+      h('div', { class: 'wd-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
+      h('div', { class: 'wd-mk-label' }, T('Letters', 'Letters')),
+      tiles, input, tools, info,
+      h('div', { class: 'wd-mk-label' }, T('Time', 'Tijd')), h('div', { class: 'g-row' }, time),
+      h('div', { class: 'wd-mk-label' }, T('Words count', 'Woorden tellen')), h('div', { class: 'g-row' }, minLen),
+      h('div', { class: 'wd-mk-label' }, T('Target score (optional)', 'Doelscore (optioneel)')),
+      h('div', { class: 'wd-mk-row' }, target, h('span', { class: 'pg-note' }, T('Reach it to win. Empty: any word wins.', 'Haal hem om te winnen. Leeg: elk woord wint.'))),
+      sample));
+    paint();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, lang: NL ? 'nl' : 'en', letters: '', time: TIME, minLen: 3, target: 0 }),
+    editor: duelEditor,
+    validate: validateDuel,
+    texts: (d) => [d && typeof d.letters === 'string' ? d.letters : ''].filter(Boolean),
+    summary: (d) => {
+      let n = 0;
+      try { if (/^[a-z]{7}$/.test(d.letters) && (d.lang === 'en' || d.lang === 'nl')) n = analyse(d.letters, d.lang, d.minLen === 4 ? 4 : 3).all.length; } catch (e) { n = 0; }
+      return [n ? T(n + ' words', n + ' woorden') : '', d.time ? d.time + ' s' : 'Zen', d.target ? T('target ' + d.target, 'doel ' + d.target) : '', LANG_NAME()[d.lang] || ''].filter(Boolean).join(' · ');
+    },
+    // the rack with the seven letters (players see them anyway; which word they hide is not shown)
+    thumb: (d) => {
+      const L = d && typeof d.letters === 'string' ? d.letters.slice(0, 7).toUpperCase() : '';
+      let out = '<rect x="1" y="1" width="46" height="46" rx="8" fill="#A8743F" stroke="#231F2A" stroke-width="2"/>';
+      for (let i = 0; i < 7; i++) {
+        const row = i < 4 ? 0 : 1, col = row ? i - 4 : i, x = row ? 10 + col * 9.6 : 5 + col * 9.6, y = row ? 26 : 12;
+        out += `<rect x="${x.toFixed(1)}" y="${y}" width="8.4" height="10" rx="1.6" fill="${'AEIOUY'.includes(L[i] || '-') ? '#F6C98A' : '#F3DDB0'}" stroke="#231F2A" stroke-width="1.2"/>`;
+        if (/[A-Z]/.test(L[i] || '')) out += `<text x="${(x + 4.2).toFixed(1)}" y="${y + 7.6}" text-anchor="middle" font-size="7" font-weight="800" font-family="system-ui, sans-serif" fill="#231F2A">${L[i]}</text>`;
+      }
+      return out + '<path d="M6 41h36" stroke="#231F2A" stroke-width="2" stroke-linecap="round"/>';
+    },
+    css: `
+    .wd-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 520px); }
+    .wd-mk .pg-note { margin: 0; }
+    .wd-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
+    .wd-mk-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 400px); margin: 0 auto; padding: 8px; border-radius: 12px; border: 2px solid var(--ill-ink); background: var(--p-wood-d); }
+    .wd-mk-tiles span { aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; border: 2px dashed rgba(246,235,211,.6); color: #231F2A; font-size: clamp(18px, 5.4vw, 26px); font-weight: 800; text-transform: uppercase; }
+    .wd-mk-tiles span.on { border: 2px solid var(--ill-ink); background: #F3DDB0; box-shadow: 0 3px 0 rgba(35,31,42,.55); }
+    .wd-mk-tiles span.on.vow { background: #F6C98A; }
+    .wd-mk-input { font-size: 19px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+    .wd-mk-input::placeholder { letter-spacing: 0; text-transform: none; font-size: 15px; font-weight: 450; }
+    .wd-mk-info { font-size: 13.5px; color: var(--muted); min-height: 20px; }
+    .wd-mk-info.ok b { color: var(--ok); } .wd-mk-info.bad b { color: var(--bad); }
+    .wd-mk-row { display: flex; gap: 10px; align-items: center; }
+    .wd-mk-target { width: 110px; flex: none; }
+    .wd-mk-found { width: 100%; margin-top: 6px; }
+    `,
+  };
+
   App.register({
     id: 'word-duel', name: T('Word Duel', 'Woordduel'), cat: 'words',
     data: ['dict-nl', 'dict-en', 'dict-en-x'],
@@ -106,6 +226,7 @@
     desc: T('Seven letters, ninety seconds: make as many words as you can.', 'Zeven letters, negentig seconden: vorm zoveel mogelijk woorden.'),
     tags: T('words letters anagram time race', 'woorden letters anagram tijd race'),
     badge: T('New', 'Nieuw'),
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
     daily: true,
     score: { unit: 'points', better: 'max' },
     players: { min: 1, max: 6 },
@@ -131,6 +252,7 @@
       <h3>Levels</h3><p>Zestig levels met vaste letters en een doelscore. Haal het doel voor één ster; ruim erboven voor drie.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'seven', name: T('Full rack', 'Volle rek'), desc: T('Find the word that uses all seven letters.', 'Vind het woord met alle zeven letters.'), icon: 'starFill', test: (e) => e.data && e.data.seven },
       { id: 'century', name: T('Century', 'Honderdklapper'), desc: T('Score 100 points in one timed round.', 'Haal 100 punten in één ronde met een klok.'), icon: 'trophy', test: (e) => e.data && e.data.time > 0 && e.score >= 100 },
@@ -143,16 +265,18 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const local0 = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
-      const mode = isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'long']);
-      const DUR = isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : mode === 'blitz' ? BLITZ : TIME;
-      const MINL = isLevel ? ctx.option('minLen', 3) : mode === 'long' ? 4 : 3;
-      const target = isLevel ? ctx.option('target', 0) : 0;
-      const seed = isLevel ? ctx.option('seed', LS[0][0]) : ctx.pick(NL ? SEEDS : SEEDS_EN);
+      // Make: someone's own letters (damaged data falls back to a normal round)
+      const custom = ctx.custom && !validateDuel(ctx.custom).length ? ctx.custom : null;
+      const mode = custom || isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'long']);
+      const DUR = custom ? custom.time : isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : mode === 'blitz' ? BLITZ : TIME;
+      const MINL = custom ? custom.minLen : isLevel ? ctx.option('minLen', 3) : mode === 'long' ? 4 : 3;
+      const target = custom ? custom.target || 0 : isLevel ? ctx.option('target', 0) : 0;
+      const seed = custom ? custom.letters : isLevel ? ctx.option('seed', LS[0][0]) : ctx.pick(NL ? SEEDS : SEEDS_EN);
       const letters = ctx.shuffle(seed.split(''));
       const lm = count(letters.join(''));
-      const all = words().filter((w) => w.length >= MINL && fits(w, lm));
+      const all = (custom ? wordsFor(custom.lang) : words()).filter((w) => w.length >= MINL && fits(w, lm));
       const common = new Set(all), valid = new Set(all);
-      for (const w of extras()) if (w.length >= MINL && fits(w, lm)) valid.add(w);
+      for (const w of custom ? extrasFor(custom.lang) : extras()) if (w.length >= MINL && fits(w, lm)) valid.add(w);
       const maxPts = all.reduce((s, w) => s + points(w), 0);
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const players = local ? ctx.players : [null];
@@ -250,7 +374,7 @@
         }
         function endSolo() {
           const bk = mode === 'std' ? 'pts' : 'pts:' + mode;
-          const nb = !isLevel && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
+          const nb = !isLevel && !custom && ctx.best(bk) != null & ctx.setBest(bk, pts, 'max');
           ctx.setStat('words', ctx.stat('words', 0) + found.length);
           const data = { seven: found.some((w) => w.length === 7), time: DUR, words: found.length, max: maxPts, minLen: MINL };
           showMissed(found);
@@ -258,7 +382,7 @@
           const st = [[T('Points', 'Punten'), pts, nb], [T('Words', 'Woorden'), nc + ' / ' + all.length], [T('Longest', 'Langste'), longest ? longest.toUpperCase() : '–']];
           if (target) st.splice(1, 0, [T('Target', 'Doel'), target]);
           const title = target ? (pts >= target ? T('Target reached', 'Doel gehaald') : T('Target missed', 'Doel niet gehaald')) : pts >= maxPts * 0.5 ? T('Word wizard', 'Woordkunstenaar') : pts > 0 ? (DUR ? T("Time's up", 'Tijd is om') : T('Done', 'Klaar')) : T('No words', 'Geen woorden');
-          ctx.finish({ win: target ? pts >= target : pts > 0, score: pts, title, text: T('Word with all letters: <b>', 'Woord met alle letters: <b>') + seed.toUpperCase() + '</b>.', data, stats: st });
+          ctx.finish({ win: target ? pts >= target : pts > 0, score: pts, title, text: custom ? fullText() : T('Word with all letters: <b>', 'Woord met alle letters: <b>') + seed.toUpperCase() + '</b>.', data, stats: st });
         }
         ctx.keys((e) => {
           if (offKeys || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -277,6 +401,12 @@
         box.replaceChildren(...[who, modeSeg ? h('div', { class: 'g-row' }, modeSeg) : null, bar, timeEl, input, tiles, tools, foundBox].filter(Boolean));
         foundBox.querySelector('h4 span:last-child').textContent = T('max. ' + maxPts + ' points', 'max. ' + maxPts + ' punten');
         layout(); renderInput(); timer.start();
+      }
+
+      /** Custom letters need not make a seven-letter word: name it when there is one, else the longest. */
+      function fullText() {
+        const full = all.find((w) => w.length === 7), longest = all.slice().sort((a, b) => b.length - a.length)[0] || '';
+        return full ? T('Word with all letters: <b>', 'Woord met alle letters: <b>') + full.toUpperCase() + '</b>.' : T('Longest word: <b>', 'Langste woord: <b>') + longest.toUpperCase() + '</b>.';
       }
 
       function endLocal() {

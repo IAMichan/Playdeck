@@ -39,16 +39,19 @@
     }
     return true;
   }
-  function count(grid, n, limit) {
-    let found = 0;
+  /** Counts solutions up to `limit`. Make (the editor's check): `out` collects them, and with a node budget
+      the count is -1 when the budget runs out. */
+  function count(grid, n, limit, out, budget) {
+    let found = 0, nodes = 0;
     (function rec(g) {
       if (found >= limit) return;
+      if (budget && ++nodes > budget) return;
       if (!propagate(g, n)) return;
       const i = g.indexOf(-1);
-      if (i < 0) { found++; return; }
-      for (const v of [0, 1]) { const c = g.slice(); c[i] = v; if (cellOk(c, n, i)) rec(c); if (found >= limit) return; }
+      if (i < 0) { found++; if (out) out.push(g); return; }
+      for (const v of [0, 1]) { const c = g.slice(); c[i] = v; if (cellOk(c, n, i)) rec(c); if (found >= limit || (budget && nodes > budget)) return; }
     })(grid.slice());
-    return found;
+    return budget && nodes > budget && found < limit ? -1 : found;
   }
   function full(n) {
     const g = Array(n * n).fill(-1);
@@ -113,9 +116,188 @@
     return out;
   })();
 
+  /* ---------- Make: a binairo of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 4 | 6 | 8 | 10, givens: [n×n of -1 (empty), 0 (open) or 1 (filled)] }
+     The check: the givens break no rule, and the solver finds exactly one solution. */
+  const SIZES = [4, 6, 8, 10];
+  const BUDGET = 4000;
+  /** Givens that break a rule, by kind: three in a row, too many of one kind in a line, two equal full lines. */
+  function ruleBreaks(n, g) {
+    const three = new Set(), many = new Set(), twin = new Set();
+    const lines = [];
+    for (let k = 0; k < n; k++) { lines.push(range(n).map((j) => k * n + j)); lines.push(range(n).map((j) => j * n + k)); }
+    for (const line of lines) {
+      const vals = line.map((i) => g[i]);
+      for (let j = 2; j < n; j++) if (vals[j] >= 0 && vals[j] === vals[j - 1] && vals[j] === vals[j - 2]) [j - 2, j - 1, j].forEach((x) => three.add(line[x]));
+      for (const v of [0, 1]) if (vals.filter((x) => x === v).length > n / 2) line.forEach((i) => { if (g[i] === v) many.add(i); });
+    }
+    for (let a = 0; a < lines.length; a++) for (let b = a + 2; b < lines.length; b += 2) { // rows with rows, columns with columns
+      const A = lines[a], B = lines[b];
+      if (A.every((i) => g[i] >= 0) && A.every((i, j) => g[i] === g[B[j]])) A.concat(B).forEach((i) => twin.add(i));
+    }
+    return { three, many, twin, all: new Set([...three, ...many, ...twin]) };
+  }
+  function validBinairo(d) {
+    if (!d || typeof d !== 'object' || !SIZES.includes(d.n)) return [T('The grid must be 4×4, 6×6, 8×8 or 10×10.', 'Het raster moet 4×4, 6×6, 8×8 of 10×10 zijn.')];
+    const n = d.n;
+    if (!Array.isArray(d.givens) || d.givens.length !== n * n || !d.givens.every((x) => x === -1 || x === 0 || x === 1)) return [T('This binairo is damaged.', 'Deze binairo is beschadigd.')];
+    const b = ruleBreaks(n, d.givens), e = [];
+    if (b.three.size) e.push(T('Three equal circles in a row (marked in red).', 'Drie gelijke rondjes op een rij (rood gemarkeerd).'));
+    if (b.many.size) e.push(T(`A row or column has more than ${n / 2} of one kind.`, `Een rij of kolom heeft meer dan ${n / 2} van één soort.`));
+    if (b.twin.size) e.push(T('Two rows or two columns are the same.', 'Twee rijen of twee kolommen zijn gelijk.'));
+    return e;
+  }
+  function solveBinairo(d) {
+    const sols = [], c = count(d.givens, d.n, 2, sols, BUDGET);
+    if (c < 0) return { count: -1 };
+    if (c < 2) return { count: c, solution: sols[0] || null };
+    const [a, b] = sols, at = range(d.n * d.n).filter((i) => a[i] !== b[i]);
+    return { count: 2, solution: a, at,
+      msg: T(`More than one solution: the ${at.length} marked squares can go either way. Add a given there (or tap “Add a given”).`,
+        `Meer dan één oplossing: de ${at.length} gemarkeerde vakjes kunnen allebei. Zet daar een gegeven neer (of tik op “Gegeven erbij”).`) };
+  }
+  function fromData(d) {
+    if (validBinairo(d).length) return null;
+    const r = solveBinairo(d);
+    return r.count === 1 ? { n: d.n, puzzle: d.givens.slice(), solution: r.solution } : null;
+  }
+
+  function binairoEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, NN = n * n;
+    let tool = ed.setting('mk-tool', 0), amb = [], solution = null, showSol = !!ed.setting('mk-sol', false), paint = null;
+    const undo = [];
+    const board = h('div', { class: 'bn board bn-mk-board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '5px' } });
+    const cells = range(NN).map((i) => { const b = h('button', { 'aria-label': T('square', 'vak') + ' ' + (i + 1), dataset: { i } }); board.appendChild(b); return b; });
+    const status = h('p', { class: 'pg-note bn-mk-status', 'aria-live': 'polite' });
+    const snap = () => { undo.push(d.givens.slice()); if (undo.length > 200) undo.shift(); };
+    const changed = () => { amb = []; solution = null; ed.change(); render(); };
+    function set(i) {
+      if (d.givens[i] === paint) return;
+      d.givens[i] = paint;
+      render();
+    }
+    ed.on(board, 'pointerdown', (e) => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      e.preventDefault();
+      const i = +t.dataset.i;
+      snap();
+      paint = tool === -1 ? -1 : d.givens[i] === tool ? -1 : tool;
+      set(i); App.sfx.tap();
+    });
+    ed.on(window, 'pointermove', (e) => {
+      if (paint == null) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest && el.closest('.bn-mk-board button');
+      if (t) set(+t.dataset.i);
+    });
+    const up = () => { if (paint == null) return; paint = null; if (undo.length && undo[undo.length - 1].join() === d.givens.join()) undo.pop(); else changed(); };
+    ed.on(window, 'pointerup', up);
+    ed.on(window, 'pointercancel', up);
+    ed.on(board, 'keydown', (e) => {
+      const t = e.target.closest('button');
+      if (!t || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      const i = +t.dataset.i;
+      snap(); d.givens[i] = d.givens[i] === -1 ? 0 : d.givens[i] === 0 ? 1 : -1; changed();
+    });
+    function edit(fn) { snap(); fn(); changed(); }
+    function addGiven() {
+      if (validBinairo(d).length) { App.toast(T('First fix the rules in the checklist.', 'Los eerst de regels in de controle op.')); return; }
+      const r = solveBinairo(d);
+      if (r.count === 1) { App.toast(T('There is already exactly one solution.', 'Er is al precies één oplossing.')); return; }
+      if (r.count !== 2) { App.toast(T('There is no solution: remove a given first.', 'Er is geen oplossing: haal eerst een gegeven weg.')); return; }
+      const i = r.at[App.rand(r.at.length)];
+      edit(() => { d.givens[i] = r.solution[i]; });
+      App.sfx.good();
+    }
+    function trim() {
+      const r = validBinairo(d).length ? null : solveBinairo(d);
+      if (!r || r.count !== 1) { App.toast(T('This only works when there is exactly one solution.', 'Dit kan alleen als er precies één oplossing is.')); return; }
+      const g = d.givens.slice();
+      let gone = 0;
+      for (const i of App.shuffle(range(NN).filter((k) => g[k] >= 0))) {
+        const v = g[i]; g[i] = -1;
+        if (count(g, n, 2, null, BUDGET) !== 1) g[i] = v; else gone++;
+      }
+      edit(() => { d.givens = g; });
+      App.toast(T(gone + ' removed', gone + ' weggehaald'));
+    }
+    function render() {
+      const bad = ruleBreaks(n, d.givens).all;
+      cells.forEach((b, i) => {
+        const x = d.givens[i], ghost = x < 0 && showSol && solution ? solution[i] : -1;
+        b.className = (x >= 0 ? 'given v' + x : ghost >= 0 ? 'bn-mk-sol v' + ghost : '') + (bad.has(i) ? ' bad' : '') + (amb.includes(i) ? ' bn-mk-amb' : '');
+        const v = x >= 0 ? x : ghost;
+        if (b._v !== v) { b.replaceChildren(v >= 0 ? h('i') : ''); b._v = v; }
+        b.setAttribute('aria-label', T('square', 'vak') + ' ' + (i + 1) + ': ' + (x === 0 ? T('open', 'open') : x === 1 ? T('filled', 'dicht') : T('empty', 'leeg')));
+      });
+      const k = d.givens.filter((x) => x >= 0).length;
+      status.textContent = T(`${k} givens of ${NN} squares`, `${k} gegeven van ${NN} vakjes`);
+    }
+    ed.onCheck((res) => {
+      const s = res.solve;
+      amb = s && s.count === 2 && s.at ? s.at : [];
+      solution = s && s.count >= 1 ? s.solution : null;
+      render();
+    });
+    ed.keys((e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo();
+    });
+    function doUndo() { const u = undo.pop(); if (!u) return; d.givens = u; changed(); }
+    const tools = ed.seg([[0, T('Open', 'Open')], [1, T('Filled', 'Dicht')], [-1, T('Erase', 'Gum')]], tool, (v) => { tool = +v; ed.setSetting('mk-tool', tool); });
+    root.append(h('div', { class: 'bn-mk' },
+      h('div', { class: 'bn-mk-main' }, h('div', { class: 'g-row' }, tools), board),
+      h('div', { class: 'bn-mk-side' },
+        h('p', { class: 'pg-note' }, T('Pick open or filled and tap or drag over squares to place the givens the player starts with. Red breaks a rule; after the check, yellow squares can still go either way.',
+          'Kies open of dicht en tik of sleep over vakjes om de gegevens te plaatsen waarmee de speler begint. Rood breekt een regel; na de controle kunnen gele vakjes nog allebei.')),
+        status,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+          ed.btn(T('Add a given', 'Gegeven erbij'), addGiven, '', 'bulb'),
+          ed.btn(T('Remove extra', 'Overbodige weg'), trim, 'ghost', 'erase')),
+        ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); }),
+        h('div', { class: 'g-row' },
+          ed.btn(T('Random', 'Willekeurig'), () => { const p = generate(n, App.makeRng(App.randomSeed())); edit(() => { d.givens = p.puzzle; }); App.sfx.good(); }, '', 'restart'),
+          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(-1); }), 'ghost', 'x')))));
+    render();
+  }
+  function thumbBinairo(d) {
+    const n = d.n, s = 44 / n;
+    let out = '<rect x="1" y="1" width="46" height="46" rx="5" fill="#F4E9D2" stroke="#231F2A" stroke-width="2"/>';
+    d.givens.forEach((x, i) => {
+      const cx = (2 + (i % n) * s + s / 2).toFixed(2), cy = (2 + ((i / n) | 0) * s + s / 2).toFixed(2);
+      if (x >= 0) out += `<circle cx="${cx}" cy="${cy}" r="${(s * 0.34).toFixed(2)}" fill="${x ? '#22324F' : '#F2C641'}" stroke="#231F2A" stroke-width="${n > 8 ? 0.8 : 1.1}"/>`;
+      else out += `<circle cx="${cx}" cy="${cy}" r="${(s * 0.12).toFixed(2)}" fill="#231F2A" opacity=".18"/>`;
+    });
+    return out;
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: SIZES.map((n) => [n, n + '×' + n]),
+    blank: (n) => { n = SIZES.includes(+n) ? +n : 6; return { v: 1, n, givens: Array(n * n).fill(-1) }; },
+    editor: binairoEditor,
+    validate: validBinairo,
+    solve: solveBinairo,
+    summary: (d) => T(`${d.n}×${d.n} · ${d.givens.filter((x) => x >= 0).length} givens`, `${d.n}×${d.n} · ${d.givens.filter((x) => x >= 0).length} gegeven`),
+    thumb: thumbBinairo,
+    css: `
+    .bn-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .bn-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .bn-mk-board { touch-action: none; user-select: none; -webkit-user-select: none; margin-inline: auto; }
+    .bn-mk-board.bn .given { cursor: pointer; }
+    .bn-mk-board .bn-mk-sol i { opacity: .3; animation: none; box-shadow: none; margin-top: 0; }
+    .bn-mk-board .bn-mk-amb { background: color-mix(in srgb, var(--p-yellow) 55%, var(--p-paper)); border-color: color-mix(in srgb, var(--p-orange) 70%, var(--ill-ink)); }
+    .bn-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
+    .bn-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
+    .bn-mk-status { font-weight: 650; color: var(--ink-2); }
+    `,
+  };
+
   App.register({
     id: 'binairo', name: 'Binairo', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,
@@ -136,6 +318,7 @@
       <li><b>Zonder vangnet</b>: fouten worden niet gemarkeerd en er zijn geen hints.</li></ul>
       <p>In de <b>levels</b> krijg je eerst extra cijfers cadeau; later moet je het met het minimum doen.</p>`),
     css,
+    create: CREATE,
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -166,12 +349,15 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
-      const n = isLevel ? lvOpt(ctx, 'size', 6) : ctx.option('size', 6);
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 240 : 0;
-      const blind = isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
+      const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a binairo someone made themselves
+      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This binairo is damaged and cannot be played.', 'Deze binairo is beschadigd en kan niet gespeeld worden.')))); return; }
+      const fixed = isLevel || !!custom;
+      const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 6) : ctx.option('size', 6);
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 240 : 0;
+      const blind = custom ? false : isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
       const extra = isLevel ? lvOpt(ctx, 'extra', 0) : 0;
-      const { puzzle, solution } = generate(n, ctx.rng);
+      const { puzzle, solution } = custom || generate(n, ctx.rng);
       if (extra > 0) { // levels: give back part of the removed cells for free
         const open = range(n * n).filter((i) => puzzle[i] < 0);
         ctx.shuffle(open).slice(0, Math.round(open.length * extra)).forEach((i) => (puzzle[i] = solution[i]));
@@ -185,8 +371,8 @@
         bar.querySelectorAll('.stat')[1].classList.toggle('warn', limit - s <= 10);
         if (s >= limit && !done) timeUp();
       });
-      const seg = isLevel ? null : ctx.optionSeg('size', [[4, '4×4'], [6, '6×6'], [8, '8×8'], [10, '10×10']], 6);
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = fixed ? null : ctx.optionSeg('size', [[4, '4×4'], [6, '6×6'], [8, '8×8'], [10, '10×10']], 6);
+      const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'bn board', style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n > 8 ? '3px' : '5px' } });
       const cells = range(n * n).map((i) => { const b = h('button', { onclick: () => tap(i), 'aria-label': T('square', 'vak') }); board.appendChild(b); return b; });
       let showErr = !blind && ctx.setting('err', true);
@@ -224,7 +410,7 @@
           const ok = g.every((x, k) => x === solution[k]);
           if (ok) {
             done = true; timer.stop();
-            const t = timer.get(), nb = !isLevel && v === 'std' && !hints && ctx.setBest(n, t, 'min');
+            const t = timer.get(), nb = !fixed && v === 'std' && !hints && ctx.setBest(n, t, 'min');
             ctx.setStat('solved', ctx.stat('solved', 0) + 1);
             ctx.finish({ win: true, score: t, hints, data: data(), title: T('Solved', 'Opgelost'), stats: [[T('Grid', 'Raster'), n + '×' + n], [T('Time', 'Tijd'), ctx.fmtTime(t), nb], ['Hints', hints]] });
           } else ctx.toast(T('Not quite right yet', 'Nog niet helemaal goed'));

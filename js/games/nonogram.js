@@ -202,9 +202,210 @@
     [[15], [15, 600], [15], [15, 540], [20], [20], [20, 1200], [20], [20, 1000], [20, 900]].forEach(([n, lim]) => out.push({ size: n, limit: lim || 0 }));
     return out;
   })();
+  /* ---------- Make: a picture of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 5 | 10 | 15 | 20, cells: [n×n of 0 or 1], name?: what it is (shown when solved) }
+     The clues follow from the picture. The check: the solver (line logic, then trying) finds exactly one picture. */
+  const SIZES = [5, 10, 15, 20];
+  const BUDGET = 5000;
+  const cluesOf = (n, cells) => ({ rows: range(n).map((r) => clueOf(cells.slice(r * n, r * n + n))), cols: range(n).map((c) => clueOf(range(n).map((r) => cells[r * n + c]))) });
+  /** Row and column logic on g (-1 unknown) until nothing changes; false on a contradiction.
+      Only lines with a changed square are solved again (queue: rows 0..n-1, columns n..2n-1); work.n counts line solves. */
+  function lineLogic(g, rows, cols, n, queue, work) {
+    const inQ = new Uint8Array(2 * n);
+    queue.forEach((l) => { inQ[l] = 1; });
+    while (queue.length) {
+      const l = queue.shift(), isRow = l < n, k = l % n;
+      inQ[l] = 0;
+      const idx = isRow ? range(n).map((j) => k * n + j) : range(n).map((j) => j * n + k);
+      const known = idx.map((i) => g[i]);
+      if (!known.includes(-1)) { if (clueOf(known).join() !== (isRow ? rows : cols)[k].join()) return false; continue; }
+      work.n++;
+      const s = solveLine(isRow ? rows[k] : cols[k], known);
+      if (!s) return false;
+      for (let j = 0; j < n; j++) {
+        if (s[j] === known[j]) continue;
+        g[idx[j]] = s[j];
+        const cross = isRow ? n + j : j;
+        if (!inQ[cross]) { inQ[cross] = 1; queue.push(cross); }
+      }
+    }
+    return true;
+  }
+  /** Up to `limit` solutions of the clues (deterministic: the budget counts line solves, not time);
+      also which squares line logic alone leaves open. With `prefer` (a known solution: the maker's picture) every guess
+      tries the other value first, so a second picture turns up quickly. */
+  function solveClues(rows, cols, n, limit, budget, prefer) {
+    const sols = [], work = { n: 0 };
+    let over = false, open = null;
+    (function rec(g, queue) {
+      if (sols.length >= limit || over) return;
+      const ok = lineLogic(g, rows, cols, n, queue, work);
+      if (work.n > budget) { over = true; return; }
+      if (!open) open = ok ? range(n * n).filter((i) => g[i] < 0) : [];
+      if (!ok) return;
+      const i = g.indexOf(-1);
+      if (i < 0) { sols.push(g); return; }
+      for (const v of prefer ? [1 - prefer[i], prefer[i]] : [1, 0]) { const c = g.slice(); c[i] = v; rec(c, [(i / n) | 0, n + (i % n)]); if (sols.length >= limit || over) return; }
+    })(Array(n * n).fill(-1), range(2 * n));
+    return { n: over && sols.length < limit ? -1 : sols.length, sols, open: open || [] };
+  }
+  function validPicture(d) {
+    if (!d || typeof d !== 'object' || !SIZES.includes(d.n)) return [T('The grid must be 5×5, 10×10, 15×15 or 20×20.', 'Het raster moet 5×5, 10×10, 15×15 of 20×20 zijn.')];
+    const n = d.n;
+    if (!Array.isArray(d.cells) || d.cells.length !== n * n || !d.cells.every((x) => x === 0 || x === 1)) return [T('This picture is damaged.', 'Dit plaatje is beschadigd.')];
+    if (d.name != null && (typeof d.name !== 'string' || d.name.length > 24)) return [T('The name of the picture can be at most 24 characters.', 'De naam van het plaatje mag maximaal 24 tekens zijn.')];
+    const k = d.cells.filter(Boolean).length;
+    if (k < n) return [T(`Draw a picture: fill at least ${n} squares.`, `Teken een plaatje: kleur minstens ${n} vakjes.`)];
+    if (k === n * n) return [T('Leave some squares empty.', 'Laat een paar vakjes leeg.')];
+    return [];
+  }
+  function solvePicture(d) {
+    const { rows, cols } = cluesOf(d.n, d.cells), r = solveClues(rows, cols, d.n, 2, BUDGET, d.cells);
+    if (r.n < 0) return { count: -1 };
+    if (r.n < 2) return { count: r.n, line: !r.open.length, open: r.open };
+    const [a, b] = r.sols, at = range(d.n * d.n).filter((i) => a[i] !== b[i]);
+    return { count: 2, at, line: false, open: r.open,
+      msg: T(`More than one picture fits these clues: the ${at.length} marked squares can flip. Change the picture around them.`,
+        `Er passen meer plaatjes bij deze getallen: de ${at.length} gemarkeerde vakjes kunnen omklappen. Pas het plaatje daar aan.`) };
+  }
+  function fromData(d) {
+    if (validPicture(d).length || solvePicture(d).count !== 1) return null;
+    const { rows, cols } = cluesOf(d.n, d.cells), name = String(d.name || '').trim();
+    return { n: d.n, sol: d.cells.slice(), rows, cols, own: name || null };
+  }
+
+  function pictureEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, NN = n * n;
+    let amb = [], open = [], res = null, paint = null, mirror = !!ed.setting('mk-mirror', false);
+    const undo = [];
+    const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
+    const maxR = Math.ceil(n / 2), maxC = Math.ceil(n / 2);
+    const board = h('div', { class: 'ng board ng-mk-board', style: { gridTemplateColumns: `minmax(${maxR * fs}px, auto) repeat(${n}, 1fr)`, fontSize: fs + 'px' } });
+    board.appendChild(h('div'));
+    const colEls = range(n).map(() => { const e = h('div', { class: 'cc' }); board.appendChild(e); return e; });
+    const rowEls = [], cells = [];
+    for (let r = 0; r < n; r++) {
+      const e = h('div', { class: 'rc' + (r % 2 ? '' : ' alt') });
+      rowEls.push(e); board.appendChild(e);
+      for (let c = 0; c < n; c++) {
+        const i = r * n + c, cl = h('div', { class: 'cl', style: { aspectRatio: '1' } });
+        cl.dataset.i = i;
+        if (c % 5 === 4 || c === n - 1) cl.style.borderRight = '2px solid var(--ill-ink)';
+        if (r % 5 === 4 || r === n - 1) cl.style.borderBottom = '2px solid var(--ill-ink)';
+        if (!c) cl.style.borderLeft = '2px solid var(--ill-ink)';
+        if (!r) cl.style.borderTop = '2px solid var(--ill-ink)';
+        cells.push(cl); board.appendChild(cl);
+      }
+    }
+    board.style.gridTemplateRows = `${Math.max(maxC * (fs + 2), 24)}px repeat(${n}, auto)`;
+    const status = h('p', { class: 'pg-note ng-mk-status', 'aria-live': 'polite' });
+    const name = h('input', { class: 'input', value: d.name || '', maxlength: 24, placeholder: T('What is it? (shown when solved)', 'Wat is het? (zichtbaar na oplossen)'), 'aria-label': T('Name of the picture', 'Naam van het plaatje'),
+      oninput: () => { d.name = name.value; ed.change(); } });
+
+    const snap = () => { undo.push(d.cells.slice()); if (undo.length > 200) undo.shift(); };
+    const changed = () => { amb = []; open = []; res = null; ed.change(); render(); };
+    function set(i) {
+      const tw = mirror ? ((i / n) | 0) * n + (n - 1 - (i % n)) : i;
+      if (d.cells[i] === paint && d.cells[tw] === paint) return;
+      d.cells[i] = paint; d.cells[tw] = paint;
+      render();
+    }
+    ed.on(board, 'pointerdown', (e) => {
+      const t = e.target.closest('.cl');
+      if (!t) return;
+      e.preventDefault();
+      const i = +t.dataset.i;
+      snap();
+      paint = d.cells[i] ? 0 : 1;
+      set(i); App.sfx.tap();
+    });
+    ed.on(window, 'pointermove', (e) => {
+      if (paint == null) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest && el.closest('.ng-mk-board .cl');
+      if (t) set(+t.dataset.i);
+    });
+    const up = () => { if (paint == null) return; paint = null; if (undo.length && undo[undo.length - 1].join() === d.cells.join()) undo.pop(); else changed(); };
+    ed.on(window, 'pointerup', up);
+    ed.on(window, 'pointercancel', up);
+    function edit(fn) { snap(); fn(); changed(); }
+    function render() {
+      const { rows, cols } = cluesOf(n, d.cells);
+      rows.forEach((cl, r) => rowEls[r].replaceChildren(...cl.map((x) => h('span', null, x))));
+      cols.forEach((cl, c) => colEls[c].replaceChildren(...cl.map((x) => h('span', null, x))));
+      cells.forEach((el, i) => {
+        el.classList.toggle('f', d.cells[i] === 1);
+        el.classList.toggle('ng-mk-amb', amb.includes(i));
+        el.classList.toggle('ng-mk-open', !amb.length && open.includes(i));
+      });
+      const k = d.cells.filter(Boolean).length;
+      status.textContent = !res ? T(`${k} squares filled`, `${k} vakjes gekleurd`)
+        : res.count === 1 && res.line ? T('One solution, and it can be found with row and column logic alone. Great puzzle!', 'Eén oplossing, en die is te vinden met alleen rij- en kolomlogica. Prima puzzel!')
+          : res.count === 1 ? T('One solution, but the player has to try things in the marked area: a tough one. Change the picture there to make it easier.', 'Eén oplossing, maar in het gemarkeerde stuk moet de speler proberen: een pittige. Pas het plaatje daar aan om hem makkelijker te maken.')
+            : res.count === 2 ? T('More than one picture fits these clues (marked).', 'Er passen meer plaatjes bij deze getallen (gemarkeerd).')
+              : res.count < 0 ? T('Too hard to check. Make the picture a bit simpler.', 'Te lastig om te controleren. Maak het plaatje iets eenvoudiger.') : '';
+    }
+    ed.onCheck((r) => {
+      res = r.solve;
+      amb = res && res.count === 2 && res.at ? res.at : [];
+      open = res && res.count >= 1 && res.open ? res.open : [];
+      render();
+    });
+    ed.keys((e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo(); });
+    function doUndo() { const u = undo.pop(); if (!u) return; d.cells = u; changed(); }
+    root.append(h('div', { class: 'ng-mk' },
+      h('div', { class: 'ng-mk-main' }, board),
+      h('div', { class: 'ng-mk-side' },
+        h('p', { class: 'pg-note' }, T('Tap or drag to draw your picture; the numbers follow by themselves. Red squares can flip, so more than one picture fits; yellow ones can only be found by trying.',
+          'Tik of sleep om je plaatje te tekenen; de getallen komen vanzelf. Rode vakjes kunnen omklappen, dan passen er meer plaatjes; gele zijn alleen door proberen te vinden.')),
+        status,
+        name,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+          ed.toggle(T('Mirror', 'Spiegelen'), mirror, (x) => { mirror = x; ed.setSetting('mk-mirror', x); })),
+        h('div', { class: 'g-row' },
+          ed.btn(T('Invert', 'Omkeren'), () => edit(() => { d.cells = d.cells.map((x) => 1 - x); }), 'ghost', 'restart'),
+          ed.btn(T('Flip', 'Spiegel'), () => edit(() => { d.cells = range(NN).map((i) => d.cells[((i / n) | 0) * n + (n - 1 - (i % n))]); }), 'ghost', 'copy'),
+          // an example to start from: one of the built-in pictures, or random squares on 20×20
+          ed.btn(T('Example', 'Voorbeeld'), () => { const p = PICS[n] ? fromPic(n, App.rand(PICS[n].length)) : generate(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.cells = p.sol; }); }, 'ghost', 'bulb'),
+          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.cells = Array(NN).fill(0); }), 'ghost', 'x')))));
+    render();
+  }
+  /** Gallery picture: the grid with its clue bars, not the picture itself (that would give it away). */
+  function thumbPicture(d) {
+    const n = d.n, { rows, cols } = cluesOf(n, d.cells), m = 12, s = (46 - m) / n;
+    let out = `<rect x="1" y="1" width="46" height="46" rx="5" fill="#FBF6EA" stroke="#231F2A" stroke-width="2"/><rect x="${m}" y="${m}" width="${(46 - m).toFixed(2)}" height="${(46 - m).toFixed(2)}" fill="#fff" stroke="#231F2A" stroke-width="1"/>`;
+    rows.forEach((cl, r) => { const w = cl[0] ? Math.min(m - 4, cl.length * 2.2) : 0; if (w) out += `<rect x="${(m - 2 - w).toFixed(2)}" y="${(m + r * s + s * 0.25).toFixed(2)}" width="${w.toFixed(2)}" height="${(s * 0.5).toFixed(2)}" rx=".6" fill="#22324F"/>`; });
+    cols.forEach((cl, c) => { const w = cl[0] ? Math.min(m - 4, cl.length * 2.2) : 0; if (w) out += `<rect x="${(m + c * s + s * 0.25).toFixed(2)}" y="${(m - 2 - w).toFixed(2)}" width="${(s * 0.5).toFixed(2)}" height="${w.toFixed(2)}" rx=".6" fill="#22324F"/>`; });
+    for (let k = 5; k < n; k += 5) out += `<path d="M${(m + k * s).toFixed(2)} ${m}V47M${m} ${(m + k * s).toFixed(2)}H47" stroke="#231F2A" stroke-width=".6"/>`;
+    return out + `<text x="${((m + 47) / 2).toFixed(1)}" y="${((m + 47) / 2 + 6).toFixed(1)}" text-anchor="middle" font-size="17" font-weight="800" fill="#3A78C9" font-family="system-ui, sans-serif">?</text>`;
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: SIZES.map((n) => [n, n + '×' + n]),
+    blank: (n) => { n = SIZES.includes(+n) ? +n : 10; return { v: 1, n, cells: Array(n * n).fill(0), name: '' }; },
+    editor: pictureEditor,
+    validate: validPicture,
+    solve: solvePicture,
+    texts: (d) => (d && typeof d.name === 'string' && d.name.trim() ? [d.name] : []),
+    summary: (d) => T(`${d.n}×${d.n} picture`, `Plaatje van ${d.n}×${d.n}`),
+    thumb: thumbPicture,
+    css: `
+    .ng-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .ng-mk-main { display: flex; justify-content: center; width: 100%; }
+    .ng-mk-board { margin-inline: auto; }
+    .ng .cl.ng-mk-amb { background: color-mix(in srgb, var(--p-red) 30%, var(--p-paper)); }
+    .ng .cl.ng-mk-open { background: color-mix(in srgb, var(--p-yellow) 45%, var(--p-paper)); }
+    .ng-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 520px; }
+    .ng-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
+    .ng-mk-status { font-weight: 650; color: var(--ink-2); }
+    `,
+  };
+
   App.register({
     id: 'nonogram', name: 'Nonogram', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,
@@ -221,6 +422,7 @@
       <li><b>Tijdrace</b>: los op voor de tijd om is (1 minuut bij 5×5 tot 20 minuten bij 20×20).</li></ul>
       <p>In de <b>levels</b> kleur je alle ${PIC_TOTAL} plaatjes in en daarna steeds grotere puzzels. Controleren kost een ster.</p>`),
     css,
+    create: CREATE,
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -250,15 +452,18 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
-      const n = isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
+      const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a picture someone drew themselves
+      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This picture is damaged and cannot be played.', 'Dit plaatje is beschadigd en kan niet gespeeld worden.')))); return; }
+      const fixed = isLevel || !!custom;
+      const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
       let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
       if (v === 'pic' && PICS[n]) { // preferably a picture you have not discovered yet
         const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));
         picK = ctx.pick(fresh.length ? fresh : range(PICS[n].length));
       }
-      let pz = picK >= 0 && PICS[n] && PICS[n][picK] ? fromPic(n, picK) : generate(n, ctx.rng);
+      let pz = custom || (picK >= 0 && PICS[n] && PICS[n][picK] ? fromPic(n, picK) : generate(n, ctx.rng));
       while (!pz) pz = generate(n, ctx.rng);
       let checks = 0;
       const g = Array(n * n).fill(0); // 0 empty, 1 filled, 2 cross
@@ -270,8 +475,8 @@
         bar.querySelectorAll('.stat')[1].classList.toggle('warn', limit - s <= 15);
         if (s >= limit && !done) timeUp();
       });
-      const seg = isLevel ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = fixed ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
+      const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['fill', T('Fill', 'Kleuren')], ['cross', T('Cross', 'Kruisje')]], mode, (v) => (mode = v));
       const maxR = Math.max(...pz.rows.map((r) => r.length)), maxC = Math.max(...pz.cols.map((c) => c.length));
       const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
@@ -344,17 +549,18 @@
         if (!ok) return;
         done = true; timer.stop();
         board.classList.add('solved');
-        const t = timer.get(), nb = !isLevel && v === 'std' && !mistakesShown && ctx.setBest(n, t, 'min');
+        const t = timer.get(), nb = !fixed && v === 'std' && !mistakesShown && ctx.setBest(n, t, 'min');
         ctx.setStat('solved', ctx.stat('solved', 0) + 1);
         if (pz.key) { const seen = ctx.stat('pics', []) || []; if (!seen.includes(pz.key)) ctx.setStat('pics', seen.concat(pz.key)); }
         if (pz.name) note.replaceChildren(T('It’s ', 'Het is '), h('b', null, T(enA(pz.name), pz.name.toLowerCase())), '!');
-        setTimeout(() => ctx.finish({ win: true, score: t, hints: checks, data: { n, limit, pic: pz.key || null, var: v }, title: pz.name ? T('It’s ' + enA(pz.name), 'Het is een plaatje: ' + pz.name.toLowerCase()) : T('Puzzle solved', 'Puzzel opgelost'), stats: [[T('Grid', 'Raster'), n + '×' + n], [T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Checks', 'Gecontroleerd'), checks]] }), 700);
+        if (pz.own) note.replaceChildren(T('It’s ', 'Het is '), h('b', null, pz.own), '!');
+        setTimeout(() => ctx.finish({ win: true, score: t, hints: checks, data: { n, limit, pic: pz.key || null, var: v }, title: pz.name ? T('It’s ' + enA(pz.name), 'Het is een plaatje: ' + pz.name.toLowerCase()) : pz.own ? T('It’s: ', 'Het is: ') + pz.own : T('Puzzle solved', 'Puzzel opgelost'), stats: [[T('Grid', 'Raster'), n + '×' + n], [T('Time', 'Tijd'), ctx.fmtTime(t), nb], [T('Checks', 'Gecontroleerd'), checks]] }), 700);
       }
       function timeUp() {
         done = true; timer.stop(); drag = null;
         ctx.finish({ win: false, score: limit, hints: checks, data: { n, limit, var: v }, title: T('Time’s up', 'Tijd is op'), text: T('You had ' + ctx.fmtTime(limit) + ' for this puzzle.', 'Je had ' + ctx.fmtTime(limit) + ' voor deze puzzel.'), stats: [[T('Grid', 'Raster'), n + '×' + n]] });
       }
-      const note = h('div', { class: 'ng-note' }, pz.name ? T('What picture is hiding here?', 'Welk plaatje zit hierachter?') : '');
+      const note = h('div', { class: 'ng-note' }, pz.name || pz.own ? T('What picture is hiding here?', 'Welk plaatje zit hierachter?') : '');
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, note, h('div', { class: 'g-row' }, modeSeg,
         ctx.btn(T('Check', 'Controleer'), () => {
           if (done) return;

@@ -1,0 +1,500 @@
+/* Make & Gallery: build your own puzzles, levels and maps, test them, publish them, and play what others made.
+   Routes: #/make (start, your drafts and published creations) · #/make/<game> (new draft) · #/edit/<draft>
+           #/test/<draft> (play your draft) · #/gallery[/<game>] · #/c/<code> (one creation; ~... = carried in the link)
+           #/play/<code> (play it)
+   The editor and the check come from the game (game.create, see js/core/creator.js). */
+(function (App) {
+  'use strict';
+  const { h, icon, T } = App;
+  const S = App.shell;
+  const C = App.creator;
+  const PR = App.progress;
+  S.screens = S.screens || {};
+
+  let cleanup = null;
+  S.makeCleanup = () => { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { console.error(e); } } };
+
+  const KIND = {
+    unique: () => T('Puzzle with exactly one solution', 'Puzzel met precies één oplossing'),
+    beaten: () => T('Map you must beat yourself first', 'Kaart die je eerst zelf uitspeelt'),
+    valid: () => T('Your own content', 'Je eigen inhoud'),
+  };
+  const SORTS = () => [['trending', T('Trending', 'Trending')], ['likes', T('Most liked', 'Meeste likes')], ['played', T('Most played', 'Meest gespeeld')], ['new', T('Newest', 'Nieuwste')]];
+  const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
+  const ago = (t) => {
+    const s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000);
+    if (s < 3600) return T(Math.max(1, Math.round(s / 60)) + ' min ago', Math.max(1, Math.round(s / 60)) + ' min geleden');
+    if (s < 86400) return T(Math.round(s / 3600) + ' h ago', Math.round(s / 3600) + ' uur geleden');
+    const d = Math.round(s / 86400);
+    return d < 30 ? T(d + (d === 1 ? ' day ago' : ' days ago'), d + (d === 1 ? ' dag geleden' : ' dagen geleden')) : new Date(t).toLocaleDateString(App.locale);
+  };
+  /** Small picture of a creation: the game's own thumbnail, else its icon. */
+  function thumb(game, data, cls) {
+    let svg = null;
+    try { svg = game.create.thumb && data ? game.create.thumb(data) : null; } catch (e) { svg = null; }
+    return svg ? h('div', { class: 'mk-thumb ' + (cls || '') }, App.svg(svg, null, '0 0 48 48')) : h('div', { class: 'mk-thumb icon ' + (cls || '') }, S.gameIcon(game));
+  }
+  const summary = (game, data) => { try { return game.create.summary ? game.create.summary(data) || '' : ''; } catch (e) { return ''; } };
+  const stat = (ic, n, label) => h('span', { class: 'mk-stat', title: label, 'aria-label': n + ' ' + label }, icon(ic), String(n || 0));
+  const errorText = (e) => {
+    const m = String((e && e.message) || '');
+    if (/sign in required/.test(m)) return T('Sign in to do this.', 'Log in om dit te doen.');
+    if (/too many/.test(m)) return T('You published a lot today. Try again tomorrow.', 'Je hebt vandaag al veel gepubliceerd. Probeer het morgen weer.');
+    if (/not found/.test(m)) return T('This creation no longer exists.', 'Deze creatie bestaat niet meer.');
+    if (/offline|Failed to fetch|NetworkError/.test(m)) return T('No connection to the server.', 'Geen verbinding met de server.');
+    return T('Something went wrong. Please try again.', 'Er ging iets mis. Probeer het opnieuw.');
+  };
+  /** Sign in first (publishing is for signed-in players): explains why, then opens the sign-in dialog. */
+  function needSignIn(what) {
+    App.modal((close) => [
+      S.art('star', 'ico-art'),
+      h('h2', null, T('Sign in to publish', 'Log in om te publiceren')),
+      h('p', { class: 'sub' }, what || T('Everyone can play what is in the gallery, but only signed-in players can publish there. That keeps it fun and free of spam.', 'Iedereen kan spelen wat in de galerij staat, maar alleen ingelogde spelers kunnen daar publiceren. Zo blijft het leuk en vrij van spam.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: close }, T('Not now', 'Niet nu')),
+        h('button', { class: 'btn primary', onclick: () => { close(); App.cloud.login(); } }, icon('user'), T('Sign in', 'Inloggen'))),
+    ]);
+  }
+
+  /** Lazy loading (js/core/loader.js): the editor, check and thumbnails live in the game files. When some of these
+      games aren't loaded yet, show "Loading…", load them and call again(); returns true while that happens. */
+  function waitFor(root, ids, again) {
+    const need = [...new Set(ids)].filter((id) => App.byId[id] && App.loaded && !App.loaded(App.byId[id]));
+    if (!need.length) return false;
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    Promise.all(need.map(App.loadGame)).then((games) => {
+      if (location.hash !== at) return;
+      if (games.every(Boolean)) return again();
+      App.toast(navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+      S.go(at.startsWith('#/make') ? '#/' : '#/make');
+    });
+    return true;
+  }
+  /** Load these games quietly, then call done (for lists that fill in later, like the gallery). */
+  const ensure = (ids) => Promise.all([...new Set(ids)].filter((id) => App.byId[id] && App.loaded && !App.loaded(App.byId[id])).map(App.loadGame));
+
+  /* ---------- #/make ---------- */
+  S.screens.make = function (root, param) {
+    if (param) {
+      const game = App.byId[param];
+      if (!game || !C.has(game)) { S.go('#/make'); return; }
+      return startDraft(root, game);
+    }
+    if (waitFor(root, C.drafts().map((d) => d.game), () => S.screens.make(root, param))) return;
+    const games = C.games();
+    const drafts = C.drafts();
+    const mine = h('div', { class: 'mk-list' });
+    const body = [
+      h('div', { class: 'mk-hero' },
+        h('div', null, h('b', null, T('Make your own', 'Maak je eigen')), h('p', null, T('Build a puzzle, a level or a map, test it, and share it with friends or the whole gallery. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Bouw een puzzel, level of kaart, test hem en deel hem met vrienden of de hele galerij. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.'))),
+        h('button', { class: 'btn primary', onclick: () => S.go('#/gallery') }, icon('globe'), T('Gallery', 'Galerij'))),
+      drafts.length ? section(T('Your drafts', 'Je concepten'), h('div', { class: 'mk-list' }, drafts.map((d) => draftRow(d)))) : null,
+      section(T('Published', 'Gepubliceerd'), mine),
+      section(T('New', 'Nieuw'), h('div', { class: 'mk-games' }, games.map((g) => h('button', { class: 'mk-game', onclick: () => S.go('#/make/' + g.id) },
+        S.gameIcon(g), h('div', null, h('b', null, g.name), h('small', null, KIND[g.create.check]())), icon('plus', 'chev'))))),
+    ];
+    S.page(root, T('Make', 'Maken'), T('Your own puzzles and maps', 'Je eigen puzzels en kaarten'), body);
+    // published creations come from the server
+    if (!C.online.enabled()) mine.appendChild(h('p', { class: 'pg-note' }, T('Offline: your published creations show up here when you are connected.', 'Offline: je gepubliceerde creaties verschijnen hier zodra je verbonden bent.')));
+    else if (!C.online.canPublish()) mine.appendChild(h('p', { class: 'pg-note' }, T('Sign in to publish in the gallery. You can already make, test and share creations with a link.', 'Log in om in de galerij te publiceren. Maken, testen en delen met een link kan al.'), ' ', h('button', { class: 'linkish', onclick: () => App.cloud.login() }, T('Sign in', 'Inloggen'))));
+    else {
+      mine.appendChild(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+      C.online.mine().then((rows) => {
+        mine.replaceChildren();
+        const list = (rows || []).filter((r) => App.byId[r.game]);
+        if (!list.length) mine.appendChild(h('p', { class: 'pg-note' }, T('Nothing published yet.', 'Nog niets gepubliceerd.')));
+        list.forEach((r) => mine.appendChild(h('button', { class: 'mk-row', onclick: () => S.go('#/c/' + r.code) },
+          S.gameIcon(App.byId[r.game]),
+          h('div', { class: 'mk-row-main' }, h('b', null, r.title), h('small', null, App.byId[r.game].name + ' · ' + ago(r.created_at) + (r.hidden ? T(' · hidden after reports', ' · verborgen na meldingen') : ''))),
+          h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes')))));
+      }).catch((e) => { mine.replaceChildren(h('p', { class: 'pg-note' }, errorText(e))); });
+    }
+  };
+  function draftRow(d) {
+    const game = App.byId[d.game];
+    const res = C.check(game, d);
+    const pub = d.published && d.published.hash === C.fingerprint(d.data);
+    const state = pub ? ['pub', T('Published', 'Gepubliceerd')] : res.ok ? ['ok', T('Ready to publish', 'Klaar om te publiceren')] : ['wip', T('In progress', 'Mee bezig')];
+    return h('div', { class: 'mk-row' },
+      thumb(game, d.data),
+      h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/edit/' + d.id) },
+        h('b', null, d.title || T('Untitled', 'Zonder naam')),
+        h('small', null, game.name + ' · ' + ago(d.updated))),
+      h('span', { class: 'mk-chip ' + state[0] }, state[1]),
+      h('button', { class: 'icon-btn', 'aria-label': T('Delete draft', 'Concept verwijderen'), title: T('Delete', 'Verwijderen'), onclick: () => confirmDelete(d, () => S.go('#/make')) }, icon('x')));
+  }
+  function confirmDelete(d, done) {
+    App.modal((close) => [
+      h('h2', null, T('Delete this draft?', 'Dit concept verwijderen?')),
+      h('p', { class: 'sub' }, T('It is gone from this device. What you already published stays in the gallery.', 'Het verdwijnt van dit toestel. Wat je al publiceerde blijft in de galerij.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+        h('button', { class: 'btn danger', onclick: () => { C.deleteDraft(d.id); close(); done(); } }, T('Delete', 'Verwijderen'))),
+    ]);
+  }
+  function startDraft(root, game) {
+    const sizes = game.create.sizes;
+    if (!sizes || !sizes.length) { const d = C.newDraft(game); history.replaceState(null, '', '#/edit/' + d.id); S.go('#/edit/' + d.id); return; }
+    S.page(root, game.name, T('New creation', 'Nieuwe creatie'), [
+      section(T('Pick a size to start with', 'Kies een formaat om mee te beginnen'),
+        h('div', { class: 'mk-sizes' }, sizes.map(([v, label]) => h('button', { class: 'btn block lg', onclick: () => { const d = C.newDraft(game, v); history.replaceState(null, '', '#/make'); S.go('#/edit/' + d.id); } }, label)))),
+    ], { back: () => S.go('#/make') });
+  }
+
+  /* ---------- #/edit/<draft> ---------- */
+  S.screens.edit = function (root, id) {
+    const d = C.draft(id);
+    const game = d && App.byId[d.game];
+    if (!d || !game || !C.has(game)) { App.toast(T('This draft no longer exists', 'Dit concept bestaat niet meer')); S.go('#/make'); return; }
+    if (waitFor(root, [d.game], () => S.screens.edit(root, id))) return;
+    App.injectCss(game.id, game.css);
+    if (game.create.css) App.injectCss(game.id + ':create', game.create.css);
+
+    const title = h('input', { class: 'input mk-title', value: d.title || '', maxlength: 40, placeholder: T('Name of your creation', 'Naam van je creatie'), 'aria-label': T('Name', 'Naam'),
+      oninput: () => { d.title = title.value; changed(false); } });
+    const stage = h('div', { class: 'stage mk-stage' });
+    const checklist = h('ul', { class: 'mk-check', 'aria-live': 'polite' });
+    const oks = h('ul', { class: 'mk-oks' });
+    const count = h('span', { class: 'mk-count' });
+    const meter = h('i');
+    const testBtn = h('button', { class: 'btn', onclick: () => { flush(); S.go('#/test/' + d.id); } }, icon('play'), T('Test', 'Testen'));
+    const linkBtn = h('button', { class: 'btn', onclick: () => shareLink() }, icon('share'), T('Share link', 'Deel link'));
+    const pubBtn = h('button', { class: 'btn primary', onclick: () => publish() }, icon('globe'), T('Publish', 'Publiceren'));
+    const pubNote = h('p', { class: 'pg-note mk-pubnote' });
+
+    S.page(root, T('Editor', 'Editor'), game.name, [
+      title,
+      stage,
+      h('div', { class: 'mk-panel' },
+        h('div', { class: 'mk-panel-head' }, h('h2', { class: 'pg-h' }, T('Check', 'Controle')), count, h('span', { class: 'mk-meter' }, meter)),
+        checklist,
+        oks,
+        h('div', { class: 'actions mk-actions' }, testBtn, linkBtn, pubBtn),
+        pubNote),
+    ], {
+      back: () => { flush(); S.go('#/make'); },
+      actions: h('button', { class: 'icon-btn', 'aria-label': T('Delete draft', 'Concept verwijderen'), title: T('Delete', 'Verwijderen'), onclick: () => confirmDelete(d, () => S.go('#/make')) }, icon('x')),
+    });
+
+    root.querySelector('.page-wrap').classList.add('mk-wide'); // room for a board with its tools beside it
+    let ctx = null, saveT = null, checkT = null, last = null;
+    const listeners = [];
+    function mountEditor() {
+      if (ctx) ctx._cleanup();
+      listeners.length = 0;
+      stage.replaceChildren();
+      ctx = App.makeContext(game, stage, { session: { mode: 'edit', probe: true }, restart: mountEditor, finish: () => {} });
+      const ed = Object.assign(ctx, {
+        data: d.data,
+        /** Call after every change to ed.data. */
+        change() { changed(true); },
+        /** Replace all data (a new size, say) and rebuild the editor. */
+        reset(data) { d.data = data; changed(true); mountEditor(); },
+        onCheck(fn) { listeners.push(fn); if (last) fn(last); },
+      });
+      try { game.create.editor(stage, ed); }
+      catch (e) { console.error('[Playdeck] create.editor of ' + game.id, e); stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('The editor could not start.', 'De editor kon niet starten.')))); }
+    }
+    function changed(dataChanged) {
+      clearTimeout(saveT); saveT = setTimeout(flush, 300);
+      clearTimeout(checkT); checkT = setTimeout(runCheck, dataChanged ? 350 : 120);
+    }
+    function flush() { clearTimeout(saveT); if (C.draft(d.id)) C.saveDraft(d); }
+    function runCheck() {
+      last = C.check(game, d);
+      // what still needs work as rows (errors first), what is fine as small chips underneath
+      const open = last.items.filter((it) => it.state !== 'ok').sort((a, b) => (a.state === 'fail' ? 0 : 1) - (b.state === 'fail' ? 0 : 1));
+      const done = last.items.filter((it) => it.state === 'ok');
+      checklist.replaceChildren(...open.map((it) => h('li', { class: 'mk-ci ' + it.state },
+        h('span', { class: 'mk-ci-ico' }, icon(it.state === 'todo' ? 'clock' : 'x')),
+        h('div', null, h('b', null, it.label), it.msg ? h('small', null, it.msg) : null))));
+      checklist.hidden = !open.length;
+      oks.replaceChildren(...done.map((it) => h('li', { class: 'mk-ci ok' }, icon('check'), h('b', null, it.label))));
+      count.textContent = done.length + '/' + last.items.length;
+      count.classList.toggle('all', last.ok);
+      meter.style.width = (100 * done.length) / last.items.length + '%';
+      const pub = d.published && d.published.hash === C.fingerprint(d.data);
+      pubBtn.disabled = !last.ok || !!pub;
+      linkBtn.disabled = !last.ok;
+      pubNote.textContent = pub ? T('Published. Change something to publish a new version.', 'Gepubliceerd. Verander iets om een nieuwe versie te publiceren.')
+        : last.ok ? (C.online.canPublish() ? T('Everything checks out. Publish it in the gallery, or share it with a link.', 'Alles klopt. Publiceer hem in de galerij, of deel hem met een link.') : T('Everything checks out. Share it with a link; sign in to publish it in the gallery.', 'Alles klopt. Deel hem met een link; log in om hem in de galerij te publiceren.'))
+          : '';
+      pubNote.hidden = !pubNote.textContent;
+      listeners.forEach((fn) => { try { fn(last); } catch (e) { console.error(e); } });
+    }
+    function shareLink() {
+      flush();
+      if (!C.check(game, d).ok) return;
+      const url = C.link(game, d);
+      App.share({ title: d.title, text: T(`Can you solve "${d.title}"? I made it myself in Playdeck.`, `Kun jij "${d.title}" oplossen? Zelf gemaakt in Playdeck.`), url });
+    }
+    async function publish() {
+      flush();
+      const res = C.check(game, d);
+      if (!res.ok) return;
+      if (!C.online.enabled()) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      if (!C.online.canPublish()) { needSignIn(); return; }
+      pubBtn.disabled = true;
+      try {
+        const proof = C.proofFor(d);
+        const r = await C.online.publish(game, d, proof ? { score: proof.score == null ? null : proof.score } : null);
+        d.published = { code: r.code, at: Date.now(), hash: C.fingerprint(d.data) };
+        C.saveDraft(d);
+        App.sfx.win(); App.confetti();
+        App.toast(T('Published in the gallery', 'Gepubliceerd in de galerij'));
+        S.go('#/c/' + r.code);
+      } catch (e) {
+        pubBtn.disabled = false;
+        App.toast(errorText(e));
+      }
+    }
+    cleanup = () => { flush(); clearTimeout(checkT); if (ctx) ctx._cleanup(); };
+    mountEditor();
+    runCheck();
+  };
+
+  /* ---------- #/test/<draft>: play your own draft; finishing it is the proof for 'beaten' ---------- */
+  S.screens.test = function (root, id) {
+    const d = C.draft(id);
+    const game = d && App.byId[d.game];
+    if (!d || !game) { S.go('#/make'); return; }
+    if (waitFor(root, [d.game], () => S.screens.test(root, id))) return;
+    const errors = (() => { try { return game.create.validate(d.data) || []; } catch (e) { return ['?']; } })();
+    if (errors.length) { App.toast(T('Fix the rules first', 'Los eerst de regels op')); S.go('#/edit/' + id); return; }
+    const hash = C.fingerprint(d.data);
+    S.mount(game, root, C.session(game, { data: d.data, title: d.title }, {
+      test: true,
+      options: options(game, d.data),
+      onFinish(o) {
+        const win = o.win !== false;
+        if (win) { d.proof = { hash, win: true, score: o.score == null ? null : o.score, at: Date.now() }; C.saveDraft(d); App.sfx.win(); App.confetti(); }
+        else App.sfx.lose();
+        App.modal((close) => [
+          S.art(win ? 'trophy' : 'x', 'ico-art'),
+          h('h2', null, win ? T('You beat it', 'Uitgespeeld') : T('Not this time', 'Deze keer niet')),
+          h('p', { class: 'sub' }, win ? (game.create.check === 'beaten' ? T('That is the proof it can be done: you can publish it now.', 'Dat is het bewijs dat het kan: je kunt hem nu publiceren.') : T('It plays well. Back to the editor to finish it.', 'Hij speelt goed. Terug naar de editor om hem af te maken.'))
+            : T('Try again, or change it in the editor.', 'Probeer het nog eens, of pas hem aan in de editor.')),
+          o.score != null && game.score ? h('div', { class: 'stats' }, h('div', null, h('span', null, T('Score', 'Score')), h('b', null, PR.formatScore(game, o.score)))) : null,
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn', onclick: () => { close(); S.remount(); } }, icon('restart'), T('Again', 'Opnieuw')),
+            h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/edit/' + id); } }, icon('pencil'), T('Editor', 'Editor'))),
+        ], { dismiss: false });
+      },
+    }));
+  };
+  const options = (game, data) => { try { return game.create.options ? game.create.options(data) || {} : {}; } catch (e) { return {}; } };
+
+  /* ---------- #/gallery[/<game>] ---------- */
+  S.screens.gallery = function (root, param) {
+    const filter = param && App.byId[param] && C.has(App.byId[param]) ? param : '';
+    let sort = App.store.get('gallerySort', 'trending');
+    let offset = 0, busy = false;
+    const grid = h('div', { class: 'mk-grid' });
+    const more = h('button', { class: 'btn block', hidden: true, onclick: () => load(false) }, T('Load more', 'Meer laden'));
+    const games = C.games();
+    const pick = h('select', { class: 'input mk-filter', 'aria-label': T('Game', 'Spel'), onchange: () => S.go('#/gallery' + (pick.value ? '/' + pick.value : '')) },
+      h('option', { value: '' }, T('All games', 'Alle spellen')),
+      games.map((g) => h('option', { value: g.id, selected: g.id === filter }, g.name)));
+    S.page(root, T('Gallery', 'Galerij'), T('Made by players', 'Gemaakt door spelers'), [
+      h('div', { class: 'mk-bar' }, S.seg(SORTS(), sort, (v) => { sort = v; App.store.set('gallerySort', v); load(true); }), pick),
+      grid, more,
+    ], { actions: h('button', { class: 'btn sm primary', onclick: () => S.go('#/make') }, icon('plus'), T('Make', 'Maken')) });
+
+    function load(reset) {
+      if (busy) return;
+      if (reset) { offset = 0; grid.replaceChildren(); }
+      if (!C.online.enabled()) {
+        grid.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('The gallery needs a connection. You can still make and test your own creations.', 'De galerij heeft een verbinding nodig. Zelf maken en testen kan wel.')),
+          h('button', { class: 'btn', onclick: () => S.go('#/make') }, T('Make something', 'Iets maken'))));
+        return;
+      }
+      busy = true; more.hidden = true;
+      if (!offset) grid.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+      C.online.gallery(sort, filter, offset).then((rows) => {
+        const list = (rows || []).filter((r) => App.byId[r.game] && C.has(App.byId[r.game]));
+        return ensure(list.map((r) => r.game)).then(() => list.filter((r) => App.loaded(App.byId[r.game]))).then((list) => {
+        if (!offset) grid.replaceChildren();
+        list.forEach((r, i) => grid.appendChild(card(r, i)));
+        if (!offset && !list.length) grid.appendChild(h('div', { class: 'empty' }, h('p', null, T('Nothing here yet. Be the first!', 'Hier staat nog niets. Wees de eerste!')), h('button', { class: 'btn primary', onclick: () => S.go(filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een'))));
+        offset += (rows || []).length;
+        more.hidden = (rows || []).length < 24;
+        });
+      }).catch((e) => { grid.replaceChildren(h('div', { class: 'empty' }, h('p', null, errorText(e)), h('button', { class: 'btn', onclick: () => load(true) }, T('Try again', 'Opnieuw proberen')))); })
+        .finally(() => { busy = false; });
+    }
+    function card(r, i) {
+      const game = App.byId[r.game];
+      return h('button', { class: 'mk-card', style: { animationDelay: Math.min(i * 25, 300) + 'ms' }, onclick: () => { cache[r.code] = r; S.go('#/c/' + r.code); } },
+        thumb(game, r.data),
+        h('div', { class: 'mk-card-body' },
+          h('b', null, r.title),
+          h('small', null, game.name + (summary(game, r.data) ? ' · ' + summary(game, r.data) : '')),
+          h('span', { class: 'mk-author' }, h('i', null, r.avatar), r.author),
+          h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes'))));
+    }
+    load(true);
+  };
+  const cache = {}; // code → row from the gallery, so the detail screen shows right away
+
+  /* ---------- #/c/<code> ---------- */
+  S.screens.c = function (root, code) {
+    code = decodeURIComponent(code || '');
+    if (code.startsWith('~')) return showLocal(root, code);
+    const box = h('div');
+    S.page(root, T('Creation', 'Creatie'), null, [box], { back: () => S.go('#/gallery') });
+    if (cache[code] && App.byId[cache[code].game]) render(cache[code], null);
+    else box.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+    if (!C.online.enabled()) { if (!cache[code]) box.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('Opening a creation from the gallery needs a connection.', 'Een creatie uit de galerij openen heeft een verbinding nodig.')))); return; }
+    const g0 = cache[code] && App.byId[cache[code].game];
+    C.online.get(code, g0).then((c) => {
+      if (!c || !App.byId[c.game] || !C.has(App.byId[c.game])) { box.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('This creation no longer exists.', 'Deze creatie bestaat niet meer.')), h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')))); return; }
+      cache[code] = c;
+      if (!g0 && App.byId[c.game].score) return C.online.get(code, App.byId[c.game]).then((c2) => { cache[code] = c2 || c; render(cache[code], null); return loadMe(); });
+      render(c, null);
+      return loadMe();
+    }).catch((e) => { if (!cache[code]) box.replaceChildren(h('div', { class: 'empty' }, h('p', null, errorText(e)))); });
+    function loadMe() {
+      if (!(App.cloud && App.cloud.available())) return;
+      return C.online.me(code).then((me) => { if (box.isConnected) render(cache[code], me); }).catch(() => {});
+    }
+
+    function render(c, me) {
+      const game = App.byId[c.game];
+      if (!App.loaded(game)) { App.loadGame(game).then((g) => { if (g && box.isConnected) render(c, me); }); return; }
+      const likes = h('span', null, String(c.likes || 0));
+      let liked = !!(me && me.liked);
+      const likeBtn = h('button', { class: 'btn' + (liked ? ' on' : ''), 'aria-pressed': String(liked), onclick: async () => {
+        if (!C.online.enabled()) return;
+        liked = !liked;
+        likeBtn.classList.toggle('on', liked); likeBtn.setAttribute('aria-pressed', String(liked));
+        likes.textContent = String(Math.max(0, (+likes.textContent || 0) + (liked ? 1 : -1)));
+        try { const r = await C.online.like(code, liked); likes.textContent = String(r.likes); c.likes = r.likes; App.sfx.tap(); }
+        catch (e) { App.toast(errorText(e)); }
+      } }, icon(liked ? 'starFill' : 'star'), T('Like', 'Like'), likes);
+      const pct = c.plays ? Math.round((c.finishes / c.plays) * 100) : null;
+      const board = Array.isArray(c.board) ? c.board : null;
+      box.replaceChildren(
+        h('div', { class: 'mk-detail' },
+          thumb(game, c.data, 'lg'),
+          h('div', { class: 'mk-detail-main' },
+            h('h1', { class: 'mk-h1' }, c.title),
+            h('p', { class: 'sub' }, game.name + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
+            h('p', { class: 'mk-author' }, h('i', null, c.avatar), T('Made by ', 'Gemaakt door ') + c.author + ' · ' + ago(c.created_at)),
+            c.hidden ? h('p', { class: 'pg-note warn' }, T('Hidden from the gallery after reports. The team will take a look.', 'Verborgen uit de galerij na meldingen. Het team kijkt ernaar.')) : null)),
+        h('div', { class: 'stats mk-detail-stats' },
+          h('div', null, h('span', null, T('Played', 'Gespeeld')), h('b', null, String(c.plays || 0))),
+          h('div', null, h('span', null, T('Finished', 'Uitgespeeld')), h('b', null, String(c.finishes || 0) + (pct != null ? ' (' + pct + '%)' : ''))),
+          h('div', null, h('span', null, 'Likes'), h('b', null, String(c.likes || 0)))),
+        me && me.finished ? h('p', { class: 'pg-note' }, icon('check'), ' ', T('You finished this one', 'Jij hebt deze uitgespeeld') + (me.score != null && game.score ? ' · ' + PR.formatScore(game, me.score) : '')) : null,
+        h('div', { class: 'actions mk-actions' },
+          h('button', { class: 'btn primary lg', onclick: () => S.go('#/play/' + code) }, icon('play'), T('Play', 'Spelen')),
+          likeBtn,
+          h('button', { class: 'btn', onclick: () => App.share({ title: c.title, text: T(`Play "${c.title}" in Playdeck, made by ${c.author}`, `Speel "${c.title}" in Playdeck, gemaakt door ${c.author}`), url: location.origin + location.pathname + '#/c/' + code }) }, icon('share'), T('Share', 'Delen'))),
+        board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), h('i', null, b.avatar), h('b', null, b.name), h('span', { class: 'sc' }, PR.formatScore(game, b.score)))))) : null,
+        h('div', { class: 'mk-foot' },
+          h('button', { class: 'linkish', onclick: () => { const d = C.remix(game, c.data, c.title); S.go('#/edit/' + d.id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')),
+          me && me.mine ? h('button', { class: 'linkish danger', onclick: () => removeOwn(code) }, icon('x'), T('Remove from gallery', 'Uit de galerij halen'))
+            : C.reported(code) ? h('span', { class: 'pg-note' }, T('You reported this', 'Je hebt dit gemeld'))
+              : h('button', { class: 'linkish', onclick: () => report(code) }, icon('flag'), T('Report', 'Melden'))));
+    }
+  };
+  function report(code) {
+    if (!C.online.enabled()) { App.toast(T('You are offline', 'Je bent offline')); return; }
+    const reasons = [['offensive', T('Offensive name or text', 'Aanstootgevende naam of tekst')], ['broken', T('Does not work or cannot be solved', 'Werkt niet of is niet op te lossen')], ['spam', 'Spam'], ['other', T('Something else', 'Iets anders')]];
+    App.modal((close) => [
+      h('h2', null, T('Report this creation', 'Deze creatie melden')),
+      h('p', { class: 'sub' }, T('After reports from several signed-in players it disappears from the gallery until the team has looked at it.', 'Na meldingen van meerdere ingelogde spelers verdwijnt hij uit de galerij tot het team ernaar heeft gekeken.')),
+      h('div', { class: 'actions col' }, reasons.map(([v, label]) => h('button', { class: 'btn block', onclick: async () => {
+        close();
+        try { await C.online.report(code, v); C.setReported(code); App.toast(T('Thanks, reported', 'Bedankt, gemeld')); S.go('#/c/' + code); }
+        catch (e) { App.toast(errorText(e)); }
+      } }, label))),
+    ]);
+  }
+  function removeOwn(code) {
+    App.modal((close) => [
+      h('h2', null, T('Remove from the gallery?', 'Uit de galerij halen?')),
+      h('p', { class: 'sub' }, T('Nobody can play it anymore, also not with a link. Your draft on this device stays.', 'Niemand kan hem dan nog spelen, ook niet via een link. Je concept op dit toestel blijft.')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+        h('button', { class: 'btn danger', onclick: async () => {
+          close();
+          try { await C.online.remove(code); delete cache[code]; App.toast(T('Removed', 'Verwijderd')); S.go('#/make'); }
+          catch (e) { App.toast(errorText(e)); }
+        } }, T('Remove', 'Verwijderen'))),
+    ]);
+  }
+  /** A creation carried in the link itself: not in the gallery, so no counts or likes. */
+  function showLocal(root, code) {
+    const c = C.fromLink(code);
+    if (!c) {
+      S.page(root, T('Creation', 'Creatie'), null, [h('div', { class: 'empty' }, h('p', null, T('This link is invalid or damaged.', 'Deze link klopt niet of is beschadigd.')), h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')))]);
+      return;
+    }
+    const game = App.byId[c.game];
+    if (game && waitFor(root, [c.game], () => showLocal(root, code))) return;
+    if (!game || !C.has(game)) { S.go('#/gallery'); return; }
+    const check = C.check(game, { title: c.title, data: c.data, proof: null });
+    // a link can be made by hand: only the rules and the solution count; 'beaten' cannot be proven from a link
+    const broken = check.items.some((i) => i.state === 'fail' && i.id !== 'title');
+    S.page(root, T('Creation', 'Creatie'), null, [
+      h('div', { class: 'mk-detail' },
+        thumb(game, c.data, 'lg'),
+        h('div', { class: 'mk-detail-main' },
+          h('h1', { class: 'mk-h1' }, c.title || T('Untitled', 'Zonder naam')),
+          h('p', { class: 'sub' }, game.name + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
+          c.author ? h('p', { class: 'mk-author' }, T('Shared by ', 'Gedeeld door ') + c.author) : null,
+          h('p', { class: 'pg-note' }, T('Shared with a link, not in the gallery.', 'Gedeeld met een link, niet in de galerij.')))),
+      broken ? h('p', { class: 'pg-note warn' }, T('This creation does not pass the check: ', 'Deze creatie komt niet door de controle: ') + check.items.filter((i) => i.state === 'fail').map((i) => i.msg).join(' ')) : null,
+      h('div', { class: 'actions mk-actions' },
+        h('button', { class: 'btn primary lg', disabled: broken, onclick: () => { localPlay = c; S.go('#/play/' + code); } }, icon('play'), T('Play', 'Spelen'))),
+      h('div', { class: 'mk-foot' }, h('button', { class: 'linkish', onclick: () => { const d = C.remix(game, c.data, c.title); S.go('#/edit/' + d.id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie'))),
+    ], { back: () => S.go('#/gallery') });
+  }
+  let localPlay = null;
+
+  /* ---------- #/play/<code> ---------- */
+  S.screens.play = function (root, code) {
+    code = decodeURIComponent(code || '');
+    const local = code.startsWith('~') ? (localPlay && C.fromLink(code)) || C.fromLink(code) : null;
+    const c = local || cache[code];
+    if (!c || !c.data) {
+      if (code.startsWith('~')) { S.go('#/c/' + code); return; }
+      // opened directly: fetch it first
+      if (!C.online.enabled()) { S.go('#/c/' + code); return; }
+      root.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+      C.online.get(code).then((x) => { if (x && x.data) { cache[code] = x; S.screens.play(root, code); } else S.go('#/c/' + code); }).catch(() => S.go('#/c/' + code));
+      return;
+    }
+    const game = App.byId[c.game];
+    if (!game || !C.has(game)) { S.go('#/gallery'); return; }
+    if (waitFor(root, [c.game], () => S.screens.play(root, code))) return;
+    // a link carries the creation itself and can be made by hand: play it only when it passes the check
+    if (local && C.check(game, { title: c.title || '--', data: c.data }).items.some((i) => i.state === 'fail')) { S.go('#/c/' + code); return; }
+    if (!local && C.online.enabled()) C.online.play(code).catch(() => {});
+    S.mount(game, root, C.session(game, { data: c.data, title: c.title, author: c.author }, {
+      options: options(game, c.data),
+      onFinish(o, ctx) { finishCustom(game, ctx, o, c, local ? null : code); },
+    }));
+  };
+
+  /** The end of a round of someone's creation: XP like a normal round, the result to the gallery, and a like. */
+  function finishCustom(game, ctx, o, c, code) {
+    const hasScore = game.score && o.score != null;
+    const win = o.win === undefined && hasScore ? true : !!o.win;
+    const prog = PR.record({ game: game.id, mode: 'custom', win, score: o.score, hints: o.hints || 0, options: o.options });
+    S.meta.played(game.id, win);
+    if (win) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else App.sfx.lose();
+    if (win && code && C.online.enabled()) C.online.finish(code, game, hasScore ? o.score : null).catch(() => {});
+    App.modal((close) => [
+      S.art(win ? 'trophy' : 'x', 'ico-art'),
+      h('h2', null, win ? T('Solved!', 'Gelukt!') : T('Not this time', 'Deze keer niet')),
+      h('p', { class: 'sub' }, '"' + c.title + '"' + (c.author ? T(' by ', ' van ') + c.author : '')),
+      o.text ? h('p', { class: 'sub', html: o.text }) : null,
+      hasScore ? h('div', { class: 'stats' }, h('div', null, h('span', null, T('Score', 'Score')), h('b', null, PR.formatScore(game, o.score)))) : null,
+      S.xpBar ? S.xpBar(prog) : null,
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => { close(); S.remount(); } }, icon('restart'), T('Again', 'Opnieuw')),
+        h('button', { class: 'btn primary', onclick: () => { close(); S.go(code ? '#/c/' + code : '#/gallery'); } }, code ? T('Like or share', 'Liken of delen') : T('Gallery', 'Galerij'))),
+    ], { dismiss: false });
+  }
+})(window.App);

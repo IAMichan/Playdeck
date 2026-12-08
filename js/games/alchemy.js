@@ -726,6 +726,147 @@
   }
   `;
 
+
+  /* ---------- Make: a challenge of your own (js/core/creator.js) ----------
+     data: { v: 1, start: [element ids to start with], target: element id, ban: [element ids that can't be made] }
+     The check: the rules below, and the planner finds a way from the start elements to the target. */
+  const MAX_START = 12, MAX_BAN = 12;
+  /** Like planTo, but forbidden elements can never be made. */
+  function planWith(haveSet, target, ban) {
+    if (haveSet.has(target)) return [];
+    if (!ban || !ban.size) return planTo(haveSet, target);
+    const plan = new Map();
+    haveSet.forEach((x) => plan.set(x, []));
+    for (let it = 0; it < 24; it++) {
+      let changed = false;
+      for (let i = 0; i < RECIPES.length; i++) {
+        const [a, b, res] = RECIPES[i];
+        if (haveSet.has(res) || ban.has(res)) continue;
+        const pa = plan.get(a), pb = plan.get(b);
+        if (!pa || !pb) continue;
+        if (pa.some((x) => x[2] === res) || pb.some((x) => x[2] === res)) continue;
+        const seen = new Set(), merged = [];
+        for (const st of pa.concat(pb)) if (!seen.has(st[2])) { seen.add(st[2]); merged.push(st); }
+        merged.push([a, b, res]);
+        const cur = plan.get(res);
+        if (!cur || merged.length < cur.length) { plan.set(res, merged); changed = true; }
+      }
+      if (!changed) break;
+    }
+    return plan.get(target) || null;
+  }
+  const ids = (list) => Array.isArray(list) && list.every((x) => typeof x === 'string' && EL_MAP[x]) && new Set(list).size === list.length;
+  function validChallenge(d) {
+    if (!d || typeof d !== 'object' || !ids(d.start) || !ids(d.ban) || typeof d.target !== 'string') return [T('This challenge is damaged.', 'Deze uitdaging is beschadigd.')];
+    const e = [];
+    if (!d.target) return [T('Choose the element to craft.', 'Kies het element dat gemaakt moet worden.')];
+    if (!EL_MAP[d.target]) return [T('This challenge is damaged.', 'Deze uitdaging is beschadigd.')];
+    if (d.start.length < 2) e.push(T('Start with at least 2 elements.', 'Begin met minstens 2 elementen.'));
+    if (d.start.length > MAX_START) e.push(T(`Start with at most ${MAX_START} elements.`, `Begin met maximaal ${MAX_START} elementen.`));
+    if (d.ban.length > MAX_BAN) e.push(T(`Forbid at most ${MAX_BAN} elements.`, `Verbied maximaal ${MAX_BAN} elementen.`));
+    if (d.start.includes(d.target)) e.push(T('The target is already one of the start elements.', 'Het doel zit al bij de startelementen.'));
+    if (d.ban.includes(d.target)) e.push(T('The target can’t be forbidden.', 'Het doel kan niet verboden zijn.'));
+    if (d.start.some((x) => d.ban.includes(x))) e.push(T('A start element can’t be forbidden.', 'Een startelement kan niet verboden zijn.'));
+    if (e.length) return e;
+    if (!planWith(new Set(d.start), d.target, new Set(d.ban))) e.push(T(`${elName(d.target)} can’t be made from these start elements.`, `${elName(d.target)} kan niet gemaakt worden met deze startelementen.`));
+    return e;
+  }
+  const planOf = (d) => planWith(new Set(d.start), d.target, new Set(d.ban));
+  function thumbChallenge(d) {
+    const e = EL_MAP[d.target];
+    const starts = (d.start || []).slice(0, 4).map((id, i) => `<text x="${7 + i * 11}" y="44" font-size="9" text-anchor="middle">${(EL_MAP[id] || {}).icon || ''}</text>`).join('');
+    return `<rect x="0" y="0" width="48" height="48" rx="9" fill="#EDE6F8"/><rect x="9" y="5" width="30" height="27" rx="7" fill="#F2C641" stroke="#231F2A" stroke-width="1.6"/>` +
+      `<text x="24" y="25.5" font-size="17" text-anchor="middle">${e ? e.icon : '?'}</text>` + starts;
+  }
+  function challengeEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let tab = ed.setting('mk-tab', d.target ? 'start' : 'target'), query = '', cat = 'all';
+    const summary = h('div', { class: 'mk-al-sum' });
+    const grid = h('div', { class: 'al-tray mk-al-grid', role: 'list' });
+    const search = h('input', { type: 'search', placeholder: T('Search elements…', 'Zoek elementen…'), 'aria-label': T('Search elements', 'Zoek elementen'), oninput: () => { query = search.value.trim().toLowerCase(); renderGrid(); } });
+    const cats = h('div', { class: 'al-cats' }, CATS.map(([id, en, nl, col]) => h('button', { type: 'button', class: 'al-cat' + (id === cat ? ' on' : ''), onclick: (ev) => { cat = id; cats.querySelectorAll('.al-cat').forEach((b) => b.classList.toggle('on', b === ev.currentTarget)); renderGrid(); } }, id === 'all' ? null : h('i', { style: { '--cc': col } }), T(en, nl))));
+    const tabs = ed.seg([['target', T('Target', 'Doel')], ['start', T('Start with', 'Begin met')], ['ban', T('Forbidden', 'Verboden')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); renderGrid(); renderHelp(); });
+    const help = h('p', { class: 'mk-al-help' });
+    function renderHelp() {
+      help.textContent = tab === 'target' ? T('Tap the element players must craft.', 'Tik op het element dat spelers moeten maken.')
+        : tab === 'start' ? T(`Tap the elements players start with (2 to ${MAX_START}).`, `Tik op de elementen waarmee spelers beginnen (2 tot ${MAX_START}).`)
+          : T('Tap elements that can’t be made in this challenge, to block the easy way.', 'Tik op elementen die in deze uitdaging niet gemaakt kunnen worden, om de makkelijke weg af te sluiten.');
+    }
+    function toggle(list, id, max) {
+      const i = list.indexOf(id);
+      if (i >= 0) list.splice(i, 1);
+      else if (list.length >= max) { App.toast(T(`At most ${max}`, `Maximaal ${max}`)); return false; }
+      else list.push(id);
+      return true;
+    }
+    function tap(id) {
+      if (tab === 'target') {
+        d.target = d.target === id ? '' : id;
+        d.start = d.start.filter((x) => x !== id); d.ban = d.ban.filter((x) => x !== id);
+      } else if (tab === 'start') {
+        if (!toggle(d.start, id, MAX_START)) return;
+        d.ban = d.ban.filter((x) => x !== id);
+        if (d.target === id) d.target = '';
+      } else {
+        if (id === d.target || d.start.includes(id)) { App.toast(T('Start elements and the target can’t be forbidden', 'Startelementen en het doel kunnen niet verboden zijn')); return; }
+        if (!toggle(d.ban, id, MAX_BAN)) return;
+      }
+      ed.change(); renderGrid(); renderSummary();
+    }
+    const chipOf = (id, cls) => { const e = EL_MAP[id]; return h('span', { class: 'mk-al-el ' + (cls || '') }, h('span', { class: 'al-ico', style: { '--al-c': CAT_COL[e.cat] } }, e.icon), h('span', null, elName(id))); };
+    function renderSummary() {
+      const plan = d.target && EL_MAP[d.target] && ids(d.start) && ids(d.ban) ? planOf(d) : null;
+      summary.replaceChildren(...[
+        h('div', { class: 'mk-al-row' }, h('b', null, T('Start', 'Start')), d.start.length ? d.start.map((id) => chipOf(id)) : h('span', { class: 'mk-al-none' }, T('none yet', 'nog niets'))),
+        h('div', { class: 'mk-al-row' }, h('b', null, T('Craft', 'Maak')), d.target ? chipOf(d.target, 'tg') : h('span', { class: 'mk-al-none' }, T('choose a target', 'kies een doel'))),
+        d.ban.length ? h('div', { class: 'mk-al-row' }, h('b', null, T('Forbidden', 'Verboden')), d.ban.map((id) => chipOf(id, 'ban'))) : null,
+        plan ? h('div', { class: 'mk-al-plan' }, h('b', null, T(`Solvable in ${plan.length} ${plan.length === 1 ? 'move' : 'moves'}: `, `Oplosbaar in ${plan.length} ${plan.length === 1 ? 'zet' : 'zetten'}: `)),
+          plan.map(([a, b, r]) => `${elName(a)} + ${elName(b)} = ${elName(r)}`).join(' · ')) : null].filter(Boolean));
+    }
+    function renderGrid() {
+      const list = ELEMENTS.filter(([id, en, nl, , c]) => (cat === 'all' || c === cat) && (!query || en.toLowerCase().includes(query) || nl.toLowerCase().includes(query)));
+      grid.replaceChildren(...list.map(([id]) => {
+        const e = EL_MAP[id];
+        const on = tab === 'target' ? d.target === id : tab === 'start' ? d.start.includes(id) : d.ban.includes(id);
+        const mark = id === d.target ? ' tg' : d.start.includes(id) ? ' st' : d.ban.includes(id) ? ' ban' : '';
+        return h('button', { type: 'button', class: 'al-chip' + (on ? ' sel' : '') + mark, role: 'listitem', 'aria-pressed': String(on), onclick: () => tap(id) },
+          h('span', { class: 'al-ico', style: { '--al-c': CAT_COL[e.cat] } }, e.icon), h('span', { class: 'al-nm' }, elName(id)));
+      }));
+    }
+    root.append(h('div', { class: 'al-wrap mk-al' }, summary, h('div', { class: 'g-row' }, tabs), help,
+      h('div', { class: 'al-tools' }, h('div', { class: 'al-search' }, App.icon('search'), search), cats), grid));
+    renderHelp(); renderSummary(); renderGrid();
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, start: ROOTS.slice(), target: '', ban: [] }),
+    editor: challengeEditor,
+    validate: validChallenge,
+    summary: (d) => { const p = EL_MAP[d.target] ? planOf(d) : null; return T('Craft ', 'Maak ') + elName(d.target) + (p ? ' · ' + T(`par ${p.length}`, `par ${p.length}`) : ''); },
+    thumb: thumbChallenge,
+    css: `
+    .mk-al { max-width: 760px; }
+    .mk-al-sum { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--ill-ink); background: color-mix(in srgb, var(--p-yellow) 16%, var(--surface)); }
+    .mk-al-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; }
+    .mk-al-row > b { min-width: 72px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+    .mk-al-el { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 99px; background: var(--surface); border: 1.5px solid var(--line-2); font-weight: 650; }
+    .mk-al-el .al-ico { width: 22px; height: 22px; font-size: 13px; border-radius: 50%; }
+    .mk-al-el.tg { border-color: var(--ill-ink); background: color-mix(in srgb, var(--p-yellow) 40%, var(--surface)); }
+    .mk-al-el.ban { text-decoration: line-through; color: var(--bad); border-color: var(--bad); }
+    .mk-al-none { color: var(--muted); font-style: italic; }
+    .mk-al-plan { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+    .mk-al-plan b { color: var(--ok); }
+    .mk-al-help { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
+    .mk-al-grid { max-height: 52vh; overflow-y: auto; padding: 4px 2px; }
+    .mk-al-grid .al-chip.st::after, .mk-al-grid .al-chip.tg::after, .mk-al-grid .al-chip.ban::after { position: absolute; top: -6px; right: -4px; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 99px; border: 1.5px solid var(--ill-ink); color: #231F2A; }
+    .mk-al-grid .al-chip.st::after { content: "${T('START', 'START')}"; background: var(--p-teal); color: #fff; }
+    .mk-al-grid .al-chip.tg::after { content: "${T('TARGET', 'DOEL')}"; background: var(--p-yellow); }
+    .mk-al-grid .al-chip.ban::after { content: "${T('NO', 'NEE')}"; background: var(--bad); color: #fff; }
+    .mk-al-grid .al-chip.ban { opacity: .7; }
+    `,
+  };
+
   /* ---------- registration ---------- */
   App.register({
     id: 'alchemy',
@@ -733,6 +874,7 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-08',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
     desc: T('Combine Water, Fire, Earth and Air to discover 120 elements.', 'Combineer Water, Vuur, Aarde en Lucht en ontdek 120 elementen.'),
     tags: 'alchemy alchemie elements elementen combine craft ontdekken little alchemy science magie puzzel',
     badge: T('New', 'Nieuw'),
@@ -787,6 +929,7 @@
       <li><b>Uitdaging, Dagelijks &amp; Levels</b>: maak een specifiek doelelement in zo min mogelijk combinaties.</li></ul>
       <p>Gebruik <b>Hint</b> voor een zetje in de goede richting, of open <b>Recepten</b> om je ontdekkingen terug te zien. Op een toetsenbord geeft <b>H</b> een hint en wist <b>Esc</b> de werkbank.</p>`),
     css,
+    create: CREATE,
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -821,7 +964,10 @@
 
     mount(root, ctx) {
       const { h } = ctx;
-      const isForcedTarget = ctx.mode === 'daily' || ctx.mode === 'duel' || ctx.mode === 'level';
+      // Make: a challenge someone made (own start elements, target and forbidden elements)
+      const custom = ctx.custom && ids(ctx.custom.start) && ids(ctx.custom.ban || []) && EL_MAP[ctx.custom.target] ? ctx.custom : null;
+      const ban = new Set(custom ? custom.ban || [] : []);
+      const isForcedTarget = ctx.mode === 'daily' || ctx.mode === 'duel' || ctx.mode === 'level' || !!custom;
       const gameMode = isForcedTarget ? 'target' : ctx.option('mode', 'free');
       const isTarget = gameMode === 'target';
 
@@ -834,7 +980,11 @@
       let hintsUsed = 0;
       let done = false;
 
-      if (isTarget) {
+      if (custom) {
+        targetId = custom.target;
+        discovered = custom.start.slice();
+        targetPar = (planWith(new Set(discovered), targetId, ban) || []).length || 1;
+      } else if (isTarget) {
         const lockedTarget = ctx.option('target', null);
         const st = ctx.load();
         const validSave = st && st.v === 1 && st.mode === 'target' && st.target && EL_MAP[st.target] &&
@@ -918,7 +1068,7 @@
           h('div', { class: 'al-tbadge', 'aria-hidden': 'true' }, te.icon),
           h('div', { class: 'al-tinfo' },
             h('b', null, T('Craft: ', 'Maak: ') + elName(targetId)),
-            h('span', null, T(`Shortest path: ${targetPar} moves`, `Kortste pad: ${targetPar} zetten`))),
+            h('span', null, custom ? T(`Par: ${targetPar} moves`, `Par: ${targetPar} zetten`) + (ban.size ? T(` · ${ban.size} forbidden`, ` · ${ban.size} verboden`) : '') : T(`Shortest path: ${targetPar} moves`, `Kortste pad: ${targetPar} zetten`))),
           ctx.mode === 'solo' ? ctx.btn(T('New', 'Nieuw'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart') : null);
       }
 
@@ -1036,6 +1186,16 @@
         const k = pairKey(a, b);
         const res = PAIR_MAP[k] || null;
 
+        if (res && ban.has(res)) {
+          lastRes = { kind: 'nope', a, b };
+          ctx.tone(190, 0.12, 'triangle', 0.04);
+          ctx.vibrate(10);
+          setMsg(T(`${elName(res)} is forbidden in this challenge`, `${elName(res)} is verboden in deze uitdaging`), 'bad');
+          updateStats();
+          renderBench();
+          renderTray();
+          return;
+        }
         if (!res) {
           lastRes = { kind: 'nope', a, b };
           ctx.tone(190, 0.12, 'triangle', 0.04);
@@ -1130,7 +1290,7 @@
       /* ---------- smart hints ---------- */
       function findNextHint() {
         if (isTarget) {
-          const plan = planTo(discSet, targetId);
+          const plan = custom ? planWith(discSet, targetId, ban) : planTo(discSet, targetId);
           if (plan && plan.length) {
             const [a, b, res] = plan[0];
             return { a, b, res };
