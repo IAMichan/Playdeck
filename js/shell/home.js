@@ -1,5 +1,5 @@
-/* Home screen: featured game, continue playing, filters, search and the game grid.
-   Everything comes from the registry: not a single game name is hardcoded here. */
+/* Home screen: today (daily path and week tasks), continue playing, featured game, play modes, search and the games
+   by category. Everything comes from the registry and progress: not a single game name is hardcoded here. */
 (function (App) {
   'use strict';
   const { h, icon, store } = App;
@@ -73,49 +73,87 @@
       art);
   }
 
-  /** One line with this week's tasks; opens the daily screen, where the full card is. */
-  function weekRow() {
-    const w = App.progress.weekState();
-    const next = w.quests.find((q) => !q.done);
-    return h('button', { class: 'ps-daily ps-week' + (w.allDone ? ' done' : ''), onclick: () => S.go('#/daily') },
-      S.art('star', 'mt-art'),
-      h('div', null, h('b', null, T('Week ', 'Week ') + w.number + T(' · tasks', ' · weektaken')), h('small', null, next ? next.label + ' · ' + next.count + '/' + next.n : T('All three done. New tasks on Monday!', 'Alle drie voltooid. Maandag nieuwe taken!'))),
-      h('div', { class: 'ps-dots' }, w.quests.map((q) => h('i', { class: q.done ? 'win' : '' }))));
+  /** A game as an illustrated tile with its name, for the shelves. */
+  const tile = (g, sub) => h('button', { class: 'tile', onclick: () => S.go('#/' + g.id) },
+    S.gameIcon(g), h('b', null, g.name), sub ? h('small', null, sub) : null,
+    g.badge ? h('span', { class: 'badge' }, g.badge) : null);
+  /** Heading of a home section, with an optional link or button on the right. */
+  const head = (title, side) => h('div', { class: 'section-h' }, h('h2', null, title), side || null);
+  const more = (label, onclick) => h('button', { class: 'linkish more', onclick }, label, icon('arrowR'));
+
+  /** Today: the daily puzzles as a path (done, next, still to come), one button for the next one, and this week's tasks. */
+  function todayCard() {
+    const PR = App.progress;
+    const daily = PR.dailyGames(), streak = PR.currentStreak();
+    const results = daily.map((g) => PR.dailyResult(g.id));
+    const nextI = results.findIndex((r) => !r);
+    const next = nextI >= 0 ? daily[nextI] : null;
+    const w = PR.weekState();
+    const quest = w.quests.find((q) => !q.done);
+    const step = (g, i) => {
+      const r = results[i];
+      return h('li', { class: 'td-step' + (r ? (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
+        h('button', { onclick: () => S.go('#/daily/' + g.id), 'aria-label': g.name + (r ? (r.win ? T(', solved', ', opgelost') : T(', not solved', ', niet gelukt')) : i === nextI ? T(', up next', ', nu aan de beurt') : '') },
+          h('span', { class: 'td-ic' }, S.gameIcon(g), r ? h('i', { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x')) : i === nextI ? h('i', { class: 'td-now', 'aria-hidden': 'true' }, T('Now', 'Nu')) : null),
+          h('b', null, g.name),
+          h('small', null, r ? (r.win ? PR.formatScore(g, r.score) : T('Not this time', 'Niet gelukt')) : App.catLabel(g.cat))));
+    };
+    return h('section', { class: 'today', 'aria-labelledby': 'today-h' },
+      h('div', { class: 'td-head' },
+        h('div', null, h('h2', { id: 'today-h' }, T('Today', 'Vandaag')), h('p', null, T('Challenge #', 'Uitdaging #') + App.dayNumber() + T(' · the same puzzles for everyone', ' · iedereen dezelfde puzzels'))),
+        h('span', { class: 'td-streak' + (streak ? ' on' : ''), title: T('Daily streak', 'Dagelijkse reeks') }, S.art('flame'), h('b', null, streak), h('small', null, streak === 1 ? T('day', 'dag') : T('days', 'dagen')))),
+      h('ol', { class: 'td-path' }, daily.map(step)),
+      next ? h('button', { class: 'btn lg block td-go', onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`))
+        : h('button', { class: 'btn lg block td-go done', onclick: () => S.go('#/daily') }, icon('check'), T('All done. See your results', 'Alles voltooid. Bekijk je uitslag')),
+      h('button', { class: 'td-week ps-week' + (w.allDone ? ' done' : ''), onclick: () => S.go('#/daily') },
+        S.art('star', 'td-wart'),
+        h('span', { class: 'td-wtxt' }, h('b', null, T('Week ', 'Week ') + w.number), ' · ', quest ? quest.label + ' ' + quest.count + '/' + quest.n : T('All three done. New tasks on Monday!', 'Alle drie voltooid. Maandag nieuwe taken!')),
+        h('span', { class: 'ps-dots' }, w.quests.map((q) => h('i', { class: q.done ? 'win' : '' })))));
   }
 
-  /** Profile, daily challenge and play modes at the top of the home screen. */
-  function playStrip() {
+  /** Who is playing, with level and XP: opens the profile. */
+  function meChip() {
     const p = App.profile.active(), PR = App.progress;
-    const st = PR.stats(), lv = PR.levelInfo(st.xp), streak = PR.currentStreak();
-    const daily = PR.dailyGames(), done = PR.dailyDoneCount();
-    const tile = (ic, title, sub, hash, color, n) => h('button', { class: 'mode-tile', onclick: () => S.go(hash) },
-      S.art(ic, 'mt-art'), n ? h('span', { class: 'mt-badge', 'aria-label': T(n === 1 ? '1 game waiting for your move' : `${n} games waiting for your move`, n + ' keer aan zet') }, n) : null, h('b', null, title), h('small', null, sub));
-    const turns = S.turns ? S.turns.count() : 0;
-    return h('div', { class: 'play-strip' },
-      h('div', { class: 'ps-top' },
-        h('button', { class: 'ps-profile', onclick: () => S.go('#/profile') },
-          App.profile.avatar(p, 44),
-          h('div', { class: 'ps-main' },
-            h('div', { class: 'ps-name' }, h('b', null, p.name), h('span', null, T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title)),
-            h('div', { class: 'progress' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } }))),
-          h('span', { class: 'ps-streak' + (streak ? ' on' : ''), title: T('Daily streak', 'Dagelijkse reeks') }, S.art('flame'), streak)),
-        h('button', { class: 'ps-daily' + (done >= daily.length && daily.length ? ' done' : ''), onclick: () => S.go('#/daily') },
-          S.art('calendar', 'mt-art'),
-          h('div', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()), h('small', null, done >= daily.length && daily.length ? T('All done. See you tomorrow!', 'Alles voltooid. Morgen weer!') : T(`${done} of ${daily.length} done · same puzzles for everyone`, done + ' van ' + daily.length + ' voltooid · iedereen dezelfde puzzels'))),
-          h('div', { class: 'ps-dots' }, daily.map((g) => { const r = PR.dailyResult(g.id); return h('i', { class: r ? (r.win ? 'win' : 'lose') : '' }); })))),
-      weekRow(),
-      h('button', { class: 'surprise-btn', onclick: () => S.surprise() }, S.art('dice', 'mt-art'),
-        h('div', null, h('b', null, T('Surprise me', 'Verras me')), h('small', null, T(`A random game, +${PR.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${PR.SURPRISE_XP} XP bonus`))), icon('arrowR', 'chev')),
-      turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
-        h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
-      h('div', { class: 'mode-tiles' },
-        tile('trophy', T('Game night', 'Spelavond'), T('2 to 8 players', '2 tot 8 spelers'), '#/party', 'var(--c-cards)'),
-        tile('nearby', T('Nearby', 'Dichtbij'), T('No internet needed', 'Zonder internet'), '#/nearby', 'var(--c-words)'),
-        tile('online', 'Online', App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden'), '#/online', 'var(--c-logic)'),
-        tile('clock', T('At your pace', 'Op je gemak'), turns ? T('Your move', 'Jij bent aan zet') : T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), '#/turns', 'var(--c-board)', turns),
-        tile('friends', T('Friends', 'Vrienden'), T('Leaderboards', 'Ranglijsten'), '#/friends', 'var(--c-arcade)'),
-        tile('star', T('Gallery', 'Galerij'), T('Made by players', 'Gemaakt door spelers'), '#/gallery', 'var(--c-puzzle)'),
-        tile('pencil', T('Make', 'Maken'), T('Your own puzzles and maps', 'Je eigen puzzels en kaarten'), '#/make', 'var(--c-puzzle)')));
+    const lv = PR.levelInfo(PR.stats().xp);
+    return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), 'aria-label': T('Your profile', 'Je profiel') + ': ' + p.name },
+      App.profile.avatar(p, 34),
+      h('span', { class: 'me-txt' }, h('b', null, p.name), h('small', null, T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title)),
+      h('span', { class: 'progress', 'aria-hidden': 'true' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } })));
+  }
+
+  /** The play modes from S.modes (js/shell/nav.js) as one row that scrolls sideways on phones. */
+  function modesRow() {
+    return h('div', { class: 'modes' }, S.modes.map((m) => h('button', { class: 'mode', style: { '--m': m.color }, onclick: () => S.go(m.hash) },
+      S.art(m.art, 'mode-art'), S.modeBadge(m), h('span', null, h('b', null, m.title()), h('small', null, m.sub())))));
+  }
+
+  /** One shelf per category (favourites first): sideways on phones, a wrapping grid on wide screens.
+      Scales with the number of games without the home screen growing into one endless list. */
+  function shelves(games, favs, pick) {
+    const rows = [];
+    const fav = games.filter((g) => favs.includes(g.id));
+    if (fav.length) rows.push(['favs', T('Favourites', 'Favorieten'), 'var(--hi)', fav]);
+    Object.keys(App.CATS).forEach((c) => { const list = games.filter((g) => g.cat === c); if (list.length) rows.push([c, App.catLabel(c), App.CATS[c].color, list]); });
+    return h('div', { class: 'shelves' }, rows.map(([key, label, color, list]) => {
+      const row = h('div', { class: 'shelf-row' }, list.slice(0, SHELF_MAX).map((g) => tile(g)));
+      return h('section', { class: 'shelf', 'aria-label': label },
+        h('div', { class: 'shelf-h' }, h('h3', null, h('i', { class: 'sw', style: { background: color } }), label),
+          h('div', { class: 'shelf-side' }, scrollButtons(row), more(T(`All ${list.length}`, `Alle ${list.length}`), () => pick(key)))),
+        row);
+    }));
+  }
+  /** At most this many games per shelf; 'All N' opens the full list for the category. */
+  const SHELF_MAX = 12;
+  /** Back and forward buttons for a sideways row, shown only for a mouse (css: .shelf-nav); touch just flicks. */
+  function scrollButtons(row) {
+    const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const prev = h('button', { 'aria-label': T('Scroll back', 'Terug scrollen'), onclick: () => go(-1) }, icon('back'));
+    const next = h('button', { 'aria-label': T('Scroll on', 'Verder scrollen'), onclick: () => go(1) }, icon('back'));
+    const sync = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
+    row.addEventListener('scroll', sync, { passive: true });
+    requestAnimationFrame(sync);
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(row);
+    return h('span', { class: 'shelf-nav' }, prev, next);
   }
 
   /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.
@@ -146,27 +184,34 @@
     games.forEach((g) => (counts[g.cat] = (counts[g.cat] || 0) + 1));
     const cats = ['all', ...(favs.length ? ['favs'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
     if (!cats.includes(filter)) filter = 'all';
+    const setFilter = (c) => { filter = c; store.set('filter', c); S.render(); const s = document.querySelector('.home .search'); if (s && c !== 'all') s.scrollIntoView({ block: 'start' }); };
 
+    // Browsing: shelves per category. Searching or a category picked: the card grid with favourites and records.
     const gridEl = h('div', { class: 'grid' });
+    const shelfEl = shelves(games, favs, setFilter);
     const fill = () => {
+      const browsing = !query.trim() && filter === 'all';
+      shelfEl.hidden = !browsing;
+      gridEl.hidden = browsing;
+      if (browsing) return;
       const list = games.filter((g) => matches(g, favs));
       gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, T('No games found.', 'Geen spellen gevonden.'))]));
     };
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
-      h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => { filter = c; store.set('filter', c); S.render(); } },
+      h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => setFilter(c) },
         App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
 
-    const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);
+    const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 10);
     const featured = games.find((g) => g.featured);
     // the games you played last open instantly: load them while the browser has nothing else to do
     if (App.lazy && !preloaded) { preloaded = true; App.preloadGames(recent.slice(0, 6).map((g) => g.id)); }
     const hr = new Date().getHours();
     const greet = hr < 6 ? T('Good night', 'Goedenacht') : hr < 12 ? T('Good morning', 'Goedemorgen') : hr < 18 ? T('Good afternoon', 'Goedemiddag') : T('Good evening', 'Goedenavond');
     const showExtras = !query && filter === 'all';
-    // Sections between the search field and the grid. Hidden live while typing, so
-    // results show right under the field (on phones they otherwise land below the fold).
+    // Sections above the search field. Hidden live while typing, so results show right under the field
+    // (on phones they otherwise land below the fold).
     const extras = [];
     const extra = (node) => (extras.push(node), node);
     const onSearch = (e) => {
@@ -176,26 +221,31 @@
       extras.forEach((el) => (el.hidden = hide));
       if (hide && matchMedia('(max-width: 720px)').matches) e.target.closest('.search').scrollIntoView({ block: 'start' });
     };
+    const turns = S.turns ? S.turns.count() : 0;
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
         App.link.up() ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), T('Offline, everything still works', 'Offline, alles werkt gewoon')),
-        h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, T('What shall we play?', 'Wat spelen we?'))),
-        h('p', null, T(`${games.length} games. No account, no ads, no internet needed.`, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.'))),
-      showExtras ? playStrip() : null,
+        h('div', { class: 'hero-row' },
+          h('h1', null, greet + '.', h('br'), h('span', null, T('What shall we play?', 'Wat spelen we?'))),
+          meChip())),
+      showExtras ? extra(h('div', { class: 'home-top' },
+        todayCard(),
+        h('div', { class: 'home-side' },
+          turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
+            h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
+          recent.length ? (() => { const row = h('div', { class: 'shelf-row' }, recent.map((g) => tile(g, bestLabel(g)))); return h('section', { class: 'recent-box' }, head(T('Continue playing', 'Verder spelen'), scrollButtons(row)), row); })() : null,
+          featured ? featuredCard(featured) : null))) : null,
+      showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
+      head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),
-        h('input', { type: 'search', placeholder: T('Search for a game…', 'Zoek een spel…'), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),
+        h('input', { type: 'search', placeholder: T(`Search ${games.length} games…`, `Zoek in ${games.length} spellen…`), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),
         h('kbd', null, '/')),
-      showExtras && featured ? extra(h('div', null, h('div', { class: 'section-h' }, h('h2', null, T('Featured', 'Uitgelicht'))), featuredCard(featured))) : null,
-      showExtras && recent.length ? extra(h('div', null,
-        h('div', { class: 'section-h' }, h('h2', null, T('Continue playing', 'Verder spelen'))),
-        h('div', { class: 'recent' }, recent.map((g) => h('div', { class: 'recent-item', onclick: () => S.go('#/' + g.id) }, S.gameIcon(g), h('b', null, g.name)))))) : null,
-      h('div', { class: 'section-h' }, h('h2', null, T('All games', 'Alle spellen'))),
       chips,
-      h('div', { style: { height: '12px' } }),
+      shelfEl,
       gridEl,
       h('footer', { class: 'foot' },
-        h('span', null, T('Playdeck · works fully offline · progress stays on this device', 'Playdeck · werkt volledig offline · voortgang blijft op dit apparaat')),
+        h('span', null, T(`${games.length} games · no account, no ads · works fully offline`, `${games.length} spellen · geen account, geen advertenties · werkt volledig offline`)),
         h('span', { class: 'foot-links' },
           h('button', { onclick: () => S.go('#/welcome') }, T('About Playdeck', 'Over Playdeck')),
           h('button', { onclick: S.openSettings }, T('Settings', 'Instellingen'))))));

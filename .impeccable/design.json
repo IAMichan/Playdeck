@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T12:38:55+00:00",
+  "title": "Design System: Playdeck",
+  "extensions": {
+    "colorMeta": {
+      "game-yellow": {
+        "role": "primary",
+        "displayName": "Game Yellow",
+        "canonical": "#F2C641",
+        "tonalRamp": [
+          "#130900",
+          "#322400",
+          "#564200",
+          "#7D6203",
+          "#A7850F",
+          "#CAAB53",
+          "#E8CF8A",
+          "#FFEDBF"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#231F2A",
+        "tonalRamp": [
+          "#0C0A0F",
+          "#27252C",
+          "#46434D",
+          "#686470",
+          "#8B8793",
+          "#AFACB7",
+          "#D2CFD8",
+          "#EFEDF5"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Ink Soft",
+        "canonical": "#4A4352",
+        "tonalRamp": [
+          "#0C0A10",
+          "#28242D",
+          "#48424E",
+          "#6A6372",
+          "#8D8695",
+          "#B1ABB8",
+          "#D3CED9",
+          "#F1ECF6"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Taupe",
+        "canonical": "#6B6257",
+        "tonalRamp": [
+          "#0E0B07",
+          "#2A261F",
+          "#4B443C",
+          "#6D655A",
+          "#90887D",
+          "#B4ADA4",
+          "#D6D0C8",
+          "#F3EEE7"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#F4ECDD",
+        "tonalRamp": [
+          "#0D0B06",
+          "#2A261F",
+          "#4A443B",
+          "#6C6559",
+          "#8F887C",
+          "#B3ADA3",
+          "#D5D0C8",
+          "#F2EEE7"
+        ]
+      },
+      "paper-card": {
+        "role": "neutral",
+        "displayName": "Card Paper",
+        "canonical": "#FFFCF5",
+        "tonalRamp": [
+          "#0C0B09",
+          "#282623",
+          "#474540",
+          "#686660",
+          "#8B8983",
+          "#B0AEA9",
+          "#D2D1CD",
+          "#F0EEEB"
+        ]
+      },
+      "paper-sunk": {
+        "role": "neutral",
+        "displayName": "Sunk Paper",
+        "canonical": "#F7F0E2",
+        "tonalRamp": [
+          "#0D0B07",
+          "#29261F",
+          "#49443B",
+          "#6B655A",
+          "#8E887D",
+          "#B2ADA4",
+          "#D5D0C8",
+          "#F1EEE7"
+        ]
+      },
+      "paper-deep": {
+        "role": "neutral",
+        "displayName": "Deep Paper",
+        "canonical": "#E8DDC8",
+        "tonalRamp": [
+          "#0E0B05",
+          "#2B261B",
+          "#4B4436",
+          "#6E6553",
+          "#918877",
+          "#B5AD9E",
+          "#D7D0C4",
+          "#F3EEE3"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#E3D7C1",
+        "tonalRamp": [
+          "#0E0B05",
+          "#2B261B",
+          "#4C4435",
+          "#6F6552",
+          "#928876",
+          "#B5AD9D",
+          "#D7D0C3",
+          "#F4EEE3"
+        ]
+      },
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "Line Strong",
+        "canonical": "#CDBFA6",
+        "tonalRamp": [
+          "#0F0A04",
+          "#2C2519",
+          "#4D4433",
+          "#70644F",
+          "#938872",
+          "#B7AD9A",
+          "#D8D0C1",
+          "#F5EEE1"
+        ]
+      },
+      "cat-logic": {
+        "role": "secondary",
+        "displayName": "Logic Violet",
+        "canonical": "#7B5CC8",
+        "tonalRamp": [
+          "#0F0128",
+          "#2B1753",
+          "#4A3282",
+          "#6D4FB4",
+          "#8F75D8",
+          "#B29FF3",
+          "#D3C8FF",
+          "#EFECFE"
+        ]
+      },
+      "cat-puzzle": {
+        "role": "secondary",
+        "displayName": "Puzzle Blue",
+        "canonical": "#3A78C9",
+        "tonalRamp": [
+          "#000927",
+          "#012551",
+          "#15447F",
+          "#2B66B1",
+          "#538AD4",
+          "#82B0F0",
+          "#B5D3FD",
+          "#E5F0FF"
+        ]
+      },
+      "cat-words": {
+        "role": "secondary",
+        "displayName": "Words Green",
+        "canonical": "#4E9F5E",
+        "tonalRamp": [
+          "#001100",
+          "#00300D",
+          "#125324",
+          "#2A783D",
+          "#559C62",
+          "#84BF8D",
+          "#B0DFB6",
+          "#D3FBD8"
+        ]
+      },
+      "cat-arcade": {
+        "role": "secondary",
+        "displayName": "Arcade Red",
+        "canonical": "#D6453D",
+        "tonalRamp": [
+          "#210000",
+          "#4F0104",
+          "#811212",
+          "#B42C28",
+          "#DB594F",
+          "#F88A7E",
+          "#FEBFB7",
+          "#FEE9E6"
+        ]
+      },
+      "cat-board": {
+        "role": "secondary",
+        "displayName": "Board Orange",
+        "canonical": "#EE8E33",
+        "tonalRamp": [
+          "#1A0400",
+          "#3D1D00",
+          "#663807",
+          "#945311",
+          "#C5711F",
+          "#E39C61",
+          "#FFC393",
+          "#FFEADB"
+        ]
+      },
+      "cat-cards": {
+        "role": "secondary",
+        "displayName": "Cards Teal",
+        "canonical": "#2E9C9A",
+        "tonalRamp": [
+          "#000F0F",
+          "#002E2D",
+          "#06504F",
+          "#107573",
+          "#3E9A98",
+          "#76BDBA",
+          "#A5DEDB",
+          "#CBF9F7"
+        ]
+      },
+      "cat-trivia": {
+        "role": "secondary",
+        "displayName": "Trivia Pink",
+        "canonical": "#E0679A",
+        "tonalRamp": [
+          "#1F000C",
+          "#490528",
+          "#751E47",
+          "#A53769",
+          "#CA608C",
+          "#E98DB1",
+          "#FEBBD3",
+          "#FEE8EF"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Win Green",
+        "canonical": "#3E8E4F",
+        "tonalRamp": [
+          "#001101",
+          "#00300D",
+          "#145325",
+          "#2C783E",
+          "#569B62",
+          "#85BE8D",
+          "#B0DFB6",
+          "#D4FAD8"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Loss Red",
+        "canonical": "#D6453D",
+        "tonalRamp": [
+          "#210000",
+          "#4F0104",
+          "#811212",
+          "#B42C28",
+          "#DB594F",
+          "#F88A7E",
+          "#FEBFB7",
+          "#FEE9E6"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warning Orange",
+        "canonical": "#E07A1F",
+        "tonalRamp": [
+          "#1B0300",
+          "#3E1C00",
+          "#6B3400",
+          "#9B4E00",
+          "#C86F22",
+          "#E79962",
+          "#FEC29A",
+          "#FEEADD"
+        ]
+      },
+      "badge-pink": {
+        "role": "tertiary",
+        "displayName": "Badge Pink",
+        "canonical": "#BD4378",
+        "tonalRamp": [
+          "#20000C",
+          "#4A0327",
+          "#771C46",
+          "#A73568",
+          "#CD5E8B",
+          "#EB8CAF",
+          "#FFBAD2",
+          "#FFE7EF"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Aubergine Night",
+        "canonical": "#131117",
+        "tonalRamp": [
+          "#0B0B0D",
+          "#27262A",
+          "#46444A",
+          "#67656C",
+          "#8A888F",
+          "#AFADB3",
+          "#D2D0D5",
+          "#EFEEF2"
+        ]
+      },
+      "night-card": {
+        "role": "neutral",
+        "displayName": "Night Card",
+        "canonical": "#2A2531",
+        "tonalRamp": [
+          "#0C0A0F",
+          "#28252C",
+          "#47434D",
+          "#696371",
+          "#8C8694",
+          "#B0ABB7",
+          "#D3CFD9",
+          "#F0EDF5"
+        ]
+      },
+      "night-sunk": {
+        "role": "neutral",
+        "displayName": "Night Sunk",
+        "canonical": "#211D27",
+        "tonalRamp": [
+          "#0C0A0F",
+          "#28252C",
+          "#47434C",
+          "#68646F",
+          "#8B8792",
+          "#B0ACB6",
+          "#D2CFD8",
+          "#F0EDF4"
+        ]
+      },
+      "night-deep": {
+        "role": "neutral",
+        "displayName": "Night Deep",
+        "canonical": "#3A3443",
+        "tonalRamp": [
+          "#0C0A10",
+          "#28242E",
+          "#47424F",
+          "#696373",
+          "#8C8696",
+          "#B0ABB9",
+          "#D3CFDA",
+          "#F0ECF6"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#F6EEE0",
+        "tonalRamp": [
+          "#0D0B07",
+          "#2A261F",
+          "#49443B",
+          "#6C655A",
+          "#8F887D",
+          "#B3ADA3",
+          "#D5D0C8",
+          "#F2EEE7"
+        ]
+      },
+      "night-ink-soft": {
+        "role": "neutral",
+        "displayName": "Night Ink Soft",
+        "canonical": "#D9CFBF",
+        "tonalRamp": [
+          "#0E0B06",
+          "#2B261E",
+          "#4B4439",
+          "#6D6557",
+          "#90887B",
+          "#B4ADA1",
+          "#D6D0C6",
+          "#F3EEE6"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#A69C8E",
+        "tonalRamp": [
+          "#0E0B06",
+          "#2B261E",
+          "#4B443A",
+          "#6D6558",
+          "#90887B",
+          "#B4ADA2",
+          "#D6D0C7",
+          "#F3EEE6"
+        ]
+      },
+      "night-line-strong": {
+        "role": "neutral",
+        "displayName": "Night Line Strong",
+        "canonical": "#4C4555",
+        "tonalRamp": [
+          "#0C0A10",
+          "#28242E",
+          "#48424F",
+          "#696273",
+          "#8C8696",
+          "#B1ABB9",
+          "#D3CEDA",
+          "#F0ECF6"
+        ]
+      },
+      "night-edge": {
+        "role": "neutral",
+        "displayName": "Night Edge",
+        "canonical": "#0B0910",
+        "tonalRamp": [
+          "#0B0A0E",
+          "#27252B",
+          "#46444B",
+          "#67646E",
+          "#8A8791",
+          "#AEACB4",
+          "#D1D0D6",
+          "#EFEDF3"
+        ]
+      },
+      "night-ok": {
+        "role": "tertiary",
+        "displayName": "Night Win Green",
+        "canonical": "#6CC27D",
+        "tonalRamp": [
+          "#001101",
+          "#00300F",
+          "#0C5323",
+          "#25793C",
+          "#519C61",
+          "#82BF8C",
+          "#AEE0B5",
+          "#D2FBD7"
+        ]
+      },
+      "night-bad": {
+        "role": "tertiary",
+        "displayName": "Night Loss Red",
+        "canonical": "#F07A72",
+        "tonalRamp": [
+          "#220000",
+          "#4B0A0C",
+          "#772422",
+          "#A73E3A",
+          "#CD665F",
+          "#EB928A",
+          "#FFBFB8",
+          "#FFE9E6"
+        ]
+      },
+      "night-warn": {
+        "role": "tertiary",
+        "displayName": "Night Warning",
+        "canonical": "#F3A04D",
+        "tonalRamp": [
+          "#190500",
+          "#3C1E00",
+          "#653904",
+          "#92550D",
+          "#BD762B",
+          "#DD9F67",
+          "#F9C698",
+          "#FFEAD9"
+        ]
+      },
+      "night-logic-text": {
+        "role": "secondary",
+        "displayName": "Night Violet Text",
+        "canonical": "#A78BF0",
+        "tonalRamp": [
+          "#0F0225",
+          "#2B194E",
+          "#4B347B",
+          "#6D52AC",
+          "#9077CF",
+          "#B3A0EC",
+          "#D4C8FE",
+          "#EFEBFF"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Home greeting, two lines."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Vandaag card title; modal and featured titles at 850."
+      },
+      "section": {
+        "displayName": "Section",
+        "purpose": "Home section headings, sentence case; shelf headings at 17px."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Game card, mode card and me-chip names."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions and running text (system sans)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Tile names, tab labels, buttons, chips (rounded, 750)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Tile and mode subtitles, scores (muted, tabular)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "toy-sm",
+        "value": "0 2px 0 var(--edge)",
+        "purpose": "Ledge for chips, small and icon buttons, segmented controls, active tab."
+      },
+      {
+        "name": "toy",
+        "value": "0 3px 0 var(--edge)",
+        "purpose": "Default ledge for cards, buttons, shelf boxes, mode cards, search."
+      },
+      {
+        "name": "toy-up",
+        "value": "0 5px 0 var(--edge)",
+        "purpose": "Hover ledge; resting ledge of the Vandaag card."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 6px 0 var(--edge), 0 24px 48px -16px rgba(35, 31, 42, .35)",
+        "purpose": "Modals (dark: 0 24px 64px -16px rgba(0,0,0,.8))."
+      },
+      {
+        "name": "dock",
+        "value": "0 5px 0 var(--edge), 0 18px 40px -18px rgba(35, 31, 42, .45)",
+        "purpose": "Tab bar."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 4px var(--accent-soft), 0 3px 0 var(--edge)",
+        "purpose": "Focused search and text inputs."
+      },
+      {
+        "name": "illustration-drop",
+        "value": "drop-shadow(0 2px 0 rgba(35, 31, 42, .28))",
+        "purpose": "Filter on illustrated UI icons; rgba(0,0,0,.6) in dark."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "Card lift/sink and tile tilt."
+      },
+      {
+        "name": "press",
+        "value": "transform .1s, box-shadow .1s",
+        "purpose": "Buttons, chips and small controls sinking on press."
+      },
+      {
+        "name": "card-lift",
+        "value": "transform .14s var(--ease), box-shadow .14s var(--ease)",
+        "purpose": "Cards and mode cards lifting on hover."
+      },
+      {
+        "name": "tile-tilt",
+        "value": "transform .18s var(--ease); translateY(-3px) rotate(-3deg)",
+        "purpose": "Illustrated tile hover."
+      },
+      {
+        "name": "lv-bob",
+        "value": "1.6s ease-in-out infinite, translateY(-3px)",
+        "purpose": "Current level tile; disabled under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sheet",
+        "value": "520px"
+      },
+      {
+        "name": "stack",
+        "value": "560px"
+      },
+      {
+        "name": "feature-stack",
+        "value": "640px"
+      },
+      {
+        "name": "dock",
+        "value": "720px"
+      },
+      {
+        "name": "two-column",
+        "value": "900px"
+      },
+      {
+        "name": "container",
+        "value": "1080px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Game-yellow toy button; sinks on press.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Play now <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></button>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-btn{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 16px;border:2px solid var(--edge);border-radius:13px;background:var(--surface);color:var(--ink);font:750 15px var(--round);box-shadow:var(--toy);transition:transform .1s,box-shadow .1s,filter .15s;cursor:pointer;}.ds-btn:hover{transform:translateY(-1px);box-shadow:var(--toy-up);}.ds-btn:active{transform:translateY(3px);box-shadow:none;}.ds-btn:focus-visible{outline:3px solid var(--edge);outline-offset:3px;}.ds-btn-primary{background:var(--hi);color:var(--hi-ink);}.ds-btn-primary:hover{filter:brightness(1.04);}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Card-paper toy button.",
+      "html": "<button class=\"ds-btn2\">Surprise me</button>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-btn2{height:42px;padding:0 16px;border:2px solid var(--edge);border-radius:13px;background:var(--surface);color:var(--ink);font:750 15px var(--round);box-shadow:var(--toy);transition:transform .1s,box-shadow .1s,filter .15s;cursor:pointer;}.ds-btn2:hover{transform:translateY(-1px);box-shadow:var(--toy-up);}.ds-btn2:active{transform:translateY(3px);box-shadow:none;}.ds-btn2:focus-visible{outline:3px solid var(--edge);outline-offset:3px;}"
+    },
+    {
+      "name": "Category Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Pill filter with category swatch and count; active turns yellow.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip-on\">All <span class=\"ds-n\">56</span></button><button class=\"ds-chip\" style=\"--c:#7B5CC8\"><i class=\"ds-sw\"></i>Logic <span class=\"ds-n\">9</span></button></div>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-chips{display:flex;gap:6px}.ds-chip{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 13px;border:2px solid var(--edge);border-radius:99px;background:var(--surface);color:var(--ink);font:700 13.5px var(--round);box-shadow:var(--toy-sm);transition:transform .1s,box-shadow .1s,filter .15s;cursor:pointer;}.ds-chip[style*='--c']{background:color-mix(in srgb,var(--c) 18%,var(--surface));}.ds-chip:hover{transform:translateY(-1px);}.ds-chip:active{transform:translateY(2px);box-shadow:none;}.ds-chip:focus-visible{outline:3px solid var(--edge);outline-offset:2px;}.ds-chip-on{background:var(--hi);color:var(--hi-ink);}.ds-sw{width:10px;height:10px;background:var(--c);box-shadow:0 0 0 1.5px var(--edge);}.ds-n{min-width:20px;height:20px;padding:0 6px;margin-right:-6px;border-radius:99px;display:inline-grid;place-items:center;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--edge) 14%,transparent);}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "Outlined search with ledge; yellow halo on focus.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg><input placeholder=\"Search 56 games\"></label>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-search{position:relative;display:block;max-width:420px}.ds-search svg{position:absolute;left:15px;top:15px;color:#4A4352}.ds-search input{width:100%;box-sizing:border-box;height:50px;padding:0 16px 0 44px;border:2px solid var(--edge);border-radius:15px;background:var(--surface);color:var(--ink);font:15px system-ui,sans-serif;box-shadow:var(--toy);outline:none;transition:box-shadow .15s}.ds-search input:focus{box-shadow:0 0 0 4px rgba(242,198,65,.22),var(--toy);}"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tabbar",
+      "description": "Floating toy dock; active tab is a yellow pill.",
+      "html": "<nav class=\"ds-tabbar\"><a class=\"ds-on\" href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 11 12 4l9 7v9H3z\"/></svg><span>Play</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M9 3v4M15 3v4\"/></svg><span>Today</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"><circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.5-4.8-3.6-5.6\"/></svg><span>Together</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 20h4L19 9l-4-4L4 16z\"/></svg><span>Make</span></a><a href=\"#\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8\"/></svg><span>Me</span></a></nav>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-tabbar{display:flex;justify-content:space-around;gap:2px;padding:6px;max-width:420px;background:var(--surface);border:2px solid var(--edge);border-radius:22px;box-shadow:var(--toy-up),0 18px 40px -18px rgba(35,31,42,.45)}.ds-tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 4px 5px;border:2px solid transparent;border-radius:15px;color:var(--muted);text-decoration:none;font:750 11px/1.2 var(--round);transition:color .15s,background-color .15s}.ds-tabbar a:hover{color:var(--ink)}.ds-tabbar a:active{transform:translateY(1px)}.ds-tabbar a:focus-visible{outline:3px solid var(--edge);outline-offset:1px}.ds-tabbar a.ds-on{color:var(--hi-ink);background:var(--hi);border-color:var(--edge);box-shadow:var(--toy-sm)}"
+    },
+    {
+      "name": "Vandaag Card",
+      "kind": "card",
+      "refersTo": "today-card",
+      "description": "The one committed yellow field: daily path of game tiles and an ink go button.",
+      "html": "<section class=\"ds-today\"><div class=\"ds-td-head\"><div><h2>Today</h2><p>Challenge #412 · the same puzzles for everyone</p></div><span class=\"ds-streak\"><b>7</b><small>days</small></span></div><ol class=\"ds-path\"><li><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Sudoku</b></li><li class=\"ds-next\"><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Wordle</b></li><li><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Nonogram</b></li></ol><button class=\"ds-go\">Play Wordle</button></section>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-today{position:relative;max-width:420px;padding:16px 16px 14px;border:2px solid var(--edge);border-radius:22px;background:var(--hi) radial-gradient(rgba(35,31,42,.07) 1.2px,transparent 1.4px);background-size:18px 18px;color:#231F2A;box-shadow:var(--toy-up);overflow:hidden}.ds-today::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,.28),transparent 42%);pointer-events:none}.ds-td-head{position:relative;display:flex;justify-content:space-between;gap:12px}.ds-td-head h2{margin:0;font:900 24px/1.1 var(--round)}.ds-td-head p{margin:3px 0 0;font:600 13px system-ui,sans-serif;color:#4A3D1C}.ds-streak{display:flex;flex-direction:column;align-items:center;min-width:58px;padding:5px 8px 6px;border:2px solid #231F2A;border-radius:14px;background:#FFFCF5;box-shadow:0 2px 0 #231F2A;line-height:1}.ds-streak b{font:900 21px/1 var(--round)}.ds-streak small{font:750 10.5px var(--round);color:#6B6257}.ds-path{position:relative;list-style:none;margin:14px 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.ds-path::before{content:'';position:absolute;left:17%;right:17%;top:33px;border-top:3px dashed rgba(35,31,42,.45)}.ds-path li{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px}.ds-path b{font:800 13px/1.2 var(--round)}.ds-path svg{transition:transform .18s var(--ease)}.ds-next svg{transform:scale(1.1)}.ds-path li:hover svg{transform:translateY(-3px) rotate(-3deg)}.ds-go{position:relative;width:100%;height:42px;border:2px solid #231F2A;border-radius:13px;background:#231F2A;color:#FBF6EA;font:750 15px var(--round);box-shadow:0 3px 0 rgba(35,31,42,.45);cursor:pointer;transition:transform .1s,box-shadow .1s,filter .15s}.ds-go:hover{filter:brightness(1.15)}.ds-go:active{transform:translateY(3px);box-shadow:none}.ds-go:focus-visible{outline:3px solid #FFFCF5;outline-offset:2px}"
+    },
+    {
+      "name": "Game Tile Shelf",
+      "kind": "custom",
+      "refersTo": "game-tile",
+      "description": "Frameless illustrated tiles in a flickable shelf under a swatch heading.",
+      "html": "<div class=\"ds-shelf\"><h3><i style=\"background:#7B5CC8\"></i>Logic</h3><div class=\"ds-row\"><button class=\"ds-tile\"><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Murderdoku</b><small>Best 4:12</small></button><button class=\"ds-tile\"><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Sudoku</b><small>12 plays</small></button><button class=\"ds-tile\"><svg viewBox=\"0 0 48 48\" width=\"66\" height=\"66\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><b>Kakuro</b><small>Logic</small></button></div></div>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-shelf h3{display:flex;align-items:center;gap:9px;margin:0 0 4px;font:850 17px/1.2 var(--round);color:var(--ink)}.ds-shelf h3 i{width:13px;height:13px;border-radius:50%;border:2px solid var(--edge)}.ds-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 10px}.ds-tile{flex:none;width:90px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:2px 0 4px;background:none;border:0;border-radius:14px;color:var(--ink);cursor:pointer;text-align:center}.ds-tile svg{transition:transform .18s var(--ease)}.ds-tile:hover svg{transform:translateY(-3px) rotate(-3deg)}.ds-tile:active svg{transform:translateY(2px) scale(.96)}.ds-tile:focus-visible{outline:3px solid var(--edge);outline-offset:2px}.ds-tile b{font:750 12.5px/1.2 var(--round)}.ds-tile small{font-size:11px;color:var(--muted)}"
+    },
+    {
+      "name": "Mode Card",
+      "kind": "card",
+      "refersTo": "mode-card",
+      "description": "Outlined card tinted with its mode colour; illustrated icon, title, subtitle.",
+      "html": "<button class=\"ds-mode\" style=\"--m:#2E9C9A\"><span class=\"ds-mi\"></span><span><b>Game night</b><small>2 to 8 players, one device</small></span></button>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-mode{display:flex;align-items:center;gap:10px;padding:9px 16px 9px 9px;min-width:190px;border:2px solid var(--edge);border-radius:16px;background:color-mix(in srgb,var(--m) 13%,var(--surface));color:var(--ink);box-shadow:var(--toy);cursor:pointer;text-align:left;transition:transform .14s var(--ease),box-shadow .14s var(--ease)}.ds-mode:hover{transform:translateY(-2px);box-shadow:var(--toy-up)}.ds-mode:active{transform:translateY(3px);box-shadow:none}.ds-mode:focus-visible{outline:3px solid var(--edge);outline-offset:3px}.ds-mi{width:44px;height:44px;border-radius:11px;background:var(--m);border:2px solid var(--edge);flex:none}.ds-mode>span:last-child{display:flex;flex-direction:column}.ds-mode b{font:800 15px/1.2 var(--round)}.ds-mode small{font-size:12px;color:var(--muted)}"
+    },
+    {
+      "name": "Game Card",
+      "kind": "card",
+      "refersTo": "game-card",
+      "description": "Grid card used for search and category results.",
+      "html": "<div class=\"ds-card\"><svg viewBox=\"0 0 48 48\" width=\"50\" height=\"50\"><rect x=\"1\" y=\"1\" width=\"46\" height=\"46\" rx=\"11\" fill=\"#7B5CC8\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M12 2h21L2 33V12A10 10 0 0 1 12 2z\" fill=\"rgba(255,255,255,.12)\"/><ellipse cx=\"24\" cy=\"37\" rx=\"11\" ry=\"2.6\" fill=\"rgba(35,31,42,.24)\"/><rect x=\"14\" y=\"13\" width=\"20\" height=\"22\" rx=\"4\" fill=\"#FBF6EA\" stroke=\"#231F2A\" stroke-width=\"2\"/><path d=\"M19 20h10M19 25h10M19 30h6\" stroke=\"#231F2A\" stroke-width=\"1.5\" stroke-linecap=\"round\"/></svg><div><h3>Murderdoku</h3><p>Find the culprit on the grid.</p></div><div class=\"ds-meta\">Best <b>4:12</b></div></div>",
+      "css": ":host{--edge:#231F2A;--ink:#231F2A;--surface:#FFFCF5;--surface-2:#F7F0E2;--muted:#6B6257;--hi:#F2C641;--hi-ink:#231F2A;--toy:0 3px 0 var(--edge);--toy-up:0 5px 0 var(--edge);--toy-sm:0 2px 0 var(--edge);--round:Nunito,ui-rounded,'SF Pro Rounded',system-ui,sans-serif;--ease:cubic-bezier(.2,.8,.2,1);} .ds-card{display:flex;flex-direction:column;gap:12px;max-width:240px;min-height:160px;padding:16px;border:2px solid var(--edge);border-radius:16px;background:var(--surface);box-shadow:var(--toy);cursor:pointer;transition:transform .14s var(--ease),box-shadow .14s var(--ease)}.ds-card:hover{transform:translateY(-2px);box-shadow:var(--toy-up)}.ds-card:active{transform:translateY(3px);box-shadow:none}.ds-card h3{margin:0;font:800 16.5px var(--round);color:var(--ink)}.ds-card p{margin:3px 0 0;font:13px/1.4 system-ui,sans-serif;color:var(--muted)}.ds-meta{margin-top:auto;font-size:12px;color:var(--muted)}.ds-meta b{color:var(--ink)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Toy Box on the Kitchen Table",
+    "overview": "Every surface in Playdeck is a toy you could pick up: a flat, saturated object with a 2px ink outline, sitting on a hard ink ledge that it sinks into when pressed. The ground is warm paper with a faint dot grid in light mode and an aubergine night in dark mode. The language is taken directly from the illustrated game icons (one object on a coloured 48-unit tile, ink outline, light diagonal highlight, soft ground shadow), and the shell is drawn to match them rather than the other way round.\n\nDensity is phone-first and generous: one column with a 20px gutter, a 1080px cap on desktop, horizontal shelves you flick through instead of endless grids, and a fixed toy tab bar at the bottom. Colour carries meaning: seven category colours identify game families everywhere, game-yellow marks the one thing that is selected or happening today, and ink does all structural work (outlines, shadows, text).\n\nThe toy look is a binding brand commitment (PRODUCT.md): dark outlines, hard shadows underneath, illustrated tiles, saturated category colours, a warm paper light theme and a dark theme.",
+    "keyCharacteristics": [
+      "2px ink outline on every interactive surface; 2.5px on modals.",
+      "Hard, unblurred ink shadow straight down (2, 3 or 5px) as the only depth cue; pressing removes it.",
+      "Rounded display face (Nunito, self-hosted) for headings, labels, buttons and numbers; a neutral system sans for running text.",
+      "Saturated category colours shared between icons, chips, shelves and mode cards.",
+      "Game-yellow as the single \"selected / today\" highlight.",
+      "Paper with an 18px dot grid as the page ground."
+    ],
+    "rules": [
+      {
+        "name": "The One Yellow Field Rule",
+        "body": "On the home screen the Vandaag card is the only surface fully filled with game-yellow, with ink text in both themes. Elsewhere yellow appears only on the single selected item in a group.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Means Family Rule",
+        "body": "A category colour always identifies the same game family; modes borrow a category colour through `--m` and never invent new hues.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ink Does Structure Rule",
+        "body": "Outlines and shadows are always ink (`--edge`), never a darker tint of the fill.",
+        "section": "colors"
+      },
+      {
+        "name": "The Rounded Voice Rule",
+        "body": "Headings, buttons, chips, tab labels, tile names and every displayed number use the rounded face; the system sans is reserved for sentences and captions.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy Weight Rule",
+        "body": "Rounded text sits at 750 or heavier; lighter weights of Nunito are not used.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sink On Press Rule",
+        "body": "Every pressable surface translates down by its shadow depth and drops its shadow on `:active`.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Blur At Rest Rule",
+        "body": "Blurred shadows appear only under floating layers, always paired with the hard ledge.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do give every raised, pressable surface a 2px ink outline and a hard ink ledge (2, 3 or 5px), and make it sink and lose the ledge on press.",
+      "Do take colours from the category set and game-yellow; mix tints with `color-mix` over card-paper (13 to 30%).",
+      "Do keep text on game-yellow in ink in both themes.",
+      "Do draw new icons and illustrations as the game icons are drawn: a coloured tile, one object, a 2px #231F2A outline, a light diagonal highlight and a soft ground shadow.",
+      "Do set headings, labels, buttons and numbers in the rounded face at 750 or heavier, with tabular figures for scores and counts.",
+      "Do lay rows out as horizontal, edge-bleeding shelves on phones so the screen holds 100 to 200 games without changing layout.",
+      "Do switch locked or unearned items to a dashed outline with no shadow."
+    ],
+    "donts": [
+      "Don't use blurred or ambient shadows on resting surfaces; soft shadow only accompanies the ledge on floating layers.",
+      "Don't fill a second surface on the same screen with game-yellow next to the Vandaag card.",
+      "Don't outline raised objects with the `line` colours or a darker tint of their fill; outlines are ink.",
+      "Don't use light weights of the rounded face or set running text in it.",
+      "Don't introduce colours outside the category set, game-yellow, the status colours and the paper/night neutrals.",
+      "Don't put white text on trivia pink; use badge-pink."
+    ]
+  }
+}

@@ -9,8 +9,9 @@ licence. The app shows them under Settings → Credits (`#/credits`), except the
 | --- | --- | --- |
 | `js/vendor/qrcode.js` | [QR Code Generator for JavaScript](https://github.com/kazuhikoarase/qrcode-generator), Kazuhiko Arase | MIT |
 | `js/vendor/jsqr.js` | [jsQR](https://github.com/cozmo/jsQR), Cosmo Wolfe | Apache License 2.0 |
+| `fonts/nunito-*.woff2` | [Nunito](https://github.com/googlefonts/nunito), Vernon Adams and the Nunito project authors | SIL Open Font License 1.1 |
 
-Both files are included unmodified and are excluded from linting and code scanning.
+The code files are included unmodified and are excluded from linting and code scanning.
 
 ## Word lists
 
