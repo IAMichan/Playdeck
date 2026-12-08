@@ -156,10 +156,13 @@ test('without signing in you see the leaderboard and your place, but your score 
 test('once signed in, the first attempt goes to the leaderboard', async ({ page, context }) => {
   const calls = await dailyBoardServer(context);
   await skipIntros(page);
-  await page.addInitScript(() => localStorage.setItem('playdeck-cloud:session', JSON.stringify({ access_token: 'user-token', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 900, user: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'test@example.com' } })));
+  // played first without an account, then signed in: the next start sends it. (Setting the result after the app
+  // has started raced its catch-up timer, which on a slow load such as live had already fired.)
   await page.goto('./#/');
   const id = await page.evaluate(playedDaily);
+  await page.addInitScript(() => localStorage.setItem('playdeck-cloud:session', JSON.stringify({ access_token: 'user-token', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 900, user: { id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', email: 'test@example.com' } })));
   await page.goto('./#/daily');
+  await page.reload();
   await expect.poll(() => calls.filter((c) => c.startsWith('sk_submit_daily')).length).toBe(1);
   await expect.poll(() => page.evaluate((g) => App.progress.dailyResult(g).sent, id)).toBe(true);
   await expect(page.locator('.board-wrap .lb-row.local')).toHaveCount(0);
