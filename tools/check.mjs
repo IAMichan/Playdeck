@@ -68,6 +68,7 @@ try {
 try { gamesMeta(); } catch (e) { errors.push(e.message); }
 
 // a committed hash causes a conflict on every pull request again; the build fills it in
+if (!sw.includes('const HASHES = {};')) errors.push('sw.js: set HASHES back to {}. The hashes are added automatically in the build (tools/hashes.mjs).');
 if (!sw.includes("const VERSION = 'dev';")) errors.push("sw.js: set VERSION back to 'dev'. The cache version is added automatically in the build (tools/version.mjs).");
 const version = siteVersion();
 

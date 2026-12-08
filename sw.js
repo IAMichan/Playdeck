@@ -1,10 +1,14 @@
 /* Service worker: makes Playdeck fully offline.
-   - On install: caches the shell and every game from js/games/registry.js.
-   - After that stale-while-revalidate: serve from the cache, update in the background.
+   - On install: caches the shell and every game from js/games/registry.js. Files whose hash (HASHES) is the same as
+     in the previous version are copied from its cache: an update only downloads what really changed.
+   - After that cache first: a published version never changes, so its files come from the cache without asking the
+     network (a new version arrives as a new sw.js). Without HASHES (in the repository, 'dev') it is
+     stale-while-revalidate: serve from the cache, update in the background.
    - Own files only (GET, same origin); traffic to the server always goes live.
-   VERSION stays 'dev' in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
-   of all site files here (tools/version.mjs). Don't edit this line by hand. */
+   VERSION stays 'dev' and HASHES stays {} in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
+   of all site files and one per cached file here (tools/version.mjs, tools/hashes.mjs). Don't edit these lines by hand. */
 const VERSION = 'dev';
+const HASHES = {};
 importScripts('js/games/registry.js');
 const META = 'playdeck-meta';
 
@@ -25,6 +29,9 @@ const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 
 const ALL = SHELL.concat(GAMES);
 const OWN = (k) => k !== META && k !== VERSION;
+const PINNED = Object.keys(HASHES).length > 0; // a published version: its files are fixed
+const IS_FILE = new Set(ALL);
+const MANIFEST = '__hashes'; // in every version's cache: the HASHES its files were cached with
 // Plane Wi-Fi or a hotel network without internet can let a request hang for minutes: give up in time.
 function timed(req, ms) {
   const ctl = new AbortController();
@@ -53,6 +60,22 @@ async function fill(cache, list) {
   }));
   return missing;
 }
+/** Copies the files that didn't change from an older version's cache; returns the files still to download. */
+async function reuse(cache, list) {
+  if (!PINNED) return list;
+  const todo = new Set(list);
+  for (const k of (await caches.keys()).filter(OWN)) {
+    const old = await caches.open(k);
+    const m = await old.match(MANIFEST);
+    const was = m ? await m.json().catch(() => ({})) : {};
+    for (const u of [...todo]) {
+      if (!HASHES[u] || was[u] !== HASHES[u]) continue;
+      const res = await old.match(u, { ignoreSearch: true });
+      if (res) { await cache.put(u, res); todo.delete(u); }
+    }
+  }
+  return [...todo];
+}
 /** Which files of the app are not in the cache (yet). */
 async function missingFiles() {
   const cache = await caches.open(VERSION);
@@ -64,7 +87,8 @@ async function missingFiles() {
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    const missing = await fill(cache, ALL);
+    const missing = await fill(cache, await reuse(cache, ALL));
+    if (PINNED) await cache.put(MANIFEST, new Response(JSON.stringify(HASHES), { headers: { 'Content-Type': 'application/json' } }));
     // An update with a file missing (a bad connection) waits: the previous, complete version keeps
     // working offline and the browser tries the update again later. Old and new files are never mixed.
     // A first install carries on with what it has; the app fills the gaps later (message 'repair').
@@ -120,6 +144,8 @@ self.addEventListener('fetch', (e) => {
     const nav = req.mode === 'navigate';
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));
+    // a published version: a cached file is final, no need to ask the network again
+    if (hit && PINNED && (nav || IS_FILE.has(url.pathname.slice(new URL(self.registration.scope).pathname.length)))) return hit;
     const fresh = timed(req, hit ? 30000 : 8000).then((res) => {
       if (res && res.ok && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
       return res;

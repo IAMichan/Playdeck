@@ -11,6 +11,7 @@ import { root, swSource } from './version.mjs';
 import { renderIndex, robotsTxt, sitemapXml } from './seo.mjs';
 import { securityHeaders, securityTxt } from './headers.mjs';
 import { metaSource } from './meta.mjs';
+import { fileHashes } from './hashes.mjs';
 
 const port = Number(process.argv[2] || process.env.PORT || 3000);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
@@ -34,7 +35,7 @@ createServer(async (req, res) => {
   catch { if (!extname(path)) file = join(root, 'index.html'); }
   try {
     // sw.js with a fresh cache version, just like in dist/: so the browser picks up every change
-    const body = file === join(root, 'sw.js') ? swSource() : file === join(root, 'index.html') ? renderIndex() : await readFile(file);
+    const body = file === join(root, 'sw.js') ? swSource(fileHashes()) : file === join(root, 'index.html') ? renderIndex() : await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(body);
   } catch { res.writeHead(404); res.end('Not found'); }

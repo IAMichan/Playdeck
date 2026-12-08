@@ -53,3 +53,25 @@ test('the home screen starts without loading game files, and a game loads when i
   await expect(page.locator('.stage .choice').first()).toBeAttached();
   expect(loaded.filter((id) => !featured.includes(id))).toEqual(['sudoku']);
 });
+
+test('an installed version serves its files from the cache without asking the network again @chromium-only', async ({ page, context }) => {
+  await skipIntros(page);
+  await page.goto('./#/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => page.evaluate(() => App.offline.ask('status').then((s) => s && s.missing.length)), { timeout: 30_000 }).toBe(0);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // the cache knows which version of every file it holds, so the next update only fetches what changed
+  const pinned = await page.evaluate(async () => {
+    for (const k of await caches.keys()) { const r = await (await caches.open(k)).match('__hashes'); if (r) return Object.keys(await r.json()).length; }
+    return 0;
+  });
+  expect(pinned).toBeGreaterThan(50);
+  const fetched = [];
+  context.on('request', (r) => { if (r.serviceWorker() && /\/(js|css)\//.test(r.url())) fetched.push(r.url()); });
+  await page.reload();
+  await expect(page.locator('.grid .card').first()).toBeVisible();
+  await page.goto('./#/sudoku');
+  await expect(page.locator('.stage .choice').first()).toBeAttached();
+  expect(fetched).toEqual([]);
+});
