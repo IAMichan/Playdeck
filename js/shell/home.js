@@ -129,6 +129,17 @@
     const hr = new Date().getHours();
     const greet = hr < 6 ? T('Good night', 'Goedenacht') : hr < 12 ? T('Good morning', 'Goedemorgen') : hr < 18 ? T('Good afternoon', 'Goedemiddag') : T('Good evening', 'Goedenavond');
     const showExtras = !query && filter === 'all';
+    // Sections between the search field and the grid. Hidden live while typing, so
+    // results show right under the field (on phones they otherwise land below the fold).
+    const extras = [];
+    const extra = (node) => (extras.push(node), node);
+    const onSearch = (e) => {
+      query = e.target.value;
+      fill();
+      const hide = !!query.trim() || filter !== 'all';
+      extras.forEach((el) => (el.hidden = hide));
+      if (hide && matchMedia('(max-width: 720px)').matches) e.target.closest('.search').scrollIntoView({ block: 'start' });
+    };
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
@@ -137,13 +148,12 @@
         h('p', null, T(`${games.length} games. No account, no ads, no internet needed.`, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.'))),
       showExtras ? playStrip() : null,
       h('div', { class: 'search' }, icon('search'),
-        h('input', { type: 'search', placeholder: T('Search for a game…', 'Zoek een spel…'), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: (e) => { query = e.target.value; fill(); } }),
+        h('input', { type: 'search', placeholder: T('Search for a game…', 'Zoek een spel…'), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),
         h('kbd', null, '/')),
-      showExtras && featured ? [h('div', { class: 'section-h' }, h('h2', null, T('Featured', 'Uitgelicht'))), featuredCard(featured)] : null,
-      showExtras && recent.length ? [
+      showExtras && featured ? extra(h('div', null, h('div', { class: 'section-h' }, h('h2', null, T('Featured', 'Uitgelicht'))), featuredCard(featured))) : null,
+      showExtras && recent.length ? extra(h('div', null,
         h('div', { class: 'section-h' }, h('h2', null, T('Continue playing', 'Verder spelen'))),
-        h('div', { class: 'recent' }, recent.map((g) => h('div', { class: 'recent-item', onclick: () => S.go('#/' + g.id) }, S.gameIcon(g), h('b', null, g.name)))),
-      ] : null,
+        h('div', { class: 'recent' }, recent.map((g) => h('div', { class: 'recent-item', onclick: () => S.go('#/' + g.id) }, S.gameIcon(g), h('b', null, g.name)))))) : null,
       h('div', { class: 'section-h' }, h('h2', null, T('All games', 'Alle spellen'))),
       chips,
       h('div', { style: { height: '12px' } }),
