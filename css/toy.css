@@ -556,3 +556,10 @@ body.has-tabs #toasts { bottom: calc(100px + var(--safe-b)); }
 @media (hover: hover) and (pointer: fine) { .shelf-nav { display: inline-flex; } }
 .tg-wide { grid-template-columns: minmax(0, 1fr); }
 .tg-wide .tg-card { min-height: 110px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 14px; }
+
+/* keyboard focus on the home screen's frameless controls */
+.tile:focus-visible, .td-step button:focus-visible, .td-week:focus-visible, .mode:focus-visible, .tg-card:focus-visible, .me-chip:focus-visible,
+.tabbar a:focus-visible, .shelf-nav button:focus-visible, .more:focus-visible {
+  outline: 3px solid var(--c-puzzle); outline-offset: 3px;
+}
+.today .td-step button:focus-visible, .today .td-week:focus-visible, .today .td-go:focus-visible { outline-color: #231F2A; }
