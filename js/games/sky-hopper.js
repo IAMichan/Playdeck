@@ -15,6 +15,7 @@
 
   App.register({
     id: 'sky-hopper', name: 'Sky Hopper', cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Tap to stay in the air and fly through the gaps.', 'Tik om in de lucht te blijven en vlieg door de openingen.'),
     tags: 'vliegen tikken one tap fly copter arcade gaten gaps',
     daily: true,

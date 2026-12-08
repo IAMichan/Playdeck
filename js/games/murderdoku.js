@@ -518,6 +518,7 @@
 
   App.register({
     id: 'murderdoku',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Murderdoku', 'Moorddoku'),
     cat: 'logic',
     badge: T('New', 'Nieuw'),

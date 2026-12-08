@@ -82,6 +82,7 @@
 
   App.register({
     id: 'brick-breaker', name: T('Brick Breaker', 'Steenbreker'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Bounce the ball off the bricks and clear every level.', 'Kaats de bal tegen de stenen en ruim elk level op.'),
     tags: 'breakout arkanoid bricks',
     daily: true,

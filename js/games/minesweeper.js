@@ -101,6 +101,7 @@
 
   App.register({
     id: 'minesweeper', name: T('Minesweeper', 'Mijnenveger'), cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,

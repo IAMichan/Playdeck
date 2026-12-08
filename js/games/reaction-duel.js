@@ -106,6 +106,7 @@
 
   App.register({
     id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
     duel: false,

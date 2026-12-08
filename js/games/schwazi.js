@@ -49,6 +49,7 @@
 
   App.register({
     id: 'schwazi',
+    by: 'IAMichan', added: '2026-12-07',
     name: 'Schwazi',
     cat: 'arcade',
     surprise: false, // a picker for a group, not a round you finish: not for 'Surprise me'

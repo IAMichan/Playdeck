@@ -287,6 +287,7 @@
   const game = App.registerBoardGame({
     undo: false,
     id: 'crazy-eights', name: T('Crazy Eights', 'Pesten'), cat: 'cards',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('The classic card game: who gets rid of their cards first?', 'Het klassieke kaartspel: wie is als eerste door zijn kaarten heen?'),
     tags: 'kaarten pestkaarten uno eenentwintigen cards crazy eights pesten',
     icon: '<rect x="3.5" y="5" width="10" height="14" rx="1.8" transform="rotate(-10 8.5 12)"/><rect x="10" y="4.5" width="10" height="14" rx="1.8" transform="rotate(8 15 11.5)"/><path d="M15.2 9.3c-.6-.8-2-.4-1.7.7.2.8 1.7 1.8 1.7 1.8s1.5-1 1.7-1.8c.3-1.1-1.1-1.5-1.7-.7z"/>',

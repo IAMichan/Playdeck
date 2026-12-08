@@ -87,6 +87,7 @@
 
   App.register({
     id: 'darts',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Darts', 'Darts'),
     cat: 'arcade',
     desc: T('Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online.', 'Vaste hand, scherp mikken. Speel 301, 501 of de klok rond, tegen de computer, samen of online.'),

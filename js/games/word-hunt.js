@@ -99,6 +99,7 @@
 
   App.register({
     id: 'word-hunt', name: T('Word Hunt', 'Woordjacht'), cat: 'words',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Find the five-letter word in six tries.', 'Vind het woord van vijf letters in zes pogingen.'),
     tags: T('lingo wordle word guess letters', 'lingo wordle woord raden letters'),
     daily: true,

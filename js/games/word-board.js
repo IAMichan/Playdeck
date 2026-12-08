@@ -377,6 +377,7 @@
   const game = App.registerBoardGame({
     undo: false,
     id: 'word-board', name: T('Word Board', 'Woordbord'), cat: 'words',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Place letters on the board and cross words with your opponent.', 'Leg letters op het bord en kruis woorden met je tegenstander.'),
     tags: T('words letters crossword board game tiles rack', 'woorden letters kruiswoord bordspel tegels rek'),
     badge: T('New', 'Nieuw'),

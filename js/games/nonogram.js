@@ -204,6 +204,7 @@
   })();
   App.register({
     id: 'nonogram', name: 'Nonogram', cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,

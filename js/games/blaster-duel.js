@@ -42,6 +42,7 @@
 
   App.register({
     id: 'blaster-duel',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Blaster Duel', 'Schietduel'),
     cat: 'arcade',
     desc: T('Two screens face to face: your shots fly off your screen and onto theirs.', 'Twee schermen tegenover elkaar: jouw schoten vliegen van je scherm naar dat van de ander.'),

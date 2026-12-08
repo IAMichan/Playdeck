@@ -89,6 +89,7 @@
 
   App.register({
     id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
     daily: true,

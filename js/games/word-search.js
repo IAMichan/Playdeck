@@ -127,6 +127,7 @@
 
   App.register({
     id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,

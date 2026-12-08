@@ -68,6 +68,7 @@
 
   App.register({
     id: 'reflex', name: 'Reflex', cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
     daily: true,

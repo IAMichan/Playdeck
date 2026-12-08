@@ -35,6 +35,7 @@
 
   App.register({
     id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },

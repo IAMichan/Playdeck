@@ -35,6 +35,7 @@
 
   App.register({
     id: 'transit', name: T('Transit', 'Spitsuur'), cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Draw metro lines and get every passenger home on time.', 'Teken metrolijnen en breng elke reiziger op tijd thuis.'),
     tags: 'metro trein lijnen netwerk stad reizigers subway train lines network city passengers strategy',
     daily: true,

@@ -495,6 +495,7 @@
   /* ---------- the game ---------- */
   App.register({
     id: 'escape-room',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Escape room', 'Escaperoom'),
     cat: 'logic',
     surprise: false, // needs 2 to 6 devices: not for 'Surprise me'

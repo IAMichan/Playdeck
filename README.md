@@ -76,6 +76,9 @@ App.register({
   cat: 'puzzle',                // required: logic | puzzle | words | arcade | board | cards | trivia
                                 //   (internal keys; display with App.catLabel(cat))
   desc: T('One sentence.', 'Eén zin.'),  // required
+  by: 'your-github-name',       // required by tools/check.mjs: your GitHub username, or a list of them
+  added: '2026-12-07',          // required by tools/check.mjs: the day the game was added
+                                //   → shown with the game, in the changelog (#/changelog) and the credits (#/credits)
   icon: '<path d="…"/>',        // required: SVG content, viewBox 0 0 24 24, stroke 1.8
   mount(root, ctx) {},          // required: build the game in root
 
@@ -99,6 +102,7 @@ App.register({
     worlds: [[T('Beginner', 'Begin'), 1], [T('Advanced', 'Gevorderd'), 21], [T('Expert', 'Expert'), 41]],
     get: (n) => ({ options: { level: n < 20 ? 'easy' : 'hard' }, goal: T('Solve within 3 minutes', 'Los op binnen 3 minuten'), stars: [300, 180, 120] }),
   },
+  credits: T('Sounds by …', 'Geluiden van …'),  // optional thanks: inspiration, sounds, word lists by others
   art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
 });
 ```

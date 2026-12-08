@@ -115,6 +115,7 @@
 
   App.register({
     id: 'binairo', name: 'Binairo', cat: 'logic',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,

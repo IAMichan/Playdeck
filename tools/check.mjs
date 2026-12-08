@@ -2,6 +2,7 @@
 /* Check before you publish:  node tools/check.mjs
    - syntax of all JavaScript
    - every game in js/games/registry.js has a file, and every game file is in the list
+   - every game names its maker (by) and the day it was added (added), for the changelog and credits
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -42,8 +43,14 @@ for (const m of ['games', 'tiles', 'jsonld']) {
   if (!new RegExp(`<!-- ${m}:start --><!-- ${m}:end -->`).test(html)) errors.push(`index.html: <!-- ${m}:start --><!-- ${m}:end --> is missing or not empty (the build fills it)`);
 }
 try {
-  const seen = games().map((g) => g.id);
+  const list = games(), seen = list.map((g) => g.id);
   ids.filter((id) => !seen.includes(id)).forEach((id) => errors.push(`welcome page: ${id}.js could not be read (tools/seo.mjs)`));
+  // credits: every game names its maker and the day it was added (changelog and credits in Settings)
+  for (const g of list) {
+    const by = [].concat(g.by || []);
+    if (!by.length || by.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${g.id}.js: set "by" to your GitHub username (or a list of them), for the credits`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(g.added || '')) errors.push(`${g.id}.js: set "added" to the date you added the game, as 'YYYY-MM-DD', for the changelog`);
+  }
   renderIndex(html);
 } catch (e) { errors.push('welcome page: ' + e.message); }
 

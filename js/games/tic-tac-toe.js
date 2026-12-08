@@ -154,6 +154,7 @@
 
   const game = App.registerBoardGame({
     id: 'tic-tac-toe', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
     tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',

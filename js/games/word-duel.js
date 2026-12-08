@@ -104,6 +104,7 @@
 
   App.register({
     id: 'word-duel', name: T('Word Duel', 'Woordduel'), cat: 'words',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Seven letters, ninety seconds: make as many words as you can.', 'Zeven letters, negentig seconden: vorm zoveel mogelijk woorden.'),
     tags: T('words letters anagram time race', 'woorden letters anagram tijd race'),
     badge: T('New', 'Nieuw'),

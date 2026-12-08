@@ -70,6 +70,7 @@
 
   App.register({
     id: 'sequence', name: T('Sequence', 'Reeks'), cat: 'arcade',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
     daily: true,
