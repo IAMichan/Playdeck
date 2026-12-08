@@ -17,3 +17,10 @@ export function watchErrors(page) {
 export async function skipIntros(page) {
   await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), gameIds);
 }
+
+/** Games load lazily (js/core/loader.js): load these game files before a test reads their internals (App.byId.x.rules). */
+export async function loadGames(page, ids) {
+  await page.waitForFunction(() => window.App && App.loadGame);
+  const ok = await page.evaluate((ids) => Promise.all(ids.map((id) => App.loadGame(id))).then((gs) => gs.every(Boolean)), ids);
+  if (!ok) throw new Error('could not load ' + ids.join(', '));
+}

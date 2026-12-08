@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, skipIntros } from './helpers.mjs';
+import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Kakuro: generated puzzles are unique, generation is quick and deterministic, and solving via the number pad finishes.
    Letter Lock: per-letter feedback (including duplicates), word validation, winning, both languages. */
@@ -8,7 +8,7 @@ async function open(page, lang) {
   if (lang) await page.addInitScript((l) => localStorage.setItem('playdeck:lang', JSON.stringify(l)), lang);
   await skipIntros(page);
   await page.goto('./');
-  await page.waitForFunction(() => window.App && App.byId && App.byId.kakuro && App.byId['letter-lock']);
+  await loadGames(page, ['kakuro', 'letter-lock']);
 }
 
 

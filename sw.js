@@ -17,7 +17,7 @@ const SHELL = [
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
   'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/loader.js', 'js/core/cloud.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
-  'js/games/registry.js',
+  'js/games/registry.js', 'js/games/meta.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
   'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/credits.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
 ];

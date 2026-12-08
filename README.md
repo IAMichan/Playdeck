@@ -108,8 +108,14 @@ App.register({
     { by: 'your-github-name', date: '2026-12-09', what: T('Added a hard mode', 'Moeilijke stand toegevoegd') },
   ],                            //   → shown in the game's settings (gear at the top), the changelog and the credits
   art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
+  needs: ['chess'],             // only if your file uses another game's file (App.chess): that one loads first
 });
 ```
+
+**Games load lazily.** The build (`tools/meta.mjs`) runs every game once and writes the data fields above into
+`js/games/meta.js`; the app starts on that alone and only loads `js/games/<id>.js` when the game opens. So keep
+`name`, `desc`, `levels.count`/`worlds` and `achievements` (without `test`) plain data that doesn't depend on
+anything outside your file, and don't read another game's file at load time without `needs`.
 
 Every game automatically gets achievements for playing and winning, and with `levels` also for levels and stars.
 In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.rng` and the options are fixed,

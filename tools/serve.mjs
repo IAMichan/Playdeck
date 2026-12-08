@@ -10,10 +10,11 @@ import { join, extname, normalize } from 'node:path';
 import { root, swSource } from './version.mjs';
 import { renderIndex, robotsTxt, sitemapXml } from './seo.mjs';
 import { securityHeaders, securityTxt } from './headers.mjs';
+import { metaSource } from './meta.mjs';
 
 const port = Number(process.argv[2] || process.env.PORT || 3000);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
-const GENERATED = { '/robots.txt': robotsTxt, '/sitemap.xml': sitemapXml, '/.well-known/security.txt': securityTxt };
+const GENERATED = { '/robots.txt': robotsTxt, '/sitemap.xml': sitemapXml, '/.well-known/security.txt': securityTxt, '/js/games/meta.js': metaSource };
 
 createServer(async (req, res) => {
   // the same security headers as dist/_headers, so a CSP violation also shows up in the tests
