@@ -56,6 +56,225 @@
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
 
+  /* ---------- Make: a sliding puzzle of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 3..5, kind: 'num' | 'col' | 'pic', pic?: picture (pic), cols?: [n*n-1 colours, goal per cell] (col),
+             start: [tile per cell, 0 = the gap] }
+     The check: the rules, and the parity proof that the start can be slid into the goal (with two tiles of one colour,
+     any start of a colour pattern can). */
+  const MK_SIZES = [[3, '3×3'], [4, '4×4'], [5, '5×5']];
+  const MK_KINDS = [['num', T('Numbers', 'Getallen')], ['col', T('Colours', 'Kleuren')], ['pic', T('Picture', 'Plaatje')]];
+  const solvedStart = (n) => App.range(n * n).map((i) => (i + 1) % (n * n));
+  const patCols = (n, pat) => App.range(n * n - 1).map((c) => PATS[pat]((c / n) | 0, c % n, n) % COLORS.length);
+  /** Can the start be slid into the goal? Permutation parity must match the gap's distance from its home. */
+  function slideSolvable(d) {
+    const N = d.n * d.n, goal = d.start.map((t) => (t === 0 ? N - 1 : t - 1));
+    const seen = new Uint8Array(N);
+    let cycles = 0;
+    for (let i = 0; i < N; i++) { if (seen[i]) continue; cycles++; for (let j = i; !seen[j]; j = goal[j]) seen[j] = 1; }
+    const gap = d.start.indexOf(0), dist = (d.n - 1 - ((gap / d.n) | 0)) + (d.n - 1 - (gap % d.n));
+    if ((N - cycles) % 2 === dist % 2) return true;
+    // a colour pattern: two tiles of the same colour can trade places, which flips the parity
+    return d.kind === 'col' && new Set(d.cols).size < d.cols.length;
+  }
+  const slideSolved = (d) => {
+    const N = d.n * d.n;
+    if (d.kind !== 'col') return d.start.every((t, i) => t === (i + 1) % N);
+    return d.start[N - 1] === 0 && d.start.every((t, i) => !t || d.cols[t - 1] === d.cols[i]);
+  };
+  function validateSlide(d) {
+    if (!d || typeof d !== 'object' || ![3, 4, 5].includes(d.n)) return [T('The board must be 3×3, 4×4 or 5×5.', 'Het bord moet 3×3, 4×4 of 5×5 zijn.')];
+    const N = d.n * d.n;
+    if (!MK_KINDS.some(([k]) => k === d.kind)) return [T('Pick numbers, colours or a picture.', 'Kies getallen, kleuren of een plaatje.')];
+    if (!Array.isArray(d.start) || d.start.length !== N || !d.start.every((t) => Number.isInteger(t) && t >= 0 && t < N) || new Set(d.start).size !== N) return [T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')];
+    if (d.kind === 'pic' && !(Number.isInteger(d.pic) && d.pic >= 0 && d.pic < PICS.length)) return [T('Pick a picture.', 'Kies een plaatje.')];
+    if (d.kind === 'col') {
+      if (!Array.isArray(d.cols) || d.cols.length !== N - 1 || !d.cols.every((c) => Number.isInteger(c) && c >= 0 && c < COLORS.length)) return [T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')];
+      if (new Set(d.cols).size < 2) return [T('Use at least two colours in the pattern.', 'Gebruik minstens twee kleuren in het patroon.')];
+    }
+    if (slideSolved(d)) return [T('The start is already solved. Shuffle it, or slide a few tiles.', 'Het begin is al opgelost. Schud het, of schuif een paar tegels.')];
+    if (!slideSolvable(d)) return [T('This start can never be solved: swap two tiles (not the gap) to fix it.', 'Dit begin is nooit op te lossen: wissel twee tegels (niet het gat) om het te herstellen.')];
+    return [];
+  }
+  function blankSlide(n) {
+    n = [3, 4, 5].includes(+n) ? +n : 4;
+    const d = { v: 1, n, kind: 'num', start: solvedStart(n) };
+    shuffleStart(d, App.makeRng(App.randomSeed()));
+    return d;
+  }
+  /** Shuffle the start with random legal slides from the goal, so it can always be solved. */
+  function shuffleStart(d, rng) {
+    const n = d.n, N = n * n, g = solvedStart(n);
+    let gap = N - 1, prev = -1;
+    const nbs = (c) => { const r = (c / n) | 0, k = c % n, o = []; if (r > 0) o.push(c - n); if (r < n - 1) o.push(c + n); if (k > 0) o.push(c - 1); if (k < n - 1) o.push(c + 1); return o; };
+    const steps = { 3: 120, 4: 400, 5: 800 }[n];
+    d.start = g;
+    for (let s = 0; s < steps || slideSolved(d); s++) {
+      const c = rng.pick(nbs(gap).filter((x) => x !== prev));
+      g[gap] = g[c]; g[c] = 0; prev = gap; gap = c;
+    }
+  }
+  const tileLook = (d, el, t) => {
+    const n = d.n, tc = t - 1, x = tc % n, y = (tc / n) | 0;
+    if (d.kind === 'pic') { el.style.backgroundImage = picUrl(d.pic); el.style.backgroundSize = n * 100 + '% ' + n * 100 + '%'; el.style.backgroundPosition = (x / (n - 1)) * 100 + '% ' + (y / (n - 1)) * 100 + '%'; }
+    if (d.kind === 'col') el.style.setProperty('--tc', COLORS[d.cols[tc]]);
+  };
+  function slideEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, N = n * n;
+    let tab = d.kind === 'num' ? 'start' : ed.setting('mk-tab', 'goal'), tool = ed.setting('mk-tool', 'slide'), sel = -1, paint = 0, painting = null;
+    const sizeCh = ed.choice(MK_SIZES, n, (v) => {
+      const nd = { v: 1, n: v, kind: d.kind, start: solvedStart(v) };
+      if (d.kind === 'pic') nd.pic = d.pic;
+      if (d.kind === 'col') nd.cols = patCols(v, 'rows');
+      shuffleStart(nd, App.makeRng(App.randomSeed()));
+      ed.reset(nd);
+    }, 'size');
+    const kindCh = ed.choice(MK_KINDS, d.kind, (k) => {
+      const nd = { v: 1, n, kind: k, start: d.start.slice() };
+      if (k === 'pic') nd.pic = 0;
+      if (k === 'col') nd.cols = patCols(n, 'rows');
+      ed.reset(nd);
+    }, 'kind');
+    const tabs = d.kind === 'num' ? null : ed.seg([['goal', d.kind === 'pic' ? T('Picture', 'Plaatje') : T('Pattern', 'Patroon')], ['start', T('Start', 'Begin')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); show(); });
+    const status = h('div', { class: 'sp-mk-status', 'aria-live': 'polite' });
+
+    /* the goal: a picture to pick, or a colour pattern to paint */
+    const goal = h('div', { class: 'sp-mk-goal' });
+    let pcells = [];
+    if (d.kind === 'pic') {
+      goal.append(h('p', { class: 'pg-note' }, T('Pick the picture to put back together.', 'Kies het plaatje dat weer heel moet.')),
+        h('div', { class: 'sp-mk-pics' }, PICS.map((p, k) => h('button', { type: 'button', class: 'sp-mk-pic' + (k === d.pic ? ' on' : ''), 'aria-pressed': String(k === d.pic), 'aria-label': p[0], title: p[0], style: { backgroundImage: picUrl(k) },
+          onclick: (e) => { d.pic = k; goal.querySelectorAll('.sp-mk-pic').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); ed.change(); render(); } }))));
+    } else if (d.kind === 'col') {
+      const pal = h('div', { class: 'sp-mk-pal' }, COLORS.map((c, k) => h('button', { type: 'button', class: k === paint ? 'on' : '', style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (k + 1),
+        onclick: (e) => { paint = k; pal.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } })));
+      const grid = h('div', { class: 'sp-mk-pat', style: { gridTemplateColumns: `repeat(${n}, 1fr)` } });
+      pcells = App.range(N).map((c) => {
+        const b = h('button', { type: 'button', class: c === N - 1 ? 'gap' : '', disabled: c === N - 1, 'aria-label': c === N - 1 ? T('Gap', 'Gat') : T('Square ', 'Vak ') + (c + 1) });
+        if (c < N - 1) {
+          ed.on(b, 'pointerdown', (e) => { e.preventDefault(); painting = true; setCol(c); });
+          ed.on(b, 'click', (e) => { if (e.detail === 0) setCol(c); });
+        }
+        grid.appendChild(b);
+        return b;
+      });
+      ed.on(grid, 'pointermove', (e) => {
+        if (!painting) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY), c = pcells.indexOf(el && el.closest('button'));
+        if (c >= 0 && c < N - 1) setCol(c);
+      });
+      goal.append(h('p', { class: 'pg-note' }, T('Paint the pattern to recreate. Tiles of the same colour are interchangeable; the gap stays at the bottom right.', 'Schilder het patroon dat gelegd moet worden. Tegels met dezelfde kleur zijn uitwisselbaar; het gat blijft rechtsonder.')),
+        grid, pal,
+        h('div', { class: 'g-row' }, [['rows', T('Rows', 'Rijen')], ['cols', T('Columns', 'Kolommen')], ['rings', T('Rings', 'Ringen')], ['diag', T('Diagonal', 'Schuin')], ['halves', T('Quarters', 'Kwarten')]].map(([p, label]) =>
+          ed.btn(label, () => { d.cols = patCols(n, p); ed.data.cols = d.cols; ed.change(); render(); }, 'ghost'))));
+    }
+    function setCol(c) { if (d.cols[c] === paint) return; d.cols[c] = paint; ed.change(); render(); }
+    ed.on(window, 'pointerup', () => { painting = null; });
+
+    /* the start: slide like in the game, or swap any two squares */
+    const toolSeg = ed.seg([['slide', T('Slide', 'Schuiven')], ['swap', T('Swap', 'Wisselen')]], tool, (v) => { tool = v; sel = -1; ed.setSetting('mk-tool', v); show(); render(); });
+    const toolNote = h('p', { class: 'pg-note sp-mk-note' });
+    const inner = h('div', { class: 'sp-in' });
+    const board = h('div', { class: 'sp board sp-mk-board', style: { '--n': n } }, inner);
+    const tiles = [];
+    for (let t = 0; t < N; t++) {
+      const el = h('button', { type: 'button', class: t === 0 ? 'sp-t sp-mk-gap' : 'sp-t' + (d.kind === 'pic' ? ' pic' : d.kind === 'col' ? ' col' : ''), 'aria-label': t === 0 ? T('Gap', 'Gat') : T('Tile ', 'Tegel ') + t },
+        t === 0 ? '' : d.kind === 'pic' ? h('i', null, String(t)) : d.kind === 'col' ? '' : String(t));
+      ed.on(el, 'pointerdown', (e) => { e.preventDefault(); tap(d.start.indexOf(t)); });
+      ed.on(el, 'click', (e) => { if (e.detail === 0) tap(d.start.indexOf(t)); });
+      tiles[t] = el; inner.appendChild(el);
+    }
+    function tap(c) {
+      const gap = d.start.indexOf(0);
+      if (tool === 'swap') {
+        if (sel < 0) { sel = c; render(); return; }
+        if (sel !== c) { const t = d.start[sel]; d.start[sel] = d.start[c]; d.start[c] = t; ed.change(); ed.tone(620, 0.05, 'sine', 0.03); }
+        sel = -1; render(); return;
+      }
+      const gr = (gap / n) | 0, gc = gap % n, r = (c / n) | 0, k = c % n;
+      if (c === gap || (r !== gr && k !== gc)) return;
+      const step = r === gr ? (k < gc ? -1 : 1) : (r < gr ? -n : n);
+      for (let g = gap; g !== c; g += step) { d.start[g] = d.start[g + step]; d.start[g + step] = 0; }
+      ed.tone(480, 0.04, 'sine', 0.03); ed.change(); render();
+    }
+    function render() {
+      const g = d.start;
+      g.forEach((t, c) => {
+        const el = tiles[t];
+        el.style.setProperty('--x', c % n); el.style.setProperty('--y', (c / n) | 0);
+        if (t) { tileLook(d, el, t); el.classList.toggle('ok', d.kind === 'col' ? d.cols[t - 1] === d.cols[c] && c < N - 1 : t === c + 1); }
+        el.classList.toggle('mk-sel', c === sel);
+      });
+      pcells.forEach((b, c) => { if (c < N - 1) b.style.background = COLORS[d.cols[c]]; });
+      const errs = validateSlide(d);
+      status.classList.toggle('bad', errs.length > 0);
+      const off = g.filter((t, c) => t && !(d.kind === 'col' ? d.cols[t - 1] === d.cols[c] && c < N - 1 : t === c + 1)).length;
+      status.textContent = errs.length ? errs[0] : T(`Solvable · ${off} of ${N - 1} tiles out of place`, `Op te lossen · ${off} van ${N - 1} tegels niet op hun plek`);
+    }
+    const startBox = h('div', { class: 'sp-mk-start' },
+      h('div', { class: 'g-row' }, toolSeg),
+      toolNote, board,
+      h('div', { class: 'g-row' },
+        ed.btn(T('Shuffle', 'Schudden'), () => { shuffleStart(d, App.makeRng(App.randomSeed())); ed.data.start = d.start; sel = -1; ed.change(); render(); }, 'ghost', 'restart'),
+        ed.btn(T('Solved', 'Opgelost'), () => { d.start = solvedStart(n); ed.data.start = d.start; sel = -1; ed.change(); render(); }, 'ghost', 'undo')));
+    function show() {
+      goal.hidden = tab !== 'goal' || d.kind === 'num';
+      startBox.hidden = !goal.hidden;
+      board.classList.toggle('swap', tool === 'swap');
+      toolNote.textContent = tool === 'swap' ? T('Tap two squares to swap them, the gap too. Half of all swaps make a puzzle that can never be solved; the check below tells you.', 'Tik op twee vakjes om ze te wisselen, ook het gat. De helft van alle wissels maakt een puzzel die nooit op te lossen is; de controle hieronder zegt het je.')
+        : T('Tap a tile in the row or column of the gap to slide it, like in the game. A start made this way can always be solved.', 'Tik op een tegel in de rij of kolom van het gat om te schuiven, zoals in het spel. Een begin dat je zo maakt is altijd op te lossen.');
+    }
+    root.append(h('div', { class: 'sp-mk' }, h('div', { class: 'g-row' }, sizeCh, kindCh, tabs), goal, startBox, status));
+    show(); render();
+  }
+  function fromSlide(d) {
+    if (validateSlide(d).length) return null;
+    return { n: d.n, kind: d.kind, pic: d.kind === 'pic' ? d.pic : 0, cols: d.kind === 'col' ? d.cols.slice() : null, start: d.start.slice() };
+  }
+  function thumbSlide(d) {
+    if (validateSlide(d).length && !(d && [3, 4, 5].includes(d.n) && Array.isArray(d.start) && d.start.every(Number.isInteger))) return ''; // only numbers go into the picture
+    const n = d.n, s = 44 / n, N = n * n;
+    let out = '<rect width="48" height="48" rx="6" fill="#8A5A35"/>';
+    if (d.kind === 'pic') out += `<svg x="2" y="2" width="44" height="44" viewBox="0 0 100 100" preserveAspectRatio="none">${PICS[d.pic] ? PICS[d.pic][1] : ''}</svg>`;
+    const fills = { col: ['#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#2E9C9A', '#3A78C9', '#7B5CC8', '#E0679A', '#22324F'] };
+    for (let c = 0; c < N; c++) {
+      const t = d.start[c], x = 2 + (c % n) * s, y = 2 + ((c / n) | 0) * s;
+      if (!t) { out += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="#3B2A1E"/>`; continue; }
+      if (d.kind === 'pic') { out += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${s.toFixed(2)}" height="${s.toFixed(2)}" fill="none" stroke="#231F2A" stroke-width=".8"/>`; continue; }
+      out += `<rect x="${(x + 0.6).toFixed(2)}" y="${(y + 0.6).toFixed(2)}" width="${(s - 1.2).toFixed(2)}" height="${(s - 1.2).toFixed(2)}" rx="1.5" fill="${d.kind === 'col' ? fills.col[d.cols[t - 1]] || '#C99A62' : '#E7C595'}" stroke="#231F2A" stroke-width=".8"/>`;
+      if (d.kind === 'num') out += `<text x="${(x + s / 2).toFixed(2)}" y="${(y + s / 2).toFixed(2)}" font-size="${(s * 0.5).toFixed(1)}" font-weight="800" text-anchor="middle" dominant-baseline="central" fill="#231F2A" font-family="sans-serif">${t}</text>`;
+    }
+    return out;
+  }
+  const CREATE = {
+    check: 'valid',
+    sizes: MK_SIZES,
+    blank: (n) => blankSlide(n),
+    editor: slideEditor,
+    validate: validateSlide,
+    summary: (d) => `${d.n}×${d.n} · ` + (d.kind === 'pic' && PICS[d.pic] ? PICS[d.pic][0] : (MK_KINDS.find(([k]) => k === d.kind) || MK_KINDS[0])[1]),
+    thumb: thumbSlide,
+    css: `
+    .sp-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .sp-mk-goal, .sp-mk-start { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .sp-mk-goal .pg-note, .sp-mk-note { margin: 0; max-width: 440px; text-align: center; }
+    .sp-mk-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 8px; justify-content: center; }
+    .sp-mk-pic { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--ill-ink); background-size: cover; cursor: pointer; padding: 0; }
+    .sp-mk-pic.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .sp-mk-pat { display: grid; gap: 4px; width: min(100%, 260px); aspect-ratio: 1; padding: 6px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 10px; background: var(--p-wood-d); touch-action: none; }
+    .sp-mk-pat button { border: 2px solid var(--ill-ink); border-radius: 6px; padding: 0; cursor: pointer; }
+    .sp-mk-pat button.gap { background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); border-style: dashed; cursor: default; }
+    .sp-mk-pal { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .sp-mk-pal button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ill-ink); cursor: pointer; padding: 0; }
+    .sp-mk-pal button.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .sp-mk-board .sp-t.mk-sel { outline: 3px solid var(--p-yellow); outline-offset: 1px; z-index: 2; }
+    .sp-mk-board .sp-t.sp-mk-gap { visibility: hidden; background: none; box-shadow: none; border: 2px dashed color-mix(in srgb, var(--p-cream) 60%, transparent); }
+    .sp-mk-board.swap .sp-t.sp-mk-gap { visibility: visible; }
+    .sp-mk-status { font-size: 14px; font-weight: 650; text-align: center; max-width: 440px; }
+    .sp-mk-status.bad { color: var(--bad); }
+    `,
+  };
+
   const LEVELS = (() => {
     const out = [];
     const add = (size, steps, kind, extra) => out.push(Object.assign({ size, steps, kind }, extra || {}));
@@ -74,6 +293,7 @@
   App.register({
     id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,
@@ -126,44 +346,47 @@
       { id: 'limit', name: T('Inside the lines', 'Binnen de lijntjes'), desc: T('Win the Move limit variant.', 'Win de variant met zettenlimiet.'), icon: 'flag', test: (e) => e.win && e.mode !== 'level' && e.data && e.data.limit > 0 },
       { id: 'w50', name: T('Sliding champion', 'Schuifkampioen'), desc: T('Solve 50 sliding puzzles.', 'Los 50 schuifpuzzels op.'), icon: 'trophy', test: () => App.records('sliding-puzzle').get('stat:solved', 0) >= 50 },
     ],
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
-      let n = isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
+      const made = ctx.custom ? fromSlide(ctx.custom) : null; // Make: a puzzle someone made themselves
+      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')))); return; }
+      const v = made ? 'std' : isLevel ? 'std' : vOpt(ctx, 'var', 'std');
+      let n = made ? made.n : isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
       if (![3, 4, 5].includes(n)) n = 4;
-      const kind = isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
+      const kind = made ? made.kind : isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
+      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
       const total = n * n;
       // pos[tile] = cell; tile 0 = the gap
-      let grid = ctx.range(total).map((i) => (i + 1) % total); // cell → tile
+      let grid = made ? made.start.slice() : ctx.range(total).map((i) => (i + 1) % total); // cell → tile
       const solvedNum = () => grid.every((t, i) => t === (i + 1) % total);
 
       // shuffle with random legal moves from the solved state
-      let gap = total - 1, prev = -1;
+      let gap = grid.indexOf(0), prev = -1;
       const neighbours = (c) => { const r = (c / n) | 0, k = c % n, o = []; if (r > 0) o.push(c - n); if (r < n - 1) o.push(c + n); if (k > 0) o.push(c - 1); if (k < n - 1) o.push(c + 1); return o; };
-      const steps = isLevel ? lvOpt(ctx, 'steps', 20) : { 3: 120, 4: 400, 5: 800 }[n];
-      for (let s = 0; s < steps || solvedNum(); s++) {
+      const steps = made ? 0 : isLevel ? lvOpt(ctx, 'steps', 20) : { 3: 120, 4: 400, 5: 800 }[n];
+      for (let s = 0; !made && (s < steps || solvedNum()); s++) {
         const opts = neighbours(gap).filter((c) => c !== prev);
         const c = ctx.pick(opts);
         grid[gap] = grid[c]; grid[c] = 0; prev = gap; gap = c;
       }
       // variant: picture or colour pattern (chosen after shuffling, so the regular puzzle stays the same)
-      const pic = kind === 'pic' ? (isLevel ? lvOpt(ctx, 'pic', 0) : ctx.rand(PICS.length)) % PICS.length : -1;
-      const pat = kind === 'col' ? (isLevel ? lvOpt(ctx, 'pat', 'rows') : ctx.pick(['rows', 'cols', 'rings', 'diag'])) : null;
-      const colorOfCell = (c) => { const r = (c / n) | 0, k = c % n; return PATS[pat](r, k, n) % COLORS.length; };
+      const pic = kind === 'pic' ? (made ? made.pic : isLevel ? lvOpt(ctx, 'pic', 0) : ctx.rand(PICS.length)) % PICS.length : -1;
+      const pat = kind === 'col' ? (made ? 'made' : isLevel ? lvOpt(ctx, 'pat', 'rows') : ctx.pick(['rows', 'cols', 'rings', 'diag'])) : null;
+      const colorOfCell = (c) => { if (made) return made.cols[c]; const r = (c / n) | 0, k = c % n; return PATS[pat](r, k, n) % COLORS.length; };
       const colorOf = (t) => colorOfCell(t - 1);
       const goodAt = (t, c) => (kind === 'col' ? colorOf(t) === colorOfCell(c) : t === c + 1);
       const solved = () => (kind === 'col' ? grid[total - 1] === 0 && grid.every((t, i) => !t || goodAt(t, i)) : solvedNum());
-      if (kind === 'col' && solved()) { // (rarely) solved by chance: shuffle a bit more
+      if (!made && kind === 'col' && solved()) { // (rarely) solved by chance: shuffle a bit more
         for (let s = 0; s < 6 || solved(); s++) { const opts = neighbours(gap).filter((c) => c !== prev); const c = ctx.pick(opts); grid[gap] = grid[c]; grid[c] = 0; prev = gap; gap = c; }
       }
 
       let moves = 0, done = false;
       const bar = ctx.bar([{ key: 'm', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: '0:00' }, { key: 'ok', label: T('In place', 'Op zijn plek'), value: '' }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
-      const seg = isLevel ? null : ctx.optionSeg('size', [[3, '3×3'], [4, '4×4'], [5, '5×5']], 4);
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = isLevel || made ? null : ctx.optionSeg('size', [[3, '3×3'], [4, '4×4'], [5, '5×5']], 4);
+      const vseg = isLevel || made || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const inner = h('div', { class: 'sp-in' });
       const board = h('div', { class: 'sp board', style: { '--n': n } }, inner);
       const tiles = [];
@@ -232,7 +455,7 @@
         if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) slideFrom(map[e.key]); }
       });
 
-      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sp-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel || made ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sp-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
       render();
     },
   });

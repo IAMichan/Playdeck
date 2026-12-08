@@ -41,6 +41,96 @@
     return { len, nc: base, tries: 10, uniq: false };
   }
   const three = (L) => Math.round(L.len + L.nc / 4 - 1 + (L.uniq ? -0.5 : 0));
+
+  /* ---------- Make: a code of your own (js/core/creator.js) ----------
+     data: { v: 1, len: 3..6, nc: 4..10, tries: 4..12, uniq: boolean, code: [len colours, -1 = not picked yet] }
+     The check: the rules (every peg has a colour that exists, no repeats when they are off). Any code can be cracked. */
+  const HEX = ['#D6453D', '#F2C641', '#4E9F5E', '#3A78C9', '#7B5CC8', '#E0679A', '#EE8E33', '#2E9C9A', '#FBF6EA', '#8A5A35'];
+  function validateCode(d) {
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.len) || d.len < 3 || d.len > 6) return [T('Use 3 to 6 pegs.', 'Gebruik 3 tot 6 pinnen.')];
+    if (!Number.isInteger(d.nc) || d.nc < 4 || d.nc > COLS.length) return [T(`Use 4 to ${COLS.length} colours.`, `Gebruik 4 tot ${COLS.length} kleuren.`)];
+    if (!Number.isInteger(d.tries) || d.tries < 4 || d.tries > 12) return [T('Allow 4 to 12 guesses.', 'Geef 4 tot 12 pogingen.')];
+    if (typeof d.uniq !== 'boolean') return [T('This code is damaged.', 'Deze code is beschadigd.')];
+    if (!Array.isArray(d.code) || d.code.length !== d.len || !d.code.every((x) => Number.isInteger(x) && x >= -1 && x < d.nc)) return [T('This code is damaged.', 'Deze code is beschadigd.')];
+    const e = [];
+    if (d.uniq && d.nc < d.len) e.push(T('Without repeats you need at least as many colours as pegs.', 'Zonder herhaling heb je minstens zoveel kleuren als pinnen nodig.'));
+    if (d.code.includes(-1)) e.push(T('Give every peg of the secret code a colour.', 'Geef elke pin van de geheime code een kleur.'));
+    else if (d.uniq && new Set(d.code).size < d.len) e.push(T('A colour appears twice, but repeats are off.', 'Een kleur komt twee keer voor, maar herhalen staat uit.'));
+    return e;
+  }
+  const blankCode = () => ({ v: 1, len: 4, nc: 6, tries: 10, uniq: false, code: [-1, -1, -1, -1] });
+  function codeEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let at = Math.max(0, d.code.indexOf(-1));
+    const range = (a, b) => App.range(b - a + 1).map((i) => a + i);
+    const lenCh = ed.choice(range(3, 6).map((x) => [x, T(x + ' pegs', x + ' pinnen')]), d.len, (v) => {
+      d.code = range(0, v - 1).map((i) => (i < d.code.length ? d.code[i] : -1)); ed.data.code = d.code; d.len = v; at = Math.min(at, v - 1); changed();
+    }, T('Pegs', 'Pinnen'));
+    const ncCh = ed.choice(range(4, COLS.length).map((x) => [x, T(x + ' colours', x + ' kleuren')]), d.nc, (v) => { d.nc = v; d.code = d.code.map((x) => (x < v ? x : -1)); ed.data.code = d.code; changed(); }, T('Colours', 'Kleuren'));
+    const triesCh = ed.choice(range(4, 12).map((x) => [x, T(x + ' guesses', x + ' pogingen')]), d.tries, (v) => { d.tries = v; changed(); }, T('Guesses', 'Pogingen'));
+    const uniqT = ed.toggle(T('No repeated colours', 'Geen dubbele kleuren'), d.uniq, (v) => { d.uniq = v; changed(); });
+    const slots = h('div', { class: 'ck-pegs ck-mk-code' });
+    const palette = h('div', { class: 'ck-palette' });
+    const info = h('div', { class: 'ck-info' });
+    function changed() { ed.change(); render(); }
+    function pick(c) {
+      if (d.uniq && d.code.includes(c) && d.code[at] !== c) { ed.toast(T('Repeats are off: this colour is already in the code', 'Herhalen staat uit: deze kleur zit al in de code')); return; }
+      d.code[at] = c; ed.sfx.tap();
+      const next = App.range(d.len).map((k) => (at + 1 + k) % d.len).find((k) => d.code[k] < 0);
+      if (next != null) at = next;
+      changed();
+    }
+    function render() {
+      slots.replaceChildren(...d.code.map((x, i) => h('button', { type: 'button', class: 'ck-peg' + (x >= 0 ? ' f' : '') + (i === at ? ' on' : ''), style: x >= 0 ? { background: COLS[x] } : null,
+        'aria-label': T('Peg ', 'Pin ') + (i + 1) + (x >= 0 ? '' : T(', empty', ', leeg')), 'aria-pressed': String(i === at),
+        onclick: () => { if (at === i && d.code[i] >= 0) { d.code[i] = -1; changed(); } else { at = i; render(); } } })));
+      palette.replaceChildren(...COLS.slice(0, d.nc).map((c, i) => h('button', { type: 'button', style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => pick(i) })));
+      info.textContent = T(d.len + ' pegs · ' + d.nc + ' colours · ' + d.tries + ' guesses' + (d.uniq ? ' · no repeated colours' : ' · colours can repeat'), d.len + ' pinnen · ' + d.nc + ' kleuren · ' + d.tries + ' pogingen' + (d.uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen'));
+    }
+    const random = () => {
+      const rng = App.makeRng(App.randomSeed());
+      d.code = d.uniq ? rng.shuffle(App.range(d.nc)).slice(0, d.len) : App.range(d.len).map(() => rng.int(d.nc));
+      ed.data.code = d.code; changed();
+    };
+    root.append(h('div', { class: 'ck-mk' },
+      h('div', { class: 'g-row' }, lenCh, ncCh, triesCh), uniqT,
+      h('p', { class: 'pg-note' }, T('Pick the secret code: tap a peg, then a colour. Tap a filled peg twice to empty it.', 'Kies de geheime code: tik op een pin en dan op een kleur. Tik twee keer op een gevulde pin om hem leeg te maken.')),
+      h('div', { class: 'ck-secret open ck-mk-secret' }, slots),
+      palette, info,
+      h('div', { class: 'g-row' },
+        ed.btn(T('Random code', 'Willekeurige code'), random, 'ghost', 'restart'),
+        ed.btn(T('Clear', 'Wissen'), () => { d.code.fill(-1); at = 0; changed(); }, 'ghost', 'erase'))));
+    render();
+  }
+  function fromCode(d) { return validateCode(d).length ? null : { len: d.len, nc: d.nc, tries: d.tries, uniq: d.uniq, code: d.code.slice() }; }
+  function thumbCode(d) {
+    if (validateCode(d).length && !(d && Number.isInteger(d.len) && d.len >= 3 && d.len <= 6 && Number.isInteger(d.nc) && d.nc >= 4 && d.nc <= 10)) return '';
+    // the code itself stays secret: hidden pegs, and the colours that may be in it
+    const s = 40 / d.len;
+    let out = '<rect x="1" y="1" width="46" height="46" rx="9" fill="#C99A62" stroke="#231F2A" stroke-width="2"/><rect x="4" y="9" width="40" height="16" rx="5" fill="#22324F"/>';
+    for (let i = 0; i < d.len; i++) out += `<circle cx="${(4 + s * i + s / 2).toFixed(2)}" cy="17" r="${Math.min(5.5, s * 0.36).toFixed(2)}" fill="none" stroke="#F6EBD3" stroke-width="1.4"/>`;
+    const w = 40 / d.nc;
+    for (let i = 0; i < d.nc; i++) out += `<circle cx="${(4 + w * i + w / 2).toFixed(2)}" cy="36" r="${Math.min(4.5, w * 0.4).toFixed(2)}" fill="${HEX[i]}" stroke="#231F2A" stroke-width="1"/>`;
+    return out;
+  }
+  const CREATE = {
+    check: 'valid',
+    blank: blankCode,
+    editor: codeEditor,
+    validate: validateCode,
+    summary: (d) => T(d.len + ' pegs · ' + d.nc + ' colours · ' + d.tries + ' guesses' + (d.uniq ? ' · no repeats' : ''), d.len + ' pinnen · ' + d.nc + ' kleuren · ' + d.tries + ' pogingen' + (d.uniq ? ' · geen dubbele' : '')),
+    thumb: thumbCode,
+    css: `
+    .ck-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .ck-mk .pg-note { margin: 0; max-width: 400px; text-align: center; }
+    .ck-mk-secret { width: min(100%, 400px); box-sizing: border-box; padding: 10px; }
+    .ck-mk-code { gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .ck-mk-code .ck-peg { width: 40px; height: 40px; transform: none; cursor: pointer; }
+    .ck-mk-code .ck-peg:not(.f) { background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); }
+    .ck-mk-code .ck-peg.on { outline: 3px solid var(--p-yellow); outline-offset: 3px; }
+    `,
+  };
   const LEVELS = (() => {
     const out = [];
     const add = (len, nc, tries, uniq) => out.push({ len, nc, tries, uniq });
@@ -62,6 +152,7 @@
   App.register({
     id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
     daily: true,
@@ -105,18 +196,22 @@
       { id: 'six', name: T('Six-pegger', 'Zespinner'), desc: T('Crack a code of 6 pegs.', 'Kraak een code van 6 pinnen.'), icon: 'trophy', test: (e) => e.win && e.data && e.data.len >= 6 },
       { id: 'w50', name: T('Burglar', 'Inbreker'), desc: T('Crack 50 codes.', 'Kraak 50 codes.'), icon: 'crown', test: () => App.records('codebreaker').get('stat:cracked', 0) >= 50 },
     ],
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
+      const made = ctx.custom ? fromCode(ctx.custom) : null; // Make: a code someone picked themselves
+      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This code is damaged.', 'Deze code is beschadigd.')))); return; }
+      const v = made ? 'custom' : isLevel ? 'std' : vOpt(ctx, 'var', 'std');
       let cfg;
-      if (isLevel) cfg = { len: lvOpt(ctx, 'len', 4), nc: lvOpt(ctx, 'nc', 6), tries: lvOpt(ctx, 'tries', 10), uniq: !!lvOpt(ctx, 'uniq', 0) };
+      if (made) cfg = { len: made.len, nc: made.nc, tries: made.tries, uniq: made.uniq };
+      else if (isLevel) cfg = { len: lvOpt(ctx, 'len', 4), nc: lvOpt(ctx, 'nc', 6), tries: lvOpt(ctx, 'tries', 10), uniq: !!lvOpt(ctx, 'uniq', 0) };
       else cfg = setupOf(ctx.option('len', 4), v);
       const { len, nc, tries, uniq } = cfg;
-      const secret = uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
+      const secret = made ? made.code : uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
       const rows = []; let cur = Array(len).fill(-1), over = false;
-      const seg = isLevel ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const seg = isLevel || made ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
+      const vseg = isLevel || made || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const list = h('div', { class: 'ck' });
       const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
       const submit = h('button', { class: 'btn primary', onclick: guess }, T('Check', 'Controleer'));

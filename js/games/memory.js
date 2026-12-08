@@ -262,6 +262,10 @@
   .mm-f { background: var(--p-paper); transform: rotateY(180deg); overflow: hidden; }
   .mm-f::before { content: ""; position: absolute; width: 74%; aspect-ratio: 1; border-radius: 50%; background: color-mix(in srgb, var(--tint) 20%, var(--p-paper)); }
   .mm-f svg { position: relative; width: 74%; height: 74%; overflow: visible; }
+  .mm-f.txt { container-type: size; }
+  .mm-t { position: relative; font-size: 52cqmin; line-height: 1; color: #231F2A; }
+  .mm-t.w { font-size: 19cqmin; font-weight: 750; line-height: 1.1; text-align: center; padding: 0 6%; overflow-wrap: break-word; letter-spacing: -.01em; }
+  .mm-c.got .mm-f .mm-t { animation: bump .4s var(--ease); }
   .mm-c.got .mm-f { border-color: var(--who, var(--ill-ink)); box-shadow: 0 3px 0 var(--ill-shadow), inset 0 0 0 3px var(--who, transparent); }
   .mm-c.got .mm-f svg { animation: bump .4s var(--ease); }
   .mm-c.got { cursor: default; }
@@ -278,9 +282,233 @@
   .mm-p.on { border-color: var(--pc); color: var(--ink); box-shadow: 0 3px 0 var(--pc); transform: translateY(-2px); }
   `;
 
+  /* ---------- Make: pairs of your own (js/core/creator.js) ----------
+     data: { v: 1, pairs: [[a, b], ...] }: 3 to 18 pairs; a and b are an emoji or a short word, b '' = the same as a.
+     Two different faces make a pair too (🐶 and 'dog'), so it also works for learning words. The board size follows
+     from the number of pairs. The check is 'valid'. */
+  const MP = { MIN: 3, MAX: 18, LEN: 14 };
+  const MP_OK = /^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Extended_Pictographic}\p{Emoji_Component} ]+$/u;
+  // control characters and invisible direction marks (the zero-width joiner of emoji like 👩‍🚀 is fine)
+  const mpCtrl = (s) => App.creator.badChars(s);
+  const mpClean = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const mpKey = (s) => mpClean(s).toLowerCase();
+  const mpLen = (s) => Array.from(s).length;
+  const EMOJI = ('🐶 🐱 🐭 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦉 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🐙 🦀 🐠 🐬 🐳 🦈 🐘 🦒 🦓 🦔 '
+    + '🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🍍 🥝 🥕 🌽 🥦 🍄 🥨 🧀 🍕 🍔 🍟 🌭 🍩 🍪 🎂 🍦 🍫 🍿 '
+    + '⚽ 🏀 🎾 🎲 🎯 🎸 🎹 🥁 🎨 🧩 🪁 🛹 🚲 🚗 🚌 🚒 🚜 ✈️ 🚀 ⛵ 🚂 '
+    + '☀️ 🌙 ⭐ 🌈 ☁️ ⚡ ❄️ 🔥 💧 🌵 🌻 🌷 🌳 🍀 🏠 🏰 ⛺ 🎁 🎈 🔑 ⏰ 📚 ✏️ 👑 💎 ❤️ 👻 🤖 👽 🎃 🎄').split(' ');
+  /** Problems of one pair, in words (also for the inline hints in the editor). */
+  function pairProblems(p) {
+    if (!Array.isArray(p) || p.length < 1 || p.length > 2 || p.some((x) => typeof x !== 'string')) return [T('This pair is damaged.', 'Dit paar is beschadigd.')];
+    const e = [], [a, b] = p.map(mpClean);
+    if (!a) e.push(T('Fill in the first card.', 'Vul de eerste kaart in.'));
+    if (mpLen(a) > MP.LEN || mpLen(b || '') > MP.LEN || a.length > MP.LEN * 2 || (b || '').length > MP.LEN * 2) e.push(T(`A card can hold at most ${MP.LEN} characters.`, `Op een kaart passen maximaal ${MP.LEN} tekens.`));
+    if (p.some((x) => mpCtrl(x)) || (a && !MP_OK.test(a)) || (b && !MP_OK.test(b))) e.push(T('There is a character in it that cannot go on a card.', 'Er zit een teken in dat niet op een kaart kan.'));
+    return e;
+  }
+  function validatePairs(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.pairs)) return [T('This set is damaged.', 'Deze set is beschadigd.')];
+    const e = [], n = d.pairs.length;
+    if (n < MP.MIN) e.push(T(`Make at least ${MP.MIN} pairs (${n} now).`, `Maak minstens ${MP.MIN} paren (nu ${n}).`));
+    if (n > MP.MAX) e.push(T(`Use at most ${MP.MAX} pairs (a 6×6 board).`, `Gebruik maximaal ${MP.MAX} paren (een bord van 6×6).`));
+    const bad = [];
+    d.pairs.slice(0, MP.MAX + 1).forEach((p, i) => { if (pairProblems(p).length) bad.push(i + 1); });
+    if (bad.length) { e.push(T('Check pair ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + '.', 'Kijk paar ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? '…' : '') + ' na.')); return e; }
+    const clash = mpClash(d.pairs);
+    if (clash >= 0) e.push(T(`A card of pair ${clash + 1} is also in another pair: then you can't tell which cards belong together.`, `Een kaart van paar ${clash + 1} zit ook in een ander paar: dan weet je niet welke kaarten bij elkaar horen.`));
+    return e;
+  }
+  /** Index of the first pair that shares a face with an earlier pair, or -1. */
+  function mpClash(pairs) {
+    const seen = new Map();
+    for (let i = 0; i < pairs.length; i++) {
+      const p = pairs[i];
+      if (!Array.isArray(p)) continue;
+      for (const f of new Set([mpKey(p[0]), mpKey(p[1] || p[0])])) {
+        if (!f) continue;
+        if (seen.has(f) && seen.get(f) !== i) return i;
+        seen.set(f, i);
+      }
+    }
+    return -1;
+  }
+  /** Columns and rows for a number of cards: few empty spots, close to square. */
+  function gridFor(cards) {
+    let best = null;
+    for (let c = 3; c <= 6; c++) {
+      const r = Math.ceil(cards / c), score = (r * c - cards) * 10 + Math.abs(r - c) + (c > r ? 0.5 : 0);
+      if (!best || score < best.s) best = { c, r, s: score };
+    }
+    return [best.c, best.r];
+  }
+  const mpEsc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  /** A face of your own: big when it is one emoji or letter, smaller when it is a word. */
+  const textFace = (t) => {
+    const n = mpLen(t), word = n > 2 && !/^\p{Extended_Pictographic}/u.test(t);
+    // a word shrinks with its longest part, so it breaks between words and not inside one
+    const longest = Math.max(...t.split(' ').map(mpLen));
+    return `<span class="mm-t${word ? ' w' : ''}"${word ? ` style="font-size:${Math.min(21, Math.max(10, 112 / Math.max(longest, 4))).toFixed(1)}cqmin"` : ''}>${mpEsc(t)}</span>`;
+  };
+  /** Paste: one pair per line, 'a' or 'a = b' (also | or a tab between them). */
+  const parsePairs = (text) => String(text || '').split(/\r?\n/).map((l) => l.split(/\s*[=|\t]\s*/).map(mpClean)).filter((p) => p[0])
+    .map((p) => [p[0], p[1] && mpKey(p[1]) !== mpKey(p[0]) ? p[1] : '']);
+
+  function pairsEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.pairs)) d.pairs = [];
+    const list = h('ol', { class: 'mm-mk-list' });
+    const count = h('p', { class: 'mm-mk-count', 'aria-live': 'polite' });
+    let target = null; // the card box the palette fills
+    const changed = () => {
+      ed.change();
+      const n = d.pairs.length, [c, r] = gridFor(Math.max(2, n) * 2);
+      count.textContent = T(`${n} ${n === 1 ? 'pair' : 'pairs'} · ${n * 2} cards on a ${c}×${r} board · ${MP.MIN} to ${MP.MAX} pairs`, `${n} ${n === 1 ? 'paar' : 'paren'} · ${n * 2} kaarten op een bord van ${c}×${r} · ${MP.MIN} tot ${MP.MAX} paren`);
+      count.classList.toggle('bad', n < MP.MIN || n > MP.MAX);
+    };
+    function row(p, i) {
+      const msg = h('small', { class: 'mm-mk-err', 'aria-live': 'polite' });
+      const box = (k) => {
+        const inp = h('input', { class: 'input', value: p[k] || '', maxlength: MP.LEN * 2, 'aria-label': T(`Pair ${i + 1}, card ${k + 1}`, `Paar ${i + 1}, kaart ${k + 1}`),
+          placeholder: k ? T('Same', 'Zelfde') : T('Emoji or word', 'Emoji of woord'),
+          onfocus: () => { target = { i, k, inp }; },
+          oninput: () => { p[k] = inp.value.replace(/[\t\r\n]+/g, ' '); show(); changed(); },
+          onchange: () => { p[k] = mpClean(inp.value); inp.value = p[k]; marks(); changed(); } });
+        return inp;
+      };
+      const li = h('li', { class: 'mm-mk-row' },
+        h('span', { class: 'mm-mk-n' }, String(i + 1)), box(0), h('span', { class: 'mm-mk-eq', 'aria-hidden': 'true' }, '='), box(1),
+        h('span', { class: 'mm-mk-tools' },
+          h('button', { type: 'button', class: 'icon-btn mm-mk-up', disabled: i === 0, 'aria-label': T('Move up', 'Omhoog'), onclick: () => move(i, i - 1) }, App.icon('chevD')),
+          h('button', { type: 'button', class: 'icon-btn', disabled: i === d.pairs.length - 1, 'aria-label': T('Move down', 'Omlaag'), onclick: () => move(i, i + 1) }, App.icon('chevD')),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove pair', 'Paar weg'), onclick: () => { d.pairs.splice(i, 1); target = null; changed(); render(); } }, App.icon('x'))),
+        msg);
+      function show() {
+        let m = pairProblems(p)[0] || '';
+        if (!m && (p[0] || p[1])) {
+          const others = d.pairs.filter((_, j) => j !== i), mine = [mpKey(p[0]), mpKey(p[1] || p[0])].filter(Boolean);
+          if (others.some((o) => Array.isArray(o) && mine.some((f) => f === mpKey(o[0]) || f === mpKey(o[1] || o[0])))) m = T('Also in another pair.', 'Zit ook in een ander paar.');
+          else if ([p[0], p[1]].some((x) => x && App.creator.rude(x))) m = T('This word is not allowed.', 'Dit woord mag niet.');
+        }
+        if (!p[0] && !p[1]) m = '';
+        msg.textContent = m; li.classList.toggle('bad', !!m);
+      }
+      li.show = show;
+      show();
+      return li;
+    }
+    function marks() { Array.from(list.children).forEach((li) => li.show && li.show()); }
+    function move(i, to) {
+      if (to < 0 || to >= d.pairs.length) return;
+      const [p] = d.pairs.splice(i, 1); d.pairs.splice(to, 0, p);
+      target = null; changed(); render();
+    }
+    function render() {
+      list.replaceChildren(...d.pairs.map(row));
+      empty.hidden = d.pairs.length > 0;
+    }
+    function addPair(a, b) {
+      if (d.pairs.length >= MP.MAX) { App.toast(T('That is the maximum', 'Dat is het maximum')); return false; }
+      d.pairs.push([a || '', b || '']); changed(); render();
+      return true;
+    }
+    function pick(em) {
+      // fill the card box you were in, else a new pair with this emoji on both cards
+      if (target && target.inp.isConnected && d.pairs[target.i]) {
+        d.pairs[target.i][target.k] = em; target.inp.value = em;
+        target = null;
+        marks(); changed();
+      } else if (addPair(em, '')) list.lastElementChild.scrollIntoView({ block: 'nearest' });
+      ed.sfx.tap();
+    }
+    function surprise() {
+      const used = new Set(d.pairs.flatMap((p) => (Array.isArray(p) ? p.map(mpKey) : [])));
+      const free = ed.shuffle(EMOJI.filter((e) => !used.has(mpKey(e))));
+      const want = Math.max(1, Math.min(MP.MAX, 8) - d.pairs.length);
+      let n = 0;
+      while (n < want && free.length && d.pairs.length < MP.MAX) { d.pairs.push([free.pop(), '']); n++; }
+      if (!n) { App.toast(T('That is the maximum', 'Dat is het maximum')); return; }
+      changed(); render();
+    }
+    function paste() {
+      App.modal((close) => {
+        const ta = h('textarea', { class: 'input mm-mk-paste', rows: 8, placeholder: T('🐶 = dog\n🐱 = cat\n🍎\nhello = hallo', '🐶 = hond\n🐱 = kat\n🍎\nhello = hallo') });
+        return [h('h2', null, T('Paste pairs', 'Paren plakken')),
+          h('p', { class: 'sub' }, T('One pair per line. A line with one thing makes two of the same cards; "a = b" makes a pair of two different cards.', 'Eén paar per regel. Een regel met één ding geeft twee dezelfde kaarten; "a = b" geeft een paar van twee verschillende kaarten.')),
+          ta,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+            h('button', { class: 'btn primary', onclick: () => {
+              const got = parsePairs(ta.value).slice(0, Math.max(0, MP.MAX - d.pairs.length));
+              if (!got.length) { App.toast(T('Nothing to add', 'Niets om toe te voegen')); return; }
+              d.pairs.push(...got); changed(); render(); close();
+              App.toast(T(got.length + ' added', got.length + ' toegevoegd'));
+            } }, T('Add', 'Toevoegen')))];
+      }, { wide: true });
+    }
+    const empty = h('p', { class: 'pg-note' }, T('No pairs yet. Tap an emoji below, or type your own.', 'Nog geen paren. Tik hieronder op een emoji, of typ je eigen.'));
+    const pal = h('div', { class: 'mm-mk-pal', role: 'group', 'aria-label': T('Emoji', 'Emoji') },
+      EMOJI.map((em) => h('button', { type: 'button', class: 'mm-mk-em', 'aria-label': em, onpointerdown: (e) => e.preventDefault(), onclick: () => pick(em) }, em)));
+    root.append(h('div', { class: 'mm-mk' },
+      h('p', { class: 'pg-note' }, T('Tap an emoji to add it as a pair, or tap a card box first to put it there. Type words too: "🐶 = dog" or "hello = hallo" makes a pair of two different cards.', 'Tik op een emoji om hem als paar toe te voegen, of tik eerst in een kaartvak om hem daar te zetten. Woorden typen kan ook: "🐶 = hond" of "hello = hallo" geeft een paar van twee verschillende kaarten.')),
+      pal,
+      h('div', { class: 'g-row mm-mk-acts' },
+        ed.btn(T('Add pair', 'Paar toevoegen'), () => { if (addPair('', '')) { const i = list.lastElementChild.querySelector('input'); i.focus(); } }, 'primary', 'plus'),
+        ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'),
+        ed.btn(T('Random emoji', 'Willekeurige emoji'), surprise, 'ghost', 'bolt')),
+      count, empty, list));
+    render();
+    changed();
+  }
+
+  const CREATE = {
+    check: 'valid',
+    blank: () => ({ v: 1, pairs: [] }),
+    editor: pairsEditor,
+    validate: validatePairs,
+    texts: (d) => (Array.isArray(d.pairs) ? d.pairs : []).flatMap((p) => (Array.isArray(p) ? p : [])).filter((s) => typeof s === 'string' && s.trim()),
+    summary: (d) => { const n = Array.isArray(d.pairs) ? d.pairs.length : 0, [c, r] = gridFor(Math.max(2, n) * 2); return T(n + (n === 1 ? ' pair' : ' pairs'), n + (n === 1 ? ' paar' : ' paren')) + ' · ' + c + '×' + r; },
+    // card backs in the board's shape, two of them face up as a matching pair (shapes, never the faces themselves)
+    thumb: (d) => {
+      const n = Math.max(3, Math.min(MP.MAX, Array.isArray(d.pairs) ? d.pairs.length : 3)), [c, r] = gridFor(n * 2), cell = 44 / Math.max(c, r), pad = cell * 0.1;
+      const ox = (48 - c * cell) / 2, oy = (48 - r * cell) / 2;
+      let s = '';
+      for (let i = 0; i < n * 2; i++) {
+        const x = ox + (i % c) * cell + pad, y = oy + ((i / c) | 0) * cell + pad, w = cell - pad * 2, up = i === 1 || i === c + 2;
+        s += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${w.toFixed(2)}" rx="${(w * 0.18).toFixed(2)}" fill="${up ? '#FBF6EA' : '#3A4C70'}" stroke="#231F2A" stroke-width="1.2"/>`;
+        if (up) s += `<circle cx="${(x + w / 2).toFixed(2)}" cy="${(y + w / 2).toFixed(2)}" r="${(w * 0.24).toFixed(2)}" fill="#E0679A" stroke="#231F2A" stroke-width="1"/>`;
+      }
+      return s;
+    },
+    css: `
+    .mm-mk { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 600px; margin: 0 auto; }
+    .mm-mk-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 188px; overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--surface-2); overscroll-behavior: contain; }
+    .mm-mk-em { height: 42px; border: 0; border-radius: 9px; background: var(--surface); font-size: 24px; line-height: 1; cursor: pointer; padding: 0; }
+    .mm-mk-em:hover { background: var(--accent-soft); }
+    .mm-mk-em:active { transform: scale(.92); }
+    .mm-mk-acts { justify-content: flex-start; }
+    .mm-mk-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .mm-mk-count.bad { color: var(--bad); }
+    .mm-mk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .mm-mk-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+    .mm-mk-row .input { height: 44px; font-size: 18px; text-align: center; padding: 0 8px; }
+    .mm-mk-row.bad .input { border-color: var(--bad); }
+    .mm-mk-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .mm-mk-eq { color: var(--muted); text-align: center; font-weight: 700; }
+    .mm-mk-tools { display: flex; gap: 0; }
+    .mm-mk-tools .icon-btn { width: 32px; height: 32px; }
+    .mm-mk-tools .icon-btn:disabled { opacity: .3; }
+    .mm-mk-up svg { transform: rotate(180deg); }
+    .mm-mk-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
+    .mm-mk-err:empty { display: none; }
+    @media (max-width: 420px) { .mm-mk-row { grid-template-columns: 18px minmax(0, 1fr) 10px minmax(0, 1fr); } .mm-mk-tools { grid-column: 2 / -1; justify-content: flex-end; margin-top: -2px; } }
+    .mm-mk-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 15px; margin: 10px 0; }
+    `,
+  };
+
   App.register({
     id: 'memory', name: 'Memory', cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
     desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
     tags: 'geheugen paren kaarten pairs cards concentration',
     daily: true,
@@ -307,6 +535,7 @@
       <h3>Levels</h3><p>Zestig levels in vijf themawerelden. Blijf binnen het aantal zetten; met minder zetten haal je meer sterren.</p>`),
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    create: CREATE,
     achievements: [
       { id: 'flawless', name: T('Photographic memory', 'Fotografisch geheugen'), desc: T('Find all pairs on a 4×4 board without a single miss.', 'Vind alle paren van een 4×4-bord zonder één misser.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },
       { id: 'elephant', name: T('Memory like an elephant', 'Olifantengeheugen'), desc: T('Clear a 6×6 board in at most 30 moves.', 'Speel een 6×6-bord uit in hoogstens 30 zetten.'), icon: 'crown', test: (e) => e.win && e.data && e.data.cards === 36 && e.data.mode !== 'trio' && e.score <= 30 },
@@ -318,23 +547,30 @@
     ],
     mount(root, ctx) {
       const { h } = ctx;
+      // Make: pairs someone made themselves (ctx.custom); a damaged set (a hand-made link) is refused
+      const custom = ctx.custom ? (validatePairs(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This set is damaged and cannot be played.', 'Deze set is beschadigd en kan niet gespeeld worden.')))); return; }
       let size = ctx.option('size', '4x4');
       if (!SIZES[size]) size = '4x4';
       const multi = ctx.mode === 'local' && Array.isArray(ctx.players) && ctx.players.length > 1;
       const players = multi ? ctx.players : null;
       const isLevel = ctx.mode === 'level';
-      const mode = multi ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'trio', 'limit', 'shuffle']);
+      const mode = multi || custom ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'trio', 'limit', 'shuffle']);
       const group = mode === 'trio' ? 3 : 2;
       if (group === 3) size = TRIO[size];
-      const [cols, rows] = SIZES[size];
-      const pairs = (cols * rows) / group;
-      let themeId = isLevel ? ctx.option('theme', 'mix') : ctx.setting('theme', 'mix');
-      if (!THEMES[themeId]) themeId = 'mix';
-      const TH = THEMES[themeId];
+      const [cols, rows] = custom ? gridFor(custom.pairs.length * 2) : SIZES[size];
+      const pairs = custom ? custom.pairs.length : (cols * rows) / group;
+      let themeId = custom ? 'custom' : isLevel ? ctx.option('theme', 'mix') : ctx.setting('theme', 'mix');
+      if (!custom && !THEMES[themeId]) themeId = 'mix';
+      // your own pairs: the text of each card (a pair can have two different faces), tinted per pair
+      const own = custom ? custom.pairs.map((p) => [mpClean(p[0]), mpClean(p[1]) || mpClean(p[0])]) : null;
+      const TH = custom ? { tint: own.map((_, i) => TINTS[i % TINTS.length]) } : THEMES[themeId];
       const limit = isLevel ? ctx.option('limit', 0) : mode === 'limit' ? Math.ceil(pairs * 2) : 0;
 
-      const syms = ctx.shuffle(ctx.range(TH.sym.length)).slice(0, pairs);
-      const deck = ctx.shuffle(group === 3 ? syms.concat(syms, syms) : syms.concat(syms));
+      const syms = custom ? ctx.range(pairs) : ctx.shuffle(ctx.range(TH.sym.length)).slice(0, pairs);
+      // which side of its pair a card shows (only differs for pairs of your own with two faces)
+      const dealt = ctx.shuffle(group === 3 ? syms.concat(syms, syms).map((s, i) => [s, 0]) : syms.map((s) => [s, 0]).concat(syms.map((s) => [s, 1])));
+      const deck = dealt.map((x) => x[0]), side = dealt.map((x) => x[1]);
       const what = group === 3 ? T('triples', 'drietallen') : T('pairs', 'paren');
 
       let first = -1, second = -1, lock = false, moves = 0, found = 0, turn = 0, done = false, misses = 0, openSet = [];
@@ -346,22 +582,22 @@
         : ctx.bar([{ key: 'm', label: limit ? T('Moves left', 'Zetten over') : T('Moves', 'Zetten'), value: limit || 0, hl: true }, { key: 'p', label: group === 3 ? T('Triples', 'Drietallen') : T('Pairs', 'Paren'), value: '0/' + pairs }, { key: 't', label: T('Time', 'Tijd'), value: '0:00' }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
       const showMoves = () => bar.set('m', limit ? limit - moves : moves);
-      const seg = isLevel && !['4x4', '4x6', '6x6'].includes(ctx.option('size', '4x4')) ? null : ctx.optionSeg('size', [['4x4', '4×4'], ['4x6', '4×6'], ['6x6', '6×6']], '4x4');
+      const seg = custom || (isLevel && !['4x4', '4x6', '6x6'].includes(ctx.option('size', '4x4'))) ? null : ctx.optionSeg('size', [['4x4', '4×4'], ['4x6', '4×6'], ['6x6', '6×6']], '4x4');
       const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['trio', T('Triples', 'Drietallen')], ['limit', T('Limited', 'Beperkt')], ['shuffle', T('Shuffle', 'Schuiven')]], 'classic');
-      const themeSeg = ctx.mode === 'solo' || multi ? ctx.choice(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }, 'theme') : null;
+      const themeSeg = !custom && (ctx.mode === 'solo' || multi) ? ctx.choice(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }, 'theme') : null;
 
       const plEls = multi ? players.map((p, i) => h('div', { class: 'mm-p', style: { '--pc': p.color || 'var(--accent)' } }, h('i', null, p.avatar || (p.name || '?')[0]), h('span', null, p.name), h('b', null, '0'))) : null;
       const plRow = multi ? h('div', { class: 'mm-pl', 'aria-live': 'polite' }, plEls) : null;
 
       const board = h('div', { class: 'mm board' + (multi ? '' : ' solo'), style: { gridTemplateColumns: `repeat(${cols}, 1fr)`, '--mm-gap': cols > 4 ? 'clamp(6px, 1.8vw, 10px)' : 'clamp(8px, 2.4vw, 14px)', '--mm-pat': cols > 4 ? '18px' : '24px', '--mm-max': `max(280px, min(${cols > 4 ? 560 : rows > 4 ? 400 : 440}px, calc((100svh - ${multi ? 300 : 250}px) * ${(cols / rows).toFixed(3)})))` } });
-      const face = (s) => '<svg viewBox="0 0 48 48" stroke="#231F2A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + TH.sym[s] + '</svg>';
+      const face = (s, i) => own ? textFace(own[s][side[i] || 0]) : '<svg viewBox="0 0 48 48" stroke="#231F2A" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' + TH.sym[s] + '</svg>';
       const cards = deck.map((s, i) => {
         const c = h('button', { class: 'mm-c', 'aria-label': T('Card ' + (i + 1) + ', face down', 'Kaart ' + (i + 1) + ', dicht'), onclick: () => flip(i) },
-          h('div', { class: 'mm-in' }, h('div', { class: 'mm-b' }), h('div', { class: 'mm-f', style: { '--tint': TH.tint[s] }, html: face(s) })));
+          h('div', { class: 'mm-in' }, h('div', { class: 'mm-b' }), h('div', { class: 'mm-f' + (own ? ' txt' : ''), style: { '--tint': TH.tint[s] }, html: face(s, i) })));
         board.appendChild(c);
         return c;
       });
-      function setFace(i) { const f = cards[i].querySelector('.mm-f'); f.style.setProperty('--tint', TH.tint[deck[i]]); f.innerHTML = face(deck[i]); }
+      function setFace(i) { const f = cards[i].querySelector('.mm-f'); f.style.setProperty('--tint', TH.tint[deck[i]]); f.innerHTML = face(deck[i], i); }
       // Shuffling: two face-down cards visibly swap places.
       function slide() {
         const closed = ctx.range(deck.length).filter((k) => !got[k] && !cards[k].classList.contains('up'));
@@ -451,12 +687,14 @@
         if (!multi) {
           const t = timer.get();
           const perfect = misses === 0;
-          ctx.setStat('found', ctx.stat('found', 0) + found);
-          const th = ctx.stat('themes', []);
-          if (!th.includes(themeId)) ctx.setStat('themes', th.concat(themeId));
+          if (!custom) {
+            ctx.setStat('found', ctx.stat('found', 0) + found);
+            const th = ctx.stat('themes', []);
+            if (!th.includes(themeId)) ctx.setStat('themes', th.concat(themeId));
+          }
           const st = [[T('Moves', 'Zetten'), moves], [T('Time', 'Tijd'), ctx.fmtTime(t)], [group === 3 ? T('Triples', 'Drietallen') : T('Pairs', 'Paren'), pairs]];
           if (limit) st.push([T('Left', 'Over'), limit - moves]);
-          ctx.timeout(() => ctx.finish({ win: true, score: moves, title: perfect ? T('Flawless', 'Foutloos') : T('All ' + what + ' found', 'Alle ' + what + ' gevonden'), text: T(pairs + ' ' + what + ' in ' + moves + (moves === 1 ? ' move.' : ' moves.'), pairs + ' ' + what + ' in ' + moves + ' zetten.'), data: { perfect, mode, cards: deck.length, limit, theme: themeId }, stats: st }), 600);
+          ctx.timeout(() => ctx.finish({ win: true, score: moves, title: perfect ? T('Flawless', 'Foutloos') : T('All ' + what + ' found', 'Alle ' + what + ' gevonden'), text: T(pairs + ' ' + what + ' in ' + moves + (moves === 1 ? ' move.' : ' moves.'), pairs + ' ' + what + ' in ' + moves + ' zetten.'), data: { perfect, mode: custom ? 'custom' : mode, cards: deck.length, limit, theme: themeId }, stats: st }), 600);
           return;
         }
         const ranking = players.map((_, i) => i).sort((a, b) => points[b] - points[a] || a - b);

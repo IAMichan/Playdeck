@@ -20,8 +20,8 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await page.locator('.settings-row', { hasText: 'Changelog' }).getByRole('button').click();
   await expect(page).toHaveURL(/#\/changelog$/);
   await expect(page.locator('.cl-row').first()).toBeVisible();
-  expect(await page.locator('.cl-row').count()).toBe(gameIds.length);
-  await expect(page.locator('.cl-row', { hasText: 'Sudoku' })).toContainText('Added by @IAMichan');
+  expect(await page.locator('.cl-row:not(.cl-change)').count()).toBe(gameIds.length); // one row per game, plus its changes
+  await expect(page.locator('.cl-row:not(.cl-change)', { hasText: 'Sudoku' })).toContainText('Added by @IAMichan');
   await expect(page.locator('.cl-row a').first()).toHaveAttribute('href', 'https://github.com/IAMichan');
 
   await page.getByRole('button', { name: 'Credits' }).click();
@@ -59,6 +59,7 @@ test('the gear in a game shows its settings, its makers and every change', async
   await skipIntros(page);
   await page.goto('./#/sudoku');
   await page.evaluate(() => {
+    App.games.forEach((g) => { if (g.id !== 'sudoku') delete g.changes; }); // only the changes below count here
     App.byId.sudoku.changes = Array.from({ length: 6 }, (_, i) => ({ by: i % 2 ? 'helper-one' : ['helper-two', 'IAMichan'], date: '2026-12-1' + i, what: 'Change ' + (i + 1) }));
   });
   await page.getByRole('button', { name: 'Game settings' }).click();

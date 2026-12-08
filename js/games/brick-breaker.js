@@ -80,6 +80,193 @@
     };
   }
 
+  /** The rows of design n as pictures ('.' empty, '1' normal, '2' sturdy, '#' steel). */
+  function designRows(n) {
+    const L = layout(n);
+    if (L.pic) return L.pic.map((row) => (row + '..........').slice(0, COLS));
+    const R = L.rows, shape = SHAPES[L.shape], tough = TOUGH[L.tough], steel = L.steel >= 0 ? STEEL[L.steel] : null;
+    const rows = [];
+    for (let r = 0; r < R; r++) {
+      let row = '';
+      for (let c = 0; c < COLS; c++) row += steel && steel(r, c, R) ? '#' : shape(r, c, R) ? (tough(r, c, R) ? '2' : '1') : '.';
+      rows.push(row);
+    }
+    return rows;
+  }
+  const brickAt = (r, c, ch) => {
+    const steel = ch === '#', hp = steel ? Infinity : ch === '2' ? 2 : 1;
+    return { x: SIDE + c * (BW + GAP), y: TOP + r * (BH + GAP), r, hp, max: steel ? 1 : hp, hit: 0, steel };
+  };
+  const fromRows = (rows) => {
+    const out = [];
+    rows.forEach((row, r) => { for (let c = 0; c < COLS; c++) { const ch = row[c]; if (ch === '1' || ch === '2' || ch === '#') out.push(brickAt(r, c, ch)); } });
+    return out;
+  };
+
+  /* ---------- drawing (the game and the editor) ---------- */
+  const palette = (css) => ({ ink: css('--ill-ink'), navy: css('--p-navy'), red: css('--p-red'), green: css('--p-green'), orange: css('--p-orange'), cream: css('--p-cream'), paper: css('--p-paper'), wood: css('--p-wood'), woodD: css('--p-wood-d'), font: css('--font'),
+    rows: ['--p-red', '--p-orange', '--p-yellow', '--p-green', '--p-teal', '--p-blue', '--p-purple', '--p-pink'].map((v) => css(v)) });
+  const rrG = (g, x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
+  const DOTS = Array.from({ length: 40 }, (_, i) => ({ x: (i * 131) % W, y: (i * 197) % (H - 60) + 10, r: (i % 3) * 0.4 + 0.6 }));
+  function drawBack(g, P) {
+    g.fillStyle = P.navy; g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(255, 255, 255, .07)';
+    for (const d of DOTS) { g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill(); }
+    // floor under the paddle
+    g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(0, PY + PH + 8, W, H - PY);
+    g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, PY + PH + 8); g.lineTo(W, PY + PH + 8); g.stroke(); g.setLineDash([]);
+  }
+  function drawBrick(g, br, P) {
+    const c = br.steel ? '#9AA3B2' : P.rows[br.r % P.rows.length];
+    const x = br.x, y = br.y;
+    g.fillStyle = 'rgba(0, 0, 0, .35)'; rrG(g, x + 1, y + 3, BW, BH, 3); g.fill();
+    g.fillStyle = c; rrG(g, x, y, BW, BH, 3); g.fill();
+    // bottom edge slightly darker, top edge a highlight
+    g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(x + 1, y + BH - 4, BW - 2, 3);
+    g.fillStyle = 'rgba(255, 255, 255, .45)'; rrG(g, x + 3, y + 2.5, BW * 0.45, 2.5, 1.2); g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, .45)'; g.fillRect(x + BW * 0.45 + 5, y + 2.5, 2.5, 2.5);
+    if (br.max === 2) {
+      // sturdy brick: rivets; a crack after one hit
+      g.fillStyle = P.ink;
+      for (const sx of [5, BW - 5]) { g.beginPath(); g.arc(x + sx, y + BH / 2 + 1, 1.7, 0, Math.PI * 2); g.fill(); }
+      if (br.hp === 1) {
+        g.strokeStyle = P.ink; g.lineWidth = 1.3; g.beginPath();
+        g.moveTo(x + BW * 0.42, y + 1); g.lineTo(x + BW * 0.52, y + BH * 0.45); g.lineTo(x + BW * 0.44, y + BH * 0.62); g.lineTo(x + BW * 0.56, y + BH - 1); g.stroke();
+      }
+    }
+    if (br.steel) {
+      g.strokeStyle = 'rgba(35, 31, 42, .45)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(x + 6, y + BH - 3); g.lineTo(x + 12, y + 3); g.moveTo(x + BW - 12, y + BH - 3); g.lineTo(x + BW - 6, y + 3); g.stroke();
+      g.fillStyle = P.ink; for (const sx of [4, BW - 4]) { g.beginPath(); g.arc(x + sx, y + 4, 1.2, 0, Math.PI * 2); g.fill(); }
+    }
+    g.strokeStyle = P.ink; g.lineWidth = 1.6; rrG(g, x, y, BW, BH, 3); g.stroke();
+    if (br.hit) { g.globalAlpha = br.hit * 0.7; g.fillStyle = '#fff'; rrG(g, x, y, BW, BH, 3); g.fill(); g.globalAlpha = 1; }
+  }
+
+  /* ---------- Make: a field of your own (js/core/creator.js) ----------
+     data: { v: 1, rows: ['..11..11..', ...] (at most 12 rows of 10: '.' empty, '1' normal, '2' sturdy, '#' steel),
+             lives: 1-5, fast: 0/1, caps: chance of a capsule per brick (0-0.3) }
+     The check: at least one brick to break, every breakable brick can be reached (steel cannot wall it in),
+     and the maker cleared it in Test. */
+  const MAX_ROWS = 12, CAPS_OPTS = [0, 0.12, 0.25];
+  const PIC_NAMES = [T('Heart', 'Hart'), T('Smiley', 'Smiley'), T('Castle', 'Kasteel'), T('House', 'Huis'), T('Arrow', 'Pijl'), T('Crown', 'Kroon'), T('Fish', 'Vis'), T('Mushroom', 'Paddenstoel'), T('Boat', 'Boot'), T('Monster', 'Monster'), T('Tree', 'Boom'), T('Hat', 'Hoed')];
+  /** Rows filled up to MAX_ROWS, for editing. */
+  const fullRows = (rows) => Array.from({ length: MAX_ROWS }, (_, r) => ((rows[r] || '') + '..........').slice(0, COLS));
+  /** Rows without the empty ones at the bottom, for storing. */
+  const trimRows = (rows) => { const out = rows.slice(); while (out.length > 1 && /^\.+$/.test(out[out.length - 1])) out.pop(); return out; };
+  /** Breakable bricks the ball can never reach: walled in by steel (the 4 px seams are too narrow for the ball). */
+  function walledIn(rows) {
+    const R = rows.length, seen = new Set(), stack = [];
+    const open = (r, c) => rows[r][c] !== '#';
+    for (let r = 0; r < R; r++) for (let c = 0; c < COLS; c++) if ((r === 0 || r === R - 1 || c === 0 || c === COLS - 1) && open(r, c)) { seen.add(r * COLS + c); stack.push([r, c]); }
+    while (stack.length) {
+      const [r, c] = stack.pop();
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nc < 0 || nr >= R || nc >= COLS || seen.has(nr * COLS + nc) || !open(nr, nc)) continue;
+        seen.add(nr * COLS + nc); stack.push([nr, nc]);
+      }
+    }
+    const out = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < COLS; c++) if ((rows[r][c] === '1' || rows[r][c] === '2') && !seen.has(r * COLS + c)) out.push([r, c]);
+    return out;
+  }
+  function validateField(d) {
+    if (!d || typeof d !== 'object' || d.v !== 1 || !Array.isArray(d.rows) || !d.rows.length || d.rows.length > MAX_ROWS || d.rows.some((r) => typeof r !== 'string' || !/^[.12#]{10}$/.test(r))) return [T('This field is damaged.', 'Dit veld is beschadigd.')];
+    const e = [];
+    if (![1, 2, 3, 4, 5].includes(d.lives)) e.push(T('Choose 1 to 5 lives.', 'Kies 1 tot 5 levens.'));
+    if (d.fast !== 0 && d.fast !== 1) e.push(T('Choose a ball speed.', 'Kies een balsnelheid.'));
+    if (!CAPS_OPTS.includes(d.caps)) e.push(T('Choose how many capsules fall.', 'Kies hoeveel capsules er vallen.'));
+    const breakable = d.rows.join('').replace(/[^12]/g, '').length;
+    if (!breakable) e.push(T('Place at least one brick that can break.', 'Zet minstens één steen neer die kan breken.'));
+    const shut = walledIn(d.rows);
+    if (shut.length) e.push(T(`${shut.length === 1 ? 'A brick is' : shut.length + ' bricks are'} walled in by steel: the ball can never reach ${shut.length === 1 ? 'it' : 'them'}.`, `${shut.length === 1 ? 'Een steen zit' : shut.length + ' stenen zitten'} ingesloten door staal: de bal kan er nooit bij.`));
+    return e;
+  }
+  function thumbField(d) {
+    const cols = ['#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#2E9C9A', '#3A78C9', '#7B5CC8', '#D9669B'];
+    let out = '<rect width="48" height="48" rx="4" fill="#22324F"/><rect x="18" y="43" width="12" height="2.5" rx="1" fill="#C99A5E"/>';
+    const bw = 4.2, bh = 2.6, gx = 0.4, gy = 0.6, x0 = 2.8, y0 = 4;
+    d.rows.forEach((row, r) => { for (let c = 0; c < COLS; c++) { const ch = row[c]; if (ch === '.' || !ch) continue; out += `<rect x="${(x0 + c * (bw + gx)).toFixed(1)}" y="${(y0 + r * (bh + gy)).toFixed(1)}" width="${bw}" height="${bh}" rx=".6" fill="${ch === '#' ? '#9AA3B2' : cols[r % 8]}"${ch === '2' ? ' stroke="#231F2A" stroke-width=".6"' : ''}/>`; } });
+    return out;
+  }
+  /** The editor: paint bricks on the grid of the real field. */
+  function fieldEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let rows = fullRows(d.rows), tool = '1', paint = null, P = null, shut = [];
+    const store = () => { d.rows = trimRows(rows); shut = walledIn(d.rows); ed.change(); draw(); };
+    const TOOLS = [['1', T('Brick', 'Steen')], ['2', T('Sturdy', 'Stevig')], ['#', T('Steel', 'Staal')], ['.', T('Eraser', 'Gum')]];
+    const tools = ed.seg(TOOLS, tool, (v) => { tool = v; });
+    tools.classList.add('bb-ed-tools');
+    const designs = ed.choice([['', T('Load a design…', 'Ontwerp laden…')]].concat(PIC_NAMES.map((n, i) => [String(i), n])), '', (v) => {
+      if (v === '') return;
+      rows = fullRows(PICS[+v]); store();
+      designs.choose('');
+    }, T('Design', 'Ontwerp'));
+    root.append(h('div', { class: 'g-row' }, tools));
+    const { wrap, cv, g, pt } = ed.canvas(W, H);
+    wrap.classList.add('bb-wrap', 'bb-ed');
+    root.append(
+      h('div', { class: 'g-row' }, designs,
+        ed.btn(T('Mirror', 'Spiegel'), () => { rows = rows.map((r) => r.slice(0, 5) + r.slice(0, 5).split('').reverse().join('')); store(); }, '', 'copy'),
+        ed.btn(T('Empty', 'Leeg'), () => { rows = fullRows([]); store(); }, 'ghost', 'erase')),
+      h('div', { class: 'g-row bb-ed-opts' },
+        h('span', null, h('label', null, T('Lives', 'Levens')), ed.seg([[1, '1'], [2, '2'], [3, '3'], [5, '5']], d.lives, (v) => { d.lives = v; ed.change(); })),
+        h('span', null, h('label', null, T('Ball', 'Bal')), ed.seg([[0, T('Normal', 'Normaal')], [1, T('Fast', 'Snel')]], d.fast, (v) => { d.fast = v; ed.change(); })),
+        h('span', null, h('label', null, T('Capsules', 'Capsules')), ed.seg([[0, T('None', 'Geen')], [0.12, T('Some', 'Wat')], [0.25, T('Many', 'Veel')]], d.caps, (v) => { d.caps = v; ed.change(); }))),
+      h('div', { class: 'bb-hint' }, T('Tap or drag over the field to paint bricks; tap a brick of the same kind to remove it. Mirror copies the left half to the right.', 'Tik of sleep over het veld om stenen te tekenen; tik op een steen van dezelfde soort om hem weg te halen. Spiegel kopieert de linkerhelft naar rechts.')));
+    const cellAt = (e) => {
+      const p = pt(e), c = Math.floor((p.x - SIDE + GAP / 2) / (BW + GAP)), r = Math.floor((p.y - TOP + GAP / 2) / (BH + GAP));
+      return r >= 0 && r < MAX_ROWS && c >= 0 && c < COLS ? [r, c] : null;
+    };
+    const set = (r, c, ch) => { if (rows[r][c] === ch) return false; rows[r] = rows[r].slice(0, c) + ch + rows[r].slice(c + 1); return true; };
+    ed.on(cv, 'pointerdown', (e) => {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* not supported */ }
+      const at = cellAt(e);
+      if (!at) return;
+      paint = rows[at[0]][at[1]] === tool ? '.' : tool; // tapping the same kind again removes it
+      if (set(at[0], at[1], paint)) draw();
+    });
+    ed.on(cv, 'pointermove', (e) => { if (!paint) return; const at = cellAt(e); if (at && set(at[0], at[1], paint)) draw(); });
+    const up = () => { if (paint) { paint = null; store(); } };
+    ed.on(cv, 'pointerup', up);
+    ed.on(cv, 'pointercancel', up);
+    function draw() {
+      if (!P) P = palette(ed.css);
+      drawBack(g, P);
+      // the grid you can paint on
+      g.strokeStyle = 'rgba(255, 255, 255, .12)'; g.lineWidth = 1; g.setLineDash([3, 3]);
+      for (let r = 0; r < MAX_ROWS; r++) for (let c = 0; c < COLS; c++) if (rows[r][c] === '.') g.strokeRect(SIDE + c * (BW + GAP) + 0.5, TOP + r * (BH + GAP) + 0.5, BW - 1, BH - 1);
+      g.setLineDash([]);
+      for (const br of fromRows(rows)) drawBrick(g, br, P);
+      for (const [r, c] of shut) { const x = SIDE + c * (BW + GAP), y = TOP + r * (BH + GAP); g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x + 4, y + 3); g.lineTo(x + BW - 4, y + BH - 3); g.moveTo(x + BW - 4, y + 3); g.lineTo(x + 4, y + BH - 3); g.stroke(); }
+      // the paddle and the ball, for scale
+      const px = W / 2 - 38;
+      g.fillStyle = P.wood; rrG(g, px, PY, 76, PH + 1, 5); g.fill();
+      g.fillStyle = P.red; rrG(g, px, PY, 13, PH + 1, [5, 0, 0, 5]); g.fill(); rrG(g, px + 63, PY, 13, PH + 1, [0, 5, 5, 0]); g.fill();
+      g.strokeStyle = P.ink; g.lineWidth = 1.8; rrG(g, px, PY, 76, PH + 1, 5); g.stroke();
+      g.fillStyle = P.paper; g.beginPath(); g.arc(W / 2, PY - R - 1, R, 0, Math.PI * 2); g.fill(); g.strokeStyle = P.ink; g.lineWidth = 1.6; g.stroke();
+    }
+    shut = walledIn(trimRows(rows));
+    draw();
+  }
+  const CREATE = {
+    check: 'beaten',
+    blank: () => ({ v: 1, rows: PICS[0].slice(), lives: 3, fast: 0, caps: 0.12 }),
+    editor: fieldEditor,
+    validate: validateField,
+    summary: (d) => { const n = d.rows.join('').replace(/[^12]/g, '').length; return T(`${n} bricks · ${d.lives} ${d.lives === 1 ? 'life' : 'lives'}`, `${n} stenen · ${d.lives} ${d.lives === 1 ? 'leven' : 'levens'}`) + (d.fast ? T(' · fast', ' · snel') : ''); },
+    thumb: thumbField,
+    css: `
+    .bb-ed { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .bb-ed-opts { gap: 8px 12px; }
+    .bb-ed-opts > span { display: inline-flex; align-items: center; gap: 6px; }
+    .bb-ed-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 4px; }
+    `,
+  };
+
   App.register({
     id: 'brick-breaker', name: T('Brick Breaker', 'Steenbreker'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
@@ -97,6 +284,8 @@
       <p><b>Varianten</b>: <b>Eén leven</b> (één misser en het is voorbij), <b>Snel</b> (de bal vliegt meteen hard) en <b>Ontwerpen</b> (de 60 getekende levels achter elkaar).</p>
       <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`),
     css,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    create: CREATE,
     levels: {
       count: 60,
       get: sbLevel,
@@ -115,17 +304,21 @@
       const { h } = ctx;
       const best = ctx.best('score') || 0;
       const lvl = ctx.mode === 'level';
+      // Make: a field someone built themselves (checked again here: it can come from a link)
+      const custom = ctx.custom ? (validateField(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.')))); return; }
+      const fixed = lvl || !!custom; // one field to clear
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
-      const variant = lvl ? 'level' : opt('var', 'classic');
+      const variant = fixed ? 'level' : opt('var', 'classic');
       const stageOpt = lvl ? opt('stage', 1) : 0;
       const design = variant === 'design' || lvl;
-      const fast = variant === 'fast' || (lvl && opt('fast', 0));
-      const startLives = lvl ? opt('lives', 3) : variant === 'one' ? 1 : 3;
-      const capChance = lvl ? opt('caps', 0.12) : 0.12;
+      const fast = custom ? !!custom.fast : variant === 'fast' || (lvl && opt('fast', 0));
+      const startLives = custom ? custom.lives : lvl ? opt('lives', 3) : variant === 'one' ? 1 : 3;
+      const capChance = custom ? custom.caps : lvl ? opt('caps', 0.12) : 0.12;
       const dots3 = (n) => '●'.repeat(Math.max(0, n)) || '–';
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: lvl ? stageOpt : 1 }, { key: 'l', label: T('Lives', 'Levens'), value: dots3(startLives) }, lvl ? { key: 'b', label: T('Bricks', 'Stenen'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: custom ? '★' : lvl ? stageOpt : 1 }, { key: 'l', label: T('Lives', 'Levens'), value: dots3(startLives) }, fixed ? { key: 'b', label: T('Bricks', 'Stenen'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['one', T('One life', 'Eén leven')], ['fast', T('Fast', 'Snel')], ['design', T('Designs', 'Ontwerpen')]], 'classic')));
+      if (!fixed && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['one', T('One life', 'Eén leven')], ['fast', T('Fast', 'Snel')], ['design', T('Designs', 'Ontwerpen')]], 'classic')));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('bb-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
@@ -136,8 +329,7 @@
         const t = document.documentElement.dataset.theme;
         if (t !== palTheme) {
           palTheme = t;
-          pal = { ink: ctx.css('--ill-ink'), navy: ctx.css('--p-navy'), red: ctx.css('--p-red'), green: ctx.css('--p-green'), orange: ctx.css('--p-orange'), cream: ctx.css('--p-cream'), paper: ctx.css('--p-paper'), wood: ctx.css('--p-wood'), woodD: ctx.css('--p-wood-d'), font: ctx.css('--font'),
-            rows: ['--p-red', '--p-orange', '--p-yellow', '--p-green', '--p-teal', '--p-blue', '--p-purple', '--p-pink'].map((v) => ctx.css(v)) };
+          pal = palette(ctx.css);
         }
         return pal;
       };
@@ -146,8 +338,8 @@
       let px = W / 2, pw = 76, wideT = 0, slowT = 0, fireT = 0, fireCount = 0, target = null, keyL = false, keyR = false, flash = 0;
       let lost = 0, cleared = 0, fireBest = 0, maxBalls = 1, broken = 0;
 
-      const baseSpeed = () => (lvl ? 290 + (level - 1) * 2 : Math.min(300 + (level - 1) * 22, 420)) + (fast ? 110 : 0);
-      const pts = () => (lvl ? Math.ceil(level / 6) : level);
+      const baseSpeed = () => (fixed ? 290 + (level - 1) * 2 : Math.min(300 + (level - 1) * 22, 420)) + (fast ? 110 : 0);
+      const pts = () => (fixed ? Math.ceil(level / 6) : level);
       const left = () => bricks.filter((b) => !b.steel).length;
 
       /* ---------- levels ---------- */
@@ -161,22 +353,9 @@
         (r, c, R) => c % 3 !== 2,
         (r, c, R) => !(r > 0 && r < R - 1 && c > 1 && c < 8),
       ];
-      function buildDesign(n) {
-        bricks = [];
-        const L = layout(n);
-        const add = (r, c, ch) => {
-          if (ch === '.' || ch === ' ' || !ch) return;
-          const steel = ch === '#', hp = steel ? Infinity : ch === '2' ? 2 : 1;
-          bricks.push({ x: SIDE + c * (BW + GAP), y: TOP + r * (BH + GAP), r, hp, max: steel ? 1 : hp, hit: 0, steel });
-        };
-        if (L.pic) { L.pic.forEach((row, r) => { for (let c = 0; c < COLS; c++) add(r, c, row[c]); }); return; }
-        const R = L.rows, shape = SHAPES[L.shape], tough = TOUGH[L.tough], steel = L.steel >= 0 ? STEEL[L.steel] : null;
-        for (let r = 0; r < R; r++) for (let c = 0; c < COLS; c++) {
-          if (steel && steel(r, c, R)) add(r, c, '#');
-          else if (shape(r, c, R)) add(r, c, tough(r, c, R) ? '2' : '1');
-        }
-      }
+      function buildDesign(n) { bricks = fromRows(designRows(n)); }
       function buildLevel() {
+        if (custom) { bricks = fromRows(custom.rows); return; }
         if (design) return buildDesign(lvl ? stageOpt : ((level - 1) % 60) + 1);
         bricks = [];
         const rows = Math.min(5 + level, 9);
@@ -241,7 +420,7 @@
           bricks.splice(bricks.indexOf(br), 1);
           broken++;
           if (fire) { fireCount++; fireBest = Math.max(fireBest, fireCount); }
-          if (lvl) bar.set('b', left());
+          if (fixed) bar.set('b', left());
           score += 10 * pts() * br.max;
           ctx.tone(440 + (8 - br.r) * 40, 0.05, 'triangle', 0.05);
           // rng use same as before (6 × 2 draws), extra shards with Math.random
@@ -315,7 +494,7 @@
         }
         if (!left()) {
           cleared++;
-          if (lvl) return levelDone();
+          if (fixed) return levelDone();
           level++; ctx.sfx.win(); bar.set('lv', level);
           buildLevel(); resetBall();
           state = 'ready';
@@ -335,7 +514,7 @@
       }
       function gameOver() {
         state = 'over'; tally();
-        if (lvl) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: T('Out of balls', 'Geen ballen meer'), text: T(left() + (left() === 1 ? ' brick' : ' bricks') + ' to go.', 'Nog ' + left() + ' stenen te gaan.'), stats: [['Score', score], [T('Bricks left', 'Stenen over'), left()]] }), 700);
+        if (fixed) return ctx.timeout(() => ctx.finish({ win: false, score, data: data(), title: T('Out of balls', 'Geen ballen meer'), text: T(left() + (left() === 1 ? ' brick' : ' bricks') + ' to go.', 'Nog ' + left() + ' stenen te gaan.'), stats: [['Score', score], [T('Bricks left', 'Stenen over'), left()]] }), 700);
         ctx.setBest('score', score, 'max');
         ctx.timeout(() => ctx.finish({
           win: score > 0, score, data: data(),
@@ -344,7 +523,7 @@
           stats: [['Score', score], ['Level', level]],
         }), 700);
       }
-      if (lvl) bar.set('b', left());
+      if (fixed) bar.set('b', left());
 
       ctx.loop((dt) => {
         if (state === 'play') update(dt);
@@ -356,46 +535,13 @@
       });
 
       /* ---------- drawing ---------- */
-      const rr = (x, y, w, hh, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, hh, r) : g.rect(x, y, w, hh); };
-      // background: dark wall with fixed stars/dots
-      const dots = Array.from({ length: 40 }, (_, i) => ({ x: (i * 131) % W, y: (i * 197) % (H - 60) + 10, r: (i % 3) * 0.4 + 0.6 }));
-      function drawBrick(br, P) {
-        const c = br.steel ? '#9AA3B2' : P.rows[br.r % P.rows.length];
-        const x = br.x, y = br.y;
-        g.fillStyle = 'rgba(0, 0, 0, .35)'; rr(x + 1, y + 3, BW, BH, 3); g.fill();
-        g.fillStyle = c; rr(x, y, BW, BH, 3); g.fill();
-        // bottom edge slightly darker, top edge a highlight
-        g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(x + 1, y + BH - 4, BW - 2, 3);
-        g.fillStyle = 'rgba(255, 255, 255, .45)'; rr(x + 3, y + 2.5, BW * 0.45, 2.5, 1.2); g.fill();
-        g.fillStyle = 'rgba(255, 255, 255, .45)'; g.fillRect(x + BW * 0.45 + 5, y + 2.5, 2.5, 2.5);
-        if (br.max === 2) {
-          // sturdy brick: rivets; a crack after one hit
-          g.fillStyle = P.ink;
-          for (const sx of [5, BW - 5]) { g.beginPath(); g.arc(x + sx, y + BH / 2 + 1, 1.7, 0, Math.PI * 2); g.fill(); }
-          if (br.hp === 1) {
-            g.strokeStyle = P.ink; g.lineWidth = 1.3; g.beginPath();
-            g.moveTo(x + BW * 0.42, y + 1); g.lineTo(x + BW * 0.52, y + BH * 0.45); g.lineTo(x + BW * 0.44, y + BH * 0.62); g.lineTo(x + BW * 0.56, y + BH - 1); g.stroke();
-          }
-        }
-        if (br.steel) {
-          g.strokeStyle = 'rgba(35, 31, 42, .45)'; g.lineWidth = 1.2;
-          g.beginPath(); g.moveTo(x + 6, y + BH - 3); g.lineTo(x + 12, y + 3); g.moveTo(x + BW - 12, y + BH - 3); g.lineTo(x + BW - 6, y + 3); g.stroke();
-          g.fillStyle = P.ink; for (const sx of [4, BW - 4]) { g.beginPath(); g.arc(x + sx, y + 4, 1.2, 0, Math.PI * 2); g.fill(); }
-        }
-        g.strokeStyle = P.ink; g.lineWidth = 1.6; rr(x, y, BW, BH, 3); g.stroke();
-        if (br.hit) { g.globalAlpha = br.hit * 0.7; g.fillStyle = '#fff'; rr(x, y, BW, BH, 3); g.fill(); g.globalAlpha = 1; }
-      }
+      const rr = (x, y, w, hh, r) => rrG(g, x, y, w, hh, r);
       const CAPS = { wide: [(P) => P.green, T('W', 'B')], multi: [(P) => P.orange, '3'], slow: [() => '#3A78C9', T('S', 'T')], fire: [(P) => P.red, T('F', 'V')], life: [() => '#D9669B', '+'] };
       function draw() {
         const P = colors();
-        g.fillStyle = P.navy; g.fillRect(0, 0, W, H);
-        g.fillStyle = 'rgba(255, 255, 255, .07)';
-        for (const d of dots) { g.beginPath(); g.arc(d.x, d.y, d.r, 0, Math.PI * 2); g.fill(); }
-        // floor under the paddle
-        g.fillStyle = 'rgba(0, 0, 0, .18)'; g.fillRect(0, PY + PH + 8, W, H - PY);
-        g.strokeStyle = 'rgba(255, 255, 255, .08)'; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(0, PY + PH + 8); g.lineTo(W, PY + PH + 8); g.stroke(); g.setLineDash([]);
+        drawBack(g, P);
         if (flash) { g.fillStyle = P.red; g.globalAlpha = flash * 0.25; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
-        for (const br of bricks) drawBrick(br, P);
+        for (const br of bricks) drawBrick(g, br, P);
         for (const p of parts) {
           g.globalAlpha = Math.min(1, Math.max(0, p.t * 2.5));
           g.save(); g.translate(p.x, p.y); g.rotate(p.a || 0);

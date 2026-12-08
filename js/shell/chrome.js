@@ -51,6 +51,8 @@
     const lv = /^#\/([a-z0-9-]+)\/level\//.exec(hs);
     if (lv) return '#/' + lv[1] + '/levels';
     if (hs.startsWith('#/turn')) return '#/turns';
+    if (hs.startsWith('#/test/')) return '#/edit/' + hs.slice(7);
+    if (hs.startsWith('#/play/')) return '#/c/' + hs.slice(7);
     const m = /^#\/(nearby|online|join)/.exec(hs);
     return m ? '#/' + (m[1] === 'join' ? 'online' : m[1]) : '#/';
   }

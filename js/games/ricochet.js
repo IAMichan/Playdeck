@@ -819,6 +819,221 @@
     return indices.map((idx) => ({ idx, fx: rng.next() < 0.5, fy: rng.next() < 0.5 }));
   }
 
+
+  /* ---------- Make: a level of your own (js/core/creator.js) ----------
+     data: { v: 1, b: [{ x, y, w, h, a, k: 'target'|'hard'|'steel', c } | { t: 'w', x, y, s, a, k: 'steel' }], p: [[ax, ay, bx, by]] }
+     The check: the rules below, and the maker cleared it in Test (a physics shot has no cheap solver). */
+  const KINDS = ['target', 'hard', 'steel'];
+  const MAX_ITEMS = 40, MAX_PORTALS = 2;
+  const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+  function rcDamaged(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.b) || !Array.isArray(d.p) || d.b.length > MAX_ITEMS || d.p.length > MAX_PORTALS) return true;
+    const okB = (b) => b && typeof b === 'object' && num(b.x, 0, W) && num(b.y, 0, H) && num(b.a || 0, -360, 360) && KINDS.includes(b.k) &&
+      (b.t === 'w' ? b.k === 'steel' && num(b.s, 16, 140) : b.t == null && num(b.w, 6, 340) && num(b.h, 6, 340) && (b.k === 'steel' || (Number.isInteger(b.c) && b.c >= 0 && b.c < COLORS.length)));
+    const okP = (p) => Array.isArray(p) && p.length === 4 && num(p[0], 0, W) && num(p[1], 0, H) && num(p[2], 0, W) && num(p[3], 0, H);
+    return !d.b.every(okB) || !d.p.every(okP);
+  }
+  const customDef = (d, name) => ({ n: [name], b: d.b, p: d.p, sol: [W / 2, H - 80, -Math.PI / 2] });
+  /** A free spot for the ball somewhere on the board (null = the board is full). */
+  function openSpot(stage) {
+    for (let y = H - 40; y >= 30; y -= 10) for (let x = 30; x <= W - 30; x += 10) if (canPlace(x, y, stage.shapes, stage.portals)) return { x, y };
+    return null;
+  }
+  function validLevel(d) {
+    if (rcDamaged(d)) return [T('This level is damaged.', 'Dit level is beschadigd.')];
+    const e = [];
+    if (!d.b.some((b) => b.k !== 'steel')) e.push(T('Add at least one coloured block to clear.', 'Voeg minstens één gekleurd blok toe om op te ruimen.'));
+    if (d.p.some((p) => Math.hypot(p[0] - p[2], p[1] - p[3]) < 2 * PORTAL_R + 10)) e.push(T('The two ends of a portal are too close together.', 'De twee kanten van een portaal staan te dicht bij elkaar.'));
+    if (!e.length && !openSpot(buildStage(customDef(d, ''), false, false))) e.push(T('There is no room left to place the ball.', 'Er is geen ruimte meer om de bal neer te zetten.'));
+    return e;
+  }
+  const itemPts = (b) => (b.t === 'w' ? wedgePts(b.x, b.y, b.s, b.a) : rectPts(b.x, b.y, b.w, b.h, b.a));
+  const itemFill = (b) => (b.k === 'steel' ? '#5E6B82' : COLORS[b.c || 0]);
+  function thumbLevel(d) {
+    const k = 0.1, ox = 6;
+    let out = `<rect x="${ox}" y="0" width="36" height="48" rx="4" fill="#FBF6EA" stroke="#231F2A" stroke-width="1"/>`;
+    d.p.forEach((p, i) => { out += `<circle cx="${(ox + p[0] * k).toFixed(1)}" cy="${(p[1] * k).toFixed(1)}" r="1.6" fill="${PORTAL_COLORS[i % 2]}"/><circle cx="${(ox + p[2] * k).toFixed(1)}" cy="${(p[3] * k).toFixed(1)}" r="1.6" fill="${PORTAL_COLORS[i % 2]}"/>`; });
+    d.b.forEach((b) => { out += `<polygon points="${itemPts(b).map(([x, y]) => (ox + x * k).toFixed(1) + ',' + (y * k).toFixed(1)).join(' ')}" fill="${itemFill(b)}" stroke="#231F2A" stroke-width=".5"/>`; });
+    return out;
+  }
+  function levelEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let tool = ed.setting('mk-tool', 'target'), colour = 0, sel = null, drag = null; // sel: { b } a block, or { p, end } a portal end
+    const { wrap, cv, g, pt } = ed.canvas(W, H, h('div'));
+    wrap.classList.add('rc-wrap', 'mk-rc-wrap');
+    const snap = (v) => Math.round(v / 5) * 5;
+    const clampX = (x) => Math.max(10, Math.min(W - 10, x)), clampY = (y) => Math.max(10, Math.min(H - 10, y));
+    function hit(p) {
+      for (let i = d.p.length - 1; i >= 0; i--) {
+        const q = d.p[i];
+        if (Math.hypot(q[0] - p.x, q[1] - p.y) < PORTAL_R + 4) return { p: q, end: 0 };
+        if (Math.hypot(q[2] - p.x, q[3] - p.y) < PORTAL_R + 4) return { p: q, end: 1 };
+      }
+      for (let i = d.b.length - 1; i >= 0; i--) {
+        const pts = itemPts(d.b[i]);
+        if (pointInPoly(p.x, p.y, pts) || closestOnPoly(p.x, p.y, pts).d2 < 64) return { b: d.b[i] };
+      }
+      return null;
+    }
+    function add(p) {
+      const x = clampX(snap(p.x)), y = clampY(snap(p.y));
+      if (tool === 'portal') {
+        if (d.p.length >= MAX_PORTALS) { App.toast(T('At most 2 portals', 'Maximaal 2 portalen')); return null; }
+        const bx = x < W / 2 ? Math.min(W - 30, x + 160) : Math.max(30, x - 160);
+        const q = [x, y, bx, y];
+        d.p.push(q);
+        return { p: q, end: 0 };
+      }
+      if (d.b.length >= MAX_ITEMS) { App.toast(T(`At most ${MAX_ITEMS} pieces`, `Maximaal ${MAX_ITEMS} stukken`)); return null; }
+      const b = tool === 'wedge' ? { t: 'w', x, y, s: 50, a: 0, k: 'steel' }
+        : tool === 'steel' ? { x, y, w: 100, h: 16, a: 0, k: 'steel' }
+          : { x, y, w: 80, h: 20, a: 0, k: tool, c: colour };
+      d.b.push(b);
+      return { b };
+    }
+    function remove(it) {
+      if (!it) return;
+      if (it.b) d.b.splice(d.b.indexOf(it.b), 1);
+      else d.p.splice(d.p.indexOf(it.p), 1);
+      if (sel && (sel.b === it.b && sel.p === it.p)) sel = null;
+    }
+    ed.on(cv, 'pointerdown', (e) => {
+      e.preventDefault();
+      const p = pt(e);
+      let it = hit(p);
+      if (tool === 'erase') { if (it) { remove(it); ed.change(); renderSel(); render(); } return; }
+      let fresh = false;
+      if (!it) { it = add(p); fresh = true; if (!it) return; ed.change(); }
+      sel = it;
+      const at = it.b ? [it.b.x, it.b.y] : it.end ? [it.p[2], it.p[3]] : [it.p[0], it.p[1]];
+      drag = { dx: at[0] - p.x, dy: at[1] - p.y, moved: fresh };
+      cv.setPointerCapture(e.pointerId);
+      renderSel(); render();
+    });
+    ed.on(cv, 'pointermove', (e) => {
+      if (!drag || !sel) return;
+      const p = pt(e), x = clampX(snap(p.x + drag.dx)), y = clampY(snap(p.y + drag.dy));
+      if (sel.b) { if (sel.b.x === x && sel.b.y === y) return; sel.b.x = x; sel.b.y = y; }
+      else if (sel.end) { sel.p[2] = x; sel.p[3] = y; } else { sel.p[0] = x; sel.p[1] = y; }
+      drag.moved = true;
+      render();
+    });
+    const up = () => { if (drag && drag.moved) ed.change(); drag = null; };
+    ed.on(cv, 'pointerup', up);
+    ed.on(cv, 'pointercancel', up);
+    function render() {
+      g.fillStyle = '#FBF6EA'; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(35,31,42,.1)';
+      for (let y = 20; y < H; y += 20) for (let x = 20; x < W; x += 20) g.fillRect(x - 1, y - 1, 2, 2);
+      d.p.forEach((q, i) => {
+        g.strokeStyle = PORTAL_COLORS[i % 2]; g.lineWidth = 1.5; g.setLineDash([4, 5]);
+        g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.stroke(); g.setLineDash([]);
+        [[q[0], q[1]], [q[2], q[3]]].forEach(([x, y]) => {
+          g.fillStyle = PORTAL_COLORS[i % 2]; g.strokeStyle = '#231F2A'; g.lineWidth = 2.5;
+          g.beginPath(); g.arc(x, y, PORTAL_R, 0, Math.PI * 2); g.fill(); g.stroke();
+          g.fillStyle = '#231F2A'; g.beginPath(); g.arc(x, y, PORTAL_R * 0.45, 0, Math.PI * 2); g.fill();
+        });
+      });
+      d.b.forEach((b) => {
+        const pts = itemPts(b);
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+        g.fillStyle = itemFill(b); g.fill(); g.strokeStyle = '#231F2A'; g.lineWidth = 2.5; g.stroke();
+        if (b.k === 'hard') { g.fillStyle = 'rgba(255,255,255,.85)'; pts.forEach(([x, y]) => { g.beginPath(); g.arc(x + (b.x - x) * 0.18, y + (b.y - y) * 0.18, 2, 0, Math.PI * 2); g.fill(); }); }
+      });
+      if (sel) {
+        g.strokeStyle = '#F2C641'; g.lineWidth = 3; g.setLineDash([6, 4]);
+        if (sel.b) { const pts = itemPts(sel.b); g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); }
+        else { const [x, y] = sel.end ? [sel.p[2], sel.p[3]] : [sel.p[0], sel.p[1]]; g.beginPath(); g.arc(x, y, PORTAL_R + 5, 0, Math.PI * 2); g.stroke(); }
+        g.setLineDash([]);
+      }
+      if (!d.b.length && !d.p.length) { g.fillStyle = 'rgba(35,31,42,.5)'; g.font = '600 14px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(T('Pick a piece and tap the board', 'Kies een stuk en tik op het bord'), W / 2, H / 2); }
+    }
+    // tools
+    const TOOLS = () => [['target', T('Block', 'Blok')], ['hard', T('Tough block', 'Stevig blok')], ['steel', T('Steel', 'Staal')], ['wedge', T('Wedge', 'Wig')], ['portal', T('Portal', 'Portaal')], ['erase', T('Eraser', 'Gum')]];
+    const tools = h('div', { class: 'mk-rc-tools' });
+    function renderTools() {
+      tools.replaceChildren(...TOOLS().map(([k, label]) => h('button', { class: 'mk-rc-tool t-' + k + (tool === k ? ' on' : ''), 'aria-pressed': String(tool === k), onclick: () => { tool = k; ed.setSetting('mk-tool', k); renderTools(); } },
+        h('i', { style: { '--c': k === 'target' || k === 'hard' ? COLORS[colour] : '' } }), h('small', null, label))));
+    }
+    // the selected piece
+    const selBox = h('div', { class: 'mk-rc-sel' });
+    const change = (fn) => () => { if (!sel) return; fn(); ed.change(); render(); renderSel(); };
+    const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    function renderSel() {
+      const b = sel && sel.b;
+      const swatches = h('div', { class: 'mk-rc-cols' }, COLORS.map((c, i) => h('button', { class: 'mk-rc-col' + ((b ? b.c : colour) === i ? ' on' : ''), style: { background: c }, 'aria-label': T('Colour ', 'Kleur ') + (i + 1),
+        onclick: () => { colour = i; if (b && b.k !== 'steel') { b.c = i; ed.change(); render(); } renderSel(); renderTools(); } })));
+      if (!sel) { selBox.replaceChildren(h('p', { class: 'mk-rc-tip' }, T('Tap a piece to select it, drag to move it.', 'Tik op een stuk om het te kiezen, sleep om het te verplaatsen.')), swatches); return; }
+      if (!b) {
+        selBox.replaceChildren(h('b', null, T('Portal', 'Portaal')), h('p', { class: 'mk-rc-tip' }, T('Drag both ends. The ball comes out of the other end in the same direction.', 'Sleep beide kanten. De bal komt in dezelfde richting uit de andere kant.')),
+          h('div', { class: 'g-row' }, ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x')));
+        return;
+      }
+      const row = (label, minus, plus) => h('div', { class: 'mk-rc-row' }, h('span', null, label), ed.btn('−', change(minus)), ed.btn('+', change(plus)));
+      selBox.replaceChildren(...[
+        h('b', null, b.t === 'w' ? T('Wedge', 'Wig') : b.k === 'steel' ? T('Steel', 'Staal') : b.k === 'hard' ? T('Tough block (2 hits)', 'Stevig blok (2 treffers)') : T('Block', 'Blok')),
+        row(T('Turn', 'Draai'), () => { b.a = ((b.a || 0) - 15 + 540) % 360 - 180; }, () => { b.a = ((b.a || 0) + 15 + 540) % 360 - 180; }),
+        b.t === 'w' ? row(T('Size', 'Grootte'), () => { b.s = lim(b.s - 10, 20, 120); }, () => { b.s = lim(b.s + 10, 20, 120); })
+          : row(T('Length', 'Lengte'), () => { b.w = lim(b.w - 10, 10, 320); }, () => { b.w = lim(b.w + 10, 10, 320); }),
+        b.t === 'w' ? null : row(T('Thickness', 'Dikte'), () => { b.h = lim(b.h - 4, 8, 320); }, () => { b.h = lim(b.h + 4, 8, 320); }),
+        b.k === 'steel' ? null : swatches,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Copy', 'Kopie'), change(() => { if (d.b.length >= MAX_ITEMS) return; const c = Object.assign({}, b, { x: clampX(b.x + 20), y: clampY(b.y + 20) }); d.b.push(c); sel = { b: c }; }), 'ghost', 'copy'),
+          ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x'))].filter(Boolean));
+    }
+    ed.keys((e) => {
+      if (!sel) return;
+      const mv = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] }[e.key];
+      if (mv) {
+        e.preventDefault();
+        if (sel.b) { sel.b.x = clampX(sel.b.x + mv[0]); sel.b.y = clampY(sel.b.y + mv[1]); }
+        else if (sel.end) { sel.p[2] = clampX(sel.p[2] + mv[0]); sel.p[3] = clampY(sel.p[3] + mv[1]); } else { sel.p[0] = clampX(sel.p[0] + mv[0]); sel.p[1] = clampY(sel.p[1] + mv[1]); }
+      } else if (e.key === 'Delete' || e.key === 'Backspace') remove(sel);
+      else if ((e.key === '[' || e.key === ']') && sel.b) sel.b.a = ((sel.b.a || 0) + (e.key === ']' ? 15 : -15) + 540) % 360 - 180;
+      else return;
+      ed.change(); render(); renderSel();
+    });
+    root.append(h('div', { class: 'mk-rc' },
+      h('div', { class: 'mk-rc-left' }, wrap),
+      h('div', { class: 'mk-rc-right' }, tools, selBox,
+        h('p', { class: 'rc-keys' }, T('Arrows move the selected piece · [ ] turn it · Delete removes it', 'Pijltjes verplaatsen het gekozen stuk · [ ] draaien · Delete haalt het weg')))));
+    renderTools(); renderSel(); render();
+  }
+  const CREATE = {
+    check: 'beaten',
+    blank: () => ({ v: 1, b: [{ x: 180, y: 140, w: 120, h: 20, a: 0, k: 'target', c: 0 }, { x: 180, y: 300, w: 120, h: 20, a: 0, k: 'target', c: 5 }], p: [] }),
+    editor: levelEditor,
+    validate: validLevel,
+    summary: (d) => { const n = d.b.filter((b) => b.k !== 'steel').length; return T(`${n} ${n === 1 ? 'block' : 'blocks'}`, `${n} ${n === 1 ? 'blok' : 'blokken'}`) + (d.p.length ? T(` · ${d.p.length} ${d.p.length === 1 ? 'portal' : 'portals'}`, ` · ${d.p.length} ${d.p.length === 1 ? 'portaal' : 'portalen'}`) : ''); },
+    thumb: thumbLevel,
+    css: `
+    .mk-rc { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-rc-left { width: min(100%, 400px); justify-self: center; }
+    .mk-rc-wrap { cursor: pointer; }
+    .mk-rc-wrap canvas { width: 100%; display: block; touch-action: none; }
+    .mk-rc-right { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 400px; }
+    .mk-rc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .mk-rc-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
+    .mk-rc-tool.on { border-color: var(--ink); }
+    .mk-rc-tool i { width: 34px; height: 12px; border-radius: 3px; border: 2px solid #231F2A; background: var(--c); }
+    .mk-rc-tool.t-hard i { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); }
+    .mk-rc-tool.t-steel i { background: #5E6B82; height: 8px; }
+    .mk-rc-tool.t-wedge i { width: 0; height: 0; border-radius: 0; border: 0; border-left: 14px solid #5E6B82; border-top: 14px solid transparent; background: none; }
+    .mk-rc-tool.t-portal i { width: 16px; height: 16px; border-radius: 50%; background: #2E9C9A; }
+    .mk-rc-tool.t-erase i { width: 16px; height: 16px; border-radius: 4px; background: var(--surface); border-style: dashed; }
+    .mk-rc-tool small { font-size: 11px; }
+    .mk-rc-sel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 2px solid var(--line-2); background: var(--surface); }
+    .mk-rc-row { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+    .mk-rc-row span { flex: 1; }
+    .mk-rc-row .btn { min-width: 44px; font-size: 18px; }
+    .mk-rc-cols { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mk-rc-col { width: 32px; height: 32px; border-radius: 8px; border: 2px solid #231F2A; cursor: pointer; padding: 0; }
+    .mk-rc-col.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .mk-rc-tip { margin: 0; font-size: 13px; color: var(--muted); }
+    `,
+  };
+
   /* ---------- registration ---------- */
   App.register({
     id: 'ricochet',
@@ -826,6 +1041,7 @@
     cat: 'arcade',
     by: 'IAMichan',
     added: '2026-12-08',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
     desc: T(
       'Clear every block in a single shot with clever angled bounces.',
       'Ruim alle blokken in één schot op met slimme schuine stuiters.'
@@ -937,9 +1153,13 @@
       },
     ],
 
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
-      const isLevel = ctx.mode === 'level';
+      // Make: a level someone made plays like a single level, without hints (there is no stored solution)
+      const custom = ctx.custom && !rcDamaged(ctx.custom) ? ctx.custom : null;
+      const customName = custom ? String((ctx.session.creation && ctx.session.creation.title) || T('Own level', 'Eigen level')).slice(0, 40) : '';
+      const isLevel = ctx.mode === 'level' || !!custom;
       const opt = (k, d) => (ctx.locked && !(k in (ctx.session.options || {})) ? d : ctx.option(k, d));
       const stageOpt = isLevel ? Math.max(1, Math.min(LEVELS.length, +opt('stage', 1))) : 0;
       const diff = isLevel ? 'level' : opt('lvl', 'normal');
@@ -955,7 +1175,7 @@
       let usedPortal = false;
 
       if (isLevel) {
-        course = [{ idx: stageOpt - 1, fx: false, fy: false }];
+        course = [custom ? { def: customDef(custom, customName), fx: false, fy: false } : { idx: stageOpt - 1, fx: false, fy: false }];
         if (saved && saved.v === 1 && saved.level === stageOpt) {
           totalShots = saved.shots | 0;
           hintsUsed = saved.hints | 0;
@@ -984,7 +1204,7 @@
           ? [
               { key: 'sh', label: T('Shots', 'Schoten'), value: totalShots, hl: true },
               { key: 'bl', label: T('Blocks', 'Blokken'), value: '0' },
-              { key: 'lv', label: 'Level', value: stageOpt },
+              { key: 'lv', label: 'Level', value: custom ? '★' : stageOpt },
             ]
           : [
               { key: 'sh', label: T('Shots', 'Schoten'), value: totalShots, hl: true },
@@ -1034,7 +1254,7 @@
             'normal'
           );
 
-      const hintBtn = ctx.btn(
+      const hintBtn = custom ? null : ctx.btn(
         T('Hint', 'Hint'),
         () => {
           if (state === 'over' || state === 'clear') return;
@@ -1161,7 +1381,7 @@
 
       function loadCurrentStage() {
         const item = course[stageIdx];
-        stage = buildStage(LEVELS[item.idx], item.fx, item.fy);
+        stage = buildStage(item.def || LEVELS[item.idx], item.fx, item.fy);
         for (const s of stage.shapes) s.spawn = 0;
         state = 'aim';
         wrap.classList.remove('flying');
@@ -1494,7 +1714,7 @@
         }
         if (k === 'h' || k === 'H') {
           e.preventDefault();
-          hintBtn.click();
+          if (hintBtn) hintBtn.click();
           return;
         }
         const fine = e.shiftKey;
@@ -1780,7 +2000,9 @@
         g.font = `700 12px ${P.font}`;
         g.textAlign = 'center';
         g.textBaseline = 'top';
-        const title = isLevel
+        const title = custom
+          ? stage.name[0]
+          : isLevel
           ? `L${String(stageOpt).padStart(2, '0')} · ${stage.name[0]}`
           : `${stageIdx + 1}/${course.length} · ${stage.name[0]}`;
         g.fillText(title, W / 2, 12);

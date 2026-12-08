@@ -63,7 +63,7 @@
   const VICTIM_STYLE = { Victor: 'mustache', Vera: 'bob', Valentijn: 'short', Vivian: 'long', Vincent: 'bald', Veerle: 'bun', Valerie: 'curly', Volkert: 'beard', Vita: 'long', Vos: 'glasses' };
   const look = (name, victim) => victim
     ? { bg: '#ECE6DA', shirt: '#9B948A', skin: '#DCD6CC', hair: '#8F887F', style: VICTIM_STYLE[name] || 'short', victim: true }
-    : LOOK[name] || { bg: '#3A78C9', shirt: '#22324F', skin: '#F1C7A5', hair: '#2B2420', style: 'short' };
+    : LOOK[name] || Object.values(LOOK)[(App.hash('look:' + name) >>> 0) % Object.keys(LOOK).length]; // names of your own (Make) get one of the looks
   /** Portrait in viewBox 0 0 40 40: background, shoulders, head and hair. */
   function portrait(lk) {
     const s = `stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"`;
@@ -516,9 +516,349 @@
     return out;
   })();
 
+  /* ---------- Make: a case of your own (js/core/creator.js) ----------
+     data: { v: 1, N, reg: [room per cell], rooms: [room keys], furn: [furniture per cell or null],
+             names: [N names, the last is the victim], sol: [cell per person, -1 = not placed], clues: [{ t, p, q?, k? }],
+             story?: { title, text } }
+     The check: the floor plan and the people follow the rules, every clue is true, and the solver finds exactly one solution. */
+  const SIZE_LV = { 5: 'easy', 6: 'normal', 7: 'hard', 8: 'xl' };
+  const CLUE_T = ['room', 'nroom', 'row', 'col', 'on', 'near', 'nnear', 'edge', 'nedge', 'corner', 'same', 'diff', 'north', 'west'];
+  const NAME_OK = /^[\p{L}][\p{L}' .-]{0,11}$/u;
+  function fromData(d) {
+    const P = d.names.length, victim = P - 1, vr = d.reg[d.sol[victim]];
+    const murderer = range(P - 1).find((p) => d.reg[d.sol[p]] === vr);
+    const story = d.story && (d.story.title || d.story.text) ? { title: String(d.story.title || ''), text: String(d.story.text || '') } : null;
+    return { N: d.N, P, sol: d.sol.slice(), reg: d.reg.slice(), furn: d.furn.slice(), victim, murderer: murderer == null ? -1 : murderer,
+      names: d.names.slice(), rooms: d.rooms.slice(), level: SIZE_LV[d.N] || 'easy', clues: d.clues.map(({ t, p, q, k }) => ({ t, p, q, k })), story };
+  }
+  function blankCase(N) {
+    N = [5, 6, 7, 8].includes(+N) ? +N : 6;
+    const L = LEVELS[SIZE_LV[N]];
+    let reg = null;
+    for (let i = 0; i < 200 && !reg; i++) reg = regions(N, L.rooms);
+    if (!reg) reg = range(N * N).map((c) => Math.min(L.rooms - 1, ((c % N) / (N / L.rooms)) | 0));
+    const rooms = [], floors = new Set();
+    for (const r of ROOMS) { if (rooms.length >= L.rooms) break; if (!floors.has(floorOf(r)[0])) { rooms.push(r); floors.add(floorOf(r)[0]); } }
+    const names = NAMES.slice(0, N - 1).map((n) => nm(n));
+    names.push(nm(VICTIMS[0]));
+    return { v: 1, N, reg, rooms, furn: Array(N * N).fill(null), names, sol: Array(N).fill(-1), clues: [], story: { title: '', text: '' } };
+  }
+  function contiguous(reg, N, r) {
+    const cells = range(N * N).filter((c) => reg[c] === r);
+    if (!cells.length) return false;
+    const seen = new Set([cells[0]]), todo = [cells[0]];
+    while (todo.length) { const c = todo.pop(); for (const n of nb4(c, N)) if (reg[n] === r && !seen.has(n)) { seen.add(n); todo.push(n); } }
+    return seen.size === cells.length;
+  }
+  function validateCase(d) {
+    const e = [];
+    if (!d || ![5, 6, 7, 8].includes(d.N)) return [T('The board must be 5×5 to 8×8.', 'Het bord moet 5×5 tot 8×8 zijn.')];
+    const N = d.N, NN = N * N;
+    if (!Array.isArray(d.reg) || d.reg.length !== NN || !Array.isArray(d.furn) || d.furn.length !== NN || !Array.isArray(d.rooms) || !Array.isArray(d.names) || !Array.isArray(d.sol) || !Array.isArray(d.clues))
+      return [T('This case is damaged.', 'Deze zaak is beschadigd.')];
+    const R = d.rooms.length;
+    if (R < 3 || R > N + 1) e.push(T(`Use 3 to ${N + 1} rooms.`, `Gebruik 3 tot ${N + 1} kamers.`));
+    if (d.rooms.some((r) => !ROOMS.includes(r)) || new Set(d.rooms).size !== R) e.push(T('Every room needs a different name.', 'Elke kamer heeft een andere naam nodig.'));
+    if (d.reg.some((r) => !Number.isInteger(r) || r < 0 || r >= R)) e.push(T('Every square must belong to a room.', 'Elk vakje moet bij een kamer horen.'));
+    else range(R).forEach((r) => {
+      const n = d.reg.filter((x) => x === r).length;
+      if (n < 2) e.push(T(`The ${rn(d.rooms[r]).toLowerCase()} needs at least 2 squares.`, `De ${rn(d.rooms[r]).toLowerCase()} heeft minstens 2 vakjes nodig.`));
+      else if (!contiguous(d.reg, N, r)) e.push(T(`The ${rn(d.rooms[r]).toLowerCase()} is split in parts: a room must be one piece.`, `De ${rn(d.rooms[r]).toLowerCase()} is in stukken gesplitst: een kamer moet één geheel zijn.`));
+    });
+    if (d.furn.some((f) => f != null && !FURN[f])) e.push(T('Unknown furniture.', 'Onbekend meubel.'));
+    if (d.names.length !== N) e.push(T(`There must be ${N} people.`, `Er moeten ${N} personen zijn.`));
+    const bad = d.names.filter((n) => !NAME_OK.test(String(n || '')) || String(n).length < 2);
+    if (bad.length) e.push(T('Names must be 2 to 12 letters.', 'Namen moeten 2 tot 12 letters zijn.'));
+    const first = d.names.map((n) => String(n || '?')[0].toUpperCase());
+    if (new Set(first.slice(0, -1)).size !== first.length - 1) e.push(T('Every suspect needs a name with a different first letter (that letter is shown on the board).', 'Elke verdachte heeft een naam met een andere beginletter nodig (die letter staat op het bord).'));
+    if (d.sol.length !== N || d.sol.some((c) => !Number.isInteger(c) || c < -1 || c >= NN)) return e.concat(T('This case is damaged.', 'Deze zaak is beschadigd.'));
+    const missing = d.sol.filter((c) => c < 0).length;
+    if (missing) { e.push(T(`Place everyone on the board (${missing} still to go).`, `Zet iedereen op het bord (nog ${missing}).`)); return e; }
+    const rows = new Set(d.sol.map((c) => (c / N) | 0)), cols = new Set(d.sol.map((c) => c % N));
+    if (rows.size !== N || cols.size !== N) e.push(T('Every row and every column must hold exactly one person.', 'In elke rij en elke kolom moet precies één persoon staan.'));
+    if (d.sol.some((c) => d.furn[c] && FURN[d.furn[c]] && !FURN[d.furn[c]].stand)) e.push(T('Someone is standing on a table, plant, bookcase or piano.', 'Iemand staat op een tafel, plant, kast of piano.'));
+    const vr = d.reg[d.sol[N - 1]], inRoom = range(N - 1).filter((p) => d.reg[d.sol[p]] === vr).length;
+    if (!e.length && inRoom !== 1) e.push(inRoom ? T('Only one suspect may be in the same room as the victim: that is the murderer.', 'Er mag maar één verdachte in dezelfde kamer als het slachtoffer zijn: dat is de dader.')
+      : T('Put exactly one suspect in the victim’s room: that is the murderer.', 'Zet precies één verdachte in de kamer van het slachtoffer: dat is de dader.'));
+    if (d.clues.length > N * 4) e.push(T('Use at most ' + N * 4 + ' clues.', 'Gebruik maximaal ' + N * 4 + ' aanwijzingen.'));
+    if (d.story && (String(d.story.title || '').length > 60 || String(d.story.text || '').length > 400)) e.push(T('The story is too long.', 'Het verhaal is te lang.'));
+    if (e.length) return e;
+    const pz = fromData(d), ev = evaluator(pz);
+    d.clues.forEach((cl, i) => {
+      const ok = cl && CLUE_T.includes(cl.t) && Number.isInteger(cl.p) && cl.p >= 0 && cl.p < N && (cl.q == null || (Number.isInteger(cl.q) && cl.q >= 0 && cl.q < N && cl.q !== cl.p))
+        && (!['room', 'nroom'].includes(cl.t) || (Number.isInteger(cl.k) && cl.k >= 0 && cl.k < R)) && (!['row', 'col'].includes(cl.t) || (Number.isInteger(cl.k) && cl.k >= 0 && cl.k < N))
+        && (!['on', 'near', 'nnear'].includes(cl.t) || FURN[cl.k]) && (['same', 'diff', 'north', 'west'].includes(cl.t) === (cl.q != null));
+      if (!ok) e.push(T(`Clue ${i + 1} is damaged.`, `Aanwijzing ${i + 1} is beschadigd.`));
+      else if (!ev.test(cl, pz.sol)) e.push(T(`Clue ${i + 1} does not match where the people are.`, `Aanwijzing ${i + 1} klopt niet met waar de personen staan.`));
+    });
+    return e;
+  }
+  function solveCase(d) {
+    const pz = fromData(d), r = solve(pz, pz.clues, 2);
+    if (r.count < 2) return { count: r.count };
+    const loose = range(pz.P).filter((p) => r.sols[0][p] !== r.sols[1][p]);
+    return { count: 2, at: loose.map((p) => pz.sol[p]),
+      msg: T('More than one solution: ' + loose.map((p) => nm(pz.names[p])).join(', ') + ' could also stand somewhere else. Add a clue about them.',
+        'Meer dan één oplossing: ' + loose.map((p) => pz.names[p]).join(', ') + ' kunnen ook ergens anders staan. Voeg een aanwijzing over hen toe.') };
+  }
+  /** Add clues until there is one solution (like the generator), keeping the maker's own clues. */
+  function autoClues(d) {
+    const pz = fromData(d), cands = candidates(pz), ev = evaluator(pz), clues = pz.clues.slice(), per = Array(pz.P).fill(0);
+    clues.forEach((cl) => per[cl.p]++);
+    const key = (cl) => [cl.t, cl.p, cl.q, cl.k].join(':');
+    let res = solve(pz, clues, 2), guard = 0;
+    while (res.count > 1 && guard++ < 80) {
+      const alt = res.sols.find((s) => s.some((c, i) => c !== pz.sol[i]));
+      const have = new Set(clues.map(key));
+      const elim = cands.filter((cl) => !have.has(key(cl)) && !ev.test(cl, alt));
+      if (!elim.length) break;
+      const ws = elim.map((cl) => cl.w / (1 + per[cl.p] * 1.6 + (cl.q != null ? per[cl.q] * 0.6 : 0)));
+      let t = random() * ws.reduce((a, b) => a + b, 0), chosen = elim[0];
+      for (let i = 0; i < elim.length; i++) { t -= ws[i]; if (t <= 0) { chosen = elim[i]; break; } }
+      clues.push(chosen); per[chosen.p]++;
+      res = solve(pz, clues, 2);
+    }
+    return clues.map(({ t, p, q, k }) => ({ t, p, q, k }));
+  }
+  /** Remove clues that are not needed for a unique solution (last added first). */
+  function trimClues(d) {
+    const pz = fromData(d), clues = pz.clues.slice();
+    if (solve(pz, clues, 2).count !== 1) return clues;
+    for (let i = clues.length - 1; i >= 0; i--) {
+      const rest = clues.filter((_, j) => j !== i);
+      if (solve(pz, rest, 2).count === 1) clues.splice(i, 1);
+    }
+    return clues;
+  }
+  function thumbCase(d) {
+    const N = d.N, s = 48 / N;
+    let out = '';
+    for (let c = 0; c < N * N; c++) {
+      const x = (c % N) * s, y = ((c / N) | 0) * s;
+      out += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(s + 0.05).toFixed(2)}" height="${(s + 0.05).toFixed(2)}" fill="${floorOf(d.rooms[d.reg[c]])[1]}"/>`;
+      if (d.furn[c]) out += `<rect x="${(x + s * 0.25).toFixed(2)}" y="${(y + s * 0.25).toFixed(2)}" width="${(s / 2).toFixed(2)}" height="${(s / 2).toFixed(2)}" rx="1" fill="${FURN[d.furn[c]] && FURN[d.furn[c]].stand ? 'rgba(35,31,42,.25)' : 'rgba(35,31,42,.55)'}"/>`;
+    }
+    let walls = '';
+    for (let c = 0; c < N * N; c++) {
+      const x = (c % N) * s, y = ((c / N) | 0) * s;
+      if (c % N < N - 1 && d.reg[c] !== d.reg[c + 1]) walls += `M${(x + s).toFixed(2)} ${y.toFixed(2)}v${s.toFixed(2)}`;
+      if (c + N < N * N && d.reg[c] !== d.reg[c + N]) walls += `M${x.toFixed(2)} ${(y + s).toFixed(2)}h${s.toFixed(2)}`;
+    }
+    out += `<path d="${walls}" stroke="${INK}" stroke-width="1.6" fill="none" stroke-linecap="square"/>`;
+    d.sol.forEach((c, p) => { if (c >= 0) out += `<circle cx="${((c % N) * s + s / 2).toFixed(2)}" cy="${(((c / N) | 0) * s + s / 2).toFixed(2)}" r="${(s * 0.26).toFixed(2)}" fill="${p === N - 1 ? '#D6453D' : INK}"/>`; });
+    return out + `<rect x="0.8" y="0.8" width="46.4" height="46.4" fill="none" stroke="${INK}" stroke-width="1.6"/>`;
+  }
+
+  function caseEditor(root, ed) {
+    const { h, svg } = ed;
+    const d = ed.data;
+    const N = d.N, NN = N * N;
+    let tab = ed.setting('mk-tab', 'rooms'), room = 0, furn = 'table', person = 0, painting = false, loose = [];
+    const board = h('div', { class: 'md-board board mk-md-board' });
+    board.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+    const tools = h('div', { class: 'mk-md-tools' });
+    const cells = range(NN).map((i) => {
+      const el = h('div', { class: 'md-cell', role: 'button', tabindex: '0', 'aria-label': LET[i % N] + ((i / N | 0) + 1) });
+      ed.on(el, 'pointerdown', (e) => { e.preventDefault(); painting = true; tap(i, true); });
+      ed.on(el, 'keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i, true); } });
+      return el;
+    });
+    ed.on(window, 'pointerup', () => { painting = false; });
+    // drag to paint rooms or furniture (also with a finger: the pointer stays captured by the first cell, so look it up)
+    ed.on(board, 'pointermove', (e) => {
+      if (!painting || (tab !== 'rooms' && tab !== 'furn')) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), cell = el && el.closest('.md-cell'), i = cells.indexOf(cell);
+      if (i >= 0) tap(i, false);
+    });
+    cells.forEach((c) => board.appendChild(c));
+    const tabs = ed.seg([['rooms', T('Rooms', 'Kamers')], ['furn', T('Furniture', 'Meubels')], ['people', T('People', 'Personen')], ['clues', T('Clues', 'Aanwijzingen')], ['story', T('Story', 'Verhaal')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); renderTools(); renderBoard(); });
+    tabs.classList.add('scroll');
+
+    function tap(i, first) {
+      if (tab === 'rooms') {
+        if (d.reg[i] === room) return;
+        d.reg[i] = room;
+      } else if (tab === 'furn') {
+        const cur = d.furn[i];
+        if (first && cur === furn) d.furn[i] = null;
+        else if (furn === '_erase') d.furn[i] = null;
+        else {
+          d.furn[i] = furn;
+          const p = d.sol.indexOf(i);
+          if (p >= 0 && !FURN[furn].stand) d.sol[p] = -1;
+        }
+      } else if (tab === 'people') {
+        if (!first) return;
+        const at = d.sol.indexOf(i);
+        if (at === person) d.sol[person] = -1;
+        else {
+          if (d.furn[i] && !FURN[d.furn[i]].stand) { App.toast(T('Nobody can stand on that.', 'Daar kan niemand op staan.')); return; }
+          if (at >= 0) d.sol[at] = -1;
+          d.sol[person] = i;
+          const next = range(N).map((k) => (person + 1 + k) % N).find((k) => d.sol[k] < 0);
+          if (next != null) person = next;
+          renderTools();
+        }
+      } else return;
+      App.sfx.tap();
+      ed.change();
+      renderBoard();
+    }
+    function renderBoard() {
+      const rows = new Set(), cols = new Set();
+      d.sol.forEach((c) => { if (c >= 0) { rows.add((c / N) | 0); cols.add(c % N); } });
+      cells.forEach((el, i) => {
+        const r = d.reg[i];
+        el.className = 'md-cell fl-' + floorOf(d.rooms[r] || d.rooms[0])[0] + (d.furn[i] && !FURN[d.furn[i]].stand ? ' block' : '') + (loose.includes(i) ? ' mk-loose' : '')
+          + (tab === 'rooms' && r === room ? ' mk-sel' : '') + (tab === 'people' && d.sol.indexOf(i) < 0 && (rows.has((i / N) | 0) || cols.has(i % N)) ? ' dim' : '');
+        el.style.boxShadow = walls(d.reg, N, i);
+        el.replaceChildren();
+        if (d.furn[i]) el.appendChild(svg(FURN[d.furn[i]].art, 'fu', '0 0 40 40'));
+        const p = d.sol.indexOf(i);
+        if (p >= 0) el.appendChild(tile(d.names[p] || '?', p === N - 1));
+      });
+    }
+    const swatch = (r) => h('i', { class: 'mk-sw', style: { background: floorOf(d.rooms[r])[1] } });
+    function renderTools() {
+      tools.replaceChildren();
+      if (tab === 'rooms') {
+        tools.append(
+          h('p', { class: 'pg-note' }, T('Pick a room and paint its squares. Every room must be one piece of at least 2 squares.', 'Kies een kamer en schilder zijn vakjes. Elke kamer moet één geheel van minstens 2 vakjes zijn.')),
+          h('div', { class: 'mk-md-pal' }, d.rooms.map((name, r) => h('div', { class: 'mk-md-room' + (r === room ? ' on' : '') },
+            h('button', { class: 'mk-md-pick', 'aria-pressed': String(r === room), onclick: () => { room = r; renderTools(); renderBoard(); } }, swatch(r), rn(name)),
+            h('select', { class: 'mk-md-rename', 'aria-label': T('Room', 'Kamer'), onchange: (e) => { d.rooms[r] = e.target.value; ed.change(); renderTools(); renderBoard(); } },
+              ROOMS.filter((x) => x === name || !d.rooms.includes(x)).map((x) => h('option', { value: x, selected: x === name }, rn(x))))))),
+          h('div', { class: 'g-row' },
+            ed.btn(T('Add room', 'Kamer erbij'), () => {
+              if (d.rooms.length >= N + 1) { App.toast(T('That is the maximum', 'Dat is het maximum')); return; }
+              const next = ROOMS.find((x) => !d.rooms.includes(x));
+              d.rooms.push(next); room = d.rooms.length - 1; ed.change(); renderTools(); renderBoard();
+            }, '', 'plus'),
+            ed.btn(T('Remove room', 'Kamer weg'), () => {
+              if (d.rooms.length <= 3) { App.toast(T('A house needs at least 3 rooms', 'Een huis heeft minstens 3 kamers nodig')); return; }
+              const gone = d.rooms.length - 1;
+              d.reg = d.reg.map((r) => (r === gone ? 0 : r)); ed.data.reg = d.reg;
+              d.clues = d.clues.filter((cl) => !(['room', 'nroom'].includes(cl.t) && cl.k === gone)); ed.data.clues = d.clues;
+              d.rooms.pop(); room = Math.min(room, d.rooms.length - 1); ed.change(); renderTools(); renderBoard();
+            }, 'ghost', 'x'),
+            ed.btn(T('New floor plan', 'Nieuwe plattegrond'), () => {
+              let reg = null;
+              for (let i = 0; i < 200 && !reg; i++) reg = regions(N, d.rooms.length);
+              if (!reg) return;
+              d.reg = reg; ed.data.reg = reg; ed.change(); renderBoard();
+            }, 'ghost', 'restart')));
+      } else if (tab === 'furn') {
+        tools.append(
+          h('p', { class: 'pg-note' }, T('Tables, plants, bookcases and pianos block a square. Chairs, rugs and sofas can be stood on (and make good clues).', 'Tafels, planten, kasten en piano’s blokkeren een vakje. Op stoelen, tapijten en banken kun je staan (en ze geven goede aanwijzingen).')),
+          h('div', { class: 'mk-md-pal' }, Object.keys(FURN).map((k) => h('button', { class: 'mk-md-furn' + (k === furn ? ' on' : ''), 'aria-pressed': String(k === furn), title: T(FURN[k].en, FURN[k].de), onclick: () => { furn = k; renderTools(); } },
+            svg(FURN[k].art, null, '0 0 40 40'), h('span', null, T(FURN[k].en.replace(/^an? /, ''), FURN[k].de.replace(/^een /, ''))))).concat(
+            h('button', { class: 'mk-md-furn' + (furn === '_erase' ? ' on' : ''), onclick: () => { furn = '_erase'; renderTools(); } }, App.icon('erase'), h('span', null, T('Eraser', 'Gum'))))));
+      } else if (tab === 'people') {
+        tools.append(
+          h('p', { class: 'pg-note' }, T('Pick a person and tap a square. One person per row and column; exactly one suspect shares the room of the victim (†): the murderer. Give them names of your own if you like.', 'Kies een persoon en tik op een vakje. Eén persoon per rij en kolom; precies één verdachte deelt de kamer met het slachtoffer (†): de dader. Geef ze gerust je eigen namen.')),
+          h('div', { class: 'mk-md-people' }, d.names.map((name, p) => {
+            const input = h('input', { class: 'input', value: name, maxlength: 12, 'aria-label': T('Name', 'Naam'), oninput: () => { d.names[p] = input.value.trim(); ed.change(); renderBoard(); } });
+            return h('div', { class: 'mk-md-person' + (p === person ? ' on' : '') },
+              h('button', { class: 'mk-md-pick', 'aria-pressed': String(p === person), onclick: () => { person = p; renderTools(); } }, tile(name || '?', p === N - 1), d.sol[p] >= 0 ? App.icon('check') : null),
+              input);
+          })),
+          h('div', { class: 'g-row' }, ed.btn(T('Clear people', 'Personen wissen'), () => { d.sol.fill(-1); person = 0; ed.change(); renderTools(); renderBoard(); }, 'ghost', 'erase')));
+      } else if (tab === 'clues') {
+        const pz = fromData(d), ready = validateCase(Object.assign({}, d, { clues: [] })).length === 0;
+        const list = h('ol', { class: 'mk-md-clues' }, d.clues.map((cl, i) => h('li', null, h('span', null, clueText(pz, cl)),
+          h('button', { class: 'icon-btn', 'aria-label': T('Remove clue', 'Aanwijzing weg'), onclick: () => { d.clues.splice(i, 1); ed.change(); renderTools(); } }, App.icon('x')))));
+        tools.append(
+          h('p', { class: 'pg-note' }, ready ? T('Clues must be true and together leave exactly one solution. Add them yourself, or let Playdeck fill in what is missing.', 'Aanwijzingen moeten kloppen en samen precies één oplossing overlaten. Voeg ze zelf toe, of laat Playdeck aanvullen wat er nog mist.')
+            : T('First finish the rooms and the people; then you can add clues.', 'Maak eerst de kamers en de personen af; daarna kun je aanwijzingen toevoegen.')),
+          d.clues.length ? list : null,
+          h('div', { class: 'g-row' },
+            ed.btn(T('Add clue', 'Aanwijzing toevoegen'), () => ready && pickClue(pz), '', 'plus'),
+            ed.btn(T('Fill in', 'Aanvullen'), () => { if (!ready) return; d.clues = autoClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.sfx.good(); }, '', 'bulb'),
+            ed.btn(T('Remove unneeded', 'Overbodige weg'), () => { if (!ready) return; const before = d.clues.length; d.clues = trimClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.toast(T((before - d.clues.length) + ' removed', (before - d.clues.length) + ' weggehaald')); }, 'ghost', 'erase')));
+        tools.querySelectorAll('.g-row .btn').forEach((b) => { b.disabled = !ready; });
+      } else if (tab === 'story') {
+        d.story = d.story || { title: '', text: '' };
+        const ti = h('input', { class: 'input', value: d.story.title || '', maxlength: 60, placeholder: T('The case of the missing pearls', 'De zaak van de verdwenen parels'), oninput: () => { d.story.title = ti.value; ed.change(); } });
+        const tx = h('textarea', { class: 'input mk-textarea', maxlength: 400, rows: 4, placeholder: T('During the summer party, the butler found the victim in the library…', 'Tijdens het zomerfeest vond de butler het slachtoffer in de bibliotheek…'), oninput: () => { d.story.text = tx.value; ed.change(); } }, d.story.text || '');
+        tools.append(h('p', { class: 'pg-note' }, T('Optional: without a story Playdeck writes one. Don’t give away the murderer!', 'Optioneel: zonder verhaal schrijft Playdeck er een. Verraad de dader niet!')), ti, tx);
+      }
+    }
+    function clueText(pz, cl) {
+      return clueParts(pz, cl).map((x) => (typeof x === 'string' ? x : x.person != null ? nm(pz.names[x.person]) : rn(pz.rooms[x.room]))).join('');
+    }
+    function pickClue(pz) {
+      const have = new Set(d.clues.map((cl) => [cl.t, cl.p, cl.q, cl.k].join(':')));
+      const all = candidates(pz).filter((cl) => !have.has([cl.t, cl.p, cl.q, cl.k].join(':')));
+      let who = person;
+      App.modal((close) => {
+        const listEl = h('div', { class: 'mk-md-pick-list' });
+        const draw = () => listEl.replaceChildren(...all.filter((cl) => cl.p === who).map((cl) => h('button', { class: 'btn block', onclick: () => {
+          d.clues.push({ t: cl.t, p: cl.p, q: cl.q, k: cl.k }); ed.change(); close(); renderTools(); App.sfx.tap();
+        } }, clueText(pz, cl))));
+        const sel = h('select', { class: 'input', onchange: () => { who = +sel.value; draw(); } }, d.names.map((n, p) => h('option', { value: p, selected: p === who }, n + (p === N - 1 ? ' †' : ''))));
+        draw();
+        return [h('h2', null, T('Add a clue', 'Aanwijzing toevoegen')), h('p', { class: 'sub' }, T('Only true clues are listed. About:', 'Alleen kloppende aanwijzingen staan erbij. Over:')), sel, listEl];
+      }, { wide: true });
+    }
+    ed.onCheck((res) => {
+      loose = res.solve && res.solve.count === 2 && res.solve.at ? res.solve.at : [];
+      renderBoard();
+    });
+    root.append(h('div', { class: 'g-row' }, tabs), h('div', { class: 'mk-md' }, h('div', { class: 'md-boardwrap mk-md-wrap' }, board), tools));
+    renderTools(); renderBoard();
+  }
+
+  const CREATE = {
+    check: 'unique',
+    sizes: [[5, T('5×5 · 4 suspects', '5×5 · 4 verdachten')], [6, T('6×6 · 5 suspects', '6×6 · 5 verdachten')], [7, T('7×7 · 6 suspects', '7×7 · 6 verdachten')], [8, T('8×8 · 7 suspects', '8×8 · 7 verdachten')]],
+    blank: (n) => blankCase(n),
+    editor: caseEditor,
+    validate: validateCase,
+    solve: solveCase,
+    texts: (d) => (d.names || []).concat(d.story ? [d.story.title || '', d.story.text || ''] : []).filter(Boolean),
+    summary: (d) => T(`${d.N}×${d.N} · ${d.N - 1} suspects · ${d.clues.length} clues`, `${d.N}×${d.N} · ${d.N - 1} verdachten · ${d.clues.length} aanwijzingen`),
+    thumb: thumbCase,
+    css: `
+    .mk-md { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    @media (min-width: 820px) { .mk-md { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } }
+    .mk-md-wrap { grid-template-columns: 1fr; grid-template-rows: 1fr; width: min(100%, 460px); }
+    .mk-md-board { touch-action: none; }
+    .mk-md-board .md-cell.mk-sel::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .7); pointer-events: none; z-index: 2; }
+    .mk-md-board .md-cell.mk-loose::before { background: rgba(214, 69, 61, .28); }
+    .mk-md-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
+    .mk-md-pal { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mk-md-room { display: flex; align-items: center; gap: 2px; border-radius: 10px; background: var(--surface-2); padding: 2px; }
+    .mk-md-room.on, .mk-md-person.on { outline: 2px solid var(--ink); }
+    .mk-md-pick { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+    .mk-md-rename { appearance: none; -webkit-appearance: none; width: 24px; height: 28px; border: 0; border-radius: 7px; color: transparent; cursor: pointer; font: inherit; font-size: 14px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center / 14px no-repeat; }
+    .mk-md-rename:hover { background-color: var(--surface-3); }
+    .mk-md-rename option { color: var(--ink); background: var(--surface); }
+    .mk-sw { width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid ${INK}; display: inline-block; }
+    .mk-md-furn { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 70px; padding: 6px 4px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); font: inherit; font-size: 11.5px; cursor: pointer; }
+    .mk-md-furn svg { width: 34px; height: 34px; }
+    .mk-md-furn.on { border-color: var(--ink); }
+    .mk-md-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    .mk-md-person { display: flex; align-items: center; gap: 4px; border-radius: 10px; background: var(--surface-2); padding: 3px; }
+    .mk-md-person .md-pt { width: 34px; flex: none; animation: none; }
+    .mk-md-person .md-pt b { font-size: 9px; }
+    .mk-md-person .mk-md-pick { padding: 2px; position: relative; }
+    .mk-md-person .mk-md-pick > svg { position: absolute; right: -4px; top: -4px; width: 14px; height: 14px; color: var(--ok); background: var(--surface); border-radius: 50%; }
+    .mk-md-person .input { height: 34px; padding: 0 8px; font-size: 14px; min-width: 0; }
+    .mk-md-clues { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+    .mk-md-clues li { padding: 2px 0; }
+    .mk-md-clues li > * { vertical-align: middle; }
+    .mk-md-clues .icon-btn { width: 28px; height: 28px; margin-left: 4px; }
+    .mk-md-pick-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 50vh; overflow: auto; }
+    .mk-md-pick-list .btn { justify-content: flex-start; text-align: left; white-space: normal; height: auto; padding: 8px 12px; }
+    .mk-textarea { height: auto; padding: 10px 14px; resize: vertical; }
+    `,
+  };
+
   App.register({
     id: 'murderdoku',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') }],
     name: T('Murderdoku', 'Moorddoku'),
     cat: 'logic',
     badge: T('New', 'Nieuw'),
@@ -603,14 +943,17 @@
       { id: 'cases100', name: T('Chief inspector', 'Hoofdinspecteur'), desc: T('Solve 100 cases.', 'Los 100 zaken op.'), icon: 'trophy', test: () => App.records('murderdoku').get('stat:solved', 0) >= 100 },
     ],
     css,
+    create: CREATE,
     mount(root, ctx) {
       const { h, svg } = ctx;
       const isLevel = ctx.mode === 'level';
-      let level = isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
+      const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a case someone made themselves
+      const fixed = isLevel || !!custom;
+      let level = custom ? custom.level : isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
       if (!LEVELS[level]) level = 'easy';
-      const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
-      const limit = isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
-      const nocross = isLevel ? !!lvOpt(ctx, 'nocross', 0) : v === 'nocross';
+      const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
+      const nocross = custom ? false : isLevel ? !!lvOpt(ctx, 'nocross', 0) : v === 'nocross';
       let pz, place, marks, done, hints, mode = 'place', sel = 0, finished = false, caseNo;
       const saved = ctx.load();
       if (saved && saved.pz && !saved.finished && saved.pz.level === level && (saved.v || 'std') === v) {
@@ -619,18 +962,22 @@
       } else newCase();
 
       function newCase() {
-        pz = generate(level, ctx.rng);
+        if (custom) {
+          pz = JSON.parse(JSON.stringify(custom));
+          if (!pz.story) pz.story = story(ctx.rng, pz.names[pz.victim], pz.P - 1);
+        } else pz = generate(level, ctx.rng);
         place = Array(pz.P).fill(-1);
         marks = [];
         done = [];
         hints = 0;
-        if (isLevel) caseNo = ctx.session.level;
+        if (custom) caseNo = '★';
+        else if (isLevel) caseNo = ctx.session.level;
         else { caseNo = ctx.stat('case', 0) + 1; ctx.setStat('case', caseNo); }
       }
       const persist = () => ctx.save({ pz, place, marks, done, hints, caseNo, time: timer.get(), finished, v });
 
       const bar = ctx.bar([
-        { key: 'case', label: T('Case', 'Zaak'), value: '#' + caseNo },
+        { key: 'case', label: T('Case', 'Zaak'), value: custom ? caseNo : '#' + caseNo },
         { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' },
         { key: 'left', label: T('To place', 'Te plaatsen'), value: '' },
       ]);
@@ -643,8 +990,8 @@
       });
       timer.reset(saved && !saved.finished && (saved.v || 'std') === v && saved.pz.level === level ? saved.time || 0 : 0);
 
-      const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LEVELS).map(([k, x]) => [k, x.label]), 'easy');
-      const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); }, 'var');
+      const seg = fixed ? null : ctx.optionSeg('level', Object.entries(LEVELS).map(([k, x]) => [k, x.label]), 'easy');
+      const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['place', T('Place', 'Plaatsen')], ['cross', T('Cross', 'Kruisje')]], mode, (x) => (mode = x));
 
       const boardEl = h('div', { class: 'md-board board' });
@@ -736,7 +1083,7 @@
         const room = (k) => h('span', { class: 'md-room', style: { background: floorOf(pz.rooms[k])[1] } }, rn(pz.rooms[k]));
         clueBox.replaceChildren(
           pz.story ? h('div', { class: 'md-story' }, h('b', null, pz.story.title), pz.story.text) : '',
-          h('h4', null, h('span', null, T('Clues ', 'Aanwijzingen '), h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, T('Case #', 'Zaak #') + caseNo)),
+          h('h4', null, h('span', null, T('Clues ', 'Aanwijzingen '), h('span', { style: { opacity: .45, fontWeight: 700 } }, done.length + '/' + pz.clues.length)), h('small', null, custom ? '' : T('Case #', 'Zaak #') + caseNo)),
           ...pz.clues.map((cl, idx) => row(cl, idx, about(cl, sel) ? ' mine' : '')));
         // dossier: everything known about the chosen person, right below the strip
         const mine = pz.clues.map((cl, idx) => [cl, idx]).filter(([cl]) => about(cl, sel));
@@ -791,7 +1138,7 @@
         const t = timer.get();
         const solved = ctx.stat('solved', 0) + 1;
         ctx.setStat('solved', solved);
-        const isBest = !isLevel && v === 'std' && !hints && ctx.setBest('time:' + level, t, 'min');
+        const isBest = !fixed && v === 'std' && !hints && ctx.setBest('time:' + level, t, 'min');
         persist();
         ctx.clearSave();
         const m = pz.murderer, crime = pz.reg[pz.sol[pz.victim]], room = rn(pz.rooms[crime]);

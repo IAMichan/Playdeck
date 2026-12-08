@@ -223,6 +223,377 @@
     return null;
   }
 
+  /* ---------- Make: a puzzle of your own (js/core/creator.js) ----------
+     data: { v: 1, fen: '<placement> w|b', line: ['d1d8', ...] }: the position (no castling, no en passant) and the solution
+     as the maker played it: the side to move and the defender in turn, ending in checkmate (1, 3 or 5 half-moves:
+     mate in 1, 2 or 3). The check: a legal position, a legal line that ends in mate, and its first move is the only
+     one that forces mate within that many moves (a full search with a budget, so the editor never hangs). */
+  const FEN_RE = /^[1-8pnbrqkPNBRQK]{1,8}(\/[1-8pnbrqkPNBRQK]{1,8}){7} [wb]$/;
+  const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+  const BLANK_FEN = '6k1/8/8/8/8/8/8/6K1 w';
+  const SEARCH_BUDGET = 400000; // legal-move generations (about a second at most); the bank's mates in 3 need far fewer
+  const toUci = (m) => CH.sqName(m.f) + CH.sqName(m.t) + (m.p || '');
+  const sideName = (s) => (s ? T('Black', 'Zwart') : T('White', 'Wit'));
+  /** The FEN placement as 64 chars (index 0 = a1), or null when it is not a proper placement. */
+  function fenBoard(fen) {
+    if (typeof fen !== 'string' || !FEN_RE.test(fen)) return null;
+    const rows = fen.split(' ')[0].split('/'), b = new Array(64).fill('.');
+    for (let i = 0; i < 8; i++) {
+      let f = 0;
+      for (const c of rows[i]) {
+        if (/\d/.test(c)) f += +c;
+        else { if (f > 7) return null; b[(7 - i) * 8 + f++] = c; }
+      }
+      if (f !== 8) return null;
+    }
+    return b;
+  }
+  function boardFen(b, side) {
+    let o = '';
+    for (let r = 7; r >= 0; r--) {
+      let e = 0;
+      for (let f = 0; f < 8; f++) {
+        const c = b[r * 8 + f];
+        if (c === '.') e++;
+        else { if (e) o += e; e = 0; o += c; }
+      }
+      if (e) o += e;
+      if (r) o += '/';
+    }
+    return o + ' ' + (side ? 'b' : 'w');
+  }
+  /** Rule errors of the position alone (in words for the maker). */
+  function positionErrors(d) {
+    const b = fenBoard(d && d.fen);
+    if (!b) return [T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')];
+    const e = [], cnt = (c) => b.filter((x) => x === c).length;
+    if (cnt('K') !== 1 || cnt('k') !== 1) e.push(T('Put exactly one white and one black king on the board.', 'Zet precies één witte en één zwarte koning op het bord.'));
+    if (b.some((c, i) => (c === 'P' || c === 'p') && (i < 8 || i >= 56))) e.push(T('Pawns cannot stand on the first or last row.', 'Pionnen kunnen niet op de eerste of laatste rij staan.'));
+    const white = b.filter((c) => c !== '.' && c === c.toUpperCase()).length, black = b.filter((c) => c !== '.' && c === c.toLowerCase()).length;
+    if (white > 16 || black > 16 || cnt('P') > 8 || cnt('p') > 8) e.push(T('Each side has at most 16 pieces and 8 pawns.', 'Elke kant heeft hoogstens 16 stukken en 8 pionnen.'));
+    if (e.length) return e;
+    const side = d.fen.endsWith(' b') ? 1 : 0;
+    const other = CH.load({ b: b.join(''), turn: side ^ 1, c: 0, ep: -1, hm: 0 });
+    if (other.inCheck()) e.push(T(`${sideName(side ^ 1)} is in check while it is ${sideName(side).toLowerCase()}’s move: that cannot happen.`, `${sideName(side ^ 1)} staat schaak terwijl ${sideName(side).toLowerCase()} aan zet is: dat kan niet.`));
+    else {
+      const p = CH.load({ b: b.join(''), turn: side, c: 0, ep: -1, hm: 0 });
+      if (!p.legal().length) e.push(T(`${sideName(side)} has no legal move: the game is already over.`, `${sideName(side)} heeft geen geldige zet: de partij is al voorbij.`));
+    }
+    return e;
+  }
+  /** Plays the recorded line; returns { pos, error } (pos after the last legal move). */
+  function playLine(d) {
+    const pos = parseFen(d.fen);
+    for (let i = 0; i < d.line.length; i++) {
+      const u = d.line[i];
+      const mv = typeof u === 'string' && UCI_RE.test(u) ? parseUci(u) : null;
+      const m = mv && pos.legal().find((x) => sameMove(CH.toMove(x), mv));
+      if (m == null) return { pos, error: i };
+      pos.make(m);
+    }
+    return { pos, error: -1 };
+  }
+  function validatePuzzle(d) {
+    if (!d || typeof d !== 'object' || !Array.isArray(d.line)) return [T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')];
+    const e = positionErrors(d);
+    if (e.length) return e;
+    if (!d.line.length) return [T('Record the solution: open Solution and play the moves on the board.', 'Neem de oplossing op: open Oplossing en speel de zetten op het bord.')];
+    if (d.line.length > 5) return [T('Mate in 3 is the longest puzzle: use at most 5 moves.', 'Mat in 3 is de langste puzzel: gebruik hoogstens 5 zetten.')];
+    const { pos, error } = playLine(d);
+    if (error >= 0) return [T(`Move ${error + 1} of the solution is not possible here.`, `Zet ${error + 1} van de oplossing kan hier niet.`)];
+    if (!(pos.inCheck() && !pos.legal().length)) return [d.line.length % 2 ? T('The solution must end in checkmate.', 'De oplossing moet eindigen in schaakmat.') : T('The solution must end with a mating move by the side to move.', 'De oplossing moet eindigen met een matzet van de kant die aan zet is.')];
+    return [];
+  }
+  /** Mate search with a budget: throws 'budget' when it would take too long. */
+  function budgetSearch(limit) {
+    let left = limit;
+    const legal = (p) => { if (--left < 0) throw new Error('budget'); return p.legal(); };
+    function mi(p, n) {
+      const ms = legal(p);
+      if (n === 1) {
+        for (let i = 0; i < ms.length; i++) { p.make(ms[i]); const ok = p.inCheck() && legal(p).length === 0; p.unmake(); if (ok) return true; }
+        return false;
+      }
+      const rest = [];
+      for (let i = 0; i < ms.length; i++) {
+        p.make(ms[i]);
+        if (p.inCheck()) { const ok = di(p, n); p.unmake(); if (ok) return true; }
+        else { p.unmake(); rest.push(ms[i]); }
+      }
+      for (let i = 0; i < rest.length; i++) { p.make(rest[i]); const ok = di(p, n); p.unmake(); if (ok) return true; }
+      return false;
+    }
+    function di(p, n) {
+      if (n === 1) return p.inCheck() && legal(p).length === 0;
+      const rs = legal(p);
+      if (!rs.length) return p.inCheck();
+      for (let i = 0; i < rs.length; i++) { p.make(rs[i]); const ok = mi(p, n - 1); p.unmake(); if (!ok) return false; }
+      return true;
+    }
+    return di;
+  }
+  /** 'unique': count the first moves that force mate within n (0, 1 or 2) and check the maker's key is the one. */
+  function solvePuzzle(d) {
+    const p = parseFen(d.fen), n = (d.line.length + 1) >> 1, key = parseUci(d.line[0]);
+    const di = budgetSearch(SEARCH_BUDGET);
+    const ms = p.legal().map((m) => ({ m, mv: CH.toMove(m) }));
+    ms.sort((a, b) => (sameMove(b.mv, key) ? 1 : 0) - (sameMove(a.mv, key) ? 1 : 0));
+    let keyWins = false, other = null;
+    try {
+      for (const { m, mv } of ms) {
+        p.make(m);
+        const ok = di(p, n);
+        p.unmake();
+        if (!ok) continue;
+        if (sameMove(mv, key)) keyWins = true;
+        else { other = mv; break; }
+      }
+    } catch (e) {
+      if (e && e.message === 'budget') return { count: -1 };
+      throw e;
+    }
+    const goal = n === 1 ? T('mate in 1', 'mat in 1') : T(`mate in ${n}`, `mat in ${n}`);
+    if (keyWins && !other) return { count: 1 };
+    if (keyWins) return { count: 2, at: [other.f, other.t], msg: T(`More than one first move works: ${CH.sqName(other.f)}–${CH.sqName(other.t)} also forces ${goal}. Change the position so only your move wins.`, `Meer dan één eerste zet werkt: ${CH.sqName(other.f)}–${CH.sqName(other.t)} dwingt ook ${goal} af. Pas de stelling aan zodat alleen jouw zet wint.`) };
+    if (other) return { count: 2, at: [other.f, other.t], msg: T(`Your first move does not force ${goal} (the defence has a better reply), but ${CH.sqName(other.f)}–${CH.sqName(other.t)} does.`, `Jouw eerste zet dwingt geen ${goal} af (de verdediging heeft een beter antwoord), maar ${CH.sqName(other.f)}–${CH.sqName(other.t)} wel.`) };
+    return { count: 2, at: [key.f, key.t], msg: T(`Your first move does not force ${goal}: the defence has a better reply than the one you played. Try another defence in Solution.`, `Jouw eerste zet dwingt geen ${goal} af: de verdediging heeft een beter antwoord dan wat jij speelde. Probeer een andere verdediging bij Oplossing.`) };
+  }
+  function thumbPuzzle(d) {
+    const b = fenBoard(d && d.fen) || new Array(64).fill('.');
+    let s = '<rect x="0" y="0" width="48" height="48" rx="4" fill="#FBF6EA"/>';
+    for (let i = 0; i < 64; i++) {
+      const f = i & 7, r = i >> 3, x = f * 6, y = (7 - r) * 6;
+      if ((f + r) % 2 === 0) s += `<rect x="${x}" y="${y}" width="6" height="6" fill="#D9A86C"/>`;
+      const c = b[i];
+      if (c !== '.') {
+        const w = c === c.toUpperCase(), k = c.toLowerCase() === 'k';
+        s += `<circle cx="${x + 3}" cy="${y + 3}" r="${k ? 2.6 : 2}" fill="${w ? '#FFFFFF' : '#231F2A'}" stroke="#231F2A" stroke-width="${w ? 0.9 : 0.4}"/>`;
+      }
+    }
+    return s + '<rect x="0.6" y="0.6" width="46.8" height="46.8" rx="4" fill="none" stroke="#231F2A" stroke-width="1.2"/>';
+  }
+
+  function puzzleEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    if (!Array.isArray(d.line)) d.line = [];
+    let board = fenBoard(d.fen) || fenBoard(BLANK_FEN);
+    let side = typeof d.fen === 'string' && d.fen.endsWith(' b') ? 1 : 0;
+    let tab = d.line.length ? 'line' : 'setup', tool = 'Q', sel = -1, marks = [], drag = null, pendingPromo = null;
+    const flip = () => side === 1;
+    const sqAt = (k) => { const r = k >> 3, c = k & 7; return flip() ? r * 8 + (7 - c) : (7 - r) * 8 + c; };
+    const pc = (c, cls) => {
+      const s = ed.svg(CH.pieceSVG(c), 'ch-pc ' + (CH.isWhite(c) ? 'w' : 'b') + (cls ? ' ' + cls : ''), '0 0 40 40');
+      s.setAttribute('stroke-width', '0'); s.setAttribute('aria-hidden', 'true');
+      return s;
+    };
+    const pieceName = (c) => (CH.isWhite(c) ? T('white ', 'witte ') : T('black ', 'zwarte ')) + CH.NAMES[c.toLowerCase()];
+
+    const grid = h('div', { class: 'ch-grid board mk-cp-grid', role: 'group', 'aria-label': T('Chessboard', 'Schaakbord') });
+    const cells = [];
+    for (let k = 0; k < 64; k++) {
+      const c = h('button', { class: 'ch-sq', type: 'button' });
+      ed.on(c, 'pointerdown', (e) => { if (tab !== 'setup') return; e.preventDefault(); const sq = sqAt(k); drag = { kind: 'move', from: sq, piece: board[sq] === '.' ? null : board[sq], x: e.clientX, y: e.clientY, moved: false }; });
+      ed.on(c, 'click', (e) => { if (tab === 'line') lineTap(sqAt(k)); else if (e.detail === 0) setupTap(sqAt(k)); });
+      cells.push(grid.appendChild(c));
+    }
+    const promo = h('div', { class: 'ch-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
+    const frame = h('div', { class: 'ch-frame mk-cp-frame' }, grid, promo);
+    const ghost = h('div', { class: 'mk-cp-ghost', hidden: true });
+    document.body.appendChild(ghost);
+    ed.cleanup(() => ghost.remove());
+    const tools = h('div', { class: 'mk-cp-tools' });
+
+    /* drag pieces from the palette or around the board; drop them off the board to remove them */
+    const cellAt = (x, y) => { const el = document.elementFromPoint(x, y), cell = el && el.closest && el.closest('.mk-cp-grid .ch-sq'); const k = cells.indexOf(cell); return k >= 0 ? sqAt(k) : -1; };
+    ed.on(window, 'pointermove', (e) => {
+      if (!drag || !drag.piece) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      if (ghost.hidden) { ghost.replaceChildren(pc(drag.piece)); ghost.hidden = false; }
+      ghost.style.transform = `translate(${e.clientX - 24}px, ${e.clientY - 24}px)`;
+    });
+    ed.on(window, 'pointerup', (e) => {
+      const g = drag; drag = null; ghost.hidden = true;
+      if (!g || tab !== 'setup') return;
+      const to = cellAt(e.clientX, e.clientY);
+      if (g.kind === 'new') { if (g.moved && to >= 0) put(to, g.piece); return; }
+      if (!g.moved) { if (to === g.from) setupTap(g.from); return; }
+      if (to === g.from) return;
+      const piece = board[g.from];
+      if (piece === '.') return;
+      board[g.from] = '.';
+      if (to >= 0 && !put(to, piece, true)) board[g.from] = piece;
+      commit();
+    });
+    ed.on(window, 'pointercancel', () => { drag = null; ghost.hidden = true; });
+
+    /** Put a piece on a square (one king per colour: a second one moves it). */
+    function put(sq, c, quiet) {
+      if ((c === 'P' || c === 'p') && (sq < 8 || sq >= 56)) { App.toast(T('Pawns cannot stand on the first or last row', 'Pionnen kunnen niet op de eerste of laatste rij staan')); return false; }
+      if (c === 'K' || c === 'k') board = board.map((x) => (x === c ? '.' : x));
+      board[sq] = c;
+      if (!quiet) commit();
+      return true;
+    }
+    function setupTap(sq) {
+      if (tool === 'x' || board[sq] === tool) board[sq] = '.';
+      else if (!put(sq, tool, true)) return;
+      App.sfx.tap();
+      commit();
+    }
+    /** The position changed: store it, and the recorded solution no longer fits. */
+    function commit() {
+      const fen = boardFen(board, side);
+      if (fen !== d.fen) {
+        d.fen = fen;
+        if (d.line.length) { d.line = []; ed.data.line = d.line; App.toast(T('The solution was cleared: record it again', 'De oplossing is gewist: neem hem opnieuw op')); }
+        marks = [];
+        ed.change();
+      }
+      render();
+    }
+
+    /* ---------- the solution: play it on the board ---------- */
+    let pos = null;
+    const rebuild = () => { pos = null; if (!positionErrors(d).length) { const r = playLine(d); pos = r.pos; if (r.error >= 0) { d.line = d.line.slice(0, r.error); ed.data.line = d.line; } } };
+    const isMate = () => pos && pos.inCheck() && !pos.legal().length;
+    const canPlay = () => pos && !isMate() && d.line.length < 5 && !pendingPromo;
+    const movesFrom = (sq) => (canPlay() ? pos.legal().map(CH.toMove).filter((m) => m.f === sq) : []);
+    function lineTap(sq) {
+      if (!canPlay()) return;
+      if (sel >= 0) {
+        const ms = movesFrom(sel).filter((m) => m.t === sq);
+        if (ms.length > 1) return openPromo(ms);
+        if (ms.length) { sel = -1; return play(ms[0]); }
+      }
+      const c = CH.boardStr(pos)[sq];
+      sel = c !== '.' && CH.isWhite(c) === (pos.side === 0) && movesFrom(sq).length && sel !== sq ? sq : -1;
+      render();
+    }
+    function play(m) {
+      d.line.push(toUci(m));
+      App.sfx.tap();
+      rebuild();
+      if (isMate()) App.sfx.good();
+      ed.change();
+      render();
+    }
+    function openPromo(ms) {
+      pendingPromo = ms;
+      const white = pos.side === 0;
+      const box = h('div', null, ...['q', 'r', 'b', 'n'].map((k) => h('button', { type: 'button', 'aria-label': T('Promote to ', 'Promoveer tot ') + CH.NAMES[k], onclick: () => { const m = ms.find((x) => x.p === k); closePromo(); sel = -1; play(m); } }, pc(white ? k.toUpperCase() : k))));
+      promo.replaceChildren(box);
+      promo.classList.add('on');
+    }
+    function closePromo() { pendingPromo = null; promo.classList.remove('on'); promo.replaceChildren(); render(); }
+
+    /* ---------- drawing ---------- */
+    function render() {
+      const show = tab === 'line' && pos ? CH.boardStr(pos) : board.join('');
+      const targets = tab === 'line' && sel >= 0 ? movesFrom(sel) : [];
+      const tset = new Set(targets.map((m) => m.t));
+      const last = tab === 'line' && d.line.length ? parseUci(d.line[d.line.length - 1]) : null;
+      const chk = tab === 'line' && pos && pos.inCheck() ? pos.k[pos.side] : -1;
+      cells.forEach((cell, k) => {
+        const sq = sqAt(k), c = show[sq], r = sq >> 3, f = sq & 7;
+        cell.className = 'ch-sq' + ((r + f) % 2 === 0 ? ' dk' : '') + (tab === 'setup' || tset.has(sq) || (tab === 'line' && c !== '.' && pos && CH.isWhite(c) === (pos.side === 0)) ? ' can' : '')
+          + (last && (sq === last.f || sq === last.t) ? ' last' : '') + (sq === sel ? ' sel' : '') + (sq === chk ? (isMate() ? ' mate' : ' chk') : '')
+          + (tset.has(sq) ? ' tg' + (c !== '.' ? ' x' : '') : '') + (marks.includes(sq) ? ' mk-cp-mark' : '');
+        const kids = [];
+        if (c !== '.') kids.push(pc(c));
+        if (k % 8 === 0) kids.push(h('span', { class: 'ch-co r' }, String(r + 1)));
+        if (k >= 56) kids.push(h('span', { class: 'ch-co f' }, 'abcdefgh'[f]));
+        cell.replaceChildren(...kids);
+        cell.setAttribute('aria-label', CH.sqName(sq) + (c === '.' ? '' : ', ' + pieceName(c)));
+      });
+      renderTools();
+    }
+    const PAL_W = ['K', 'Q', 'R', 'B', 'N', 'P'], PAL_B = ['k', 'q', 'r', 'b', 'n', 'p'];
+    function palBtn(c) {
+      const b = h('button', { type: 'button', class: 'mk-cp-pal' + (tool === c ? ' on' : ''), 'aria-pressed': String(tool === c), 'aria-label': c === 'x' ? T('Eraser', 'Gum') : pieceName(c), title: c === 'x' ? T('Eraser', 'Gum') : pieceName(c) },
+        c === 'x' ? App.icon('erase') : pc(c));
+      ed.on(b, 'pointerdown', (e) => { e.preventDefault(); tool = c; if (c !== 'x') drag = { kind: 'new', piece: c, x: e.clientX, y: e.clientY, moved: false }; renderTools(); });
+      ed.on(b, 'click', (e) => { if (e.detail === 0) { tool = c; renderTools(); } });
+      return b;
+    }
+    function moveText(u, i) {
+      const m = parseUci(u), start = parseFen(d.fen);
+      // replay to find the piece that moved (the line is short)
+      for (let j = 0; j < i; j++) { const mv = parseUci(d.line[j]); const x = start.legal().find((y) => sameMove(CH.toMove(y), mv)); if (x == null) break; start.make(x); }
+      const c = CH.boardStr(start)[m.f];
+      return (c === '.' ? '' : c.toUpperCase() === 'P' ? '' : c.toUpperCase()) + CH.sqName(m.f) + '–' + CH.sqName(m.t) + (m.p ? '=' + m.p.toUpperCase() : '');
+    }
+    function renderTools() {
+      tools.replaceChildren();
+      if (tab === 'setup') {
+        tools.append(
+          h('p', { class: 'pg-note' }, T('Drag pieces onto the board, or pick one and tap squares. Tap a piece again or drag it off the board to remove it.', 'Sleep stukken op het bord, of kies er een en tik op vakjes. Tik nog eens op een stuk of sleep het van het bord om het weg te halen.')),
+          h('div', { class: 'mk-cp-palette' }, PAL_W.map(palBtn), palBtn('x'), PAL_B.map(palBtn)),
+          h('div', { class: 'g-row' }, ed.seg([['w', T('White to move', 'Wit aan zet')], ['b', T('Black to move', 'Zwart aan zet')]], side ? 'b' : 'w', (v) => { side = v === 'b' ? 1 : 0; commit(); })),
+          h('div', { class: 'g-row' },
+            ed.btn(T('Clear board', 'Bord leeg'), () => { board = fenBoard(BLANK_FEN); commit(); }, 'ghost', 'erase')));
+        const errs = positionErrors(d);
+        if (errs.length) tools.append(h('p', { class: 'pg-note warn' }, errs.join(' ')));
+        return;
+      }
+      const errs = positionErrors(d);
+      if (errs.length) { tools.append(h('p', { class: 'pg-note warn' }, T('First fix the position: ', 'Maak eerst de stelling in orde: ') + errs.join(' '))); return; }
+      const atk = parseFen(d.fen).side, n = (d.line.length + 1) >> 1;
+      const status = isMate() ? T(`Checkmate! Your puzzle is mate in ${n}.`, `Schaakmat! Jouw puzzel is mat in ${n}.`)
+        : d.line.length >= 5 ? T('Mate in 3 is the longest puzzle: undo and find a quicker mate.', 'Mat in 3 is de langste puzzel: neem terug en zoek een sneller mat.')
+          : !d.line.length ? T(`Play ${sideName(atk).toLowerCase()}’s winning first move.`, `Speel de winnende eerste zet van ${sideName(atk).toLowerCase()}.`)
+            : d.line.length % 2 ? T(`Now play ${sideName(atk ^ 1).toLowerCase()}’s best defence.`, `Speel nu de beste verdediging van ${sideName(atk ^ 1).toLowerCase()}.`)
+              : T(`Play ${sideName(atk).toLowerCase()}’s next move.`, `Speel de volgende zet van ${sideName(atk).toLowerCase()}.`);
+      tools.append(
+        h('p', { class: 'pg-note' }, T('Play the solution on the board: the winning moves and the toughest defence, until checkmate (at most mate in 3). Players must find your first move; the check proves it is the only one that works.', 'Speel de oplossing op het bord: de winnende zetten en de taaiste verdediging, tot schaakmat (hoogstens mat in 3). Spelers moeten jouw eerste zet vinden; de controle bewijst dat alleen die werkt.')),
+        h('p', { class: 'mk-cp-status' + (isMate() ? ' good' : '') }, status),
+        d.line.length ? h('ol', { class: 'mk-cp-moves' }, d.line.map((u, i) => h('li', { class: i % 2 ? 'def' : '' }, moveText(u, i)))) : null,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Terug'), () => { if (!d.line.length) return; d.line.pop(); sel = -1; rebuild(); ed.change(); render(); }, 'ghost', 'undo'),
+          ed.btn(T('Clear moves', 'Zetten wissen'), () => { d.line.length = 0; sel = -1; rebuild(); ed.change(); render(); }, 'ghost', 'erase')));
+    }
+
+    const tabs = ed.seg([['setup', T('Position', 'Stelling')], ['line', T('Solution', 'Oplossing')]], tab, (v) => { tab = v; sel = -1; if (pendingPromo) closePromo(); rebuild(); render(); });
+    ed.onCheck((res) => { marks = res.solve && res.solve.at ? res.solve.at : []; render(); });
+    root.append(h('div', { class: 'g-row' }, tabs), h('div', { class: 'mk-cp' }, h('div', { class: 'mk-cp-board' }, frame), tools));
+    rebuild();
+    render();
+  }
+
+  const CREATE = {
+    check: 'unique',
+    blank: () => ({ v: 1, fen: BLANK_FEN, line: [] }),
+    editor: puzzleEditor,
+    validate: validatePuzzle,
+    solve: solvePuzzle,
+    summary: (d) => {
+      const n = ((Array.isArray(d.line) ? d.line.length : 0) + 1) >> 1, s = typeof d.fen === 'string' && d.fen.endsWith(' b') ? 1 : 0;
+      return (n ? TIER_LABEL[Math.min(3, n)] + ' · ' : '') + T(sideName(s) + ' to move', sideName(s) + ' aan zet');
+    },
+    thumb: thumbPuzzle,
+    css: `
+    .mk-cp { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-cp-board { width: min(100%, 460px); }
+    .mk-cp-grid { touch-action: none; user-select: none; -webkit-user-select: none; }
+    .mk-cp-grid .ch-sq.mk-cp-mark::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bad) 45%, transparent); }
+    .mk-cp-grid .ch-sq.mate::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--good) 0 38%, color-mix(in srgb, var(--good) 45%, transparent) 72%, transparent 76%); }
+    .mk-cp-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
+    .mk-cp-palette { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; touch-action: none; }
+    .mk-cp-pal { aspect-ratio: 1; min-height: 40px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); display: grid; place-items: center; padding: 3px; cursor: grab; }
+    .mk-cp-pal svg { width: 100%; height: 100%; pointer-events: none; }
+    .mk-cp-pal > svg:not(.ch-pc) { width: 22px; height: 22px; }
+    .mk-cp-pal.on { border-color: var(--ink); background: var(--surface); }
+    .mk-cp-ghost { position: fixed; left: 0; top: 0; width: 48px; height: 48px; pointer-events: none; z-index: 90; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
+    .mk-cp-ghost svg { width: 100%; height: 100%; }
+    .mk-cp-status { margin: 0; font-weight: 650; }
+    .mk-cp-status.good { color: var(--good); }
+    .mk-cp-moves { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: mv; }
+    .mk-cp-moves li { padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-weight: 650; font-variant-numeric: tabular-nums; }
+    .mk-cp-moves li.def { background: transparent; border: 1.5px solid var(--line-2); font-weight: 500; }
+    `,
+  };
+
   /* ---------- illustrated tile (48x48, board orange #EE8E33) ---------- */
   const ART = (function () {
     const K = '#231F2A';
@@ -293,6 +664,7 @@
     cat: 'board',
     by: 'IAMichan',
     added: '2026-12-08',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Find the winning checkmate in 1, 2 or 3 moves.', 'Vind het winnende schaakmat in 1, 2 of 3 zetten.'),
     tags: 'chess puzzles tactics mate checkmate schaak schaakpuzzels mat schaakmat tactiek',
     badge: T('New', 'Nieuw'),
@@ -342,14 +714,24 @@
       { id: 'p25', name: T('Puzzle Master', 'Puzzelmeester'), desc: T('Solve 25 chess puzzles in total.', 'Los in totaal 25 schaakpuzzels op.'), icon: 'trophy', test: () => App.records('chess-puzzles').get('stat:solved', 0) >= 25 },
     ],
 
+    create: CREATE,
+
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
+      // Make: a puzzle someone made themselves (checked again here: it may come from a link)
+      const custom = ctx.custom ? (validatePuzzle(ctx.custom).length ? false : ctx.custom) : null;
+      if (custom === false) {
+        root.append(h('div', { class: 'empty' }, h('p', null, T('This puzzle is damaged.', 'Deze puzzel is beschadigd.'))));
+        return;
+      }
+      const entryOf = (it) => (it.idx < 0 && custom ? [custom.fen, custom.line.join(' ')] : BANK[it.tier] && BANK[it.tier][it.idx]);
       const opt = ctx.option('level', 'mix');
       const levelNo = isLevel ? (ctx.option('puzzle', ctx.session.level || 1) | 0) : 0;
 
       /** Build the puzzle list for this session deterministically from ctx.rng. */
       function buildSet() {
+        if (custom) return [{ tier: (custom.line.length + 1) >> 1, idx: -1 }];
         if (isLevel) {
           const k = Math.max(1, Math.min(LEVEL_COUNT, levelNo));
           const tier = k <= 15 ? 1 : k <= 30 ? 2 : 3;
@@ -370,12 +752,12 @@
 
       /* ---------- session state (with save/resume) ---------- */
       const saved = ctx.load();
-      let canResume = !!(saved && saved.v === 1 && saved.opt === opt && saved.levelNo === levelNo
+      let canResume = !!(!custom && saved && saved.v === 1 && saved.opt === opt && saved.levelNo === levelNo
         && Array.isArray(saved.set) && saved.set.length > 0 && saved.idx >= 0 && saved.idx < saved.set.length
         && typeof saved.fen === 'string');
       if (canResume) {
         const it = saved.set[saved.idx];
-        const entry = it && BANK[it.tier] && BANK[it.tier][it.idx];
+        const entry = it && entryOf(it);
         if (!entry || parseFen(saved.fen).side !== parseFen(entry[0]).side) canResume = false;
       }
 
@@ -442,9 +824,9 @@
       const promo = h('div', { class: 'ch-promo', onclick: (e) => { if (e.target === promo) closePromo(); } });
       const frame = h('div', { class: 'ch-frame cp-frame' }, grid, promo);
 
-      const levelSeg = isLevel ? null : ctx.optionSeg('level', MODE_OPTS, 'mix');
+      const levelSeg = isLevel || custom ? null : ctx.optionSeg('level', MODE_OPTS, 'mix');
       const hintBtn = ctx.btn(T('Hint', 'Hint'), () => useHint(), 'ghost', 'bulb');
-      const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New set', 'Nieuwe reeks'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
+      const newBtn = isLevel || custom || ctx.locked ? null : ctx.btn(T('New set', 'Nieuwe reeks'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const keysTip = h('div', { class: 'cp-keys' }, T('Arrows move · Enter selects · H for hint', 'Pijltjes verplaatsen · Enter kiest · H voor hint'));
 
       root.append(
@@ -477,7 +859,7 @@
       function loadPuzzle(i, resumeData) {
         idx = i;
         const item = set[idx];
-        const [startFen, lineStr] = BANK[item.tier][item.idx];
+        const [startFen, lineStr] = entryOf(item);
         mainLine = lineStr.split(' ').map(parseUci);
         const startPos = parseFen(startFen);
         attacker = startPos.side;
@@ -727,7 +1109,7 @@
           ctx.save({
             v: 1, opt, levelNo, set, idx: idx + 1, score, totalMistakes, totalHints,
             puzzleMistakes: 0, puzzleHints: 0, dotState, m3Clean, promoMate,
-            fen: BANK[next.tier][next.idx][0], rem: next.tier, ply: 0, lastMove: null,
+            fen: entryOf(next)[0], rem: next.tier, ply: 0, lastMove: null,
           });
           ctx.timeout(() => {
             if (!done) loadPuzzle(idx + 1, null);
@@ -745,7 +1127,7 @@
             score,
             hints: totalHints,
             data: { count: set.length, solved: set.length, mistakes: totalMistakes, hints: totalHints, m3Clean, promoMate },
-            title: isLevel ? T('Checkmate!', 'Schaakmat!') : T('Set Complete!', 'Reeks voltooid!'),
+            title: isLevel || custom ? T('Checkmate!', 'Schaakmat!') : T('Set Complete!', 'Reeks voltooid!'),
             text: totalMistakes === 0 && totalHints === 0
               ? T('Flawless tactics — not a single mistake!', 'Foutloze tactiek — geen enkele misser!')
               : T('Scored ' + score + ' of ' + maxScore + ' points.', score + ' van de ' + maxScore + ' punten behaald.'),

@@ -243,9 +243,230 @@
   .g-bar .stat.warn b { color: var(--p-red); }
   `;
 
+  /* ---------- Make: a kakuro of your own (js/core/creator.js) ----------
+     data: { v: 1, n: 4..9 (white area n×n), white: [(n+1)² of 0/1; row 0 and column 0 are black], sol: [(n+1)² digits, 0 on black] }
+     The sums follow from the digits. The check: runs of 2 or more, no digit twice in a run, and exactly one solution. */
+  const MK_SIZES = [5, 6, 7, 8, 9];
+  const MK_BUDGET = 100000;
+  const symOf = (B) => (i) => { const r = (i / B) | 0, c = i % B; return r && c ? (B - r) * B + (B - c) : i; };
+  const setSums = (R, fill) => R.runs.forEach((ru) => { ru.sum = 0; for (const i of ru.cells) ru.sum += fill[i]; });
+  /** A layout to start with: a symmetric pattern like the generator makes (always the same per size). */
+  function mkLayout(n, rng) {
+    const B = n + 1, o = GEN[n] || GEN[7];
+    for (let k = 0; k < 30; k++) { const w = pattern(B, rng, symOf(B), Math.round(n * n * o.minWhite), 5, o.black); if (w) return Array.from(w); }
+    return Array.from({ length: B * B }, (_, i) => (i >= B && i % B ? 1 : 0));
+  }
+  /** What breaks the rules: white squares in runs of 1, digits twice in a run, empty white squares. */
+  function problems(B, white, sol) {
+    const R = runsOf(B, white), short = new Set(), dup = new Set();
+    let empty = 0;
+    for (let i = 0; i < B * B; i++) if (white[i] && !sol[i]) empty++;
+    for (const ru of R.runs) {
+      if (ru.cells.length < 2) ru.cells.forEach((i) => short.add(i));
+      const seen = {};
+      for (const i of ru.cells) { const v = sol[i]; if (!v) continue; if (seen[v] != null) { dup.add(i); dup.add(seen[v]); } else seen[v] = i; }
+    }
+    return { R, short, dup, empty };
+  }
+  function validKakuro(d) {
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.n) || d.n < 4 || d.n > 9) return [T('The grid must be 4×4 to 9×9.', 'Het rooster moet 4×4 tot 9×9 zijn.')];
+    const B = d.n + 1, NN = B * B;
+    if (!Array.isArray(d.white) || d.white.length !== NN || !d.white.every((x) => x === 0 || x === 1)
+      || !Array.isArray(d.sol) || d.sol.length !== NN || !d.sol.every((x) => Number.isInteger(x) && x >= 0 && x <= 9)
+      || d.white.some((x, i) => x && (i < B || i % B === 0))) return [T('This kakuro is damaged.', 'Deze kakuro is beschadigd.')];
+    const e = [], p = problems(B, d.white, d.sol), k = d.white.filter(Boolean).length;
+    if (k < 4) e.push(T('Make at least 4 white squares.', 'Maak minstens 4 witte vakjes.'));
+    if (p.short.size) e.push(T('Every white square needs a white neighbour across and down: runs of at least 2 (marked in red).', 'Elk wit vakje heeft een witte buur nodig, horizontaal en verticaal: reeksen van minstens 2 (rood gemarkeerd).'));
+    if (p.dup.size) e.push(T('A digit appears twice in one run (marked in red).', 'Een cijfer staat twee keer in één reeks (rood gemarkeerd).'));
+    if (p.empty) e.push(T(`Put a digit in every white square (${p.empty} still empty), or tap “Fill digits”.`, `Zet een cijfer in elk wit vakje (nog ${p.empty} leeg), of tik op “Cijfers invullen”.`));
+    return e;
+  }
+  function solveKakuro(d) {
+    const B = d.n + 1, R = runsOf(B, d.white), fill = d.sol.map((v, i) => (d.white[i] ? v : 0));
+    setSums(R, fill);
+    const s = solve(B, d.white, R, 2, MK_BUDGET);
+    if (s.n < 0) return { count: -1 };
+    if (s.n < 2) return { count: s.n };
+    const [a, b] = s.sols, at = [];
+    for (let i = 0; i < B * B; i++) if (d.white[i] && a[i] !== b[i]) at.push(i);
+    return { count: 2, at, other: a.join() === fill.join() ? b : a,
+      msg: T(`More than one solution: the digits in the ${at.length} marked squares can be swapped without changing a sum. Change a digit there, add a black square, or tap “Fill digits”.`,
+        `Meer dan één oplossing: de cijfers in de ${at.length} gemarkeerde vakjes kunnen wisselen zonder dat een som verandert. Verander daar een cijfer, maak een vakje zwart of tik op “Cijfers invullen”.`) };
+  }
+  function fromData(d) {
+    if (validKakuro(d).length || solveKakuro(d).count !== 1) return null;
+    const B = d.n + 1, R = runsOf(B, d.white), solution = d.sol.map((v, i) => (d.white[i] ? v : 0));
+    setSums(R, solution);
+    return { n: d.n, B, white: d.white.slice(), solution, runs: R.runs.map((r) => ({ clue: r.clue, dir: r.dir, cells: r.cells, sum: r.sum })) };
+  }
+  /** New digits for the whole layout, the first fill with exactly one solution (or the last try). */
+  function fillDigits(B, white, rng) {
+    const R = runsOf(B, white);
+    let last = null;
+    for (let t = 0; t < 40; t++) {
+      const g = randomFill(B, white, R, rng, 1.5);
+      if (!g) continue;
+      last = g; setSums(R, g);
+      if (solve(B, white, R, 2, 20000).n === 1) return { sol: g, unique: true };
+    }
+    return last ? { sol: last, unique: false } : null;
+  }
+
+  function kakuroEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, n = d.n, B = n + 1, NN = B * B, sym = symOf(B);
+    let tab = ed.setting('mk-tab', 'layout'), mirror = ed.setting('mk-sym', true), sel = d.white.indexOf(1), paint = null, amb = [];
+    const undo = [];
+    const board = h('div', { class: 'kakuro board kk-mk-board', role: 'grid', 'aria-label': 'Kakuro', style: { '--b': B } });
+    const cells = Array.from({ length: NN }, (_, i) => { const el = h('div', { dataset: { i } }); board.appendChild(el); return el; });
+    const fit = () => { const w = board.clientWidth; if (w) board.style.setProperty('--cs', (w / B) + 'px'); };
+    if (window.ResizeObserver) { const ro = new ResizeObserver(fit); ro.observe(board); ed.cleanup(() => ro.disconnect()); }
+    const pad = h('div', { class: 'pad kk-mk-pad', style: { gridTemplateColumns: 'repeat(10, 1fr)' } });
+    for (let k = 1; k <= 9; k++) pad.appendChild(h('button', { 'aria-label': String(k), onclick: () => put(k) }, String(k)));
+    pad.appendChild(h('button', { 'aria-label': T('Erase', 'Wis'), onclick: () => put(0) }, App.icon('erase')));
+    const status = h('p', { class: 'pg-note kk-mk-status', 'aria-live': 'polite' });
+    const tools = h('div', { class: 'kk-mk-tools' });
+
+    const snap = () => { undo.push([d.white.slice(), d.sol.slice()]); if (undo.length > 200) undo.shift(); };
+    const changed = () => { amb = []; ed.change(); render(); };
+    function edit(fn) { snap(); fn(); changed(); }
+    function setCell(i, w) {
+      for (const j of mirror ? [i, sym(i)] : [i]) { d.white[j] = w; if (!w) d.sol[j] = 0; }
+    }
+    function put(x) {
+      if (tab !== 'digits' || sel < 0 || !d.white[sel] || d.sol[sel] === x) return;
+      edit(() => { d.sol[sel] = x; });
+      App.sfx.tap();
+      if (x) { const next = step(sel, 0, 1); if (next !== sel && !d.sol[next]) sel = next; render(); }
+    }
+    ed.on(board, 'pointerdown', (e) => {
+      const t = e.target.closest('.kk-mk-board > div');
+      if (!t) return;
+      const i = +t.dataset.i;
+      if (tab === 'digits') { if (d.white[i]) { sel = i; render(); } return; }
+      if (i < B || i % B === 0) return;
+      e.preventDefault();
+      snap();
+      paint = d.white[i] ? 0 : 1;
+      setCell(i, paint); render(); App.sfx.tap();
+    });
+    ed.on(window, 'pointermove', (e) => {
+      if (paint == null) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), t = el && el.closest && el.closest('.kk-mk-board > div');
+      if (!t) return;
+      const i = +t.dataset.i;
+      if (i < B || i % B === 0 || d.white[i] === paint) return;
+      setCell(i, paint); render();
+    });
+    const up = () => { if (paint == null) return; paint = null; changed(); };
+    ed.on(window, 'pointerup', up);
+    ed.on(window, 'pointercancel', up);
+    function step(from, dr, dc) {
+      let r = (from / B) | 0, c = from % B;
+      for (;;) { r += dr; c += dc; if (r < 1 || c < 1 || r >= B || c >= B) return from; if (d.white[r * B + c]) return r * B + c; }
+    }
+    ed.keys((e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo(); return; }
+      if (tab !== 'digits') return;
+      if (/^[1-9]$/.test(e.key)) put(+e.key);
+      else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') put(0);
+      else if (e.key.startsWith('Arrow')) {
+        e.preventDefault();
+        const [dr, dc] = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+        sel = step(sel, dr, dc); render();
+      }
+    });
+    function doUndo() { const u = undo.pop(); if (!u) return; d.white = u[0]; d.sol = u[1]; changed(); }
+    function render() {
+      const p = problems(B, d.white, d.sol), runs = p.R.runs;
+      if (sel < 0 || !d.white[sel]) sel = d.white.indexOf(1);
+      const selRuns = sel >= 0 ? [p.R.ra[sel], p.R.rd[sel]] : [];
+      cells.forEach((el, i) => {
+        if (d.white[i]) {
+          el.className = 'kakuro-w' + (tab === 'digits' && selRuns.includes(p.R.ra[i]) || tab === 'digits' && selRuns.includes(p.R.rd[i]) ? ' kakuro-run' : '') + (tab === 'digits' && i === sel ? ' kakuro-sel' : '')
+            + (p.short.has(i) || p.dup.has(i) ? ' kk-mk-bad' : '') + (amb.includes(i) ? ' kk-mk-amb' : '');
+          el.textContent = d.sol[i] || '';
+          el.setAttribute('aria-label', d.sol[i] ? String(d.sol[i]) : T('empty', 'leeg'));
+          return;
+        }
+        const a = runs.findIndex((r) => r.clue === i && r.dir === 0), dn = runs.findIndex((r) => r.clue === i && r.dir === 1);
+        const sum = (k) => (runs[k].cells.every((c) => d.sol[c]) ? runs[k].cells.reduce((s, c) => s + d.sol[c], 0) : '?');
+        el.className = a < 0 && dn < 0 ? 'kakuro-blk' : 'kakuro-clue';
+        el.replaceChildren(...(a >= 0 ? [h('b', { class: 'kakuro-a' + (selRuns.includes(a) && tab === 'digits' ? ' on' : '') }, sum(a))] : []), ...(dn >= 0 ? [h('b', { class: 'kakuro-d' + (selRuns.includes(dn) && tab === 'digits' ? ' on' : '') }, sum(dn))] : []));
+        el.removeAttribute('aria-label');
+      });
+      board.classList.toggle('kk-mk-layout', tab === 'layout');
+      const k = d.white.filter(Boolean).length;
+      status.textContent = T(`${k} white squares · ${runs.length} sums`, `${k} witte vakjes · ${runs.length} sommen`) + (p.empty ? T(` · ${p.empty} without a digit`, ` · ${p.empty} zonder cijfer`) : '');
+    }
+    function fill() {
+      const p = problems(B, d.white, d.sol);
+      if (p.short.size || d.white.filter(Boolean).length < 4) { App.toast(T('First fix the layout: runs of at least 2.', 'Maak eerst de indeling af: reeksen van minstens 2.')); return; }
+      const r = fillDigits(B, d.white, App.makeRng(App.randomSeed()));
+      if (!r) { App.toast(T('These runs are hard to fill. Add a black square in the longest runs.', 'Deze reeksen zijn lastig te vullen. Zet een zwart vakje in de langste reeksen.')); return; }
+      edit(() => { d.sol = r.sol.map((v, i) => (d.white[i] ? v : 0)); });
+      App.toast(r.unique ? T('New digits: exactly one solution', 'Nieuwe cijfers: precies één oplossing') : T('No digits with one solution found: add a black square where the squares are marked, and try again.', 'Geen cijfers met één oplossing gevonden: zet een zwart vakje waar vakjes gemarkeerd zijn en probeer opnieuw.'));
+      App.sfx.good();
+    }
+    function renderTools() {
+      tools.replaceChildren();
+      if (tab === 'layout') tools.append(
+        h('p', { class: 'pg-note' }, T('Tap or drag to make squares white or black. The sums go in the black squares next to the white runs.', 'Tik of sleep om vakjes wit of zwart te maken. De sommen komen in de zwarte vakjes naast de witte reeksen.')),
+        ed.toggle(T('Symmetric', 'Symmetrisch'), mirror, (x) => { mirror = x; ed.setSetting('mk-sym', x); }),
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+          ed.btn(T('New layout', 'Nieuwe indeling'), () => edit(() => { d.white = mkLayout(n, App.makeRng(App.randomSeed())); d.sol = Array(NN).fill(0); }), 'ghost', 'restart'),
+          ed.btn(T('Fill digits', 'Cijfers invullen'), fill, '', 'bulb')));
+      else tools.append(
+        h('p', { class: 'pg-note' }, T('Tap a white square and pick its digit: you are writing the solution. The sums follow by themselves; after the check, yellow squares can still be swapped.', 'Tik op een wit vakje en kies het cijfer: je schrijft de oplossing. De sommen volgen vanzelf; na de controle kunnen gele vakjes nog wisselen.')),
+        pad,
+        h('div', { class: 'g-row' },
+          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+          ed.btn(T('Fill digits', 'Cijfers invullen'), fill, '', 'bulb'),
+          ed.btn(T('Clear digits', 'Cijfers wissen'), () => edit(() => { d.sol = Array(NN).fill(0); }), 'ghost', 'x')));
+    }
+    ed.onCheck((res) => { const s = res.solve; amb = s && s.count === 2 && s.at ? s.at : []; render(); });
+    const tabs = ed.seg([['layout', T('Layout', 'Indeling')], ['digits', T('Digits', 'Cijfers')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); renderTools(); render(); });
+    root.append(h('div', { class: 'kk-mk' },
+      h('div', { class: 'kk-mk-main' }, h('div', { class: 'g-row' }, tabs), board),
+      h('div', { class: 'kk-mk-side' }, status, tools,
+        h('div', { class: 'g-row' }, ed.btn(T('Random puzzle', 'Willekeurige puzzel'), () => { const p = make(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.white = p.white.slice(); d.sol = p.solution.slice(); }); App.sfx.good(); }, 'ghost', 'restart')))));
+    renderTools(); render(); fit();
+  }
+  function thumbKakuro(d) {
+    const B = d.n + 1, s = 44 / B;
+    let out = '<rect x="2" y="2" width="44" height="44" fill="#22324F"/>';
+    d.white.forEach((w, i) => { if (w) out += `<rect x="${(2 + (i % B) * s + 0.5).toFixed(2)}" y="${(2 + ((i / B) | 0) * s + 0.5).toFixed(2)}" width="${(s - 1).toFixed(2)}" height="${(s - 1).toFixed(2)}" fill="#FBF6EA"/>`; });
+    return out + '<rect x="2" y="2" width="44" height="44" rx="2" fill="none" stroke="#231F2A" stroke-width="2"/>';
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: MK_SIZES.map((n) => [n, n + '×' + n]),
+    blank: (n) => { n = MK_SIZES.includes(+n) ? +n : 7; return { v: 1, n, white: mkLayout(n, App.makeRng(9173 + n)), sol: Array((n + 1) * (n + 1)).fill(0) }; },
+    editor: kakuroEditor,
+    validate: validKakuro,
+    solve: solveKakuro,
+    summary: (d) => T(`${d.n}×${d.n} · ${d.white.filter(Boolean).length} squares`, `${d.n}×${d.n} · ${d.white.filter(Boolean).length} vakjes`),
+    thumb: thumbKakuro,
+    css: `
+    .kk-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .kk-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .kk-mk-board { touch-action: none; margin-inline: auto; }
+    .kk-mk-board.kk-mk-layout > div { cursor: pointer; }
+    .kk-mk-board .kakuro-w.kk-mk-bad { background: color-mix(in srgb, var(--p-red) 28%, var(--p-paper)); color: var(--p-red); }
+    .kk-mk-board .kakuro-w.kk-mk-amb { background: color-mix(in srgb, var(--p-yellow) 60%, var(--p-paper)); }
+    .kk-mk-board .kakuro-w.kk-mk-amb.kakuro-sel { box-shadow: inset 0 0 0 2px var(--ill-ink); }
+    .kk-mk-side, .kk-mk-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 470px; }
+    .kk-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
+    .kk-mk-pad svg { width: 20px; height: 20px; }
+    .kk-mk-status { font-weight: 650; color: var(--ink-2); }
+    `,
+  };
+
   App.register({
     id: 'kakuro',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
     desc: T('Cross sums: fill the white cells so every run adds up to its clue, without repeating a digit.', 'Kruissommen: vul de witte vakjes zo dat elke reeks optelt tot zijn som, zonder een cijfer te herhalen.'),
@@ -285,6 +506,7 @@
       <li>Op een toetsenbord: cijfers, pijltjes, Backspace, N voor notities en C voor combi’s.</li></ul>
       <p>Je tijd telt. In de <b>levels</b> groeien de roosters van 5×5 naar 9×9: snel en zonder hints levert drie sterren op.</p>`),
     css,
+    create: CREATE,
     levels: {
       count: LEVELS.length,
       worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Getting there', 'Op dreef'), 7], [T('Classic', 'Klassiek'), 13], [T('Advanced', 'Gevorderd'), 21], ['Expert', 29]],
@@ -308,10 +530,13 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const level = isLevel ? ctx.option('level', 'easy') : ctx.option('level', 'normal');
-      const n = isLevel ? ctx.option('n', 5) : LV[level] ? LV[level][0] : 7;
+      const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a kakuro someone made themselves
+      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This kakuro is damaged and cannot be played.', 'Deze kakuro is beschadigd en kan niet gespeeld worden.')))); return; }
+      const level = custom ? sizeName(custom.n) : isLevel ? ctx.option('level', 'easy') : ctx.option('level', 'normal');
+      const n = custom ? custom.n : isLevel ? ctx.option('n', 5) : LV[level] ? LV[level][0] : 7;
       let st = ctx.load();
-      if (!st || st.done || st.n !== n || st.level !== level || st.seed !== ctx.seed) {
+      if (custom) st = { seed: ctx.seed, n, level, B: custom.B, white: custom.white, solution: custom.solution, runs: custom.runs, grid: Array(custom.B * custom.B).fill(0), notes: Array(custom.B * custom.B).fill(0), mistakes: 0, hints: 0, time: 0, combos: false };
+      else if (!st || st.done || st.n !== n || st.level !== level || st.seed !== ctx.seed) {
         const p = make(n, ctx.rng);
         st = { seed: ctx.seed, n, level, B: p.B, white: p.white, solution: p.solution, runs: p.runs, grid: Array(p.B * p.B).fill(0), notes: Array(p.B * p.B).fill(0), mistakes: 0, hints: 0, time: 0, combos: false };
       }
@@ -327,7 +552,7 @@
       timer.reset(st.time);
       const persist = () => { st.time = timer.get(); ctx.save(st); };
 
-      const seg = isLevel ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1] + ' · ' + x[0] + '×' + x[0]]), 'normal');
+      const seg = isLevel || custom ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1] + ' · ' + x[0] + '×' + x[0]]), 'normal');
       const board = h('div', { class: 'kakuro board', role: 'grid', 'aria-label': 'Kakuro', style: { '--b': B } });
       const clueEls = {};
       const cells = Array.from({ length: NN }, (_, i) => {
@@ -414,7 +639,7 @@
         if (!whites.every((i) => st.grid[i] === st.solution[i])) return;
         st.done = true; timer.stop();
         const t = timer.get();
-        const nb = !isLevel && st.hints === 0 && ctx.setBest(level, t, 'min');
+        const nb = !isLevel && !custom && st.hints === 0 && ctx.setBest(level, t, 'min');
         ctx.setStat('solved', ctx.stat('solved', 0) + 1);
         ctx.clearSave();
         ctx.timeout(() => ctx.finish({ win: true, score: t, hints: st.hints, data: { n, level, mistakes: st.mistakes, combos: !!st.combos }, title: T('Kakuro solved', 'Kakuro opgelost'),

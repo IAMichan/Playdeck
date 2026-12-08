@@ -588,6 +588,304 @@
     return [t3, t2];
   }
 
+
+  /* ---------- Make: a diorama of your own (js/core/creator.js) ----------
+     data: { v: 1, W, D, H, layers: [H × D strings of W tiles, legend as above], start: [x, y, z], cam: 0..3,
+             sliders: [{ x, y, z, axis: 'x'|'y'|'z', max, init }] (one block each) }
+     The check: the rules below, and a breadth-first search over every position, switch and slider proves the flag
+     can be reached; the fewest moves it finds is the par. */
+  const TILE_OK = /^[.~GSKF^>v<12aAbB]+$/;
+  const MAX_SLIDERS = 4, MAX_STATES = 60000;
+  const toLevel = (d) => ({ name: '★', diff: 'custom', par: 0, cam: (d.cam | 0) & 3, start: d.start.slice(), layers: d.layers.map((l) => l.slice()),
+    sliders: d.sliders.map((s) => ({ x: s.x, y: s.y, z: s.z, axis: s.axis, max: s.max, init: s.init })) });
+  /** Fewest moves (steps and slider shifts) from the start to the flag: { moves } or { moves: -1, gaveUp }. */
+  function solveBot(d) {
+    const w = makeWorld(toLevel(d));
+    const n = w.sliders.length;
+    const s0 = { rx: d.start[0], ry: d.start[1], rz: d.start[2], sw: 0, spos: w.sliders.map((s) => s.init) };
+    const key = (st) => st.rx + ',' + st.ry + ',' + st.rz + ',' + st.sw + ',' + st.spos.join(',');
+    const seen = new Set([key(s0)]);
+    let layer = [s0];
+    for (let depth = 1; layer.length; depth++) {
+      const next = [];
+      for (const st of layer) {
+        const outs = [];
+        for (let dir = 0; dir < 4; dir++) {
+          const r = walkStep(w, st.rx, st.ry, st.rz, dir, st.spos, st.sw);
+          if (r) outs.push({ rx: r.rx, ry: r.ry, rz: r.rz, sw: r.sw, spos: st.spos });
+        }
+        for (let i = 0; i < n; i++) for (const delta of [-1, 1]) {
+          const r = slideStep(w, st.rx, st.ry, st.rz, st.spos, st.sw, i, delta);
+          if (r) outs.push({ rx: r.rx, ry: r.ry, rz: r.rz, sw: st.sw, spos: r.spos });
+        }
+        for (const o of outs) {
+          const k = key(o);
+          if (seen.has(k)) continue;
+          if (isGoalAt(w, o.rx, o.ry, o.rz, o.spos, o.sw)) return { moves: depth };
+          seen.add(k);
+          if (seen.size > MAX_STATES) return { moves: -1, gaveUp: true };
+          next.push(o);
+        }
+      }
+      layer = next;
+    }
+    return { moves: -1 };
+  }
+  const botCache = new Map();
+  function solveBotCached(d) {
+    const k = JSON.stringify([d.layers, d.start, d.sliders]);
+    if (!botCache.has(k)) { if (botCache.size > 40) botCache.clear(); botCache.set(k, solveBot(d)); }
+    return botCache.get(k);
+  }
+  const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  /** Damaged data (from a link or the server): wrong types, sizes or tiles. */
+  function botDamaged(d) {
+    if (!d || typeof d !== 'object' || !isInt(d.W, 3, 8) || !isInt(d.D, 3, 8) || !isInt(d.H, 1, 6)) return true;
+    if (!Array.isArray(d.layers) || d.layers.length !== d.H) return true;
+    if (!d.layers.every((l) => Array.isArray(l) && l.length === d.D && l.every((r) => typeof r === 'string' && r.length === d.W && TILE_OK.test(r)))) return true;
+    if (!Array.isArray(d.start) || d.start.length !== 3 || !isInt(d.start[0], 0, d.W - 1) || !isInt(d.start[1], 0, d.D - 1) || !isInt(d.start[2], 1, d.H)) return true;
+    if (d.cam != null && !isInt(d.cam, 0, 3)) return true;
+    if (!Array.isArray(d.sliders) || d.sliders.length > MAX_SLIDERS) return true;
+    return !d.sliders.every((s) => s && typeof s === 'object' && isInt(s.x, 0, d.W - 1) && isInt(s.y, 0, d.D - 1) && isInt(s.z, 0, d.H - 1) && ['x', 'y', 'z'].includes(s.axis) && isInt(s.max, 1, 6) && isInt(s.init, 0, s.max));
+  }
+  function validBot(d) {
+    if (botDamaged(d)) return [T('This diorama is damaged.', 'Dit diorama is beschadigd.')];
+    const e = [];
+    const flags = d.layers.join('').split('F').length - 1;
+    if (!flags) e.push(T('Place the goal flag.', 'Zet de doelvlag neer.'));
+    const w = makeWorld(toLevel(d));
+    const spos = w.sliders.map((s) => s.init);
+    const vox = new Set();
+    w.sliders.forEach((s, i) => {
+      for (let p = 0; p <= s.max; p++) {
+        const [x, y, z] = sliderVoxels(s, p)[0];
+        if (x < 0 || x >= d.W || y < 0 || y >= d.D || z < 0 || z >= d.H) { e.push(T(`Lift ${i + 1} runs off the diorama.`, `Lift ${i + 1} loopt buiten het diorama.`)); return; }
+      }
+      const [x, y, z] = sliderVoxels(s, s.init)[0];
+      const c = staticCell(w, x, y, z, 0).kind;
+      if (c !== 'air' && c !== 'water') e.push(T(`Lift ${i + 1} is inside a block.`, `Lift ${i + 1} zit in een blok.`));
+      if (vox.has(x + ',' + y + ',' + z)) e.push(T(`Lift ${i + 1} is on top of another lift.`, `Lift ${i + 1} zit op een andere lift.`));
+      vox.add(x + ',' + y + ',' + z);
+    });
+    const [sx, sy, sz] = d.start;
+    if (!isFlatStand(w, sx, sy, sz, spos, 0) && !isStairStand(w, sx, sy, sz, spos, 0)) e.push(T('Little Bot needs a block to stand on at the start.', 'Robotje heeft aan het begin een blok nodig om op te staan.'));
+    else if (isGoalAt(w, sx, sy, sz, spos, 0)) e.push(T('Little Bot starts on the flag. Move the flag or the start.', 'Robotje begint op de vlag. Verplaats de vlag of het begin.'));
+    if (e.length) return e;
+    const r = solveBotCached(d);
+    if (r.moves < 0) e.push(r.gaveUp ? T('This diorama is too big for the solver to check. Use fewer lifts.', 'Dit diorama is te groot voor de oplosser. Gebruik minder liften.') : T('Little Bot can never reach the flag.', 'Robotje kan de vlag nooit bereiken.'));
+    return e;
+  }
+  /* a small isometric picture of a diorama, for the editor preview and the gallery */
+  const TILE_COL = { G: ['#4E9F5E', '#D9A86C', '#A8743F'], S: ['#B4BCC9', '#8E97A6', '#6F7887'], K: ['#D27A55', '#B05E3D', '#8C452A'], F: ['#B4BCC9', '#8E97A6', '#6F7887'],
+    1: ['#64D9D6', '#237D7B', '#1B6361'], 2: ['#B29AF0', '#6245AB', '#4C338A'], a: ['#2E9C9A', '#237D7B', '#1B6361'], b: ['#7B5CC8', '#6245AB', '#4C338A'], '~': ['#7CC3E3', '#5BA6C8', '#4A8DB0'],
+    stair: ['#E3C08F', '#C39A63', '#A07945'], lift: ['#EE8E33', '#C96E1E', '#A45814'] };
+  function isoItems(d, cam, withLifts) {
+    const items = [];
+    const rot = (x, y) => { let u = x, v = y, w = d.W, dd = d.D; for (let r = 0; r < cam; r++) { const t = dd - 1 - v; v = u; u = t; const tmp = w; w = dd; dd = tmp; } return [u, v]; };
+    for (let z = 0; z < d.H; z++) for (let y = 0; y < d.D; y++) for (let x = 0; x < d.W; x++) {
+      const ch = d.layers[z][y][x];
+      if (ch === '.') continue;
+      const [u, v] = rot(x, y);
+      items.push({ u, v, z, ch });
+    }
+    if (withLifts) d.sliders.forEach((s) => { const [u, v] = rot(s.x, s.y); items.push({ u, v, z: s.z, ch: 'lift' }); });
+    const [bu, bv] = rot(d.start[0], d.start[1]);
+    items.push({ u: bu, v: bv, z: d.start[2], ch: 'bot' });
+    return items.sort((a, b) => a.u + a.v - (b.u + b.v) || a.z - b.z);
+  }
+  function isoSvg(d, size, cam) {
+    const span = d.W + d.D, tw = (size * 0.92) / span * 2, th = tw * 0.5, zh = tw * 0.52;
+    // centre the picture: u - v runs from -D to W (or the other way round when the view is turned a quarter)
+    const ox = size / 2 - (((cam % 2 ? d.D - d.W : d.W - d.D) * tw) / 4), oy = (size - (span * th) / 2 - d.H * zh) / 2 + d.H * zh;
+    const P = (u, v, z) => [ox + ((u - v) * tw) / 2, oy + ((u + v) * th) / 2 - z * zh];
+    const poly = (pts, fill) => `<polygon points="${pts.map((p) => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="${fill}" stroke="#231F2A" stroke-width="${(tw / 28).toFixed(2)}" stroke-linejoin="round"/>`;
+    let out = '';
+    for (const it of isoItems(d, cam, true)) {
+      const { u, v, z, ch } = it;
+      if (ch === 'bot') {
+        const [x, y] = P(u + 0.5, v + 0.5, z);
+        out += `<rect x="${(x - tw * 0.16).toFixed(1)}" y="${(y - zh * 0.75).toFixed(1)}" width="${(tw * 0.32).toFixed(1)}" height="${(zh * 0.7).toFixed(1)}" rx="${(tw * 0.06).toFixed(1)}" fill="#F2C641" stroke="#231F2A" stroke-width="${(tw / 28).toFixed(2)}"/>`;
+        continue;
+      }
+      const flat = ch === '~' || ch in { a: 1, A: 1, b: 1, B: 1 };
+      const top = flat ? z + (ch === '~' ? 0.8 : 1) : z + 1, bot = flat && ch !== '~' ? z + 0.8 : z;
+      const key = ch in STAIR_DIR ? 'stair' : ch === 'A' ? 'a' : ch === 'B' ? 'b' : ch;
+      const col = TILE_COL[key] || TILE_COL.S;
+      out += poly([P(u, v + 1, top), P(u + 1, v + 1, top), P(u + 1, v + 1, bot), P(u, v + 1, bot)], col[1]);
+      out += poly([P(u + 1, v, top), P(u + 1, v + 1, top), P(u + 1, v + 1, bot), P(u + 1, v, bot)], col[2]);
+      out += poly([P(u, v, top), P(u + 1, v, top), P(u + 1, v + 1, top), P(u, v + 1, top)], col[0]);
+      if (ch === 'F') { const [x, y] = P(u + 0.5, v + 0.5, top); out += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}v${(-zh * 1.1).toFixed(1)}l${(tw * 0.3).toFixed(1)} ${(zh * 0.25).toFixed(1)}l${(-tw * 0.3).toFixed(1)} ${(zh * 0.25).toFixed(1)}" fill="#D6453D" stroke="#231F2A" stroke-width="${(tw / 28).toFixed(2)}"/>`; }
+    }
+    return out;
+  }
+  const thumbBot = (d) => `<rect x="0" y="0" width="48" height="48" rx="9" fill="#E8F3FA"/>` + isoSvg(d, 48, (d.cam | 0) & 3);
+
+  const TOOLS = () => [
+    ['G', T('Grass', 'Gras')], ['S', T('Stone', 'Steen')], ['K', T('Brick', 'Baksteen')], ['~', T('Water', 'Water')],
+    ['stair', T('Stairs', 'Trap')], ['F', T('Flag', 'Vlag')], ['1', T('Teal button', 'Groene knop')], ['2', T('Purple button', 'Paarse knop')],
+    ['A', T('Teal bridge (on)', 'Groene brug (aan)')], ['a', T('Teal bridge (off)', 'Groene brug (uit)')], ['B', T('Purple bridge (on)', 'Paarse brug (aan)')], ['b', T('Purple bridge (off)', 'Paarse brug (uit)')],
+    ['bot', T('Little Bot', 'Robotje')], ['lift', T('Lift', 'Lift')], ['.', T('Eraser', 'Gum')],
+  ];
+  const TOOL_GLYPH = { G: '', S: '', K: '', '~': '≈', F: '⚑', 1: '●', 2: '●', A: '▬', a: '▭', B: '▬', b: '▭', bot: '🤖', lift: '⇕', '.': '✕', stair: '▲' };
+  const ARROW = { '^': '↑', '>': '→', v: '↓', '<': '←' };
+  function blankBot(n) {
+    n = [5, 6, 7].includes(+n) ? +n : 5;
+    const row = (c) => c.repeat(n);
+    const ground = Array.from({ length: n }, () => row('G'));
+    ground[n - 1] = 'G'.repeat(n - 1) + 'F';
+    return { v: 1, W: n, D: n, H: 3, cam: 0, start: [0, 0, 1], sliders: [], layers: [ground, Array.from({ length: n }, () => row('.')), Array.from({ length: n }, () => row('.'))] };
+  }
+  function botEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data;
+    let tool = ed.setting('mk-tool', 'G'), z = Math.min(ed.setting('mk-z', 0), d.H - 1), stairDir = '^', cam = (d.cam | 0) & 3, painting = null, selLift = -1;
+    const preview = h('div', { class: 'mk-lb-prev', 'aria-hidden': 'true' });
+    const grid = h('div', { class: 'mk-lb-grid', role: 'grid', 'aria-label': T('Floor', 'Verdieping') });
+    grid.style.gridTemplateColumns = `repeat(${d.W}, 1fr)`;
+    const cells = [];
+    for (let y = 0; y < d.D; y++) for (let x = 0; x < d.W; x++) {
+      const el = h('div', { class: 'mk-lb-c', role: 'button', tabindex: '0', 'aria-label': `${x + 1},${y + 1}` });
+      ed.on(el, 'keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apply(x, y, true); } });
+      cells.push(el); grid.appendChild(el);
+    }
+    const cellOf = (e) => { const r = grid.getBoundingClientRect(), x = Math.floor(((e.clientX - r.left) / r.width) * d.W), y = Math.floor(((e.clientY - r.top) / r.height) * d.D); return x >= 0 && x < d.W && y >= 0 && y < d.D ? [x, y] : null; };
+    ed.on(grid, 'pointerdown', (e) => { const c = cellOf(e); if (!c) return; e.preventDefault(); apply(c[0], c[1], true); });
+    ed.on(grid, 'pointermove', (e) => { if (painting == null || !e.buttons) return; const c = cellOf(e); if (c) apply(c[0], c[1], false); });
+    ed.on(window, 'pointerup', () => { painting = null; });
+    const setTile = (x, y, ch) => { const r = d.layers[z][y]; if (r[x] === ch) return false; d.layers[z][y] = r.slice(0, x) + ch + r.slice(x + 1); return true; };
+    const liftAt = (x, y) => d.sliders.findIndex((s) => s.x === x && s.y === y && s.z === z);
+    function apply(x, y, first) {
+      let changed = false;
+      if (tool === 'bot') {
+        if (!first) return;
+        d.start = [x, y, z + 1]; changed = true;
+      } else if (tool === 'lift') {
+        if (!first) return;
+        const i = liftAt(x, y);
+        if (i >= 0) selLift = selLift === i ? -1 : i;
+        else if (d.sliders.length >= MAX_SLIDERS) { App.toast(T(`At most ${MAX_SLIDERS} lifts`, `Maximaal ${MAX_SLIDERS} liften`)); return; }
+        else { setTile(x, y, '.'); d.sliders.push({ x, y, z, axis: 'x', max: 1, init: 0 }); selLift = d.sliders.length - 1; changed = true; }
+        renderLift();
+      } else {
+        let ch = tool === 'stair' ? stairDir : tool;
+        const cur = d.layers[z][y][x];
+        if (first) painting = cur === ch && ch !== '.' ? (ch in STAIR_DIR ? DIR_CHAR[(STAIR_DIR[ch] + 1) % 4] : '.') : ch; // tap again: turn stairs, or erase
+        ch = painting;
+        if (ch in STAIR_DIR && !first && cur in STAIR_DIR) return;
+        if (ch in STAIR_DIR) stairDir = ch;
+        changed = setTile(x, y, ch);
+        if (ch === '.' && tool === '.') { const i = liftAt(x, y); if (i >= 0) { d.sliders.splice(i, 1); selLift = -1; changed = true; renderLift(); } }
+      }
+      if (changed) { ed.change(); render(); }
+    }
+    // floors
+    const floors = h('div', { class: 'mk-lb-floors' });
+    function renderFloors() {
+      floors.replaceChildren(
+        h('span', { class: 'mk-lb-lbl' }, T('Floor', 'Verdieping')),
+        ...d.layers.map((_, k) => h('button', { class: 'btn sm' + (k === z ? ' primary' : ''), 'aria-pressed': String(k === z), onclick: () => { z = k; ed.setSetting('mk-z', z); renderFloors(); render(); } }, String(k + 1))),
+        h('button', { class: 'btn sm ghost', disabled: d.H >= 5, 'aria-label': T('Add a floor', 'Verdieping toevoegen'), onclick: () => { d.layers.push(Array.from({ length: d.D }, () => '.'.repeat(d.W))); d.H++; z = d.H - 1; ed.change(); renderFloors(); render(); } }, '+'),
+        h('button', { class: 'btn sm ghost', disabled: d.H <= 1, 'aria-label': T('Remove the top floor', 'Bovenste verdieping weghalen'), onclick: () => {
+          d.layers.pop(); d.H--; d.sliders = d.sliders.filter((s) => s.z < d.H); if (d.start[2] > d.H) d.start[2] = d.H; z = Math.min(z, d.H - 1); selLift = -1; ed.change(); renderFloors(); renderLift(); render();
+        } }, '−'));
+    }
+    // tools
+    const pal = h('div', { class: 'mk-lb-pal' });
+    function renderPal() {
+      pal.replaceChildren(...TOOLS().map(([k, label]) => h('button', { class: 'mk-lb-tool t-' + (k === '.' ? 'air' : k === '~' ? 'water' : k) + (tool === k ? ' on' : ''), title: label, 'aria-label': label,
+        onclick: () => { if (tool === 'stair' && k === 'stair') stairDir = DIR_CHAR[(STAIR_DIR[stairDir] + 1) % 4]; tool = k; ed.setSetting('mk-tool', k); renderPal(); } },
+        h('i', null, k === 'stair' ? ARROW[stairDir] : TOOL_GLYPH[k]), h('small', null, label))));
+    }
+    // the selected lift
+    const liftBox = h('div', { class: 'mk-lb-lift' });
+    function renderLift() {
+      const s = d.sliders[selLift];
+      if (!s) { liftBox.replaceChildren(); liftBox.hidden = true; return; }
+      liftBox.hidden = false;
+      const dimOf = (a) => (a === 'x' ? d.W : a === 'y' ? d.D : d.H);
+      const room = (a) => dimOf(a) - 1 - (a === 'x' ? s.x : a === 'y' ? s.y : s.z);
+      liftBox.replaceChildren(
+        h('b', null, T('Lift ', 'Lift ') + (selLift + 1)),
+        ed.seg([['x', T('East–west', 'Oost–west')], ['y', T('North–south', 'Noord–zuid')], ['z', T('Up–down', 'Op–neer')]], s.axis, (v) => { s.axis = v; s.max = Math.max(1, Math.min(s.max, room(v))); s.init = Math.min(s.init, s.max); ed.change(); render(); renderLift(); }),
+        h('label', null, T('Track length ', 'Lengte rails '), ed.choice([1, 2, 3, 4].map((v) => [v, String(v)]), s.max, (v) => { s.max = v; s.init = Math.min(s.init, v); ed.change(); render(); }, T('Track', 'Rails'))),
+        ed.btn(T('Remove lift', 'Lift weghalen'), () => { d.sliders.splice(selLift, 1); selLift = -1; ed.change(); renderLift(); render(); }, 'ghost', 'x'));
+    }
+    const status = h('p', { class: 'mk-lb-status', 'aria-live': 'polite' });
+    ed.onCheck((res) => {
+      const rules = res.items.find((i) => i.id === 'rules');
+      if (!rules || rules.state !== 'ok') { status.textContent = ''; return; }
+      const r = solveBotCached(d);
+      status.textContent = r.moves > 0 ? T(`Solvable in ${r.moves} moves: that is the par.`, `Oplosbaar in ${r.moves} zetten: dat is de par.`) : '';
+    });
+    const rotBtn = ed.btn('↻', () => { cam = (cam + 1) & 3; d.cam = cam; ed.change(); render(); }, '', null);
+    rotBtn.setAttribute('aria-label', T('Rotate the view', 'Draai het beeld'));
+    function render() {
+      preview.innerHTML = `<svg viewBox="0 0 240 240">${isoSvg(d, 240, cam)}</svg>`;
+      const pathCells = new Set();
+      d.sliders.forEach((s) => { for (let p = 0; p <= s.max; p++) { const [x, y, zz] = sliderVoxels({ x: s.x, y: s.y, z: s.z, axis: s.axis, cells: [[0, 0, 0]] }, p)[0]; if (zz === z) pathCells.add(x + ',' + y); } });
+      for (let y = 0; y < d.D; y++) for (let x = 0; x < d.W; x++) {
+        const el = cells[y * d.W + x], ch = d.layers[z][y][x], below = z > 0 ? d.layers[z - 1][y][x] : '.';
+        const cls = ch === '.' ? (below !== '.' ? 'below' : 'air') : ch === '~' ? 'water' : ch in STAIR_DIR ? 'stair' : ch;
+        const lift = liftAt(x, y);
+        el.className = 'mk-lb-c t-' + cls + (pathCells.has(x + ',' + y) ? ' rail' : '') + (lift >= 0 ? ' lift' : '') + (lift >= 0 && lift === selLift ? ' sel' : '');
+        const bot = d.start[0] === x && d.start[1] === y && d.start[2] === z + 1;
+        el.textContent = (bot ? '🤖' : '') + (lift >= 0 ? '⇕' : ch in STAIR_DIR ? ARROW[ch] : ch === '.' ? '' : TOOL_GLYPH[ch] || '');
+      }
+    }
+    root.append(h('div', { class: 'mk-lb' },
+      h('div', { class: 'mk-lb-left' }, h('div', { class: 'mk-lb-prevwrap' }, preview, rotBtn), floors, grid,
+        h('p', { class: 'lb-keys mk-lb-tip' }, T('Paint each floor from above. Tap stairs again to turn them; the arrow points up the stairs.', 'Teken elke verdieping van bovenaf. Tik nog eens op een trap om hem te draaien; de pijl wijst de trap op.'))),
+      h('div', { class: 'mk-lb-right' }, pal, liftBox, status)));
+    renderFloors(); renderPal(); renderLift(); render();
+  }
+  const CREATE = {
+    check: 'valid',
+    sizes: [[5, '5×5'], [6, '6×6'], [7, '7×7']],
+    blank: blankBot,
+    editor: botEditor,
+    validate: validBot,
+    summary: (d) => { const r = botDamaged(d) ? null : solveBotCached(d); return `${d.W}×${d.D}×${d.H}` + (r && r.moves > 0 ? ' · par ' + r.moves : '') + (d.sliders && d.sliders.length ? T(` · ${d.sliders.length} lifts`, ` · ${d.sliders.length} liften`) : ''); },
+    thumb: thumbBot,
+    css: `
+    .mk-lb { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-lb-left { display: flex; flex-direction: column; gap: 10px; align-items: center; width: min(100%, 420px); justify-self: center; }
+    .mk-lb-prevwrap { position: relative; width: min(100%, 260px); }
+    .mk-lb-prevwrap .btn { position: absolute; right: 4px; top: 4px; }
+    .mk-lb-prev { aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 14px; background: #E8F3FA; }
+    [data-theme="dark"] .mk-lb-prev { background: #182238; }
+    .mk-lb-prev svg { width: 100%; height: 100%; display: block; }
+    .mk-lb-floors { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
+    .mk-lb-lbl { font-size: 13px; color: var(--muted); margin-right: 4px; }
+    .mk-lb-grid { display: grid; gap: 3px; width: 100%; padding: 6px; box-sizing: border-box; border-radius: 12px; border: 2px solid var(--ill-ink); background: var(--surface-2); touch-action: none; user-select: none; -webkit-user-select: none; }
+    .mk-lb-c { aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; font-size: clamp(13px, 4vw, 20px); font-weight: 800; color: #fff; cursor: pointer; border: 1.5px solid rgba(35, 31, 42, .35); box-sizing: border-box; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+    .mk-lb-c.t-air { background: var(--surface); border-style: dashed; }
+    .mk-lb-c.t-below { background: color-mix(in srgb, var(--muted) 22%, var(--surface)); border-style: dashed; }
+    .mk-lb-c.rail { box-shadow: inset 0 0 0 3px #EE8E33; }
+    .mk-lb-c.lift { background: #EE8E33; }
+    .mk-lb-c.sel { outline: 3px solid var(--accent); outline-offset: 1px; }
+    .mk-lb-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 6px; width: 100%; }
+    .mk-lb-tool { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 3px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
+    .mk-lb-tool i { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fff; border: 1.5px solid #231F2A; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
+    .mk-lb-tool small { font-size: 10.5px; line-height: 1.15; text-align: center; }
+    .mk-lb-tool.on { border-color: var(--ink); }
+    .mk-lb-tool.t-air i { background: var(--surface); color: var(--ink); text-shadow: none; }
+    .mk-lb-c.t-G, .mk-lb-tool.t-G i { background: #4E9F5E; }
+    .mk-lb-c.t-S, .mk-lb-c.t-F, .mk-lb-tool.t-S i, .mk-lb-tool.t-F i { background: #8E97A6; }
+    .mk-lb-c.t-K, .mk-lb-tool.t-K i { background: #C0603F; }
+    .mk-lb-c.t-water, .mk-lb-tool.t-water i { background: #5BA6C8; }
+    .mk-lb-c.t-stair, .mk-lb-tool.t-stair i { background: #C39A63; }
+    .mk-lb-c.t-F, .mk-lb-tool.t-F i { color: #D6453D; text-shadow: none; }
+    .mk-lb-c.t-1, .mk-lb-c.t-a, .mk-lb-c.t-A, .mk-lb-tool.t-1 i, .mk-lb-tool.t-a i, .mk-lb-tool.t-A i { background: #2E9C9A; }
+    .mk-lb-c.t-2, .mk-lb-c.t-b, .mk-lb-c.t-B, .mk-lb-tool.t-2 i, .mk-lb-tool.t-b i, .mk-lb-tool.t-B i { background: #7B5CC8; }
+    .mk-lb-c.t-a, .mk-lb-c.t-b, .mk-lb-tool.t-a i, .mk-lb-tool.t-b i { opacity: .55; border-style: dashed; }
+    .mk-lb-tool.t-bot i { background: #F2C641; } .mk-lb-tool.t-lift i { background: #EE8E33; }
+    .mk-lb-right { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; }
+    .mk-lb-lift { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 2px solid #EE8E33; background: var(--surface); }
+    .mk-lb-lift label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+    .mk-lb-status { margin: 0; font-size: 13px; font-weight: 650; color: var(--ok); min-height: 1em; }
+    `,
+  };
+
   /* ---------- register game ---------- */
   App.register({
     id: 'little-bot',
@@ -595,6 +893,7 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-08',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
     desc: T('Guide a little robot across 3D dioramas with stairs, switches and sliding lifts.', 'Leid een robotje door 3D-diorama\'s met trappen, knoppen en schuifliften.'),
     tags: 'mekorama isometric 3d robot puzzle stairs lifts sliders bridges diorama robotje trappen liften schuiven',
     badge: T('New', 'Nieuw'),
@@ -676,17 +975,20 @@
       { id: 'w25', name: T('Diorama explorer', 'Diorama-ontdekker'), desc: T('Solve 25 dioramas.', 'Los 25 diorama\'s op.'), icon: 'crown', test: () => App.records('little-bot').get('stat:wins', 0) >= 25 },
     ],
 
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const diff = isLevel ? null : ctx.option('lvl', 'normal');
+      // Make: a diorama someone made; its par is the fewest moves the solver finds
+      const custom = ctx.custom && !botDamaged(ctx.custom) ? ctx.custom : null;
+      const diff = isLevel || custom ? null : ctx.option('lvl', 'normal');
 
       // Select puzzle deterministically from level number or seeded RNG + symmetry
       let baseIdx = 0, rot = 0, flipX = false;
       if (isLevel) {
         const k = Math.max(1, Math.min(LEVELS.length, +ctx.option('level', ctx.session.level || 1) || 1));
         baseIdx = k - 1;
-      } else {
+      } else if (!custom) {
         const pool = LEVELS.map((lv, idx) => ({ lv, idx })).filter((x) => x.lv.diff === diff);
         const chosen = pool.length ? ctx.pick(pool) : { idx: 0 };
         baseIdx = chosen.idx;
@@ -694,7 +996,8 @@
         flipX = ctx.rand(2) === 1;
       }
       const puzzleKey = `${baseIdx}:${rot}:${flipX ? 1 : 0}`;
-      const lvData = (rot || flipX) ? transformLevel(LEVELS[baseIdx], rot, flipX) : LEVELS[baseIdx];
+      const lvData = custom ? Object.assign(toLevel(custom), { par: Math.max(1, solveBotCached(custom).moves) })
+        : (rot || flipX) ? transformLevel(LEVELS[baseIdx], rot, flipX) : LEVELS[baseIdx];
       const world = makeWorld(lvData);
 
       // Game state (with save/resume)
@@ -737,7 +1040,7 @@
         { key: 'l', label: isLevel ? 'Level' : T('Puzzle', 'Puzzel'), value: isLevel ? `${baseIdx + 1}/${LEVELS.length}` : world.name },
       ]);
 
-      const diffSeg = isLevel ? null : ctx.optionSeg('lvl', DIFFS, 'normal');
+      const diffSeg = isLevel || custom ? null : ctx.optionSeg('lvl', DIFFS, 'normal');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const titleBadge = isLevel ? h('div', { class: 'lb-title' }, world.name) : null;
 

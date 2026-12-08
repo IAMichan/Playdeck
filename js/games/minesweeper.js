@@ -75,6 +75,247 @@
   }
   const RACE = { easy: 60, normal: 150, hard: 330 };
 
+  /* ---------- Make: a minefield of your own (js/core/creator.js) ----------
+     data: { v: 1, w: 5..16, h: 5..16, mines: [cells], holes: [cells that don't exist], start: the cell that is open at the start }
+     The check: the rules, and a proof that the field can be cleared by logic alone from the start square (the same rules as
+     No guessing: single numbers, pairs of numbers, and the mine count). 'unique' here means: one way through, no guessing. */
+  const MK_SIZES = [['8x8', '8×8'], ['9x9', '9×9'], ['10x10', '10×10'], ['12x12', '12×12'], ['16x10', '16×10'], ['16x16', '16×16']];
+  const parseSize = (v) => { const m = /^(\d+)x(\d+)$/.exec(String(v)); const w = m ? +m[1] : 9, h = m ? +m[2] : 9; return w >= 5 && w <= 16 && h >= 5 && h <= 16 ? [w, h] : [9, 9]; };
+  const isCells = (a, N) => Array.isArray(a) && a.every((x) => Number.isInteger(x) && x >= 0 && x < N) && new Set(a).size === a.length;
+  /** Neighbour lists and numbers of a field. */
+  function fieldOf(d) {
+    const W = d.w, H = d.h, N = W * H, hole = new Uint8Array(N), mine = new Uint8Array(N);
+    d.holes.forEach((i) => { hole[i] = 1; });
+    d.mines.forEach((i) => { mine[i] = 1; });
+    const nbs = [];
+    for (let i = 0; i < N; i++) {
+      const r = (i / W) | 0, c = i % W, o = [];
+      if (!hole[i]) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = c + dc;
+        if ((dr || dc) && rr >= 0 && rr < H && cc >= 0 && cc < W && !hole[rr * W + cc]) o.push(rr * W + cc);
+      }
+      nbs.push(o);
+    }
+    const num = nbs.map((o, i) => (hole[i] ? 0 : o.reduce((s, j) => s + mine[j], 0)));
+    return { W, H, N, hole, mine, nbs, num, safe: N - d.holes.length - d.mines.length };
+  }
+  /** Clear the field by logic from the start square: { ok, unknown: safe squares logic never reaches, first: squares the start opens }. */
+  function fieldSolve(d) {
+    const F = fieldOf(d), { N, hole, nbs, num, W } = F, M = d.mines.length;
+    const st = new Uint8Array(N); // 0 unknown, 1 open, 2 mine
+    let known = 0, marked = 0;
+    const openAt = (k0) => {
+      const stack = [k0];
+      while (stack.length) {
+        const k = stack.pop();
+        if (st[k]) continue;
+        st[k] = 1; known++;
+        if (!num[k]) for (const j of nbs[k]) if (!st[j]) stack.push(j);
+      }
+    };
+    const mark = (j) => { if (!st[j]) { st[j] = 2; marked++; } };
+    openAt(d.start);
+    const first = known;
+    let changed = true;
+    while (changed && known < F.safe) {
+      changed = false;
+      const front = [];
+      for (let i = 0; i < N; i++) {
+        if (st[i] !== 1 || !num[i]) continue;
+        const U = nbs[i].filter((j) => !st[j]);
+        if (!U.length) continue;
+        const rem = num[i] - nbs[i].filter((j) => st[j] === 2).length;
+        if (rem === 0) { U.forEach((j) => { if (!st[j]) { openAt(j); changed = true; } }); }
+        else if (rem === U.length) { U.forEach(mark); changed = true; }
+        else front.push([i, U, rem]);
+      }
+      if (changed) continue;
+      for (let a = 0; a < front.length && !changed; a++) {
+        const [ia, Ua, ra] = front[a], sa = new Set(Ua);
+        for (let b = 0; b < front.length; b++) {
+          if (a === b) continue;
+          const [ib, Ub, rb] = front[b];
+          if (Math.abs(((ia / W) | 0) - ((ib / W) | 0)) > 2 || Math.abs((ia % W) - (ib % W)) > 2) continue;
+          if (!Ua.every((j) => Ub.includes(j))) continue;
+          const diff = Ub.filter((j) => !sa.has(j));
+          if (!diff.length) continue;
+          if (rb - ra === 0) { diff.forEach((j) => { if (!st[j]) openAt(j); }); changed = true; break; }
+          if (rb - ra === diff.length) { diff.forEach(mark); changed = true; break; }
+        }
+      }
+      if (changed) continue;
+      // the mine counter: all mines found, or every square left is a mine
+      const unknown = [];
+      for (let i = 0; i < N; i++) if (!hole[i] && !st[i]) unknown.push(i);
+      if (unknown.length && M - marked === 0) { unknown.forEach((j) => { if (!st[j]) openAt(j); }); changed = true; }
+      else if (unknown.length && M - marked === unknown.length) { unknown.forEach(mark); changed = true; }
+    }
+    const unknown = [];
+    for (let i = 0; i < N; i++) if (!hole[i] && !st[i] && !F.mine[i]) unknown.push(i);
+    return { ok: known >= F.safe, unknown, first };
+  }
+  function validateField(d) {
+    if (!d || typeof d !== 'object' || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 5 || d.w > 16 || d.h < 5 || d.h > 16) return [T('The field must be 5 to 16 squares wide and high.', 'Het veld moet 5 tot 16 vakjes breed en hoog zijn.')];
+    const N = d.w * d.h;
+    if (!isCells(d.mines, N) || !isCells(d.holes, N) || !Number.isInteger(d.start) || d.start < 0 || d.start >= N) return [T('This field is damaged.', 'Dit veld is beschadigd.')];
+    const holes = new Set(d.holes);
+    if (d.mines.some((i) => holes.has(i))) return [T('This field is damaged.', 'Dit veld is beschadigd.')];
+    const e = [];
+    if (N - holes.size < 16) e.push(T('Keep at least 16 squares in the field.', 'Houd minstens 16 vakjes in het veld.'));
+    if (holes.has(d.start)) e.push(T('The start square cannot be a hole.', 'Het beginvakje kan geen gat zijn.'));
+    if (d.mines.includes(d.start)) e.push(T('The start square cannot be a mine.', 'Het beginvakje kan geen mijn zijn.'));
+    if (!d.mines.length) e.push(T('Place at least one mine.', 'Leg minstens één mijn.'));
+    if (d.mines.length > (N - holes.size) * 0.4) e.push(T('Too many mines: at most 40% of the squares.', 'Te veel mijnen: hoogstens 40% van de vakjes.'));
+    if (!e.length) {
+      const F = fieldOf(d), r = fieldSolve(d);
+      if (r.first >= F.safe) e.push(T('The start square opens the whole field at once: there is nothing left to solve. Add mines or move the start.', 'Het beginvakje opent het hele veld in één keer: er valt niets meer op te lossen. Leg meer mijnen of verplaats het begin.'));
+    }
+    return e;
+  }
+  function solveField(d) {
+    const r = fieldSolve(d);
+    return r.ok ? { count: 1 } : { count: 2, at: r.unknown, msg: T(`A player would have to guess: ${r.unknown.length} safe ${r.unknown.length === 1 ? 'square' : 'squares'} (marked) can't be worked out from the start. Move or remove mines near them, or move the start.`, `Een speler zou moeten gokken: ${r.unknown.length} veilige ${r.unknown.length === 1 ? 'vakje' : 'vakjes'} (gemarkeerd) ${r.unknown.length === 1 ? 'is' : 'zijn'} vanaf het begin niet te beredeneren. Verplaats of haal mijnen in de buurt weg, of verplaats het begin.`) };
+  }
+  /** Random mines that can be cleared without guessing (as far as it finds one). */
+  function randomMines(d, rng) {
+    const N = d.w * d.h, holes = new Set(d.holes), F0 = fieldOf(Object.assign({}, d, { mines: [] }));
+    const avoid = new Set([d.start].concat(F0.nbs[d.start]));
+    const pool = App.range(N).filter((i) => !holes.has(i) && !avoid.has(i));
+    const M = Math.max(1, Math.round((N - holes.size) * 0.15));
+    let best = null;
+    for (let t = 0; t < 150; t++) {
+      const mines = rng.shuffle(pool.slice()).slice(0, M).sort((a, b) => a - b);
+      best = mines;
+      if (fieldSolve(Object.assign({}, d, { mines })).ok) break;
+    }
+    return best;
+  }
+  function blankField(size) {
+    const [w, h] = parseSize(size);
+    const d = { v: 1, w, h, mines: [], holes: [], start: ((h / 2) | 0) * w + ((w / 2) | 0) };
+    d.mines = randomMines(d, App.makeRng(App.randomSeed()));
+    return d;
+  }
+  const START = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#4E9F5E" stroke="' + INK + '" stroke-width="1.8"/><path d="M10 8l6 4-6 4z" fill="#fff" stroke="' + INK + '" stroke-width="1.2" stroke-linejoin="round"/></svg>';
+  function fieldEditor(root, ed) {
+    const { h } = ed;
+    const d = ed.data, W = d.w, H = d.h, N = W * H;
+    let tool = ed.setting('mk-tool', 'mine'), paintTo = null, guess = new Set();
+    const sizeCh = ed.choice(MK_SIZES, W + 'x' + H, (v) => {
+      const [w2, h2] = parseSize(v);
+      const map = (i) => { const r = (i / W) | 0, c = i % W; return r < h2 && c < w2 ? r * w2 + c : -1; };
+      const nd = { v: 1, w: w2, h: h2, mines: d.mines.map(map).filter((i) => i >= 0), holes: d.holes.map(map).filter((i) => i >= 0), start: map(d.start) };
+      if (nd.start < 0) nd.start = ((h2 / 2) | 0) * w2 + ((w2 / 2) | 0);
+      ed.reset(nd);
+    }, 'size');
+    const toolSeg = ed.seg([['mine', T('Mines', 'Mijnen')], ['start', T('Start', 'Begin')], ['hole', T('Holes', 'Gaten')]], tool, (v) => { tool = v; ed.setSetting('mk-tool', v); renderNote(); });
+    const note = h('p', { class: 'pg-note ms-mk-note' });
+    const board = h('div', { class: 'ms board', style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
+    const cells = App.range(N).map((i) => {
+      const b = h('button', { type: 'button', dataset: { i, k: (((i / W) | 0) + (i % W)) % 2 } });
+      ed.on(b, 'pointerdown', (e) => { if (e.button > 0) return; e.preventDefault(); act(i, true); });
+      ed.on(b, 'click', (e) => { if (e.detail === 0) act(i, true); });
+      board.appendChild(b);
+      return b;
+    });
+    ed.on(window, 'pointerup', () => { paintTo = null; });
+    ed.on(board, 'pointermove', (e) => {
+      if (paintTo == null) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY), i = cells.indexOf(el && el.closest('button'));
+      if (i >= 0) act(i, false);
+    });
+    ed.on(board, 'contextmenu', (e) => e.preventDefault());
+    function act(i, first) {
+      const mines = new Set(d.mines), holes = new Set(d.holes);
+      if (tool === 'start') {
+        if (!first || holes.has(i)) return;
+        mines.delete(i); d.start = i;
+      } else {
+        const set = tool === 'mine' ? mines : holes;
+        if (first) paintTo = !set.has(i);
+        if (paintTo == null || set.has(i) === paintTo || i === d.start) return;
+        if (paintTo) { set.add(i); (tool === 'mine' ? holes : mines).delete(i); } else set.delete(i);
+      }
+      d.mines = [...mines].sort((a, b) => a - b); d.holes = [...holes].sort((a, b) => a - b);
+      ed.data.mines = d.mines; ed.data.holes = d.holes;
+      guess = new Set();
+      ed.tone(tool === 'mine' ? 300 : 600, 0.04, 'triangle', 0.03);
+      ed.change(); render();
+    }
+    const status = h('div', { class: 'ms-mk-status' });
+    function render() {
+      const F = fieldOf(d);
+      cells.forEach((b, i) => {
+        let cls, html = '', label;
+        if (F.hole[i]) { cls = 'void mk'; label = T('Hole', 'Gat'); }
+        else if (F.mine[i]) { cls = 'mine'; html = MINE; label = T('Mine', 'Mijn'); }
+        else if (i === d.start) { cls = 'open mk-start'; html = START; label = T('Start', 'Begin'); }
+        else { cls = 'open' + (F.num[i] ? ' n' + F.num[i] : ''); html = F.num[i] ? String(F.num[i]) : ''; label = F.num[i] ? String(F.num[i]) : T('Empty', 'Leeg'); }
+        if (guess.has(i)) cls += ' mk-guess';
+        if (b.className !== cls) b.className = cls;
+        if (b._html !== html) { b.innerHTML = html; b._html = html; }
+        b.setAttribute('aria-label', label);
+      });
+      status.textContent = T(`${d.mines.length} mines · ${F.safe} safe squares`, `${d.mines.length} mijnen · ${F.safe} veilige vakjes`);
+    }
+    function renderNote() {
+      note.textContent = tool === 'start' ? T('Tap the square that is open when the game starts. Players work out the rest from there.', 'Tik op het vakje dat open is als het spel begint. Vanaf daar beredeneren spelers de rest.')
+        : tool === 'hole' ? T('Tap or drag to cut holes in the field and give it a shape of your own.', 'Tik of sleep om gaten in het veld te maken en het een eigen vorm te geven.')
+          : T('Tap or drag to place and remove mines. The numbers show what players will see.', 'Tik of sleep om mijnen te leggen en weg te halen. De cijfers laten zien wat spelers zien.');
+    }
+    ed.onCheck((res) => {
+      guess = new Set(res.solve && res.solve.count === 2 && res.solve.at ? res.solve.at : []);
+      render();
+    });
+    root.append(h('div', { class: 'ms-mk' },
+      h('div', { class: 'g-row' }, sizeCh, toolSeg), note,
+      h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } }, h('div', { class: 'ms-frame' }, board)),
+      status,
+      h('div', { class: 'g-row' },
+        ed.btn(T('Random mines', 'Willekeurige mijnen'), () => { d.mines = randomMines(d, App.makeRng(App.randomSeed())); ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, 'ghost', 'restart'),
+        ed.btn(T('Clear mines', 'Mijnen wissen'), () => { d.mines = []; ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, 'ghost', 'erase'))));
+    renderNote(); render();
+  }
+  function fromField(d) {
+    if (validateField(d).length) return null;
+    const hole = new Uint8Array(d.w * d.h);
+    d.holes.forEach((i) => { hole[i] = 1; });
+    return { w: d.w, h: d.h, hole, mines: d.mines.slice(), start: d.start };
+  }
+  function thumbField(d) {
+    if (!d || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w < 5 || d.h < 5 || d.w > 16 || d.h > 16 || !Array.isArray(d.holes)) return '';
+    // the mines stay secret: the shape of the field and the open start square
+    const s = 44 / Math.max(d.w, d.h), ox = (48 - s * d.w) / 2, oy = (48 - s * d.h) / 2, holes = new Set(d.holes);
+    let out = `<rect x="${(ox - 2).toFixed(2)}" y="${(oy - 2).toFixed(2)}" width="${(s * d.w + 4).toFixed(2)}" height="${(s * d.h + 4).toFixed(2)}" rx="3" fill="#8A5A35"/>`;
+    for (let i = 0; i < d.w * d.h; i++) {
+      if (holes.has(i)) continue;
+      const x = ox + (i % d.w) * s, y = oy + ((i / d.w) | 0) * s;
+      out += `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(s + 0.05).toFixed(2)}" height="${(s + 0.05).toFixed(2)}" fill="${i === d.start ? '#EBCF9C' : ((((i / d.w) | 0) + (i % d.w)) % 2 ? '#5FA34B' : '#6DB255')}"/>`;
+    }
+    return out;
+  }
+  const CREATE = {
+    check: 'unique',
+    sizes: MK_SIZES,
+    blank: (size) => blankField(size),
+    editor: fieldEditor,
+    validate: validateField,
+    solve: solveField,
+    summary: (d) => T(`${d.w}×${d.h} · ${d.mines.length} mines`, `${d.w}×${d.h} · ${d.mines.length} mijnen`),
+    thumb: thumbField,
+    css: `
+    .ms-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .ms-mk-note { margin: 0; max-width: 460px; text-align: center; }
+    .ms-mk .ms { touch-action: none; }
+    .ms-mk .ms > button, .ms-mk .ms > button.open { animation: none; cursor: pointer; }
+    .ms-mk .ms > button.void.mk { pointer-events: auto; cursor: pointer; }
+    .ms-mk .ms > button.mine { background: #6DB255; }
+    .ms-mk .ms > button.mine[data-k="1"] { background-color: #5FA34B; }
+    .ms-mk .ms > button.mk-guess::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-orange) 55%, transparent); box-shadow: inset 0 0 0 2px var(--p-red); }
+    .ms-mk-status { font-size: 14px; font-weight: 650; text-align: center; }
+    `,
+  };
+
   // Levels: five worlds with growing fields, more mines, shapes and time races. Never any guessing.
   const WORLDS = [[T('Meadow', 'Weiland'), 1], [T('Orchard', 'Boomgaard'), 13], [T('Dunes', 'Duinen'), 25], [T('Swamp', 'Moeras'), 37], [T('Volcano', 'Vulkaan'), 49]];
   function levelCfg(n) {
@@ -102,6 +343,7 @@
   App.register({
     id: 'minesweeper', name: T('Minesweeper', 'Mijnenveger'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
     desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,
@@ -140,19 +382,22 @@
       { id: 'logic', name: T('No gambler', 'Geen gokker'), desc: T('Clear 10 fields without guessing.', 'Ruim 10 velden zonder gokken.'), icon: 'bulb', test: () => App.records('minesweeper').get('stat:noguess', 0) >= 10 },
       { id: 'springclean', name: T('Spring clean', 'Grote schoonmaak'), desc: T('Open 5,000 safe squares in total.', 'Open in totaal 5000 veilige vakjes.'), icon: 'medal', test: () => App.records('minesweeper').get('stat:opened', 0) >= 5000 },
     ],
+    create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
-      const lvOpt = ctx.option('level', 'easy');
+      const made = ctx.custom ? fromField(ctx.custom) : null; // Make: a field someone made themselves
+      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged.', 'Dit veld is beschadigd.')))); return; }
+      const lvOpt = made ? 'easy' : ctx.option('level', 'easy');
       const custom = lvOpt === 'custom' && ctx.mode === 'level';
       const level = custom ? 'custom' : LV[lvOpt] ? lvOpt : 'easy';
-      const shape = custom ? ctx.option('shape', 'rect') : variant(ctx, 'shape', 'rect', Object.keys(SHAPES));
-      const mode = custom ? ctx.option('mode', 'noguess') : variant(ctx, 'mode', 'classic', ['classic', 'noguess', 'race']);
-      const W = custom ? ctx.option('w', 9) : LV[level][0], H = custom ? ctx.option('h', 9) : LV[level][1];
+      const shape = made ? 'rect' : custom ? ctx.option('shape', 'rect') : variant(ctx, 'shape', 'rect', Object.keys(SHAPES));
+      const mode = made ? 'noguess' : custom ? ctx.option('mode', 'noguess') : variant(ctx, 'mode', 'classic', ['classic', 'noguess', 'race']);
+      const W = made ? made.w : custom ? ctx.option('w', 9) : LV[level][0], H = made ? made.h : custom ? ctx.option('h', 9) : LV[level][1];
       const total = W * H;
-      const hole = shapeMask(shape, W, H);
+      const hole = made ? made.hole : shapeMask(shape, W, H);
       const holes = hole.reduce((a, b) => a + b, 0);
-      const M = custom ? ctx.option('mines', 10) : Math.max(4, Math.round(LV[level][2] * (total - holes) / total));
-      const label = custom ? 'level ' + ctx.session.level : LV[level][3];
+      const M = made ? made.mines.length : custom ? ctx.option('mines', 10) : Math.max(4, Math.round(LV[level][2] * (total - holes) / total));
+      const label = made ? T('this field', 'dit veld') : custom ? 'level ' + ctx.session.level : LV[level][3];
       const safeTotal = total - holes - M;
       const fair = mode === 'noguess' || custom;
       const limit = mode === 'race' ? (custom ? ctx.option('limit', 120) : RACE[level]) : 0;
@@ -179,7 +424,7 @@
         raceEl.classList.toggle('low', left <= 10);
         if (left <= 0 && !over) timeUp();
       });
-      const seg = custom ? null : ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'easy');
+      const seg = custom || made ? null : ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'easy');
       const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['noguess', T('No guessing', 'Geen gok')], ['race', T('Time race', 'Tijdrace')]], 'classic');
       const shapeSeg = variantSeg(ctx, 'shape', Object.entries(SHAPES), 'rect');
             const board = h('div', { class: 'ms board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
@@ -196,7 +441,7 @@
       const wrap = h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } },
         raceEl,
         h('div', { class: 'ms-frame' }, board),
-        h('div', { class: 'ms-tools' }, ctx.btn(T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
+        h('div', { class: 'ms-tools' }, ctx.btn(made ? T('Again', 'Opnieuw') : T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
         h('div', { class: 'ms-hint' }, T('Long press or right-click to place a flag', 'Lang drukken of rechtsklik zet een vlag')));
 
       function setFlagMode(v) { flagMode = v; flagBtn.classList.toggle('on', v); flagBtn.setAttribute('aria-pressed', String(v)); }
@@ -278,6 +523,7 @@
       function reveal(i) {
         if (over || flag[i] || hole[i]) return;
         if (!placed) { placeMines(i); timer.start(); }
+        else if (made && !timer.running) timer.start();
         if (open[i]) return chord(i);
         if (mine[i]) return lose(i);
         // flood fill
@@ -326,7 +572,7 @@
         const sh = ctx.stat('shapes', []);
         if (shape !== 'rect' && !sh.includes(shape)) ctx.setStat('shapes', sh.concat(shape));
         if (fair) ctx.setStat('noguess', ctx.stat('noguess', 0) + 1);
-        const where = custom ? label : T(label, 'niveau ' + label.toLowerCase());
+        const where = custom || made ? label : T(label, 'niveau ' + label.toLowerCase());
         ctx.timeout(() => ctx.finish({ win: true, score: t, title: T('Field cleared', 'Veld geruimd'), text: T('All mines avoided on ' + where + (shape !== 'rect' ? ', on a ' + SHAPES[shape].toLowerCase() : '') + '.', 'Alle mijnen ontweken in ' + where + (shape !== 'rect' ? ', op een ' + SHAPES[shape].toLowerCase() : '') + '.'), data: { flags: flagsUsed, mines: M, mode, shape }, stats: [[T('Time', 'Tijd'), ctx.fmtTime(t)], [T('Field', 'Veld'), W + '×' + H], [T('Mines', 'Mijnen'), M]] }), 350);
       }
       function timeUp() {
@@ -395,6 +641,19 @@
         else if ((e.key === 'f' || e.key === 'F') && cur >= 0) act(cur, true);
       });
 
+      if (made) {
+        // the mines lie where the maker put them, and the start square is open from the beginning
+        made.mines.forEach((i) => { mine[i] = 1; });
+        for (let i = 0; i < total; i++) num[i] = hole[i] ? 0 : nb(i).reduce((s, j) => s + mine[j], 0);
+        placed = true;
+        const stack = [made.start];
+        while (stack.length) {
+          const k = stack.pop();
+          if (open[k]) continue;
+          open[k] = 1; opened++; paint(k);
+          if (!num[k]) for (const j of nb(k)) if (!open[j] && !mine[j]) stack.push(j);
+        }
+      }
       root.append(...[bar, seg || modeSeg || shapeSeg ? h('div', { class: 'g-row' }, seg, modeSeg, shapeSeg) : null, wrap].filter(Boolean));
     },
   });

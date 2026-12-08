@@ -40,6 +40,7 @@
     added: 'string', // when the game was added, 'YYYY-MM-DD' (changelog in Settings)
     credits: 'string', // optional thanks: inspiration, sounds, word lists or other work by others
     changes: 'object', // changes to the game after it was added: [{ by, date: 'YYYY-MM-DD', what }], oldest first
+    create: 'object', // Make: players build their own puzzles/maps in an editor and share them, see js/core/creator.js
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
@@ -82,6 +83,7 @@
     if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
     if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
     errors.push(...App.changeErrors(g.changes));
+    if (g.create != null && App.creator) errors.push(...App.creator.specErrors(g.create));
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');
     if (g.cat && !App.CATS[g.cat]) errors.push(`unknown category "${g.cat}" (choose from ${Object.keys(App.CATS).join(', ')})`);
