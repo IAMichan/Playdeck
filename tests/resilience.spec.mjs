@@ -17,7 +17,8 @@ test('a request that hangs gives up and marks the connection as down; an answer 
   });
   expect(r).toMatchObject({ network: true, message: 'timeout', down: false, up: true });
   expect(r.waited).toBeLessThan(5000);
-  await expect(page.locator('.topbar .sync-chip')).toBeHidden();
+  // connection back: the top bar no longer says offline, only that this device is not signed in to the cloud
+  await expect(page.locator('.topbar .sync-chip')).toHaveAttribute('data-state', 'local');
 });
 
 test('a value that no longer fits in localStorage moves to IndexedDB and survives a restart', async ({ page }) => {

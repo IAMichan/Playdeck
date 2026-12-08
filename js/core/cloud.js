@@ -257,14 +257,27 @@
   /** Does this device have its own progress (more than the empty default profile)? */
   const hasLocalProgress = () => store.keys('p:').some((k) => syncable(k) && !/:online$/.test(k));
   const markAllDirty = () => { state.dirty = {}; store.keys().filter(syncable).forEach((k) => (state.dirty[k] = 1)); saveState(); };
-  function replaceLocal() {
+  /** Use the cloud's progress on this device. Everything is fetched first and only then swapped in, in one go: while
+      the local progress is gone the screen may redraw, and a redraw creates a default player (js/core/profile.js) that
+      would be newer than yours in the cloud, win the merge and be pushed back over your own player. */
+  async function replaceLocal() {
+    const rows = [];
+    let rev = 0;
+    for (;;) {
+      const part = await rpc('sk_cloud_pull', { p_after: rev });
+      if (!part || !part.length) break;
+      rows.push(...part);
+      rev = part[part.length - 1].rev;
+      if (part.length < 500) break;
+    }
     applying = true;
     try { store.keys().filter(syncable).forEach((k) => store.del(k)); } finally { applying = false; }
     state.dirty = {};
-    state.rev = 0;
+    applyRemote(rows);
+    state.rev = rev;
   }
 
-  /** First time with this user on this device: choose which progress to keep. */
+  /** First time with this user on this device: choose which progress to keep. Returns the choice, or false. */
   async function link() {
     const info = await rpc('sk_cloud_info');
     const cloudHas = info && info.keys > 0;
@@ -272,16 +285,17 @@
     if (cloudHas && !hasLocalProgress()) choice = 'download';
     else if (cloudHas) choice = await cloud.ask(info);
     if (!choice) { await cloud.signOut(); return false; }
-    state.user = session.user.id;
-    state.linked = true;
-    if (choice === 'download') replaceLocal();
+    if (choice === 'download') await replaceLocal();
     else {
       if (cloudHas) await rpc('sk_cloud_reset');
       state.rev = 0;
       markAllDirty();
     }
+    // only linked once the choice went through: a failed download links nothing and is asked again next time
+    state.user = session.user.id;
+    state.linked = true;
     saveState();
-    return true;
+    return choice;
   }
 
   const cloud = {
@@ -325,8 +339,14 @@
       running = (async () => {
         emit();
         try {
-          if (!state.linked || state.user !== session.user.id) { state = { dirty: {} }; if (!(await link())) return; }
-          const changed = await pull();
+          let changed = false;
+          if (!state.linked || state.user !== session.user.id) {
+            state = { dirty: {} };
+            const choice = await link();
+            if (!choice) return;
+            changed = choice === 'download';
+          }
+          changed = (await pull()) || changed;
           await push();
           state.last = Date.now();
           state.error = null;
