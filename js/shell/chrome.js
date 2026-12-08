@@ -55,18 +55,37 @@
     if (C && C.signedIn()) return C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet')));
     if (S.turnsOutbox) S.turnsOutbox.flush();
   }
+  /** A mark inside the cloud, so the state also reads without colour and without the label (narrow screens, in a game). */
+  const GLYPH = {
+    on: '<path d="M9.5 14l2 2 3.5-3.5"/>',
+    local: '<path d="M3 3l18 18"/>',
+    off: '<path d="M3 3l18 18"/>',
+    error: '<path d="M12 10.5v3.5M12 16.5h.01"/>',
+    wait: '<path d="M12 16.5v-5M9.5 13.5l2.5-2.5 2.5 2.5"/>',
+    busy: '<path d="M12 16.5v-5M9.5 13.5l2.5-2.5 2.5 2.5"/>',
+  };
+  const chipKey = (s) => (s ? [s.cls, s.n, s.text, s.label, s.title].join('|') : '');
   /** compact: only the icon and its status dot, for the top bar inside a game. */
-  function syncChip(compact) {
-    const s = syncInfo();
+  function syncChip(compact, s) {
+    s = s === undefined ? syncInfo() : s;
     const cls = 'sync-chip' + (compact ? ' compact' : '');
-    if (!s) return h('span', { class: cls, hidden: true });
-    return h('button', { class: cls + ' ' + s.cls, title: s.title, 'aria-label': s.label, 'data-state': s.cls, onclick: () => tap(s) },
-      h('span', { class: 'sc-ic' }, icon('cloud'), h('i', { class: 'sc-dot' })), compact ? null : h('span', { class: 'sc-text' }, s.text), s.n ? h('b', null, s.n) : null);
+    if (!s) return h('span', { class: cls, hidden: true, dataset: { key: '' } });
+    return h('button', { class: cls + ' ' + s.cls, title: s.title, 'aria-label': s.label, 'data-state': s.cls, dataset: { key: chipKey(s) }, onclick: () => tap(s) },
+      h('span', { class: 'sc-ic' }, App.svg(App.ICONS.cloud + (GLYPH[s.cls] || '')), h('i', { class: 'sc-dot' })), compact ? null : h('span', { class: 'sc-text' }, s.text), s.n ? h('b', null, s.n) : null);
   }
-  S.syncChip = syncChip;
+  S.syncChip = (compact) => syncChip(compact);
   S.syncState = {
     info: syncInfo,
-    update() { document.querySelectorAll('.sync-chip').forEach((el) => el.replaceWith(syncChip(el.classList.contains('compact')))); },
+    /** Redraw the chips whose state changed; an unchanged chip stays the same element, so focus and a tap in progress survive the sync that runs every minute. */
+    update() {
+      const s = syncInfo(), key = chipKey(s);
+      document.querySelectorAll('.sync-chip').forEach((el) => {
+        if (el.dataset.key === key) return;
+        const focused = el === document.activeElement, next = syncChip(el.classList.contains('compact'), s);
+        el.replaceWith(next);
+        if (focused && next.focus) next.focus();
+      });
+    },
   };
   let queued = false;
   const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; S.syncState.update(); }); };
@@ -78,8 +97,8 @@
       return h('header', { class: 'topbar' }, h('div', { class: 'wrap' },
         h('a', { class: 'brand', href: '#/' }, S.brandMark(), 'Playdeck'),
         h('div', { class: 'spacer' }),
-        syncChip(),
-        S.pwa.canInstall() ? h('button', { class: 'btn sm', onclick: S.pwa.install }, icon('download'), T('Install', 'Installeer')) : null,
+        S.syncChip(),
+        S.pwa.canInstall() ? h('button', { class: 'btn sm install-btn', 'aria-label': T('Install', 'Installeer'), onclick: S.pwa.install }, icon('download'), h('span', { class: 'btn-label' }, T('Install', 'Installeer'))) : null,
         h('button', { class: 'icon-btn', title: T('Theme', 'Thema'), 'aria-label': T('Toggle theme', 'Thema wisselen'), onclick: () => { S.theme.toggle(); S.render(); } }, icon(S.theme.current() === 'dark' ? 'sun' : 'moon')),
         h('button', { class: 'icon-btn', title: T('Settings', 'Instellingen'), 'aria-label': T('Settings', 'Instellingen'), onclick: S.openSettings }, icon('settings'))));
     }
@@ -87,7 +106,7 @@
       h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), onclick: () => S.go(backTarget()) }, icon('back')),
       h('div', { class: 'game-title' }, h('b', null, game.name), h('small', null, App.catLabel(game.cat))),
       h('div', { class: 'spacer' }),
-      syncChip(true),
+      S.syncChip(true),
       h('button', { class: 'icon-btn', title: T('How to play', 'Uitleg'), 'aria-label': T('How to play', 'Uitleg'), onclick: () => S.openHelp(game) }, icon('help')),
       h('button', { class: 'icon-btn', title: T('Settings', 'Instellingen'), 'aria-label': T('Game settings', 'Spelinstellingen'), 'aria-haspopup': 'dialog', onclick: () => S.openGameOptions(game, document.querySelector('.game-main .stage')) }, icon('settings')),
       noRestart(session) ? null : h('button', { class: 'icon-btn', title: T('Restart', 'Opnieuw'), 'aria-label': T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); S.remount(); } }, icon('restart'))));

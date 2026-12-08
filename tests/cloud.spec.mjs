@@ -250,6 +250,16 @@ test('the top bar always shows whether you are connected to the cloud', async ({
   await expect(inGame).toHaveAttribute('data-state', 'on');
   await expect(inGame.locator('.sc-dot')).toBeVisible();
 
+  // the sync that runs every minute leaves an unchanged chip alone: keyboard focus stays on it
+  await page.goto('./#/');
+  await page.evaluate(async () => { await App.cloud.sync(); await App.cloud.sync(); }); // settle: nothing left to send or fetch
+  await expect(chip).toHaveAttribute('data-state', 'on');
+  await chip.focus();
+  await page.evaluate(() => App.cloud.sync());
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => document.activeElement.classList.contains('sync-chip'))).toBe(true);
+  await page.goto('./#/memory');
+
   // the connection drops and comes back
   await ctx.setOffline(true);
   await expect(inGame).toHaveAttribute('data-state', 'off');
@@ -264,7 +274,10 @@ test('the top bar always shows whether you are connected to the cloud', async ({
   await page.keyboard.press('Escape');
 
   // a sync that fails says so instead of claiming to be connected
-  await ctx.route(/\/rest\/v1\/rpc\/sk_cloud_pull/, (route) => route.fulfill({ status: 500, json: { message: 'boom' }, headers: { 'access-control-allow-origin': '*' } }));
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
+  await ctx.route(/\/rest\/v1\/rpc\/sk_cloud_pull/, (route) => route.request().method() === 'OPTIONS'
+    ? route.fulfill({ status: 204, headers: cors })
+    : route.fulfill({ status: 500, json: { message: 'boom' }, headers: cors }));
   await page.evaluate(() => App.cloud.sync().catch(() => {}));
   await expect(chip).toHaveAttribute('data-state', 'error');
   await ctx.unroute(/\/rest\/v1\/rpc\/sk_cloud_pull/);
