@@ -781,9 +781,14 @@
   App.register({
     id: 'escape-room',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [
+      { by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-08', what: T('Upgraded lobby with unified Online & Nearby room engine, join QR code and live reconnect status', 'Lobby vernieuwd met uniforme Online- & Dichtbij-kamer, scanbare QR-code en verbindingsstatus') },
+    ],
     name: T('Escape room', 'Escaperoom'),
     cat: 'logic',
+    online: true, setup: true,
+    multiplayer: { min: 2, max: MAX, devicesOnly: true },
     surprise: false, // needs 2 to 6 devices: not for 'Surprise me'
     desc: T('2 to 6 players, each on their own phone. Split up, share clues, escape in time. Is one of you a saboteur?', '2 tot 6 spelers, ieder op een eigen telefoon. Verspreid je, deel aanwijzingen en ontsnap op tijd. Is een van jullie een saboteur?'),
     tags: 'escape room escaperoom party multiplayer saboteur team coop nearby online verraders samen',
@@ -821,259 +826,115 @@
   });
 
   function mount(root, ctx) {
-    const me = App.profile.active();
-    const meMeta = { n: me.name, a: me.avatar, g: 'escape-room', er: 1 };
-    const wrap = h('div', { class: 'er' });
-    root.appendChild(wrap);
-    /* connection: host { kind, peers: [{ id, n, a, send, close }], all(m) } or guest { send, close, hostName } */
-    let net = null;
     let game = null; // { W, seat, sab, players, host?, D, traces }
-    let lobbyInfo = null; // guest: last roster from the host
-    let addFlow = null; // host Nearby: pending code
+    let activeRoom = null;
+    let stageEl = null;
+    let nextSabSeat = -1;
+    let offMsg = null;
+    let offLeave = null;
     const sc = () => ctx.setting('sc', 'cellar'), sabOpt = () => ctx.setting('sab', 'maybe');
 
-    const closeAll = () => {
-      if (game && game.host) game.host.stop();
-      if (addFlow) { try { addFlow.cancel(); } catch (e) {} addFlow = null; }
-      if (!net) return;
-      try {
-        if (net.kind === 'host') { net.all({ t: 'bye' }); net.peers.forEach((p) => p.close && p.close()); net.room && net.room.close(); }
-        else { net.send({ t: 'bye' }); net.close(); }
-      } catch (e) {}
-      net = null;
-    };
-    ctx.cleanup(closeAll);
-    window.addEventListener('pagehide', closeAll);
-    ctx.cleanup(() => window.removeEventListener('pagehide', closeAll));
-
-    /** A player's round token: their colour and initial (the same as on the floor plan). */
-    const ava = (i, n) => h('span', { class: 'er-ava', style: { '--sc': 'var(--p-' + SEAT[i % SEAT.length] + ')' } }, String(n || '?').trim().slice(0, 1).toUpperCase());
-
-    /* ---------- start screen ---------- */
-    function start() {
-      game = null;
-      const online = App.online && App.online.enabled();
-      const pend = App.escapeJoin; App.escapeJoin = null; // handed over from the Nearby or Online screen
-      if (pend) return pend.online ? guestOnline(pend.online) : guestNearby(pend.nearby);
-      put(wrap,
-        h('div', { class: 'er-hero' },
-          h('div', { class: 'er-hero-art', html: '<svg viewBox="0 0 48 48" aria-hidden="true">' + App.byId['escape-room'].art + '</svg>' }),
-          h('div', null, h('b', null, T('Escape together', 'Samen ontsnappen')), h('p', null, T('Everyone plays on their own device. Split up through the house, share what you find and get out before time runs out. But can you trust everyone?', 'Iedereen speelt op een eigen toestel. Verspreid je door het huis, deel wat je vindt en kom eruit voor de tijd op is. Maar kun je iedereen vertrouwen?')))),
-        h('div', { class: 'er-sec' }, h('h3', null, T('Host a game', 'Start een spel')),
-          h('div', { class: 'er-two' },
-            h('button', { class: 'btn primary lg', onclick: () => hostLobby('nearby') }, App.icon('wifi'), T('Nearby', 'Dichtbij')),
-            h('button', { class: 'btn lg', disabled: !online, title: online ? null : T('Not connected', 'Niet verbonden'), onclick: () => hostLobby('online') }, App.icon('globe'), 'Online')),
-          h('p', { class: 'er-note' }, T('Nearby works without internet: every player scans a QR code. Online: everyone enters a room code.', 'Dichtbij werkt zonder internet: elke speler scant een QR-code. Online: iedereen vult een kamercode in.'))),
-        h('div', { class: 'er-sec' }, h('h3', null, T('Join a game', 'Doe mee')),
-          h('div', { class: 'er-joinrow' },
-            h('button', { class: 'btn', onclick: joinNearby }, App.icon('scan'), T('Scan code', 'Scan code')),
-            online ? joinOnlineRow() : null)),
-      );
-    }
-    function joinOnlineRow() {
-      const input = h('input', { class: 'input', placeholder: T('Room code', 'Kamercode'), inputmode: 'numeric', maxlength: 6, 'aria-label': T('Room code', 'Kamercode') });
-      const go = async () => {
-        const code = input.value.replace(/\D/g, '');
-        if (code.length < 4) return App.toast(T('Enter the room code', 'Vul de kamercode in'));
-        try { guestOnline(await App.online.party.join(code)); } catch (e) { App.toast(partyError(e)); }
-      };
-      input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-      return h('div', { class: 'er-join' }, input, h('button', { class: 'btn primary', onclick: go }, T('Join', 'Doe mee')));
-    }
-    const partyError = (e) => (e && e.status === 404) || /function|schema/i.test((e && e.message) || '')
-      ? T('Online escape rooms are not available on this server yet. Use Nearby.', 'Online escaperooms zijn nog niet beschikbaar op deze server. Gebruik Dichtbij.')
-      : /not found|no room/i.test((e && e.message) || '') ? T("This room doesn't exist or has already started", 'Deze kamer bestaat niet of is al begonnen') : T('Could not connect', 'Verbinden mislukt');
-
-    /* ---------- host: lobby ---------- */
-    async function hostLobby(kind) {
-      closeAll();
-      net = { kind: 'host', via: kind, peers: [], all: (m) => net.peers.forEach((p) => p.send(m)) };
-      if (kind === 'online') {
-        try {
-          const r = await App.online.party.create(App.byId['escape-room']);
-          net.room = r.transport; net.code = r.info.code;
-          net.all = (m) => r.transport.send(m, null);
-          r.transport.onMessage((m, from) => {
-            let p = net && net.peers.find((x) => x.id === from);
-            if (m.t === 'hi' && !p) {
-              if (game || net.peers.length >= MAX - 1) return r.transport.send({ t: 'full' }, from);
-              p = { id: from, n: String(m.n || '?').slice(0, 20), a: String(m.a || '').slice(0, 8), send: (x) => r.transport.send(x, from) };
-              net.peers.push(p); App.sfx.good(); sendLobby(); return lobby();
-            }
-            if (p) fromPeer(p, m);
+    // Make: a creation is played alone on this device, without the multiplayer lobby
+    const mp = ctx.custom ? null : ctx.multiplayer({
+      min: 2, max: MAX,
+      className: 'er',
+      crewLabel: T('Crew', 'Team'),
+      startLabel: T('Start the escape', 'Start de ontsnapping'),
+      scanBtnId: 'er-scan',
+      playerClass: 'er-pl',
+      shareText: (code) => T(`Join my escape room in Playdeck! Code: ${code}`, 'Doe mee met mijn escaperoom in Playdeck! Code: ' + code),
+      hero: () => h('div', { class: 'er-hero' },
+        h('div', { class: 'er-hero-art', html: '<svg viewBox="0 0 48 48" aria-hidden="true">' + App.byId['escape-room'].art + '</svg>' }),
+        h('div', null, h('b', null, T('Escape together', 'Samen ontsnappen')), h('p', null, T('Everyone plays on their own device. Split up through the house, share what you find and get out before time runs out. But can you trust everyone?', 'Iedereen speelt op een eigen toestel. Verspreid je door het huis, deel wat je vindt en kom eruit voor de tijd op is. Maar kun je iedereen vertrouwen?')))),
+      optionsTitle: T('House', 'Huis'),
+      options: [
+        { key: 'sc', label: T('House', 'Huis'), choices: SCEN.map((s) => [s.id, s.name + ' · ' + s.level]), def: 'cellar' },
+        { key: 'sab', label: T('Saboteur', 'Saboteur'), choices: [['off', T('No saboteur', 'Geen saboteur')], ['maybe', T('Maybe a saboteur', 'Misschien een saboteur')], ['on', T('Always a saboteur', 'Altijd een saboteur')]], def: 'maybe' },
+      ],
+      lobbyNote: (opts, players) => {
+        const S0 = SCEN.find((s) => s.id === opts.sc) || SCEN[0];
+        return S0.story + ' ' + T(`${S0.min} minutes, ${S0.locks.length} locks.`, `${S0.min} minuten, ${S0.locks.length} sloten.`) +
+          (opts.sab !== 'off' && players.length < 3 ? ' ' + T('A saboteur needs at least 3 players.', 'Een saboteur kan pas vanaf 3 spelers.') : '');
+      },
+      renderGuestSummary: (opts) => {
+        const S0 = SCEN.find((s) => s.id === (opts.sc || 'cellar'));
+        if (!S0) return null;
+        const so = opts.sab || 'maybe';
+        return h('p', { class: 'er-note' }, h('b', null, S0.name + ' · ' + S0.level), ' · ' + S0.story + ' ' +
+          (so === 'off' ? T('No saboteur.', 'Geen saboteur.') : so === 'on' ? T('There is a saboteur among you.', 'Er zit een saboteur tussen jullie.') : T('There might be a saboteur among you…', 'Er zit misschien een saboteur tussen jullie…')));
+      },
+      beforeStart(room) {
+        const n = room.players.length, so = n >= 3 ? sabOpt() : 'off';
+        nextSabSeat = so === 'on' || (so === 'maybe' && App.randomSeed() % 2) ? App.randomSeed() % n : -1;
+        return {
+          seed: App.randomSeed(),
+          options: { sc: sc(), sab: so },
+          privateFor: (seat) => ({ sab: seat === nextSabSeat }),
+          data: { sc: sc(), so },
+        };
+      },
+      onStart(room, stage, info) {
+        if (offMsg) { offMsg(); offMsg = null; }
+        if (offLeave) { offLeave(); offLeave = null; }
+        if (game && game.host) game.host.stop();
+        activeRoom = room;
+        stageEl = stage;
+        const players = room.players.map((p) => ({ n: p.name, a: p.avatar }));
+        const scId = (info.data && info.data.sc) || (info.options && info.options.sc) || 'cellar';
+        const so = (info.data && info.data.so) || (info.options && info.options.sab) || 'off';
+        const W = world(info.seed, scId, players.length);
+        game = { W, seat: room.seat, sab: !!(info.private && info.private.sab), so, players, traces: [], D: null };
+        if (room.host) {
+          game.host = makeHost(W, players, nextSabSeat, (m) => activeRoom && activeRoom.send(m), (seat, m) => {
+            if (seat === 0) return onPrivate(m);
+            activeRoom && activeRoom.sendTo(seat, m);
+          }, (m) => onState(m.s));
+          game.host.throttle = room.via === 'online' ? 300 : 60;
+          offMsg = room.onMessage((m, fromSeat) => { if (m && m.t === 'a' && game && game.host) game.host.act(fromSeat, m); });
+          offLeave = room.onLeave((p) => { if (game && game.host && !(game.D && game.D.ph === 'end')) game.host.leave(p.seat); });
+          view();
+          game.host.flush();
+        } else {
+          offMsg = room.onMessage((m) => {
+            if (!m || !game) return;
+            if (m.t === 'st') onState(m.s);
+            else if (m.t === 'pv') onPrivate(m);
           });
-          r.transport.onClose(() => App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')));
-        } catch (e) { App.toast(partyError(e)); return start(); }
-      }
-      lobby();
-    }
-    function fromPeer(p, m) {
-      if (m.t === 'bye') return peerGone(p);
-      if (m.t === 'a' && game && game.host && p.seat != null) game.host.act(p.seat, m);
-    }
-    function peerGone(p) {
-      if (!net || net.kind !== 'host' || !net.peers.includes(p)) return;
-      if (game && game.host && p.seat != null && !(game.D && game.D.ph === 'end')) { game.host.leave(p.seat); return; }
-      net.peers = net.peers.filter((x) => x !== p);
-      App.toast(p.n + T(' left', ' is weg'));
-      sendLobby(); lobby();
-    }
-    function sendLobby() {
-      if (!net || net.kind !== 'host') return;
-      net.all({ t: 'lob', pl: [{ n: me.name, a: me.avatar }].concat(net.peers.map((p) => ({ n: p.n, a: p.a }))), sc: sc(), so: sabOpt() });
-    }
-    function lobby() {
-      if (!net || net.kind !== 'host' || game) return;
-      const count = net.peers.length + 1;
-      const list = h('div', { class: 'er-crew' },
-        h('div', { class: 'er-pl' }, ava(0, me.name), h('b', null, me.name), h('small', null, T('host', 'host'))),
-        net.peers.map((p, i) => h('div', { class: 'er-pl' }, ava(i + 1, p.n), h('b', null, p.n),
-          h('button', { class: 'btn sm ghost', 'aria-label': T('Remove ', 'Verwijder ') + p.n, onclick: () => { try { p.send({ t: 'bye' }); p.close && p.close(); } catch (e) {} peerGone(p); } }, App.icon('x')))));
-      const scen = ctx.choice(SCEN.map((s) => [s.id, s.name + ' · ' + s.level]), sc(), (v) => { ctx.setSetting('sc', v); sendLobby(); lobby(); }, T('House', 'Huis'));
-      const sab = ctx.choice([['off', T('No saboteur', 'Geen saboteur')], ['maybe', T('Maybe a saboteur', 'Misschien een saboteur')], ['on', T('Always a saboteur', 'Altijd een saboteur')]], sabOpt(), (v) => { ctx.setSetting('sab', v); sendLobby(); lobby(); }, T('Saboteur', 'Saboteur'));
-      const S0 = SCEN.find((s) => s.id === sc()) || SCEN[0];
-      const add = net.via === 'nearby'
-        ? h('div', { class: 'er-add' }, addFlow && addFlow.box ? addFlow.box : h('button', { class: 'btn block', disabled: count >= MAX, onclick: addNearby }, App.icon('plus'), T('Add a player', 'Speler toevoegen')))
-        : h('div', { class: 'room-code' }, h('small', null, T('Room code', 'Kamercode')), h('b', null, net.code),
-          h('button', { class: 'btn sm', onclick: () => App.share({ text: T(`Join my escape room in Playdeck! Code: ${net.code}`, 'Doe mee met mijn escaperoom in Playdeck! Code: ' + net.code), url: location.origin + location.pathname + '#/join/' + net.code }) }, App.icon('share'), T('Share invite', 'Deel uitnodiging')));
-      put(wrap,
-        h('div', { class: 'er-sec' }, h('h3', null, T(`Crew (${count} of ${MAX})`, `Team (${count} van ${MAX})`)), list, add),
-        h('div', { class: 'er-sec' }, h('h3', null, T('House', 'Huis')), h('div', { class: 'g-row' }, scen, sab),
-          h('p', { class: 'er-note' }, S0.story + ' ' + T(`${S0.min} minutes, ${S0.locks.length} locks.`, `${S0.min} minuten, ${S0.locks.length} sloten.`) + (sabOpt() !== 'off' && count < 3 ? ' ' + T('A saboteur needs at least 3 players.', 'Een saboteur kan pas vanaf 3 spelers.') : ''))),
-        h('button', { class: 'btn primary block lg', disabled: count < 2, onclick: begin }, App.icon('play'), count < 2 ? T('Waiting for players…', 'Wachten op spelers…') : T('Start the escape', 'Start de ontsnapping')),
-        h('button', { class: 'btn block', onclick: () => { closeAll(); start(); } }, T('Cancel', 'Annuleren')));
-    }
-    async function addNearby() {
-      if (!App.net.supported()) return App.toast(T("This browser doesn't support direct connections between devices.", 'Deze browser ondersteunt geen rechtstreekse verbindingen tussen toestellen.'));
-      let hst;
-      try { hst = await App.net.webrtc.host(meMeta); } catch (e) { return App.toast(e.message); }
-      const status = h('p', { class: 'er-note' }, T('Let the new player scan this code, then scan the code on their screen.', 'Laat de nieuwe speler deze code scannen en scan daarna de code op hun scherm.'));
-      const scan = async () => {
-        const code = await App.qr.scan({ title: T('Scan the reply', 'Scan het antwoord') });
-        if (!code) return;
-        status.textContent = T('Connecting…', 'Verbinden…');
-        try {
-          const t = await hst.accept(code);
-          addFlow = null;
-          const p = { n: String((t.peer && t.peer.n) || '?').slice(0, 20), a: String((t.peer && t.peer.a) || '').slice(0, 8), send: (m) => t.send(m), close: () => t.close() };
-          net.peers.push(p);
-          t.onMessage((m) => fromPeer(p, m));
-          t.onClose(() => peerGone(p));
-          App.sfx.good(); sendLobby(); lobby();
-        } catch (e) { status.textContent = e.message; }
-      };
-      addFlow = { cancel: hst.cancel, box: h('div', { class: 'er-qr' },
-        h('div', { class: 'qr-box', html: App.qr.svg(hst.code, 4) || '' }), status,
-        h('div', { class: 'er-two' },
-          h('button', { class: 'btn', onclick: () => App.share({ text: hst.code }) }, App.icon('copy'), T('Copy code', 'Kopieer code')),
-          h('button', { class: 'btn primary', id: 'er-scan', onclick: scan }, App.icon('scan'), T('Scan reply', 'Scan antwoord'))),
-        h('button', { class: 'btn sm ghost', onclick: () => { hst.cancel(); addFlow = null; lobby(); } }, T('Cancel', 'Annuleren'))) };
-      lobby();
-    }
-
-    /* ---------- guest ---------- */
-    async function joinNearby() {
-      const code = await App.qr.scan({ title: T("Scan the host's code", 'Scan de code van de host') });
-      if (!code) return;
-      let j;
-      try { j = await App.net.webrtc.join(code, meMeta); } catch (e) { return App.toast(e.message); }
-      if (!j.meta || !j.meta.er) { j.cancel(); return App.toast(T('This code is for another game', 'Deze code is voor een ander spel')); }
-      guestNearby(j);
-    }
-    async function guestNearby(j) {
-      closeAll();
-      net = { kind: 'guest', send: () => {}, close: j.cancel, hostName: j.meta.n };
-      put(wrap, h('div', { class: 'er-sec' }, h('h3', null, T(`Let ${j.meta.n} scan this code`, `Laat ${j.meta.n} deze code scannen`)),
-        h('div', { class: 'qr-box big', html: App.qr.svg(j.code, 4) || '' }),
-        h('p', { class: 'er-note' }, T('Waiting for ', 'Wachten op ') + j.meta.n + '…')),
-        h('button', { class: 'btn block', onclick: () => { closeAll(); start(); } }, T('Cancel', 'Annuleren')));
-      let t;
-      try { t = await j.ready; } catch (e) { App.toast(e.message); return start(); }
-      if (!net) return t.close();
-      net = { kind: 'guest', send: (m) => t.send(m), close: () => t.close(), hostName: j.meta.n, hostAvatar: j.meta.a };
-      t.onMessage(fromHost);
-      t.onClose(() => hostGone());
-      App.sfx.good();
-      waiting();
-    }
-    function guestOnline(r) {
-      closeAll();
-      const hostId = r.info.hostId;
-      net = { kind: 'guest', send: (m) => r.transport.send(m, hostId), close: () => r.transport.close(), hostName: r.info.hostName, hostAvatar: r.info.hostAvatar };
-      r.transport.onMessage((m, from) => { if (from === hostId) fromHost(m); });
-      r.transport.onClose(() => hostGone());
-      net.send({ t: 'hi', n: me.name, a: me.avatar });
-      waiting();
-    }
-    function waiting() {
-      if (game || !net) return;
-      const L = lobbyInfo, S0 = L && SCEN.find((s) => s.id === L.sc);
-      put(wrap, h('div', { class: 'er-sec' },
-        h('h3', null, T('Connected', 'Verbonden')),
-        h('p', { class: 'er-note' }, T(`Waiting for ${net.hostName} to start the game…`, `Wachten tot ${net.hostName} het spel start…`)),
-        L ? h('div', { class: 'er-crew' }, L.pl.map((p, i) => h('div', { class: 'er-pl' }, ava(i, p.n), h('b', null, p.n), i === 0 ? h('small', null, 'host') : null))) : null,
-        S0 ? h('p', { class: 'er-note' }, h('b', null, S0.name + ' · ' + S0.level), ' · ' + S0.story + ' ' + (L.so === 'off' ? T('No saboteur.', 'Geen saboteur.') : L.so === 'on' ? T('There is a saboteur among you.', 'Er zit een saboteur tussen jullie.') : T('There might be a saboteur among you…', 'Er zit misschien een saboteur tussen jullie…'))) : null),
-        h('button', { class: 'btn block', onclick: () => { closeAll(); start(); } }, T('Leave', 'Verlaten')));
-    }
-    function fromHost(m) {
-      if (!m || !net) return;
-      if (m.t === 'lob') { lobbyInfo = m; if (!game || (game.D && game.D.ph === 'end')) { stopView(); game = null; waiting(); } }
-      else if (m.t === 'go') begun(m);
-      else if (m.t === 'st' && game) onState(m.s);
-      else if (m.t === 'pv' && game) onPrivate(m);
-      else if (m.t === 'full') { App.toast(T('This game is full or has already started', 'Dit spel is vol of al begonnen')); closeAll(); start(); }
-      else if (m.t === 'bye') hostGone();
-    }
-    function hostGone() {
-      if (!net || net.kind !== 'guest') return;
-      net = null;
-      if (game && game.D && game.D.ph === 'end') return;
-      App.toast(T('The host left the game', 'De host heeft het spel verlaten'), 3000);
-      if (game) { game = null; stopView(); }
-      start();
-    }
+          view();
+        }
+      },
+      onStop() {
+        if (offMsg) { offMsg(); offMsg = null; }
+        if (offLeave) { offLeave(); offLeave = null; }
+        if (game && game.host) game.host.stop();
+        stopView();
+        game = null;
+      },
+      onHostLeave() {
+        return !!(game && game.D && game.D.ph === 'end');
+      },
+    });
 
     /* ---------- Make: a room someone made themselves, played alone on this device ---------- */
     function solo() {
-      if (validateRoom(ctx.custom).length) { put(wrap, h('div', { class: 'empty' }, h('p', null, T('This escape room is damaged.', 'Deze escaperoom is beschadigd.')))); return; }
+      stageEl = h('div', { class: 'er' });
+      root.appendChild(stageEl);
+      if (validateRoom(ctx.custom).length) { put(stageEl, h('div', { class: 'empty' }, h('p', null, T('This escape room is damaged.', 'Deze escaperoom is beschadigd.')))); return; }
+      const me = App.profile.active();
       const cr = ctx.session.creation;
       const W = customWorld(ctx.custom, ctx.seed, cr && cr.title);
       const players = [{ n: me.name, a: me.avatar }];
       game = { W, seat: 0, sab: false, so: 'off', players, traces: [], D: null, solo: true };
       game.host = makeHost(W, players, -1, () => {}, (seat, m) => onPrivate(m), (m) => onState(m.s));
+      ctx.cleanup(() => { if (game && game.host) game.host.stop(); stopView(); });
       view();
       game.host.flush();
     }
 
-    /* ---------- starting a round ---------- */
-    function begin() {
-      if (!net || net.kind !== 'host' || net.peers.length < 1) return;
-      if (addFlow) { try { addFlow.cancel(); } catch (e) {} addFlow = null; }
-      const players = [{ n: me.name, a: me.avatar }].concat(net.peers.map((p) => ({ n: p.n, a: p.a })));
-      net.peers.forEach((p, i) => (p.seat = i + 1));
-      const n = players.length, so = n >= 3 ? sabOpt() : 'off';
-      const sabSeat = so === 'on' || (so === 'maybe' && App.randomSeed() % 2) ? App.randomSeed() % n : -1;
-      const seed = App.randomSeed(), scId = sc();
-      net.peers.forEach((p) => p.send({ t: 'go', seed, sc: scId, so, seat: p.seat, sab: p.seat === sabSeat, pl: players }));
-      const W = world(seed, scId, n);
-      game = { W, seat: 0, sab: sabSeat === 0, so, players, traces: [], D: null };
-      game.host = makeHost(W, players, sabSeat, (m) => net && net.all(m), (seat, m) => {
-        if (seat === 0) return onPrivate(m);
-        const p = net && net.peers.find((x) => x.seat === seat); if (p) p.send(m);
-      }, (m) => onState(m.s));
-      game.host.throttle = net.via === 'online' ? 300 : 60;
-      view();
-      game.host.flush();
-    }
-    function begun(m) {
-      const W = world(m.seed, m.sc, m.pl.length);
-      game = { W, seat: m.seat, sab: !!m.sab, so: m.so, players: m.pl, traces: [], D: null };
-      view();
-    }
     const send = (a) => {
       if (!game) return;
       if (game.host) game.host.act(game.seat, a);
-      else if (net) net.send(Object.assign({ t: 'a' }, a));
+      else if (activeRoom) activeRoom.sendToHost(Object.assign({ t: 'a' }, a));
     };
 
     /* ---------- the game view ---------- */
@@ -1212,7 +1073,7 @@
         V.plan.toks.appendChild(g);
         return g;
       });
-      put(wrap, V.hud, V.map, V.vote, V.room, V.gear, V.log, V.over);
+      put(stageEl, V.hud, V.map, V.vote, V.room, V.gear, V.log, V.over);
       V.timer = setInterval(tickView, 250);
       roleCard();
     }
@@ -1644,8 +1505,7 @@
           again: G.host ? T('Back to the lobby', 'Terug naar de lobby') : T('Wait for the next round', 'Wacht op de volgende ronde'),
           onAgain: () => {
             ctx.finishedReset();
-            stopView(); game = null;
-            if (net && net.kind === 'host') { sendLobby(); lobby(); } else if (net) waiting(); else start();
+            mp.showLobby();
           } });
       }, 700);
     }
@@ -1653,7 +1513,7 @@
     // for tests and debugging: what this device knows (never used by the game itself)
     App.escapeRoom.view = () => (game ? { W: game.W, D: game.D, seat: game.seat, sab: game.sab } : null);
     ctx.cleanup(() => (App.escapeRoom.view = () => null));
-    if (ctx.custom) solo(); else start();
+    if (ctx.custom) solo();
   }
 
   App.escapeRoom = { world, makeHost, SCEN, view: () => null };

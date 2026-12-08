@@ -9,19 +9,45 @@
   const T = App.T;
 
   function makeTransport(sendRaw) {
-    const handlers = [], closers = [];
-    let queue = [];
+    const handlers = [], closers = [], statuses = [];
+    let queue = [], closed = false, status = 'ok';
     const t = {
       peer: null,
-      send(obj) { sendRaw(JSON.stringify(obj)); },
-      onMessage(fn) { handlers.push(fn); const q = queue; queue = []; q.forEach((m) => fn(m)); },
-      onClose(fn) { closers.push(fn); },
+      get closed() { return closed; },
+      get status() { return status; },
+      send(obj) { if (!closed) sendRaw(JSON.stringify(obj)); },
+      onMessage(fn) {
+        handlers.push(fn);
+        const q = queue; queue = [];
+        q.forEach((m) => fn(m));
+        return () => { const i = handlers.indexOf(fn); if (i >= 0) handlers.splice(i, 1); };
+      },
+      onClose(fn) {
+        if (closed) { fn(); return () => {}; }
+        closers.push(fn);
+        return () => { const i = closers.indexOf(fn); if (i >= 0) closers.splice(i, 1); };
+      },
+      onStatus(fn) {
+        statuses.push(fn);
+        return () => { const i = statuses.indexOf(fn); if (i >= 0) statuses.splice(i, 1); };
+      },
+      _status(next) {
+        if (next === status) return;
+        status = next;
+        statuses.slice().forEach((fn) => fn(next));
+      },
       _receive(raw) {
+        if (closed) return;
         let m; try { m = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
         if (!handlers.length) queue.push(m); else handlers.slice().forEach((fn) => fn(m));
       },
-      _closed() { closers.forEach((fn) => fn()); },
-      close() {},
+      _closed() {
+        if (closed) return;
+        closed = true;
+        t._status('closed');
+        closers.slice().forEach((fn) => fn());
+      },
+      close() { t._closed(); },
     };
     return t;
   }
@@ -130,8 +156,9 @@
     w.u8(h); const fb = val.split(':').map((x) => parseInt(x, 16)); w.uv(fb.length); w.raw(fb);
     w.uv(+get('sctp-port') || 5000); w.uv(+get('max-message-size') || 0);
     const cands = [];
+    // Chrome sometimes labels a pooled candidate with component 0 instead of 1; both are the data channel address
     L.forEach((l) => {
-      const m = /^a=candidate:\S+ 1 udp (\d+) (\S+) (\d+) typ (\w+)/i.exec(l);
+      const m = /^a=candidate:\S+ [01] udp (\d+) (\S+) (\d+) typ (\w+)/i.exec(l);
       if (m && TYPES.includes(m[4]) && !cands.some((c) => c[1] === m[2] && c[2] === m[3])) cands.push(m.slice(1));
     });
     w.uv(cands.length);
@@ -201,7 +228,7 @@
   function waitIce(pc) {
     return new Promise((res) => {
       if (pc.iceGatheringState === 'complete') return res();
-      let host = false, timer = null, finished = false;
+      let host = false, srflx = false, timer = null, finished = false;
       const done = () => {
         if (finished) return;
         finished = true;
@@ -213,28 +240,33 @@
       const onState = () => pc.iceGatheringState === 'complete' && done();
       const onCand = (e) => {
         if (!e.candidate) return done();
-        const typ = / typ (\w+)/.exec(e.candidate.candidate);
+        // sdpToBytes packs UDP candidates only, so ignore TCP candidates when deciding readiness
+        const typ = /\s[01]\s+udp\s.*?\styp\s+(\w+)/i.exec(e.candidate.candidate);
         if (!typ) return;
-        if (typ[1] === 'srflx' && host) return done();
+        if (typ[1] === 'srflx') {
+          srflx = true;
+          if (host) return done();
+        }
         if (typ[1] === 'host' && !host) {
           host = true;
+          if (srflx) return done();
           // a moment for the other network interfaces, a bit longer when a STUN server may still answer
           clearTimeout(timer);
-          timer = setTimeout(done, navigator.onLine ? 400 : 150);
+          timer = setTimeout(done, navigator.onLine ? 400 : 250);
         }
       };
       pc.addEventListener('icecandidate', onCand);
       pc.addEventListener('icegatheringstatechange', onState);
       // candidates that arrived before we started listening (pre-gathered via the candidate pool)
-      if (sdpHas(/ typ host/)) onCand({ candidate: { candidate: ' typ host' } });
-      if (host && sdpHas(/ typ srflx/)) done();
-      const cap = setTimeout(done, 2500); // nothing usable yet: don't wait forever
+      if (sdpHas(/^a=candidate:\S+\s+[01]\s+udp\s.*?\styp\s+srflx/im)) srflx = true;
+      if (sdpHas(/^a=candidate:\S+\s+[01]\s+udp\s.*?\styp\s+host/im)) onCand({ candidate: { candidate: ' 1 udp 0 0 0 typ host' } });
+      const cap = setTimeout(done, 4500); // nothing usable yet: don't wait forever
     });
   }
 
-  /** Number of network addresses in an SDP. 0 means this device has no network at all
+  /** Number of UDP network addresses in an SDP. 0 means this device has no usable local network
       (airplane mode with Wi-Fi off): then no other device can reach it. */
-  const candidates = (sdp) => (String(sdp).match(/^a=candidate:/gm) || []).length;
+  const candidates = (sdp) => (String(sdp).match(/^a=candidate:\S+\s+[01]\s+udp\s/gim) || []).length;
 
   function rtcConfig() {
     // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
@@ -245,36 +277,98 @@
   // A guest's connection object, made while the camera is still scanning, so its addresses are ready.
   let warmPc = null;
   function takePc() {
-    const pc = warmPc && warmPc.signalingState === 'stable' && warmPc.connectionState === 'new' && Date.now() - warmPc._t < 60000 ? warmPc : null;
+    const pc = warmPc && warmPc.signalingState === 'stable' && warmPc.connectionState === 'new' && warmPc._online === navigator.onLine && Date.now() - warmPc._t < 60000 ? warmPc : null;
     if (warmPc && !pc) { try { warmPc.close(); } catch (e) {} }
     warmPc = null;
     return pc || new RTCPeerConnection(rtcConfig());
   }
 
   function wireChannel(pc, ch) {
-    const t = makeTransport((s) => { if (ch.readyState === 'open') ch.send(s); });
+    const outbox = [];
+    let grace = null;
+    const sendNow = (s) => {
+      if (ch.readyState === 'connecting') { outbox.push(s); return; }
+      if (ch.readyState === 'open') { try { ch.send(s); } catch (e) {} }
+    };
+    const t = makeTransport(sendNow);
+    const flush = () => { while (outbox.length && ch.readyState === 'open') { try { ch.send(outbox.shift()); } catch (e) { break; } } };
+    const onOpen = () => { clearTimeout(grace); t._status('ok'); flush(); };
+    const onState = () => {
+      const cs = pc.connectionState, ice = pc.iceConnectionState;
+      if (cs === 'failed' || cs === 'closed' || ice === 'failed' || ice === 'closed') {
+        clearTimeout(grace);
+        t._closed();
+      } else if (cs === 'disconnected' || ice === 'disconnected') {
+        t._status('reconnecting');
+        if (!grace) grace = setTimeout(() => { grace = null; if (['disconnected', 'failed', 'closed'].includes(pc.iceConnectionState) || ['disconnected', 'failed', 'closed'].includes(pc.connectionState)) t._closed(); }, 7000);
+      } else if (cs === 'connected' || ice === 'connected' || ice === 'completed') {
+        clearTimeout(grace); grace = null;
+        t._status('ok');
+      }
+    };
+    ch.addEventListener('open', onOpen);
     ch.onmessage = (e) => t._receive(e.data);
-    ch.onclose = () => t._closed();
-    pc.addEventListener('connectionstatechange', () => { if (['failed', 'closed'].includes(pc.connectionState)) t._closed(); });
-    t.close = () => { try { ch.close(); pc.close(); } catch (e) {} };
+    ch.onclose = () => { clearTimeout(grace); t._closed(); };
+    pc.addEventListener('connectionstatechange', onState);
+    pc.addEventListener('iceconnectionstatechange', onState);
+    t.close = () => {
+      clearTimeout(grace); grace = null;
+      pc.removeEventListener('connectionstatechange', onState);
+      pc.removeEventListener('iceconnectionstatechange', onState);
+      ch.removeEventListener('open', onOpen);
+      t._closed();
+      try { ch.close(); pc.close(); } catch (e) {}
+    };
+    if (ch.readyState === 'open') flush();
     return t;
   }
-  const opened = (ch, ms) => new Promise((res, rej) => {
+
+  const opened = (pc, ch, ms) => new Promise((res, rej) => {
     if (ch.readyState === 'open') return res();
-    ch.addEventListener('open', () => res(), { once: true });
-    setTimeout(() => { const e = new Error(T('Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?')); e.timeout = true; rej(e); }, ms || 30000);
+    let done = false;
+    const finish = (fn, arg) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      ch.removeEventListener('open', onOpen);
+      ch.removeEventListener('close', onFail);
+      pc.removeEventListener('connectionstatechange', onState);
+      pc.removeEventListener('iceconnectionstatechange', onState);
+      fn(arg);
+    };
+    const netErr = (timeout) => {
+      const e = new Error(T(
+        timeout ? 'Connecting took too long. Are both devices on the same Wi-Fi network or hotspot?' : 'Could not connect. Are both devices on the same Wi-Fi network or hotspot?',
+        timeout ? 'Verbinden duurde te lang. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?' : 'Verbinden lukte niet. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'
+      ));
+      e.timeout = true;
+      return e;
+    };
+    const onOpen = () => finish(res);
+    const onFail = () => finish(rej, netErr(false));
+    const onState = () => {
+      if (['failed', 'closed'].includes(pc.connectionState) || ['failed', 'closed'].includes(pc.iceConnectionState)) onFail();
+    };
+    ch.addEventListener('open', onOpen);
+    ch.addEventListener('close', onFail);
+    pc.addEventListener('connectionstatechange', onState);
+    pc.addEventListener('iceconnectionstatechange', onState);
+    const timer = setTimeout(() => finish(rej, netErr(true)), ms || 30000);
+    if (ch.readyState === 'closed' || ['failed', 'closed'].includes(pc.connectionState)) onFail();
   });
 
   App.net = {
     supported: () => 'RTCPeerConnection' in window,
     loopback() {
       let a, b;
-      a = makeTransport((s) => setTimeout(() => b._receive(s), 5));
-      b = makeTransport((s) => setTimeout(() => a._receive(s), 5));
+      a = makeTransport((s) => setTimeout(() => !b.closed && b._receive(s), 5));
+      b = makeTransport((s) => setTimeout(() => !a.closed && a._receive(s), 5));
+      a.close = () => { a._closed(); setTimeout(() => b._closed(), 5); };
+      b.close = () => { b._closed(); setTimeout(() => a._closed(), 5); };
       return [a, b];
     },
     webrtc: {
-      /** Host: creates the first code. Returns { code, accept(answerCode) → Promise<transport> }. */
+      /** Host: creates the first code. Returns { code, noNetwork, accept(answerCode) → Promise<transport>, cancel() }. */
       async host(meta) {
         const pc = new RTCPeerConnection(rtcConfig());
         const ch = pc.createDataChannel('playdeck', { ordered: true });
@@ -288,31 +382,49 @@
             const sig = await unpackSignal(answerCode);
             if (sig.type !== 'answer') throw new Error(T("Scan the other device's code (the answer), not your own code", 'Scan de code van het andere toestel (het antwoord), niet je eigen code'));
             await pc.setRemoteDescription({ type: 'answer', sdp: sig.sdp });
-            await opened(ch);
+            // Wire message handler before open resolves so early guest messages are queued, never dropped
             const t = wireChannel(pc, ch);
             t.peer = sig.meta;
+            await opened(pc, ch);
             return t;
           },
           cancel() { try { pc.close(); } catch (e) {} },
         };
       },
-      /** Guest: reads the host's code. Returns { code (answer), meta, ready: Promise<transport> }. */
+      /** Guest: reads the host's code. Returns { code (answer), meta, noNetwork, ready: Promise<transport>, cancel() }. */
       async join(offerCode, meta) {
         const sig = await unpackSignal(offerCode);
         if (sig.type !== 'offer') throw new Error(T("This is an answer code; scan the host's code", 'Dit is een antwoordcode; scan de code van de gastheer'));
         const pc = takePc();
-        const chP = new Promise((res) => (pc.ondatachannel = (e) => res(e.channel)));
+        const chP = new Promise((res, rej) => {
+          pc.ondatachannel = (e) => {
+            // Wire synchronously inside ondatachannel so early messages from the host are buffered until ready resolves
+            const t = wireChannel(pc, e.channel);
+            t.peer = sig.meta;
+            res({ ch: e.channel, t });
+          };
+          const onState = () => {
+            if (['failed', 'closed'].includes(pc.connectionState) || ['failed', 'closed'].includes(pc.iceConnectionState)) {
+              pc.removeEventListener('connectionstatechange', onState);
+              pc.removeEventListener('iceconnectionstatechange', onState);
+              const e = new Error(T('Could not connect. Are both devices on the same Wi-Fi network or hotspot?', 'Verbinden lukte niet. Zitten beide toestellen op hetzelfde wifi-netwerk of dezelfde hotspot?'));
+              e.timeout = true; rej(e);
+            }
+          };
+          pc.addEventListener('connectionstatechange', onState);
+          pc.addEventListener('iceconnectionstatechange', onState);
+        });
         await pc.setRemoteDescription({ type: 'offer', sdp: sig.sdp });
         await pc.setLocalDescription(await pc.createAnswer());
         await waitIce(pc);
         const code = await packSignal('answer', pc.localDescription.sdp, meta);
-        const ready = chP.then(async (ch) => { await opened(ch); const t = wireChannel(pc, ch); t.peer = sig.meta; return t; });
+        const ready = chP.then(async ({ ch, t }) => { await opened(pc, ch); return t; });
         return { code, meta: sig.meta, ready, noNetwork: candidates(pc.localDescription.sdp) === 0, cancel() { try { pc.close(); } catch (e) {} } };
       },
       /** Guest: start preparing a connection now (call when the scanner opens); join() uses it. */
       warm() {
         if (!('RTCPeerConnection' in window) || warmPc) return;
-        try { warmPc = new RTCPeerConnection(rtcConfig()); warmPc._t = Date.now(); } catch (e) { warmPc = null; }
+        try { warmPc = new RTCPeerConnection(rtcConfig()); warmPc._t = Date.now(); warmPc._online = navigator.onLine; } catch (e) { warmPc = null; }
       },
       /** Drops a prepared connection that won't be used (scanning was cancelled). */
       cool() { if (warmPc) { try { warmPc.close(); } catch (e) {} warmPc = null; } },

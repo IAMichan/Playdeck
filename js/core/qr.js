@@ -37,12 +37,21 @@
         const video = h('video', { playsinline: true, muted: true, autoplay: true, class: 'scan-video' });
         const status = h('p', { class: 'sub', style: { textAlign: 'center' } }, App.T('Starting camera…', 'Camera starten…'));
         const paste = h('textarea', { class: 'scan-paste', placeholder: App.T('Or paste the code here…', 'Of plak hier de code…'), rows: 3 });
+        paste.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && paste.value.trim()) { e.preventDefault(); finish(paste.value.trim()); } });
+        const canPaste = !!(navigator.clipboard && navigator.clipboard.readText);
         const finish = (val) => {
           if (stopped) return;
           stopped = true;
           if (stream) stream.getTracks().forEach((t) => t.stop());
           close();
           resolve(val);
+        };
+        const pasteFromClip = async () => {
+          try {
+            const text = String(await navigator.clipboard.readText() || '').trim();
+            if (text) finish(text);
+            else App.toast(App.T('Clipboard is empty', 'Klembord is leeg'));
+          } catch (e) { paste.focus(); }
         };
         close = App.modal((c) => [
           h('h2', null, opts.title || App.T('Scan the QR code', 'Scan de QR-code')),
@@ -52,6 +61,7 @@
           paste,
           h('div', { class: 'actions' },
             h('button', { class: 'btn', onclick: () => finish(null) }, App.T('Cancel', 'Annuleren')),
+            canPaste ? h('button', { class: 'btn', onclick: pasteFromClip }, icon('copy'), App.T('Paste', 'Plakken')) : null,
             h('button', { class: 'btn primary', onclick: () => paste.value.trim() && finish(paste.value.trim()) }, App.T('Use code', 'Gebruik code'))),
         ], { dismiss: false, onClose: () => finish(null) });
 
@@ -89,7 +99,7 @@
               const scale = Math.min(1, 900 / Math.max(sw, sh)), w = Math.round(sw * scale), hh = Math.round(sh * scale);
               if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; }
               g.drawImage(video, sx, sy, sw, sh, 0, 0, w, hh);
-              const r = window.jsQR(g.getImageData(0, 0, w, hh).data, w, hh, { inversionAttempts: 'dontInvert' });
+              const r = window.jsQR(g.getImageData(0, 0, w, hh).data, w, hh, { inversionAttempts: frame % 4 === 3 ? 'attemptBoth' : 'dontInvert' });
               return r && r.data;
             };
             const next = () => {

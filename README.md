@@ -28,7 +28,9 @@ No bundler, no dependencies: plain JavaScript files, served directly from any st
 npm start                   # run locally on http://localhost:3000 (or: npx serve .)
 node tools/check.mjs        # syntax, registry and offline cache
 npm ci && npm test          # Playwright tests (dev tools only, the app itself has no dependencies)
-node tools/new-game.mjs spaceship "Spaceship" arcade   # create a new game
+node tools/new-game.mjs spaceship "Spaceship" arcade                # solo game
+node tools/new-game.mjs heist "Heist" logic --multiplayer           # 2–6p Online + Offline game
+node tools/new-game.mjs hex "Hex" board --board                     # 2–4p turn-based board game
 ```
 
 ## Folders
@@ -47,9 +49,10 @@ js/core/                 no UI screens, only building blocks
   duel.js                duel codes and sharing
   sharecard.js           a result as a share image (canvas → PNG), shared via the share sheet or saved
   context.js             ctx: the only API a game uses
-  turnbased.js           board game engine (AI, together, Nearby, Online)
+  turnbased.js           board game engine (AI, together, 2–6p Nearby & Online, At your pace)
   net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
-  online.js              connection to the server (friends, rooms, leaderboards)
+  online.js              connection to the server (friends, rooms, party rooms, leaderboards)
+  room.js                unified 2–8p Online & Offline room engine + drop-in ctx.multiplayer() component
   loader.js              loads all games from js/games/registry.js
 js/games/registry.js     THE list of games (one line per game), plus PLAYDECK_DATA: shared data files
 js/data/<name>.js        shared data, such as the dictionaries of Word Duel and Word Board
@@ -64,7 +67,7 @@ tools/                   new-game.mjs, check.mjs, build.mjs, version.mjs (cache 
 
 ## Adding a game
 
-1. `node tools/new-game.mjs <id> "<Name>" <Category>` creates `js/games/<id>.js` from the template and adds the id to `js/games/registry.js`.
+1. `node tools/new-game.mjs <id> "<Name>" <Category>` creates `js/games/<id>.js` from the template and adds the id to `js/games/registry.js` (pass `--multiplayer` for a 2–6 player Online + Offline room game, or `--board` for a turn-based board game).
 2. Build the game in `mount(root, ctx)`.
 3. Run `node tools/check.mjs` and you're done. The game shows up on the home screen, works offline and automatically gets XP, records, achievements and (with `score`) duels and leaderboards.
 
@@ -92,10 +95,11 @@ App.register({
   daily: true,                  // takes part in the daily challenge (requires score)
   duel: false,                  // turn duels off (on whenever there is a score)
   players: { min: 2, max: 4 },  // players on one device; they are then in ctx.players
+  multiplayer: { min: 2, max: 6, devicesOnly: true }, // custom 2–6p Online + Offline game using ctx.multiplayer()
   setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
   surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
-  // so the game counts towards game night. Games with a score automatically take part as a race (Nearby/Online).
+  // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
   achievements: [{ id: 'snel', name: T('Fast', 'Snel'), desc: T('Win in under 1 minute', 'Win onder 1 minuut'), icon: 'bolt', test: (ev) => ev.win && ev.score < 60 }],
   // ev = { game, mode, win, score, hints, options, level?, levelStars?, data? }; data = ctx.finish({ data })
@@ -130,6 +134,8 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace) |
+| `ctx.multiplayer(cfg)` | **Drop-in 2–6 player Online + Offline component**: renders host/join/QR/code/lobby UI and passes a unified `room` (`room.send`, `room.sendTo`, `room.sendToHost`, `room.onMessage`, `room.players`, `room.seat`, `room.host`, `room.returnToLobby`) to `onStart(room, stage, info)`. |
+| `ctx.room` | Unified room object in shell-launched Nearby/Online games (2–6 players). |
 | `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size) as a compact choice button. Fixed in daily/duel; changing one restarts the game. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats?, shareGrid? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily, weekly tasks and the end screen. `shareGrid` (an array of emoji rows) goes into the share text and the share image. |
 | `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
@@ -142,9 +148,32 @@ so level n is the same for everyone. Board games get 30 standard levels against 
 
 ### Board games
 
-Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, Nearby, Online and At your pace.
+Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing against the computer (minimax based on `evaluate`), together on one device, 2–6 player Nearby & Online, and At your pace.
 
 At your pace replays a game from the seed using the list of moves stored on the server. That is why `setup` and `apply` must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves to enumerate (such as Woordbord) supply `rules.valid(state, move)`. If a game should not be playable At your pace, pass `async: false`. See `js/core/turnbased.js` for the contract and `js/games/bke.js` for a complete 80-line example.
+
+### Multiplayer (2 to 6 devices, Online & Offline)
+
+Every multiplayer game in Playdeck shares one room engine (`js/core/room.js`) that works identically over **Offline Nearby** (a star of WebRTC data channels paired by QR code, no internet required) and **Online** (room codes, shareable `#/join/<code>` links, and scannable Join QR codes via `sk_party_*` in `server/schema.sql`).
+
+- **Score races & board games**: get 2–6 player Nearby and Online lobbies automatically from the shell — no networking code needed in the game.
+- **Custom real-time / hidden-role games**: scaffold with `node tools/new-game.mjs my-game "My Game" logic --multiplayer`, declare `multiplayer: { min: 2, max: 6, devicesOnly: true }`, and drop `ctx.multiplayer({...})` into `mount(root, ctx)`:
+
+```js
+const mp = ctx.multiplayer({
+  min: 2, max: 6,
+  options: [{ key: 'mode', label: T('Mode', 'Stand'), choices: [['a', 'A'], ['b', 'B']], def: 'a' }],
+  beforeStart(room) { return { seed: App.randomSeed(), privateFor: (seat) => ({ secret: seat === 0 }) }; },
+  onStart(room, stage, info) {
+    room.onMessage((msg, fromSeat) => { /* broadcast, host, or private messages */ });
+    // room.send(msg) · room.sendToHost(msg) · room.sendTo(seat, msg) · room.players · room.seat · room.host
+  },
+  onStop() { /* clean up round timers/listeners */ },
+});
+// After a round finishes, call mp.showLobby() to play another round without reconnecting.
+```
+
+`js/games/escape-room.js` is a full real-world example of `ctx.multiplayer()` with 2–6 players, secret roles, and real-time state sync.
 
 ### Make your own (editor and gallery)
 
@@ -181,15 +210,6 @@ In `mount`, play `ctx.custom` (the creation's data) instead of a generated round
 - **Family leaderboard** (`App.progress.familyBoard`): all profiles on this device ranked by XP, on the profile screen.
 - **Share image** (`js/core/sharecard.js`): the end screen and the daily challenge screen can share a result as a PNG card with the
   game's art, score and (with `shareGrid`) an emoji grid. Without file sharing the image is shown to save or copy.
-
-## Escape room (2 to 6 devices)
-
-`js/games/escape-room.js` is the only game for more than two devices. One player hosts, the others join with Nearby
-(the host adds players one by one by scanning QR codes, a star of WebRTC connections) or Online (a room code,
-party rooms: `sk_party_*` in `server/schema.sql`). The host's device runs the game and sends a state snapshot on every
-change; every device builds the same house from the seed and shows only its own player's room, gear and role.
-The online party rooms need the schema applied on the server (`hosting db change`); until then the app says
-Online escape rooms aren't available and Nearby keeps working.
 
 ## Languages
 

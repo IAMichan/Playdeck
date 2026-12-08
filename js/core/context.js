@@ -31,9 +31,11 @@
     const startClock = () => { if (live.t0 == null && !finished) live.t0 = performance.now(); };
     const pointsGame = !!(game.score && game.score.unit === 'points');
     const ctx = {
-      game, root, h, svg: App.svg, icon: App.icon,
+      game, root, h, put(el, ...kids) { el.replaceChildren(); App.append(el, kids); return el; }, svg: App.svg, icon: App.icon,
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked,
-      players: session.players || null, net: session.net || null,
+      players: session.players || null, net: session.net || session.room || null, room: session.room || null,
+      /** Drop-in 2..6 player Nearby + Online multiplayer component (js/core/room.js). */
+      multiplayer(cfg, container) { return App.room.mount(container || root, ctx, cfg); },
       /** Make: the data of a player's own creation to play instead of a generated round (js/core/creator.js). */
       custom: session.custom || null,
       rand: rng.int, pick: rng.pick, range: App.range, shuffle: rng.shuffle,

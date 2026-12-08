@@ -69,7 +69,7 @@
   };
 
   /* ---------- which games fit a game night? ---------- */
-  const togetherOk = (g, n) => g.players && g.players.max >= 2 && n >= g.players.min && n <= g.players.max;
+  const togetherOk = (g, n) => g.players && g.players.max >= 2 && !(g.multiplayer && g.multiplayer.devicesOnly) && n >= g.players.min && n <= g.players.max;
   const turnsOk = (g) => g.score && g.duel !== false && g.party !== false;
   function partyGames(n) {
     return App.games.filter((g) => togetherOk(g, n) || turnsOk(g));
