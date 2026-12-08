@@ -81,6 +81,13 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .icon-btn:hover { background: var(--surface); transform: translateY(-1px); box-shadow: var(--toy); color: var(--ink); }
 .icon-btn:active { transform: translateY(2px); box-shadow: none; }
 .icon-btn svg { stroke-width: 2.2; }
+.sync-chip { border: 2px solid var(--edge); box-shadow: var(--toy-sm); transition: transform .1s, box-shadow .1s; }
+.sync-chip:active { transform: translateY(2px); box-shadow: none; }
+.sync-chip svg { stroke-width: 2.2; }
+.sync-chip.compact { border-color: var(--edge); background: var(--surface); border-radius: 12px; }
+.sync-chip.compact:hover { background: var(--surface); }
+.sync-chip.compact .sc-dot { box-shadow: 0 0 0 2px var(--surface); }
+.sync-chip.compact.local .sc-dot { box-shadow: inset 0 0 0 1.5px var(--muted), 0 0 0 2px var(--surface); }
 
 /* ---------- buttons ---------- */
 .btn { height: 42px; border: 2px solid var(--edge); border-radius: 13px; background: var(--surface); color: var(--ink); font-weight: 750; box-shadow: var(--toy);

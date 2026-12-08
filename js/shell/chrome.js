@@ -26,30 +26,47 @@
     h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: onPick }, g.name)), h('p', null, sub)),
     h('div', { class: 'meta' }, S.catTag(g.cat)));
 
-  /* ---------- sync status ----------
-     A small chip in the top bar, only when there is something to say: no connection, or progress and moves that are
-     waiting to go to the server (they leave by themselves as soon as there is a connection). Nothing shows while
-     everything is up to date. */
+  /* ---------- cloud status ----------
+     A chip in every top bar that always says whether you are connected to the cloud service: connected (with your
+     account), not connected (signed out: progress stays on this device), offline, syncing, changes waiting to be
+     sent, or a sync that failed. Waiting progress and moves leave by themselves as soon as there is a connection.
+     Without a cloud configuration (App.cloud.available() false) it only appears while offline or while moves wait. */
+  const when = (t) => new Date(t).toLocaleString(App.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   function syncInfo() {
-    const cloud = App.cloud && App.cloud.signedIn() ? App.cloud.status() : { pending: 0, busy: false };
+    const C = App.cloud, cloudOn = !!(C && C.available()), signedIn = !!(C && C.signedIn());
+    const cloud = signedIn ? C.status() : { pending: 0, busy: false };
     const moves = S.turnsOutbox ? S.turnsOutbox.count() : 0;
     const waiting = (cloud.pending || 0) + moves;
     const online = App.link.up();
-    if (!online) return { cls: 'off', text: T('Offline', 'Offline'), title: waiting ? T(`${waiting} change(s) will be sent as soon as you're online`, waiting + ' wijziging(en) gaan zodra je online bent') : T('Offline: everything keeps working', 'Offline: alles blijft werken'), n: waiting };
-    if (cloud.busy && waiting) return { cls: 'busy', text: T('Syncing…', 'Synchroniseren…'), title: T('Saving your progress to your account', 'Je voortgang wordt in je account bewaard'), n: 0 };
-    if (waiting) return { cls: 'wait', text: T('Waiting', 'Wacht'), title: T(`${waiting} change(s) still to send`, waiting + ' wijziging(en) nog te versturen'), n: waiting };
-    return null;
+    if (!online) return { cls: 'off', text: T('Offline', 'Offline'), label: T('Cloud: offline', 'Cloud: offline'), title: waiting ? T(`Not connected to the cloud: ${waiting} change(s) will be sent as soon as you're online`, 'Niet verbonden met de cloud: ' + waiting + ' wijziging(en) gaan zodra je online bent') : T('Offline: not connected to the cloud, everything keeps working', 'Offline: niet verbonden met de cloud, alles blijft werken'), n: waiting };
+    if (cloud.busy && (waiting || !cloud.last)) return { cls: 'busy', text: T('Syncing…', 'Synchroniseren…'), label: T('Cloud: syncing', 'Cloud: synchroniseren'), title: T('Saving your progress to your account', 'Je voortgang wordt in je account bewaard'), n: 0 };
+    if (waiting) return { cls: 'wait', text: T('Waiting', 'Wacht'), label: T('Cloud: changes waiting', 'Cloud: wijzigingen wachten'), title: T(`${waiting} change(s) still to send`, waiting + ' wijziging(en) nog te versturen'), n: waiting };
+    if (!cloudOn) return null;
+    if (!signedIn) return { cls: 'local', text: T('Not connected', 'Niet verbonden'), label: T('Cloud: not connected', 'Cloud: niet verbonden'), title: T('Not connected to the cloud: your progress stays on this device. Tap to log in.', 'Niet verbonden met de cloud: je voortgang blijft op dit toestel. Tik om in te loggen.'), n: 0, act: 'login' };
+    if (cloud.error) return { cls: 'error', text: T('Sync failed', 'Sync mislukt'), label: T('Cloud: sync failed', 'Cloud: sync mislukt'), title: T('Could not sync with the cloud, we will try again shortly. Tap to try now.', 'Synchroniseren met de cloud lukte niet, we proberen het zo opnieuw. Tik om het nu te proberen.'), n: 0 };
+    const u = C.user(), who = u && u.email ? ' · ' + u.email : '';
+    return { cls: 'on', text: T('Connected', 'Verbonden'), label: T('Cloud: connected', 'Cloud: verbonden'), title: T('Connected to the cloud', 'Verbonden met de cloud') + who + ' · ' + (cloud.last ? T('last synced ', 'laatst gesynchroniseerd ') + when(cloud.last) : T('not synced yet', 'nog niet gesynchroniseerd')), n: 0, act: 'settings' };
   }
-  function syncChip() {
+  function tap(s) {
+    const C = App.cloud;
+    if (s.act === 'login') return C.signIn();
+    if (s.act === 'settings') return S.openSettings ? S.openSettings() : App.toast(s.title);
+    if (s.cls === 'off') return App.toast(s.title);
+    if (C && C.signedIn()) return C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet')));
+    if (S.turnsOutbox) S.turnsOutbox.flush();
+  }
+  /** compact: only the icon and its status dot, for the top bar inside a game. */
+  function syncChip(compact) {
     const s = syncInfo();
-    if (!s) return h('span', { class: 'sync-chip', hidden: true });
-    return h('button', { class: 'sync-chip ' + s.cls, title: s.title, 'aria-label': s.title, onclick: () => (s.cls === 'off' ? App.toast(s.title) : App.cloud && App.cloud.signedIn() ? App.cloud.sync().catch(() => {}) : S.turnsOutbox && S.turnsOutbox.flush()) },
-      icon('cloud'), h('span', null, s.text), s.n ? h('b', null, s.n) : null);
+    const cls = 'sync-chip' + (compact ? ' compact' : '');
+    if (!s) return h('span', { class: cls, hidden: true });
+    return h('button', { class: cls + ' ' + s.cls, title: s.title, 'aria-label': s.label, 'data-state': s.cls, onclick: () => tap(s) },
+      h('span', { class: 'sc-ic' }, icon('cloud'), h('i', { class: 'sc-dot' })), compact ? null : h('span', { class: 'sc-text' }, s.text), s.n ? h('b', null, s.n) : null);
   }
   S.syncChip = syncChip;
   S.syncState = {
     info: syncInfo,
-    update() { document.querySelectorAll('.sync-chip').forEach((el) => el.replaceWith(syncChip())); },
+    update() { document.querySelectorAll('.sync-chip').forEach((el) => el.replaceWith(syncChip(el.classList.contains('compact')))); },
   };
   let queued = false;
   const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; S.syncState.update(); }); };
@@ -70,6 +87,7 @@
       h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), onclick: () => S.go(backTarget()) }, icon('back')),
       h('div', { class: 'game-title' }, h('b', null, game.name), h('small', null, App.catLabel(game.cat))),
       h('div', { class: 'spacer' }),
+      syncChip(true),
       h('button', { class: 'icon-btn', title: T('How to play', 'Uitleg'), 'aria-label': T('How to play', 'Uitleg'), onclick: () => S.openHelp(game) }, icon('help')),
       h('button', { class: 'icon-btn', title: T('Settings', 'Instellingen'), 'aria-label': T('Game settings', 'Spelinstellingen'), 'aria-haspopup': 'dialog', onclick: () => S.openGameOptions(game, document.querySelector('.game-main .stage')) }, icon('settings')),
       noRestart(session) ? null : h('button', { class: 'icon-btn', title: T('Restart', 'Opnieuw'), 'aria-label': T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); S.remount(); } }, icon('restart'))));

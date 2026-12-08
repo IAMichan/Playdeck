@@ -219,6 +219,74 @@ test('with progress on both sides you choose which one to keep', async ({ browse
   await ctx.close();
 });
 
+test('the top bar always shows whether you are connected to the cloud', async ({ browser }) => {
+  const cloud = fakeCloud();
+  const ctx = await browser.newContext({ serviceWorkers: 'block' });
+  await cloud.attach(ctx);
+  const page = await ctx.newPage();
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  const chip = page.locator('.topbar .sync-chip');
+
+  // signed out: not connected, and the chip is the way in
+  await page.goto('./#/');
+  await expect(chip).toHaveAttribute('data-state', 'local');
+  await expect(chip).toHaveAccessibleName('Cloud: not connected');
+  await expect(chip).toHaveAttribute('title', /progress stays on this device/);
+  await chip.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email address').fill('speler@example.nl');
+  await dialog.getByRole('button', { name: 'Email me a code' }).click();
+  await dialog.getByLabel(/Code from the email/).fill('123456');
+  await expect(chip).toHaveAttribute('data-state', 'on');
+  await expect(chip).toHaveAccessibleName('Cloud: connected');
+  await expect(chip).toHaveAttribute('title', /Connected to the cloud · speler@example\.nl · last synced/);
+
+  // also on other screens and inside a game (there as an icon with its status dot)
+  await page.goto('./#/profile');
+  await expect(chip).toHaveAttribute('data-state', 'on');
+  await page.goto('./#/memory');
+  const inGame = page.locator('.game-top .sync-chip.compact');
+  await expect(inGame).toHaveAttribute('data-state', 'on');
+  await expect(inGame.locator('.sc-dot')).toBeVisible();
+
+  // the connection drops and comes back
+  await ctx.setOffline(true);
+  await expect(inGame).toHaveAttribute('data-state', 'off');
+  await expect(inGame).toHaveAccessibleName('Cloud: offline');
+  await ctx.setOffline(false);
+  await expect(inGame).toHaveAttribute('data-state', 'on');
+
+  // tapping "connected" opens Settings with your account
+  await page.goto('./#/');
+  await chip.click();
+  await expect(page.locator('.cloud-card')).toContainText('speler@example.nl');
+  await page.keyboard.press('Escape');
+
+  // a sync that fails says so instead of claiming to be connected
+  await ctx.route(/\/rest\/v1\/rpc\/sk_cloud_pull/, (route) => route.fulfill({ status: 500, json: { message: 'boom' }, headers: { 'access-control-allow-origin': '*' } }));
+  await page.evaluate(() => App.cloud.sync().catch(() => {}));
+  await expect(chip).toHaveAttribute('data-state', 'error');
+  await ctx.unroute(/\/rest\/v1\/rpc\/sk_cloud_pull/);
+  await chip.click();
+  await expect(chip).toHaveAttribute('data-state', 'on');
+
+  // signing out: not connected again
+  await page.evaluate(() => App.cloud.signOut());
+  await expect(chip).toHaveAttribute('data-state', 'local');
+  expect(errors.filter((e) => !/500/.test(e))).toEqual([]);
+  await ctx.close();
+});
+
+test('the cloud status in the top bar is also in Dutch', async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript(() => localStorage.setItem('playdeck:lang', '"nl"'));
+  await page.goto('./#/');
+  const chip = page.locator('.topbar .sync-chip');
+  await expect(chip).toHaveAccessibleName('Cloud: niet verbonden');
+  await expect(chip).toContainText('Niet verbonden');
+});
+
 test('without signing in nothing goes to the cloud', async ({ page, context }) => {
   let calls = 0;
   await context.route(/sk_cloud_|\/auth\/v1\//, (route) => { calls++; return route.abort(); });
