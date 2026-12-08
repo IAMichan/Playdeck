@@ -3,6 +3,8 @@ import { skipIntros, watchErrors } from './helpers.mjs';
 
 test('the daily challenge is a small, varied selection that is the same for everyone', async ({ page }) => {
   const errors = watchErrors(page);
+  // no live server in this test: the leaderboard counts fail quietly, as without internet
+  await page.route('**/rest/v1/**', (r) => r.abort('internetdisconnected'));
   await skipIntros(page);
   await page.goto('./#/daily');
   await expect(page.locator('.daily-row')).toHaveCount(3);

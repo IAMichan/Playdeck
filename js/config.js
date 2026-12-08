@@ -7,7 +7,10 @@ App.config = {
   cloud: { auth: 'https://hosting-api.infaris.com/auth/v1/ap_aezz4yyvolxeh8b4r1qo' },
   online: { url: 'https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1', key: 'ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P',
     // public VAPID key for push notifications (server/functions/turn-push); the private key lives only on Hosting
-    vapid: 'BFJhKisAPnDBtGPi63pMJ1xKGfNoyCEiyulpKkYzcMCcIvGE-cBqRiETAzmCnl5sxsX2S-0L912YjdoJjF0ACPk' },
+    vapid: 'BFJhKisAPnDBtGPi63pMJ1xKGfNoyCEiyulpKkYzcMCcIvGE-cBqRiETAzmCnl5sxsX2S-0L912YjdoJjF0ACPk',
+    // Realtime of the same database (js/core/realtime.js): news arrives right away instead of at the next poll.
+    // From `infaris-guard hosting db realtime <db> --json` (websocketUrl). false = polling only.
+    realtime: 'wss://infaris-realtime-fsn1-2.app.infaris.com/rt_voq7wqru4j9kdmaz6kmj/realtime/v1/websocket' },
   // "Share an idea" and "Report a bug" post here: the public function server/functions/feedback mails them
   // to the team in the Playdeck look. Public address, no secret. Empty = those tiles link to GitHub issues instead.
   feedback: { form: 'https://fn-feedback-9e2d01.infaris.app/' },

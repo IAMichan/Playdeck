@@ -7,10 +7,28 @@
   const T = App.T;
   let filter = store.get('filter', 'all');
   let query = '';
+  let preloaded = false;
+
+  /* The 'Best' line on a card comes from the game itself (bestLabel). A game that isn't loaded yet
+     (js/core/loader.js) shows the line it had the last time it was loaded on this device. Kept per player and
+     language, outside "playdeck:" so it isn't synced: records change only while the game itself runs. */
+  const BEST = 'playdeck-cache:best';
+  let bestCache = null, bestDirty = false;
+  function bestLabel(g) {
+    if (!bestCache) { try { bestCache = JSON.parse(localStorage.getItem(BEST)) || {}; } catch (e) { bestCache = {}; } }
+    const k = App.profile.active().id + ':' + App.lang + ':' + g.id;
+    if (!App.loaded(g)) return bestCache[k] || null;
+    const best = g.bestLabel ? safe(() => g.bestLabel(App.records(g.id))) : null;
+    if ((bestCache[k] || null) !== best) {
+      if (best == null) delete bestCache[k]; else bestCache[k] = best;
+      if (!bestDirty) { bestDirty = true; setTimeout(() => { bestDirty = false; try { localStorage.setItem(BEST, JSON.stringify(bestCache)); } catch (e) {} }, 500); }
+    }
+    return best;
+  }
 
   function card(g, i, meta) {
     const fav = S.favs.has(g.id);
-    const best = g.bestLabel ? safe(() => g.bestLabel(App.records(g.id))) : null;
+    const best = bestLabel(g);
     const m = meta[g.id];
     const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? T('Remove from favourites', 'Verwijder uit favorieten') : T('Add to favourites', 'Voeg toe aan favorieten'),
       onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
@@ -41,6 +59,9 @@
   }
 
   function featuredCard(g) {
+    const art = h('div', { class: 'f-art' }, (typeof g.preview === 'function' && safe(g.preview)) || S.gameIcon(g));
+    // not loaded yet: the icon now, the game's own illustration as soon as the game file is in
+    if (!App.loaded(g)) App.loadGame(g).then((real) => { const p = real && typeof real.preview === 'function' && safe(real.preview); if (p && art.isConnected) art.replaceChildren(p); });
     return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
       h('div', { class: 'f-body' },
         h('div', { class: 'f-tags' },
@@ -49,7 +70,7 @@
         h('h3', null, g.name),
         h('p', null, g.desc),
         h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, T('Play now', 'Speel nu'), icon('arrowR')))),
-      h('div', { class: 'f-art' }, g.preview ? safe(g.preview) : S.gameIcon(g)));
+      art);
   }
 
   /** One line with this week's tasks; opens the daily screen, where the full card is. */
@@ -137,6 +158,8 @@
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 8);
     const featured = games.find((g) => g.featured);
+    // the games you played last open instantly: load them while the browser has nothing else to do
+    if (App.lazy && !preloaded) { preloaded = true; App.preloadGames(recent.slice(0, 6).map((g) => g.id)); }
     const hr = new Date().getHours();
     const greet = hr < 6 ? T('Good night', 'Goedenacht') : hr < 12 ? T('Good morning', 'Goedemorgen') : hr < 18 ? T('Good afternoon', 'Goedemiddag') : T('Good evening', 'Goedenavond');
     const showExtras = !query && filter === 'all';
@@ -154,7 +177,7 @@
 
     return h('main', { class: 'home' }, h('div', { class: 'wrap' },
       h('section', { class: 'hero' },
-        navigator.onLine ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), T('Offline, everything still works', 'Offline, alles werkt gewoon')),
+        App.link.up() ? null : h('div', { class: 'pill' }, h('span', { class: 'dot-live' }), T('Offline, everything still works', 'Offline, alles werkt gewoon')),
         h('h1', null, greet + '.', h('br'), h('span', { style: { color: 'var(--muted)' } }, T('What shall we play?', 'Wat spelen we?'))),
         h('p', null, T(`${games.length} games. No account, no ads, no internet needed.`, games.length + ' spellen. Geen account, geen advertenties, geen internet nodig.'))),
       showExtras ? playStrip() : null,

@@ -15,7 +15,7 @@
     const c = cfg();
     if (!c.url || !c.key) throw new Error('offline');
     const bearer = auth ? (await App.cloud.onlineAuth()).token : c.key;
-    const res = await fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
+    const res = await App.fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + bearer },
       body: JSON.stringify(args || {}),
@@ -83,20 +83,28 @@
     return { p_on: on, p_hour: hour, p_tz: -new Date().getTimezoneOffset(), p_streak: App.progress.currentStreak(), p_last: s.lastDaily || null };
   }
 
-  /** Transport via the server (polling), same interface as App.net. */
+  /** Realtime for a room (js/core/realtime.js): a new message or a change of the room (closed) fetches right away.
+      While that works, polling is only a slow safety net. */
+  const roomSignal = (room, table, poll) => (App.realtime ? App.realtime.listen('pd:' + table + ':' + room, [
+    { event: 'INSERT', table: 'sk_messages', filter: 'room_id=eq.' + room },
+    { event: 'UPDATE', table: 'sk_rooms', filter: 'id=eq.' + room },
+  ], () => poll(true)) : { live: () => false, close() {} });
+
+  /** Transport via the server, same interface as App.net. With Realtime a move arrives as soon as it is sent;
+      without it the transport polls fast during a round (moves then arrive within ~0.5 s) and slowly afterwards.
+      Even when polling fast, one player stays well below the Data API limit of 600 requests per minute. */
   function roomTransport(room) {
-    // poll fast during a round (moves then arrive within ~0.5 s), slowly afterwards;
-    // even when polling fast, one player stays well below the Data API limit of 600 requests per minute
-    let after = 0, alive = true, timer = null, fails = 0, busy = false, active = Date.now();
-    const HOT = 250, CALM = 700, HOT_FOR = 60000;
+    let after = 0, alive = true, timer = null, fails = 0, busy = false, again = false, active = Date.now();
+    const HOT = 250, CALM = 700, HOT_FOR = 60000, SAFETY = 3000;
     const t = App.net.makeTransport(async (s) => {
       active = Date.now();
       try { await call('sk_room_send', { p_room: room, p_body: JSON.parse(s) }); }
       catch (e) { App.toast(T('Move not sent, check your connection', 'Zet niet verstuurd, controleer je verbinding')); }
     });
     async function poll() {
-      if (!alive || busy) return;
-      busy = true; clearTimeout(timer);
+      if (!alive) return;
+      if (busy) { again = true; return; } // a signal during a fetch: fetch once more right after
+      busy = true; again = false; clearTimeout(timer);
       try {
         const rows = await call('sk_room_poll', { p_room: room, p_after: after });
         fails = 0;
@@ -107,13 +115,16 @@
         });
       } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
       busy = false;
-      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : Date.now() - active < HOT_FOR ? HOT : CALM);
+      if (!alive) return;
+      if (again) return poll();
+      timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : signal.live() ? SAFETY : Date.now() - active < HOT_FOR ? HOT : CALM);
     }
+    const signal = roomSignal(room, 'room', poll);
     // back in the app: check right away instead of waiting for the slow background timer
     const wake = () => { if (!document.hidden) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
     poll();
-    t.close = () => { alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake); call('sk_room_leave', { p_room: room }).catch(() => {}); };
+    t.close = () => { alive = false; clearTimeout(timer); signal.close(); document.removeEventListener('visibilitychange', wake); call('sk_room_leave', { p_room: room }).catch(() => {}); };
     return t;
   }
 
@@ -121,13 +132,14 @@
       an optional recipient. send(obj, to) with to = player id, or null for everyone. onMessage(fn(body, from)).
       Sends go one after another, so a quick series of moves arrives in order. */
   function partyTransport(room, after) {
-    let alive = true, timer = null, fails = 0, busy = false, chain = Promise.resolve();
+    let alive = true, timer = null, fails = 0, busy = false, again = false, chain = Promise.resolve();
     const handlers = [], closers = [], queue = [];
     const deliver = (m, from) => { if (!handlers.length) queue.push([m, from]); else handlers.slice().forEach((fn) => fn(m, from)); };
-    const closed = () => { if (!alive) return; alive = false; clearTimeout(timer); closers.forEach((fn) => fn()); };
+    const closed = () => { if (!alive) return; alive = false; clearTimeout(timer); signal.close(); closers.forEach((fn) => fn()); };
     async function poll() {
-      if (!alive || busy) return;
-      busy = true; clearTimeout(timer);
+      if (!alive) return;
+      if (busy) { again = true; return; }
+      busy = true; again = false; clearTimeout(timer);
       try {
         const rows = await call('sk_party_poll', { p_room: room, p_after: after });
         fails = 0;
@@ -138,8 +150,11 @@
         });
       } catch (e) { if (++fails === 8) App.toast(T('Lost connection to the server', 'Verbinding met de server is weg')); }
       busy = false;
-      if (alive) timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : 250);
+      if (!alive) return;
+      if (again) return poll();
+      timer = setTimeout(poll, document.hidden ? 3000 : fails ? 2000 : signal.live() ? 3000 : 250);
     }
+    const signal = roomSignal(room, 'party', poll);
     const wake = () => { if (!document.hidden) poll(); };
     document.addEventListener('visibilitychange', wake);
     poll();
@@ -154,14 +169,16 @@
       onClose(fn) { closers.push(fn); },
       close() {
         if (!alive) return;
-        alive = false; clearTimeout(timer); document.removeEventListener('visibilitychange', wake);
+        alive = false; clearTimeout(timer); signal.close(); document.removeEventListener('visibilitychange', wake);
         chain.then(() => call('sk_party_leave', { p_room: room })).catch(() => {});
       },
     };
   }
 
   App.online = {
-    enabled: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()) && navigator.onLine,
+    /** Online play is set up on this installation (whether or not there is a connection right now). */
+    configured: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()),
+    enabled: () => App.online.configured() && navigator.onLine,
     rpc, account, call,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 

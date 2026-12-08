@@ -40,6 +40,8 @@
     added: 'string', // when the game was added, 'YYYY-MM-DD' (changelog in Settings)
     credits: 'string', // optional thanks: inspiration, sounds, word lists or other work by others
     changes: 'object', // changes to the game after it was added: [{ by, date: 'YYYY-MM-DD', what }], oldest first
+    needs: 'object', // ids of other games whose file this game uses (e.g. ['chess']): loaded first (js/core/loader.js)
+    data: 'object', // shared data files this game reads (js/data/<name>.js, e.g. ['dict-nl']): loaded first, into App.DATA
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
@@ -85,7 +87,8 @@
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');
     if (g.cat && !App.CATS[g.cat]) errors.push(`unknown category "${g.cat}" (choose from ${Object.keys(App.CATS).join(', ')})`);
-    if (g.id && App.byId[g.id]) errors.push(`id "${g.id}" is already registered`);
+    // a stub from js/games/meta.js (js/core/loader.js) is replaced by the real game, it doesn't count
+    if (g.id && App.byId[g.id] && typeof App.byId[g.id].mount === 'function') errors.push(`id "${g.id}" is already registered`);
     if (g.score && (!['time', 'points', 'moves'].includes(g.score.unit) || !['min', 'max'].includes(g.score.better))) errors.push('"score" must be { unit: time|points|moves, better: min|max }');
     if (g.daily && !g.score) errors.push('"daily" requires "score"');
     if (g.players && !(g.players.min >= 1 && g.players.max >= g.players.min)) errors.push('"players" must be { min, max }');
@@ -100,7 +103,9 @@
       App.registerErrors = (App.registerErrors || []).concat({ id: g && g.id, errors });
       return false;
     }
-    App.games.push(g);
+    const stub = App.byId[g.id];
+    const at = stub ? App.games.indexOf(stub) : -1;
+    if (at >= 0) App.games[at] = g; else App.games.push(g);
     App.byId[g.id] = g;
     return true;
   };
