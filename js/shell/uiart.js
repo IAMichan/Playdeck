@@ -119,7 +119,7 @@
 
   /** Medal colour per line icon, so achievements have a fixed colour. */
   const MEDAL = { crown: C.yellow, trophy: C.yellow, starFill: C.yellow, star: C.yellow, bolt: C.orange, flame: C.orange, clock: C.blue, flag: C.green, bulb: C.yellow,
-    globe: C.teal, chart: C.purple, check: C.green, users: C.pink, swords: C.red, medal: C.orange, lock: C.purple, restart: C.teal, party: C.pink };
+    globe: C.teal, chart: C.purple, check: C.green, users: C.pink, calendar: C.teal, swords: C.red, medal: C.orange, lock: C.purple, restart: C.teal, party: C.pink };
   function medalSvg(name) {
     const col = MEDAL[name] || C.orange;
     const ic = App.ICONS[name] || App.ICONS.medal || '';

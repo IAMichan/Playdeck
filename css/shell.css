@@ -475,6 +475,49 @@
 .fb-error { margin: 10px 0 0 !important; color: var(--bad) !important; font-size: 13px; font-weight: 600; }
 .fb-error:empty { display: none; }
 
+/* ---------- weekly theme ---------- */
+.ps-week { grid-column: 1 / -1; }
+.week-card { margin: 18px 0; padding: 14px 16px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); }
+.week-card.all { border-color: color-mix(in srgb, var(--ok) 60%, var(--edge)); }
+.wk-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.wk-head .ui-art { width: 40px; height: 40px; flex: none; }
+.wk-head > div { display: flex; flex-direction: column; min-width: 0; }
+.wk-head b { font-weight: 650; }
+.wk-head small { color: var(--muted); font-size: 13px; }
+.wk-list { display: flex; flex-direction: column; gap: 8px; }
+.wk-q { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-align: left; font: inherit; }
+button.wk-q { cursor: pointer; }
+button.wk-q:hover { border-color: var(--line-2); }
+.wk-q.done { background: color-mix(in srgb, var(--ok) 12%, var(--surface)); }
+.wk-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); }
+.wk-ic svg { width: 16px; height: 16px; }
+.wk-q.done .wk-ic { background: var(--ok); border-color: var(--ok); color: #fff; }
+.wk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.wk-main .progress { height: 6px; }
+.wk-n { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.week-card .pg-note { margin: 10px 0 0; }
+.week-note { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line)); }
+.week-note .ui-art { width: 36px; height: 36px; flex: none; }
+.week-note > div { display: flex; flex-direction: column; min-width: 0; }
+.week-note b { font-weight: 620; font-size: 14px; }
+.week-note small { color: var(--ink-2); font-size: 13px; }
+.daily-share { margin-top: 12px; }
+.daily-share .btn { flex: 1; }
+
+/* ---------- share image ---------- */
+.share-card-img { display: block; width: 100%; max-width: 320px; margin: 12px auto; border-radius: 14px; border: 2px solid var(--edge); }
+
+/* ---------- family leaderboard ---------- */
+.fam { display: flex; flex-direction: column; gap: 8px; }
+.fam-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 2px solid var(--edge); border-radius: 14px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; box-shadow: var(--toy); }
+.fam-row.me { background: var(--accent-soft); cursor: default; }
+.fam-rank { flex: none; width: 28px; text-align: center; font-weight: 700; font-size: 18px; }
+.fam-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fam-main b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fam-main small { color: var(--muted); font-size: 12px; }
+.fam-xp { flex: none; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fam .pg-note { margin: 4px 0 0; }
+
 /* ---------- Daily: friends ---------- */
 .friends-note { color: var(--ink-2); cursor: pointer; background: none; border: 0; font: inherit; font-weight: 620; width: 100%; padding: 0; }
 .friends-note[hidden] { display: none; }

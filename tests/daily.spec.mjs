@@ -36,7 +36,7 @@ test('a daily attempt counts once: quitting and starting again does not give a f
   await page.goto('./#/daily');
   await expect(page.locator('.daily-row')).toHaveCount(3);
   // a game without a saved position, so starting again cannot continue the attempt
-  const id = await page.evaluate(() => App.progress.dailyGames().map((g) => g.id).find((x) => !['sudoku', 'murderdoku', 'word-hunt', 'block-fit', 'double-up'].includes(x)));
+  const id = await page.evaluate(() => App.progress.dailyGames().map((g) => g.id).find((x) => !['sudoku', 'murderdoku', 'word-hunt', 'block-fit', 'double-up', 'kakuro', 'letter-lock', 'merge-tiles', 'dice-five'].includes(x)));
   test.skip(!id, 'every daily game today saves its progress');
   await page.goto('./#/daily/' + id);
   await expect(page.locator('.mode-banner.daily')).toContainText('only your first attempt counts');

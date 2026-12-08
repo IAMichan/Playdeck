@@ -263,7 +263,8 @@
     party.players.forEach((p, i) => {
       if (!p.profile) return;
       App.profile.setActive(p.profile);
-      PR.record({ game: 'party', mode: 'party-end', win: party.points[i] === champ.pts, players: party.players.length });
+      const prog = PR.record({ game: 'party', mode: 'party-end', win: party.points[i] === champ.pts, players: party.players.length });
+      if (p.profile === active) S.weekToast(prog);
     });
     App.profile.setActive(active);
     App.confetti(); App.sfx.win(); App.vibrate([10, 40, 10]);

@@ -47,10 +47,14 @@
     key(k) { return 'p:' + App.profile.active().id + ':' + k; },
     get(k, d) { return store.get(App.profile.key(k), d); },
     set(k, v) { store.set(App.profile.key(k), v); },
+    /** Reads a key of any profile on this device (for the family leaderboard). */
+    getFor(id, k, d) { return store.get('p:' + id + ':' + k, d); },
     update(id, patch) { const l = list(); const p = l.find((x) => x.id === id); if (p) Object.assign(p, patch, { updated: Date.now() }); store.set('profiles', l); return p; },
     add(name, avatar, color) {
       const l = list();
-      const p = { id: 'p' + Date.now().toString(36), name: (name || T('Player', 'Speler')).slice(0, 20), avatar: avatar || AVATARS[l.length % AVATARS.length], color: color || COLORS[l.length % COLORS.length], created: Date.now(), updated: Date.now() };
+      let id = 'p' + Date.now().toString(36);
+      while (l.some((x) => x.id === id)) id += 'x'; // two profiles in the same millisecond must not share their progress
+      const p = { id, name: (name || T('Player', 'Speler')).slice(0, 20), avatar: avatar || AVATARS[l.length % AVATARS.length], color: color || COLORS[l.length % COLORS.length], created: Date.now(), updated: Date.now() };
       l.push(p); store.set('profiles', l);
       return p;
     },
