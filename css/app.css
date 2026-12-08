@@ -351,6 +351,10 @@ svg { display: block; }
 .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(10, 10, 12, .42); display: grid; place-items: center; padding: 20px; animation: fade .18s; backdrop-filter: blur(3px); }
 .modal { width: 100%; max-width: 400px; background: var(--surface); border-radius: 22px; border: 1px solid var(--line); box-shadow: var(--shadow-lg); padding: 26px; animation: sheet .28s var(--ease); max-height: 86vh; overflow: auto; }
 .modal.wide { max-width: 520px; }
+.modal-x { position: sticky; top: 0; z-index: 1; float: right; margin: -12px -12px 0 8px; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; border: 1px solid transparent; background: var(--surface); color: var(--muted); cursor: pointer; transition: background .15s, color .15s, transform .1s; }
+.modal-x:hover { background: var(--surface-2); color: var(--ink); }
+.modal-x:active { transform: scale(.94); }
+.modal-x svg { width: 20px; height: 20px; }
 .modal h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: -.025em; font-weight: 680; }
 .modal p { margin: 0 0 8px; color: var(--ink-2); }
 .modal .sub { color: var(--muted); }
