@@ -23,6 +23,22 @@ That creates `js/games/spaceship.js` and adds the game to the registry. Your Git
 credits with your game, in the changelog and on the credits page. Built on someone else's work (sounds, a word list,
 a game idea)? Thank them in `credits`. The game contract lives in `js/core/registry.js`, and `ctx` (the only API a game uses) in `js/core/context.js`.
 
+## Improving an existing game
+
+Changed how a game plays or looks (a new mode, levels, a better computer opponent, a redesign)? Add a line at the
+end of `changes` in that game's file, so your name shows up with the game:
+
+```js
+changes: [
+  { by: 'your-github-name', date: '2026-12-09', what: T('Added a hard mode', 'Moeilijke stand toegevoegd') },
+],
+```
+
+`by` is your GitHub username (or a list), `date` the day of the change and `what` one short sentence in both
+languages. Each pull request gets its own line, so a game that has been improved often can have a long list: the
+game's settings (the gear at the top of the game) show all of it as a timeline. Small fixes such as a typo or a
+one-line bug fix don't need a line. `node tools/check.mjs` checks the format.
+
 ## Languages
 
 English is the default language and Dutch can be selected in Settings. All UI text is written as

@@ -2,7 +2,8 @@
 /* Check before you publish:  node tools/check.mjs
    - syntax of all JavaScript
    - every game in js/games/registry.js has a file, and every game file is in the list
-   - every game names its maker (by) and the day it was added (added), for the changelog and credits
+   - every game names its maker (by) and the day it was added (added), for the changelog and credits,
+     and every later change to a game (changes) names who made it, when and what changed
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -50,6 +51,14 @@ try {
     const by = [].concat(g.by || []);
     if (!by.length || by.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${g.id}.js: set "by" to your GitHub username (or a list of them), for the credits`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(g.added || '')) errors.push(`${g.id}.js: set "added" to the date you added the game, as 'YYYY-MM-DD', for the changelog`);
+    if (g.changes != null && !Array.isArray(g.changes)) errors.push(`${g.id}.js: "changes" must be a list of { by, date, what }`);
+    [].concat(g.changes || []).forEach((c, i) => {
+      const at = `${g.id}.js: changes[${i}]`, cb = [].concat((c && c.by) || []);
+      if (!cb.length || cb.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${at}: set "by" to your GitHub username (or a list of them)`);
+      if (!c || !/^\d{4}-\d{2}-\d{2}$/.test(c.date || '')) errors.push(`${at}: set "date" to the day of the change, as 'YYYY-MM-DD'`);
+      if (!c || typeof c.what !== 'string' || !c.what.trim()) errors.push(`${at}: say in "what" what you changed, in both languages with T()`);
+      else if (g.added && c.date && c.date < g.added) errors.push(`${at}: "date" is before the game was added (${g.added})`);
+    });
   }
   renderIndex(html);
 } catch (e) { errors.push('welcome page: ' + e.message); }

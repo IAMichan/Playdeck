@@ -43,3 +43,59 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await expect(page.locator('.modal-bg')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('the contract checks the changes to a game', async ({ page }) => {
+  await page.goto('./#/');
+  const base = { id: 'zz', name: 'Z', cat: 'puzzle', desc: 'd', icon: '', by: 'IAMichan', added: '2026-12-07' };
+  const errs = (changes) => page.evaluate(([b, c]) => App.validateGame(Object.assign({}, b, { mount() {}, changes: c })), [base, changes]);
+  expect(await errs([{ by: 'someone', date: '2026-12-09', what: 'Hard mode' }, { by: ['a', 'b'], date: '2026-12-10', what: 'Levels' }])).toEqual([]);
+  const bad = (await errs([{ by: 'not a name', date: '9-12-2026', what: '', extra: 1 }])).join(' ');
+  for (const k of ['.by', '.date', '.what', '"extra"']) expect(bad).toContain(k);
+  expect((await errs('x')).join(' ')).toContain('"changes"');
+});
+
+test('the gear in a game shows its settings, its makers and every change', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/sudoku');
+  await page.evaluate(() => {
+    App.byId.sudoku.changes = Array.from({ length: 6 }, (_, i) => ({ by: i % 2 ? 'helper-one' : ['helper-two', 'IAMichan'], date: '2026-12-1' + i, what: 'Change ' + (i + 1) }));
+  });
+  await page.getByRole('button', { name: 'Game settings' }).click();
+  const dlg = page.locator('.modal');
+  await expect(dlg.locator('.gs-head h2')).toHaveText('Sudoku');
+  await expect(dlg.locator('.opt-pills button').first()).toBeVisible(); // the difficulty is there too
+  // makers: the maker first, then the others by number of changes
+  await expect(dlg.locator('.gc-person')).toHaveCount(3);
+  await expect(dlg.locator('.gc-person').first()).toContainText('@IAMichan');
+  await expect(dlg.locator('.gc-person').first()).toContainText('Maker · 3 changes');
+  await expect(dlg.locator('.gc-count')).toHaveText('6 changes');
+  // timeline: newest first, folded after four, the day the game was added at the bottom
+  await expect(dlg.locator('.gc-change').first()).toContainText('Change 6');
+  await expect(dlg.locator('.gc-change')).toHaveCount(5);
+  await dlg.getByRole('button', { name: 'Show all 6 changes' }).click();
+  await expect(dlg.locator('.gc-change')).toHaveCount(7);
+  await expect(dlg.locator('.gc-birth')).toContainText('Added the game to Playdeck');
+  await expect(dlg.locator('.gc-change a', { hasText: '@helper-one' }).first()).toHaveAttribute('href', 'https://github.com/helper-one');
+  await dlg.getByRole('button', { name: 'Done' }).click();
+
+  // the help dialog names the others too, and the changelog and credits count the changes
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.locator('.made-by')).toContainText('improved by @helper-one and @helper-two');
+  await page.locator('.made-by').getByRole('button', { name: 'All credits' }).click();
+  await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText('3 changes');
+  await expect(page.locator('.pg-sec', { hasText: 'Improved by' }).locator('.cr-maker')).toHaveCount(2);
+  await page.getByRole('button', { name: 'New games' }).click();
+  await expect(page.locator('.cl-row.cl-change')).toHaveCount(6);
+  await expect(page.locator('.cl-row.cl-change').first()).toContainText('Changed by @helper-one');
+  expect(errors).toEqual([]);
+});
+
+test('a game without settings still has the gear, with its makers', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./#/block-fit');
+  await page.getByRole('button', { name: 'Game settings' }).click();
+  await expect(page.locator('.modal .opt-list')).toHaveCount(0);
+  await expect(page.locator('.modal .gc-person')).toContainText('@IAMichan');
+  await expect(page.locator('.modal .gc-birth')).toBeVisible();
+});

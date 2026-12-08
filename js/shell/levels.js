@@ -235,8 +235,7 @@
     return h('div', { class: 'mode-banner level' }, S.art('flag'),
       h('span', { class: 'mb-two' }, h('b', null, 'Levels'), h('small', null, t.passed + '/' + t.count + T(' passed · ', ' gehaald · ') + t.stars + ' ★')),
       h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, T('Map', 'Kaart')),
-      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? T('Play again', 'Opnieuw') : 'Level ' + top),
-      h('button', { class: 'btn sm lb-gear', title: T('Settings', 'Instellingen'), 'aria-label': T('Settings', 'Instellingen'), 'aria-haspopup': 'dialog', onclick: (e) => S.openGameOptions(game, e.currentTarget.closest('.stage')) }, App.icon('settings')));
+      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? T('Play again', 'Opnieuw') : 'Level ' + top));
   };
 
   /* ---------- end screen of a level ---------- */
