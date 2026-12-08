@@ -117,6 +117,7 @@
 
   App.register({
     id: 'merge-tiles',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),

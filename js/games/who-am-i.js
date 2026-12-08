@@ -160,6 +160,7 @@
 
   App.register({
     id: 'who-am-i',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Who am I?', 'Wie ben ik?'),
     cat: 'trivia',
     desc: T('Phone on your forehead, the others give hints: tilt down when you guess it.', 'Telefoon op je voorhoofd, de rest geeft hints: kantel omlaag als je het raadt.'),
