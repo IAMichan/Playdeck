@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors as watchAll, skipIntros } from './helpers.mjs';
+import { watchErrors as watchAll, skipIntros, loadGames } from './helpers.mjs';
 
 /** Page errors, ignoring registration problems of other games (they have their own tests). */
 function watchErrors(page) {
@@ -50,6 +50,7 @@ test.describe('checkers', () => {
   test('rules: maximum capture, flying kings and English men', async ({ page }) => {
     await skipIntros(page);
     await page.goto('./#/checkers');
+    await loadGames(page, ['checkers']);
     const r = await page.evaluate(() => {
       const R = App.byId.checkers.rules;
       const st = (n, v, pieces) => { const b = Array(n * n).fill(0); for (const [i, x] of pieces) b[i] = x; return { n, v, b, turn: 0, hm: 0, h: [1], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0] }; };
@@ -71,6 +72,7 @@ test.describe('checkers', () => {
   test('rules: the 16- and 5-move endgame counts (international)', async ({ page }) => {
     await skipIntros(page);
     await page.goto('./#/checkers');
+    await loadGames(page, ['checkers']);
     const r = await page.evaluate(() => {
       const R = App.byId.checkers.rules;
       const st = (n, v, pieces, turn = 0, eg) => { const b = Array(n * n).fill(0); for (const [i, x] of pieces) b[i] = x; const s = { n, v, b, turn, hm: 0, h: [1], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0] }; if (eg) s.eg = eg; return s; };
@@ -125,6 +127,7 @@ test.describe('checkers', () => {
     test(`a full computer game ends (${variant})`, async ({ page }) => {
       await skipIntros(page);
       await page.goto('./#/checkers');
+      await loadGames(page, ['checkers']);
       const out = await page.evaluate((variant) => {
         const R = App.byId.checkers.rules, rng = App.makeRng(5);
         let s = R.setup(App.makeRng(1), { variant }, 2), r = null, plies = 0, slowest = 0;

@@ -56,6 +56,24 @@
     ]);
   }
 
+  /** Lazy loading (js/core/loader.js): the editor, check and thumbnails live in the game files. When some of these
+      games aren't loaded yet, show "Loading…", load them and call again(); returns true while that happens. */
+  function waitFor(root, ids, again) {
+    const need = [...new Set(ids)].filter((id) => App.byId[id] && App.loaded && !App.loaded(App.byId[id]));
+    if (!need.length) return false;
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    Promise.all(need.map(App.loadGame)).then((games) => {
+      if (location.hash !== at) return;
+      if (games.every(Boolean)) return again();
+      App.toast(navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+      S.go(at.startsWith('#/make') ? '#/' : '#/make');
+    });
+    return true;
+  }
+  /** Load these games quietly, then call done (for lists that fill in later, like the gallery). */
+  const ensure = (ids) => Promise.all([...new Set(ids)].filter((id) => App.byId[id] && App.loaded && !App.loaded(App.byId[id])).map(App.loadGame));
+
   /* ---------- #/make ---------- */
   S.screens.make = function (root, param) {
     if (param) {
@@ -63,6 +81,7 @@
       if (!game || !C.has(game)) { S.go('#/make'); return; }
       return startDraft(root, game);
     }
+    if (waitFor(root, C.drafts().map((d) => d.game), () => S.screens.make(root, param))) return;
     const games = C.games();
     const drafts = C.drafts();
     const mine = h('div', { class: 'mk-list' });
@@ -127,6 +146,7 @@
     const d = C.draft(id);
     const game = d && App.byId[d.game];
     if (!d || !game || !C.has(game)) { App.toast(T('This draft no longer exists', 'Dit concept bestaat niet meer')); S.go('#/make'); return; }
+    if (waitFor(root, [d.game], () => S.screens.edit(root, id))) return;
     App.injectCss(game.id, game.css);
     if (game.create.css) App.injectCss(game.id + ':create', game.create.css);
 
@@ -238,6 +258,7 @@
     const d = C.draft(id);
     const game = d && App.byId[d.game];
     if (!d || !game) { S.go('#/make'); return; }
+    if (waitFor(root, [d.game], () => S.screens.test(root, id))) return;
     const errors = (() => { try { return game.create.validate(d.data) || []; } catch (e) { return ['?']; } })();
     if (errors.length) { App.toast(T('Fix the rules first', 'Los eerst de regels op')); S.go('#/edit/' + id); return; }
     const hash = C.fingerprint(d.data);
@@ -290,12 +311,14 @@
       busy = true; more.hidden = true;
       if (!offset) grid.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
       C.online.gallery(sort, filter, offset).then((rows) => {
-        if (!offset) grid.replaceChildren();
         const list = (rows || []).filter((r) => App.byId[r.game] && C.has(App.byId[r.game]));
+        return ensure(list.map((r) => r.game)).then(() => list.filter((r) => App.loaded(App.byId[r.game]))).then((list) => {
+        if (!offset) grid.replaceChildren();
         list.forEach((r, i) => grid.appendChild(card(r, i)));
         if (!offset && !list.length) grid.appendChild(h('div', { class: 'empty' }, h('p', null, T('Nothing here yet. Be the first!', 'Hier staat nog niets. Wees de eerste!')), h('button', { class: 'btn primary', onclick: () => S.go(filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een'))));
         offset += (rows || []).length;
         more.hidden = (rows || []).length < 24;
+        });
       }).catch((e) => { grid.replaceChildren(h('div', { class: 'empty' }, h('p', null, errorText(e)), h('button', { class: 'btn', onclick: () => load(true) }, T('Try again', 'Opnieuw proberen')))); })
         .finally(() => { busy = false; });
     }
@@ -337,6 +360,7 @@
 
     function render(c, me) {
       const game = App.byId[c.game];
+      if (!App.loaded(game)) { App.loadGame(game).then((g) => { if (g && box.isConnected) render(c, me); }); return; }
       const likes = h('span', null, String(c.likes || 0));
       let liked = !!(me && me.liked);
       const likeBtn = h('button', { class: 'btn' + (liked ? ' on' : ''), 'aria-pressed': String(liked), onclick: async () => {
@@ -407,6 +431,8 @@
       return;
     }
     const game = App.byId[c.game];
+    if (game && waitFor(root, [c.game], () => showLocal(root, code))) return;
+    if (!game || !C.has(game)) { S.go('#/gallery'); return; }
     const check = C.check(game, { title: c.title, data: c.data, proof: null });
     // a link can be made by hand: only the rules and the solution count; 'beaten' cannot be proven from a link
     const broken = check.items.some((i) => i.state === 'fail' && i.id !== 'title');
@@ -441,6 +467,7 @@
     }
     const game = App.byId[c.game];
     if (!game || !C.has(game)) { S.go('#/gallery'); return; }
+    if (waitFor(root, [c.game], () => S.screens.play(root, code))) return;
     // a link carries the creation itself and can be made by hand: play it only when it passes the check
     if (local && C.check(game, { title: c.title || '--', data: c.data }).items.some((i) => i.state === 'fail')) { S.go('#/c/' + code); return; }
     if (!local && C.online.enabled()) C.online.play(code).catch(() => {});

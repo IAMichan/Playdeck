@@ -1,11 +1,15 @@
 /* Service worker: makes Playdeck fully offline.
-   - On install: caches the shell and every game from js/games/registry.js.
-   - After that stale-while-revalidate: serve from the cache, update in the background.
+   - On install: caches the shell and every game from js/games/registry.js. Files whose hash (HASHES) is the same as
+     in the previous version are copied from its cache: an update only downloads what really changed.
+   - After that cache first: a published version never changes, so its files come from the cache without asking the
+     network (a new version arrives as a new sw.js). Without HASHES (in the repository, 'dev') it is
+     stale-while-revalidate: serve from the cache, update in the background.
    - Own files only (GET, same origin); traffic to the server always goes live.
-   VERSION stays 'dev' in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
-   of all site files here (tools/version.mjs). Don't edit this line by hand. */
+   VERSION stays 'dev' and HASHES stays {} in the repository: tools/build.mjs and tools/serve.mjs fill in a hash
+   of all site files and one per cached file here (tools/version.mjs, tools/hashes.mjs). Don't edit these lines by hand. */
 const VERSION = 'dev';
-importScripts('js/games/registry.js');
+const HASHES = {};
+importScripts('js/games/registry.js', 'js/core/idb.js');
 const META = 'playdeck-meta';
 
 const SHELL = [
@@ -13,18 +17,22 @@ const SHELL = [
   'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
   'js/boot.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
-  'js/core/registry.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
+  'js/core/registry.js', 'js/core/idb.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
-  'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/creator.js', 'js/core/loader.js', 'js/core/cloud.js',
+  'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/creator.js', 'js/core/loader.js', 'js/core/cloud.js', 'js/core/realtime.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
-  'js/games/registry.js',
+  'js/games/registry.js', 'js/games/meta.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
   'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/credits.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
+const DATA = (self.PLAYDECK_DATA || []).map((name) => 'js/data/' + name + '.js');
 
-const ALL = SHELL.concat(GAMES);
+const ALL = SHELL.concat(DATA, GAMES);
 const OWN = (k) => k !== META && k !== VERSION;
+const PINNED = Object.keys(HASHES).length > 0; // a published version: its files are fixed
+const IS_FILE = new Set(ALL);
+const MANIFEST = '__hashes'; // in every version's cache: the HASHES its files were cached with
 // Plane Wi-Fi or a hotel network without internet can let a request hang for minutes: give up in time.
 function timed(req, ms) {
   const ctl = new AbortController();
@@ -53,6 +61,22 @@ async function fill(cache, list) {
   }));
   return missing;
 }
+/** Copies the files that didn't change from an older version's cache; returns the files still to download. */
+async function reuse(cache, list) {
+  if (!PINNED) return list;
+  const todo = new Set(list);
+  for (const k of (await caches.keys()).filter(OWN)) {
+    const old = await caches.open(k);
+    const m = await old.match(MANIFEST);
+    const was = m ? await m.json().catch(() => ({})) : {};
+    for (const u of [...todo]) {
+      if (!HASHES[u] || was[u] !== HASHES[u]) continue;
+      const res = await old.match(u, { ignoreSearch: true });
+      if (res) { await cache.put(u, res); todo.delete(u); }
+    }
+  }
+  return [...todo];
+}
 /** Which files of the app are not in the cache (yet). */
 async function missingFiles() {
   const cache = await caches.open(VERSION);
@@ -64,7 +88,8 @@ async function missingFiles() {
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(VERSION);
-    const missing = await fill(cache, ALL);
+    const missing = await fill(cache, await reuse(cache, ALL));
+    if (PINNED) await cache.put(MANIFEST, new Response(JSON.stringify(HASHES), { headers: { 'Content-Type': 'application/json' } }));
     // An update with a file missing (a bad connection) waits: the previous, complete version keeps
     // working offline and the browser tries the update again later. Old and new files are never mixed.
     // A first install carries on with what it has; the app fills the gaps later (message 'repair').
@@ -86,10 +111,15 @@ self.addEventListener('activate', (e) => {
 /* Messages from the app, answered over the MessageChannel port:
    - { type: 'version' } → { version } (Settings > App update)
    - { offline: 'status' } → { total, missing: [...] }: is everything on the device?
-   - { offline: 'repair' } → the same, after fetching what is missing */
+   - { offline: 'repair' } → the same, after fetching what is missing
+   - { outbox: 'send' } → { left }: send the waiting moves now, as Background Sync would (tests, and browsers without it) */
 self.addEventListener('message', (e) => {
   if (!e.ports || !e.ports[0]) return;
   if (e.data && e.data.type === 'version') { e.ports[0].postMessage({ version: VERSION }); return; }
+  if (e.data && e.data.outbox === 'send') {
+    e.waitUntil(sendOutbox().catch(() => {}).then(() => self.PlaydeckDB.all('outbox')).then((r) => e.ports[0].postMessage({ left: r.length }), (err) => e.ports[0].postMessage({ error: String(err) })));
+    return;
+  }
   const kind = e.data && e.data.offline;
   if (!kind) return;
   e.waitUntil((async () => {
@@ -120,6 +150,8 @@ self.addEventListener('fetch', (e) => {
     const nav = req.mode === 'navigate';
     const key = nav ? './' : req;
     const hit = clean(await cache.match(key, { ignoreSearch: true }));
+    // a published version: a cached file is final, no need to ask the network again
+    if (hit && PINNED && (nav || IS_FILE.has(url.pathname.slice(new URL(self.registration.scope).pathname.length)))) return hit;
     const fresh = timed(req, hit ? 30000 : 8000).then((res) => {
       if (res && res.ok && res.type === 'basic' && !res.redirected) cache.put(key, res.clone());
       return res;
@@ -179,7 +211,36 @@ self.addEventListener('push', (e) => {
   })());
 });
 
-self.addEventListener('periodicsync', (e) => { if (e.tag === 'turns') e.waitUntil(checkTurns().catch(() => {})); });
+/* ---------- At your pace: moves made without a connection ----------
+   The app copies every move in its outbox to IndexedDB (js/shell/turns.js, js/core/idb.js), with the player's id and
+   secret. With Background Sync (Chrome and Edge) the browser wakes the service worker as soon as there is a
+   connection, also with the app closed, and the moves go out here through sk_async_move_secret, oldest first. That
+   function takes the same move only once, so it doesn't matter whether the app or the service worker is first.
+   A move the server turns down (the game changed in the meantime) stays: the app sorts it out when it opens. */
+async function sendOutbox() {
+  const recs = (await self.PlaydeckDB.all('outbox')).map(([k, v]) => Object.assign({ k }, v)).sort((a, b) => a.at - b.at || a.n - b.n);
+  const stuck = new Set(); // per game: after one move fails, the later ones wait
+  let retry = false;
+  for (const r of recs) {
+    const g = r.profile + '|' + r.game;
+    if (stuck.has(g)) continue;
+    let res = null;
+    try {
+      res = await timed(new Request(r.url.replace(/\/$/, '') + '/rpc/sk_async_move_secret', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: r.key, Authorization: 'Bearer ' + r.key },
+        body: JSON.stringify({ p_id: r.player, p_secret: r.secret, p_game: r.game, p_n: r.n, p_move: r.mv, p_next: r.next, p_winner: r.winner }),
+      }), 15000);
+    } catch (_err) { /* no connection */ }
+    if (res && res.ok) { await self.PlaydeckDB.del('outbox', r.k); continue; }
+    stuck.add(g);
+    if (!res || res.status >= 500) retry = true;
+  }
+  if (retry) throw new Error('outbox: try again later'); // the browser retries the sync later
+}
+self.addEventListener('sync', (e) => { if (e.tag === 'pd-outbox') e.waitUntil(sendOutbox()); });
+
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'turns') e.waitUntil(Promise.all([checkTurns().catch(() => {}), sendOutbox().catch(() => {})])); });
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

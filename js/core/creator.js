@@ -88,7 +88,8 @@
       if (c.sizes != null && !Array.isArray(c.sizes)) e.push('"create.sizes" must be a list of [value, label]');
       return e;
     },
-    has: (game) => !!(game && isSpec(game.create)),
+    // a game that is not loaded yet (a stub from js/games/meta.js) only carries { check }: load it before using the editor
+    has: (game) => !!(game && (isSpec(game.create) || (App.loaded && !App.loaded(game) && game.create && KINDS.includes(game.create.check)))),
     games: () => App.games.filter((g) => creator.has(g)),
 
     /* drafts */

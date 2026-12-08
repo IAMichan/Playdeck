@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['hangman', 'letter-lock', 'word-search', 'word-hunt', 'word-duel']));
 
 /* Make for the word games: hangman, letter-lock, word-search, word-hunt and word-duel.
    Per game: a valid creation passes the check, broken, damaged and rude ones don't, the editor shows it as ready,

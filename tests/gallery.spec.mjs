@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['murderdoku']));
 
 /* The gallery with a simulated Infaris Auth and Data API: browse, sort, open, like, report, play and finish a
    creation; publishing asks you to sign in first. The real SQL lives in server/schema.sql (sk_gallery, sk_creation_*). */

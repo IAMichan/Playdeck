@@ -2,6 +2,7 @@
 (function (App) {
   'use strict';
   const T = App.T;
+  const { h } = App;
   const S = App.shell;
   const root = document.getElementById('app');
 
@@ -36,6 +37,20 @@
     if (head === 'welcome') { S.welcome.show(); root.replaceChildren(S.topbar(null), S.renderHome()); return; }
     // the welcome page stays when opened without a hash; every other route goes to the app
     if (!(S.welcome.active() && path === '')) S.welcome.hide();
+    // a route that names a game which isn't loaded yet (#/chess/levels, #/online/chess, #/turns/new/chess …):
+    // load it first, so every screen gets the real game. A game route itself shows its loading state (S.mount).
+    const need = path.split('/').filter((p, i) => (i > 0 || rest[0]) && App.byId[p] && !App.loaded(App.byId[p]));
+    if (need.length) {
+      const at = location.hash;
+      root.replaceChildren(S.topbar(App.byId[need[0]]), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+      Promise.all(need.map(App.loadGame)).then((games) => {
+        if (location.hash !== at) return;
+        if (games.every(Boolean)) return route();
+        App.toast(navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+        S.go('#/');
+      });
+      return;
+    }
     const game = App.byId[head];
     const screen = head === 'friends' && param ? S.screens.friendlink : S.screens[head];
     document.title = (game ? game.name : TITLES[head] || '') + (game || TITLES[head] ? ' · ' : '') + 'Playdeck';

@@ -6,11 +6,30 @@
   const S = App.shell;
   const T = App.T;
   let current = null; // { game, ctx }
+  let waiting = 0; // increases with every mount and unmount: a game that finishes loading late doesn't start any more
 
   S.current = () => current;
 
+  /** A game that isn't loaded yet (js/core/loader.js): a short loading state, then the real mount.
+      If the game file can't be fetched (offline before it was ever cached) the player gets a clear message. */
+  function mountLater(game, root, session) {
+    const ticket = ++waiting;
+    root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, h('div', { class: 'stage' },
+      h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, S.gameIcon(game), h('p', null, T('Loading…', 'Laden…'))))));
+    App.loadGame(game.id).then((real) => {
+      if (ticket !== waiting || current) return;
+      if (real) return S.mount(real, root, session);
+      root.querySelector('.loading-game')?.replaceChildren(S.gameIcon(game),
+        h('p', null, navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.')),
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => mountLater(game, root, session) }, T('Try again', 'Opnieuw proberen')),
+          h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
+    });
+  }
+
   /** session: { mode, seed?, options?, date?, duel?, players?, net? } (solo by default) */
   S.mount = function (game, root, session) {
+    if (!App.loaded(game)) return mountLater(game, root, session);
+    waiting++;
     // 'Surprise me' on the home screen picks the game and then routes here: that round earns a bonus
     session = session || (S.pendingSurprise === game.id ? { mode: 'solo', surprise: true } : { mode: 'solo' });
     S.pendingSurprise = null;
@@ -91,6 +110,7 @@
   }
 
   S.unmount = function () {
+    waiting++;
     if (current) { current.ctx._cleanup(); current = null; }
     document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   };

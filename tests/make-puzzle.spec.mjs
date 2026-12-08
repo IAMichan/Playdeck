@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['lights-out', 'sliding-puzzle', 'link-up', 'codebreaker', 'minesweeper']));
 
 /* Make for Lights Out, Sliding Puzzle, Link Up, Codebreaker and Minesweeper: a creation built in code passes the check,
    a broken one does not, the editor opens it, and shared with a link it plays to the end. */

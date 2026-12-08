@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['chess-puzzles', 'escape-room']));
 
 /* Make for Chess Puzzles ('unique': the first move is the only one that forces mate) and Escape room ('beaten': the
    maker plays it out in Test). Valid and broken creations through App.creator.check, then the editors and playing

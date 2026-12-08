@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['sudoku', 'kakuro', 'binairo', 'nonogram']));
 
 /* Make for the logic puzzles (sudoku, kakuro, binairo, nonogram): a creation built in code passes the check,
    a broken or ambiguous one fails (and the editor marks where), and a shared link plays to the end. */

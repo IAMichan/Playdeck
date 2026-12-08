@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['quiz', 'who-am-i', 'word-spies', 'draw-guess', 'memory']));
 
 /* Make your own for the party and content games: quiz, who-am-i, word-spies, draw-guess and memory.
    Per game: a valid creation passes the check, broken and rude ones fail, the editor opens and edits it,

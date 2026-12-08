@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['ricochet', 'little-bot', 'transit', 'alchemy', 'block-fit']));
 
 /* Make: levels of your own for Ricochet, Little Bot, Transit, Alchemy and Block Fit.
    Per game: a creation built here passes the check, a broken one fails, and a shared link plays it. */

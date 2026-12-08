@@ -15,7 +15,7 @@
       h('header', { class: 'topbar game-top' }, h('div', { class: 'wrap' },
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), onclick: () => (opts.back ? opts.back() : S.go('#/')) }, icon('back')),
         h('div', { class: 'game-title' }, h('b', null, title), sub ? h('small', null, sub) : null),
-        h('div', { class: 'spacer' }), opts.actions || null)),
+        h('div', { class: 'spacer' }), S.syncChip(), opts.actions || null)),
       h('main', { class: 'page' }, h('div', { class: 'page-wrap' }, body)));
     window.scrollTo(0, 0);
   };

@@ -245,7 +245,7 @@
         if (got[a.id]) return;
         if (a.game && a.game !== ev.game) return;
         let ok = false;
-        try { ok = a.test(ev, s); } catch (e) {}
+        try { ok = typeof a.test === 'function' && a.test(ev, s); } catch (e) {} // no test: the game isn't loaded (yet)
         if (ok) { got[a.id] = Date.now(); newAch.push(a); }
       });
       P.set('ach', got);

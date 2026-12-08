@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { skipIntros, watchErrors } from './helpers.mjs';
+import { skipIntros, watchErrors, autoLoad } from './helpers.mjs';
+
+// these tests read the games' editors directly: load the game files (lazy loading, js/core/loader.js)
+test.beforeEach(({ page }) => autoLoad(page, ['scrap-climb', 'snake', 'sky-hopper', 'brick-breaker']));
 
 /* Make for the arcade games (Scrap Climb, Brick Breaker, Snake, Sky Hopper): a map built in code passes the check once it
    has been beaten, a broken one is refused by the rules, and a shared link plays without errors. */

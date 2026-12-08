@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, skipIntros } from './helpers.mjs';
+import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Dice Five and Merge: a full solo game of Dice Five with real clicks, a game together on one device,
    the scoring rules, and Merge played with the keyboard, including deterministic spawns per seed. */
@@ -8,10 +8,12 @@ async function open(page, hash = '#/') {
   await skipIntros(page);
   await page.goto('./' + hash);
   await expect(page.locator('#app .topbar')).toBeVisible();
+  await loadGames(page, ['dice-five', 'merge-tiles']); // their rules come with the game files
 }
 
 /** Mounts a game with a fixed session and records what it passes to ctx.finish in window.__fin. */
 async function mount(page, id, session) {
+  await loadGames(page, [id]);
   await page.evaluate(({ id, session }) => {
     window.__fin = null;
     App.shell.mount(App.byId[id], document.getElementById('app'), Object.assign(session.mode === 'duel' ? { duel: { name: 'Rival', avatar: 'R', win: true, score: 1 } } : {}, session, { onFinish: (o) => { window.__fin = o; } }));

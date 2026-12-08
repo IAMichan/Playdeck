@@ -4,7 +4,7 @@ import { skipIntros, watchErrors } from './helpers.mjs';
 /* Make: every game with an editor starts one without errors, and a Murderdoku case goes the whole way:
    build → check (exactly one solution) → test → share with a link → play it. The gallery itself needs the server. */
 
-const creatorGames = (page) => page.evaluate(() => App.creator.games().map((g) => ({ id: g.id, sizes: (g.create.sizes || []).length })));
+const creatorGames = (page) => page.evaluate(() => App.creator.games().map((g) => ({ id: g.id })));
 
 test('every game with an editor opens it, and its blank creation is checked without errors', async ({ page }) => {
   const errors = watchErrors(page);
@@ -13,8 +13,9 @@ test('every game with an editor opens it, and its blank creation is checked with
   const games = await creatorGames(page);
   expect(games.length).toBeGreaterThan(0);
   for (const g of games) {
-    await page.goto('./#/make/' + g.id);
-    if (g.sizes) await page.locator('.mk-sizes .btn').first().click();
+    await page.goto('./#/make/' + g.id); // the app loads the game file itself (lazy loading)
+    await page.waitForFunction((id) => App.loaded(App.byId[id]), g.id);
+    if (await page.evaluate((id) => (App.byId[id].create.sizes || []).length, g.id)) await page.locator('.mk-sizes .btn').first().click();
     await expect(page).toHaveURL(/#\/edit\//);
     await expect(page.locator('.mk-stage')).not.toBeEmpty();
     await expect(page.locator('.mk-check li').first()).toBeVisible();

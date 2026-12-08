@@ -51,7 +51,8 @@ js/core/                 no UI screens, only building blocks
   net.js · qr.js         transports (Nearby via WebRTC + QR) and QR codes
   online.js              connection to the server (friends, rooms, leaderboards)
   loader.js              loads all games from js/games/registry.js
-js/games/registry.js     THE list of games (one line per game)
+js/games/registry.js     THE list of games (one line per game), plus PLAYDECK_DATA: shared data files
+js/data/<name>.js        shared data, such as the dictionaries of Word Duel and Word Board
 js/games/<id>.js         one file per game
 js/shell/                screens: home, game, results, daily, duel, profile, game night, lobby
   turns.js               At your pace: games, invitations and turn notifications
@@ -108,8 +109,16 @@ App.register({
     { by: 'your-github-name', date: '2026-12-09', what: T('Added a hard mode', 'Moeilijke stand toegevoegd') },
   ],                            //   → shown in the game's settings (gear at the top), the changelog and the credits
   art: '<rect .../>',           // custom illustrated icon (viewBox 0 0 48 48); otherwise from js/shell/gameart.js
+  needs: ['chess'],             // only if your file uses another game's file (App.chess): that one loads first
+  data: ['dict-nl'],            // shared data files your game reads (js/data/<name>.js → App.DATA['dict-nl']), loaded first;
+                                //   list new ones in PLAYDECK_DATA in js/games/registry.js
 });
 ```
+
+**Games load lazily.** The build (`tools/meta.mjs`) runs every game once and writes the data fields above into
+`js/games/meta.js`; the app starts on that alone and only loads `js/games/<id>.js` when the game opens. So keep
+`name`, `desc`, `levels.count`/`worlds` and `achievements` (without `test`) plain data that doesn't depend on
+anything outside your file, and don't read another game's file at load time without `needs`.
 
 Every game automatically gets achievements for playing and winning, and with `levels` also for levels and stars.
 In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.rng` and the options are fixed,
@@ -211,9 +220,13 @@ which is loaded before everything else:
 - Every player has an Infaris Auth identity: the account they sign in with, or otherwise an anonymous account of the device (created on the first online action). All `sk_*` functions are SECURITY INVOKER; RLS policies on the tables decide what a user may do (`auth.uid()` = a player's `owner_id`). Only leaderboards and counts also work without a token (role anon).
 - A player moves to another user (signing in, new device) with their secret via `sk_claim`; the secret is stored hashed in the database.
 - `js/config.js` only contains the public (publishable) key. Never put a secret key in the code.
-- At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign` and `_inbox` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
+- At your pace uses the table `sk_async` and the functions `sk_async_create`, `_join`, `_list`, `_get`, `_move`, `_resign`, `_inbox` and `_move_secret` (expose them in the Data API); `sk_async_row` stays closed. The server guards whose turn it is and the order of the moves; the game rules run in the app.
 - Turn notifications: in the app (home screen, toast, app badge), as a system notification while Playdeck is open in the background, and as a real push notification when the app is closed, also on iPhone (Playdeck on the Home Screen, iOS 16.4 or newer).
 - Push service: a trigger on `sk_async` puts messages in `sk_push_queue`; the private edge function `server/functions/turn-push` (Deno, no dependencies) sends them every minute as Web Push with VAPID. Configuration in `server/infaris.toml`, deploy with `infaris-guard hosting dev push --file server/infaris.toml`. In the Data API: `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_push_take` and `sk_push_forget` (the last two only with the function's token). Secrets only on Hosting: `infaris-guard hosting functions secrets set turn-push PUSH_TOKEN --value-stdin` and likewise `VAPID_PRIVATE_JWK`; the hash of the token is in `sk_push_config`. The public VAPID key is in `js/config.js`.
+
+- Realtime (`js/core/realtime.js`, no SDK): one WebSocket to Infaris Hosting Realtime, address in `js/config.js` (`online.realtime`, from `infaris-guard hosting db realtime <db> --json`). It publishes `sk_messages`, `sk_rooms`, `sk_async` and `sk_cloud`, and is used only as a signal: on a change the app fetches the news through the usual `sk_*` functions right away. Polling stays as the safety net, just much slower while Realtime is live (rooms 3 s, an open game 30 s, the inbox 5 min, the cloud every 5 min), so a blocked WebSocket only makes things slower. Channels are private (topics `pd:…`, policy `pd_realtime_read` on `realtime.messages`) and every change passes the RLS of its table; subscriptions filter on the player's own rows. Check with `infaris-guard hosting db realtime lint <db>`.
+- Moves from the background: a move made without a connection waits in the outbox (localStorage, with a copy in IndexedDB for the service worker). Where the browser has Background Sync (Chrome, Edge, Android) the service worker sends it as soon as there is a connection again, also with the app closed, through `sk_async_move_secret` (player id and secret instead of a token, SECURITY DEFINER, exposed for anon, idempotent). Elsewhere the app sends it on the next start, as before.
+- Storage: localStorage first; a value that no longer fits moves to IndexedDB (`js/core/idb.js`, `js/core/store.js`) and is read back into memory before the app starts, so nothing is lost on a full device.
 
 - Daily challenge among friends: the daily screen and the end screen rank your friends with `sk_friends` (no extra server function).
 - Make & gallery: tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_reports` and the functions `sk_creation_publish`, `_update`, `_get`, `_me`, `_play`, `_finish`, `_like`, `_report`, `sk_creations_mine` and `sk_gallery` (expose them in the Data API; `sk_gallery` and `sk_creation_get` also for anon). Migration: `server/migrations/2026-12-creations.sql`. Publishing needs a signed-in player (at most 20 a day); a creation is hidden from the gallery after reports from 3 different signed-in players. To keep one up after a look, set `reviewed = true`; to take it down, `status = 'deleted'`.
