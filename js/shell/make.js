@@ -87,8 +87,7 @@
     const mine = h('div', { class: 'mk-list' });
     const body = [
       h('div', { class: 'mk-hero' },
-        h('div', null, h('b', null, T('Make your own', 'Maak je eigen')), h('p', null, T('Build a puzzle, a level or a map, test it, and share it with friends or the whole gallery. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Bouw een puzzel, level of kaart, test hem en deel hem met vrienden of de hele galerij. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.'))),
-        h('button', { class: 'btn primary', onclick: () => S.go('#/gallery') }, icon('globe'), T('Gallery', 'Galerij'))),
+        h('div', null, h('b', null, T('Make your own', 'Maak je eigen')), h('p', null, T('Build a puzzle, a level or a map, test it, and share it with friends or the whole gallery. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Bouw een puzzel, level of kaart, test hem en deel hem met vrienden of de hele galerij. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.')))),
       drafts.length ? section(T('Your drafts', 'Je concepten'), h('div', { class: 'mk-list' }, drafts.map((d) => draftRow(d)))) : null,
       section(T('Published', 'Gepubliceerd'), mine),
       section(T('New', 'Nieuw'), h('div', { class: 'mk-games' }, games.map((g) => h('button', { class: 'mk-game', onclick: () => S.go('#/make/' + g.id) },
