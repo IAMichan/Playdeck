@@ -132,6 +132,7 @@
 
   App.register({
     id: 'dice-five',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Dice Five', 'Vijf Dobbel'),
     cat: 'board',
     desc: T('Roll five dice up to three times a turn and fill all thirteen rows for the highest score.', 'Gooi vijf dobbelstenen tot drie keer per beurt en vul alle dertien rijen voor de hoogste score.'),

@@ -245,6 +245,7 @@
 
   App.register({
     id: 'kakuro',
+    by: 'IAMichan', added: '2026-12-07',
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
     desc: T('Cross sums: fill the white cells so every run adds up to its clue, without repeating a digit.', 'Kruissommen: vul de witte vakjes zo dat elke reeks optelt tot zijn som, zonder een cijfer te herhalen.'),

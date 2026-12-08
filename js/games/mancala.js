@@ -171,6 +171,7 @@
 
   const game = App.registerBoardGame({
     id: 'mancala', name: T('Mancala', 'Mancala'), cat: 'board',
+    by: 'IAMichan', added: '2026-12-07',
     desc: T('Sow seeds around the board and fill your store.', 'Zaai zaadjes rond het bord en vul je eigen schuur.'),
     tags: 'mancala kalah kalaha oware awari seeds zaadjes bao',
     icon: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.2 10v4"/><path d="M17.8 10v4"/><circle cx="10" cy="10" r="1.6"/><circle cx="14" cy="10" r="1.6"/><circle cx="10" cy="14" r="1.6"/><circle cx="14" cy="14" r="1.6"/>',
