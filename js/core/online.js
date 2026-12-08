@@ -15,7 +15,7 @@
     const c = cfg();
     if (!c.url || !c.key) throw new Error('offline');
     const bearer = auth ? (await App.cloud.onlineAuth()).token : c.key;
-    const res = await fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
+    const res = await App.fetch(c.url.replace(/\/$/, '') + '/rpc/' + fn, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: c.key, Authorization: 'Bearer ' + bearer },
       body: JSON.stringify(args || {}),
@@ -161,7 +161,9 @@
   }
 
   App.online = {
-    enabled: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()) && navigator.onLine,
+    /** Online play is set up on this installation (whether or not there is a connection right now). */
+    configured: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()),
+    enabled: () => App.online.configured() && navigator.onLine,
     rpc, account, call,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 

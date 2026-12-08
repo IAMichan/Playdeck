@@ -182,4 +182,58 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
     expect(A.errors.concat(B.errors)).toEqual([]);
     for (const c of ctxs) await c.close();
   });
+  test('a move made offline waits in the outbox, survives closing the app and arrives later', async ({ browser }) => {
+    const server = fakeServer();
+    const ctxs = [];
+    async function player(name) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+      ctxs.push(context);
+      await server(context);
+      const page = await context.newPage();
+      const errors = watchErrors(page);
+      await skipIntros(page);
+      await page.addInitScript(() => localStorage.setItem('playdeck:turns:asked', 'true'));
+      await page.goto('./');
+      await page.evaluate((n) => App.profile.update(App.profile.active().id, { name: n }), name);
+      return { page, context, errors };
+    }
+    const A = await player('Anna'), B = await player('Bram');
+    const code = await B.page.evaluate(() => App.online.account().then((a) => a.friend_code));
+    await A.page.goto('./#/turns/new/tic-tac-toe');
+    await A.page.locator('input.input').fill(code);
+    await A.page.getByRole('button', { name: 'Challenge' }).click();
+    await expect(A.page).toHaveURL(/#\/turn\/g\d+/);
+    const gameHash = new URL(A.page.url()).hash;
+    const cell = (p, i) => p.locator('.ttt.board button').nth(i);
+    await expect(cell(A.page, 0)).toBeEnabled();
+
+    // no connection: the game still opens from the device, the move goes into the outbox
+    await A.page.goto('./#/');
+    await A.context.setOffline(true);
+    await A.page.goto('./' + gameHash);
+    await expect(cell(A.page, 0)).toBeEnabled();
+    await cell(A.page, 0).click();
+    await expect(A.page.locator('.toast', { hasText: 'Move saved' })).toBeVisible();
+    expect(await A.page.evaluate(() => App.shell.turnsOutbox.count())).toBe(1);
+    await A.page.goto('./#/turns');
+    await expect(A.page.locator('.tn-stale')).toBeVisible();
+    await expect(A.page.locator('.tn-row')).toContainText('sent as soon as');
+    await expect(A.page.locator('.sync-chip.off')).toBeVisible();
+
+    // close the app, come back online, open it again: the move goes out by itself
+    await A.page.close();
+    await A.context.setOffline(false);
+    const page = await A.context.newPage();
+    const errors = watchErrors(page);
+    await page.goto('./#/');
+    await expect.poll(() => page.evaluate(() => App.shell.turnsOutbox.count()), { timeout: 20_000 }).toBe(0);
+
+    // Bram gets the move
+    await B.page.evaluate(() => App.shell.turns.poll());
+    await B.page.goto('./#/turns');
+    await B.page.locator('.tn-row.mine').click();
+    await expect(cell(B.page, 0).locator('svg')).toHaveCount(1);
+    expect(A.errors.concat(B.errors, errors)).toEqual([]);
+    for (const c of ctxs) await c.close();
+  });
 });

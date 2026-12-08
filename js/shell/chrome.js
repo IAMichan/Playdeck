@@ -26,11 +26,42 @@
     h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: onPick }, g.name)), h('p', null, sub)),
     h('div', { class: 'meta' }, S.catTag(g.cat)));
 
+  /* ---------- sync status ----------
+     A small chip in the top bar, only when there is something to say: no connection, or progress and moves that are
+     waiting to go to the server (they leave by themselves as soon as there is a connection). Nothing shows while
+     everything is up to date. */
+  function syncInfo() {
+    const cloud = App.cloud && App.cloud.signedIn() ? App.cloud.status() : { pending: 0, busy: false };
+    const moves = S.turnsOutbox ? S.turnsOutbox.count() : 0;
+    const waiting = (cloud.pending || 0) + moves;
+    const online = App.link.up();
+    if (!online) return { cls: 'off', text: T('Offline', 'Offline'), title: waiting ? T(`${waiting} change(s) will be sent as soon as you're online`, waiting + ' wijziging(en) gaan zodra je online bent') : T('Offline: everything keeps working', 'Offline: alles blijft werken'), n: waiting };
+    if (cloud.busy && waiting) return { cls: 'busy', text: T('Syncing…', 'Synchroniseren…'), title: T('Saving your progress to your account', 'Je voortgang wordt in je account bewaard'), n: 0 };
+    if (waiting) return { cls: 'wait', text: T('Waiting', 'Wacht'), title: T(`${waiting} change(s) still to send`, waiting + ' wijziging(en) nog te versturen'), n: waiting };
+    return null;
+  }
+  function syncChip() {
+    const s = syncInfo();
+    if (!s) return h('span', { class: 'sync-chip', hidden: true });
+    return h('button', { class: 'sync-chip ' + s.cls, title: s.title, 'aria-label': s.title, onclick: () => (s.cls === 'off' ? App.toast(s.title) : App.cloud && App.cloud.signedIn() ? App.cloud.sync().catch(() => {}) : S.turnsOutbox && S.turnsOutbox.flush()) },
+      icon('cloud'), h('span', null, s.text), s.n ? h('b', null, s.n) : null);
+  }
+  S.syncChip = syncChip;
+  S.syncState = {
+    info: syncInfo,
+    update() { document.querySelectorAll('.sync-chip').forEach((el) => el.replaceWith(syncChip())); },
+  };
+  let queued = false;
+  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; S.syncState.update(); }); };
+  App.link.on(later);
+  if (App.cloud) App.cloud.on(later);
+
   S.topbar = function (game, session) {
     if (!game) {
       return h('header', { class: 'topbar' }, h('div', { class: 'wrap' },
         h('a', { class: 'brand', href: '#/' }, S.brandMark(), 'Playdeck'),
         h('div', { class: 'spacer' }),
+        syncChip(),
         S.pwa.canInstall() ? h('button', { class: 'btn sm', onclick: S.pwa.install }, icon('download'), T('Install', 'Installeer')) : null,
         h('button', { class: 'icon-btn', title: T('Theme', 'Thema'), 'aria-label': T('Toggle theme', 'Thema wisselen'), onclick: () => { S.theme.toggle(); S.render(); } }, icon(S.theme.current() === 'dark' ? 'sun' : 'moon')),
         h('button', { class: 'icon-btn', title: T('Settings', 'Instellingen'), 'aria-label': T('Settings', 'Instellingen'), onclick: S.openSettings }, icon('settings'))));
