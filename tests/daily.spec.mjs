@@ -29,6 +29,9 @@ test('the daily challenge is a small, varied selection that is the same for ever
 
 test('a daily attempt counts once: quitting and starting again does not give a fresh try', async ({ page }) => {
   const errors = watchErrors(page);
+  // no real server: the daily screen also loads today's leaderboards and counts
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };
+  await page.route(/\/rest\/v1\/rpc\//, (route) => route.fulfill(route.request().method() === 'OPTIONS' ? { status: 204, headers: cors } : { headers: cors, json: [] }));
   await skipIntros(page);
   await page.goto('./#/daily');
   await expect(page.locator('.daily-row')).toHaveCount(3);

@@ -98,7 +98,9 @@
   /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.
       The round earns a bonus (js/shell/view.js, js/core/progress.js). Math.random is fine here: it picks a game,
       not game content. */
-  S.surprise = function () {
+  /** The game 'Surprise me' would open now: never a game that needs other players, never the game you are
+      in or played last, and games you played less often have a better chance. */
+  S.surprisePick = function () {
     const meta = S.meta.all();
     const last = Object.keys(meta).sort((a, b) => (meta[b].last || 0) - (meta[a].last || 0))[0];
     const cur = S.current && S.current() ? S.current().game.id : null;
@@ -107,8 +109,12 @@
     const w = pool.map((g) => 1 / (1 + ((meta[g.id] && meta[g.id].plays) || 0)));
     let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
     while (i < pool.length - 1 && (r -= w[i]) > 0) i++;
-    S.pendingSurprise = pool[i].id;
-    if (location.hash === '#/' + pool[i].id) S.go('#/' + pool[i].id); else location.hash = '#/' + pool[i].id;
+    return pool[i].id;
+  };
+  S.surprise = function () {
+    const id = S.surprisePick();
+    S.pendingSurprise = id;
+    if (location.hash === '#/' + id) S.go('#/' + id); else location.hash = '#/' + id;
   };
 
   S.renderHome = function () {
