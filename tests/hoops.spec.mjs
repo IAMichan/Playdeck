@@ -34,7 +34,9 @@ test('race: the opponent\'s live score shows up and the race still ends', async 
   await page.evaluate(() => window.__b.send({ t: 'hoops', k: 999, s: 50 })); // another round: ignored
   await page.clock.runFor(200);
   await expect(bar(page).nth(2).locator('b')).toHaveText('7');
-  await page.clock.runFor(62_000);
+  // the race clock runs on wall time: jump ahead instead of drawing every frame (slow in WebKit on CI)
+  await page.clock.fastForward(62_000);
+  await page.clock.runFor(1000);
   await expect.poll(() => page.evaluate(() => window.__finished && window.__finished.score)).toBe(0);
   const types = await page.evaluate(() => window.__peer.got.map((m) => m.t));
   expect(types).toContain('hoops-ready');
@@ -57,7 +59,8 @@ test('race: an opponent on an older version (no handshake) does not block the st
   await expect(page.locator('.hoops-wrap .overlay')).toContainText('Sam');
   await page.clock.runFor(9000);
   await expect(page.locator('.hoops-wrap .overlay')).toHaveCount(0);
-  await page.clock.runFor(62_000);
+  await page.clock.fastForward(62_000);
+  await page.clock.runFor(1000);
   await expect.poll(() => page.evaluate(() => !!window.__finished)).toBe(true);
   expect(errors).toEqual([]);
 });
