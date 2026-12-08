@@ -10,15 +10,13 @@ test('Surprise me opens a random solo game with a one-time XP bonus', async ({ p
   const id = await page.evaluate(() => App.shell.current().game.id);
   expect(await page.evaluate((g) => App.byId[g].surprise, id)).not.toBe(false);
   // never a game that needs other players or devices, never the game you are in
+  // the pick on its own, without navigating 300 times (Safari allows about 100 history changes per 10 s)
   const picks = await page.evaluate(() => {
-    const seen = new Set(), go = App.shell.go;
-    App.shell.go = () => {};
-    const hash = location.hash;
-    for (let i = 0; i < 300; i++) { App.shell.surprise(); seen.add(App.shell.pendingSurprise); history.replaceState(null, '', hash); }
-    App.shell.go = go;
-    App.shell.pendingSurprise = null;
+    const seen = new Set();
+    for (let i = 0; i < 300; i++) seen.add(App.shell.surprisePick());
     return [...seen];
   });
+  expect(picks).not.toContain(id); // never the game you are in
   expect(picks).not.toContain('escape-room');
   expect(picks).not.toContain('draw-guess');
   expect(picks).not.toContain('schwazi');
