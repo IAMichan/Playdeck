@@ -21,7 +21,12 @@ function fakeServer() {
       winner: g.winner, resigned: g.resigned, updated_at: g.updated_at, my_turn: g.status === 'active' && [g.p0, g.p1][g.turn] === pid,
       unseen: Math.max(0, g.moves.length - g.seen[seat]), players: [pub(g.p0), pub(g.p1)] };
   };
-  const touch = (g) => (g.updated_at = new Date(Date.now() + ++seq).toISOString());
+  const sockets = new Set(); // fake Realtime: { ws, subs: [{ topic, table, filter }] }
+  /** A change in sk_async reaches every Realtime subscription whose filter (<column>=eq.<value>) matches the row. */
+  const matches = (g, f) => { if (!f) return true; const [col, val] = f.split('=eq.'); return String(g[col]) === val; };
+  const notify = (g) => sockets.forEach((s) => s.subs.filter((c) => c.table === 'sk_async' && matches(g, c.filter))
+    .forEach((c) => s.ws.send(JSON.stringify({ topic: c.topic, event: 'postgres_changes', ref: null, payload: { data: { type: 'UPDATE', table: 'sk_async', record: { id: g.id } } } }))));
+  const touch = (g) => { g.updated_at = new Date(Date.now() + ++seq).toISOString(); notify(g); };
   const fns = {
     sk_register: (a) => { const id = 'p' + ++seq, code = 'CODE' + String(seq).padStart(2, '0'); players.set(id, { id, secret: 's' + id, name: a.p_name, avatar: a.p_avatar, code, owner: user }); return { id, secret: 's' + id, friend_code: code }; },
     sk_update_profile: (a) => { const p = auth(a); p.name = a.p_name; return { friend_code: p.code }; },
@@ -72,10 +77,27 @@ function fakeServer() {
       await route.fulfill({ status: e.status || 500, contentType: 'application/json', body: JSON.stringify(e.body || { message: String(e) }) });
     }
   };
-  return async (context) => {
+  const setup = async (context) => {
     await context.route('**/rpc/**', rpcRoute);
     await context.route('https://hosting-api.infaris.com/auth/v1/**', authRoute);
   };
+  /** A fake Realtime server for this page: joins succeed and changes in sk_async are pushed. */
+  setup.realtime = (page) => page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
+    const s = { ws, subs: [], joins: 0 };
+    sockets.add(s);
+    ws.onMessage((raw) => {
+      const m = JSON.parse(raw);
+      if (m.event === 'phx_join') {
+        s.joins++;
+        const changes = m.payload.config.postgres_changes || [];
+        changes.forEach((c) => s.subs.push({ topic: m.topic, table: c.table, filter: c.filter }));
+        ws.send(JSON.stringify({ topic: m.topic, event: 'phx_reply', ref: m.ref, payload: { status: 'ok', response: { postgres_changes: changes.map((c, i) => Object.assign({ id: i + 1 }, c)) } } }));
+      } else if (m.event === 'phx_leave') s.subs = s.subs.filter((c) => c.topic !== m.topic);
+    });
+    ws.onClose(() => sockets.delete(s));
+  });
+  setup.sockets = sockets;
+  return setup;
 }
 
 test.describe('At your pace (turn by turn, simulated server) @local', () => {
@@ -234,6 +256,44 @@ test.describe('At your pace (turn by turn, simulated server) @local', () => {
     await B.page.locator('.tn-row.mine').click();
     await expect(cell(B.page, 0).locator('svg')).toHaveCount(1);
     expect(A.errors.concat(B.errors, errors)).toEqual([]);
+    for (const c of ctxs) await c.close();
+  });
+  test('with Realtime the other player\'s move arrives right away, without waiting for a poll', async ({ browser }) => {
+    const server = fakeServer();
+    const ctxs = [];
+    async function player(name, realtime) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+      ctxs.push(context);
+      await server(context);
+      const page = await context.newPage();
+      const errors = watchErrors(page);
+      await skipIntros(page);
+      if (realtime) await server.realtime(page);
+      await page.addInitScript(() => localStorage.setItem('playdeck:turns:asked', 'true'));
+      await page.goto('./');
+      await page.evaluate((n) => App.profile.update(App.profile.active().id, { name: n }), name);
+      return { page, errors };
+    }
+    const A = await player('Anna', true), B = await player('Bram', false);
+    const code = await B.page.evaluate(() => App.online.account().then((a) => a.friend_code));
+    await A.page.goto('./#/turns/new/tic-tac-toe');
+    await A.page.locator('input.input').fill(code);
+    await A.page.getByRole('button', { name: 'Challenge' }).click();
+    await expect(A.page).toHaveURL(/#\/turn\/g\d+/);
+    const cell = (p, i) => p.locator('.ttt.board button').nth(i);
+    await cell(A.page, 0).click();
+    await expect(A.page.locator('.toast', { hasText: 'gets a notification' })).toBeVisible();
+    // Anna's game listens on its own channel, and her inbox on another
+    await expect.poll(() => [...new Set([...server.sockets].flatMap((s) => s.subs.map((c) => c.topic.replace(/:[^:]+$/, ''))))].sort()).toEqual(['realtime:pd:async', 'realtime:pd:inbox']);
+    await A.page.waitForTimeout(4500); // past the check 4 s after a sent move: from now on only Realtime or the 30 s safety net
+
+    await B.page.evaluate(() => App.shell.turns.poll());
+    await B.page.goto('./#/turns');
+    await B.page.locator('.tn-row.mine').click();
+    await cell(B.page, 4).click();
+    // well within the 30 s safety net: this can only be Realtime
+    await expect(cell(A.page, 4).locator('svg')).toHaveCount(1, { timeout: 4000 });
+    expect(A.errors.concat(B.errors)).toEqual([]);
     for (const c of ctxs) await c.close();
   });
 });

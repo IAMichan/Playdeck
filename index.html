@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://hosting-api.infaris.com https://*.app.infaris.com https://fn-feedback-9e2d01.infaris.app; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://hosting-api.infaris.com https://*.app.infaris.com wss://*.app.infaris.com https://fn-feedback-9e2d01.infaris.app; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Playdeck: free games online and offline | Puzzles, word games, board and card games</title>
   <meta name="description" content="Play dozens of free games in your browser: Murderdoku, Sudoku, Solitaire, Crazy Eights, Four in a Row and more. Alone, together, offline or online. No account needed, no ads, open source.">
   <link rel="canonical" href="https://playdeck.infaris.app/">
@@ -266,6 +266,7 @@ node tools/check.mjs
   <script src="js/core/i18n.js"></script>
   <!-- core: building blocks -->
   <script src="js/core/registry.js"></script>
+  <script src="js/core/idb.js"></script>
   <script src="js/core/store.js"></script>
   <script src="js/core/utils.js"></script>
   <script src="js/core/dom.js"></script>
@@ -288,6 +289,7 @@ node tools/check.mjs
   <script src="js/games/meta.js"></script>
   <script src="js/core/loader.js"></script>
   <script src="js/core/cloud.js"></script>
+  <script src="js/core/realtime.js"></script>
   <!-- shell: screens -->
   <script src="js/shell/state.js"></script>
   <script src="js/shell/gameart.js"></script>

@@ -29,8 +29,22 @@
      A move goes into the outbox first and leaves it once the server has it. The outbox is in localStorage (per player,
      outside "playdeck:", so it isn't synced to other devices), so a move made without a connection survives closing the
      app: it is sent as soon as there is a connection again (on start, when the app comes back into view, when the
-     browser goes online, and on a timer). Reopening the game shows your move right away. */
+     browser goes online, and on a timer). Reopening the game shows your move right away.
+     Every move is also copied to IndexedDB (store 'outbox', see js/core/idb.js) with what the service worker needs to
+     send it by itself (player id and secret, the server address): where the browser has Background Sync, the move goes
+     out as soon as there is a connection, also with the app closed (sw.js, sk_async_move_secret). Whoever sends first
+     wins; the server takes the same move only once, and the other side then sees it is already there. */
   const OUTBOX = () => 'playdeck-outbox:' + App.profile.active().id;
+  const DB = self.PlaydeckDB;
+  const recKey = (id, n) => App.profile.active().id + '|' + id + '|' + n;
+  /** The copy for the service worker: only with an online player (id and secret) and a configured server. */
+  function mirror(id, q) {
+    const a = App.profile.get('online', null), c = (App.config && App.config.online) || {};
+    if (!DB || !a || !a.id || !a.secret || !c.url) return;
+    DB.set('outbox', recKey(id, q.n), { profile: App.profile.active().id, game: id, n: q.n, mv: q.mv, next: q.next, winner: q.winner,
+      player: a.id, secret: a.secret, url: c.url, key: c.key, at: Date.now() }).catch(() => {});
+  }
+  const unmirror = (id, list) => { if (DB) list.forEach((q) => DB.del('outbox', recKey(id, q.n)).catch(() => {})); };
   const outbox = {
     all() { try { return JSON.parse(localStorage.getItem(OUTBOX())) || {}; } catch (e) { return {}; } },
     save(o) {
@@ -39,10 +53,15 @@
     },
     pending: (id) => outbox.all()[id] || [],
     count: () => Object.values(outbox.all()).reduce((n, q) => n + q.length, 0),
-    add(id, q) { const o = outbox.all(); (o[id] = o[id] || []).push(q); outbox.save(o); },
-    shift(id) { const o = outbox.all(); if (o[id]) o[id].shift(); outbox.save(o); },
-    drop(id) { const o = outbox.all(); delete o[id]; outbox.save(o); },
+    add(id, q) { const o = outbox.all(); (o[id] = o[id] || []).push(q); outbox.save(o); mirror(id, q); },
+    shift(id) { const o = outbox.all(); if (o[id]) unmirror(id, o[id].splice(0, 1)); outbox.save(o); },
+    drop(id) { const o = outbox.all(); unmirror(id, o[id] || []); delete o[id]; outbox.save(o); },
   };
+  /** Ask the browser to wake the service worker as soon as there is a connection (Background Sync, Chrome and Edge). */
+  function backgroundSend() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then((reg) => reg.sync && reg.sync.register('pd-outbox')).catch(() => {});
+  }
   let flushing = null, retryTimer = null, retryMs = 5000;
   const CONFLICT = /out of sync|not your turn|not active|not found/;
   /** Send everything in the outbox, oldest first. Resolves to true when it is empty. */
@@ -75,7 +94,7 @@
       }
     })().catch(() => false).then((empty) => {
       flushing = null;
-      if (!empty && outbox.count()) { retryTimer = setTimeout(flushOutbox, retryMs); retryMs = Math.min(retryMs * 2, 60000); }
+      if (!empty && outbox.count()) { retryTimer = setTimeout(flushOutbox, retryMs); retryMs = Math.min(retryMs * 2, 60000); backgroundSend(); }
       if (S.syncState) S.syncState.update();
       return empty;
     });
@@ -104,7 +123,7 @@
   function withPending(a) {
     const moves = (a.moves || []).slice(), keep = [];
     outbox.pending(a.id).forEach((q) => { if (q.n === moves.length) { moves.push(q.mv); keep.push(q); } });
-    if (keep.length !== outbox.pending(a.id).length) { const o = outbox.all(); o[a.id] = keep; outbox.save(o); }
+    if (keep.length !== outbox.pending(a.id).length) { const o = outbox.all(); const kept = new Set(keep.map((q) => q.n)); unmirror(a.id, (o[a.id] || []).filter((q) => !kept.has(q.n))); o[a.id] = keep; outbox.save(o); }
     return Object.assign({}, a, { moves, n: moves.length });
   }
   window.addEventListener('online', () => { retryMs = 5000; flushOutbox(); });
@@ -114,6 +133,7 @@
   S.turnsCleanup = function () {
     if (!live) return;
     clearTimeout(live.timer);
+    if (live.signal) live.signal.close();
     document.removeEventListener('visibilitychange', live.wake);
     live = null;
   };
@@ -201,10 +221,18 @@
   function badge(n) { try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {} }
 
   // background check: every minute while the app is open, and right away on return
-  let pollTimer = null;
+  // Realtime: any change in one of your games (RLS only lets your own through) checks the inbox right away;
+  // the minute timer is then a slow safety net
+  let pollTimer = null, inboxSignal = null, soon = null;
   function loop() {
     clearTimeout(pollTimer);
-    N.poll().finally(() => { pollTimer = setTimeout(loop, document.hidden ? 120000 : 60000); });
+    if (!inboxSignal && App.realtime && App.profile.get('online', null)) {
+      // only games with this player in them (one filter per column: Realtime filters on one column), not every open game
+      const me = App.profile.get('online', null).id;
+      inboxSignal = App.realtime.listen('pd:inbox:' + me, [{ event: 'UPDATE', table: 'sk_async', filter: 'p0=eq.' + me }, { event: '*', table: 'sk_async', filter: 'p1=eq.' + me }],
+        () => { clearTimeout(soon); soon = setTimeout(loop, 300); });
+    }
+    N.poll().finally(() => { pollTimer = setTimeout(loop, document.hidden ? 120000 : inboxSignal && inboxSignal.live() ? 300000 : 60000); });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) loop(); });
   App.ready.then(() => { if (App.profile.get('online', null)) { loop(); if (N.state() === 'granted') N.background(); } });
@@ -420,10 +448,12 @@
       }
       schedule();
     }
+    // Realtime: the other player's move arrives right away; the timer is then only a slow safety net
+    L.signal = App.realtime ? App.realtime.listen('pd:async:' + a.id, [{ event: 'UPDATE', table: 'sk_async', filter: 'id=eq.' + a.id }], () => schedule(50)) : null;
     function schedule(ms) {
       clearTimeout(L.timer);
       if (live !== L || (L.m && L.m.over)) return;
-      L.timer = setTimeout(check, ms || (document.hidden ? 30000 : 5000));
+      L.timer = setTimeout(check, ms || (document.hidden ? 30000 : L.signal && L.signal.live() ? 30000 : 5000));
     }
     L.wake = () => { if (!document.hidden) schedule(200); };
     document.addEventListener('visibilitychange', L.wake);

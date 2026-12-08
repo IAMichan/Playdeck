@@ -201,7 +201,7 @@
     clearTimeout(timer);
     if (session && state.linked) timer = setTimeout(() => cloud.sync().catch(() => {}), ms);
   }
-  const rawValue = (k) => { try { const v = localStorage.getItem(store.PREFIX + k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } };
+  const rawValue = (k) => store.get(k, null); // also a value kept in IndexedDB (js/core/store.js)
   /** Keys that are merged instead of skipped when this device changed them too: the player list (names, avatars)
       and its tombstones. They stay dirty, so the merged version goes back up with the next push. */
   const MERGE = {
@@ -364,8 +364,24 @@
     (App.ready ? App.ready : Promise.resolve()).then(start);
     window.addEventListener('online', () => { emit(); cloud.sync().catch(() => {}); });
     window.addEventListener('offline', emit);
+    // Realtime: a change from another device (sk_cloud, RLS: only your own rows) pulls right away
+    let signal = null, signalUser = null;
+    const listenCloud = () => {
+      const u = session && state.linked && session.user && session.user.id;
+      if (u === signalUser) return;
+      if (signal) signal.close();
+      signal = null; signalUser = u;
+      if (u && App.realtime) signal = App.realtime.listen('pd:cloud:' + u, [{ table: 'sk_cloud', filter: 'user_id=eq.' + u }], () => schedule(800));
+    };
+    cloud.on(listenCloud);
     // automatic sync: while the app is open, fetch changes from your other devices every minute
-    setInterval(() => { if (session && state.linked && !document.hidden) cloud.sync().catch(() => {}); }, 60000);
+    // (with Realtime every five minutes, as a safety net)
+    let ticks = 0;
+    setInterval(() => {
+      ticks++;
+      if (signal && signal.live() && ticks % 5) return;
+      if (session && state.linked && !document.hidden) cloud.sync().catch(() => {});
+    }, 60000);
     document.addEventListener('visibilitychange', () => {
       if (!session || !state.linked) return;
       if (document.hidden) { if (Object.keys(state.dirty || {}).length) cloud.sync().catch(() => {}); }

@@ -73,12 +73,13 @@
     });
     sort();
     App.lazy = true;
-    App.ready = Promise.resolve([]);
+    App.ready = App.store.ready.then(() => []); // values kept in IndexedDB are in memory first (js/core/store.js)
   } else {
     App.lazy = false;
     // shared data first: the scripts run in insertion order, so every game finds its data
     (self.PLAYDECK_DATA || []).forEach(loadData);
-    App.ready = Promise.all(list.map((id) => script(id).then((ok) => ({ id, ok })))).then((results) => {
+    App.ready = Promise.all(list.map((id) => script(id).then((ok) => ({ id, ok }))).concat(App.store.ready)).then((all) => {
+      const results = all.slice(0, list.length);
       // sort by registry order, regardless of load order
       sort();
       const missing = list.filter((id) => !App.byId[id]);
