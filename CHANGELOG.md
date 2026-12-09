@@ -33,6 +33,12 @@ places to see what changed:
   rating columns in sk_gallery and sk_creation_get).
 - Toepen (`js/games/toepen.js`, cards): the Dutch pub card game for 2 to 6 players with knocking, folding and white
   and dirty laundry, computer opponents, 30 levels, Nearby, Online and At your pace through `App.registerBoardGame`.
+- Klaverjas (`js/games/klaverjassen.js`, cards): the Dutch partnership trick-taking game for four seats in two
+  teams. Amsterdam and Rotterdam rules, forced or free trump, the trump order J 9 A 10 K Q 8 7, roem (runs, stuk,
+  four of a kind), pit and going nat, and a score sheet over 4, 8 or 16 rounds or to 1500. Solo is you and a computer
+  partner against two computers (three strengths); Nearby, Online and At your pace seat two to four people and the
+  computer fills the empty seats inside the pure rules, so every device and replay sees the same game. 30 levels,
+  a tutorial, tune values and achievements. The settings dialog knows the option names `trump`, `match` and `bots`.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
