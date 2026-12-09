@@ -247,6 +247,19 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-full-title { flex: 1; min-width: 0; font: 850 16px var(--round); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-best { font: 850 13px var(--round); padding: 4px 10px; border-radius: 999px; background: var(--hi); border: 2px solid var(--edge); color: var(--hi-ink); }
 .bd-best[hidden] { display: none; }
+.bd-mine .bd-full-title { display: flex; flex-direction: column; line-height: 1.15; }
+.bd-mine .bd-full-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-mine .bd-full-title small { font: 700 12px var(--font); color: var(--muted); }
+.bd-shelf { margin-right: 4px; }
+.bd-chip-shelf { background: var(--p-yellow); color: #231F2A; font-weight: 800; }
+.bd-chip-shelf svg { width: 16px; height: 16px; margin-right: 2px; vertical-align: -3px; }
+.bd-shelf.on { background: var(--surface); }
+.bd-shelf-head { display: flex; gap: 14px; align-items: center; text-align: left; }
+.bd-shelf-head h2 { margin: 0 0 4px; }
+.bd-shelf-head .sub { margin: 0; }
+.my-gi.lg { width: 64px; height: 64px; border-radius: 16px; flex: none; }
+.my-gi.lg .my-glyph { font-size: 32px; }
+@media (max-width: 420px) { .bd-shelf .btn-label { display: none; } }
 
 @media (prefers-reduced-motion: reduce) { .bd-dots i { animation: none; opacity: .8; } }
 .bd-bar .icon-btn:disabled { opacity: .35; cursor: default; pointer-events: none; }

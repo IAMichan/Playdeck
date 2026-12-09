@@ -278,6 +278,7 @@
           featured ? featuredCard(featured) : null))) : null,
       showExtras ? extra(partyShelf(games, setFilter)) : null,
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
+      (() => { const my = showExtras && S.myGames && S.myGames.homeSection(); return my ? extra(my) : null; })(), // made with AI (js/shell/make.js)
       showExtras && S.packs ? extra(S.packs.homeSection()) : null,
       head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),

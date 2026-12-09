@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { stubVotes, watchErrors } from './helpers.mjs';
+import { expandKit, KIT_TAG } from '../server/functions/game-builder/kit.js';
 
 /* Build with AI in the app (js/builder/): the function is mocked at /__ai (same origin, so the CSP allows it).
    The games run in the real sandbox (sandbox.html, served at /sandbox like the host does). */
@@ -45,8 +46,28 @@ async function open(page, hash) {
   await page.waitForFunction(() => window.App && App.cloud);
   await page.evaluate(() => { App.cloud.onlineAuth = async () => ({ token: 'player-token', user: { id: 'u1' } }); });
 }
-const write = (label, text) => [{ t: 'status', s: 'thinking' }, { t: 'text', d: text }, { t: 'tool', name: 'write_game' }, { t: 'code', n: 1400, lines: 30 },
-  { t: 'game', html: game(label), title: label, kind: 'write', edits: 0 }, { t: 'text', d: ' Have fun!' }, { t: 'done', stop: 'end_turn' }];
+const write = (label, text, extra) => [{ t: 'status', s: 'thinking' }, { t: 'text', d: text }, { t: 'tool', name: 'write_game' }, { t: 'code', n: 1400, lines: 30 },
+  { t: 'game', html: game(label, extra), title: label, kind: 'write', edits: 0 }, { t: 'text', d: ' Have fun!' }, { t: 'done', stop: 'end_turn' }];
+/** A game on the kit (server/functions/game-builder/kit.js), as the function sends it: with the kit put in. */
+const KIT_GAME = expandKit(`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tapper</title>
+${KIT_TAG}
+</head>
+<body>
+<script>
+'use strict';
+Kit.game({
+  title: 'Tapper', icon: '👆', howTo: 'Tap three times.', width: 400, height: 600,
+  init(g) { g.lives = 3; },
+  update(dt, g) { if (g.pressed('action')) { g.addScore(1, 200, 300); g.burst(200, 300); Kit.sfx('coin'); if (g.score >= 3) g.win('Three taps!'); } },
+  draw(ctx, g) { g.text('Tap!', 200, 300, { size: 40 }); g.emoji('👆', 200, 380, 60); },
+});
+</script>
+</body>
+</html>`);
 
 test.describe('Build with AI', () => {
   // not skipIntros: its init script would also run inside the sandbox, where localStorage throws. Only the Realtime stub.
@@ -128,19 +149,28 @@ test.describe('Build with AI', () => {
   });
 
   test('an error in the game can go to the AI, and full screen plays the game', async ({ page, isMobile }) => {
-    const seen = await mockBuilder(page, [write('Breaker', 'Here it is.'), write('Breaker', 'Fixed.')]);
+    const seen = await mockBuilder(page, [write('Breaker', 'Here it is.'), write('Breaker', 'Fixed.'), write('Breaker', 'Fixed again.')]);
     await open(page, '#/build');
     await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A game');
     await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
     const frame = page.frameLocator('.bd-frame');
+    // a new game that breaks at once goes back to the AI by itself
+    await frame.getByRole('button', { name: 'Break', exact: true }).click();
+    await expect.poll(() => seen.length).toBe(2);
+    expect(seen[1].body.messages.at(-1).text).toContain('missingFunction');
+    expect(seen[1].body.messages.at(-1).text).toMatch(/right after it started|meteen na het starten/);
+    // that fix doesn't do it again: now the player decides
+    if (isMobile) await page.getByRole('tab', { name: /Game|Spel/ }).click();
+    await expect(page.locator('.bd-ver')).toContainText('2');
     await frame.getByRole('button', { name: 'Break', exact: true }).click();
     const banner = page.locator('.bd-err');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('missingFunction');
+    expect(seen).toHaveLength(2);
     await banner.getByRole('button', { name: /Fix with AI|Laat AI het oplossen/ }).click();
-    await expect.poll(() => seen.length).toBe(2);
-    expect(seen[1].body.messages.at(-1).text).toContain('missingFunction');
-    if (!isMobile) await expect(page.locator('.bd-msg.ai').last()).toContainText('Fixed.');
+    await expect.poll(() => seen.length).toBe(3);
+    expect(seen[2].body.messages.at(-1).text).toContain('missingFunction');
+    if (!isMobile) await expect(page.locator('.bd-msg.ai').last()).toContainText('Fixed again.');
 
     if (isMobile) await page.getByRole('tab', { name: /Game|Spel/ }).click();
     await page.getByRole('button', { name: /^(Full screen|Volledig scherm)$/ }).click();
@@ -150,15 +180,137 @@ test.describe('Build with AI', () => {
     await expect(page).toHaveURL(/#\/build\/[a-z0-9]+$/);
   });
 
-  test('a game whose script does not parse: the banner says what is missing and where, in every browser', async ({ page }) => {
+  test('a game that breaks while it loads is fixed once by itself, not again after that fix', async ({ page, isMobile }) => {
+    // on the kit: an error in init while the page loads is reported with its real message, also in Safari
+    const broken = [{ t: 'tool', name: 'write_game' }, { t: 'game', html: KIT_GAME.replace('init(g) { g.lives = 3; }', 'init(g) { g.lives = g.missing.length; }'), title: 'Crash', kind: 'write', edits: 0 }, { t: 'text', d: 'Here.' }, { t: 'done' }];
+    const seen = await mockBuilder(page, [broken, broken]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect.poll(() => seen.length).toBe(2);
+    expect(seen[1].body.messages.at(-1).text).toMatch(/right after it started|meteen na het starten/);
+    expect(seen[1].body.messages.at(-1).text).toContain('TypeError');
+    expect(seen[1].body.messages.at(-1).text).toContain('length');
+    if (isMobile) await page.getByRole('tab', { name: /Game|Spel/ }).click();
+    await expect(page.locator('.bd-err')).toBeVisible();
+    await expect(page.locator('.bd-ver')).toContainText('2');
+    await page.waitForTimeout(500);
+    expect(seen).toHaveLength(2);
+    if (isMobile) await page.getByRole('tab', { name: /Chat/ }).click();
+    await expect(page.locator('.bd-msg.me')).toHaveCount(2);
+  });
+
+  test('a game on the kit: start screen, input, score, the win screen and the best score in the app', async ({ page, isMobile }) => {
+    const errors = watchErrors(page);
+    await mockBuilder(page, [[{ t: 'tool', name: 'write_game' }, { t: 'game', html: KIT_GAME, title: 'Tapper', kind: 'write', edits: 0 }, { t: 'text', d: 'Tap away.' }, { t: 'done' }]]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A tapping game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    const frame = page.frameLocator('.bd-frame');
+    await expect(frame.getByRole('heading', { name: 'Tapper' })).toBeVisible();
+    await expect(frame.getByText('Tap three times.')).toBeVisible();
+    await frame.getByRole('button', { name: /Play/ }).click();
+    await expect(frame.locator('.kit-hud')).toBeVisible();
+    await expect(frame.locator('.kit-pill').nth(1)).toHaveText('❤️❤️❤️');
+    for (let i = 0; i < 3; i++) {
+      if (isMobile) await frame.locator('canvas').tap({ position: { x: 150, y: 300 } });
+      else await page.keyboard.press('Space');
+      await page.waitForTimeout(120);
+    }
+    await expect(page.locator('.bd-score')).toHaveText(/3/);
+    await expect(frame.getByRole('heading', { name: 'You win!' })).toBeVisible();
+    await expect(frame.getByText('Three taps!')).toBeVisible();
+    await expect(frame.getByText('New best!')).toBeVisible();
+    await expect(page.locator('.bd-title small')).toContainText('3');
+    // play again starts a fresh round
+    await frame.getByRole('button', { name: /Play again/ }).click();
+    await expect(frame.locator('.kit-pill').first()).toHaveText('⭐ 0');
+    expect(errors).toEqual([]);
+  });
+
+  test('add to my games: on the home screen, a round gives XP, an update after a change, and removing it', async ({ page, isMobile }) => {
+    const errors = watchErrors(page);
+    await mockBuilder(page, [
+      [{ t: 'tool', name: 'write_game' }, { t: 'game', html: KIT_GAME, title: 'Tapper', kind: 'write', edits: 0 }, { t: 'text', d: 'Tap away.' }, { t: 'done' }],
+      [{ t: 'tool', name: 'edit_game' }, { t: 'game', html: game('Tap Faster'), title: 'Tapper', kind: 'edit', edits: 1 }, { t: 'text', d: 'Faster now.' }, { t: 'done' }],
+    ]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A tapping game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('heading', { name: 'Tapper' })).toBeVisible();
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click();
+    const shelf = page.locator('.bd-shelf');
+    await expect(shelf).toHaveAttribute('aria-label', 'Add to My games on the home screen');
+    await shelf.click();
+    await expect(shelf).toHaveAttribute('aria-label', 'In My games on the home screen');
+    await page.locator('.toast').getByRole('button', { name: 'Show' }).click();
+
+    // the home screen: a section with the game, its emoji and an AI badge
+    const section = page.getByRole('region', { name: 'My games' });
+    await expect(section.locator('.my-tile')).toHaveCount(1);
+    await expect(section.locator('.my-tile')).toContainText('Tapper');
+    await expect(section.locator('.my-glyph')).toHaveText('👆');
+    const xp0 = await page.evaluate(() => App.progress.stats().xp);
+    await section.locator('.my-tile').click();
+    await expect(page).toHaveURL(/#\/my\//);
+    const frame = page.frameLocator('.bd-frame');
+    await expect(frame.getByRole('heading', { name: 'Tapper' })).toBeVisible();
+    await page.waitForTimeout(2100); // a round shorter than 2 seconds gives no XP
+    await frame.getByRole('button', { name: /Play/ }).click();
+    for (let i = 0; i < 3; i++) {
+      if (isMobile) await frame.locator('canvas').tap({ position: { x: 150, y: 300 } });
+      else await page.keyboard.press('Space');
+      await page.waitForTimeout(120);
+    }
+    await expect(frame.getByRole('heading', { name: 'You win!' })).toBeVisible();
+    await expect(page.locator('.toast').filter({ hasText: '+8 XP' })).toContainText('New best: 3');
+    await expect(page.locator('.bd-best')).toHaveText('Best 3');
+    expect(await page.evaluate(() => App.progress.stats().xp)).toBe(xp0 + 8);
+
+    // a change in the studio doesn't reach the home screen until the player updates it
+    await page.getByRole('button', { name: 'Change with AI' }).click();
+    if (isMobile) await page.getByRole('tab', { name: /^Chat/ }).click();
+    await page.getByRole('textbox', { name: /Message to the AI/ }).fill('Make it faster');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.locator('.bd-ver')).toContainText('2');
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click();
+    await expect(shelf).toHaveAttribute('aria-label', /My games has version 1: replace it with version 2/);
+    await shelf.click();
+    await expect(page.locator('.toast').filter({ hasText: 'My games now plays version 2' })).toBeVisible();
+    await expect(shelf).toHaveAttribute('aria-label', 'In My games on the home screen');
+    const id = await page.evaluate(() => location.hash.split('/')[2]);
+    await page.goto('/#/my/' + id);
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Tap Faster' })).toBeVisible();
+
+    // removing it from My games keeps the game in Build with AI
+    await page.goto('/#/build/' + id);
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click();
+    await page.locator('.bd-shelf').click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.locator('.bd-shelf')).toHaveAttribute('aria-label', 'Add to My games on the home screen');
+    await page.goto('/#/');
+    await expect(page.locator('main.home:not(#wc-content) .search')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'My games' })).toHaveCount(0);
+    expect(await page.evaluate((pid) => App.store.get('build:index', []).some((r) => r.id === pid), id)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('a game whose script does not parse: the AI and the banner hear what is missing and where, in every browser', async ({ page, isMobile }) => {
     const broken = game('Frog').replace('let n = 0;', 'let n = 0;\nfunction hop() {\n  if (n) {\n    n++;\n}');
-    await mockBuilder(page, [[{ t: 'tool', name: 'write_game' }, { t: 'game', html: broken, title: 'Frog', kind: 'write', edits: 0 }, { t: 'done' }]]);
+    const reply = [{ t: 'tool', name: 'write_game' }, { t: 'game', html: broken, title: 'Frog', kind: 'write', edits: 0 }, { t: 'done' }];
+    // the first error of a new game goes back to the AI by itself; its "fix" here is the same game, so the banner shows
+    const seen = await mockBuilder(page, [reply, reply]);
     await open(page, '#/build');
     await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A frog');
     await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
     const banner = page.locator('.bd-err');
     await expect(banner).toContainText('SyntaxError: Unexpected end of input (missing })');
     await expect(banner).toContainText(/(line|regel) 3(?!\d)/);
+    expect(seen).toHaveLength(2);
+    const asked = seen[1].body.messages.at(-1).text;
+    expect(asked).toContain('Unexpected end of input (missing })');
+    expect(asked).toMatch(/line 3(?!\d)/);
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click(); // the chat tab shows the AI's answer
     await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Frog', exact: true })).toBeVisible();
   });
 
