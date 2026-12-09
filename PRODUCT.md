@@ -12,7 +12,7 @@ Everyone who wants a quick game: alone on the couch or on a plane, together arou
 
 ## Product Purpose
 
-One app with dozens of games (56 today, more on the way) that you play alone, together on one device, with people nearby without internet, or online with friends. Every round counts towards your level, your streak and your rivalry with friends. Success: opening the app and playing within seconds, and coming back every day.
+One app with dozens of games (60 today, more on the way) that you play alone, together on one device, with people nearby without internet, or online with friends. Every round counts towards your level, your streak and your rivalry with friends. Success: opening the app and playing within seconds, and coming back every day.
 
 ## Positioning
 

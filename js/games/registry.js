@@ -62,4 +62,8 @@ self.PLAYDECK_GAMES = [
   'dice-five',
   'crazy-eights',
   'solitaire',
+  'imposter',
+  'hot-potato',
+  'explain-it',
+  'werewolves',
 ];

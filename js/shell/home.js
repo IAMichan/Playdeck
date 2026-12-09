@@ -47,13 +47,21 @@
       h('div', { class: 'meta' }, metaLine));
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
-  const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : App.catLabel(c));
+  const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : c === 'party' ? T('Party', 'Feest') : App.catLabel(c));
+  /** Party games: for a group of three or more, on one device or on everyone's phone. Games made only for a group
+      (surprise: false) first, newest first, so a crowd finds them straight away. From the metadata alone: no game
+      file has to load. */
+  const isParty = (g) => !!((g.players && g.players.max >= 3) || g.multiplayer);
+  const partyGames = (games) => games.filter(isParty).sort((a, b) =>
+    (a.surprise === false ? 0 : 1) - (b.surprise === false ? 0 : 1) || String(b.added || '').localeCompare(String(a.added || '')));
+  const PARTY_COLOR = 'var(--accent)';
   const catTag = S.catTag;
   function safe(fn) { try { return fn(); } catch (e) { return null; } }
 
   function matches(g, favs) {
     const q = query.trim().toLowerCase();
     if (filter === 'favs' && !favs.includes(g.id)) return false;
+    if (filter === 'party' && !isParty(g)) return false;
     if (App.CATS[filter] && g.cat !== filter) return false;
     return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + App.catLabel(g.cat) + ' ' + (g.tags || '')).toLowerCase().includes(q);
   }
@@ -142,6 +150,23 @@
         row);
     }));
   }
+  /** How many can play: players on one device, or phones for a game where everyone uses their own. */
+  const partySub = (g) => {
+    const p = g.players || g.multiplayer;
+    if (!p) return null;
+    const n = p.min === p.max ? String(p.min) : `${p.min}–${p.max}`;
+    return g.players ? T(`${n} players`, `${n} spelers`) : T(`${n} phones`, `${n} telefoons`);
+  };
+  /** Party games as one shelf high on the home screen, right under Today: a group looking for a game sees them first. */
+  function partyShelf(games, pick) {
+    const list = partyGames(games);
+    if (!list.length) return null;
+    const row = h('div', { class: 'shelf-row' }, list.slice(0, SHELF_MAX).map((g) => tile(g, partySub(g))));
+    return h('section', { class: 'shelf party-shelf', 'aria-labelledby': 'party-h' },
+      h('div', { class: 'section-h' }, h('h2', { id: 'party-h' }, T('Party games', 'Feestspellen')),
+        h('div', { class: 'shelf-side' }, scrollButtons(row), more(T(`All ${list.length}`, `Alle ${list.length}`), () => pick('party')))),
+      row);
+  }
   /** At most this many games per shelf; 'All N' opens the full list for the category. */
   const SHELF_MAX = 12;
   /** Back and forward buttons for a sideways row, shown only for a mouse (css: .shelf-nav); touch just flicks. */
@@ -182,7 +207,8 @@
     const games = App.games, meta = S.meta.all(), favs = S.favs.all();
     const counts = { all: games.length, favs: favs.length };
     games.forEach((g) => (counts[g.cat] = (counts[g.cat] || 0) + 1));
-    const cats = ['all', ...(favs.length ? ['favs'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
+    counts.party = games.filter(isParty).length;
+    const cats = ['all', ...(favs.length ? ['favs'] : []), ...(counts.party ? ['party'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
     if (!cats.includes(filter)) filter = 'all';
     const setFilter = (c) => { filter = c; store.set('filter', c); S.render(); const s = document.querySelector('.home .search'); if (s && c !== 'all') s.scrollIntoView({ block: 'start' }); };
 
@@ -194,14 +220,14 @@
       shelfEl.hidden = !browsing;
       gridEl.hidden = browsing;
       if (browsing) return;
-      const list = games.filter((g) => matches(g, favs));
+      const list = filter === 'party' ? partyGames(games).filter((g) => matches(g, favs)) : games.filter((g) => matches(g, favs));
       gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, T('No games found.', 'Geen spellen gevonden.'))]));
     };
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
       h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => setFilter(c) },
-        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
+        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : c === 'party' ? h('span', { class: 'sw', style: { background: PARTY_COLOR } }) : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 10);
     const featured = games.find((g) => g.featured);
@@ -236,6 +262,7 @@
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           recent.length ? (() => { const row = h('div', { class: 'shelf-row' }, recent.map((g) => tile(g, bestLabel(g)))); return h('section', { class: 'recent-box' }, head(T('Continue playing', 'Verder spelen'), scrollButtons(row)), row); })() : null,
           featured ? featuredCard(featured) : null))) : null,
+      showExtras ? extra(partyShelf(games, setFilter)) : null,
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
       head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),
