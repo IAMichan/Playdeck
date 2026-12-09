@@ -325,6 +325,25 @@ test.describe('Build with AI', () => {
     await expect(fail.getByRole('button', { name: /Try again|Opnieuw proberen/ })).toHaveCount(0);
   });
 
+  test('the more button on a row in Your games renames and deletes a game without opening it', async ({ page }) => {
+    await mockBuilder(page, []);
+    await open(page, '#/build');
+    await page.evaluate(() => { App.builder.create('Paper Wings'); App.builder.create('Jumping Frog'); });
+    await expect(page.locator('.bd-row')).toHaveCount(2);
+    await page.getByRole('button', { name: /^(More for|Meer voor) Paper Wings$/ }).click();
+    await page.getByRole('button', { name: /^(Rename|Hernoemen)$/ }).click();
+    await page.getByRole('textbox', { name: /^(Name|Naam)$/ }).fill('Paper Planes');
+    await page.getByRole('button', { name: /^(Save|Opslaan)$/ }).click();
+    await expect(page.locator('.bd-row').filter({ hasText: 'Paper Planes' })).toHaveCount(1);
+    expect(await page.evaluate(() => location.hash)).toBe('#/build');
+    await page.getByRole('button', { name: /^(More for|Meer voor) Jumping Frog$/ }).click();
+    await page.getByRole('button', { name: /^(Delete|Verwijderen)$/ }).click();
+    await page.getByRole('button', { name: /^(Delete|Verwijderen)$/ }).click();
+    await expect(page.locator('.bd-row')).toHaveCount(1);
+    await expect(page.locator('.bd-row')).toContainText('Paper Planes');
+    expect(await page.evaluate(() => App.store.get('build:index', []).map((r) => r.title))).toEqual(['Paper Planes']);
+  });
+
   test('without a configured function the screen says so instead of failing', async ({ page }) => {
     await page.route('**/js/config.js', (route) => route.fulfill({ body: CONFIG.replace("url: '/__ai'", "url: ''"), contentType: 'text/javascript' }));
     await open(page, '#/build');
@@ -367,6 +386,23 @@ test.describe('Build with AI', () => {
 end.onclick = (e) => { e.stopPropagation(); playdeck.gameOver({ score: n, win: true }); };</script></body></html>`;
   const STILL_GAME = `<!DOCTYPE html><html><head><title>Still</title></head><body><h1>Nothing happens here</h1><button id="end">End</button>
 <script>end.onclick = () => playdeck.gameOver({ score: 1 });</script></body></html>`;
+  /* A game that opens on a start screen, like many AI games: the screen comes a moment after loading, the sound button
+     comes first, and nothing moves or listens until "Speel Nu" is pressed. */
+  const START_GAME = `<!DOCTYPE html><html lang="nl"><head><title>Vleugels</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#7ab8f5}
+canvas{display:block}#ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}.card{background:#f3eadb;padding:16px;border-radius:12px;text-align:center}</style></head>
+<body><canvas id="c"></canvas><script>
+const c = document.getElementById('c'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+let run = false, y = 40, v = 0;
+setTimeout(() => {
+  const ov = document.createElement('div'); ov.id = 'ov';
+  ov.innerHTML = '<div class="card"><button id="snd">Geluid aan</button><h1>Papieren Vleugels</h1><button id="go">Speel Nu</button></div>';
+  document.body.append(ov);
+  document.getElementById('snd').onclick = (e) => { e.target.textContent = 'Geluid uit'; };
+  document.getElementById('go').onclick = () => { ov.remove(); run = true; requestAnimationFrame(loop); };
+}, 1200);
+addEventListener('keydown', (e) => { if (run && e.key === ' ') v = -4; });
+function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#7ab8f5'; x.fillRect(0, 0, c.width, c.height); x.fillStyle = '#fff'; x.fillRect(60, y, 30, 12); if (run) requestAnimationFrame(loop); }
+</script></body></html>`;
   const writeHtml = (title, html) => [{ t: 'status', s: 'thinking' }, { t: 'tool', name: 'write_game' }, { t: 'game', html, title, kind: 'write', edits: 0 }, { t: 'text', d: 'Here it is.' }, { t: 'done', stop: 'end_turn' }];
   /** Signed in, with the gallery's server functions answered in the page. */
   async function stubServer(page) {
@@ -444,6 +480,19 @@ end.onclick = (e) => { e.stopPropagation(); playdeck.gameOver({ score: n, win: t
     await expect(works).toContainText(/Nothing changed|Er veranderde niets/);
     await expect(works.getByRole('button', { name: /Fix with AI|Laat AI het oplossen/ })).toBeVisible();
     await expect(page.locator('.bd-pub .actions .btn.primary')).toBeDisabled();
+  });
+
+  test('publish: a game with a start screen passes the test run: the probe waits for it and presses Speel Nu', async ({ page }) => {
+    await mockBuilder(page, [writeHtml('Vleugels', START_GAME)]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A paper plane game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Speel Nu' })).toBeVisible();
+    await stubServer(page);
+    await openPublish(page);
+    const works = page.locator('.bd-test').first();
+    await expect(works).toHaveClass(/ok/, { timeout: 20000 });
+    await expect(works).not.toContainText(/nothing to see|niets te zien/i);
   });
 
   test('an AI game in the gallery: a card, the tests it passed, play it and your own copy', async ({ page }) => {

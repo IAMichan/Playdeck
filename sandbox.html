@@ -116,13 +116,23 @@
       score: function (n) { n = Number(n); if (isFinite(n) && n !== last) { last = n; up({ t: 'score', score: n }); } },
       gameOver: function (r) { r = r || {}; var n = Number(r.score); up({ t: 'over', score: isFinite(n) ? n : null, win: r.win === undefined ? null : !!r.win }); },
     });
-    addEventListener('load', function () { up({ t: 'ready' }); if (probe) setTimeout(runProbe, 700); });
+    addEventListener('load', function () { up({ t: 'ready' }); if (probe) setTimeout(runProbe, 300); });
     // the test run: what the game shows (elements with a size, text, canvas pixels), then taps, clicks and keys, and
     // whether anything changed. Synthetic events: a game that only listens to trusted ones counts as not responding.
+    // Like a player it first waits until there is something to see (a game may build its screen a moment after
+    // loading), presses the start button when the game opens on a start screen ("Play", "Start", "Speel nu", ▶), and
+    // only then plays: taps, clicks, keys and touches, spread out so a game with a short countdown gets them too.
     function runProbe() {
-      var changes = 0;
+      var changes = 0, seenAny = false, pressedStart = false;
       try { new MutationObserver(function (l) { changes += l.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { /* none */ }
-      var small = document.createElement('canvas'); small.width = small.height = 16;
+      var SIDE = 48, small = document.createElement('canvas'); small.width = small.height = SIDE;
+      var shown = function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) return null;
+        var cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) return null;
+        return { r: r, cs: cs };
+      };
       function look() {
         var b = document.body, seen = false, sig = '';
         if (!b) return { seen: false, sig: '' };
@@ -133,14 +143,13 @@
         for (var i = 0; i < els.length && i < 3000; i++) {
           var el = els[i], tag = el.tagName;
           if (tag === 'SCRIPT' || tag === 'STYLE') continue;
-          var r = el.getBoundingClientRect();
-          if (r.width * r.height < 64 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
-          var cs = getComputedStyle(el);
-          if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+          var s = shown(el);
+          if (!s || s.r.width * s.r.height < 64) continue;
+          var r = s.r, cs = s.cs;
           if (tag === 'CANVAS') {
             try {
-              var c = small.getContext('2d'); c.clearRect(0, 0, 16, 16); c.drawImage(el, 0, 0, 16, 16);
-              var d = c.getImageData(0, 0, 16, 16).data, h = 0, first = -1, varied = false;
+              var c = small.getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, SIDE, SIDE); c.drawImage(el, 0, 0, SIDE, SIDE);
+              var d = c.getImageData(0, 0, SIDE, SIDE).data, h = 0, first = -1, varied = false;
               for (var k = 0; k < d.length; k += 4) { var px = (d[k] << 16) ^ (d[k + 1] << 8) ^ d[k + 2] ^ (d[k + 3] << 24); if (first === -1) first = px; else if (px !== first) varied = true; h = (h * 31 + px) | 0; }
               if (varied) seen = true;
               sig += '|c' + h;
@@ -152,33 +161,63 @@
             sig += '|' + tag + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + (filled ? cs.backgroundColor : '');
           }
         }
+        if (seen) seenAny = true;
         return { seen: seen, sig: sig };
       }
-      var before = look();
-      changes = 0;
       var x = Math.round(innerWidth / 2), y = Math.round(innerHeight / 2);
-      function fire(target, type, Ctor, init) { try { target.dispatchEvent(new Ctor(type, Object.assign({ bubbles: true, cancelable: true, view: window }, init))); } catch (e) { /* not supported */ } }
+      function fire(target, type, Ctor, init) { try { return target.dispatchEvent(new Ctor(type, Object.assign({ bubbles: true, cancelable: true, view: window }, init))); } catch (e) { return true; /* not supported */ } }
       function tap(el, px, py) {
         if (!el) return;
         var o = { clientX: px, clientY: py, button: 0, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
         fire(el, 'pointerdown', window.PointerEvent || MouseEvent, o); fire(el, 'mousedown', MouseEvent, o);
         fire(el, 'pointerup', window.PointerEvent || MouseEvent, o); fire(el, 'mouseup', MouseEvent, o); fire(el, 'click', MouseEvent, o);
       }
+      // a finger, for games that only listen to touchstart (the browser makes no click from a synthetic touch)
+      function touch(el, px, py) {
+        if (!el || !window.TouchEvent || !window.Touch) return;
+        try {
+          var t = new Touch({ identifier: 7, target: el, clientX: px, clientY: py, pageX: px, pageY: py });
+          fire(el, 'touchstart', TouchEvent, { touches: [t], targetTouches: [t], changedTouches: [t] });
+          fire(el, 'touchend', TouchEvent, { touches: [], targetTouches: [], changedTouches: [t] });
+        } catch (e) { /* no touch here */ }
+      }
       function key(k, code, kc) { var t = document.activeElement || document.body; var o = { key: k, code: code, keyCode: kc, which: kc }; fire(t, 'keydown', KeyboardEvent, o); fire(t, 'keyup', KeyboardEvent, o); }
-      var steps = [
-        function () { tap(document.elementFromPoint(x, y), x, y); },
-        function () { var btn = Array.prototype.find.call(document.querySelectorAll('button, [role=button], input[type=button]'), function (b) { var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.disabled; }); if (btn) { var r = btn.getBoundingClientRect(); tap(btn, r.left + r.width / 2, r.top + r.height / 2); } },
-        function () { key(' ', 'Space', 32); key('Enter', 'Enter', 13); },
-        function () { key('ArrowRight', 'ArrowRight', 39); key('ArrowUp', 'ArrowUp', 38); key('ArrowLeft', 'ArrowLeft', 37); },
-        function () { tap(document.elementFromPoint(Math.round(x / 2), y), Math.round(x / 2), y); },
-      ];
-      var i = 0;
-      (function next() {
-        if (i < steps.length) { try { steps[i++](); } catch (e) { /* the error handler reports it */ } setTimeout(next, 250); return; }
-        setTimeout(function () {
-          var after = look();
-          up({ t: 'probe', seen: before.seen || after.seen, changed: changes > 0 || before.sig !== after.sig });
-        }, 900);
+      var label = function (b) { return ((b.innerText || b.value || '') + ' ' + (b.getAttribute('aria-label') || '') + ' ' + (b.title || '')).replace(/\s+/g, ' ').trim(); };
+      function buttons() {
+        return Array.prototype.filter.call(document.querySelectorAll('button, [role=button], input[type=button], input[type=submit], [onclick]'), function (b) { return !b.disabled && shown(b); });
+      }
+      // the button that starts the game, by its words (never a link: that would take the frame away from the game)
+      var START = /(^|[^a-z])(play|start|begin|go|speel|spelen|starten|beginnen|tap to|tik om|klik om|let'?s|nieuw spel|new game)([^a-z]|$)|[▶►⏵]/i;
+      var NOT = /again|opnieuw|restart|menu|settings|instellingen|help|uitleg|sound|geluid|music|muziek|share|delen|pause|pauze/i;
+      function startButton() {
+        return buttons().filter(function (b) { var t = label(b); return t.length < 40 && START.test(t) && !NOT.test(t); })[0] || null;
+      }
+      function press(b) { var r = b.getBoundingClientRect(); var px = r.left + r.width / 2, py = r.top + r.height / 2; tap(b, px, py); }
+      var before = null, waited = 0;
+      (function wait() {
+        before = look();
+        // up to 4 s for a first picture: a start screen made in a timer, after an image or after the fonts
+        if (!before.seen && waited < 4000) { waited += 250; setTimeout(wait, 250); return; }
+        changes = 0;
+        var steps = [
+          function () { var b = startButton(); if (b) { pressedStart = true; press(b); } },
+          function () { if (!pressedStart) return; key(' ', 'Space', 32); },
+          function () { tap(document.elementFromPoint(x, y), x, y); },
+          function () { var b = startButton(); if (b) { pressedStart = true; press(b); return; } var btn = buttons().filter(function (e) { return /^(BUTTON|INPUT)$/.test(e.tagName) || e.getAttribute('role') === 'button'; })[0]; if (btn) press(btn); },
+          function () { key(' ', 'Space', 32); key('Enter', 'Enter', 13); },
+          function () { key('ArrowRight', 'ArrowRight', 39); key('ArrowUp', 'ArrowUp', 38); key('ArrowLeft', 'ArrowLeft', 37); },
+          function () { touch(document.elementFromPoint(x, y), x, y); },
+          function () { tap(document.elementFromPoint(Math.round(x / 2), y), Math.round(x / 2), y); },
+          function () { key(' ', 'Space', 32); tap(document.elementFromPoint(x, y), x, y); },
+        ];
+        var i = 0;
+        (function next() {
+          if (i < steps.length) { try { steps[i++](); } catch (e) { /* the error handler reports it */ } setTimeout(next, i === 1 && pressedStart ? 500 : 250); return; }
+          setTimeout(function () {
+            var after = look();
+            up({ t: 'probe', seen: seenAny, changed: changes > 0 || before.sig !== after.sig, start: pressedStart });
+          }, 900);
+        })();
       })();
     }
     // keys the game doesn't want shouldn't scroll anything around it
