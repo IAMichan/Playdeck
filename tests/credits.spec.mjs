@@ -133,3 +133,36 @@ test('a game without settings still has the gear, with its makers', async ({ pag
   await expect(page.locator('.modal .gc-person')).toContainText('@IAMichan');
   await expect(page.locator('.modal .gc-birth')).toBeVisible();
 });
+
+test('the credits stay short with many people: games fold, lists fold, and a search field filters', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/');
+  await page.evaluate(() => {
+    // 30 helpers who each changed a few games
+    App.games.forEach((g, i) => { g.changes = [{ by: 'helper-' + (i % 30), date: '2026-12-01', what: 'Fix ' + i }]; });
+  });
+  await page.goto('./#/credits');
+  // the maker's games fold after eight behind a +N chip
+  const me = page.locator('.cr-maker', { hasText: '@IAMichan' });
+  await expect(me.locator('.cr-chip:not(.cr-more)')).toHaveCount(8);
+  await me.locator('.cr-more').click();
+  await expect(me.locator('.cr-chip:not(.cr-more)')).toHaveCount(gameIds.length);
+  await me.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(me.locator('.cr-chip:not(.cr-more)')).toHaveCount(8);
+  // the 30 helpers fold after eight
+  const improved = page.locator('.pg-sec', { hasText: 'Improved by' });
+  await expect(improved.locator('.cr-maker')).toHaveCount(8);
+  await improved.getByRole('button', { name: 'Show all 30' }).click();
+  await expect(improved.locator('.cr-maker')).toHaveCount(30);
+  // the search field finds people by name or game
+  const search = page.getByRole('searchbox', { name: 'Search makers' });
+  await search.fill('helper-17');
+  await expect(improved.locator('.cr-maker')).toHaveCount(1);
+  await expect(page.locator('.pg-sec', { hasText: 'Game makers' })).toBeHidden();
+  await search.fill('sudoku');
+  await expect(page.locator('.pg-sec', { hasText: 'Game makers' }).locator('.cr-maker')).toHaveCount(1);
+  await search.fill('nobody-at-all');
+  await expect(page.locator('.cr-none')).toBeVisible();
+  expect(errors).toEqual([]);
+});

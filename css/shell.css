@@ -681,6 +681,16 @@ button.wk-q:hover { border-color: var(--line-2); }
 .cr-games { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .cr-chip { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
 .cr-chip:hover { background: var(--surface-2); }
+.cr-chip.cr-more { border-style: dashed; color: var(--ink-2); font-weight: 700; }
+/* the totals on top of the credits, the search field from many people on, and the fold under a long list */
+.cr-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 8px; margin: 4px 0 14px; }
+.cr-stats > div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--surface); }
+.cr-stats b { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cr-stats span { color: var(--muted); font-size: 12.5px; }
+.cr-search { margin-bottom: 6px; }
+.cr-n { margin-left: 8px; color: var(--muted); font-weight: 600; letter-spacing: 0; }
+.cr-fold { display: flex; justify-content: center; margin-top: 10px; }
+.cr-fold[hidden], .pg-sec[hidden], .cr-none[hidden] { display: none; }
 .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Game settings: header and makers (S.gameCredits) ---------- */

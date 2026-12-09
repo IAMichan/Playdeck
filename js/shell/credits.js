@@ -120,7 +120,10 @@
     ], { back });
   };
 
-  /** Credits: the makers of the games, thanks per game and the code and word lists Playdeck builds on. */
+  /** Credits: the makers of the games, thanks per game and the code and word lists Playdeck builds on.
+      Stays readable with many people: a person's games fold after CHIPS, every list after ROWS, and from SEARCH
+      people on a search field filters them by name or game. */
+  const CHIPS = 8, ROWS = 8, SEARCH = 10;
   S.screens.credits = function (root) {
     const makers = {}, edits = {}, touched = {};
     App.games.forEach((g) => {
@@ -132,26 +135,70 @@
     });
     const names = Object.keys(makers).sort((a, b) => makers[b].length - makers[a].length || a.localeCompare(b));
     const helpers = Object.keys(edits).filter((n) => !makers[n]).sort((a, b) => edits[b] - edits[a] || a.localeCompare(b));
-    const helper = (n) => h('div', { class: 'cr-maker' },
+    const nGames = (n) => T(n === 1 ? '1 game' : n + ' games', n === 1 ? '1 spel' : n + ' spellen');
+
+    /** The games of one person as chips, folded after CHIPS behind a +N chip (and back). */
+    const chips = (games) => {
+      const box = h('div', { class: 'cr-games' });
+      const fold = games.length > CHIPS + 1; // never fold away just one
+      const draw = (all) => {
+        box.replaceChildren();
+        App.append(box, [(fold && !all ? games.slice(0, CHIPS) : games).map((g) => h('button', { class: 'cr-chip', onclick: () => S.go('#/' + g.id) }, g.name)),
+          fold ? h('button', { type: 'button', class: 'cr-chip cr-more', 'aria-expanded': String(all), onclick: () => draw(!all) },
+            all ? T('Show fewer', 'Minder tonen') : T(`+${games.length - CHIPS} more`, `+${games.length - CHIPS} meer`)) : null]);
+      };
+      draw(false);
+      return box;
+    };
+    /** One person: avatar, name, counts and their games. data-find is what the search field matches. */
+    const person = (n, stats, games) => h('div', { class: 'cr-maker', 'data-find': [n].concat(games.map((g) => g.name)).join(' ').toLowerCase() },
       h('span', { class: 'cr-avatar', 'aria-hidden': 'true' }, n[0].toUpperCase()),
-      h('div', { class: 'cr-main' },
-        h('b', null, authorLink(n)),
-        h('small', null, nChanges(edits[n])),
-        h('div', { class: 'cr-games' }, (touched[n] || []).map((g) => h('button', { class: 'cr-chip', onclick: () => S.go('#/' + g.id) }, g.name)))));
+      h('div', { class: 'cr-main' }, h('b', null, authorLink(n)), h('small', null, stats), games.length ? chips(games) : null));
+    const maker = (n) => person(n, [nGames(makers[n].length), edits[n] ? nChanges(edits[n]) : null].filter(Boolean).join(' · '), makers[n]);
+    const helper = (n) => person(n, nChanges(edits[n]), touched[n] || []);
+
+    /** A section whose rows fold after ROWS and follow the search field (filter() returns the number of hits). */
+    const filters = [];
+    const section = (title, rows) => {
+      if (!rows.length) return null;
+      const box = h('div', { class: 'ach-rows' }), foot = h('div', { class: 'cr-fold' });
+      const sec = h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, title, h('span', { class: 'cr-n' }, String(rows.length))), box, foot);
+      let all = false, q = '';
+      const draw = () => {
+        const hits = q ? rows.filter((r) => r.dataset.find.includes(q)) : rows;
+        const fold = !q && !all && rows.length > ROWS + 1;
+        box.replaceChildren(...(fold ? rows.slice(0, ROWS) : hits));
+        sec.hidden = !hits.length;
+        foot.replaceChildren();
+        if (!q && rows.length > ROWS + 1) foot.append(all
+          ? h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { all = false; draw(); sec.scrollIntoView({ block: 'nearest' }); } }, T('Show fewer', 'Minder tonen'))
+          : h('button', { type: 'button', class: 'btn sm', onclick: () => { all = true; draw(); } }, icon('chevD'), T(`Show all ${rows.length}`, `Toon alle ${rows.length}`)));
+        foot.hidden = !foot.childNodes.length;
+        return hits.length;
+      };
+      filters.push((query) => { q = query; return draw(); });
+      draw();
+      return sec;
+    };
     const thanks = App.games.filter((g) => g.credits);
-    const maker = (n) => h('div', { class: 'cr-maker' },
-      h('span', { class: 'cr-avatar', 'aria-hidden': 'true' }, n[0].toUpperCase()),
-      h('div', { class: 'cr-main' },
-        h('b', null, authorLink(n)),
-        h('small', null, [T(makers[n].length === 1 ? '1 game' : makers[n].length + ' games', makers[n].length === 1 ? '1 spel' : makers[n].length + ' spellen'), edits[n] ? nChanges(edits[n]) : null].filter(Boolean).join(' · ')),
-        h('div', { class: 'cr-games' }, makers[n].map((g) => h('button', { class: 'cr-chip', onclick: () => S.go('#/' + g.id) }, g.name)))));
+    const people = names.length + helpers.length;
+    const none = h('p', { class: 'pg-note cr-none', hidden: true }, T('Nobody found with that name or game.', 'Niemand gevonden met die naam of dat spel.'));
+    const search = people >= SEARCH ? h('div', { class: 'search cr-search' }, icon('search'),
+      h('input', { type: 'search', placeholder: T(`Search ${people} people or a game…`, `Zoek in ${people} mensen of een spel…`), 'aria-label': T('Search makers', 'Zoek makers'),
+        oninput: (e) => { const q = e.target.value.trim().toLowerCase(); none.hidden = filters.reduce((n, f) => n + f(q), 0) > 0; } })) : null;
+    const stats = h('div', { class: 'cr-stats' },
+      [[App.games.length, T('games', 'spellen')], [names.length, T('makers', 'makers')], [helpers.length, T('improvers', 'verbeteraars')]]
+        .filter(([n], i) => n || i < 2).map(([n, l]) => h('div', null, h('b', null, String(n)), h('span', null, l))));
     S.page(root, 'Credits', T('The people behind Playdeck', 'De mensen achter Playdeck'), [
       tabs('credits'),
       h('p', { class: 'pg-note' }, T('Playdeck is open source under the MIT license. Every game is made by someone: thanks to everyone who builds along.', 'Playdeck is open source onder de MIT-licentie. Elk spel is door iemand gemaakt: dank aan iedereen die meebouwt.')),
-      names.length ? h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Game makers', 'Makers van de spellen')), h('div', { class: 'ach-rows' }, names.map(maker))) : null,
-      helpers.length ? h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Improved by', 'Verbeterd door')), h('div', { class: 'ach-rows' }, helpers.map(helper))) : null,
-      thanks.length ? h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('With thanks to', 'Met dank aan')),
-        h('div', { class: 'ach-rows' }, thanks.map((g) => h('div', { class: 'cl-row' }, S.gameIcon(g), h('div', { class: 'cl-main' }, h('b', null, g.name), h('small', null, g.credits)))))) : null,
+      stats,
+      search,
+      none,
+      section(T('Game makers', 'Makers van de spellen'), names.map(maker)),
+      section(T('Improved by', 'Verbeterd door'), helpers.map(helper)),
+      section(T('With thanks to', 'Met dank aan'), thanks.map((g) => h('div', { class: 'cl-row', 'data-find': (g.name + ' ' + g.credits).toLowerCase() }, S.gameIcon(g),
+        h('div', { class: 'cl-main' }, h('b', null, g.name), h('small', null, g.credits))))),
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Code and word lists by others', 'Code en woordenlijsten van anderen')),
         h('div', { class: 'ach-rows' }, THIRD_PARTY.map((p) => h('div', { class: 'cl-row cr-third' },
           h('div', { class: 'cl-main' }, h('b', null, ext(p.url, p.name)), h('small', null, p.what() + ' · ' + p.by + ' · ' + p.license)))))),
