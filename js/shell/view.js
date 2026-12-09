@@ -160,6 +160,7 @@
       App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
+      S.gameDisplay ? S.gameDisplay() : null,
       S.gameCredits ? S.gameCredits(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
     ], { wide: true });

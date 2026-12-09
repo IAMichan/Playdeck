@@ -171,7 +171,7 @@
   const SHELF_MAX = 12;
   /** Back and forward buttons for a sideways row, shown only for a mouse (css: .shelf-nav); touch just flicks. */
   function scrollButtons(row) {
-    const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: App.reducedMotion() ? 'auto' : 'smooth' });
     const prev = h('button', { 'aria-label': T('Scroll back', 'Terug scrollen'), onclick: () => go(-1) }, icon('back'));
     const next = h('button', { 'aria-label': T('Scroll on', 'Verder scrollen'), onclick: () => go(1) }, icon('back'));
     const sync = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };

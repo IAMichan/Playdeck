@@ -161,7 +161,7 @@
     if (href && /^#wc-/.test(href)) {
       e.preventDefault();
       const t = document.getElementById(href.slice(1));
-      if (t) { t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); if (href === '#wc-content') t.focus({ preventScroll: true }); }
+      if (t) { t.scrollIntoView({ behavior: App.reducedMotion() ? 'auto' : 'smooth' }); if (href === '#wc-content') t.focus({ preventScroll: true }); }
     }
   });
   el.querySelector('#wc-theme').addEventListener('click', () => { S.theme.toggle(); paintTheme(); S.render(); });

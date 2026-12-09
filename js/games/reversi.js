@@ -290,6 +290,7 @@
                 d.classList.remove('flip'); void d.offsetWidth; d.classList.add('flip');
               }
               d.style.setProperty('--to', col);
+              d.dataset.sym = v; // colour-blind symbol of the owner (css/a11y.css)
               c._v = v;
             });
             prev = s.b.slice();

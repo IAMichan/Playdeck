@@ -107,6 +107,8 @@
       h('div', { class: 'game-title' }, h('b', null, game.name), h('small', null, App.catLabel(game.cat))),
       h('div', { class: 'spacer' }),
       S.syncChip(true),
+      S.wakeBtn ? S.wakeBtn() : null,
+      S.fullscreenBtn ? S.fullscreenBtn() : null,
       h('button', { class: 'icon-btn', title: T('How to play', 'Uitleg'), 'aria-label': T('How to play', 'Uitleg'), onclick: () => S.openHelp(game) }, icon('help')),
       h('button', { class: 'icon-btn', title: T('Settings', 'Instellingen'), 'aria-label': T('Game settings', 'Spelinstellingen'), 'aria-haspopup': 'dialog', onclick: () => S.openGameOptions(game, document.querySelector('.game-main .stage')) }, icon('settings')),
       noRestart(session) ? null : h('button', { class: 'icon-btn', title: T('Restart', 'Opnieuw'), 'aria-label': T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); S.remount(); } }, icon('restart'))));

@@ -1,0 +1,136 @@
+/* Accessibility and display: the group in Settings, the fullscreen button in a game's top bar, and keeping the
+   screen on during games. The settings themselves live in js/core/display.js (applied before the first paint);
+   see docs/accessibility.md. */
+(function (App) {
+  'use strict';
+  const { h, T } = App;
+  const S = App.shell;
+  const D = App.display;
+
+  /* ---------- fullscreen (Fullscreen API, with the webkit names for older Safari on iPad) ---------- */
+  const doc = document, html = document.documentElement;
+  const FS = {
+    /** False where a page can't go fullscreen, e.g. Safari on iPhone (a Home Screen app already fills the screen). */
+    supported: () => !!((doc.fullscreenEnabled || doc.webkitFullscreenEnabled) && (html.requestFullscreen || html.webkitRequestFullscreen)),
+    active: () => !!(doc.fullscreenElement || doc.webkitFullscreenElement),
+    enter() {
+      const f = html.requestFullscreen || html.webkitRequestFullscreen;
+      try { return Promise.resolve(f && f.call(html, { navigationUI: 'hide' })).catch(() => {}); } catch { return Promise.resolve(); }
+    },
+    exit() {
+      const f = doc.exitFullscreen || doc.webkitExitFullscreen;
+      try { return Promise.resolve(FS.active() && f && f.call(doc)).catch(() => {}); } catch { return Promise.resolve(); }
+    },
+    toggle: () => (FS.active() ? FS.exit() : FS.enter()),
+  };
+  App.fullscreen = FS;
+
+  const ICON_ENTER = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>';
+  const ICON_EXIT = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+  function paintFs(b) {
+    const on = FS.active(), label = on ? T('Exit full screen', 'Volledig scherm sluiten') : T('Full screen', 'Volledig scherm');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.setAttribute('aria-pressed', String(on));
+    b.replaceChildren(App.svg(on ? ICON_EXIT : ICON_ENTER));
+  }
+  /** The button for the top bar of a game (js/shell/chrome.js); null where fullscreen isn't possible. */
+  S.fullscreenBtn = function () {
+    if (!FS.supported()) return null;
+    const b = h('button', { class: 'icon-btn fs-btn', onclick: () => FS.toggle() });
+    paintFs(b);
+    return b;
+  };
+  const repaint = () => document.querySelectorAll('.fs-btn').forEach(paintFs);
+  doc.addEventListener('fullscreenchange', repaint);
+  doc.addEventListener('webkitfullscreenchange', repaint);
+
+  /* ---------- keep the screen on during games ---------- */
+  let unhold = null;
+  function syncWake() {
+    const want = D.get().wake && !!S.current();
+    if (want && !unhold) unhold = App.wake.hold();
+    else if (!want && unhold) { unhold(); unhold = null; }
+  }
+  // mount and unmount (js/shell/view.js): hold the lock while a game is open; after leaving the games, also leave
+  // full screen (the button to undo it lives in the game's top bar). A restart unmounts and mounts at once: both wait a tick.
+  const mount = S.mount, unmount = S.unmount;
+  S.mount = function (...a) { const r = mount.apply(this, a); syncWake(); return r; };
+  S.unmount = function (...a) {
+    const r = unmount.apply(this, a);
+    setTimeout(() => { syncWake(); if (!S.current() && FS.active()) FS.exit(); }, 0);
+    return r;
+  };
+  D.on(syncWake);
+
+  /* ---------- the keep-screen-on button (top bar of a game) and both buttons in a game's Settings dialog ---------- */
+  const ICON_WAKE = '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="11" r="2.6"/><path d="M12 5.6v.8M12 15.6v.8M7.6 11h.8M15.6 11h.8"/>';
+  function paintWake(b) {
+    const on = D.get().wake, label = on ? T('Screen stays on (tap to turn off)', 'Scherm blijft aan (tik om uit te zetten)') : T('Keep screen on', 'Scherm aan houden');
+    b.title = label;
+    b.setAttribute('aria-label', T('Keep screen on', 'Scherm aan houden'));
+    b.setAttribute('aria-pressed', String(on));
+    b.classList.toggle('on', on);
+  }
+  /** Toggles "Keep screen on" (the same setting as in Settings); null where the browser has no Screen Wake Lock. */
+  S.wakeBtn = function () {
+    if (!App.wake.supported()) return null;
+    const b = h('button', { class: 'icon-btn wake-btn', onclick: () => {
+      const on = !D.get().wake;
+      D.set({ wake: on });
+      App.toast(on ? T('The screen stays on during games', 'Het scherm blijft aan tijdens spellen') : T('The screen may dim again', 'Het scherm mag weer dimmen'));
+    } }, App.svg(ICON_WAKE));
+    paintWake(b);
+    return b;
+  };
+  D.on(() => document.querySelectorAll('.wake-btn').forEach(paintWake));
+  /** Full screen and Keep screen on in a game's Settings dialog (js/shell/view.js): on a narrow phone the top bar
+      hides the keep-screen-on button (css/a11y.css), so both are always here too. */
+  S.gameDisplay = function () {
+    const fs = FS.supported(), wk = App.wake.supported();
+    if (!fs && !wk) return null;
+    const fsBtn = fs ? h('button', { type: 'button', class: 'btn gd-fs', 'aria-pressed': String(FS.active()), onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } },
+      App.svg(ICON_ENTER), FS.active() ? T('Exit full screen', 'Volledig scherm sluiten') : T('Full screen', 'Volledig scherm')) : null;
+    const wkBtn = wk ? h('button', { type: 'button', class: 'btn gd-wake', 'aria-pressed': String(D.get().wake), onclick: () => { D.set({ wake: !D.get().wake }); wkBtn.setAttribute('aria-pressed', String(D.get().wake)); } },
+      App.svg(ICON_WAKE), T('Keep screen on', 'Scherm aan houden')) : null;
+    return h('div', { class: 'gs-display', role: 'group', 'aria-label': T('Screen', 'Scherm') }, fsBtn, wkBtn);
+  };
+
+  /* ---------- the group in Settings (js/shell/settings.js) ---------- */
+  const row = (title, sub, ctrl, key) => h('div', { class: 'settings-row', dataset: { display: key } }, h('div', null, h('b', null, title), h('small', null, sub)), ctrl);
+  const toggle = (key, label) => {
+    const i = h('input', { type: 'checkbox', name: 'display-' + key, checked: D.get()[key], 'aria-label': label, onchange: () => D.set({ [key]: i.checked }) });
+    return h('label', { class: 'toggle' }, i, h('i'));
+  };
+  const seg = (key, opts, label, cls) => {
+    const box = h('div', { class: 'seg' + (cls ? ' ' + cls : ''), role: 'group', 'aria-label': label });
+    const paint = () => box.querySelectorAll('button').forEach((b) => {
+      const on = String(D.get()[key]) === b.dataset.v;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    opts.forEach(([v, text, aria]) => box.appendChild(h('button', { type: 'button', dataset: { v: String(v) }, 'aria-label': aria || null, title: aria || null,
+      onclick: () => { D.set({ [key]: v }); paint(); } }, text)));
+    paint();
+    return box;
+  };
+
+  /** Heading and rows for Settings. */
+  S.displayRows = function () {
+    const sizes = [T('Default', 'Standaard'), T('Large', 'Groot'), T('Larger', 'Groter'), T('Largest', 'Grootst')];
+    return [
+      h('h3', { class: 'set-group-h' }, T('Accessibility and display', 'Toegankelijkheid en weergave')),
+      row(T('Colour-blind friendly', 'Kleurenblindvriendelijk'),
+        T('Symbols on coloured pieces and orange/blue letter hints', 'Symbolen op gekleurde stukken en oranje/blauwe letterhints'),
+        toggle('cb', T('Colour-blind friendly', 'Kleurenblindvriendelijk')), 'cb'),
+      row(T('High contrast', 'Hoog contrast'), T('Darker text and stronger lines', 'Donkerdere tekst en sterkere lijnen'),
+        toggle('contrast', T('High contrast', 'Hoog contrast')), 'contrast'),
+      row(T('Text size', 'Tekstgrootte'), T('In the menus and in most games', 'In de menu\'s en in de meeste spellen'),
+        seg('text', sizes.map((l, i) => [i, h('span', { class: 'ts-' + i, 'aria-hidden': 'true' }, 'A'), l]), T('Text size', 'Tekstgrootte'), 'ts-seg'), 'text'),
+      row(T('Reduce motion', 'Minder beweging'), T('Fewer animations; System follows your device', 'Minder animaties; Systeem volgt je apparaat'),
+        seg('motion', [['system', T('System', 'Systeem')], ['reduce', T('On', 'Aan')], ['full', T('Off', 'Uit')]], T('Reduce motion', 'Minder beweging')), 'motion'),
+      App.wake.supported() ? row(T('Keep screen on', 'Scherm aan houden'), T('During games the screen does not dim or lock', 'Tijdens spellen dimt of vergrendelt het scherm niet'),
+        toggle('wake', T('Keep screen on during games', 'Scherm aan houden tijdens spellen')), 'wake') : null,
+    ];
+  };
+})(window.App);

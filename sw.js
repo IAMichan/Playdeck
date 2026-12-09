@@ -16,18 +16,18 @@ const META = 'playdeck-meta';
 
 const SHELL = [
   './', 'manifest.webmanifest',
-  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
+  'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css', 'css/a11y.css',
   'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
   'css/page.css', 'css/builder.css', 'sandbox.html',
-  'js/boot.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
+  'js/boot.js', 'js/core/display.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/idb.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
   'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/room.js', 'js/core/creator.js', 'js/core/loader.js', 'js/core/cloud.js', 'js/core/realtime.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js', 'js/games/meta.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/nav.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/credits.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/display-settings.js', 'js/shell/credits.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
   'js/builder/api.js', 'js/builder/studio.js', // Build with AI: loaded on demand, cached for offline playing
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');

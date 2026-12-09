@@ -53,6 +53,9 @@ friends.**
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
 - **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
+- **Accessibility and display** (Settings, per device): colour-blind friendly symbols and orange/blue letter hints,
+  high contrast, four text sizes, reduce motion (System/On/Off), full screen in every game and keeping the screen
+  on while you play. See [docs/accessibility.md](docs/accessibility.md).
 - **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
 
 ## Games

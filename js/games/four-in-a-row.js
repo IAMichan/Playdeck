@@ -254,7 +254,7 @@
         });
         function paintHead() {
           const s = api.state, can = info0 && info0.myTurn;
-          if (info0) head.style.setProperty('--c', info0.players[s.turn].color);
+          if (info0) { head.style.setProperty('--c', info0.players[s.turn].color); head.dataset.sym = s.turn; } // data-sym: colour-blind symbol (css/a11y.css)
           arrows.forEach((a, c) => a.classList.toggle('on', !!can && c === hover && s.b[c] == null));
         }
         return {
@@ -282,6 +282,7 @@
                   cell.appendChild(d);
                 }
                 d.style.setProperty('--c', info.players[v].color);
+                d.dataset.sym = v;
                 d.classList.toggle('win', !!line && line.includes(i));
                 d.classList.toggle('dim', !!line && !line.includes(i));
               }

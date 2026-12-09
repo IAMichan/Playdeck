@@ -1,0 +1,119 @@
+/* ---------- Accessibility and display (js/core/display.js, js/shell/display-settings.js, docs/accessibility.md) ----------
+   The settings live on <html> as attributes, set before the first paint:
+   data-cb="on"          colour-blind friendly: a symbol on every piece whose colour carries meaning, and an
+                         orange/blue palette for right/close letters instead of green/yellow
+   data-contrast="more"  darker secondary text and stronger lines, in light and dark
+   data-text="1".."3"    text size: js/core/display.js multiplies every font size in px by --pd-ts
+   data-motion           "reduce" or "full" overrides prefers-reduced-motion (js/core/display.js rewrites those blocks) */
+
+/* ---------- symbols: one per colour index, dark ink with a paper halo, so they read on every piece colour ---------- */
+:root {
+  --cb-0: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Ccircle cx='12' cy='12' r='6.5'/%3E%3C/g%3E%3C/svg%3E"); /* circle */
+  --cb-1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M5 8.2 8.2 5 12 8.8 15.8 5 19 8.2 15.2 12 19 15.8 15.8 19 12 15.2 8.2 19 5 15.8 8.8 12z'/%3E%3C/g%3E%3C/svg%3E"); /* cross */
+  --cb-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M12 3.5 20.5 19h-17z'/%3E%3C/g%3E%3C/svg%3E"); /* triangle */
+  --cb-3: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M5.5 5.5h13v13h-13z'/%3E%3C/g%3E%3C/svg%3E"); /* square */
+  --cb-4: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M12 2.5 21.5 12 12 21.5 2.5 12z'/%3E%3C/g%3E%3C/svg%3E"); /* diamond */
+  --cb-5: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M12 2.8 14.7 8.6 21 9.3 16.3 13.6 17.6 19.9 12 16.7 6.4 19.9 7.7 13.6 3 9.3 9.3 8.6z'/%3E%3C/g%3E%3C/svg%3E"); /* star */
+  --cb-6: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M9.8 4h4.4v5.8H20v4.4h-5.8V20H9.8v-5.8H4V9.8h5.8z'/%3E%3C/g%3E%3C/svg%3E"); /* plus */
+  --cb-7: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M12 20.5S3.5 15.2 3.5 9.4A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8.5 1.8c0 5.8-8.5 11.1-8.5 11.1z'/%3E%3C/g%3E%3C/svg%3E"); /* heart */
+  --cb-8: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath fill-rule='evenodd' d='M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zm0 4.8a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4z'/%3E%3C/g%3E%3C/svg%3E"); /* ring */
+  --cb-9: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z'/%3E%3C/g%3E%3C/svg%3E"); /* hexagon */
+  --cb-10: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M15.5 3.2A9 9 0 1 0 20.8 17 7.2 7.2 0 0 1 15.5 3.2z'/%3E%3C/g%3E%3C/svg%3E"); /* moon */
+  --cb-11: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23231F2A' fill-opacity='.85' stroke='%23FFFCF5' stroke-width='1.6' stroke-linejoin='round' paint-order='stroke'%3E%3Cpath d='M13.5 2 5 13.5h6L10 22l9-12.2h-6.2z'/%3E%3C/g%3E%3C/svg%3E"); /* bolt */
+}
+[data-sym="0"] { --cb: var(--cb-0); } [data-sym="1"] { --cb: var(--cb-1); } [data-sym="2"] { --cb: var(--cb-2); } [data-sym="3"] { --cb: var(--cb-3); }
+[data-sym="4"] { --cb: var(--cb-4); } [data-sym="5"] { --cb: var(--cb-5); } [data-sym="6"] { --cb: var(--cb-6); } [data-sym="7"] { --cb: var(--cb-7); }
+[data-sym="8"] { --cb: var(--cb-8); } [data-sym="9"] { --cb: var(--cb-9); } [data-sym="10"] { --cb: var(--cb-10); } [data-sym="11"] { --cb: var(--cb-11); }
+
+/* A piece shows its symbol over its own colour. !important: the colour itself is often an inline style
+   (background: var(--p-red)), and the shorthand there would otherwise wipe the image. */
+:root[data-cb="on"] :is(.ck-peg.f, .ck-palette button, .v4-disc, .v4-head i, .rv-disc, .sq-pad, .tb-player .sw) {
+  background-image: var(--cb, none) !important; background-size: 64% !important; background-position: center !important; background-repeat: no-repeat !important;
+}
+/* Codebreaker: pegs and palette carry data-sym (the colour index) */
+:root[data-cb="on"] .ck-peg.f::after, :root[data-cb="on"] .ck-palette button::after { opacity: .35; }
+/* Four in a Row and Reversi: data-sym is the player; the player chips above the board get the same symbol */
+:root[data-cb="on"] .stage:has(.v4-grid, .rv-grid) .tb-player:nth-child(1) { --cb: var(--cb-0); }
+:root[data-cb="on"] .stage:has(.v4-grid, .rv-grid) .tb-player:nth-child(2) { --cb: var(--cb-1); }
+:root[data-cb="on"] .stage:has(.v4-grid, .rv-grid) .tb-player:nth-child(3) { --cb: var(--cb-2); }
+:root[data-cb="on"] .stage:has(.v4-grid, .rv-grid) .tb-player:nth-child(4) { --cb: var(--cb-3); }
+:root[data-cb="on"] .stage:has(.v4-grid, .rv-grid) .tb-player .sw { width: 22px; height: 22px; background-size: 78% !important; box-shadow: 0 0 0 1.5px var(--ill-ink); }
+:root[data-cb="on"] .v4-disc::after, :root[data-cb="on"] .rv-disc::after { opacity: .4; }
+/* Sequence: the pads by position */
+:root[data-cb="on"] .sq-pad:nth-child(1) { --cb: var(--cb-0); } :root[data-cb="on"] .sq-pad:nth-child(2) { --cb: var(--cb-2); }
+:root[data-cb="on"] .sq-pad:nth-child(3) { --cb: var(--cb-3); } :root[data-cb="on"] .sq-pad:nth-child(4) { --cb: var(--cb-1); }
+:root[data-cb="on"] .sq-pad:nth-child(5) { --cb: var(--cb-4); } :root[data-cb="on"] .sq-pad:nth-child(6) { --cb: var(--cb-5); }
+:root[data-cb="on"] .sq .sq-pad { background-size: 32% !important; }
+/* away from the Start button in the middle */
+:root[data-cb="on"] .sq:not(.six) .sq-pad:nth-child(1) { background-position: 38% 42% !important; } :root[data-cb="on"] .sq:not(.six) .sq-pad:nth-child(2) { background-position: 62% 42% !important; }
+:root[data-cb="on"] .sq:not(.six) .sq-pad:nth-child(3) { background-position: 38% 58% !important; } :root[data-cb="on"] .sq:not(.six) .sq-pad:nth-child(4) { background-position: 62% 58% !important; }
+/* Lights Out: a dot on a lit light, a diamond on the second (red) state */
+:root[data-cb="on"] .lo button.on::before, :root[data-cb="on"] .lo button.s2::before { background-size: 100%; background-position: center; background-repeat: no-repeat; }
+:root[data-cb="on"] .lo button.on::before { background-image: var(--cb-0); }
+:root[data-cb="on"] .lo button.s2::before { background-image: var(--cb-4); }
+/* Word Spies: revealed cards and the key card get their team's symbol in a corner */
+:root[data-cb="on"] :is(.ws-card.rev, .ws-key .ws-card) { background-size: 14px 14px; background-position: right 4px bottom 4px; background-repeat: no-repeat; }
+:root[data-cb="on"] :is(.ws-card.rev, .ws-key .ws-card).k-r { background-image: var(--cb-0); }
+:root[data-cb="on"] :is(.ws-card.rev, .ws-key .ws-card).k-b { background-image: var(--cb-1); }
+:root[data-cb="on"] :is(.ws-card.rev, .ws-key .ws-card).k-x { background-image: var(--cb-11); }
+
+/* Word Hunt, Letter Lock and every on-screen keyboard: right letters orange, letters in the wrong place blue
+   (the high-contrast palette of common word games), with dark text. Letter Lock also keeps its shapes. */
+:root[data-cb="on"] { --fb-hit: #F5793A; --fb-near: #85C0F9; --fb-near-line: #2F6FC4; }
+:root[data-cb="on"] .wh-t.hit > div { background-color: var(--fb-hit); color: var(--ill-ink); text-shadow: none; }
+:root[data-cb="on"] .wh-t.near > div { background-color: var(--fb-near); color: var(--ill-ink); text-shadow: none; }
+:root[data-cb="on"] .kb button.hit { background: var(--fb-hit); color: var(--ill-ink); }
+:root[data-cb="on"] .kb button.near { background: var(--fb-near); color: var(--ill-ink); }
+:root[data-cb="on"] .letter-lock-dial.letter-lock-set { background: var(--fb-hit); border-color: var(--ill-ink); color: var(--ill-ink); }
+:root[data-cb="on"] .letter-lock-dial.letter-lock-set::after { background: var(--ill-ink); }
+:root[data-cb="on"] .letter-lock-dial.letter-lock-near { border-color: var(--fb-near-line); }
+:root[data-cb="on"] .letter-lock-dial.letter-lock-near::before { border-color: var(--fb-near-line); }
+:root[data-cb="on"] :is(.letter-lock-pins i, .letter-lock-legend i).letter-lock-set, :root[data-cb="on"] .letter-lock-kb button.letter-lock-set { background: var(--fb-hit); color: var(--ill-ink); }
+:root[data-cb="on"] .letter-lock-pins i.letter-lock-near { background: var(--fb-near-line); }
+:root[data-cb="on"] :is(.letter-lock-kb button, .letter-lock-legend i).letter-lock-near { box-shadow: inset 0 0 0 2px var(--fb-near-line); }
+
+/* ---------- high contrast: darker secondary text, stronger lines and outlines ---------- */
+:root[data-contrast="more"] {
+  --ink-2: #231F2A; --muted: #463F4D; --line: #8F826D; --line-2: #5C5246; --surface-2: #F1E7D4; --ill-shadow: rgba(35, 31, 42, .45);
+}
+:root[data-contrast="more"][data-theme="dark"] {
+  --ink-2: #F6EEE0; --muted: #E0D6C7; --line: #8A7F96; --line-2: #B7ADC2; --edge: #6E6479; --surface-2: #1A171F;
+}
+:root[data-contrast="more"] :is(.btn, .card, .chip, .seg, .icon-btn.bordered, .input, .settings-row) { border-color: var(--line-2); }
+:root[data-contrast="more"] a { text-decoration-thickness: 2px; }
+
+/* ---------- text size: js/core/display.js writes calc(<size> * var(--pd-ts)) into every px font size ---------- */
+:root[data-text="1"] { --pd-ts: 1.15; }
+:root[data-text="2"] { --pd-ts: 1.3; }
+:root[data-text="3"] { --pd-ts: 1.45; }
+/* larger text: setting rows put their control under the label instead of pushing past the edge */
+:root[data-text] .settings-row { flex-wrap: wrap; }
+:root[data-text] .settings-row > :last-child { flex: 0 1 auto; max-width: 100%; }
+:root[data-text] :is(.card h3, .game-title b, .brand) { overflow-wrap: anywhere; }
+:root[data-text] .stat { min-width: 0; }
+:root[data-text] .stat span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* buttons grow with their text instead of letting a second line spill out */
+:root[data-text] .btn { height: auto; min-height: 42px; padding-block: 5px; line-height: 1.2; }
+:root[data-text] .btn.sm { min-height: 34px; padding-block: 3px; }
+:root[data-text] .btn.lg { min-height: 52px; }
+
+/* ---------- Settings: the group ---------- */
+.set-group-h { margin: 18px 0 0; padding-top: 14px; border-top: 2px solid var(--line); font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ts-seg button { min-width: 38px; padding: 0 9px; font-weight: 750; }
+.ts-seg .ts-1 { font-size: 15px; } .ts-seg .ts-2 { font-size: 17px; } .ts-seg .ts-3 { font-size: 19px; }
+.ts-seg .ts-0 { font-size: 13px; }
+/* the fullscreen button in the top bar of a game (js/shell/display-settings.js): with it, the buttons get a little
+   narrower on phones, so the game's name keeps its room */
+@media (max-width: 420px) {
+  .game-top:has(.fs-btn) .wrap { gap: 4px; }
+  .game-top:has(.fs-btn) :is(.icon-btn, .sync-chip.compact) { width: 33px; }
+  /* no room for one more: on a phone, Keep screen on sits in the game's Settings dialog (.gs-display) */
+  .game-top .wake-btn { display: none; }
+}
+/* Keep screen on in the top bar: a filled, outlined button while it is on (not colour alone) */
+.wake-btn.on { background: var(--surface-2); border-color: var(--line-2); color: var(--ink); }
+/* a game's Settings dialog: Full screen and Keep screen on */
+.gs-display { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
+.gs-display .btn { flex: 1 1 auto; }
+.gs-display .btn svg { width: 18px; height: 18px; }
+.gs-display .btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
