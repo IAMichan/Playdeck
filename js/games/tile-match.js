@@ -380,7 +380,22 @@
     added: '2026-12-09',
     desc: T('Clear stacked tiles two by two: only free tiles can be matched.', 'Ruim gestapelde tegels twee aan twee op: alleen vrije tegels mogen weg.'),
     tags: 'tiles tegels match matchen solitaire stapel shanghai patience pairs paren',
-    icon: '<rect x="3" y="7" width="9" height="12" rx="1.6"/><rect x="12" y="7" width="9" height="12" rx="1.6"/><rect x="7.5" y="3.5" width="9" height="12" rx="1.6"/><circle cx="12" cy="9.5" r="2"/>',
+    icon: '<path d="M8 10H5a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 5 20h5a1.5 1.5 0 0 0 1.5-1.5V15"/><path d="M16 10h3a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 19 20h-5a1.5 1.5 0 0 1-1.5-1.5V15"/><rect x="8" y="4" width="8" height="11" rx="1.5"/><circle cx="12" cy="9.5" r="1.8"/>',
+    /* Illustrated tile: a selected tile lying on two others, its matching star on the one below. */
+    art: (function () {
+      const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+      const S = `stroke="${K}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
+      const t = (x, y, face) => `<rect x="${x + 2.6}" y="${y + 2.6}" width="14" height="18" rx="2.6" fill="#E2CFA4" ${O}/>` +
+        `<rect x="${x}" y="${y}" width="14" height="18" rx="2.6" fill="${face}" ${O}/>` +
+        `<path d="M${x + 2.4} ${y + 2.6}h4" stroke="rgba(255,255,255,.9)" stroke-width="1.4" stroke-linecap="round"/>`;
+      const st = (x, y, R) => `<path d="${starPath(x, y, R, R * 0.45, 5)}" fill="#D6453D" ${S}/>`;
+      return `<rect x="1" y="1" width="46" height="46" rx="11" fill="#3A78C9" ${O}/>` +
+        `<path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>` +
+        `<ellipse cx="24" cy="42.5" rx="17" ry="2.6" fill="rgba(35,31,42,.24)"/>` +
+        t(5.5, 21, CREAM) + `<circle cx="12.5" cy="33" r="3.6" fill="#2F68B5" ${S}/><circle cx="12.5" cy="33" r="1.3" fill="${CREAM}" ${S}/>` +
+        t(25.5, 21, CREAM) + st(32.5, 32.6, 4.8) +
+        t(15.5, 6, '#F7D86A') + st(22.5, 15.6, 5.6);
+    })(),
     help: T(
       '<p>Clear the board by removing matching tiles two at a time. Tap a tile, then a second tile with the same picture.</p>'
       + '<h3>Free tiles</h3><p>A tile is <b>free</b> when nothing lies on top of it and its left or right side is open. Only free tiles can be taken. On Easy and Normal the tiles that are still blocked are shaded.</p>'
