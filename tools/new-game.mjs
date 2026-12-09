@@ -137,13 +137,18 @@ const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contra
     help: T('<p>Explain in a few sentences how the game works.</p>', '<p>Leg hier in een paar zinnen uit hoe het spel werkt.</p>'),
     score: { unit: 'points', better: 'max' }, // omit if there is no score
     daily: true,                                // part of the daily challenge (requires score + ctx.rng)
+    // values players may change, each within a range you tested; read them with ctx.tune(key). Without feel they only
+    // change in the Sandbox (#/${id}/sandbox), where nothing counts. See "Tune" in docs/game-contract.md.
+    tune: [
+      { key: 'extra', name: T('Extra taps', 'Extra tikken'), min: 0, max: 20, step: 1, def: 0, restart: true },
+    ],
     css: \`.${id}-btn { font-size: 32px; padding: 24px 32px; }\`,
 
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.option('level', 'normal');
       let taps = 0;
-      const target = 5 + ctx.rand(5); // always use ctx.rng: that makes daily and duels work
+      const target = 5 + ctx.rand(5) + ctx.tune('extra'); // always use ctx.rng: that makes daily and duels work
       const info = h('p', { class: 'g-msg' }, T('Tap ' + target + ' times.', 'Tik ' + target + ' keer.'));
       const btn = h('button', { class: 'btn ${id}-btn', onclick: () => {
         taps++;
@@ -173,6 +178,10 @@ const multiplayerTemplate = () => `/* ${name}: a 2–6 player Online + Offline (
     setup: true,
     surprise: false,
     multiplayer: { min: 2, max: 6, devicesOnly: true },
+    // only played with other devices, so no Sandbox: feel settings only (see "Tune" in docs/game-contract.md)
+    tune: [
+      { key: 'buzz', name: T('Vibration', 'Trillen'), min: 0, max: 1, step: 1, def: 1, feel: true, fmt: (v) => (v ? T('On', 'Aan') : T('Off', 'Uit')) },
+    ],
     css: \`.${id}-board { display: flex; flex-direction: column; gap: 12px; }
 .${id}-list { display: flex; flex-direction: column; gap: 6px; }
 .${id}-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); }
@@ -229,6 +238,7 @@ const multiplayerTemplate = () => `/* ${name}: a 2–6 player Online + Offline (
               if (done) return;
               scores[room.seat]++;
               ctx.sfx.tap();
+              if (ctx.tune('buzz')) ctx.vibrate(8);
               room.send({ t: 'tap' });
               render();
               checkWin(room.seat);
@@ -263,17 +273,25 @@ const boardTemplate = () => `/* ${name}: a turn-based game for 2–4 players. Ap
     icon: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/>',
     help: T('<p>Take turns claiming squares. Whoever has the most squares when the board is full wins.</p>', '<p>Claim om beurten vakjes. Wie de meeste vakjes heeft als het bord vol is, wint.</p>'),
     players: { min: 2, max: 4 },
-    css: \`.${id}-grid { display: grid; grid-template-columns: repeat(3, 72px); gap: 8px; justify-content: center; }
-.${id}-cell { height: 72px; font-size: 24px; font-weight: 800; }\`,
+    // values players may change; rules get them as options.tune (the defaults, or the Sandbox values in the Sandbox).
+    // See "Tune" in docs/game-contract.md and the top of js/core/turnbased.js.
+    tune: [
+      { key: 'size', name: T('Board size', 'Bordgrootte'), min: 3, max: 6, step: 1, def: 3, restart: true },
+    ],
+    css: \`.${id}-grid { display: grid; gap: 8px; width: min(100%, 360px); }
+.${id}-cell { aspect-ratio: 1; min-width: 0; padding: 0; font-size: 24px; font-weight: 800; }\`,
 
     rules: {
       // the state is plain JSON; state.turn is the player to move
-      setup(rng, options, n) { return { board: Array(9).fill(-1), turn: 0, n }; },
+      setup(rng, options, n) {
+        const size = (options.tune && options.tune.size) || 3;
+        return { board: Array(size * size).fill(-1), size, turn: 0, n };
+      },
       moves(s) { return s.board.map((v, i) => (v < 0 ? i : -1)).filter((i) => i >= 0); },
       apply(s, m) {
         const board = s.board.slice();
         board[m] = s.turn;
-        return { board, turn: (s.turn + 1) % s.n, n: s.n };
+        return Object.assign({}, s, { board, turn: (s.turn + 1) % s.n });
       },
       result(s) { // null while the game is on, otherwise { winner: index } or { winner: -1 } for a draw
         if (s.board.includes(-1)) return null;
@@ -294,6 +312,7 @@ const boardTemplate = () => `/* ${name}: a turn-based game for 2–4 players. Ap
         el.append(grid);
         return {
           render(s, info) {
+            grid.style.gridTemplateColumns = 'repeat(' + s.size + ', minmax(0, 1fr))';
             put(grid, s.board.map((owner, i) =>
               h('button', {
                 class: 'btn ${id}-cell',

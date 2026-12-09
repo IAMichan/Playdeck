@@ -75,6 +75,7 @@
     const session = ctx.session, mode = ctx.mode;
     if (session.onFinish) return session.onFinish(o, ctx); // game night and race handle their own finish
     if (mode === 'level') return S.levelFinish(game, ctx, o, hooks);
+    if (session.sandbox) return sandboxFinish(game, ctx, o);
     const hasScore = game.score && o.score != null;
     // win omitted in a game with a score (like Verdubbel without 2048) = completed, not lost
     const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
@@ -161,6 +162,24 @@
       ];
     });
   };
+
+  /** The end of a Sandbox round: what happened, but no records, XP, achievements or weekly tasks. */
+  function sandboxFinish(game, ctx, o) {
+    const hasScore = game.score && o.score != null;
+    const win = o.win === undefined && hasScore ? true : !!o.win;
+    if (win) App.sfx.win(); else App.sfx.good();
+    const stats = (o.stats || []).filter((x) => x && typeof x[1] !== 'object');
+    App.modal((close) => [
+      S.art(win ? 'trophy' : 'check', 'ico-art'),
+      h('h2', null, o.title || (win ? T('You won!', 'Gewonnen!') : o.win === false ? T('Too bad', 'Helaas') : T('Done', 'Klaar'))),
+      o.text ? h('p', { class: 'sub', html: o.text }) : null,
+      stats.length ? h('div', { class: 'stats' }, stats.map((x) => h('div', null, h('span', null, x[0]), h('b', null, x[1])))) : null,
+      h('p', { class: 'sub sandbox-note' }, T("Sandbox: this round doesn't count for records, XP or achievements.", 'Zandbak: dit potje telt niet voor records, XP of prestaties.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => { close(); S.go('#/' + game.id); } }, T('Normal game', 'Normaal spel')),
+        h('button', { class: 'btn primary', onclick: () => { close(); (o.onAgain || ctx.restart)(); } }, o.again || T('Play again', 'Nog een keer'))),
+    ]);
+  }
 
   /** After a daily result: where you stand among your friends today, filled in once the server has it. */
   let friendsEl = null;

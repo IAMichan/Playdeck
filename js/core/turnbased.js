@@ -23,6 +23,11 @@
    api.move(m) makes a move for the player to move (if that player is local),
    api.legal(state) returns the legal moves, api.ctx is the regular game context.
 
+   tune (docs/game-contract.md): rules are pure, so they get the values through options. options.tune holds every value
+   of the game's tune list as ctx.tune() gives it (the defaults, or the Sandbox values in the Sandbox), so setup() can
+   copy what it needs into the state. Values the view uses (speeds, animations) it reads with api.ctx.tune().
+   Rounds with other devices (Nearby, Online, At your pace) always get the defaults: everyone plays the same rules.
+
    At your pace (mode 'async'): a two-player game stored on the server. Each player moves
    whenever it suits them; the moves are replayed from the seed, so rules must be
    deterministic and moves must stay small and JSON-serializable. */
@@ -111,7 +116,7 @@
     const game = {
       id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
-      by: def.by, added: def.added, credits: def.credits, changes: def.changes, needs: def.needs, data: def.data,
+      by: def.by, added: def.added, credits: def.credits, changes: def.changes, needs: def.needs, data: def.data, tune: def.tune,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, board: true, setup: true,
       async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
@@ -169,7 +174,10 @@
 
     /* ---------- a round ---------- */
     function startMatch(root, ctx, cfg) {
-      const options = cfg.options || readOptions(ctx);
+      // the tune values: only this device's own rounds (against the computer, together on one device) can be in the Sandbox
+      const tune = {};
+      App.tune.items(game).forEach((t) => { tune[t.key] = cfg.kind === 'ai' || cfg.kind === 'local' ? ctx.tune(t.key) : t.feel ? ctx.tune(t.key) : t.def; });
+      const options = Object.assign({}, cfg.options || readOptions(ctx), { tune });
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
       let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
       const history = [state];
@@ -262,11 +270,12 @@
         tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
-        if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
+        if (cfg.kind === 'ai' && winner && !winner.ai && !ctx.sandbox) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
         let pending = null;
         const show = () => {
           pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
+          delete opts.tune; // the options name the variant (records, share text); tune values are not a variant
           const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
           ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
@@ -298,10 +307,13 @@
         tools.append(
           ctx.btn(T('Undo', 'Ongedaan'), () => {
             if (over || busy) return;
-            // back until it is your turn again
+            // back until it is your turn again; before your first move there is nothing to undo
+            let i = history.length - 1;
+            do { i--; } while (i > 0 && !players[history[i].turn].local);
+            if (i < 0 || !players[history[i].turn].local) return;
             undos++;
-            do { history.pop(); } while (history.length > 1 && !players[history[history.length - 1].turn].local);
-            state = history[history.length - 1]; last = null; render();
+            history.length = i + 1;
+            state = history[i]; last = null; render();
           }, '', 'undo'));
       }
       if (link) {
