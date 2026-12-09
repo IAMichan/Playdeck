@@ -922,8 +922,15 @@ const inline = () => `<script data-playdeck-kit="${KIT_VERSION}">new Function(${
     line numbers stay the same). A game without the tag is left as it is. */
 export function expandKit(html) {
   if (typeof html !== 'string') return html;
-  let once = false;
-  return html.replace(TAG_RE, () => { if (once) return ''; once = true; return inline(); });
+  // one walk through the file: the first tag becomes the kit, a second one is left out
+  const re = new RegExp(TAG_RE.source, 'gi');
+  let out = '', from = 0, found = false, m;
+  while ((m = re.exec(html))) {
+    out += html.slice(from, m.index) + (found ? '' : inline());
+    found = true;
+    from = re.lastIndex;
+  }
+  return found ? out + html.slice(from) : html;
 }
 /** The other way round, before a game goes to a model: the kit becomes the short tag again. Walks the file once:
     each <script data-playdeck-kit …> up to its </script> becomes the tag, and nothing of it is left over. */
