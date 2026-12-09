@@ -37,7 +37,14 @@
      room.returnToLobby()        host: return everyone to the lobby without disconnecting
      room.rematch(seed?, data?)  request another round (handles simultaneous clicks via tiebreak)
      room.kick(seat)             host: remove a player in the lobby
-     room.close()                leave/close cleanly */
+     room.close()                leave/close cleanly
+   Social play (js/core/social.js, docs/multiplayer.md):
+     room.tv                     true when the host is a big screen that holds no seat (seats are 0..N-1 phones)
+     room.spectator              true on a device that only watches (seat -1, cannot act)
+     room.spectators             number of devices watching; room.onSpectators(fn(count))
+     room.spectatorsAllowed      host: room.setSpectatorsAllowed(bool); a refused spectator closes with 'nospec'
+     room.setSnapshot(fn)        host: fn() → JSON state a spectator who joins mid-round gets as startInfo.snapshot
+     room.sendSocial(d)          reactions etc. (envelope 'sx'); room.onSocial(fn(d, fromSeat)). Games never see these */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -62,8 +69,9 @@
     });
   }
 
-  function formatPlayers(raw, mySeat) {
+  function formatPlayers(raw, mySeat, hostSeat) {
     const colors = assignColors(raw);
+    const hs = hostSeat == null ? 0 : hostSeat; // -1: the host is a big screen without a seat
     return raw.map((p, i) => ({
       seat: i,
       id: p.id || 's' + i,
@@ -71,7 +79,7 @@
       avatar: cleanAvatar(p.a),
       color: colors[i],
       seatColor: seatToken(i),
-      host: i === 0,
+      host: i === hs,
       local: i === mySeat,
       remote: i !== mySeat,
       connected: p.connected !== false,
@@ -175,6 +183,14 @@
     let peerSeq = 0;
     let pendingOffer = null;
     const peers = []; // [{ id, seat, n, a, c, connected, status, send, close }]
+    // social play: a big-screen host holds no seat; spectators watch without a seat
+    const tv = !!(cfg && cfg.tv);
+    const base = tv ? 0 : 1; // seat of the first guest
+    const specs = []; // [{ id, n, a, send, close }]
+    let specAllowed = cfg && cfg.spectators != null ? cfg.spectators !== false : !(App.social && App.social.noSpectators());
+    let snapshotFn = null;
+    let startData = null;
+    let onlineRoomId = null;
 
     const evMsg = emitter(true);
     const evPlayers = emitter(false);
@@ -185,13 +201,16 @@
     const evClose = emitter(false);
     const evStatus = emitter(false);
     const evRematch = emitter(false);
+    const evSocial = emitter(false);
+    const evSpecs = emitter(false);
 
-    const rawList = () => [{ id: hostId, n: me.name, a: me.avatar, c: me.color, connected: true }].concat(peers);
-    let players = formatPlayers(rawList(), 0);
+    const rawList = () => (tv ? peers.slice() : [{ id: hostId, n: me.name, a: me.avatar, c: me.color, connected: true }].concat(peers));
+    const mySeat = tv ? -1 : 0;
+    let players = formatPlayers(rawList(), mySeat, mySeat);
 
     function refreshPlayers() {
-      peers.forEach((p, i) => { p.seat = i + 1; });
-      players = formatPlayers(rawList(), 0);
+      peers.forEach((p, i) => { p.seat = i + base; });
+      players = formatPlayers(rawList(), mySeat, mySeat);
       evPlayers.emit(players);
       return players;
     }
@@ -208,25 +227,76 @@
       setStatus(reconnecting ? 'reconnecting' : 'ok');
     }
 
+    // everything sent to all players also reaches the spectators (online: one broadcast reaches every member)
     function sendAll(env, exceptSeat) {
       if (closed) return;
       if (via === 'online' && onlineTransport) {
         if (exceptSeat == null) { onlineTransport.send(env, null); return; }
         peers.forEach((p) => { if (p.connected && p.seat !== exceptSeat) p.send(env); });
+        specs.forEach((x) => x.send(env));
         return;
       }
       peers.forEach((p) => { if (p.connected && p.seat !== exceptSeat) p.send(env); });
+      specs.forEach((x) => x.send(env));
     }
 
+    const lobbyEnv = (type) => ({ _r: 1, t: type || 'lob', pl: compactPlayers(rawList()), o: options, tv: tv ? 1 : 0, sc: specs.length, sa: specAllowed ? 1 : 0 });
     function broadcastLobby(type) {
-      const pl = compactPlayers(rawList());
-      sendAll({ _r: 1, t: type || 'lob', pl, o: options });
+      sendAll(lobbyEnv(type));
       evLobby.emit({ players, options: Object.assign({}, options) });
+    }
+
+    /* ---------- spectators ---------- */
+    function snapshot() {
+      if (!snapshotFn) return null;
+      try { const s = snapshotFn(); return s === undefined ? null : JSON.parse(JSON.stringify(s)); } catch (e) { console.warn('[Playdeck room] snapshot failed', e); return null; }
+    }
+    /** What a spectator needs to catch up: the lobby, or the running round with a snapshot of its state. */
+    function specWelcome(x) {
+      if (!started) { x.send(lobbyEnv('lob')); return; }
+      x.send({ _r: 1, t: 'go', seed, o: options, pl: compactPlayers(rawList()), seat: -1, sp: 1, priv: null, data: startData, snap: snapshot(), tv: tv ? 1 : 0, sc: specs.length });
+    }
+    function specsChanged() {
+      if (closed) return;
+      sendAll({ _r: 1, t: 'spc', n: specs.length, sa: specAllowed ? 1 : 0 });
+      evSpecs.emit(specs.length);
+    }
+    function addSpec(x) {
+      const old = specs.findIndex((s) => s.id === x.id);
+      if (old >= 0) specs.splice(old, 1, x); else specs.push(x);
+      x.send({ _r: 1, t: 'me', id: x.id, seat: -1, sp: 1 });
+      specWelcome(x);
+      specsChanged();
+    }
+    function specGone(x) {
+      const i = specs.indexOf(x);
+      if (i < 0) return;
+      specs.splice(i, 1);
+      specsChanged();
+    }
+    function refuseSpec(x) {
+      try { x.send({ _r: 1, t: 'nospec' }); } catch (_e) {}
+      if (via === 'online') removeOnline(x.id);
+      else { try { x.close && x.close(); } catch (_e) {} }
+    }
+    /** Online: end a member's place in the server room (kick, refused spectator); harmless when the server can't. */
+    function removeOnline(id) {
+      if (via !== 'online' || !onlineRoomId || !id || !App.online || !App.online.party.remove) return;
+      App.online.party.remove(onlineRoomId, id).catch(() => {});
+    }
+
+    /** A reaction from a player: checked here (only known ids, rate-limited) and passed on to everyone else. */
+    function handleSocial(fromSeat, key, d) {
+      const clean = App.social && App.social.check ? App.social.check(d, 'room:' + key) : null;
+      if (!clean) return;
+      if (via !== 'online') sendAll({ _r: 1, t: 'sx', from: fromSeat, d: clean }, fromSeat);
+      evSocial.emit(clean, fromSeat);
     }
 
     function handlePeerMessage(peer, env) {
       if (closed || !env || !env._r) return;
       if (env.t === 'bye') { peerGone(peer); return; }
+      if (env.t === 'sx') { if (peer.connected) handleSocial(peer.seat, peer.id, env.d); return; }
       if (env.t === 'b') {
         // relay to other peers over Nearby (Online broadcasts directly in 1 hop, so only host receives host-targeted or broadcast)
         if (via !== 'online') sendAll({ _r: 1, t: 'b', from: peer.seat, d: env.d }, peer.seat);
@@ -238,9 +308,9 @@
         return;
       }
       if (env.t === 'p') {
-        if (env.to === 0) {
+        if (!tv && env.to === 0) {
           evMsg.emit(env.d, peer.seat, { kind: 'private' });
-        } else if (via !== 'online' && env.to > 0) {
+        } else if (via !== 'online' && env.to >= base) {
           const dst = peers.find((x) => x.seat === env.to && x.connected);
           if (dst) dst.send({ _r: 1, t: 'p', from: peer.seat, d: env.d });
         }
@@ -285,10 +355,12 @@
     }
 
     const room = {
-      via, host: true, min, max,
-      get seat() { return 0; },
+      via, host: true, min, max, tv, spectator: false,
+      get seat() { return mySeat; },
       get players() { return players; },
-      get me() { return players[0]; },
+      get me() { return tv ? null : players[0]; },
+      get spectators() { return specs.length; },
+      get spectatorsAllowed() { return specAllowed; },
       get seed() { return seed; },
       get options() { return Object.assign({}, options); },
       get code() { return code; },
@@ -299,28 +371,43 @@
 
       send(msg) {
         if (closed) return;
-        sendAll({ _r: 1, t: 'b', from: 0, d: msg });
+        sendAll({ _r: 1, t: 'b', from: mySeat, d: msg });
       },
       sendToHost() { /* already host */ },
       sendTo(seat, msg) {
-        if (closed || seat === 0) return;
+        if (closed || seat === mySeat) return;
         const p = peers.find((x) => x.seat === seat && x.connected);
-        if (p) p.send({ _r: 1, t: 'p', from: 0, d: msg });
+        if (p) p.send({ _r: 1, t: 'p', from: mySeat, d: msg });
       },
       setOptions(next) {
         options = Object.assign({}, next || {});
         if (!started && !closed) broadcastLobby('lob');
       },
       kick(seat) {
-        if (closed || started || seat <= 0) return;
+        if (closed || started || seat < base) return;
         const p = peers.find((x) => x.seat === seat);
         if (!p) return;
         try { p.send({ _r: 1, t: 'kick' }); p.close && p.close(); } catch (_e) {}
+        removeOnline(p.id);
         peerGone(p, true);
+      },
+      /** Host: let devices watch (true) or not; turning it off sends the current spectators away. */
+      setSpectatorsAllowed(on) {
+        if (closed || specAllowed === !!on) return;
+        specAllowed = !!on;
+        if (!specAllowed) specs.splice(0).forEach(refuseSpec);
+        specsChanged();
+      },
+      /** Host: fn() returns the round's state as JSON for a spectator who joins mid-round. */
+      setSnapshot(fn) { snapshotFn = typeof fn === 'function' ? fn : null; },
+      sendSocial(d) {
+        if (closed || tv) return; // the big screen holds no seat
+        const clean = App.social && App.social.check ? App.social.check(d, null) : null;
+        if (clean) sendAll({ _r: 1, t: 'sx', from: mySeat, d: clean });
       },
       start(extra) {
         if (closed) return null;
-        const connectedCount = 1 + peers.filter((p) => p.connected).length;
+        const connectedCount = base + peers.filter((p) => p.connected).length;
         if (connectedCount < min) return null;
         cancelOffer();
         // drop any disconnected peers before assigning final seats
@@ -337,10 +424,13 @@
           return typeof extra.privateFor === 'function' ? extra.privateFor(s, players[s], players) : extra.privateFor[s] || null;
         };
         const data = extra && extra.data !== undefined ? extra.data : null;
+        startData = data;
+        snapshotFn = null; // a new round: its game sets a new snapshot
         peers.forEach((p) => {
-          p.send({ _r: 1, t: 'go', seed, o: options, pl, seat: p.seat, priv: privFor(p.seat), data });
+          p.send({ _r: 1, t: 'go', seed, o: options, pl, seat: p.seat, priv: privFor(p.seat), data, tv: tv ? 1 : 0, sc: specs.length });
         });
-        const startInfo = { seed, options: Object.assign({}, options), seat: 0, players, private: privFor(0), data };
+        specs.forEach((x) => x.send({ _r: 1, t: 'go', seed, o: options, pl, seat: -1, sp: 1, priv: null, data, tv: tv ? 1 : 0, sc: specs.length }));
+        const startInfo = { seed, options: Object.assign({}, options), seat: mySeat, players, private: tv ? null : privFor(0), data, tv };
         evStart.emit(startInfo);
         return startInfo;
       },
@@ -357,32 +447,52 @@
         const r = round + 1;
         const s = nextSeed != null ? nextSeed >>> 0 : App.randomSeed();
         round = r; roundSeed = s; seed = s;
-        sendAll({ _r: 1, t: 'rem', r, seed: s, from: 0, data: data === undefined ? null : data });
+        sendAll({ _r: 1, t: 'rem', r, seed: s, from: mySeat, data: data === undefined ? null : data });
         evRematch.emit({ seed: s, round: r, fromSeat: 0, data: data === undefined ? null : data });
       },
-      /** Nearby host: creates a WebRTC offer for adding the next player. */
-      async createNearbyOffer() {
+      /** Nearby host: creates a WebRTC offer for adding the next player, or a spectator ({ spectator: true },
+          also while a round is running). */
+      async createNearbyOffer(opts) {
+        const spectator = !!(opts && opts.spectator);
         if (via !== 'nearby') throw new Error('Not a Nearby room');
-        if (closed || started) throw new Error('Room already started');
-        if (peers.length >= max - 1) throw new Error(T('Room is full', 'Kamer is vol'));
+        if (spectator) {
+          if (closed) throw new Error('Room closed');
+          if (!specAllowed) throw new Error(T('Spectators are turned off', 'Toeschouwers staan uit'));
+        } else {
+          if (closed || started) throw new Error('Room already started');
+          if (peers.length >= max - base) throw new Error(T('Room is full', 'Kamer is vol'));
+        }
         cancelOffer();
-        const offer = await App.net.webrtc.host({ n: cleanName(me.name), a: cleanAvatar(me.avatar), g: game.id, r: 1 });
-        if (closed || started) { offer.cancel(); return null; }
+        const offer = await App.net.webrtc.host(Object.assign({ n: cleanName(me.name), a: cleanAvatar(me.avatar), g: game.id, r: 1 }, spectator ? { sp: 1 } : null, tv ? { tv: 1 } : null));
+        if (closed || (started && !spectator)) { offer.cancel(); return null; }
         pendingOffer = offer;
         return {
           code: offer.code,
           noNetwork: offer.noNetwork,
+          spectator,
           cancel() { if (pendingOffer === offer) pendingOffer = null; offer.cancel(); },
           async accept(answerCode) {
             const t = await offer.accept(answerCode);
             if (pendingOffer === offer) pendingOffer = null;
-            if (closed || started || peers.length >= max - 1) {
+            if (spectator) {
+              if (closed || !specAllowed) {
+                try { t.send({ _r: 1, t: 'nospec' }); t.close(); } catch (_e) {}
+                throw new Error(T('Spectators are turned off', 'Toeschouwers staan uit'));
+              }
+              const x = { id: 'w' + (++peerSeq), n: cleanName(t.peer && t.peer.n), a: cleanAvatar(t.peer && t.peer.a), send: (m) => t.send(m), close: () => t.close() };
+              t.onMessage((m) => { if (m && m._r && m.t === 'bye') specGone(x); });
+              t.onClose(() => specGone(x));
+              App.sfx.good();
+              addSpec(x);
+              return null;
+            }
+            if (closed || started || peers.length >= max - base) {
               try { t.send({ _r: 1, t: 'full' }); t.close(); } catch (_e) {}
               throw new Error(T('Room is full or already started', 'Kamer is vol of al begonnen'));
             }
             const p = {
               id: 'p' + (++peerSeq),
-              seat: peers.length + 1,
+              seat: peers.length + base,
               n: cleanName(t.peer && t.peer.n),
               a: cleanAvatar(t.peer && t.peer.a),
               c: (t.peer && t.peer.c) || null,
@@ -408,22 +518,32 @@
         onlineTransport = r.transport;
         code = r.info.code;
         hostId = r.info.me || 'host';
+        onlineRoomId = r.info.room || null;
         refreshPlayers();
         r.transport.onMessage((m, from) => {
           if (closed || !m || !m._r) return;
           let p = peers.find((x) => x.id === from);
+          const x = !p && specs.find((s) => s.id === from);
+          if (m.t === 'hi' && m.sp && !p) {
+            // a device that only watches: no seat, gets the lobby or the running round with a snapshot
+            const spec = x || { id: from, n: cleanName(m.n), a: cleanAvatar(m.a), send: (e) => r.transport.send(e, from), close: null };
+            if (!specAllowed) { refuseSpec(spec); return; }
+            if (x) specWelcome(x); else addSpec(spec);
+            return;
+          }
+          if (x) { if (m.t === 'bye') specGone(x); return; } // spectators cannot act
           if (m.t === 'hi') {
             if (p) {
-              if (!started) r.transport.send({ _r: 1, t: 'lob', pl: compactPlayers(rawList()), o: options }, from);
+              if (!started) r.transport.send(lobbyEnv('lob'), from);
               return;
             }
-            if (started || peers.length >= max - 1) {
-              r.transport.send({ _r: 1, t: 'full' }, from);
+            if (started || peers.length >= max - base) {
+              r.transport.send({ _r: 1, t: 'full', w: specAllowed ? 1 : 0 }, from);
               return;
             }
             p = {
               id: from,
-              seat: peers.length + 1,
+              seat: peers.length + base,
               n: cleanName(m.n),
               a: cleanAvatar(m.a),
               c: m.c || null,
@@ -453,8 +573,12 @@
         refreshPlayers();
         broadcastLobby('lob');
       },
+      _addLoopSpec: addSpec,
+      _specGone: (id) => { const x = specs.find((s) => s.id === id); if (x) specGone(x); },
       _onPeerMsg: handlePeerMessage,
       _onPeerGone: peerGone,
+      onSocial: evSocial.on,
+      onSpectators: evSpecs.on,
       onMessage: evMsg.on,
       onPlayers: evPlayers.on,
       onLobby: evLobby.on,
@@ -473,7 +597,7 @@
             onlineTransport.send({ _r: 1, t: 'bye' }, null);
             onlineTransport.close();
           } else {
-            peers.forEach((p) => { try { p.send({ _r: 1, t: 'bye' }); p.close && p.close(); } catch (_e) {} });
+            peers.concat(specs).forEach((p) => { try { p.send({ _r: 1, t: 'bye' }); p.close && p.close(); } catch (_e) {} });
           }
         } catch (_e) {}
         setStatus('closed');
@@ -485,7 +609,10 @@
 
   function createGuestRoom(via, info) {
     const me = App.profile.active();
-    let seat = info.seat != null ? info.seat : 1;
+    let spectator = !!info.spectator; // watches only: no seat, cannot act
+    let tv = !!info.tv; // the host is a big screen without a seat
+    let specCount = 0, specAllowed = true;
+    let seat = spectator ? -1 : info.seat != null ? info.seat : 1;
     let options = Object.assign({}, info.options || {});
     let seed = info.seed != null ? info.seed >>> 0 : 0;
     const code = info.code || null;
@@ -496,11 +623,10 @@
     let status = 'ok';
     let round = 0;
     let roundSeed = seed;
-    let raw = [
-      { id: hostId, n: cleanName(info.hostName), a: cleanAvatar(info.hostAvatar), c: null, connected: true },
-      { id: myId, n: cleanName(me.name), a: cleanAvatar(me.avatar), c: me.color, connected: true },
-    ];
-    let players = formatPlayers(raw, seat);
+    let raw = [{ id: hostId, n: cleanName(info.hostName), a: cleanAvatar(info.hostAvatar), c: null, connected: true }]
+      .concat(spectator ? [] : [{ id: myId, n: cleanName(me.name), a: cleanAvatar(me.avatar), c: me.color, connected: true }]);
+    const hostSeat = () => (tv ? -1 : 0);
+    let players = formatPlayers(raw, seat, hostSeat());
 
     const evMsg = emitter(true);
     const evPlayers = emitter(false);
@@ -511,6 +637,8 @@
     const evClose = emitter(false);
     const evStatus = emitter(false);
     const evRematch = emitter(false);
+    const evSocial = emitter(false);
+    const evSpecs = emitter(false);
 
     let sendToHostFn = () => {};
     let sendBroadcastFn = () => {};
@@ -526,14 +654,33 @@
       evStatus.emit(next);
     }
 
+    /** Social fields the host adds to lobby and start messages. */
+    function readSocial(env) {
+      if (env.tv != null) tv = !!env.tv;
+      if (env.sa != null) specAllowed = !!env.sa;
+      if (env.sc != null && env.sc !== specCount) { specCount = Math.max(0, env.sc | 0); evSpecs.emit(specCount); }
+    }
+
     function updateFromRoster(pl, opts) {
       raw = expandPlayers(pl);
       const found = raw.findIndex((p) => p.id === myId);
-      if (found >= 0) seat = found;
-      else if (seat >= raw.length) seat = Math.max(1, raw.length - 1);
+      if (spectator) seat = -1;
+      else if (found >= 0) seat = found;
+      else if (seat >= raw.length) seat = Math.max(tv ? 0 : 1, raw.length - 1);
       if (opts) options = Object.assign({}, opts);
-      players = formatPlayers(raw, seat);
+      players = formatPlayers(raw, seat, hostSeat());
       evPlayers.emit(players);
+    }
+
+    /** The seat a message came from. Online the server names the sender, so a claimed seat is never trusted:
+        a member who is not a player (a spectator, a refused device) gets null and is ignored. */
+    function senderSeat(env, senderId) {
+      if (via === 'online' && senderId) {
+        const i = players.findIndex((p) => p.id === senderId);
+        if (i >= 0) return i;
+        return senderId === hostId ? hostSeat() : null;
+      }
+      return env.from != null ? env.from : 0;
     }
 
     function handleIncoming(env, senderId) {
@@ -541,10 +688,27 @@
       const fromHost = via !== 'online' || !senderId || senderId === hostId;
       if (env.t === 'me' && fromHost) {
         if (env.id) myId = env.id;
-        if (env.seat != null) seat = env.seat;
+        if (env.sp) spectator = true;
+        if (env.seat != null) seat = spectator ? -1 : env.seat;
+        return;
+      }
+      if (env.t === 'spc' && fromHost) { readSocial({ sc: env.n, sa: env.sa }); return; }
+      if (env.t === 'nospec' && fromHost) {
+        stopHi();
+        closed = true;
+        try { closeTransportFn(); } catch (_e) {}
+        setStatus('closed');
+        evClose.emit('nospec');
+        return;
+      }
+      if (env.t === 'sx') {
+        const from = senderSeat(env, senderId);
+        const clean = from != null && from >= 0 && App.social && App.social.check ? App.social.check(env.d, 'room:' + (senderId || 'seat' + from)) : null;
+        if (clean) evSocial.emit(clean, from);
         return;
       }
       if (env.t === 'lob' && fromHost) {
+        readSocial(env);
         stopHi();
         updateFromRoster(env.pl, env.o);
         evLobby.emit({ players, options: Object.assign({}, options) });
@@ -552,6 +716,7 @@
       }
       if (env.t === 'back' && fromHost) {
         stopHi();
+        readSocial(env);
         started = false;
         updateFromRoster(env.pl, env.o);
         evBack.emit({ players, options: Object.assign({}, options) });
@@ -560,22 +725,24 @@
       }
       if (env.t === 'go' && fromHost) {
         stopHi();
+        readSocial(env);
+        if (env.sp) spectator = true;
         started = true;
-        round = 0;
+        round = env.r || 0;
         seed = env.seed >>> 0;
         roundSeed = seed;
-        seat = env.seat != null ? env.seat : seat;
+        seat = spectator ? -1 : env.seat != null ? env.seat : seat;
         if (env.o) options = Object.assign({}, env.o);
         raw = expandPlayers(env.pl);
-        players = formatPlayers(raw, seat);
+        players = formatPlayers(raw, seat, hostSeat());
         evPlayers.emit(players);
-        evStart.emit({ seed, options: Object.assign({}, options), seat, players, private: env.priv || null, data: env.data !== undefined ? env.data : null });
+        evStart.emit({ seed, options: Object.assign({}, options), seat, players, private: spectator ? null : env.priv || null, data: env.data !== undefined ? env.data : null, spectator, tv, snapshot: env.snap || null });
         return;
       }
       if (env.t === 'left' && fromHost) {
         if (raw[env.seat]) {
           raw[env.seat].connected = false;
-          players = formatPlayers(raw, seat);
+          players = formatPlayers(raw, seat, hostSeat());
           evPlayers.emit(players);
           evLeave.emit(players[env.seat]);
         }
@@ -591,19 +758,19 @@
         return;
       }
       if (env.t === 'b' || env.t === 'p') {
-        let from = env.from;
-        if (from == null && senderId) from = players.findIndex((p) => p.id === senderId);
-        evMsg.emit(env.d, Math.max(0, from || 0), { kind: env.t === 'p' ? 'private' : 'broadcast' });
+        const from = senderSeat(env, senderId);
+        if (from == null) return;
+        evMsg.emit(env.d, from, { kind: env.t === 'p' ? 'private' : 'broadcast' });
         return;
       }
       if (env.t === 'rem') {
+        const from = senderSeat(env, senderId);
+        if (from == null) return;
         const r = env.r != null ? env.r : round + 1;
         const s = env.seed != null ? env.seed >>> 0 : App.randomSeed();
         if (r > round || (r === round && s < roundSeed)) {
           round = r; roundSeed = s; seed = s;
-          let from = env.from;
-          if (from == null && senderId) from = players.findIndex((p) => p.id === senderId);
-          evRematch.emit({ seed: s, round: r, fromSeat: Math.max(0, from || 0), data: env.data });
+          evRematch.emit({ seed: s, round: r, fromSeat: from, data: env.data });
         }
       }
     }
@@ -612,9 +779,13 @@
       via, host: false,
       hostName: cleanName(info.hostName),
       hostAvatar: cleanAvatar(info.hostAvatar),
+      get tv() { return tv; },
+      get spectator() { return spectator; },
+      get spectators() { return specCount; },
+      get spectatorsAllowed() { return specAllowed; },
       get seat() { return seat; },
       get players() { return players; },
-      get me() { return players[seat] || players[1]; },
+      get me() { return spectator ? null : players[seat] || players[1]; },
       get seed() { return seed; },
       get options() { return Object.assign({}, options); },
       get code() { return code; },
@@ -624,19 +795,26 @@
       get gameId() { return info.game || null; },
 
       send(msg) {
-        if (closed) return;
+        if (closed || spectator) return;
         sendBroadcastFn({ _r: 1, t: 'b', from: seat, d: msg });
       },
       sendToHost(msg) {
-        if (closed) return;
+        if (closed || spectator) return;
         sendToHostFn({ _r: 1, t: 'h', from: seat, d: msg });
       },
       sendTo(targetSeat, msg) {
-        if (closed || targetSeat === seat) return;
+        if (closed || spectator || targetSeat === seat) return;
         sendToPeerFn(targetSeat, { _r: 1, t: 'p', from: seat, to: targetSeat, d: msg });
       },
+      sendSocial(d) {
+        if (closed || spectator) return;
+        const clean = App.social && App.social.check ? App.social.check(d, null) : null;
+        if (clean) sendBroadcastFn({ _r: 1, t: 'sx', from: seat, d: clean });
+      },
+      setSnapshot() { /* only the host's state counts */ },
+      setSpectatorsAllowed() { /* host only */ },
       rematch(nextSeed, data) {
-        if (closed) return;
+        if (closed || spectator) return;
         const r = round + 1;
         const s = nextSeed != null ? nextSeed >>> 0 : App.randomSeed();
         round = r; roundSeed = s; seed = s;
@@ -676,7 +854,7 @@
         });
         const sayHi = () => {
           if (closed) return stopHi();
-          t.send({ _r: 1, t: 'hi', n: cleanName(me.name), a: cleanAvatar(me.avatar), c: me.color }, hostId);
+          t.send(Object.assign({ _r: 1, t: 'hi', n: cleanName(me.name), a: cleanAvatar(me.avatar), c: me.color }, spectator ? { sp: 1 } : null), hostId);
         };
         let tries = 0;
         sayHi();
@@ -693,6 +871,8 @@
         closeTransportFn = closeFn;
       },
       _deliver: handleIncoming,
+      onSocial: evSocial.on,
+      onSpectators: evSpecs.on,
       onMessage: evMsg.on,
       onPlayers: evPlayers.on,
       onLobby: evLobby.on,
@@ -760,9 +940,22 @@
       get closed() { return closed; },
       get status() { return status; },
       legacy: true,
+      tv: false, spectator: false, spectators: 0, spectatorsAllowed: false,
       send(m) { if (!closed) net.send(m); },
       sendToHost(m) { if (!closed && !isHost) net.send(m); },
       sendTo(targetSeat, m) { if (!closed && targetSeat !== seat) net.send(m); },
+      // reactions travel beside the game's messages (js/core/net.js), checked by js/core/social.js
+      sendSocial(d) {
+        const clean = !closed && net.sendSocial && App.social && App.social.check ? App.social.check(d, null) : null;
+        if (clean) net.sendSocial(clean);
+      },
+      onSocial(fn) {
+        if (!net.onSocial) return () => {};
+        return net.onSocial((d) => { const clean = App.social && App.social.check ? App.social.check(d, 'legacy') : null; if (clean && !closed) fn(clean, 1 - seat); });
+      },
+      onSpectators: () => () => {},
+      setSnapshot() {},
+      setSpectatorsAllowed() {},
       onMessage: evMsg.on,
       onPlayers: () => () => {},
       onLobby: () => () => {},
@@ -782,16 +975,19 @@
     };
   }
 
-  /** Creates N (2..8) in-memory connected Room instances [host, guest1, ...] for instant tests and demos. */
+  /** Creates N (2..8) in-memory connected Room instances [host, guest1, ...] for instant tests and demos.
+      opts.tv: the host is a big screen without a seat (N-1 player seats). opts.spectators: extra watching rooms,
+      appended after the guests. */
   function loopback(count, opts) {
     const n = Math.max(2, Math.min(8, count || 2));
+    const tv = !!(opts && opts.tv);
     const game = { id: (opts && opts.gameId) || 'test' };
     const names = (opts && opts.names) || ['Anna', 'Bram', 'Cleo', 'Daan', 'Eva', 'Finn', 'Gwen', 'Hugo'];
-    const host = createHostRoom('loopback', game, { min: 2, max: n, options: opts && opts.options });
+    const host = createHostRoom('loopback', game, { min: tv ? 1 : 2, max: tv ? n - 1 : n, options: opts && opts.options, tv, spectators: true });
     const guests = [];
     for (let i = 1; i < n; i++) {
       const id = 'loop-' + i;
-      const g = createGuestRoom('loopback', { game: game.id, hostId: 'host', hostName: names[0], hostAvatar: '🦊', me: id, seat: i, options: opts && opts.options });
+      const g = createGuestRoom('loopback', { game: game.id, hostId: 'host', hostName: names[0], hostAvatar: '🦊', me: id, seat: tv ? i - 1 : i, tv, options: opts && opts.options });
       const peer = {
         id, seat: i, n: names[i] || 'P' + (i + 1), a: '🙂', c: PALETTE[i % PALETTE.length], connected: true, status: 'ok',
         send: (m) => queueMicrotask(() => g._deliver(JSON.parse(JSON.stringify(m)), 'host')),
@@ -804,6 +1000,12 @@
       host._addLoopPeer(peer);
       guests.push(g);
     }
+    for (let i = 0; i < ((opts && opts.spectators) || 0); i++) {
+      const w = createGuestRoom('loopback', { game: game.id, hostId: 'host', hostName: names[0], hostAvatar: '🦊', me: 'watch-' + i, spectator: true, tv, options: opts && opts.options });
+      w._attachLoop((m) => queueMicrotask(() => { if (m && m.t === 'bye') host._specGone && host._specGone('watch-' + i); }), () => {});
+      host._addLoopSpec({ id: 'watch-' + i, n: 'Watcher ' + (i + 1), a: '👀', send: (m) => queueMicrotask(() => w._deliver(JSON.parse(JSON.stringify(m)), 'host')), close: () => {} });
+      guests.push(w);
+    }
     return [host].concat(guests);
   }
 
@@ -815,12 +1017,13 @@
     return room;
   }
 
-  /** Joins an Online party room (pass either a 4-digit code or an existing `App.online.party.join` result). */
-  async function joinOnline(codeOrRes) {
+  /** Joins an Online party room (pass either a 4-digit code or an existing `App.online.party.join` result).
+      opts.spectator: join to watch, without a seat. */
+  async function joinOnline(codeOrRes, opts) {
     const r = typeof codeOrRes === 'string' || typeof codeOrRes === 'number'
       ? await App.online.party.join(String(codeOrRes))
       : codeOrRes;
-    const room = createGuestRoom('online', r.info);
+    const room = createGuestRoom('online', Object.assign({}, r.info, opts && opts.spectator ? { spectator: true } : null));
     room._attachOnline(r.transport);
     return room;
   }
@@ -837,6 +1040,8 @@
       hostName: (meta && meta.n) || T('Host', 'Host'),
       hostAvatar: (meta && meta.a) || '',
       me: 'guest-' + App.randomSeed(),
+      spectator: !!(meta && meta.sp),
+      tv: !!(meta && meta.tv),
     });
     room._attachNearby(transport);
     return room;
@@ -931,6 +1136,7 @@
     let pendingGuestNearby = null; // { cancel }
     let awake = null;
     let disposed = false;
+    let social = null; // reactions bar of the running round (js/core/social.js)
 
     const sleep = () => { if (awake) { awake(); awake = null; } };
     const stayAwake = () => { sleep(); awake = App.qr.keepAwake(); };
@@ -944,6 +1150,7 @@
     }
 
     function stopGameView() {
+      if (social) { social.destroy(); social = null; }
       if (!inGame) return;
       inGame = false;
       if (cfg.onStop) { try { cfg.onStop(); } catch (e) { console.error(e); } }
@@ -1062,6 +1269,7 @@
         sleep();
         if (reason === 'local') return;
         if (reason === 'full') App.toast(T('This game is full or has already started', 'Dit spel is vol of al begonnen'));
+        else if (reason === 'nospec') App.toast(T('The host has turned spectators off', 'De host heeft toeschouwers uitgezet'));
         else if (reason === 'kicked') App.toast(T('You were removed from the room', 'Je bent uit de kamer verwijderd'));
         else if (!r.host) {
           if (inGame && cfg.onHostLeave && cfg.onHostLeave() === true) return;
@@ -1121,7 +1329,8 @@
         h('div', { class: 'rm-sec' },
           h('h3', null, `${crewLabel} (${count} ${T('of', 'van')} ${max})`),
           roster,
-          connectBlock),
+          connectBlock,
+          App.social ? App.social.lobbyInfo(room) : null),
         optSec,
         h('button', { class: 'btn primary block lg', type: 'button', disabled: !canStart, onclick: doStart },
           icon('play'),
@@ -1186,6 +1395,8 @@
       } catch (e) {
         return App.toast((e && e.message) || T('This is not a valid code', 'Dit is geen geldige code'));
       }
+      // a spectator code: watching has its own screen (js/shell/tv.js)
+      if (j.meta && j.meta.sp && App.shell.watchNearby) return App.shell.watchNearby(j);
       if (j.meta && j.meta.g && j.meta.g !== game.id) {
         const other = App.byId[j.meta.g];
         if (other && other.multiplayer) {
@@ -1279,7 +1490,8 @@
           h('h3', null, T('Connected', 'Verbonden')),
           h('p', { class: 'rm-note' }, T(`Waiting for ${room.hostName} to start the game…`, `Wachten tot ${room.hostName} het spel start…`)),
           h('div', { class: 'rm-crew' }, players.map((p) => playerRow(p, { playerClass }))),
-          summary),
+          summary,
+          App.social ? App.social.lobbyInfo(room) : null),
         h('button', { class: 'btn block', type: 'button', onclick: () => { closeAll(); renderStart(); } }, T('Leave', 'Verlaten')));
     }
 
@@ -1290,7 +1502,9 @@
       inGame = true;
       const connBar = h('div', { class: 'rm-conn-warn', role: 'status', hidden: r.status !== 'reconnecting' }, T('Reconnecting…', 'Opnieuw verbinden…'));
       const stage = h('div', { class: 'rm-stage' });
-      put(wrap, connBar, stage);
+      if (social) social.destroy();
+      social = App.social ? App.social.bar(r, { scope: wrap }) : null;
+      put(wrap, connBar, social && social.el, stage);
       if (cfg.onStart) cfg.onStart(r, stage, startInfo);
     }
 

@@ -16,6 +16,16 @@ places to see what changed:
 
 ### Added
 
+- Livelier playing together. **Reactions**: a React button in every Nearby and Online room and game, with eight emoji
+  and eight bilingual phrases (no free text), floating bubbles at the sender's seat, read out for screen readers,
+  rate-limited on both ends and mutable per device in the new room menu. **Spectators**: extra devices watch a Nearby
+  or Online room without a seat (Online: Watch with the room code, `#/watch/<code>`; Nearby: Add a spectator), also
+  when joining mid-round; the host can turn them off. **Big screen** (`#/tv`, "Show on big screen"): a TV or laptop
+  hosts the room without a seat and shows the board, standings and reactions while the phones play, with their own
+  big-screen layouts for Quiz, Imposter and Explain It. New: `js/core/social.js`, `js/shell/tv.js` (loaded on first
+  use), the optional `tv` field in the game contract, and the migration `server/migrations/2026-12-party-spectators.sql`
+  (`sk_party_remove`: expose it for `authenticated`; without it everything works, a removed member's server membership
+  just stays until they leave). Docs: [docs/multiplayer.md](docs/multiplayer.md#reactions).
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

@@ -47,6 +47,9 @@ friends.**
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
+- **Livelier together**: quick reactions (emoji and short phrases, no free text) in every room, **spectators** who
+  watch a Nearby or Online game without a seat, and a **big screen** mode: a TV or laptop shows the board and the
+  scores while the phones are the players, with private views for Quiz, Imposter and Explain It.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
 - **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
   changes. Games run in a sandbox without network access and stay on your device.

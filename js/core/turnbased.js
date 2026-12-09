@@ -23,6 +23,9 @@
    api.move(m) makes a move for the player to move (if that player is local),
    api.legal(state) returns the legal moves, api.ctx is the regular game context.
 
+   Watching (a spectator, or the big screen that hosts a room, js/shell/tv.js): kind 'watch' shows the same board
+   without a local player; it catches up from the host's snapshot ({ seed, moves, score, round }, room.setSnapshot).
+
    At your pace (mode 'async'): a two-player game stored on the server. Each player moves
    whenever it suits them; the moves are replayed from the seed, so rules must be
    deterministic and moves must stay small and JSON-serializable. */
@@ -173,13 +176,14 @@
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
       let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
       const history = [state];
+      const moves = []; // every move of this round, for a spectator who joins mid-round
       let over = false, last = null, busy = false, undos = 0, played = 0;
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
 
       const chips = players.map((p, i) => {
         const sc = h('span', { class: 'sc' }, score[i] || '');
-        const el = h('div', { class: 'tb-player' }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, (p.avatar ? p.avatar + ' ' : '') + p.name), h('small', null, '')), sc);
+        const el = h('div', { class: 'tb-player', 'data-seat': i }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, (p.avatar ? p.avatar + ' ' : '') + p.name), h('small', null, '')), sc);
         el._sub = el.querySelector('small'); el._sc = sc;
         return el;
       });
@@ -219,6 +223,7 @@
       function step(m, quiet) {
         state = rules.apply(state, m);
         last = m; played++;
+        moves.push(m);
         history.push(state);
         let r = rules.result(state);
         if (!r && !rules.moves(state).length && rules.autoPass) {
@@ -259,6 +264,7 @@
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
         const resigned = r.resigned != null ? players[r.resigned] : null;
         msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
+        if (cfg.kind === 'watch') { tools.replaceChildren(); return; } // watching: no result of your own, the players start the next round
         tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
@@ -287,7 +293,7 @@
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
         // alternate who starts by rotating the player order for local and AI
-        const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
+        const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1, replay: null });
         if (link) next.seed = (cfg.seed + 1) >>> 0;
         if (!link) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
         ctx.finishedReset && ctx.finishedReset();
@@ -304,6 +310,8 @@
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));
       }
+      // the host's state is what a spectator who joins now catches up from
+      if (cfg.room && cfg.room.setSnapshot) cfg.room.setSnapshot(() => ({ seed: cfg.seed, moves: moves.slice(), score: score.slice(), round }));
       if (link) {
         // a transport/room outlives a single round: register the handlers once
         // and let them always serve the current round, otherwise they pile up with every rematch
@@ -387,6 +395,14 @@
         const players = room.players.map((p) => Object.assign({}, p));
         const seed = room.seed != null ? room.seed : s.seed;
         const options = Object.assign(readOptions(ctx), room.options || s.options || {});
+        // a spectator, or the big screen that hosts the room: the same board, nobody local; catch up from the snapshot
+        if (room.spectator || (room.host && room.tv)) {
+          const snap = s.snapshot && Array.isArray(s.snapshot.moves) ? s.snapshot : null;
+          startMatch(root, ctx, { kind: 'watch', room, seed: snap && snap.seed != null ? snap.seed >>> 0 : seed, options, players, seat: -1,
+            replay: snap ? snap.moves : null, score: snap && Array.isArray(snap.score) ? snap.score : null, round: (snap && snap.round) || 0 });
+          ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
+          return;
+        }
         startMatch(root, ctx, { kind: 'net', room, seed, options, players, seat: room.seat });
         ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
         return;

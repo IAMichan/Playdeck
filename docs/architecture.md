@@ -86,6 +86,7 @@ js/core/                   building blocks, no screens
   net.js                   transports: loopback and Nearby (WebRTC paired by QR)
   online.js                the Playdeck server: players, friends, rooms, party rooms, leaderboards
   room.js                  unified 2–8 player room engine + the drop-in ctx.multiplayer() component
+  social.js                reactions, the room menu (mute, spectators) and the spectator count
   creator.js               Make: checks for players' own creations and the gallery
   loader.js                loads games lazily from js/games/registry.js and js/games/meta.js
   cloud.js                 optional sign-in (Infaris Auth, PKCE without an SDK) and progress sync
@@ -106,6 +107,7 @@ js/shell/                  screens
   levels.js                level map, level bar and level end screen
   party.js                 game night: 2 to 8 players on one device
   lobby.js                 Nearby and Online lobbies for 2 to 6 devices
+  tv.js                    big screen (#/tv) and watching (#/watch), loaded on first use
   turns.js                 At your pace: games, invitations, outbox and turn notifications
   settings.js              language, theme, sound, account and cloud, ideas and bugs form, clearing progress
   credits.js               changelog (#/changelog) and credits (#/credits), built from the games' by/added/changes

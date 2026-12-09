@@ -46,6 +46,7 @@
     create: 'object', // Make: players build their own puzzles/maps in an editor and share them, see js/core/creator.js
     needs: 'object', // ids of other games whose file this game uses (e.g. ['chess']): loaded first (js/core/loader.js)
     data: 'object', // shared data files this game reads (js/data/<name>.js, e.g. ['dict-nl']): loaded first, into App.DATA
+    tv: 'object', // big screen layout: { min, max, options?, screen(stage, room, info, api), phone(...) }, see js/shell/tv.js
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */

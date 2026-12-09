@@ -1470,10 +1470,119 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     `,
   };
 
+  /* ---------- Big screen (js/shell/tv.js): the question on the TV, everyone answers on their own phone ----------
+     Screen → phones: { t: 'qq', i, n, q, a, secs } a question, { t: 'qr', i, ok, pts, total } your own result (private),
+     { t: 'qe' } the end. Phone → screen: { t: 'qa', i, k } an answer. Fast and right = more points, like the solo quiz. */
+  const LETTERS = ['A', 'B', 'C', 'D'];
+  const TV = {
+    min: 1, max: 8,
+    options: [
+      { key: 'n', label: T('Questions', 'Vragen'), choices: [['5', '5'], ['10', '10'], ['15', '15']], def: '10' },
+      { key: 'secs', label: T('Time per question', 'Tijd per vraag'), choices: [['10', '10 s'], ['15', '15 s'], ['20', '20 s']], def: '15' },
+    ],
+    screen(stage, room, info, api) {
+      const h = App.h;
+      const n = Math.max(1, Math.min(30, +api.options.n || 10)), secs = Math.max(5, Math.min(60, +api.options.secs || SECS));
+      const qs = api.rng.shuffle(questions().slice()).slice(0, n).map((q) => {
+        const order = api.rng.shuffle([0, 1, 2, 3]);
+        return { c: q.c, q: q.q, a: order.map((k) => q.a[k]), ok: order.indexOf(0) };
+      });
+      const score = room.players.map(() => 0);
+      let i = -1, answers = {}, timer = null, phase = 'wait';
+      const live = () => room.players.filter((p) => p.connected).length;
+      api.fromPhone((m, seat) => {
+        if (m.t !== 'qa' || phase !== 'q' || m.i !== i || answers[seat]) return;
+        const k = m.k | 0;
+        if (k < 0 || k > 3) return;
+        answers[seat] = { k, ms: secs * 1000 - timer.left() };
+        draw();
+        if (Object.keys(answers).length >= live()) reveal();
+      });
+      function draw() {
+        const q = qs[i];
+        const shown = phase === 'r';
+        const count = (k) => Object.values(answers).filter((x) => x.k === k).length;
+        stage.replaceChildren(h('div', { class: 'tvg-cols' },
+          h('div', { class: 'tvg-card' },
+            h('div', { class: 'tvg-row' }, h('span', { class: 'sx-chip' }, (CATS[q.c] || '') + ' · ' + T(`Question ${i + 1} of ${qs.length}`, `Vraag ${i + 1} van ${qs.length}`))),
+            h('p', { class: 'tvg-big' }, q.q), phase === 'q' ? timer.el : null,
+            h('div', { class: 'tvg-opts' }, q.a.map((a, k) => h('div', { class: 'tvg-opt' + (shown ? (k === q.ok ? ' ok' : ' dim') : ''), style: { '--oc': OPT_COL[k] } },
+              h('kbd', null, LETTERS[k]), h('span', null, a), shown ? h('small', null, String(count(k))) : null))),
+            h('p', { class: 'tvg-sub', 'aria-live': 'polite' }, phase === 'q'
+              ? T(`${Object.keys(answers).length} of ${live()} answered`, `${Object.keys(answers).length} van ${live()} beantwoord`)
+              : T('The right answer: ', 'Het goede antwoord: ') + LETTERS[q.ok] + ' · ' + q.a[q.ok])),
+          h('div', { class: 'tvg-card' }, h('h2', { class: 'tv-h' }, T('Scores', 'Stand')),
+            api.board(score, (s) => (shown && answers[s] && answers[s].k === q.ok ? h('span', { class: 'tvg-sub' }, '✓') : null)))));
+      }
+      function next() {
+        i++;
+        if (i >= qs.length) return end();
+        answers = {};
+        phase = 'q';
+        const q = qs[i];
+        timer = api.timer(secs, reveal);
+        room.send({ t: 'qq', i, n: qs.length, q: q.q, a: q.a, secs });
+        draw();
+      }
+      function reveal() {
+        if (phase !== 'q') return;
+        phase = 'r';
+        timer.stop();
+        const q = qs[i];
+        room.players.forEach((p) => {
+          const a = answers[p.seat];
+          const ok = !!a && a.k === q.ok;
+          const pts = ok ? 100 + Math.round(100 * Math.max(0, 1 - a.ms / (secs * 1000))) : 0;
+          score[p.seat] += pts;
+          room.sendTo(p.seat, { t: 'qr', i, ok, pts, total: score[p.seat] });
+        });
+        draw();
+        api.timeout(next, 4500);
+      }
+      function end() {
+        phase = 'end';
+        room.send({ t: 'qe' });
+        const best = Math.max(...score);
+        const winners = room.players.filter((p) => score[p.seat] === best && best > 0).map((p) => p.name);
+        stage.replaceChildren(h('div', { class: 'tvg-card' },
+          h('p', { class: 'tvg-big' }, winners.length ? '🏆 ' + winners.join(' & ') : T('Nobody scored this time', 'Niemand scoorde deze keer')),
+          api.board(score),
+          h('div', { class: 'tvg-row' },
+            h('button', { class: 'btn primary lg', type: 'button', onclick: () => api.again() }, T('Play again', 'Nog een keer')),
+            h('button', { class: 'btn lg', type: 'button', onclick: () => api.lobby() }, T('Back to the room', 'Terug naar de kamer')))));
+      }
+      stage.replaceChildren(h('div', { class: 'tvg-card' }, h('p', { class: 'tvg-big' }, T('Get ready…', 'Maak je klaar…')),
+        h('p', { class: 'tvg-sub' }, T(`${qs.length} questions, ${secs} seconds each. Answer on your phone: fast and right gives the most points.`, `${qs.length} vragen, ${secs} seconden per vraag. Antwoord op je telefoon: snel en goed geeft de meeste punten.`))));
+      api.timeout(next, 2500);
+    },
+    phone(stage, room, info, api) {
+      const h = App.h;
+      let cur = null, picked = -1;
+      const wait = (big, sub) => stage.replaceChildren(h('div', { class: 'tvg-phone', 'aria-live': 'polite' }, h('p', { class: 'tvg-big' }, big), sub ? h('p', { class: 'tvg-sub' }, sub) : null));
+      function draw() {
+        stage.replaceChildren(h('div', { class: 'tvg-phone' },
+          h('p', { class: 'tvg-sub' }, T(`Question ${cur.i + 1} of ${cur.n}`, `Vraag ${cur.i + 1} van ${cur.n}`)),
+          h('p', { class: 'tvg-q' }, cur.q),
+          h('div', { class: 'tvg-opts' }, cur.a.map((a, k) => h('button', {
+            class: 'tvg-opt', type: 'button', style: { '--oc': OPT_COL[k] }, 'aria-pressed': String(picked === k), disabled: picked >= 0,
+            onclick: () => { if (picked >= 0) return; picked = k; room.sendToHost({ t: 'qa', i: cur.i, k }); draw(); },
+          }, h('kbd', null, LETTERS[k]), h('span', null, a)))),
+          picked >= 0 ? h('p', { class: 'tvg-sub' }, T('Answer locked in. Look at the big screen!', 'Antwoord staat vast. Kijk op het grote scherm!')) : null));
+      }
+      api.fromScreen((m) => {
+        if (m.t === 'qq' && Array.isArray(m.a)) { cur = { i: m.i | 0, n: m.n | 0, q: String(m.q || ''), a: m.a.slice(0, 4).map(String) }; picked = -1; draw(); }
+        else if (m.t === 'qr' && cur && m.i === cur.i) wait(m.ok ? T(`Right! +${m.pts | 0}`, `Goed! +${m.pts | 0}`) : picked < 0 ? T('Too late…', 'Te laat…') : T('Wrong…', 'Fout…'), T(`You have ${m.total | 0} points`, `Je hebt ${m.total | 0} punten`));
+        else if (m.t === 'qe') wait(T('Done!', 'Klaar!'), T('The scores are on the big screen.', 'De stand staat op het grote scherm.'));
+      });
+      wait(T('Get ready…', 'Maak je klaar…'), T('The questions are on the big screen; you answer here.', 'De vragen staan op het grote scherm; jij antwoordt hier.'));
+    },
+  };
+
   App.register({
     id: 'quiz', name: 'Quiz', cat: 'trivia',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Big screen: the questions on a TV, everyone answers on their own phone.', 'Groot scherm: de vragen op een tv, iedereen antwoordt op de eigen telefoon.') }],
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
     badge: T('New', 'Nieuw'),
@@ -1502,6 +1611,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     css,
     levels: { count: 60, get: levelCfg, worlds: WORLDS },
     create: CREATE,
+    tv: TV,
     achievements: [
       { id: 'perfect', name: T('Know-It-All', 'Alleskenner'), desc: T('Answer all ten questions of a regular round correctly.', 'Beantwoord alle tien vragen van een gewone ronde goed.'), icon: 'crown', test: (e) => e.mode !== 'level' && e.data && e.data.mode === 'std' && e.data.right === 10 && e.data.total === 10 },
       { id: 'sudden', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Answer 20 questions in a row correctly in sudden death.', 'Beantwoord 20 vragen op rij goed in sudden death.'), icon: 'flame', test: (e) => e.data && e.data.mode === 'sudden' && e.data.right >= 20 },

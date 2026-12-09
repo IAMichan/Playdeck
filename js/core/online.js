@@ -364,6 +364,8 @@
           throw e;
         }
       },
+      /** Host: end another member's place in the room (a kicked player, a refused spectator); see sk_party_remove. */
+      remove: (room, player) => call('sk_party_remove', { p_room: room, p_player: player }, 8000),
     },
 
     /** Join any open room by code (works for both 2-player rooms and 2–8 player party rooms). */

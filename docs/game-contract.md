@@ -73,6 +73,7 @@ App.register({
   async: false,                 // turn off At your pace for a board game
   setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
   surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
+  tv: { min, max, options, screen(stage, room, info, api), phone(stage, room, info, api) }, // big screen layout, see multiplayer.md
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
