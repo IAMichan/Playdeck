@@ -13,8 +13,13 @@
 
    The loop runs here, not in the app. Claude calls write_game or edit_game; the free models put a fenced HTML file or
    FIND/REPLACE blocks in their reply (prompt.js, SYSTEM_TEXT). The function applies the change to the file it got from
-   the app, and sends any error back to the model so it can fix its change, at most MAX_STEPS times. The app gets the
-   finished file in one 'game' event.
+   the app and checks the result (checkHtml: what the sandbox blocks, the kit, JavaScript that doesn't even compile);
+   any problem goes back to the model so it can fix its change, at most MAX_STEPS times. The app gets the finished
+   file in one 'game' event.
+
+   The game kit (kit.js): games are built on a small tested kit that does the screen, loop, controls, sound and
+   screens. The model writes <script src="kit.js"></script>; the app gets the file with the kit put in (expandKit),
+   and a game from the app goes to the model with the kit folded back into that tag (collapseKit).
 
    Events (one JSON object per `data:` line):
      { t: 'quota', left, limit }               credits left today
@@ -37,6 +42,7 @@
                 infaris-guard hosting functions secrets set game-builder <NAME> --value-stdin */
 import { coolDown, coolFor, configured, order, publicList } from './models.js';
 import { SYSTEM, SYSTEM_TEXT, TOOLS } from './prompt.js';
+import { collapseKit, expandKit, hasKitTag } from './kit.js';
 
 export const LIMITS = {
   messages: 30,        // chat messages sent along (the app sends the most recent ones)
@@ -68,7 +74,7 @@ export function allow(ip, now = Date.now()) {
 export function parse(body) {
   if (!body || typeof body !== 'object') return { ok: false, error: 'invalid_body' };
   const lang = body.lang === 'nl' ? 'nl' : 'en';
-  const html = typeof body.html === 'string' ? body.html : '';
+  const html = collapseKit(typeof body.html === 'string' ? body.html : '');
   if (html.length > LIMITS.html) return { ok: false, error: 'game_too_large' };
   const title = typeof body.title === 'string' ? body.title.slice(0, 60) : '';
   if (!Array.isArray(body.messages) || !body.messages.length) return { ok: false, error: 'messages' };
@@ -139,7 +145,65 @@ export function checkHtml(html) {
   const ext = html.match(/<(?:script|link|img|audio|video|source|iframe)\b[^>]*\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+/gi);
   if (ext) problems.push('It loads files from the internet, which the sandbox blocks: ' + ext.slice(0, 3).join(' · ') + '. Draw or inline them instead.');
   if (/@import\s+url\(\s*["']?https?:/i.test(html) || /url\(\s*["']?https?:\/\//i.test(html)) problems.push('The CSS loads a font or image from the internet, which the sandbox blocks. Use system fonts and draw images in code.');
+  const local = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1]).filter((src) => !/(?:^|\/)(?:playdeck-)?kit\.js$/i.test(src) && !/\/\//.test(src));
+  if (local.length) problems.push('Only <script src="kit.js"></script> may be loaded; put all other code in the inline <script> instead of ' + local.slice(0, 3).join(', ') + '.');
+  // the kit: its tag must come before the code that uses it
+  const code = inlineScripts(html);
+  const user = code.find((s) => /\bKit\s*\.\s*[A-Za-z]/.test(s.code));
+  if (user) {
+    const tag = html.search(/<script\b[^>]*\bsrc\s*=\s*["']?(?:\.\/|\/)?(?:playdeck-)?kit\.js/i);
+    if (!hasKitTag(html)) problems.push('The game uses Kit but the file has no <script src="kit.js"></script>: put that tag in the <head>.');
+    else if (tag > user.start) problems.push('<script src="kit.js"></script> comes after the script that uses Kit: move the tag into the <head>.');
+    const games = code.reduce((n, s) => n + (s.code.match(/\bKit\s*\.\s*game\s*\(/g) || []).length, 0);
+    if (games > 1) problems.push(`Kit.game is called ${games} times; call it exactly once, with all of the game in it.`);
+  }
+  problems.push(...scriptErrors(html, code));
   return problems;
+}
+
+/** The inline scripts of a page that run as classic JavaScript: { code, start (index in html), line (of the code's
+    first line) }. Modules, JSON and templates are left out. */
+export function inlineScripts(html) {
+  const out = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    const attrs = m[1], code = m[2];
+    if (/\bsrc\s*=/i.test(attrs) || !code.trim()) continue;
+    const type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs) || [])[1];
+    if (type && !/^(?:text|application)\/(?:java|ecma)script$/i.test(type)) continue;
+    const start = m.index + m[0].indexOf('>') + 1;
+    out.push({ code, start, line: html.slice(0, start).split('\n').length });
+  }
+  return out;
+}
+
+const compile = (code) => { try { new Function(code); return null; } catch (e) { return e; } }; // compiles, never runs
+
+/** JavaScript that doesn't compile, in words for the model with the line in the file. Free models often send a file
+    with a missing bracket or a variable declared twice: that never runs, so it goes back to them instead of to the
+    player. Runtimes that can't compile code at all (no eval) skip the check. */
+export function scriptErrors(html, scripts = inlineScripts(html)) {
+  const out = [];
+  for (const s of scripts) {
+    const err = compile(s.code);
+    if (!err) continue;
+    if (!(err instanceof SyntaxError)) return [];
+    if (/end of input|unterminated|missing \} /i.test(err.message)) {
+      out.push(`JavaScript syntax error in the <script> that starts on line ${s.line}: ${err.message}. A bracket, brace or string is never closed: check that every { ( [ and quote is closed. Nothing of the game can run like this.`);
+      continue;
+    }
+    // the first line at which the code fails the same way: the line with the mistake
+    const lines = s.code.split('\n');
+    let lo = 1, hi = lines.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const e = compile(lines.slice(0, mid).join('\n'));
+      if (e && e.message === err.message) hi = mid; else lo = mid + 1;
+    }
+    out.push(`JavaScript syntax error on line ${s.line + lo - 1}: ${err.message}. That line is: ${JSON.stringify(lines[lo - 1].trim().slice(0, 160))}. Nothing of the game can run like this.`);
+  }
+  return out;
 }
 
 /** Spend one credit through the Data API with the player's token. Returns { ok, left, limit } or { ok: false, status, error }. */
@@ -471,7 +535,8 @@ export async function build(env, req, emit, fetcher, signal, now = () => Date.no
   if (picture && !models.some((m) => m.id === req.model)) models = models.filter((m) => m.vision).concat(models.filter((m) => !m.vision));
   if (!models.length) return emit({ t: 'error', code: 'not_configured' });
   const state = { html: req.html, title: req.title, applied: false };
-  const send = (ev) => { if (ev.t === 'game') state.applied = true; emit(ev); };
+  // the app gets the game with the kit in it; state.html keeps the short tag, as the model wrote it
+  const send = (ev) => { if (ev.t === 'game') { state.applied = true; emit({ ...ev, html: expandKit(ev.html) }); } else emit(ev); };
   let last = null;
   for (const m of models) {
     if (last && now() - started > DEADLINE_MS) break;

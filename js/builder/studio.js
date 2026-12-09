@@ -3,6 +3,7 @@
      #/build              start: describe a game (or photograph a drawing), ideas, your games
      #/build/<id>         the studio: chat on the left (a tab on phones), the game on the right, versions
      #/build/<id>/play    the game on the whole screen
+     #/my/<id>            the copy in "My games" (home screen), with XP for a finished round (route in js/shell/make.js)
    Games run in sandbox.html (served at /sandbox) inside <iframe sandbox="allow-scripts …"> (no same origin, no network); the page talks to
    it with postMessage only (see the comment in sandbox.html). */
 (function (App) {
@@ -77,6 +78,10 @@
       if (sub === 'play') return player(root, p);
       return studio(root, p);
     },
+    mine(root, id) {
+      S.buildCleanup();
+      return mine(root, id);
+    },
   };
 
   /* ---------- #/build ---------- */
@@ -121,7 +126,7 @@
         tile(r),
         h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/build/' + r.id) },
           h('b', null, r.title),
-          h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null].filter(Boolean).join(' · '))),
+          h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null, r.shelf ? T('in My games', 'in Mijn spellen') : null].filter(Boolean).join(' · '))),
         r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null);
     }
     renderList();
@@ -241,6 +246,47 @@
     };
   }
 
+  /* ---------- #/my/<id>: a game from My games ----------
+     The copy the player put on the home screen (B.shelve), on the whole screen like #/build/<id>/play, but it plays
+     like the other games in the app: back goes home, and a finished round (window.playdeck.gameOver, which the kit
+     calls) gives a little XP and can set a new best score. */
+  function mine(root, id) {
+    const p = B.get(id);
+    if (!p || !p.shelf) { App.toast(T('This game is no longer in My games', 'Dit spel staat niet meer bij Mijn spellen')); S.go('#/'); return; }
+    document.title = p.title + ' · Playdeck';
+    const stage = h('div', { class: 'bd-stage' });
+    const best = h('span', { class: 'bd-best', hidden: p.best == null }, T('Best ', 'Record ') + (p.best ?? ''));
+    let roundAt = Date.now(), toldCap = false;
+    const pl = makePlayer(stage, p, {
+      ready: () => { roundAt = Date.now(); pl.focus(); },
+      over: (d) => {
+        const now = Date.now();
+        const res = B.awardRound(d.win === true, now - roundAt);
+        roundAt = now; // "Play again" in the game starts the next round without a new page
+        const better = B.recordScore(p, d.score);
+        if (better) { best.hidden = false; best.textContent = T('Best ', 'Record ') + d.score; App.sfx.win(); }
+        const said = [res.xp ? '+' + res.xp + ' XP' : null, better ? T('New best: ', 'Nieuw record: ') + d.score : null].filter(Boolean).join(' · ');
+        if (said) App.toast(said, 2200);
+        else if (res.capped && !toldCap) { toldCap = true; App.toast(T("Today's XP for your own games is used up.", 'De XP van vandaag voor je eigen spellen is op.'), 2600); }
+      },
+      fail: () => stage.replaceChildren(failNote()),
+    });
+    const leave = () => S.go('#/');
+    const wrap = h('div', { class: 'bd-full bd-mine' },
+      stage,
+      h('div', { class: 'bd-full-bar' },
+        h('button', { class: 'icon-btn bordered', 'aria-label': T('Back to the menu', 'Terug naar het menu'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
+        h('div', { class: 'bd-full-title' }, h('b', null, p.title), h('small', null, T('Made with AI', 'Gemaakt met AI'))), best,
+        h('button', { class: 'icon-btn bordered', 'aria-label': T('Change with AI', 'Aanpassen met AI'), title: T('Change with AI', 'Aanpassen met AI'), onclick: () => S.go('#/build/' + p.id) }, icon('pencil')),
+        h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); pl.restart(); } }, icon('restart'))));
+    root.replaceChildren(wrap);
+    const unfit = fitViewport(wrap);
+    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal')) leave(); };
+    document.addEventListener('keydown', onKey);
+    B.html.get(p.id, 'home').then((text) => { if (text) pl.run(text); else stage.replaceChildren(failNote()); });
+    cleanup = () => { pl.destroy(); unfit(); document.removeEventListener('keydown', onKey); };
+  }
+
   /* ---------- #/build/<id>: the studio ---------- */
   function studio(root, p) {
     document.title = p.title + ' · Playdeck';
@@ -281,12 +327,13 @@
     const stage = h('div', { class: 'bd-stage' });
     const verBtn = h('button', { class: 'btn sm bd-ver', onclick: () => versions() }, icon('layers'), h('span'));
     const score = h('span', { class: 'bd-score', hidden: true });
+    const shelfBtn = h('button', { class: 'btn sm bd-shelf', hidden: true, onclick: () => shelfAction() }, icon('plus'), h('span', { class: 'btn-label' }));
     const undoBtn = h('button', { class: 'icon-btn', 'aria-label': T('Previous version', 'Vorige versie'), title: T('Previous version', 'Vorige versie'), onclick: () => undo() }, icon('undo'));
     const restartBtn = h('button', { class: 'icon-btn', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); pl.restart(); } }, icon('restart'));
     const fullBtn = h('button', { class: 'icon-btn', 'aria-label': T('Full screen', 'Volledig scherm'), title: T('Full screen', 'Volledig scherm'), onclick: () => full() }, icon('expand'));
     const errBox = h('div', { class: 'bd-err', role: 'alert', hidden: true });
     const play = h('section', { class: 'bd-play', role: 'tabpanel' },
-      h('div', { class: 'bd-bar' }, verBtn, score, h('div', { class: 'spacer' }), undoBtn, restartBtn, fullBtn),
+      h('div', { class: 'bd-bar' }, verBtn, score, h('div', { class: 'spacer' }), shelfBtn, undoBtn, restartBtn, fullBtn),
       h('div', { class: 'bd-stage-wrap' }, stage, errBox));
 
     const app = h('div', { class: 'bd-app', 'data-view': 'chat' }, top, tabs, h('main', { class: 'bd-studio' }, chat, play));
@@ -315,6 +362,21 @@
 
     /* the game: load the current version */
     let shownVersion = null;
+    /* A version the AI just made that breaks right after it starts is sent back to the AI once, by itself: the
+       player shouldn't have to press "Fix with AI" for a game that never worked. Not for a fix that was itself
+       automatic, so it can't loop. { v: version, at: when it started running } */
+    let autoFix = null, firstError = null; // firstError: { v, e }, the first error of the version on screen
+    const AUTO_FIX_MS = 15000;
+    function tryAutoFix(e) {
+      if (!autoFix || autoFix.v !== shownVersion || Date.now() - autoFix.at > AUTO_FIX_MS || !e.msg || B.job(p.id) || !B.available()) return false;
+      autoFix = null;
+      hideError();
+      // Safari only says "Script error." about code that runs while the page loads
+      const hidden = /^Script error\.?$/i.test(e.msg);
+      send(hidden ? T("The game stopped with an error right after it started; the browser didn't say which. Check the code that runs when the page loads and when a round starts, find the mistake and fix it.", 'Het spel liep meteen na het starten vast op een fout; de browser zei niet welke. Controleer de code die draait als de pagina laadt en als een ronde begint, zoek de fout en los hem op.')
+        : T('The game hit an error right after it started: "' + e.msg + '"' + (e.line ? ' at line ' + e.line : '') + '. Please find the cause and fix it.', 'Het spel liep meteen na het starten vast op een fout: "' + e.msg + '"' + (e.line ? ' op regel ' + e.line : '') + '. Zoek de oorzaak en los het op.'), null, true);
+      return true;
+    }
     async function loadGame(force) {
       fresh();
       const v = B.version(p);
@@ -332,6 +394,7 @@
       score.hidden = true;
       const text = await B.html.get(p.id, v.n);
       if (shownVersion !== v.n) return;
+      firstError = null;
       if (text) pl.run(text); else stage.replaceChildren(failNote());
     }
     function renderBar() {
@@ -340,13 +403,62 @@
       verBtn.querySelector('span').textContent = v ? T('Version ', 'Versie ') + v.n : '';
       undoBtn.disabled = !v || p.versions.indexOf(v) <= 0 || !!B.job(p.id);
       restartBtn.disabled = fullBtn.disabled = !v;
+      renderShelf(v);
       titleBtn.firstChild.textContent = p.title;
       titleBtn.lastChild.textContent = v ? T('Version ', 'Versie ') + v.n + (p.best != null ? T(' · best ', ' · record ') + p.best : '') : T('New game', 'Nieuw spel');
       document.title = p.title + ' · Playdeck';
     }
 
+    /* My games: the version that is playing goes on the home screen (a copy, see B.shelve) */
+    function renderShelf(v) {
+      shelfBtn.hidden = !v;
+      if (!v) return;
+      const on = !!p.shelf, same = on && p.shelf.n === v.n;
+      const [ic, label, title] = !on ? ['plus', T('My games', 'Mijn spellen'), T('Add to My games on the home screen', 'Zet in Mijn spellen op het startscherm')]
+        : same ? ['check', T('In My games', 'In Mijn spellen'), T('In My games on the home screen', 'Staat in Mijn spellen op het startscherm')]
+          : ['restart', T('Update', 'Bijwerken'), T('My games has version ' + p.shelf.n + ': replace it with version ' + v.n, 'Mijn spellen heeft versie ' + p.shelf.n + ': vervang die door versie ' + v.n)];
+      shelfBtn.replaceChildren(icon(ic), h('span', { class: 'btn-label' }, label));
+      shelfBtn.classList.toggle('on', same);
+      shelfBtn.classList.toggle('primary', !same);
+      shelfBtn.title = title;
+      shelfBtn.setAttribute('aria-label', title);
+    }
+    async function shelve() {
+      const had = !!p.shelf;
+      const q = await B.shelve(p.id);
+      if (!q) return;
+      p = q;
+      renderBar();
+      renderSuggest();
+      App.sfx.good();
+      if (had) App.toast(T('My games now plays version ' + q.shelf.n, 'Mijn spellen speelt nu versie ' + q.shelf.n), 2400);
+      else App.toast(T('Added to My games on the home screen', 'Toegevoegd aan Mijn spellen op het startscherm'), 3500, { label: T('Show', 'Bekijk'), run: () => S.go('#/') });
+    }
+    async function unshelve() {
+      await B.unshelve(p.id);
+      fresh();
+      renderBar();
+      renderSuggest();
+      App.toast(T('Removed from My games. The game stays here.', 'Weggehaald uit Mijn spellen. Het spel blijft hier.'), 2600);
+    }
+    function shelfAction() {
+      fresh();
+      const v = B.version(p);
+      if (!v) return;
+      if (!p.shelf || p.shelf.n !== v.n) { shelve(); return; }
+      App.modal((close) => [
+        h('div', { class: 'bd-shelf-head' }, S.myGames ? S.myGames.icon({ id: p.id, title: p.title, shelf: p.shelf }, 'lg') : null,
+          h('div', null, h('h2', null, p.title), h('p', { class: 'sub' }, T('In My games on the home screen. Changes you make here only go there when you update it.', 'Staat in Mijn spellen op het startscherm. Wat je hier verandert komt daar pas als je bijwerkt.')))),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn', onclick: () => { close(); unshelve(); } }, T('Remove', 'Weghalen')),
+          h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/my/' + p.id); } }, icon('play'), T('Play', 'Spelen'))),
+      ]);
+    }
+
     /* errors from the running game */
     function showError(e) {
+      if (!firstError) firstError = { v: shownVersion, e };
+      if (tryAutoFix(e)) return;
       const busy = !!B.job(p.id);
       errBox.hidden = false;
       errBox.replaceChildren(
@@ -405,7 +517,9 @@
       const has = !!B.version(p);
       suggest.hidden = busy || !B.available();
       const list = has ? TWEAKS().map((t) => [t, t]) : IDEAS().slice(0, 5);
-      suggest.replaceChildren(...list.map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = text; grow(); syncSend(); input.focus(); } }, label)));
+      // a game that works can go on the home screen: offered first, until it is there
+      const shelfChip = has && !p.shelf ? h('button', { class: 'chip bd-chip-shelf', type: 'button', onclick: () => shelve() }, icon('plus'), T('Add to My games', 'Zet in Mijn spellen')) : null;
+      suggest.replaceChildren(...[shelfChip].filter(Boolean), ...list.map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = text; grow(); syncSend(); input.focus(); } }, label)));
     }
     function statusText(s) {
       const secs = Math.round((Date.now() - s.started) / 1000);
@@ -458,11 +572,15 @@
     }
     function finished(s) {
       if (offJob) { offJob(); offJob = null; }
+      const asked = fresh().chat.filter((m) => m.role === 'user').pop();
+      autoFix = s.phase === 'done' && s.versions.length && !(asked && asked.auto) ? { v: s.versions[s.versions.length - 1], at: Date.now() } : null;
       clearInterval(tick);
       busyUi(false);
       keepAwake(false);
       setTimeout(() => {
         renderLog(); loadGame(); renderBar();
+        // it may have broken while the AI was still finishing its answer
+        if (autoFix && firstError && firstError.v === autoFix.v) tryAutoFix(firstError.e);
         if (s.phase === 'done' && s.versions.length) { App.sfx.good(); if (document.hidden) App.toast(T('Your game is ready', 'Je spel is klaar')); }
       }, 0);
     }
@@ -499,11 +617,12 @@
       send(text || T('Make a game from this drawing.', 'Maak een spel van deze tekening.'), photo);
       input.value = ''; photo = null; attachBox.hidden = true; grow();
     }
-    function send(text, pic) {
+    function send(text, pic, auto) {
       if (B.job(p.id)) return;
       if (!B.available()) { App.toast(B.errorInfo('not_configured').text, 3500); return; }
       fresh();
-      const job = B.send(p, { text, image: pic && pic.image, thumb: pic && pic.thumb });
+      autoFix = null;
+      const job = B.send(p, { text, image: pic && pic.image, thumb: pic && pic.thumb, auto: !!auto });
       renderLog();
       follow(job);
       if (!wide()) show('chat');
@@ -591,6 +710,8 @@
           (B.models() || []).length > 1 ? item('sparkle', T('AI model: ', 'AI-model: ') + modelName(B.model()), () => { close(); pickModel(); }) : null,
           has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }) : null,
           has ? item('expand', T('Play full screen', 'Volledig scherm spelen'), () => { close(); full(); }) : null,
+          has && !p.shelf ? item('plus', T('Add to My games', 'Toevoegen aan Mijn spellen'), () => { close(); shelve(); }) : null,
+          p.shelf ? item('home', T('Remove from My games', 'Weghalen uit Mijn spellen'), () => { close(); unshelve(); }) : null,
           canShare ? item('share', T('Share game file', 'Spelbestand delen'), () => { close(); shareFile(); }) : null,
           has ? item('download', T('Download as HTML', 'Downloaden als HTML'), () => { close(); download(); }) : null,
           item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); }),
@@ -621,7 +742,8 @@
     function confirmDelete() {
       App.modal((close) => [
         h('h2', null, T('Delete this game?', 'Dit spel verwijderen?')),
-        h('p', { class: 'sub' }, T('The game, its versions and the chat are removed from this device.', 'Het spel, de versies en de chat verdwijnen van dit toestel.')),
+        h('p', { class: 'sub' }, p.shelf ? T('The game, its versions and the chat are removed from this device, and it leaves My games.', 'Het spel, de versies en de chat verdwijnen van dit toestel, en het gaat uit Mijn spellen.')
+          : T('The game, its versions and the chat are removed from this device.', 'Het spel, de versies en de chat verdwijnen van dit toestel.')),
         h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
           h('button', { class: 'btn danger', onclick: async () => { close(); await B.remove(p.id); S.go('#/build'); } }, T('Delete', 'Verwijderen'))),
       ]);

@@ -1,13 +1,35 @@
 import { test, expect } from '@playwright/test';
-import { applyEdits, applyReply, buildMessages, checkHtml, handle, parse, replyReader, runTool, textMessages } from '../server/functions/game-builder/index.js';
+import { applyEdits, applyReply, buildMessages, checkHtml, handle, parse, replyReader, runTool, scriptErrors, textMessages } from '../server/functions/game-builder/index.js';
+import { collapseKit, expandKit, KIT_SOURCE, KIT_TAG } from '../server/functions/game-builder/kit.js';
 import { order, resetCooldowns } from '../server/functions/game-builder/models.js';
-import { SYSTEM_TEXT, TOOLS } from '../server/functions/game-builder/prompt.js';
+import { SYSTEM, SYSTEM_TEXT, TOOLS } from '../server/functions/game-builder/prompt.js';
 
 /* The Build with AI function (server/functions/game-builder) without Hosting or Anthropic: both are mocked. */
 
 const ORIGIN = 'https://playdeck.infaris.app';
 const env = { ANTHROPIC_API_KEY: 'sk-test', DATA_URL: 'https://data.test/rest/v1', DATA_KEY: 'pk_test', ALLOWED_ORIGINS: ORIGIN };
 const GAME = '<!DOCTYPE html><html><head><title>Tap</title></head><body><button id="b">Tap</button><script>let n = 0; b.onclick = () => playdeck.score(++n);</script></body></html>';
+/** A game on the kit, as a model writes it: the tag in the head, the game in one script. */
+const KIT_GAME = `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Hop</title>
+${KIT_TAG}
+</head>
+<body>
+<script>
+'use strict';
+let y;
+Kit.game({
+  title: 'Hop', width: 400, height: 700,
+  init(g) { y = 600; },
+  update(dt, g) { if (g.pressed('action')) { g.addScore(1, 200, y); Kit.sfx('jump'); } },
+  draw(ctx, g) { g.emoji('🐸', 200, y, 48); },
+});
+</script>
+</body>
+</html>`;
 let ip = 0;
 
 /** A Messages API stream: the events of one response, in the SSE format. */
@@ -325,6 +347,76 @@ test.describe('game-builder function', () => {
     expect(checkHtml(GAME.replace('<script>', '<script src="https://cdn.example/x.js"></script><script>')).join(' ')).toContain('internet');
     expect(runTool({ name: 'write_game', input: null, rawInput: '{"html": "<ht' }, {}).result).toContain('INVALID_JSON');
     expect(runTool({ name: 'edit_game', input: { edits: [] } }, { html: '' }).error).toBe(true);
+  });
+
+  test('the kit: the app gets it inside the game, the model only ever sees the short tag', async () => {
+    // expand and collapse are each other's opposite, and the kit stays on one line
+    const full = expandKit(KIT_GAME);
+    expect(full).toContain('data-playdeck-kit');
+    expect(full).not.toContain(KIT_TAG);
+    expect(full.split('\n').length).toBe(KIT_GAME.split('\n').length);
+    expect(collapseKit(full)).toBe(KIT_GAME);
+    expect(expandKit(GAME)).toBe(GAME);
+    expect(KIT_SOURCE).not.toContain('</script');
+    expect(() => new Function(KIT_SOURCE)).not.toThrow();
+
+    // a new game written on the kit reaches the app with the kit in it
+    let m = mock([() => reply({ tool: 'write_game', input: { title: 'Hop', html: KIT_GAME } }), () => reply({ text: 'Klaar.' })]);
+    let ev = await events(await handle(post(ask('Een kikker die springt')), env, { fetch: m.fetch }));
+    const game = ev.find((e) => e.t === 'game');
+    expect(game.html).toContain('data-playdeck-kit');
+    expect(collapseKit(game.html)).toBe(KIT_GAME);
+
+    // that version comes back from the app with the kit in it; the model gets the tag, and edits apply to that
+    m = mock([() => reply({ tool: 'edit_game', input: { edits: [{ find: "title: 'Hop'", replace: "title: 'Kikkersprong'" }] } }), () => reply({ text: 'Nieuwe naam.' })]);
+    ev = await events(await handle(post(ask('Andere naam', { html: game.html, title: 'Hop' })), env, { fetch: m.fetch }));
+    const sent = m.calls.claude[0].body.messages.at(-1).content.at(-1).text;
+    expect(sent).toContain(KIT_TAG);
+    expect(sent).not.toContain('data-playdeck-kit');
+    const changed = ev.find((e) => e.t === 'game');
+    expect(changed.html).toContain("title: 'Kikkersprong'");
+    expect(changed.html).toContain('data-playdeck-kit');
+  });
+
+  test('JavaScript that does not compile goes back to the model with its line, before the player gets it', async () => {
+    const broken = KIT_GAME.replace("let y;", "let y;\nlet y;");
+    const errors = scriptErrors(broken);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain('line 12');
+    expect(errors[0]).toContain("Identifier 'y' has already been declared");
+    expect(scriptErrors(KIT_GAME.replace('draw(ctx, g) {', 'draw(ctx, g) {{'))[0]).toMatch(/line 16: Unexpected token/);
+    expect(scriptErrors(KIT_GAME.replace("Kit.sfx('jump'); } },", "Kit.sfx('jump'); } }"))[0]).toMatch(/line \d+/);
+    expect(scriptErrors(KIT_GAME.replace('});\n</script>', '\n</script>'))[0]).toContain('never closed');
+    expect(scriptErrors('<script type="application/json">{ not js</script><script type="module">import x from "y";</script>')).toEqual([]);
+
+    const m = mock([
+      () => reply({ tool: 'write_game', input: { title: 'Hop', html: broken } }),
+      () => reply({ tool: 'write_game', input: { title: 'Hop', html: KIT_GAME } }),
+      () => reply({ text: 'Opgelost.' }),
+    ]);
+    const ev = await events(await handle(post(ask('Een kikker')), env, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'game')).toHaveLength(1);
+    expect(ev.filter((e) => e.t === 'retry')).toHaveLength(1);
+    const result = m.calls.claude[1].body.messages.at(-1).content[0];
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain('line 12');
+  });
+
+  test('checkHtml checks the kit: present, in the head, Kit.game once, no other script files', () => {
+    expect(checkHtml(KIT_GAME)).toEqual([]);
+    expect(checkHtml(KIT_GAME.replace(KIT_TAG, '')).join(' ')).toContain('has no <script src="kit.js">');
+    expect(checkHtml(KIT_GAME.replace(KIT_TAG, '').replace('</body>', KIT_TAG + '</body>')).join(' ')).toContain('comes after');
+    expect(checkHtml(KIT_GAME.replace('</body>', '<script>Kit.game({});</script></body>')).join(' ')).toContain('called 2 times');
+    expect(checkHtml(KIT_GAME.replace(KIT_TAG, KIT_TAG + '<script src="game.js"></script>')).join(' ')).toContain('instead of game.js');
+  });
+
+  test('the prompt documents the kit and the example in it passes every check', () => {
+    for (const p of [SYSTEM, SYSTEM_TEXT]) {
+      expect(p).toContain(KIT_TAG);
+      const example = p.slice(p.indexOf('<!doctype html>\n<html'), p.indexOf('</html>') + 7);
+      expect(example.length).toBeGreaterThan(500);
+      expect(checkHtml(example)).toEqual([]);
+    }
   });
 
   test('the tools stream their input eagerly', () => {
