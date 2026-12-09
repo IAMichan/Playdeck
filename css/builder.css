@@ -3,33 +3,92 @@
    --bd-vh and --bd-top follow window.visualViewport, so the composer stays above the keyboard on phones. */
 body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 
-/* ---------- start screen ---------- */
-.bd-hero { background: var(--surface); border: 2px solid var(--edge); border-radius: var(--r); box-shadow: var(--toy); padding: 18px; margin-top: 8px;
-  background-image: linear-gradient(135deg, color-mix(in srgb, var(--hi) 16%, transparent), transparent 60%); }
-.bd-hero-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
-.bd-hero-head h2 { font: 850 22px/1.2 var(--round); margin: 2px 0 4px; letter-spacing: -.01em; }
-.bd-hero-head p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.5; max-width: 60ch; }
+/* ---------- start screen ----------
+   The hero carries on from the yellow "Build it with AI" card on #/make: game-yellow with a white sheen, ink text in both
+   themes, and paper for the field and the chips on it (the colours are pinned, like the Vandaag card). */
+.bd-hero { --surface: #FFFCF5; --surface-2: #F7F0E2; --ink: #231F2A; --ink-2: #4A4352; --muted: #5E554B; --line-2: #CDBFA6;
+  position: relative; margin-top: 8px; padding: 20px; border: 2px solid var(--edge); border-radius: 22px; box-shadow: var(--toy-up);
+  background: var(--hi) radial-gradient(circle at 100% 0, rgba(255, 255, 255, .5), transparent 55%); color: var(--hi-ink); }
+/* the art beside kicker and title; the text under them (full width on phones) */
+.bd-hero-head { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: start; margin-bottom: 16px; }
+.bd-hero-head > div { display: contents; }
+.bd-hero-art { grid-row: 1 / 4; }
+.bd-hero-head > div > * { grid-column: 2; }
 .bd-hero-art { width: 52px; height: 52px; flex: none; }
-.bd-idea { width: 100%; min-height: 96px; resize: vertical; font: 500 16px/1.45 var(--font); padding: 12px 14px; border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--bg); color: var(--ink); }
-.bd-idea:focus { outline: 3px solid color-mix(in srgb, var(--hi) 70%, transparent); outline-offset: 1px; }
-.bd-hero-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.bd-go { min-width: 150px; }
-.bd-go svg { width: 19px; height: 19px; }
-.bd-ideas-h { margin: 18px 0 8px; font: 800 14px var(--round); color: var(--ink-2); }
+.bd-kicker { display: block; font: 800 12.5px var(--round); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.bd-hero-head h2 { font: 900 26px/1.15 var(--round); margin: 0 0 6px; letter-spacing: -.015em; }
+.bd-hero-head p { margin: 0; color: var(--ink-2); font-size: 14.5px; line-height: 1.5; max-width: 58ch; }
+.bd-idea { width: 100%; min-height: 104px; resize: vertical; display: block; font: 500 16px/1.45 var(--font); padding: 13px 15px; border: 2px solid var(--edge); border-radius: 15px;
+  background: var(--surface); color: var(--ink); box-shadow: var(--toy); }
+.bd-idea::placeholder { color: #8A8073; }
+.bd-hero .bd-idea:focus { outline: none; border-color: var(--edge); box-shadow: 0 0 0 4px rgba(255, 252, 245, .75), var(--toy); }
+.bd-hero-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.bd-hero .btn { background: var(--surface); color: var(--ink); }
+/* drawing and build: the same size, at both ends (two equal halves on phones) */
+.bd-hero-actions .btn { flex: 0 1 200px; min-width: 0; padding-inline: 12px; }
+.bd-hero .btn.bd-go { background: var(--edge); color: var(--hi); border-color: var(--edge); box-shadow: 0 3px 0 rgba(35, 31, 42, .4); }
+.bd-hero .btn.bd-go:hover:not(:disabled) { box-shadow: 0 5px 0 rgba(35, 31, 42, .4); }
+.bd-hero .btn.bd-go:active:not(:disabled) { box-shadow: none; }
+.bd-hero .btn.bd-go:disabled { opacity: 1; transform: none; background: transparent; border-style: dashed; border-color: rgba(35, 31, 42, .45); color: rgba(35, 31, 42, .55); box-shadow: none; cursor: default; }
+.bd-hero-actions .btn svg { width: 19px; height: 19px; flex: none; }
+.bd-ideas-h { margin: 18px 0 8px; padding-top: 14px; border-top: 2px dashed rgba(35, 31, 42, .28); font: 800 14px var(--round); color: var(--ink); }
 .bd-ideas { display: flex; flex-wrap: wrap; gap: 8px; }
+.bd-hero .chip { color: var(--ink); }
 .bd-warn { color: var(--bad); }
-.bd-row { padding: 8px 10px 8px 8px; }
+.bd-hero .bd-warn { margin-top: 12px; padding: 9px 12px; border-radius: 12px; background: var(--surface); color: var(--ink); border-left: 5px solid #D6453D; font-size: 13.5px; }
+.bd-hero .bd-attach { border-color: rgba(35, 31, 42, .4); background: rgba(255, 252, 245, .55); color: var(--ink); }
+
+/* your games: toy cards, the whole row opens the studio; play sits on top */
+.bd-h { display: flex; align-items: center; gap: 8px; }
+.bd-count { min-width: 22px; height: 22px; padding: 0 7px; display: inline-grid; place-items: center; border: 2px solid var(--edge); border-radius: 99px; background: var(--surface);
+  color: var(--ink); font: 850 12px var(--round); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.bd-count[hidden] { display: none; }
+.bd-list { gap: 10px; }
+.bd-row { position: relative; padding: 10px; border-radius: var(--r); transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+/* pressing the play button does not press the whole card */
+.bd-row:active:not(:has(.btn:active)) { transform: translateY(3px); box-shadow: none; }
+.bd-row .bd-tile { width: 46px; height: 46px; font-size: 21px; transition: transform .14s var(--ease); }
+@media (hover: hover) {
+  .bd-row:hover { transform: translateY(-2px); box-shadow: var(--toy-up); }
+  .bd-row:hover .bd-tile { transform: rotate(-4deg); }
+}
+.bd-row .mk-row-main { position: static; }
+.bd-row .mk-row-main::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.bd-row .mk-row-main:focus-visible { outline: none; }
+.bd-row:has(.mk-row-main:focus-visible) { outline: 3px solid color-mix(in srgb, var(--hi) 80%, transparent); outline-offset: 2px; }
+.bd-row .mk-row-main b { font: 850 16.5px/1.25 var(--round); }
+.bd-row .btn { position: relative; z-index: 1; }
+.bd-row.busy .bd-tile { animation: bd-bob 1.2s ease-in-out infinite; }
+@keyframes bd-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
 .bd-row .btn-label { margin-left: 2px; }
+.bd-none { display: flex; align-items: center; gap: 10px; margin: 0; padding: 16px; border: 2px dashed var(--line-2); border-radius: var(--r); color: var(--muted); font-size: 14px; }
+.bd-none svg { width: 20px; height: 20px; flex: none; }
 .bd-tile { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--t); border: 2px solid var(--edge);
   font: 900 19px var(--round); color: #231F2A; box-shadow: var(--toy-sm); }
-.bd-how ul { margin: 0; padding-left: 20px; color: var(--ink-2); line-height: 1.55; max-width: 62ch; }
-.bd-how li { margin: 6px 0; }
-.bd-how b { color: var(--ink); }
+
+/* good to know: small cards with an icon tile */
+.bd-how ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.bd-how li { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy-sm); }
+.bd-fact-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: 11px;
+  background: color-mix(in srgb, var(--hi) 30%, var(--surface)); color: var(--ink); }
+.bd-fact-ic svg { width: 19px; height: 19px; }
+.bd-how b { display: block; margin: 1px 0 3px; font: 850 15px/1.25 var(--round); color: var(--ink); }
+.bd-how p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .bd-row.busy .bd-tile { animation: none; } }
 @media (max-width: 520px) {
-  .bd-hero { padding: 14px; }
-  .bd-hero-art { display: none; }
-  .bd-go { flex: 1; }
+  .bd-hero { padding: 16px; border-radius: 20px; }
+  .bd-hero-head { column-gap: 12px; margin-bottom: 14px; align-items: center; }
+  .bd-hero-art { width: 44px; height: 44px; grid-row: 1 / 3; }
+  .bd-hero-head > div > p { grid-column: 1 / -1; margin-top: 10px; }
+  .bd-hero-head h2 { font-size: 22px; margin: 0; }
+  .bd-hero-head p { font-size: 14px; }
+  .bd-hero-actions .btn { flex: 1 1 0; }
+  .bd-hero .spacer { display: none; }
   .bd-row .btn-label { display: none; }
+  /* ideas: one row you flick through, bleeding to the edge of the card */
+  .bd-ideas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 6px; scroll-padding-inline: 16px; scroll-snap-type: x proximity; }
+  .bd-ideas::-webkit-scrollbar { display: none; }
+  .bd-ideas .chip { flex: none; scroll-snap-align: start; }
 }
 
 /* a picture that goes along with the message */
@@ -101,7 +160,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-welcome b { font: 850 19px var(--round); color: var(--ink); }
 .bd-welcome p { margin: 0; font-size: 14px; line-height: 1.5; }
 
-.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
+.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
 .bd-suggest[hidden] { display: none; }
 .bd-suggest .chip { flex: none; white-space: nowrap; }
@@ -125,7 +184,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 
 /* the game */
 .bd-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 8px; min-height: 44px; }
-.bd-app[data-view="both"] .bd-bar { padding: 0 0 8px; }
+.bd-top .bd-bar { padding: 0; min-height: 0; margin-right: 4px; }
 .bd-bar .btn[hidden] { display: none; }
 .bd-score { font: 850 14px var(--round); padding: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bd-score[hidden] { display: none; }
