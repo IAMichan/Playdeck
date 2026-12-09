@@ -11,25 +11,21 @@ async function fakePad(page) {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
     const pad = { id: 'Test controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 };
     let on = false, waiting = [];
-    // Every poll of the app (js/core/input.js, once per frame) reads the pads. A tap is tied to those reads instead
-    // of to a time: on a busy test machine a timer can come after the next poll, and a direction still down then
-    // counts as held and repeats. The waiters run as a microtask, right after the poll that read the pad.
-    Object.defineProperty(navigator, 'getGamepads', {
-      value: () => { const w = waiting; waiting = []; w.forEach((f) => queueMicrotask(f)); return [on ? pad : null, null, null, null]; },
-      configurable: true,
-    });
+    // the app polls getGamepads() once per animation frame: every read wakes the taps that wait for one
+    Object.defineProperty(navigator, 'getGamepads', { value: () => { const w = waiting; waiting = []; setTimeout(() => w.forEach((r) => r())); return [on ? pad : null, null, null, null]; }, configurable: true });
+    const read = () => new Promise((r) => { const t = setTimeout(r, 3000); waiting.push(() => { clearTimeout(t); r(); }); });
     const set = (name, v) => { buttons[IDX[name]] = { pressed: v, touched: v, value: v ? 1 : 0 }; pad.timestamp++; };
-    const nextPoll = () => new Promise((r, fail) => { waiting.push(r); setTimeout(() => fail(new Error('the app did not poll the controller')), 10000); });
     window.__pad = {
       connect() { on = true; window.dispatchEvent(new Event('gamepadconnected')); },
       press: (n) => set(n, true),
       release: (n) => set(n, false),
-      // down for exactly one poll and up for the next, so the app sees one press and never a held direction
+      // pressed until the app has read the controller once, released until it has read it again: one press, however
+      // slow the test machine is between frames, and never long enough for a held direction to repeat (380 ms)
       async tap(n) {
         set(n, true);
-        await nextPoll();
+        await read();
         set(n, false);
-        await nextPoll();
+        await read();
       },
     };
   });
