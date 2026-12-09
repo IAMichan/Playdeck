@@ -87,6 +87,7 @@
     let tool = ed.setting('mk-tool', 0), drag = null;
     const { wrap, cv, g, pt } = ed.canvas(W, H, h('div'));
     wrap.classList.add('tr-wrap', 'mk-tr-wrap');
+    const count = h('p', { class: 'mk-tr-count' });
     const atPt = (p) => d.st.findIndex(([x, y]) => Math.hypot(x - p.x, y - p.y) < 22);
     const snap = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v / 10) * 10));
     ed.on(cv, 'pointerdown', (e) => {
@@ -132,6 +133,7 @@
         shapePath(g, sh, x, y, 12);
         g.fillStyle = PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 3.2; g.stroke();
       });
+      count.textContent = T(`${d.st.length} ${d.st.length === 1 ? 'station' : 'stations'} · at most 18`, `${d.st.length} ${d.st.length === 1 ? 'station' : 'stations'} · maximaal 18`);
       if (!d.st.length) { g.fillStyle = 'rgba(35,31,42,.55)'; g.font = '600 14px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(T('Tap the map to place a station', 'Tik op de kaart om een station te zetten'), W / 2, H / 2); }
     }
     const shapeBtn = (sh) => h('button', { class: 'mk-tr-tool' + (tool === sh ? ' on' : ''), 'aria-label': SHAPE_NAMES()[sh], title: SHAPE_NAMES()[sh], onclick: () => pick(sh) }, (() => {
@@ -152,9 +154,14 @@
       ed.toggle(T('New stations appear', 'Er komen stations bij'), d.grow, (v) => { d.grow = v; ed.change(); }),
       ed.toggle(T('River', 'Rivier'), d.river, (v) => { d.river = v; ed.change(); render(); }));
     root.append(h('div', { class: 'mk-tr' },
-      h('div', { class: 'mk-tr-left' }, wrap, h('p', { class: 'tr-hint' }, T('Tap to place a station, tap a station to give it the chosen shape, drag to move it.', 'Tik om een station te zetten, tik op een station voor de gekozen vorm, sleep om het te verplaatsen.'))),
-      h('div', { class: 'mk-tr-right' }, h('h3', null, T('Stations', 'Stations')), tools, h('h3', null, T('Rules', 'Regels')), settings,
-        h('div', { class: 'g-row' }, ed.btn(T('Clear map', 'Kaart leegmaken'), () => { d.st = []; ed.change(); render(); }, 'ghost', 'restart')))));
+      h('div', { class: 'mk-tr-left' }, wrap),
+      h('div', { class: 'mk-tr-right' },
+        ed.panel(T('Stations', 'Stations'),
+          count,
+          ed.hint(T('Tap to place a station, tap a station to give it the chosen shape, drag to move it.', 'Tik om een station te zetten, tik op een station voor de gekozen vorm, sleep om het te verplaatsen.')),
+          tools,
+          ed.tools(ed.btn(T('Clear map', 'Kaart leegmaken'), () => { d.st = []; ed.change(); render(); }, 'ghost', 'restart'))),
+        ed.panel(T('Rules', 'Regels'), settings))));
     renderTools(); render();
   }
   const CREATE = {
@@ -165,20 +172,24 @@
     summary: (d) => T(`${d.st.length} stations · deliver ${d.goal}`, `${d.st.length} stations · vervoer ${d.goal}`),
     thumb: thumbMap,
     css: `
-    .mk-tr { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .mk-tr-left { display: flex; flex-direction: column; gap: 8px; align-items: center; justify-self: center; width: min(100%, 400px); }
+    .mk-tr { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .mk-tr-left { width: 100%; max-width: 400px; }
     .mk-tr-wrap { width: 100%; max-width: 400px; box-sizing: border-box; }
     .mk-tr-wrap canvas { width: 100%; cursor: crosshair; }
-    .mk-tr-right { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 400px; }
-    .mk-tr-right h3 { margin: 4px 0 0; font-size: 14px; }
-    .mk-tr-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mk-tr-tool { width: 46px; height: 46px; border-radius: 12px; border: 2px solid var(--line-2); background: #F4EAD5; display: grid; place-items: center; padding: 4px; cursor: pointer; color: var(--ill-ink); }
-    .mk-tr-tool canvas { width: 32px; height: 32px; }
+    .mk-tr-right { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 400px; }
+    @container mk-stage (min-width: 680px) {
+      .mk-tr { display: grid; grid-template-columns: minmax(0, 400px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .mk-tr-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .mk-tr-tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+    .mk-tr-tool { height: 46px; border-radius: var(--r-sm); border: 2px solid var(--edge); background: #F4EAD5; box-shadow: var(--toy-sm); display: grid; place-items: center; padding: 4px; cursor: pointer; color: var(--ill-ink); transition: transform .08s, box-shadow .08s; }
+    .mk-tr-tool:active { transform: translateY(2px); box-shadow: none; }
+    .mk-tr-tool canvas { width: 30px; height: 30px; }
     .mk-tr-tool.er { background: var(--surface-2); color: var(--ink); }
     .mk-tr-tool svg { width: 20px; height: 20px; }
-    .mk-tr-tool.on { border-color: var(--ink); outline: 3px solid var(--accent); outline-offset: 1px; }
+    .mk-tr-tool.on { background: var(--hi); color: var(--hi-ink); }
     .mk-tr-set { display: flex; flex-direction: column; gap: 8px; }
-    .mk-tr-set label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+    .mk-tr-set label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
     .mk-tr-set label.toggle { justify-content: flex-start; }
     `,
   };

@@ -132,7 +132,7 @@
     let tool = ed.setting('mk-tool', 'paint'), paintTo = null, hints = false;
     const sizeCh = ed.choice(MK_SIZES, n, (v) => ed.reset(Object.assign(blankBoard(v), { kind: d.kind })), 'size');
     const kindCh = ed.choice(MK_KINDS, d.kind, (v) => ed.reset({ v: 1, n, kind: v, g: d.g.map((x) => (v === 'tri' ? x : Math.min(1, x))) }), 'var');
-    const note = h('p', { class: 'pg-note lo-mk-note' });
+    const note = h('p', { class: 'mk-hint lo-mk-note' });
     const toolSeg = ed.seg([['paint', T('Paint', 'Schilderen')], ['tap', T('Tap', 'Tikken')]], tool, (v) => { tool = v; ed.setSetting('mk-tool', v); renderNote(); });
     const board = h('div', { class: 'lo board' + (d.kind === 'diag' ? ' diag' : ''), style: { gridTemplateColumns: `repeat(${n}, 1fr)`, gridTemplateRows: `repeat(${n}, 1fr)`, gap: n >= 7 ? 'clamp(4px, 1.4vw, 7px)' : null } });
     const cells = d.g.map((_, i) => {
@@ -158,8 +158,8 @@
       ed.tone(d.g[i] ? 880 : 520, 0.05, 'sine', 0.03);
       ed.change(); render();
     }
-    const status = h('div', { class: 'lo-mk-status', 'aria-live': 'polite' });
-    const hintBtn = ed.btn(T('Show solution', 'Toon oplossing'), () => { hints = !hints; hintBtn.classList.toggle('on', hints); render(); }, 'ghost', 'bulb');
+    const status = h('p', { class: 'lo-mk-status', 'aria-live': 'polite' });
+    const hintT = ed.toggle(T('Show the solution', 'Toon de oplossing'), hints, (x) => { hints = x; render(); });
     function render() {
       const sol = d.g.some(Boolean) ? solveBoard(n, d.kind, d.g) : { taps: 0, x: null };
       cells.forEach((b, i) => {
@@ -184,12 +184,18 @@
       ed.change(); render();
     };
     root.append(h('div', { class: 'lo-mk' },
-      h('div', { class: 'g-row' }, sizeCh, kindCh, toolSeg),
-      note, board, status,
-      h('div', { class: 'g-row' },
-        ed.btn(T('Clear', 'Wissen'), () => { d.g.fill(0); ed.change(); render(); }, 'ghost', 'erase'),
-        ed.btn(T('Shuffle', 'Schudden'), shuffle, 'ghost', 'restart'),
-        hintBtn)));
+      h('div', { class: 'lo-mk-main' }, board),
+      h('div', { class: 'lo-mk-side' },
+        ed.panel(T('Lights', 'Lampen'),
+          status,
+          toolSeg,
+          note,
+          hintT),
+        ed.panel(T('Board', 'Bord'),
+          h('div', { class: 'lo-mk-opts' }, sizeCh, kindCh),
+          ed.tools(
+            ed.btn(T('Shuffle', 'Schudden'), shuffle, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => { d.g.fill(0); ed.change(); render(); }, 'ghost', 'erase'))))));
     renderNote(); render();
   }
   /** A creation ready to play, or null when it is damaged. */
@@ -206,13 +212,20 @@
     summary: (d) => { const s = solveBoard(d.n, d.kind, d.g).taps; return `${d.n}×${d.n} · ${(MK_KINDS.find(([k]) => k === d.kind) || MK_KINDS[0])[1]} · ` + T(s + (s === 1 ? ' tap' : ' taps'), s + (s === 1 ? ' tik' : ' tikken')); },
     thumb: thumbBoard,
     css: `
-    .lo-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+    .lo-mk { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .lo-mk-main { display: flex; justify-content: center; width: 100%; max-width: 470px; }
+    .lo-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
     .lo-mk .lo { touch-action: none; user-select: none; -webkit-user-select: none; }
     .lo-mk .lo button.hint { outline: 3px dashed var(--p-green); outline-offset: -6px; }
     .lo-mk .lo button.hint2 { outline-style: double; outline-width: 5px; }
-    .lo-mk-note { max-width: 420px; text-align: center; margin: 0; }
-    .lo-mk-status { font-size: 14px; font-weight: 650; text-align: center; }
+    .lo-mk-status { margin: 0; font: 850 15px/1.35 var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .lo-mk-status.bad { color: var(--bad); }
+    .lo-mk-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+    .lo-mk-opts .choice, .lo-mk-opts .choice-btn { width: 100%; }
+    .lo-mk-opts .choice-btn { justify-content: space-between; }
+    @container mk-stage (min-width: 740px) {
+      .lo-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 

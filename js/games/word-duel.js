@@ -171,19 +171,21 @@
     const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
     const time = ed.seg([[TIME, T('90 seconds', '90 seconden')], [BLITZ, 'Blitz 45 s'], [0, 'Zen']], d.time, (v) => { d.time = v; ed.change(); });
     const minLen = ed.seg([[3, T('From 3 letters', 'Vanaf 3 letters')], [4, T('From 4 letters', 'Vanaf 4 letters')]], d.minLen, (v) => { d.minLen = v; ed.change(); paint(); });
-    const tools = h('div', { class: 'g-row' },
-      ed.btn(T('Surprise me', 'Verras me'), () => { d.letters = ed.shuffle(ed.pick(d.lang === 'nl' ? SEEDS : SEEDS_EN).split('')).join(''); input.value = d.letters; ed.change(); paint(); }, 'ghost', 'restart'),
-      ed.btn(T('Shuffle', 'Schud'), () => { if (!d.letters) return; d.letters = ed.shuffle(d.letters.split('')).join(''); input.value = d.letters; ed.change(); paint(); }, 'ghost', 'restart'));
+    const tools = ed.tools(
+      ed.btn(T('Surprise me', 'Verras me'), () => { d.letters = ed.shuffle(ed.pick(d.lang === 'nl' ? SEEDS : SEEDS_EN).split('')).join(''); input.value = d.letters; ed.change(); paint(); }, '', 'restart'),
+      ed.btn(T('Shuffle', 'Schud'), () => { if (!d.letters) return; d.letters = ed.shuffle(d.letters.split('')).join(''); input.value = d.letters; ed.change(); paint(); }, '', 'restart'));
     root.append(h('div', { class: 'wd-mk' },
-      h('p', { class: 'pg-note' }, T('Choose seven letters. Players make as many words with them as they can; a word that uses all seven is worth a bonus.', 'Kies zeven letters. Spelers maken er zoveel mogelijk woorden mee; een woord met alle zeven letters levert een bonus op.')),
-      h('div', { class: 'wd-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
-      h('div', { class: 'wd-mk-label' }, T('Letters', 'Letters')),
-      tiles, input, tools, info,
-      h('div', { class: 'wd-mk-label' }, T('Time', 'Tijd')), h('div', { class: 'g-row' }, time),
-      h('div', { class: 'wd-mk-label' }, T('Words count', 'Woorden tellen')), h('div', { class: 'g-row' }, minLen),
-      h('div', { class: 'wd-mk-label' }, T('Target score (optional)', 'Doelscore (optioneel)')),
-      h('div', { class: 'wd-mk-row' }, target, h('span', { class: 'pg-note' }, T('Reach it to win. Empty: any word wins.', 'Haal hem om te winnen. Leeg: elk woord wint.'))),
-      sample));
+      h('div', { class: 'wd-mk-main' }, tiles, input, sample),
+      h('div', { class: 'wd-mk-side' },
+        ed.panel(T('Letters', 'Letters'),
+          info,
+          ed.hint(T('Choose seven letters. Players make as many words with them as they can; a word that uses all seven is worth a bonus.', 'Kies zeven letters. Spelers maken er zoveel mogelijk woorden mee; een woord met alle zeven letters levert een bonus op.')),
+          tools),
+        ed.panel(T('Language', 'Taal'), lang),
+        ed.panel(T('Time', 'Tijd'), time),
+        ed.panel(T('Words count', 'Woorden tellen'), minLen),
+        ed.panel(T('Target score (optional)', 'Doelscore (optioneel)'), target,
+          ed.hint(T('Reach it to win. Empty: any word wins.', 'Haal hem om te winnen. Leeg: elk woord wint.'))))));
     paint();
   }
   const CREATE = {
@@ -209,20 +211,25 @@
       return out + '<path d="M6 41h36" stroke="#231F2A" stroke-width="2" stroke-linecap="round"/>';
     },
     css: `
-    .wd-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 520px); }
-    .wd-mk .pg-note { margin: 0; }
-    .wd-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
-    .wd-mk-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 400px); margin: 0 auto; padding: 8px; border-radius: 12px; border: 2px solid var(--ill-ink); background: var(--p-wood-d); }
+    .wd-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .wd-mk-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 470px; }
+    .wd-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .wd-mk-tiles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 420px); padding: 8px; border-radius: 12px; border: 2px solid var(--ill-ink); background: var(--p-wood-d); }
     .wd-mk-tiles span { aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; border: 2px dashed rgba(246,235,211,.6); color: #231F2A; font-size: clamp(18px, 5.4vw, 26px); font-weight: 800; text-transform: uppercase; }
     .wd-mk-tiles span.on { border: 2px solid var(--ill-ink); background: #F3DDB0; box-shadow: 0 3px 0 rgba(35,31,42,.55); }
     .wd-mk-tiles span.on.vow { background: #F6C98A; }
-    .wd-mk-input { font-size: 19px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+    .wd-mk-input { width: min(100%, 420px); font-size: 19px; font-weight: 800; letter-spacing: .3em; text-transform: uppercase; text-align: center; }
     .wd-mk-input::placeholder { letter-spacing: 0; text-transform: none; font-size: 15px; font-weight: 450; }
-    .wd-mk-info { font-size: 13.5px; color: var(--muted); min-height: 20px; }
+    .wd-mk-info { min-height: 20px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
+    .wd-mk-info b { font: 850 15px var(--round); color: var(--ink); }
     .wd-mk-info.ok b { color: var(--ok); } .wd-mk-info.bad b { color: var(--bad); }
-    .wd-mk-row { display: flex; gap: 10px; align-items: center; }
-    .wd-mk-target { width: 110px; flex: none; }
-    .wd-mk-found { width: 100%; margin-top: 6px; }
+    .wd-mk-info:not(.ok):not(.bad) { font: 850 15px var(--round); color: var(--ink); }
+    .wd-mk-target { width: 100%; }
+    .wd-mk-side .mk-tool > .seg button { white-space: normal; height: auto; min-height: 34px; padding-block: 5px; line-height: 1.2; }
+    .wd-mk-found { width: 100%; }
+    @container mk-stage (min-width: 740px) {
+      .wd-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 

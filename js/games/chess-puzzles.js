@@ -511,8 +511,8 @@
     }
     const PAL_W = ['K', 'Q', 'R', 'B', 'N', 'P'], PAL_B = ['k', 'q', 'r', 'b', 'n', 'p'];
     function palBtn(c) {
-      const b = h('button', { type: 'button', class: 'mk-cp-pal' + (tool === c ? ' on' : ''), 'aria-pressed': String(tool === c), 'aria-label': c === 'x' ? T('Eraser', 'Gum') : pieceName(c), title: c === 'x' ? T('Eraser', 'Gum') : pieceName(c) },
-        c === 'x' ? App.icon('erase') : pc(c));
+      const b = h('button', { type: 'button', class: 'mk-cp-pal' + (c === 'x' ? ' x' : '') + (tool === c ? ' on' : ''), 'aria-pressed': String(tool === c), 'aria-label': c === 'x' ? T('Eraser', 'Gum') : pieceName(c), title: c === 'x' ? T('Eraser', 'Gum') : pieceName(c) },
+        c === 'x' ? [App.icon('erase'), h('span', null, T('Eraser', 'Gum'))] : pc(c));
       ed.on(b, 'pointerdown', (e) => { e.preventDefault(); tool = c; if (c !== 'x') drag = { kind: 'new', piece: c, x: e.clientX, y: e.clientY, moved: false }; renderTools(); });
       ed.on(b, 'click', (e) => { if (e.detail === 0) { tool = c; renderTools(); } });
       return b;
@@ -527,36 +527,38 @@
     function renderTools() {
       tools.replaceChildren();
       if (tab === 'setup') {
-        tools.append(
-          h('p', { class: 'pg-note' }, T('Drag pieces onto the board, or pick one and tap squares. Tap a piece again or drag it off the board to remove it.', 'Sleep stukken op het bord, of kies er een en tik op vakjes. Tik nog eens op een stuk of sleep het van het bord om het weg te halen.')),
-          h('div', { class: 'mk-cp-palette' }, PAL_W.map(palBtn), palBtn('x'), PAL_B.map(palBtn)),
-          h('div', { class: 'g-row' }, ed.seg([['w', T('White to move', 'Wit aan zet')], ['b', T('Black to move', 'Zwart aan zet')]], side ? 'b' : 'w', (v) => { side = v === 'b' ? 1 : 0; commit(); })),
-          h('div', { class: 'g-row' },
-            ed.btn(T('Clear board', 'Bord leeg'), () => { board = fenBoard(BLANK_FEN); commit(); }, 'ghost', 'erase')));
         const errs = positionErrors(d);
-        if (errs.length) tools.append(h('p', { class: 'pg-note warn' }, errs.join(' ')));
+        tools.append(
+          ed.panel(T('Pieces', 'Stukken'),
+            ed.hint(T('Drag pieces onto the board, or pick one and tap squares. Tap a piece again or drag it off the board to remove it.', 'Sleep stukken op het bord, of kies er een en tik op vakjes. Tik nog eens op een stuk of sleep het van het bord om het weg te halen.')),
+            h('div', { class: 'mk-cp-palette' }, PAL_W.map(palBtn), PAL_B.map(palBtn), palBtn('x'))),
+          ed.panel(T('Position', 'Stelling'),
+            ed.seg([['w', T('White to move', 'Wit aan zet')], ['b', T('Black to move', 'Zwart aan zet')]], side ? 'b' : 'w', (v) => { side = v === 'b' ? 1 : 0; commit(); }),
+            errs.length ? h('p', { class: 'mk-hint mk-cp-warn' }, errs.join(' ')) : null,
+            ed.tools(
+              ed.btn(T('Clear board', 'Bord leeg'), () => { board = fenBoard(BLANK_FEN); commit(); }, 'ghost', 'erase'))));
         return;
       }
       const errs = positionErrors(d);
-      if (errs.length) { tools.append(h('p', { class: 'pg-note warn' }, T('First fix the position: ', 'Maak eerst de stelling in orde: ') + errs.join(' '))); return; }
+      if (errs.length) { tools.append(ed.panel(T('Solution', 'Oplossing'), h('p', { class: 'mk-hint mk-cp-warn' }, T('First fix the position: ', 'Maak eerst de stelling in orde: ') + errs.join(' ')))); return; }
       const atk = parseFen(d.fen).side, n = (d.line.length + 1) >> 1;
       const status = isMate() ? T(`Checkmate! Your puzzle is mate in ${n}.`, `Schaakmat! Jouw puzzel is mat in ${n}.`)
         : d.line.length >= 5 ? T('Mate in 3 is the longest puzzle: undo and find a quicker mate.', 'Mat in 3 is de langste puzzel: neem terug en zoek een sneller mat.')
           : !d.line.length ? T(`Play ${sideName(atk).toLowerCase()}’s winning first move.`, `Speel de winnende eerste zet van ${sideName(atk).toLowerCase()}.`)
             : d.line.length % 2 ? T(`Now play ${sideName(atk ^ 1).toLowerCase()}’s best defence.`, `Speel nu de beste verdediging van ${sideName(atk ^ 1).toLowerCase()}.`)
               : T(`Play ${sideName(atk).toLowerCase()}’s next move.`, `Speel de volgende zet van ${sideName(atk).toLowerCase()}.`);
-      tools.append(
-        h('p', { class: 'pg-note' }, T('Play the solution on the board: the winning moves and the toughest defence, until checkmate (at most mate in 3). Players must find your first move; the check proves it is the only one that works.', 'Speel de oplossing op het bord: de winnende zetten en de taaiste verdediging, tot schaakmat (hoogstens mat in 3). Spelers moeten jouw eerste zet vinden; de controle bewijst dat alleen die werkt.')),
+      tools.append(ed.panel(T('Solution', 'Oplossing'),
         h('p', { class: 'mk-cp-status' + (isMate() ? ' good' : '') }, status),
+        ed.hint(T('Play the solution on the board: the winning moves and the toughest defence, until checkmate (at most mate in 3). Players must find your first move; the check proves it is the only one that works.', 'Speel de oplossing op het bord: de winnende zetten en de taaiste verdediging, tot schaakmat (hoogstens mat in 3). Spelers moeten jouw eerste zet vinden; de controle bewijst dat alleen die werkt.')),
         d.line.length ? h('ol', { class: 'mk-cp-moves' }, d.line.map((u, i) => h('li', { class: i % 2 ? 'def' : '' }, moveText(u, i)))) : null,
-        h('div', { class: 'g-row' },
-          ed.btn(T('Undo', 'Terug'), () => { if (!d.line.length) return; d.line.pop(); sel = -1; rebuild(); ed.change(); render(); }, 'ghost', 'undo'),
-          ed.btn(T('Clear moves', 'Zetten wissen'), () => { d.line.length = 0; sel = -1; rebuild(); ed.change(); render(); }, 'ghost', 'erase')));
+        ed.tools(
+          ed.btn(T('Undo', 'Terug'), () => { if (!d.line.length) return; d.line.pop(); sel = -1; rebuild(); ed.change(); render(); }, '', 'undo'),
+          ed.btn(T('Clear moves', 'Zetten wissen'), () => { d.line.length = 0; sel = -1; rebuild(); ed.change(); render(); }, 'ghost', 'erase'))));
     }
 
     const tabs = ed.seg([['setup', T('Position', 'Stelling')], ['line', T('Solution', 'Oplossing')]], tab, (v) => { tab = v; sel = -1; if (pendingPromo) closePromo(); rebuild(); render(); });
     ed.onCheck((res) => { marks = res.solve && res.solve.at ? res.solve.at : []; render(); });
-    root.append(h('div', { class: 'g-row' }, tabs), h('div', { class: 'mk-cp' }, h('div', { class: 'mk-cp-board' }, frame), tools));
+    root.append(h('div', { class: 'mk-cp' }, h('div', { class: 'mk-cp-board' }, frame), h('div', { class: 'mk-cp-side' }, tabs, tools)));
     rebuild();
     render();
   }
@@ -573,20 +575,28 @@
     },
     thumb: thumbPuzzle,
     css: `
-    .mk-cp { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
+    .mk-cp { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
     .mk-cp-board { width: min(100%, 460px); }
+    .mk-cp-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 460px; }
+    .mk-cp-side > .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    @container mk-stage (min-width: 740px) {
+      .mk-cp { display: grid; grid-template-columns: minmax(0, 460px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+      .mk-cp-board { width: 100%; }
+    }
     .mk-cp-grid { touch-action: none; user-select: none; -webkit-user-select: none; }
     .mk-cp-grid .ch-sq.mk-cp-mark::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bad) 45%, transparent); }
     .mk-cp-grid .ch-sq.mate::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, var(--good) 0 38%, color-mix(in srgb, var(--good) 45%, transparent) 72%, transparent 76%); }
-    .mk-cp-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
-    .mk-cp-palette { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; touch-action: none; }
-    .mk-cp-pal { aspect-ratio: 1; min-height: 40px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); display: grid; place-items: center; padding: 3px; cursor: grab; }
+    .mk-cp-tools { display: flex; flex-direction: column; gap: 14px; }
+    .mk-cp-palette { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; touch-action: none; }
+    .mk-cp-pal { aspect-ratio: 1; min-height: 36px; border-radius: 10px; border: 2px solid var(--line); background: var(--p-paper); color: var(--ill-ink); display: grid; place-items: center; padding: 2px; cursor: grab; }
     .mk-cp-pal svg { width: 100%; height: 100%; pointer-events: none; }
-    .mk-cp-pal > svg:not(.ch-pc) { width: 22px; height: 22px; }
-    .mk-cp-pal.on { border-color: var(--ink); background: var(--surface); }
+    .mk-cp-pal.x { grid-column: 1 / -1; aspect-ratio: auto; height: 36px; display: flex; justify-content: center; gap: 6px; background: var(--surface-2); color: var(--ink); font: 750 13px var(--round); cursor: pointer; }
+    .mk-cp-pal.x svg { width: 18px; height: 18px; }
+    .mk-cp-pal.on { border-color: var(--edge); background: var(--hi); color: var(--ill-ink); box-shadow: var(--toy-sm); }
     .mk-cp-ghost { position: fixed; left: 0; top: 0; width: 48px; height: 48px; pointer-events: none; z-index: 90; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .3)); }
     .mk-cp-ghost svg { width: 100%; height: 100%; }
-    .mk-cp-status { margin: 0; font-weight: 650; }
+    .mk-cp-status { margin: 0; font: 850 15px var(--round); color: var(--ink); }
+    .mk-cp-warn { color: var(--bad); }
     .mk-cp-status.good { color: var(--good); }
     .mk-cp-moves { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; counter-reset: mv; }
     .mk-cp-moves li { padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-weight: 650; font-variant-numeric: tabular-nums; }

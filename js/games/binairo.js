@@ -254,19 +254,21 @@
     function doUndo() { const u = undo.pop(); if (!u) return; d.givens = u; changed(); }
     const tools = ed.seg([[0, T('Open', 'Open')], [1, T('Filled', 'Dicht')], [-1, T('Erase', 'Gum')]], tool, (v) => { tool = +v; ed.setSetting('mk-tool', tool); });
     root.append(h('div', { class: 'bn-mk' },
-      h('div', { class: 'bn-mk-main' }, h('div', { class: 'g-row' }, tools), board),
+      h('div', { class: 'bn-mk-main' }, tools, board),
       h('div', { class: 'bn-mk-side' },
-        h('p', { class: 'pg-note' }, T('Pick open or filled and tap or drag over squares to place the givens the player starts with. Red breaks a rule; after the check, yellow squares can still go either way.',
-          'Kies open of dicht en tik of sleep over vakjes om de gegevens te plaatsen waarmee de speler begint. Rood breekt een regel; na de controle kunnen gele vakjes nog allebei.')),
-        status,
-        h('div', { class: 'g-row' },
-          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
-          ed.btn(T('Add a given', 'Gegeven erbij'), addGiven, '', 'bulb'),
-          ed.btn(T('Remove extra', 'Overbodige weg'), trim, 'ghost', 'erase')),
-        ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); }),
-        h('div', { class: 'g-row' },
-          ed.btn(T('Random', 'Willekeurig'), () => { const p = generate(n, App.makeRng(App.randomSeed())); edit(() => { d.givens = p.puzzle; }); App.sfx.good(); }, '', 'restart'),
-          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(-1); }), 'ghost', 'x')))));
+        ed.panel(T('Givens', 'Gegevens'),
+          status,
+          ed.hint(T('Pick open or filled and tap or drag over squares to place the givens the player starts with. Red breaks a rule; after the check, yellow squares can still go either way.',
+            'Kies open of dicht en tik of sleep over vakjes om de gegevens te plaatsen waarmee de speler begint. Rood breekt een regel; na de controle kunnen gele vakjes nog allebei.')),
+          ed.tools(
+            ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+            ed.btn(T('Add a given', 'Gegeven erbij'), addGiven, '', 'bulb'),
+            ed.btn(T('Remove extra', 'Overbodige weg'), trim, '', 'erase')),
+          ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); })),
+        ed.panel(T('Start from a random binairo', 'Begin met een willekeurige binairo'),
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), () => { const p = generate(n, App.makeRng(App.randomSeed())); edit(() => { d.givens = p.puzzle; }); App.sfx.good(); }, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(-1); }), 'ghost', 'x'))))));
     render();
   }
   function thumbBinairo(d) {
@@ -289,15 +291,17 @@
     summary: (d) => T(`${d.n}×${d.n} · ${d.givens.filter((x) => x >= 0).length} givens`, `${d.n}×${d.n} · ${d.givens.filter((x) => x >= 0).length} gegeven`),
     thumb: thumbBinairo,
     css: `
-    .bn-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .bn-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .bn-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .bn-mk-main { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 470px; }
     .bn-mk-board { touch-action: none; user-select: none; -webkit-user-select: none; margin-inline: auto; }
     .bn-mk-board.bn .given { cursor: pointer; }
     .bn-mk-board .bn-mk-sol i { opacity: .3; animation: none; box-shadow: none; margin-top: 0; }
     .bn-mk-board .bn-mk-amb { background: color-mix(in srgb, var(--p-yellow) 55%, var(--p-paper)); border-color: color-mix(in srgb, var(--p-orange) 70%, var(--ill-ink)); }
-    .bn-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
-    .bn-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
-    .bn-mk-status { font-weight: 650; color: var(--ink-2); }
+    .bn-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .bn-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    @container mk-stage (min-width: 740px) {
+      .bn-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 
