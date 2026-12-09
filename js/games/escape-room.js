@@ -1239,7 +1239,7 @@
         el.classList.toggle('frozen', (D.frz[i] || 0) > t);
       });
       // the things in your own room, as markers on the plan
-      const sig = JSON.stringify([mine, D.mv[G.seat], V.open, D.sol, D.foc, D.pos]);
+      const sig = JSON.stringify([mine, D.mv[G.seat], V.open, D.sol, othersFoc(), D.pos]);
       if (sig !== V.sig.marks) {
         V.sig.marks = sig;
         const R = W.rooms[mine], objs = D.mv[G.seat] === -1 ? roomObjs(mine) : [];
@@ -1295,7 +1295,7 @@
       const G = game, D = G.D, W = G.W, t = clock(), seat = G.seat;
       const here = D.pos[seat], R = W.rooms[here];
       if (V.holding != null) return updateLever();
-      const sig = JSON.stringify([here, D.mv[seat], V.open, V.typed, D.sol, D.sw, D.sq, D.hold, D.tools, D.foc, D.pos, D.mv, D.caught, D.out, V.tsig]);
+      const sig = JSON.stringify([here, D.mv[seat], V.open, V.typed, D.sol, D.sw, D.sq, D.hold, D.tools, othersFoc(), D.pos, D.mv, D.caught, D.out, V.tsig]);
       if (sig === V.sig.room) return;
       V.sig.room = sig;
       if (D.caught === seat) { put(V.room, h('div', { class: 'er-stuck' }, icon('chain'), T('You were caught. You can only watch now.', 'Je bent gepakt. Je kunt nu alleen nog toekijken.'))); return; }
@@ -1326,6 +1326,9 @@
       if (holds) put(holds, D.hold[L.i].map((s, k) => h('span', { class: s >= 0 ? 'on' : '' }, (k + 1) + ': ', s >= 0 ? tag(s) : '—')));
       if (D.sol[L.i] || D.mv[G.seat] !== -1) { V.holding = null; renderRoom(); }
     }
+    // what the other players are looking at; your own focus is never drawn, so it must not trigger a re-render:
+    // that re-render arrived just after you opened something and could swallow your next tap
+    const othersFoc = () => game.players.map((_, i) => (i === game.seat ? '' : game.D.foc[i] || ''));
     function watchers(o) {
       const D = game.D;
       return game.players.map((_, i) => i).filter((i) => i !== game.seat && D.foc[i] === o.id && D.pos[i] === o.room && D.mv[i] === -1)

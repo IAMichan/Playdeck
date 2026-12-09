@@ -252,6 +252,13 @@
     icon: ICON,
     art: ART,
     players: { min: 4, max: 16 },
+    // scoring and extra time only change the game in the Sandbox; the 3-2-1 speed comes before the clock runs
+    tune: [
+      { key: 'points', name: T('Points per word', 'Punten per woord'), desc: T('What every guessed word is worth.', 'Wat elk geraden woord waard is.'), min: 1, max: 5, step: 1, def: 1 },
+      { key: 'bonus', name: T('Full card bonus', 'Bonus voor een volle kaart'), desc: T('Extra points for every card the team guesses completely.', 'Extra punten voor elke kaart die het team helemaal raadt.'), min: 0, max: 5, step: 1, def: 0 },
+      { key: 'extra', name: T('Extra time per word', 'Extra tijd per woord'), desc: T('Seconds added to the clock for every guessed word.', 'Seconden die er bij elk geraden woord bij komen.'), min: 0, max: 5, step: 0.5, def: 0, fmt: (v) => `+${v} s` },
+      { key: 'count', name: T('Countdown speed', 'Snelheid van het aftellen'), desc: T('How long each step of 3-2-1 takes before the turn starts.', 'Hoe lang elke stap van 3-2-1 duurt voordat de beurt begint.'), min: 0.4, max: 1.5, step: 0.05, def: 0.85, feel: true, fmt: (v) => `${v.toFixed(2)} s` },
+    ],
     setup: true,
     surprise: false, // needs a group: not for 'Surprise me'
     online: false, // one phone that goes round the teams, no Nearby/Online
@@ -532,7 +539,8 @@
 
       /* ---------- one turn: 3-2-1, cards, time ---------- */
       function turn(team) {
-        const words = []; // { w, ok, el }
+        const words = []; // { w, ok, el, card, add }
+        let cardNo = 0;
         let card = [], phase = 'count', deadline = 0, pausedAt = 0, lastSec = -1, tick = null, nextT = null, armT = null;
         const time = h('div', { class: 'expl-time' }, String(cfg.time));
         const fill = h('i');
@@ -573,7 +581,7 @@
           ctx.tone(n === 1 ? 660 : 520, 0.09, 'sine', 0.06);
           ctx.vibrate(15);
           n--;
-          ctx.timeout(count, 850);
+          ctx.timeout(count, ctx.tune('count') * 1000);
         };
         count();
 
@@ -588,7 +596,8 @@
           update();
         }
         function newCard() {
-          card = deal(cfg.per).map((w) => ({ w, ok: false, el: null }));
+          const c = cardNo++;
+          card = deal(cfg.per).map((w) => ({ w, ok: false, el: null, card: c, add: 0 }));
           words.push(...card);
           area.replaceChildren(h('div', { class: 'expl-words in' }, card.map((x) => {
             x.el = h('button', { type: 'button', class: 'expl-w', 'aria-pressed': 'false', onclick: () => toggle(x) }, h('span', { class: 'ck' }, ico('check')), h('span', null, x.w));
@@ -600,6 +609,8 @@
           x.ok = !x.ok;
           x.el.classList.toggle('ok', x.ok);
           x.el.setAttribute('aria-pressed', String(x.ok));
+          // extra time per word (0 in the normal game); an undo takes back exactly what this word gave
+          if (x.ok) { x.add = ctx.tune('extra') * 1000; deadline += x.add; } else { deadline -= x.add; x.add = 0; }
           if (x.ok) { ctx.sfx.good(); ctx.vibrate(25); } else ctx.sfx.tap();
           got.textContent = String(nGot());
           if (nextT) { clearTimeout(nextT); nextT = null; }
@@ -620,7 +631,7 @@
           const sec = Math.ceil(ms / 1000);
           time.textContent = String(sec);
           play.classList.toggle('low', sec <= 5);
-          fill.style.transform = `scaleX(${ms / (cfg.time * 1000)})`;
+          fill.style.transform = `scaleX(${Math.min(1, ms / (cfg.time * 1000))})`;
           if (sec !== lastSec) {
             if (sec <= 5 && sec > 0 && lastSec !== -1) { ctx.tone(sec === 1 ? 1050 : 880, 0.07, 'square', 0.035); ctx.vibrate(10); }
             lastSec = sec;
@@ -664,8 +675,13 @@
         const t = teams.indexOf(team);
         const big = h('div', { class: 'expl-pts', 'aria-live': 'polite' });
         const ok = h('button', { class: 'btn primary block lg', type: 'button', onclick: commit });
+        // points: every green word, plus a bonus for every card that is all green (both tune values, 1 and 0 normally)
+        const score = () => {
+          const full = new Set(words.map((x) => x.card).filter((c) => words.every((x) => x.card !== c || x.ok)));
+          return words.filter((x) => x.ok).length * ctx.tune('points') + full.size * ctx.tune('bonus');
+        };
         const upd = () => {
-          const n = words.filter((x) => x.ok).length;
+          const n = score();
           big.textContent = `+${n}`;
           ok.replaceChildren(ico('check'), n === 1 ? T('Add 1 point', '1 punt erbij') : T(`Add ${n} points`, `${n} punten erbij`));
         };
@@ -684,7 +700,8 @@
             h('p', null, `${team.emoji} ${team.name}`),
             h('h3', null, T('Check the words', 'Controleer de woorden')),
             big,
-            h('p', null, T('Tap a word to fix a mistake. Every green word is a point.', 'Tik op een woord om een fout te herstellen. Elk groen woord is een punt.')),
+            h('p', null, ctx.tune('points') === 1 && !ctx.tune('bonus') ? T('Tap a word to fix a mistake. Every green word is a point.', 'Tik op een woord om een fout te herstellen. Elk groen woord is een punt.')
+              : T('Tap a word to fix a mistake. Green words score points.', 'Tik op een woord om een fout te herstellen. Groene woorden leveren punten op.')),
             words.length ? list : h('p', null, T('No words this time.', 'Deze keer geen woorden.')),
             ok));
         upd();
@@ -693,9 +710,9 @@
         function commit() {
           if (done) return;
           done = true;
-          const n = words.filter((x) => x.ok).length;
+          const n = score();
           team.score += n;
-          best = Math.max(best, n);
+          best = Math.max(best, words.filter((x) => x.ok).length);
           team.next++;
           turnNo++;
           if (n) { ctx.sfx.good(); ctx.vibrate(30); } else ctx.sfx.tap();
