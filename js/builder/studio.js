@@ -16,6 +16,8 @@
     send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>',
     stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    widen: '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
+    narrow: '<path d="M3 12h7M21 12h-7M6 8l4 4-4 4M18 8l-4 4 4 4"/>',
     more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
     chat: '<path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/>',
     gamepad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
@@ -115,12 +117,14 @@
         },
         fail: () => stage.replaceChildren(failNote()),
       });
+      const width = widthToggle();
       const wrap = h('div', { class: 'bd-full' },
         stage,
         h('div', { class: 'bd-full-bar' },
           h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
-          h('b', { class: 'bd-full-title' }, c.title),
+          h('b', { class: 'bd-full-title' }, c.title), width,
           h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => pl.restart() }, icon('restart'))));
+      width.bind(wrap);
       root.replaceChildren(wrap);
       const unfit = fitViewport(wrap);
       const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal-bg')) leave(); };
@@ -267,6 +271,27 @@
     title: T("The game player didn't start", 'De speler voor het spel startte niet'),
     text: navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
 
+  /* ---------- the width of a game on the whole screen ----------
+     By default a game made with AI is as wide as the other games in the app (css: .bd-full.bd-narrow); the
+     button in its bar makes it fill the width, and that choice is remembered for every AI game. */
+  function widthToggle() {
+    let wrap = null;
+    const btn = h('button', { class: 'icon-btn bordered bd-width', onclick: () => { App.store.set('build:wide', !wide); paint(); } });
+    let wide = false;
+    const paint = () => {
+      wide = !!App.store.get('build:wide', false);
+      if (wrap) wrap.classList.toggle('bd-narrow', !wide);
+      const label = wide ? T('Normal width', 'Normale breedte') : T('Full width', 'Volle breedte');
+      btn.setAttribute('aria-label', label); btn.title = label;
+      btn.setAttribute('aria-pressed', String(wide));
+      btn.replaceChildren(icon(wide ? 'narrow' : 'widen'));
+    };
+    paint();
+    /** the whole-screen element whose width the button sets */
+    btn.bind = (el) => { wrap = el; paint(); };
+    return btn;
+  }
+
   /* ---------- keep the layout inside the visible area (the keyboard on phones) ---------- */
   function fitViewport(el) {
     const vv = window.visualViewport;
@@ -300,12 +325,14 @@
       fail: () => stage.replaceChildren(failNote()),
     });
     const leave = () => S.go('#/build/' + p.id);
+    const width = widthToggle();
     const wrap = h('div', { class: 'bd-full' },
       stage,
       h('div', { class: 'bd-full-bar' },
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Back to the chat', 'Terug naar de chat'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
-        h('b', { class: 'bd-full-title' }, p.title), best,
+        h('b', { class: 'bd-full-title' }, p.title), best, width,
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => pl.restart() }, icon('restart'))));
+    width.bind(wrap);
     root.replaceChildren(wrap);
     const unfit = fitViewport(wrap);
     const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) leave(); };
@@ -344,13 +371,16 @@
       fail: () => stage.replaceChildren(failNote()),
     });
     const leave = () => S.go('#/');
+    const width = widthToggle();
     const wrap = h('div', { class: 'bd-full bd-mine' },
       stage,
       h('div', { class: 'bd-full-bar' },
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Back to the menu', 'Terug naar het menu'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
         h('div', { class: 'bd-full-title' }, h('b', null, p.title), h('small', null, T('Made with AI', 'Gemaakt met AI'))), best,
+        width,
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Change with AI', 'Aanpassen met AI'), title: T('Change with AI', 'Aanpassen met AI'), onclick: () => S.go('#/build/' + p.id) }, icon('pencil')),
         h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); pl.restart(); } }, icon('restart'))));
+    width.bind(wrap);
     root.replaceChildren(wrap);
     const unfit = fitViewport(wrap);
     const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal')) leave(); };
