@@ -10,7 +10,9 @@
   .sc-wrap .overlay p { color: #5b5560; }
   .sc-hint { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 440px; }
   `;
-  const W = 360, H = 560, R = 15, HR = 6, ARM = 108, ARM_MIN = 24, G = 1400, ARM_SPEED = 1500, MAXV = 600, MU = 1.1, ROLL = 3;
+  const W = 360, H = 560, R = 15, HR = 6, ARM = 108, G = 1400, ARM_SPEED = 950, ARM_EASE = 40, MAXV = 560, MU = 1.1, ROLL = 3;
+  const SUB = 1 / 480; // the longest physics step: short enough that nothing passes through a plank
+  const TOUCH_GAIN = 1.25, AIM_MAX = ARM + 24; // a finger drag moves the aim a bit further; the aim stays near the arm
   const TOP = -2640; // the platform at the top
   const INK = '#231F2A';
 
@@ -157,10 +159,12 @@
      surfaces than on steep ones, and it slides down walls) and the robot moves instead: push to lift
      yourself, pull to hoist yourself up, swing and let go to fling yourself. */
   function physStep(s, tx, ty, h, course) {
-    const tl = Math.hypot(tx, ty) || 1, cl = Math.max(ARM_MIN, Math.min(ARM, tl));
+    // the aim may pass right through the robot: the arm gets short instead of flipping to the other side in one go
+    const tl = Math.hypot(tx, ty) || 1, cl = Math.min(ARM, tl);
     tx = (tx / tl) * cl; ty = (ty / tl) * cl;
+    // the arm eases towards the aim (smooth for small moves) and never swings faster than ARM_SPEED
     let dx = tx - s.ox, dy = ty - s.oy;
-    const dl = Math.hypot(dx, dy), lim = ARM_SPEED * h;
+    const dl = Math.hypot(dx, dy), lim = Math.min(ARM_SPEED * h, dl * (1 - Math.exp(-ARM_EASE * h)));
     if (dl > lim) { dx = (dx / dl) * lim; dy = (dy / dl) * lim; }
     let ox = s.ox + dx, oy = s.oy + dy;
     const x0 = s.x, y0 = s.y, hx0 = x0 + s.ox, hy0 = y0 + s.oy;
@@ -621,11 +625,11 @@
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="8" cy="15" r="4.5"/><path d="M8 19.5v1.5M11 12.5l7-7"/><path d="M16 3.5l4.5 4.5"/>',
     bestLabel: (rec) => { const v = rec.get('best:height', null); return v ? T('Best ', 'Record ') + v + ' m' : null; },
-    help: T(`<p>Your robot has no legs, only a wheel and an arm with a plunger. Move the mouse or your finger around the robot: the plunger follows. Push it against the junk to lift yourself, hook it over edges to pull yourself up, and swing to fling yourself forward.</p>
+    help: T(`<p>Your robot has no legs, only a wheel and an arm with a plunger. Move the mouse, or drag your finger anywhere on the screen: the plunger moves along with it, around the robot. Push it against the junk to lift yourself, hook it over edges to pull yourself up, and swing to fling yourself forward.</p>
       <p>Reach the golden platform at the top. It's tricky and falling is part of the fun, so take a breath and try again.</p>
       <h3>Variants</h3><ul><li><b>Flags</b>: there are four flags on the way up. Fallen down? Tap <b>Back to flag</b>.</li><li><b>No mercy</b>: no flags. Every fall counts.</li></ul>
       <p>Your climb is saved, so you can stop and carry on later.</p>`,
-    `<p>Je robot heeft geen benen, alleen een wiel en een arm met een ontstopper. Beweeg de muis of je vinger rond de robot: de ontstopper volgt. Duw hem tegen het schroot om jezelf op te tillen, haak hem over randen om jezelf omhoog te trekken en zwaai om jezelf vooruit te slingeren.</p>
+    `<p>Je robot heeft geen benen, alleen een wiel en een arm met een ontstopper. Beweeg de muis of sleep je vinger ergens over het scherm: de ontstopper beweegt mee, rond de robot. Duw hem tegen het schroot om jezelf op te tillen, haak hem over randen om jezelf omhoog te trekken en zwaai om jezelf vooruit te slingeren.</p>
       <p>Haal het gouden platform bovenaan. Het is lastig en vallen hoort erbij, dus haal diep adem en probeer het opnieuw.</p>
       <h3>Varianten</h3><ul><li><b>Vlaggen</b>: onderweg staan vier vlaggen. Naar beneden gevallen? Tik op <b>Terug naar vlag</b>.</li><li><b>Genadeloos</b>: geen vlaggen. Elke val telt.</li></ul>
       <p>Je klim wordt bewaard, dus je kunt stoppen en later verder.</p>`),
@@ -637,7 +641,8 @@
       { id: 'fall', name: T('What goes up', 'Wat omhoog gaat'), desc: T('Fall 80 m in one go.', 'Val 80 m in één keer.'), icon: 'bolt', test: (e) => e.data && e.data.bigFall >= 80 },
     ],
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Smoother controls: the plunger moves along with your mouse or finger instead of jumping to where you touch.', 'Soepelere besturing: de ontstopper beweegt mee met je muis of vinger in plaats van te springen naar waar je tikt.') }],
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
@@ -657,43 +662,55 @@
       const restartBtn = ctx.btn(T('Start over', 'Opnieuw beginnen'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       root.append(bar);
       if (!custom) root.append(h('div', { class: 'g-row' }, ctx.optionSeg('mode', [['flags', T('Flags', 'Vlaggen')], ['hard', T('No mercy', 'Genadeloos')]], 'flags')));
-      const { wrap, cv, g, pt } = ctx.canvas(W, H);
+      const { wrap, cv, g } = ctx.canvas(W, H);
       wrap.classList.add('sc-wrap');
-      root.append(h('div', { class: 'g-row' }, flagBtn, restartBtn), h('div', { class: 'sc-hint' }, T('Move the mouse or drag your finger around the robot to swing the plunger', 'Beweeg de muis of sleep je vinger rond de robot om de ontstopper te bewegen')));
+      root.append(h('div', { class: 'g-row' }, flagBtn, restartBtn), h('div', { class: 'sc-hint' }, T('Move the mouse or drag your finger anywhere to swing the plunger', 'Beweeg de muis of sleep je vinger ergens over het scherm om de ontstopper te zwaaien')));
 
       // state (also restored from a saved climb)
       const saved = ctx.load();
       const s = saved && saved.mode === mode ? saved : { mode, x: custom ? custom.sx : 110, y: -R, vx: 0, vy: 0, ox: 60, oy: -40, time: 0, top: 0, flag: -1, peak: -R, bigFall: 0 };
       if (flagBtn) flagBtn.disabled = s.flag < 0;
-      // the camera follows the robot without lag, so the plunger only moves when you move the pointer
       const camFor = (y) => Math.min(y - H * 0.55, 70 - H);
-      let state = 'ready', cam = camFor(s.y), pointer = null, wheel = 0, saveT = 0, said = 0, won = false;
-      const ptr = { sx: s.x + s.ox, sy: s.y + s.oy - cam }; // the pointer in screen coordinates
+      let state = 'ready', cam = camFor(s.y), wheel = 0, saveT = 0, said = 0, won = false;
+      /* The aim: where the plunger should go, relative to the robot. Moving the mouse or dragging a finger moves the aim
+         by as much as the pointer moved, wherever on the screen it is. So touching the screen never makes the plunger jump,
+         and the robot rolling along doesn't swing the arm to the other side. */
+      const aim = { x: s.ox, y: s.oy };
+      let last = null; // the previous pointer position (client px), while steering
 
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(saved ? T('Carry on climbing', 'Verder klimmen') : T('Tap to start', 'Tik om te starten'), T('Move around the robot to swing the plunger. Push, hook and pull your way up.', 'Beweeg rond de robot om de ontstopper te zwaaien. Duw, haak en trek je omhoog.'));
+      showOverlay(saved ? T('Carry on climbing', 'Verder klimmen') : T('Tap to start', 'Tik om te starten'), T('Move the mouse or drag your finger to swing the plunger. Push, hook and pull your way up.', 'Beweeg de muis of sleep je vinger om de ontstopper te zwaaien. Duw, haak en trek je omhoog.'));
       ctx.on(ov, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); begin(); });
       function begin() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
-      const setPtr = (e) => { const p = pt(e); ptr.sx = p.x; ptr.sy = p.y; pointer = true; };
-      ctx.on(cv, 'pointerdown', (e) => { e.preventDefault(); begin(); setPtr(e); });
-      ctx.on(cv, 'pointermove', (e) => { if (e.pointerType !== 'mouse' && e.buttons) setPtr(e); });
-      // a mouse keeps steering when it leaves the canvas
-      ctx.on(document, 'pointermove', (e) => { if (e.pointerType === 'mouse') setPtr(e); });
+      const steer = (e, gain) => {
+        if (last && state === 'play') {
+          const k = (W / cv.getBoundingClientRect().width) * gain;
+          aim.x += (e.clientX - last.x) * k; aim.y += (e.clientY - last.y) * k;
+          const l = Math.hypot(aim.x, aim.y);
+          if (l > AIM_MAX) { aim.x *= AIM_MAX / l; aim.y *= AIM_MAX / l; }
+        }
+        last = { x: e.clientX, y: e.clientY };
+      };
+      ctx.on(cv, 'pointerdown', (e) => { e.preventDefault(); begin(); last = { x: e.clientX, y: e.clientY }; });
+      ctx.on(cv, 'pointermove', (e) => { if (e.pointerType !== 'mouse' && e.buttons) steer(e, TOUCH_GAIN); });
+      ctx.on(cv, 'pointerup', (e) => { if (e.pointerType !== 'mouse') last = null; });
+      ctx.on(cv, 'pointercancel', (e) => { if (e.pointerType !== 'mouse') last = null; });
+      // a mouse steers without a button and keeps steering when it leaves the canvas
+      ctx.on(document, 'pointermove', (e) => { if (e.pointerType === 'mouse') steer(e, 1); });
       ctx.on(document, 'visibilitychange', () => { if (document.hidden && state === 'play') { state = 'paused'; ctx.save(s); showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } });
 
       function toFlag() {
         if (s.flag < 0 || state === 'over') return;
         s.x = flagX[s.flag]; s.y = flagY[s.flag] - R - 2; s.vx = 0; s.vy = 0; s.ox = 40; s.oy = -60; s.peak = s.y; cam = camFor(s.y);
-        ptr.sx = s.x + s.ox; ptr.sy = s.y + s.oy - cam;
+        aim.x = s.ox; aim.y = s.oy;
         ctx.sfx.soft(); ctx.save(s);
         if (state !== 'play') begin();
       }
 
       // ---------- physics ----------
       function step(h1) {
-        cam = camFor(s.y);
-        physStep(s, ptr.sx - s.x, ptr.sy + cam - s.y, h1, course);
+        physStep(s, aim.x, aim.y, h1, course);
         wheel += (s.vx * h1) / R;
       }
 
@@ -702,7 +719,8 @@
       ctx.loop((dt) => {
         if (state === 'play') {
           s.time += dt;
-          for (let i = 0; i < 6; i++) step(dt / 6);
+          const n = Math.ceil(dt / SUB);
+          for (let i = 0; i < n; i++) step(dt / n);
           const hm = m(s.y);
           bar.set('h', hm + ' m');
           if (hm > s.top) { s.top = hm; if (hm > bestH) bar.set('b', hm + ' m'); }
@@ -747,21 +765,19 @@
         for (const o of course) if (!(o.y1 - cam < -20 || o.y0 - cam > H + 20)) drawPiece(g, o, cam);
         // flags
         if (mode === 'flags') flagY.forEach((fy, i) => { const y = fy - cam; if (y > -60 && y < H + 10) drawFlag(g, poleX[i], y, i <= s.flag); });
-        // where the plunger wants to go, when it is held back by the junk
+        // the aim: a faint ring, stronger when the junk holds the plunger back
         if (state === 'play') {
-          let ax = ptr.sx - s.x, ay = ptr.sy + cam - s.y;
-          const al = Math.hypot(ax, ay) || 1, ac = Math.max(ARM_MIN, Math.min(ARM, al));
+          let ax = aim.x, ay = aim.y;
+          const al = Math.hypot(ax, ay) || 1, ac = Math.min(ARM, al);
           ax = (ax / al) * ac; ay = (ay / al) * ac;
-          if (Math.hypot(ax - s.ox, ay - s.oy) > 12) {
-            g.strokeStyle = 'rgba(35,31,42,.35)'; g.lineWidth = 2; g.setLineDash([3, 4]);
-            g.beginPath(); g.arc(s.x + ax, s.y + ay - cam, 7, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
-          }
+          const off = Math.hypot(ax - s.ox, ay - s.oy) > 12;
+          g.strokeStyle = off ? 'rgba(35,31,42,.45)' : 'rgba(35,31,42,.18)'; g.lineWidth = 2; g.setLineDash([3, 4]);
+          g.beginPath(); g.arc(s.x + ax, s.y + ay - cam, 7, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
         }
         drawRobot(g, s, cam, wheel);
         drawScale(g, cam);
       }
       render();
-      if (!pointer) { ptr.sx = s.x + s.ox; ptr.sy = s.y + s.oy - cam; }
     },
   });
 })();
