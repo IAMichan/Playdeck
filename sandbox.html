@@ -47,8 +47,10 @@
     try { Object.defineProperty(window, 'localStorage', { value: local, configurable: true }); } catch (e) { /* keep the original */ }
     try { Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true }); } catch (e) { /* keep the original */ }
     // errors: the first few, without repeats. Lines as in the game's own file (this script adds lines after <head>).
-    var sent = {}, count = 0, lastReal = 0;
-    var fixLine = function (l) { l = Number(l) || 0; return l > at.line ? l - at.extra : l; };
+    // lastReal: the app found a syntax error before writing the game and reported it already; the browser's own
+    // report of it follows at once and says less ("Script error.", or a line in this page instead of the game)
+    var sent = {}, count = 0, lastReal = at.reported ? Date.now() : 0;
+    var fixLine = function (l) { l = Number(l) || 0; return Math.max(0, l > at.line ? l - at.extra : l); };
     function report(msg, line, col, stack) {
       msg = String(msg || 'Error').slice(0, 400);
       line = fixLine(line);
@@ -117,20 +119,54 @@
     addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) >= 0 && e.target === document.body) e.preventDefault(); });
   } + ')';
 
+  /** The error message, or what is missing at the end when a closing bracket makes the code parse. (Function wraps the
+      code in a function, so Chrome says "Unexpected token ')'" for a { that is never closed.) */
+  function missingEnd(code, msg) {
+    var ends = ['}', '}}', '}}}', ')', ']', '})', '});', '}})'];
+    for (var i = 0; i < ends.length; i++) {
+      try { new Function(code + '\n' + ends[i]); return 'Unexpected end of input (missing ' + ends[i] + ')'; } catch (e) { /* not this one */ }
+    }
+    return msg;
+  }
+
+  /** Syntax errors in the game's inline scripts, each with the line its <script> starts on. The browser reports these
+      badly from a written document: Chrome with a line in this page, Safari only as "Script error.". Modules and data
+      blocks are left alone (Function can't parse those as they run). */
+  function syntaxErrors(html) {
+    var out = [], re = /<script\b([^>]*)>([\s\S]*?)<\/script[\s\/>]/gi, m, type;
+    while ((m = re.exec(html)) && out.length < 3) {
+      if (/\bsrc\s*=/i.test(m[1]) || !m[2].trim()) continue;
+      type = (/\btype\s*=\s*["']?([^"'\s>]*)/i.exec(m[1]) || [])[1];
+      if (type && !/^(?:text|application)\/(?:x-)?(?:javascript|ecmascript)$/i.test(type)) continue;
+      try { new Function(m[2]); } catch (e) {
+        if (!(e instanceof SyntaxError)) return out;
+        out.push({ msg: 'SyntaxError: ' + missingEnd(m[2], e.message), line: html.slice(0, m.index).split('\n').length });
+      }
+    }
+    return out;
+  }
+
   /** Put the bridge in front of the game's own scripts, without breaking the doctype (that would mean quirks mode). */
-  function withBridge(html, store) {
+  function withBridge(html, store, reported) {
     var m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html);
     var cut = m ? m.index + m[0].length : 0;
-    var at = { line: html.slice(0, cut).split('\n').length, extra: BRIDGE.split('\n').length - 1 };
+    var at = { line: html.slice(0, cut).split('\n').length, extra: BRIDGE.split('\n').length - 1, reported: !!reported };
     var tag = '<script>' + BRIDGE + '(' + JSON.stringify(store || {}).replace(/</g, '\\u003c') + ',' + JSON.stringify(at) + ');<\/script>';
     return html.slice(0, cut) + tag + html.slice(cut);
   }
 
   window.addEventListener('message', function (e) {
     if (e.source !== parentWin || !e.data || e.data.pd !== 'run' || typeof e.data.html !== 'string') return;
-    var html = withBridge(e.data.html, e.data.store);
+    var found = syntaxErrors(e.data.html);
+    found.forEach(function (f) { parentWin.postMessage({ pd: 1, t: 'error', msg: f.msg, line: f.line, col: 0, stack: '' }, '*'); });
+    var html = withBridge(e.data.html, e.data.store, found.length > 0);
     document.open();
-    document.write(html);
+    try {
+      document.write(html);
+    } catch (err) {
+      // Chrome throws a syntax error of a written script from write(); reported above already
+      if (!found.length) parentWin.postMessage({ pd: 1, t: 'error', msg: String((err && err.name) || 'Error') + ': ' + String((err && err.message) || err).replace(/^Failed to execute 'write' on 'Document': /, ''), line: 0, col: 0, stack: '' }, '*');
+    }
     document.close();
   });
   parentWin.postMessage({ pd: 1, t: 'boot' }, '*');
