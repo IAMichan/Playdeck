@@ -579,6 +579,8 @@ body.has-tabs #toasts { bottom: calc(100px + var(--safe-b)); }
   outline: 3px solid var(--c-puzzle); outline-offset: 3px;
 }
 .today .td-step button:focus-visible, .today .td-week:focus-visible, .today .td-go:focus-visible { outline-color: #231F2A; }
+/* segments and tabs scroll, so their focus ring sits inside the button instead of being clipped */
+.seg button:focus-visible { outline: 3px solid var(--c-puzzle); outline-offset: -3px; }
 
 /* ---------- Placeholder (S.placeholder): empty lists, offline, not set up, errors ----------
    A sunk well with a dashed edge and the dot grid; the illustration sits tilted in its own dashed slot,

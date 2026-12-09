@@ -78,7 +78,7 @@
         T(' in your pull request. ', ' in je pull request. '), allCredits()));
   };
 
-  const tabs = (tab) => { const el = S.seg([['changelog', T('New games', 'Nieuwe spellen')], ['credits', 'Credits']], tab, (v) => S.go('#/' + v)); el.classList.add('cr-tabs'); return el; };
+  const tabs = (tab) => S.tabs([['changelog', T('New games', 'Nieuwe spellen')], ['credits', 'Credits']], tab, (v) => S.go('#/' + v));
   /** Back to the home screen with Settings open again, where these screens are opened from. */
   const back = () => { S.go('#/'); setTimeout(() => { if (!location.hash.replace(/^#\/?/, '')) S.openSettings(); }, 60); };
 

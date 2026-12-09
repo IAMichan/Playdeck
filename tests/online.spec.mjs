@@ -250,7 +250,7 @@ test('groups: make a group on the profile and see its leaderboards', async ({ pa
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Daan');
   await expect(rows.nth(1)).toContainText('Player (you)');
-  await page.getByRole('button', { name: 'All time' }).click();
+  await page.getByRole('tab', { name: 'All time' }).click();
   await expect(rows.nth(0)).toContainText('Oma');
   await expect(rows.nth(0)).toContainText('5,000 XP');
   expect(sent).toContain('sk_group_create:dice'); // the icon chosen, stored by name

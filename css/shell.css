@@ -5,6 +5,9 @@
 .code-in { font: 600 18px var(--mono); letter-spacing: .3em; text-align: center; }
 .seg.scroll { overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .seg.scroll::-webkit-scrollbar { display: none; }
+/* S.tabs: view tabs over the full width, each an equal share; they scroll when they no longer fit */
+.seg.tabs { display: flex; width: 100%; }
+.seg.tabs button { flex: 1 0 0; min-width: max-content; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 .progress { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .6s var(--ease); }
 .avatar { display: inline-grid; place-items: center; border-radius: 50%; flex: none; line-height: 1; overflow: hidden; }
@@ -78,6 +81,11 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 
 /* leaderboards */
 .board-wrap { display: flex; flex-direction: column; gap: 10px; }
+.board-games button { height: 40px; padding: 0 12px 0 6px; }
+.board-games .gi.xs { width: 26px; height: 26px; flex: none; border-radius: 8px; }
+.board-games .gi.xs svg { width: 100%; height: 100%; }
+.board-games .gi.xs:not(.art) svg { width: 15px; height: 15px; }
+.board-wrap > .seg.tabs + .lb { margin-top: 2px; }
 .lb { display: flex; flex-direction: column; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .lb:empty { display: none; }
 .lb > .pg-note { padding: 14px; }
@@ -161,8 +169,6 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 .pf-switch { grid-column: 1 / -1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px 4px; }
 .pf-switch::-webkit-scrollbar { display: none; }
 .pf-switch .pf-chip { flex: none; height: 34px; padding-right: 12px; gap: 6px; font-size: 14px; }
-.pf-tabs { display: flex; width: 100%; }
-.pf-tabs button { flex: 1; }
 .pf-body { display: flex; flex-direction: column; gap: 16px; }
 .pf-body > .pg-sec { margin-top: 0; }
 .pf-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -218,8 +224,6 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 .gr-invite { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); }
 .gr-invite:empty { display: none; }
 .gr-invite small { display: block; color: var(--muted); font-size: 12px; }
-.gr-seg { display: flex; width: 100%; }
-.gr-seg button { flex: 1; }
 .gr-member { align-items: center; }
 .gr-member .lb-rank { width: 28px; display: grid; place-items: center; }
 .fam-rank { display: grid; place-items: center; }
@@ -612,7 +616,6 @@ button.wk-q:hover { border-color: var(--line-2); }
 .ghost-hud[data-state="behind"] .gh-line { color: var(--bad); }
 
 /* changelog and credits (js/shell/credits.js) */
-.cr-tabs { align-self: flex-start; width: auto; }
 .made-by { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 /* ---------- unified multiplayer room (js/core/room.js & lobby.js) ---------- */
