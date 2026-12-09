@@ -115,13 +115,22 @@
   /* SVG for the charts. Only these attributes (no event handlers or links), and values as text: the scores and dates
      in them come from stored data. */
   const SV_ATTRS = new Set(['viewBox', 'class', 'role', 'aria-label', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'width', 'height', 'd', 'style', 'text-anchor']);
-  const SV_TAGS = ['svg', 'g', 'line', 'path', 'circle', 'rect'];
+  /* Literal tag names, so it is plain that a chart never makes a script element. */
+  const svEl = (tag) => {
+    switch (tag) {
+      case 'svg': return document.createElementNS(NS, 'svg');
+      case 'g': return document.createElementNS(NS, 'g');
+      case 'line': return document.createElementNS(NS, 'line');
+      case 'path': return document.createElementNS(NS, 'path');
+      case 'circle': return document.createElementNS(NS, 'circle');
+      case 'rect': return document.createElementNS(NS, 'rect');
+      default: throw new Error('stats: unknown SVG tag ' + tag);
+    }
+  };
   const svAttrs = (el, attrs) => { for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k])); return el; };
   /** Shapes and groups: element children only, never text. */
   const sv = (tag, attrs, ...kids) => {
-    const name = SV_TAGS.find((t) => t === tag);
-    if (!name) throw new Error('stats: unknown SVG tag ' + tag);
-    const el = svAttrs(document.createElementNS(NS, name), attrs);
+    const el = svAttrs(svEl(tag), attrs);
     for (const c of kids) if (c instanceof Node) el.appendChild(c);
     return el;
   };
