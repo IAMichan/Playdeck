@@ -91,7 +91,7 @@
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (f) attach(f); } });
     const preview = h('div', { class: 'bd-attach', hidden: true });
     const go = h('button', { class: 'btn primary lg bd-go', onclick: () => start() }, icon('sparkle'), T('Build it', 'Bouw het'));
-    const photoBtn = h('button', { class: 'btn bd-photo', type: 'button', onclick: () => file.click(), title: T('Add a drawing or photo', 'Voeg een tekening of foto toe') }, icon('camera'), h('span', null, T('Drawing', 'Tekening')));
+    const photoBtn = h('button', { class: 'btn lg bd-photo', type: 'button', onclick: () => file.click(), title: T('Add a drawing or photo', 'Voeg een tekening of foto toe') }, icon('camera'), h('span', null, T('Drawing', 'Tekening')));
     async function attach(f) {
       try {
         photo = await B.readImage(f);
@@ -112,20 +112,25 @@
       S.go('#/build/' + p.id);
     }
     const ideas = h('div', { class: 'chips bd-ideas' }, IDEAS().map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { idea.value = text; sync(); idea.focus(); } }, label)));
-    const list = h('div', { class: 'mk-list' });
+    const list = h('div', { class: 'mk-list bd-list' });
+    const count = h('span', { class: 'bd-count', hidden: true });
     const renderList = () => {
       const rows = B.list();
-      list.replaceChildren(...(rows.length ? rows.map((r) => projectRow(r)) : [h('p', { class: 'pg-note' }, T('Your games show up here. They stay on this device.', 'Je spellen verschijnen hier. Ze blijven op dit toestel.'))]));
+      count.hidden = !rows.length;
+      count.textContent = rows.length;
+      list.replaceChildren(...(rows.length ? rows.map((r) => projectRow(r)) : [h('p', { class: 'bd-none' }, icon('plus'), T('Your games show up here. They stay on this device.', 'Je spellen verschijnen hier. Ze blijven op dit toestel.'))]));
     };
     function projectRow(r) {
       const busy = !!B.job(r.id);
-      return h('div', { class: 'mk-row bd-row' },
+      return h('div', { class: 'mk-row bd-row' + (busy ? ' busy' : '') },
         tile(r),
         h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/build/' + r.id) },
           h('b', null, r.title),
           h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null].filter(Boolean).join(' · '))),
         r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null);
     }
+    /** one card under "Good to know": an icon tile, a short title and the explanation */
+    const fact = (ic, title, text) => h('li', null, h('span', { class: 'bd-fact-ic', 'aria-hidden': 'true' }, icon(ic)), h('div', null, h('b', null, title), h('p', null, text)));
     renderList();
     const off = B.onList(renderList);
     cleanup = () => off();
@@ -133,20 +138,20 @@
     const unavailable = !B.available();
     S.page(root, T('Build with AI', 'Bouwen met AI'), T('Describe it, play it, change it', 'Beschrijf het, speel het, verander het'), [
       h('section', { class: 'bd-hero' },
-        h('div', { class: 'bd-hero-head' }, S.art('sparkle', 'bd-hero-art', '#F2C641'),
-          h('div', null, h('h2', null, T('What do you want to play?', 'Wat wil je spelen?')),
+        h('div', { class: 'bd-hero-head' }, S.art('sparkle', 'bd-hero-art', '#231F2A'),
+          h('div', null, h('small', { class: 'bd-kicker' }, T('A brand-new game', 'Een heel nieuw spel')), h('h2', null, T('What do you want to play?', 'Wat wil je spelen?')),
             h('p', null, T('Describe a game in your own words, or photograph a drawing. The AI builds it, you play it right away, and you keep asking for changes until it is just right.', 'Beschrijf een spel in je eigen woorden, of maak een foto van een tekening. De AI bouwt het, je speelt het meteen en je vraagt om wijzigingen tot het precies goed is.')))),
         idea, preview,
         h('div', { class: 'bd-hero-actions' }, photoBtn, file, h('div', { class: 'spacer' }), go),
         unavailable ? h('p', { class: 'pg-note bd-warn' }, B.errorInfo('not_configured').text) : null,
         h('p', { class: 'bd-ideas-h' }, T('Need an idea?', 'Een idee nodig?')), ideas),
-      h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Your games', 'Je spellen')), list),
-      h('section', { class: 'pg-sec bd-how' }, h('h2', { class: 'pg-h' }, T('Good to know', 'Goed om te weten')),
+      h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h bd-h' }, T('Your games', 'Je spellen'), count), list),
+      h('section', { class: 'pg-sec bd-how' }, h('h2', { class: 'pg-h bd-h' }, T('Good to know', 'Goed om te weten')),
         h('ul', null,
-          h('li', null, h('b', null, T('Safe to play. ', 'Veilig om te spelen. ')), T('Every game runs in a closed box: it has no internet and cannot see your account or your other games.', 'Elk spel draait in een afgesloten doos: zonder internet, en zonder toegang tot je account of je andere spellen.')),
-          h('li', null, h('b', null, T('Daily credits. ', 'Dagelijks tegoed. ')), T('Every message to the AI uses one credit. Signed-in players get more credits per day.', 'Elk bericht aan de AI kost één tegoed. Ingelogde spelers krijgen meer tegoed per dag.')),
-          h('li', null, h('b', null, T('Your words go to the AI. ', 'Je tekst gaat naar de AI. ')), T('What you type (and a picture you add) is sent to an outside AI service, such as Google Gemini or Claude by Anthropic, to build the game. Don\'t share names, addresses or other personal details.', 'Wat je typt (en een foto die je toevoegt) gaat naar een externe AI-dienst, zoals Google Gemini of Claude van Anthropic, om het spel te bouwen. Deel geen namen, adressen of andere persoonlijke gegevens.')),
-          h('li', null, h('b', null, T('On this device. ', 'Op dit toestel. ')), T('Your games and their versions stay here. Download a game as an HTML file to keep or share it.', 'Je spellen en hun versies blijven hier. Download een spel als HTML-bestand om het te bewaren of te delen.')))),
+          fact('lock', T('Safe to play', 'Veilig om te spelen'), T('Every game runs in a closed box: it has no internet and cannot see your account or your other games.', 'Elk spel draait in een afgesloten doos: zonder internet, en zonder toegang tot je account of je andere spellen.')),
+          fact('sparkle', T('Daily credits', 'Dagelijks tegoed'), T('Every message to the AI uses one credit. Signed-in players get more credits per day.', 'Elk bericht aan de AI kost één tegoed. Ingelogde spelers krijgen meer tegoed per dag.')),
+          fact('globe', T('Your words go to the AI', 'Je tekst gaat naar de AI'), T('What you type (and a picture you add) is sent to an outside AI service, such as Google Gemini or Claude by Anthropic, to build the game. Don\'t share names, addresses or other personal details.', 'Wat je typt (en een foto die je toevoegt) gaat naar een externe AI-dienst, zoals Google Gemini of Claude van Anthropic, om het spel te bouwen. Deel geen namen, adressen of andere persoonlijke gegevens.')),
+          fact('phone', T('On this device', 'Op dit toestel'), T('Your games and their versions stay here. Download a game as an HTML file to keep or share it.', 'Je spellen en hun versies blijven hier. Download een spel als HTML-bestand om het te bewaren of te delen.')))),
     ], { back: () => S.go('#/make') });
     sync();
     if (focus && !coarse()) setTimeout(() => idea.focus(), 50);
