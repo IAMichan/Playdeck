@@ -125,7 +125,7 @@
     if (!Array.isArray(d.words)) d.words = [];
     if (!MK_LIVES.includes(d.lives)) d.lives = MAX;
     const list = h('ol', { class: 'hm-mk-list' });
-    const count = h('span', { class: 'hm-mk-count' });
+    const count = h('p', { class: 'hm-mk-count', 'aria-live': 'polite' });
     function mark() {
       const seen = new Set();
       [...list.children].forEach((li, i) => {
@@ -133,7 +133,8 @@
         li.classList.toggle('bad', !!w && (!/^[a-z]{3,14}$/.test(w) || seen.has(w)));
         seen.add(w);
       });
-      count.textContent = d.words.length + ' / ' + MK_MAX;
+      const n = d.words.length;
+      count.textContent = T(`${n} of ${MK_MAX} words`, `${n} van ${MK_MAX} woorden`);
       addBtn.disabled = d.words.length >= MK_MAX;
     }
     function render(focus) {
@@ -158,13 +159,13 @@
     }, '', 'plus');
     const lives = ed.seg(MK_LIVES.map((n) => [n, T(n + ' lives', n + ' levens')]), d.lives, (v) => { d.lives = v; ed.change(); });
     root.append(h('div', { class: 'hm-mk' },
-      h('p', { class: 'pg-note' }, T('Type up to ten secret words. Players guess them one after another; a hint (like a category) helps them along. Letters a to z only.',
-        'Typ tot tien geheime woorden. Spelers raden ze na elkaar; een hint (zoals een categorie) helpt ze op weg. Alleen letters a tot z.')),
-      h('div', { class: 'hm-mk-head' }, h('b', null, T('Words', 'Woorden')), count),
-      list,
-      h('div', { class: 'g-row hm-mk-tools' }, addBtn),
-      h('div', { class: 'hm-mk-head' }, h('b', null, T('Lives per word', 'Levens per woord'))),
-      h('div', { class: 'g-row' }, lives)));
+      ed.panel(T('Lives per word', 'Levens per woord'), lives),
+      ed.panel(T('Words', 'Woorden'),
+        count,
+        ed.hint(T('Type up to ten secret words. Players guess them one after another; a hint (like a category) helps them along. Letters a to z only.',
+          'Typ tot tien geheime woorden. Spelers raden ze na elkaar; een hint (zoals een categorie) helpt ze op weg. Alleen letters a tot z.')),
+        list,
+        ed.tools(addBtn))));
     render();
   }
   const CREATE = {
@@ -185,21 +186,18 @@
       '<path d="M29 22v8M25 26h8M29 30l-3 5M29 30l3 5" fill="none" stroke="#231F2A" stroke-width="1.6" stroke-linecap="round"/>' +
       '<path d="M18 43h4M24 43h4M30 43h4M36 43h4" stroke="#231F2A" stroke-width="1.8" stroke-linecap="round"/>',
     css: `
-    .hm-mk { display: flex; flex-direction: column; gap: 10px; width: min(100%, 620px); }
-    .hm-mk .pg-note { margin: 0; }
-    .hm-mk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 4px; }
-    .hm-mk-head b { font-size: 15px; }
-    .hm-mk-count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+    .hm-mk { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; margin-inline: auto; }
+    .hm-mk-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .hm-mk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-    .hm-mk-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
-    .hm-mk-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 700; }
+    .hm-mk-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
+    .hm-mk-n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--edge); background: var(--surface-2); color: var(--ink-2); font: 850 12.5px var(--round); font-variant-numeric: tabular-nums; }
     .hm-mk-word { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .hm-mk-word::placeholder { letter-spacing: 0; text-transform: none; font-weight: 450; }
     .hm-mk-row.bad .hm-mk-word { border-color: var(--bad); }
     .hm-mk-row .icon-btn { width: 40px; height: 40px; }
-    .hm-mk-tools { justify-content: flex-start; }
-    @media (max-width: 520px) {
-      .hm-mk-row { grid-template-columns: 26px minmax(0, 1fr) 40px; row-gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    @container mk-stage (max-width: 520px) {
+      .hm-mk-row { grid-template-columns: 28px minmax(0, 1fr) 40px; row-gap: 6px; padding-bottom: 8px; border-bottom: 2px dashed var(--line); }
+      .hm-mk-row:last-child { padding-bottom: 0; border-bottom: 0; }
       .hm-mk-hint { grid-column: 2; grid-row: 2; }
     }
     `,

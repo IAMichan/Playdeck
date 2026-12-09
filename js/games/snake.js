@@ -192,10 +192,11 @@
     const tools = ed.seg(TOOLS, tool, (v) => { tool = v; });
     const TARGETS = [5, 10, 15, 20, 30, 40, 50, 75, 100];
     const target = ed.choice(TARGETS.map((n) => [n, T(n + ' points', n + ' punten')]), d.target || 10, (v) => { d.target = v; ed.change(); }, T('Score', 'Score'));
-    const goalInfo = h('span', { class: 'sn-ed-goal' });
+    const goalInfo = h('p', { class: 'sn-ed-goal' });
     const showGoal = () => {
       target.hidden = d.goal !== 'score';
       goalInfo.textContent = d.goal === 'apples' ? T(`Eat all ${d.apples.length} apples`, `Eet alle ${d.apples.length} appels`) : '';
+      goalInfo.hidden = d.goal !== 'apples';
     };
     const mazes = ed.choice([['', T('Load a maze…', 'Doolhof laden…')]].concat(MAZE_IDS.map((id) => [id, MAZE_NAMES[id]])), '', (v) => {
       if (!v) return;
@@ -205,28 +206,32 @@
       store();
       mazes.choose('');
     }, T('Maze', 'Doolhof'));
-    root.append(h('div', { class: 'g-row' }, tools));
-    const { wrap, cv, g, pt } = ed.canvas(W, W);
+    // the field in the main column, the tools in cards beside it (below it on a phone)
+    const main = h('div', { class: 'sn-mk-main' });
+    const { wrap, cv, g, pt } = ed.canvas(W, W, main);
     wrap.classList.add('sn-wrap', 'sn-ed');
-    root.append(
-      h('div', { class: 'g-row sn-ed-opts' },
-        h('label', null, T('Goal', 'Doel')),
-        ed.seg([['score', T('Score', 'Score')], ['apples', T('All apples', 'Alle appels')]], d.goal, (v) => { d.goal = v; if (v === 'apples' && !apples.size) tools.querySelectorAll('button')[1].click(); showGoal(); ed.change(); }),
-        target, goalInfo),
-      h('div', { class: 'g-row sn-ed-opts' },
-        h('span', null, h('label', null, T('Edge', 'Rand')), ed.seg([[0, T('Walls', 'Muren')], [1, T('Wrap', 'Doorlopend')]], d.wrap, (v) => { d.wrap = v; wrap.classList.toggle('sn-open', !!v); ed.change(); })),
-        h('span', null, h('label', null, T('Speed', 'Snelheid')), ed.seg([[1, T('Slow', 'Traag')], [3, T('Normal', 'Normaal')], [5, T('Fast', 'Snel')], [7, T('Very fast', 'Heel snel')]], d.speed, (v) => { d.speed = v; ed.change(); }))),
-      h('div', { class: 'g-row' },
-        mazes,
-        ed.btn(T('Border', 'Rand'), () => {
-          const body = startCells(d.start).map((p) => p.y * N + p.x);
-          const ring = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x === 0 || y === 0 || x === N - 1 || y === N - 1) ring.push(y * N + x);
-          const all = ring.every((c) => walls.has(c) || body.includes(c) || apples.has(c));
-          ring.forEach((c) => { if (all) walls.delete(c); else if (!body.includes(c) && !apples.has(c)) walls.add(c); });
-          store();
-        }, '', 'plus'),
-        ed.btn(T('Empty', 'Leeg'), () => { walls.clear(); apples.clear(); store(); showGoal(); }, 'ghost', 'erase')),
-      h('div', { class: 'sn-hint' }, T('Paint stones and apples with a tap or a drag. With Snake, tap where the head goes; tap the head again to turn it.', 'Teken stenen en appels met een tik of door te slepen. Met Slang tik je waar de kop komt; tik nog eens op de kop om hem te draaien.')));
+    root.append(h('div', { class: 'sn-mk' },
+      main,
+      h('div', { class: 'sn-mk-side' },
+        ed.panel(T('Draw', 'Tekenen'),
+          tools,
+          ed.hint(T('Paint stones and apples with a tap or a drag. With Snake, tap where the head goes; tap the head again to turn it.', 'Teken stenen en appels met een tik of door te slepen. Met Slang tik je waar de kop komt; tik nog eens op de kop om hem te draaien.')),
+          mazes,
+          ed.tools(
+            ed.btn(T('Border', 'Rand'), () => {
+              const body = startCells(d.start).map((p) => p.y * N + p.x);
+              const ring = []; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (x === 0 || y === 0 || x === N - 1 || y === N - 1) ring.push(y * N + x);
+              const all = ring.every((c) => walls.has(c) || body.includes(c) || apples.has(c));
+              ring.forEach((c) => { if (all) walls.delete(c); else if (!body.includes(c) && !apples.has(c)) walls.add(c); });
+              store();
+            }, '', 'plus'),
+            ed.btn(T('Empty', 'Leeg'), () => { walls.clear(); apples.clear(); store(); showGoal(); }, 'ghost', 'erase'))),
+        ed.panel(T('Goal', 'Doel'),
+          ed.seg([['score', T('Score', 'Score')], ['apples', T('All apples', 'Alle appels')]], d.goal, (v) => { d.goal = v; if (v === 'apples' && !apples.size) tools.querySelectorAll('button')[1].click(); showGoal(); ed.change(); }),
+          target, goalInfo),
+        ed.panel(T('Edge and speed', 'Rand en snelheid'),
+          ed.seg([[0, T('Walls', 'Muren')], [1, T('Wrap', 'Doorlopend')]], d.wrap, (v) => { d.wrap = v; wrap.classList.toggle('sn-open', !!v); ed.change(); }),
+          ed.seg([[1, T('Slow', 'Traag')], [3, T('Normal', 'Normaal')], [5, T('Fast', 'Snel')], [7, T('Very fast', 'Heel snel')]], d.speed, (v) => { d.speed = v; ed.change(); })))));
     if (d.wrap) wrap.classList.add('sn-open');
     const cellAt = (e) => { const p = pt(e), x = Math.floor(p.x / C), y = Math.floor(p.y / C); return x >= 0 && y >= 0 && x < N && y < N ? { x, y, c: y * N + x } : null; };
     const onBody = (c) => startCells(d.start).some((p) => p.y * N + p.x === c);
@@ -289,10 +294,15 @@
     thumb: thumbField,
     css: `
     .sn-ed { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
-    .sn-ed-opts { gap: 8px 12px; }
-    .sn-ed-opts > span { display: inline-flex; align-items: center; gap: 6px; }
-    .sn-ed-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 4px; }
-    .sn-ed-goal { font-size: 13px; font-weight: 650; }
+    .sn-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .sn-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 470px; }
+    .sn-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .sn-mk-side .choice, .sn-mk-side .choice-btn { width: 100%; }
+    .sn-mk-side .choice-btn { justify-content: space-between; }
+    .sn-ed-goal { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    @container mk-stage (min-width: 740px) {
+      .sn-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 
