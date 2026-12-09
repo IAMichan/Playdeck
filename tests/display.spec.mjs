@@ -78,8 +78,9 @@ test('reduce motion: On and Off override the system setting, also in the CSS and
 
   // System follows the device again
   await page.evaluate(() => App.display.set({ motion: 'system' }));
-  expect(await page.evaluate(() => App.reducedMotion())).toBe(true);
-  expect(await anim()).toBe('off');
+  // WebKit can take a moment to report the emulated system setting
+  await expect.poll(() => page.evaluate(() => App.reducedMotion())).toBe(true);
+  await expect.poll(anim).toBe('off');
 });
 
 test('colour-blind mode puts symbols on Codebreaker pegs', async ({ page }) => {

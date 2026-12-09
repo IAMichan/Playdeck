@@ -17,11 +17,14 @@ async function fakePad(page) {
       connect() { on = true; window.dispatchEvent(new Event('gamepadconnected')); },
       press: (n) => set(n, true),
       release: (n) => set(n, false),
+      // held for a few frames, as a finger would: the app polls once per animation frame, and a busy test machine
+      // can take longer than a fixed time between two frames
       async tap(n) {
+        const frames = (k) => new Promise((r) => { const t = setTimeout(r, 1500); const f = () => (--k > 0 ? requestAnimationFrame(f) : (clearTimeout(t), r())); requestAnimationFrame(f); });
         set(n, true);
-        await new Promise((r) => setTimeout(r, 60));
+        await frames(3);
         set(n, false);
-        await new Promise((r) => setTimeout(r, 60));
+        await frames(3);
       },
     };
   });

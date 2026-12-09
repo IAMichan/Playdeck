@@ -55,7 +55,14 @@
   /** A script that is not needed for the first screen, once (a failed load can be retried). Resolves to true when
       loaded. The service worker precaches these too, so they work offline. */
   const scripts = {};
-  App.loadScript = (src) => scripts[src] || (scripts[src] = load(src).then((ok) => { if (!ok) delete scripts[src]; return ok; }));
+  App.loadScript = (src) => scripts[src] || (scripts[src] = new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve(true);
+    // quietly: a page that navigates away (or goes offline before the cache has it) cancels it; the next use tries again
+    s.onerror = () => { s.remove(); delete scripts[src]; resolve(false); };
+    document.head.appendChild(s);
+  }));
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
      tools/check.mjs): reactions and spectators for rooms. Everything that uses App.social checks that it is there. */
   (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => App.loadScript('js/core/social.js'), { timeout: 4000 });
