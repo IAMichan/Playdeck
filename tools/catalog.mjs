@@ -46,6 +46,7 @@ function toData(App, g, cats) {
     art: g.art || null, icon: g.icon || '', help: typeof g.help === 'string' ? g.help : '',
     players: plain(g.players) || null, multiplayer: plain(g.multiplayer) || null, async: g.async === true,
     net: plain(App.netRange(g)), // Nearby/Online exactly as the lobby offers it: { min, max, kind } devices, or null
+    board: g.board === true, make: !!g.create, // a turn-based board game (App.registerBoardGame); has a Make editor
     computer: g.board === true || g.computer === true, // every board game (App.registerBoardGame) has a computer opponent
     daily: g.daily === true, duel: !!g.score && g.duel !== false, score: plain(g.score) || null, setup: g.setup === true,
     levels: g.levels && g.levels.count > 0 ? g.levels.count : 0,

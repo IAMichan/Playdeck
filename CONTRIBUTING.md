@@ -63,17 +63,25 @@ The full map, one line per file, is in [docs/architecture.md](docs/architecture.
 ## A new game
 
 ```bash
-node tools/new-game.mjs spaceship "Spaceship" arcade                 # solo game
-node tools/new-game.mjs heist "Heist" logic --multiplayer            # 2–6 player Online + Offline room game
-node tools/new-game.mjs hex "Hex" board --board                      # 2–4 player turn-based board game
-node tools/new-game.mjs hex "Hex" board "Hex" --board --by your-name # with a Dutch name and your GitHub username
+npm run new-game
 ```
 
-That creates `js/games/<id>.js` from a working template, adds the game to the end of `js/games/registry.js` and sets
-the games badge at the top of `README.md` to the new number of games. Your
-GitHub username goes into `by` (pass `--by <username>` or set `git config github.user <username>`) and today's date into
-`added`: that is how you get the credits with your game, in the changelog and on the credits page. Categories are
-`logic`, `puzzle`, `words`, `arcade`, `board`, `cards` and `trivia`.
+It asks for the name (English and Dutch), the kind of game (solo, 2–6 phones, or a board game with a computer
+opponent), the category and one sentence about it. Then it creates `js/games/<id>.js` from a working template, adds the
+game to the end of `js/games/registry.js`, brings `README.md` up to date (the games badge, the counts and the Games
+table) and opens the app on your new game. Your GitHub username goes into `by` and today's date into `added`: that is
+how you get the credits with your game, in the changelog and on the credits page. The username comes from
+`git config github.user`, the GitHub CLI or the owner of your fork; when none of these knows it, the tool asks once.
+
+Without questions, in one go:
+
+```bash
+node tools/new-game.mjs spaceship "Spaceship" arcade                 # solo game
+node tools/new-game.mjs heist "Heist" logic --multiplayer            # 2–6 player Online + Offline room game
+node tools/new-game.mjs hex "Hex" board "Hex" --board --by your-name # board game, with a Dutch name and your username
+```
+
+Categories are `logic`, `puzzle`, `words`, `arcade`, `board`, `cards` and `trivia`; add `--start` to open the app.
 
 Then build the game in `mount(root, ctx)`. Everything you need:
 
@@ -83,10 +91,9 @@ Then build the game in `mount(root, ctx)`. Everything you need:
 - Good examples: `js/games/tic-tac-toe.js` (a short board game), `js/games/murderdoku.js` (levels, daily, and a Make
   editor) and `js/games/escape-room.js` (2–6 devices with secret roles).
 
-Also add a row for your game to the Games table in `README.md` (in its category, and raise the counts in that heading
-and in the Features list). Run `node tools/check.mjs`: it tells you exactly what is missing, including a games badge
-that doesn't match the number of games. Your game is smoke-tested automatically in Chromium and WebKit by
-`tests/games.spec.mjs`.
+Run `npm run check`: it tells you exactly what is missing. The Games table in `README.md` follows your game's `name`
+and `desc`; after changing those, run `npm run readme` (the check reminds you). Your game is smoke-tested automatically
+in Chromium and WebKit by `tests/games.spec.mjs`.
 
 ## Improving an existing game
 
@@ -196,10 +203,9 @@ git push -u origin my-change
 - Keep a pull request small and about one topic; the shorter it stays open, the smaller the chance of conflicts.
 - Update your branch with `git rebase origin/main` (or `git merge origin/main`) before asking for review and when GitHub
   reports a conflict.
-- New game: add your own line to `js/games/registry.js` (that's what `tools/new-game.mjs` does), your row to the Games
-  table in `README.md`, and the new number of games to the badge and counts in `README.md`. When another new game was
-  merged first, these conflict: keep both registry lines and both table rows, and count again (`node tools/check.mjs`
-  tells you the right number for the badge).
+- New game: `tools/new-game.mjs` adds your line to `js/games/registry.js` and updates `README.md`. When another new
+  game was merged first, these conflict: keep both registry lines, take either side of `README.md` and run
+  `npm run readme` to generate it again.
 - Don't change code your pull request doesn't need: no reformatting, renaming or cleanup in files you don't otherwise
   touch.
 - Generated values (cache version, hashes, game metadata, the game cards on the welcome page) are never committed, so

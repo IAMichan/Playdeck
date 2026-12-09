@@ -4,7 +4,7 @@ Playdeck has three layers of checks. All of them run in CI on every pull request
 
 | Check | Command | What it covers |
 |---|---|---|
-| Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games badge in `README.md` |
+| Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games list and counts in `README.md` (`tools/readme.mjs`) |
 | Lint | `npx biome ci .` (CI) or `npm run lint` | [Biome](https://biomejs.dev) with the rules in `biome.json`; the formatter is off, so only real problems are reported |
 | End-to-end | `npm test` | [Playwright](https://playwright.dev) tests in `tests/`, against `tools/serve.mjs` on port 4173 |
 
