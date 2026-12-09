@@ -19,6 +19,7 @@ places to see what changed:
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
@@ -66,6 +67,15 @@ places to see what changed:
   without freezing the page; the engine ignores the answer once the round was left or restarted (`ctl.cancelled`).
   Synchronous AIs work as before (see the top of `js/core/turnbased.js`).
 >>>>>>> add-go-dominoes-games
+=======
+- Two tile games. **Tile Match** (`js/games/tile-match.js`, puzzle): matching solitaire on seven stacked layouts
+  (56 to 144 tiles), with deals that can always be cleared (built in reverse from an empty board), Shuffle, Hint and
+  Undo, Zen, a daily puzzle, 36 levels and a tutorial. **Tile Rummy** (`js/games/tile-rummy.js`, board): rummy with
+  number tiles 1 to 13 in four colours plus jokers, runs and groups, a first play of 30 and free rearranging of the
+  table, for 2 to 4 players against up to three computers (three strengths, the hardest rebuilds the whole table),
+  together on one device with a cover between turns, Nearby, Online and At your pace, and 30 levels. Both expose their
+  rules (`App.tileMatchRules`, `App.tileRummyRules`) for `tests/tile-games.spec.mjs`.
+>>>>>>> add-tile-match-rummy-games
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side

@@ -12,7 +12,8 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
-[![Games](https://img.shields.io/badge/games-67-E5382B)](#games)
+<<<<<<< HEAD
+[![Games](https://img.shields.io/badge/games-69-E5382B)](#games)
 =======
 [![Games](https://img.shields.io/badge/games-61-E5382B)](#games)
 >>>>>>> add-know-each-other-game
@@ -22,6 +23,9 @@
 =======
 [![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
 >>>>>>> add-go-dominoes-games
+=======
+[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
+>>>>>>> add-tile-match-rummy-games
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
@@ -31,7 +35,8 @@
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
-**Free, open-source browser games that work offline: 67 puzzle, word, party, arcade, board and card games in one
+<<<<<<< HEAD
+**Free, open-source browser games that work offline: 69 puzzle, word, party, arcade, board and card games in one
 =======
 **Free, open-source browser games that work offline: 61 puzzle, word, party, arcade, board and card games in one
 >>>>>>> add-know-each-other-game
@@ -41,6 +46,9 @@
 =======
 **Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
 >>>>>>> add-go-dominoes-games
+=======
+**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
+>>>>>>> add-tile-match-rummy-games
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -64,7 +72,8 @@ friends.**
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
-- **67 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+<<<<<<< HEAD
+- **69 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
 =======
 - **61 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
 >>>>>>> add-know-each-other-game
@@ -74,20 +83,27 @@ friends.**
 =======
 - **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
 >>>>>>> add-go-dominoes-games
+=======
+- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+>>>>>>> add-tile-match-rummy-games
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
-- **Daily challenge**: the same puzzle for everyone each day (36 games), with a streak and a shareable result.
+- **Daily challenge**: the same puzzle for everyone each day (37 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
 <<<<<<< HEAD
 <<<<<<< HEAD
-- **Levels**: over 2,200 fixed levels with stars and unlocking, in 46 games.
+<<<<<<< HEAD
+- **Levels**: over 2,200 fixed levels with stars and unlocking, in 48 games.
 =======
 - **Levels**: over 2,000 fixed levels with stars and unlocking, in 42 games.
 >>>>>>> add-backgammon-ludo
 =======
 - **Levels**: over 2,100 fixed levels with stars and unlocking, in 42 games.
 >>>>>>> add-go-dominoes-games
+=======
+- **Levels**: over 2,100 fixed levels with stars and unlocking, in 42 games.
+>>>>>>> add-tile-match-rummy-games
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -142,7 +158,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
 | [Werewolves](js/games/werewolves.js) | The phone narrates, the werewolves hunt at night. Unmask them before the village is gone. | 5–16 players |
 
-### Puzzle (8)
+### Puzzle (9)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -154,6 +170,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Sliding Puzzle](js/games/sliding-puzzle.js) | Slide the tiles back into order. | daily · 60 levels · Make |
 | [Little Bot](js/games/little-bot.js) | Guide a little robot across 3D dioramas with stairs, switches and sliding lifts. | daily · 30 levels · Make |
 | [Memory](js/games/memory.js) | Turn over cards and find all the pairs. | daily · 60 levels · 1–4 players · Make |
+| [Tile Match](js/games/tile-match.js) | Clear stacked tiles two by two: only free tiles can be matched. | daily · 36 levels |
 
 ### Words (11)
 
@@ -190,7 +207,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Reaction Duel](js/games/reaction-duel.js) | 2 to 4 players around one screen: who taps right first? | 50 levels · 2–4 players |
 | [Schwazi](js/games/schwazi.js) | Everyone puts a finger on the screen: who gets picked? |  |
 
-### Board (15)
+### Board (16)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -209,6 +226,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Ludo](js/games/ludo.js) | Roll a six to leave your yard, race your tokens around the cross and send others back home. | 24 levels · vs computer · Nearby & Online · At your pace |
 | [Go](js/games/go.js) | Surround territory with your stones; capture what you enclose. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Dominoes](js/games/dominoes.js) | Match the ends of the line and be the first to play all your tiles. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Tile Rummy](js/games/tile-rummy.js) | Lay down runs and groups of number tiles and rearrange the table. Empty your rack first! | 30 levels · vs computer · Nearby & Online · At your pace |
 
 ### Cards (4)
 

@@ -73,4 +73,6 @@ self.PLAYDECK_GAMES = [
   'ludo',
   'go',
   'dominoes',
+  'tile-match',
+  'tile-rummy',
 ];
