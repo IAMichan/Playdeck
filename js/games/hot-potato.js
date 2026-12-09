@@ -154,8 +154,6 @@
   .hotp-card p { margin: 0; color: var(--muted); font-size: 14px; }
   .hotp-card .btn.block { width: 100%; }
   .hotp-hero { width: 96px; height: 96px; }
-  .hotp-opts { justify-content: center; }
-  .hotp-lvl { font-size: 13px; }
   .hotp-count { display: flex; align-items: center; justify-content: center; gap: 16px; }
   .hotp-count b { font-size: 18px; min-width: 6.5em; }
   .hotp-round { width: 52px; height: 52px; padding: 0; border-radius: 50%; font-size: 26px; font-weight: 700; line-height: 1; }
@@ -163,10 +161,7 @@
   .hotp-names li { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .hotp-names .input { flex: 1; min-width: 0; height: 46px; font-size: 16px; }
   .hotp-av { font-size: 22px; line-height: 1; flex: none; }
-  .hotp-seats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; }
-  .hotp-seat { display: flex; gap: 6px; align-items: center; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 15px; background: var(--surface); max-width: 100%; }
-  .hotp-seat span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hotp-arrow { color: var(--muted); font-size: 13px; }
+  .hotp-profiles { align-self: center; }
   .hotp-board { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
   .hotp-board li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); text-align: left; transition: background-color .3s, opacity .3s; }
   .hotp-board li .n { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -281,7 +276,7 @@
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
     desc: T('Say a word that fits the card and pass the phone before the potato blows!', 'Zeg een woord dat bij de kaart past en geef de telefoon door voordat de aardappel ontploft!'),
     tags: 'party pass the parcel bomb fuse words category letters group feest doorgeven bom lont woorden categorie letters groep kinderen kids family familie',
     badge: T('New', 'Nieuw'),
@@ -331,17 +326,23 @@
       const app = h('div', { class: 'hotp' });
       root.appendChild(app);
       const valid = (list, v, d) => (list.some((o) => o[0] === v) ? v : d);
-      const GOAL = valid(GOALS, ctx.option('goal', 'l2'), 'l2');
-      const LEVEL = valid(LEVELS, ctx.option('level', 'normal'), 'normal');
-      const FUSE = valid(FUSES, ctx.option('fuse', 'normal'), 'normal');
-      const livesMode = GOAL[0] === 'l';
-      const LIVES = livesMode ? +GOAL.slice(1) : 0, ROUNDS = livesMode ? 0 : +GOAL.slice(1);
+      // the options; the setup wizard changes them, so they are read again when the game starts
+      let GOAL, LEVEL, FUSE, livesMode, LIVES, ROUNDS, all;
+      let deck = [];
+      function readOptions() {
+        GOAL = valid(GOALS, ctx.option('goal', 'l2'), 'l2');
+        LEVEL = valid(LEVELS, ctx.option('level', 'normal'), 'normal');
+        FUSE = valid(FUSES, ctx.option('fuse', 'normal'), 'normal');
+        livesMode = GOAL[0] === 'l';
+        LIVES = livesMode ? +GOAL.slice(1) : 0; ROUNDS = livesMode ? 0 : +GOAL.slice(1);
+        all = deckFor(LEVEL);
+        deck = [];
+      }
+      readOptions();
       const nm = (p) => p.name;
 
       /* ---------- cards: shuffled with ctx.rng, no repeats ---------- */
-      const all = deckFor(LEVEL);
       const keyOf = (c) => c.k + ':' + c.t;
-      let deck = [];
       function nextCard() {
         if (!deck.length) {
           let fresh = all.filter((c) => !recent.has(keyOf(c)));
@@ -370,82 +371,101 @@
         else if (k === 'Escape') { e.preventDefault(); live.abort(); }
       });
 
-      const optRow = () => h('div', { class: 'g-row hotp-opts' }, ctx.optionSeg('goal', GOALS, 'l2'), ctx.optionSeg('level', LEVELS, 'normal'), ctx.optionSeg('fuse', FUSES, 'normal'));
-      const levelNote = () => h('p', { class: 'hotp-lvl' }, LEVEL === 'easy'
-        ? T('Easy: simple categories, great with kids.', 'Makkelijk: simpele categorieën, leuk met kinderen.')
-        : LEVEL === 'hard' ? T('Hard: letter combinations like …ER… and ST….', 'Moeilijk: lettercombinaties zoals …ER… en ST….')
-          : T('Normal: trickier categories and first letters.', 'Normaal: lastigere categorieën en beginletters.'));
       const goalText = () => (livesMode
         ? T(LIVES + (LIVES === 1 ? ' life' : ' lives') + ' each, last one standing wins', LIVES + (LIVES === 1 ? ' leven' : ' levens') + ' per speler, wie overblijft wint')
         : T(ROUNDS + ' rounds, fewest explosions wins', ROUNDS + ' rondes, de minste ontploffingen wint'));
       const hero = () => App.svg(ART, 'hotp-hero', '0 0 48 48');
 
-      /* ---------- setup: names (or the players from 'Play together') ---------- */
+      /* ---------- setup: a wizard (players, how to win, cards, fuse), then an overview with Let's go ---------- */
+      const GOAL_INFO = {
+        l1: T('Burned once and you are out. Short and tense.', 'Eén keer verbrand en je bent af. Kort en spannend.'),
+        l2: T('Out after two burns. Last one standing wins.', 'Na twee keer verbranden ben je af. Wie overblijft wint.'),
+        l3: T('Out after three burns: a longer game.', 'Na drie keer verbranden ben je af: een langer potje.'),
+        r5: T('Nobody is out. Fewest explosions after 5 rounds wins.', 'Niemand valt af. Na 5 rondes wint wie het minst ontplofte.'),
+        r10: T('Nobody is out. Fewest explosions after 10 rounds wins.', 'Niemand valt af. Na 10 rondes wint wie het minst ontplofte.'),
+      };
+      const LEVEL_INFO = {
+        easy: T('Simple categories, great with kids.', 'Simpele categorieën, leuk met kinderen.'),
+        normal: T('Trickier categories and first letters.', 'Lastigere categorieën en beginletters.'),
+        hard: T('Letter combinations like …ER… and ST….', 'Lettercombinaties zoals …ER… en ST….'),
+      };
+      const FUSE_INFO = (v) => T(`Blows after ${FUSE_S[v][0]} to ${FUSE_S[v][1]} seconds`, `Ontploft na ${FUSE_S[v][0]} tot ${FUSE_S[v][1]} seconden`);
+      const labelOf = (list, v) => (list.find((o) => o[0] === v) || list[0])[1];
       function setup() {
         app.textContent = '';
         const given = ctx.players && ctx.players.length >= 2 ? ctx.players.slice(0, MAXP).map((p) => ({ name: p.name, avatar: p.avatar || '' })) : null;
-        const card = h('div', { class: 'hotp-card' }, hero(),
-          h('h3', null, T('Hot Potato', 'Hete Aardappel')),
-          h('p', null, T('Say a word that fits the card, tap Pass and hand the phone on. Whoever holds it when it blows gets burned!', 'Zeg een woord dat bij de kaart past, tik op Geef door en geef de telefoon door. Wie hem vasthoudt als hij ontploft, verbrandt zich!')),
-          optRow(), levelNote());
-        app.append(card);
-        if (given) {
-          card.append(h('p', null, T('Sit in a circle in this order:', 'Ga in een kring zitten in deze volgorde:')), seats(given),
-            h('button', { class: 'btn primary block lg', type: 'button', onclick: () => game(given) }, ico('flame'), T("Let's go", 'Beginnen')));
-          return;
-        }
         // own name entry: 2 to 12 players, remembered for next time
         const def = (i) => T('Player ', 'Speler ') + (i + 1);
         const saved = ctx.setting('names', []);
         const names = Array.isArray(saved) ? saved.slice(0, MAXP).map((s) => (typeof s === 'string' ? s : '')) : [];
         let count = Math.max(2, Math.min(MAXP, +ctx.setting('count', 4) || 4));
-        const countEl = h('b', { 'aria-live': 'polite' });
-        const minus = h('button', { class: 'btn hotp-round', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => setCount(count - 1) }, '−');
-        const plus = h('button', { class: 'btn hotp-round', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => setCount(count + 1) }, '+');
-        const list = h('ol', { class: 'hotp-names' });
-        function setCount(n) {
-          count = Math.max(2, Math.min(MAXP, n));
-          ctx.setSetting('count', count);
-          ctx.sfx.tap();
+        const circle = () => given || Array.from({ length: count }, (_, i) => ({ name: (names[i] || '').trim() || def(i), avatar: AV[i] }));
+        function playersBody() {
+          const countEl = h('b', { 'aria-live': 'polite' });
+          const minus = h('button', { class: 'btn hotp-round', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => setCount(count - 1) }, '−');
+          const plus = h('button', { class: 'btn hotp-round', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => setCount(count + 1) }, '+');
+          const list = h('ol', { class: 'hotp-names' });
+          function setCount(n) {
+            count = Math.max(2, Math.min(MAXP, n));
+            ctx.setSetting('count', count);
+            ctx.sfx.tap();
+            draw();
+          }
+          function draw() {
+            countEl.textContent = T(count + ' players', count + ' spelers');
+            minus.disabled = count <= 2;
+            plus.disabled = count >= MAXP;
+            list.replaceChildren(...Array.from({ length: count }, (_, i) => {
+              const inp = h('input', { class: 'input', type: 'text', value: names[i] || '', placeholder: def(i), maxlength: 14, autocomplete: 'off', enterkeyhint: i < count - 1 ? 'next' : 'done', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1) });
+              inp.addEventListener('input', () => { names[i] = inp.value; ctx.setSetting('names', names.slice(0, MAXP)); });
+              inp.addEventListener('focus', () => inp.select());
+              inp.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                const nx = list.querySelectorAll('input')[i + 1];
+                if (nx) nx.focus(); else inp.blur();
+              });
+              return h('li', null, h('span', { class: 'hotp-av' }, AV[i]), inp);
+            }));
+          }
           draw();
+          return [h('div', { class: 'hotp-count' }, minus, countEl, plus), list,
+            h('button', { class: 'btn ghost sm hotp-profiles', type: 'button', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => {
+              const cur = App.shell.current && App.shell.current();
+              if (cur && cur.ctx === ctx) { App.shell.unmount(); App.shell.mount(cur.game, cur.root, { mode: 'local', players: pl }); } else { readOptions(); game(pl); }
+            }) }, ico('users'), T('Pick profiles instead', 'Kies liever profielen'))];
         }
-        function draw() {
-          countEl.textContent = T(count + ' players', count + ' spelers');
-          minus.disabled = count <= 2;
-          plus.disabled = count >= MAXP;
-          list.replaceChildren(...Array.from({ length: count }, (_, i) => {
-            const inp = h('input', { class: 'input', type: 'text', value: names[i] || '', placeholder: def(i), maxlength: 14, autocomplete: 'off', enterkeyhint: i < count - 1 ? 'next' : 'done', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1) });
-            inp.addEventListener('input', () => { names[i] = inp.value; ctx.setSetting('names', names.slice(0, MAXP)); });
-            inp.addEventListener('focus', () => inp.select());
-            inp.addEventListener('keydown', (e) => {
-              if (e.key !== 'Enter') return;
-              e.preventDefault();
-              const nx = list.querySelectorAll('input')[i + 1];
-              if (nx) nx.focus(); else inp.blur();
-            });
-            return h('li', null, h('span', { class: 'hotp-av' }, AV[i]), inp);
-          }));
-        }
-        draw();
-        const start = () => {
-          const ps = Array.from({ length: count }, (_, i) => ({ name: (names[i] || '').trim() || def(i), avatar: AV[i] }));
-          game(ps);
-        };
-        card.append(h('div', { class: 'hotp-count' }, minus, countEl, plus), list,
-          h('p', null, T('Sit in a circle in this order.', 'Ga in een kring zitten in deze volgorde.')),
-          h('button', { class: 'btn primary block lg', type: 'button', onclick: start }, ico('flame'), T("Let's go", 'Beginnen')),
-          h('button', { class: 'btn ghost sm', type: 'button', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => {
-            const cur = App.shell.current && App.shell.current();
-            if (cur && cur.ctx === ctx) { App.shell.unmount(); App.shell.mount(cur.game, cur.root, { mode: 'local', players: pl }); } else game(pl);
-          }) }, ico('users'), T('Pick profiles instead', 'Kies liever profielen')));
-      }
-      function seats(ps) {
-        const kids = [];
-        ps.forEach((p, i) => {
-          if (i) kids.push(h('span', { class: 'hotp-arrow', 'aria-hidden': 'true' }, '→'));
-          kids.push(h('div', { class: 'hotp-seat' }, p.avatar ? App.profile.avatar(p.avatar, 22) : null, h('span', null, p.name)));
+        const opt = (k, list, d) => valid(list, ctx.setting(k, d), d);
+        const wizard = ctx.wizard({
+          remember: 'setup',
+          steps: [
+            { label: T('Players', 'Spelers'),
+              title: T('Who is playing?', 'Wie spelen er mee?'),
+              hint: T('2 to 12 players. Sit in a circle in this order: the potato goes round from top to bottom.', '2 tot 12 spelers. Ga in een kring zitten in deze volgorde: de aardappel gaat van boven naar beneden rond.'),
+              body: given ? null : playersBody,
+              summary: () => circle().map(nm).join(' → ') },
+            { label: T('Winning', 'Winnen'),
+              title: T('How do you win?', 'Hoe win je?'),
+              hint: T('Play with lives until one is left, or a fixed number of rounds.', 'Speel met levens tot er één over is, of een vast aantal rondes.'),
+              body: () => ctx.cards(GOALS.map(([v, l]) => [v, l, GOAL_INFO[v]]), opt('goal', GOALS, 'l2'), (v) => ctx.setSetting('goal', v), T('How do you win?', 'Hoe win je?')),
+              summary: () => labelOf(GOALS, opt('goal', GOALS, 'l2')) },
+            { label: T('Cards', 'Kaarten'),
+              title: T('How hard are the cards?', 'Hoe moeilijk zijn de kaarten?'),
+              hint: T('Every round shows a card: say a word that fits it before you pass.', 'Elke ronde toont een kaart: zeg een woord dat erbij past voor je doorgeeft.'),
+              body: () => ctx.cards(LEVELS.map(([v, l]) => [v, l, LEVEL_INFO[v]]), opt('level', LEVELS, 'normal'), (v) => ctx.setSetting('level', v), T('Cards', 'Kaarten')),
+              summary: () => labelOf(LEVELS, opt('level', LEVELS, 'normal')) },
+            { label: T('Fuse', 'Lont'),
+              title: T('How long is the fuse?', 'Hoe lang is de lont?'),
+              hint: T('Nobody knows exactly when it blows: every round the fuse has a secret length.', 'Niemand weet precies wanneer hij ontploft: elke ronde heeft de lont een geheime lengte.'),
+              body: () => ctx.cards(FUSES.map(([v, l]) => [v, l, FUSE_INFO(v)]), opt('fuse', FUSES, 'normal'), (v) => ctx.setSetting('fuse', v), T('Fuse', 'Lont')),
+              summary: () => labelOf(FUSES, opt('fuse', FUSES, 'normal')) },
+          ],
+          done: { label: T("Let's go", 'Beginnen'), icon: 'flame', onClick: () => { readOptions(); game(circle()); } },
         });
-        return h('div', { class: 'hotp-seats' }, kids);
+        app.append(h('div', { class: 'hotp-card' }, hero(),
+          h('h3', null, T('Hot Potato', 'Hete Aardappel')),
+          h('p', null, T('Say a word that fits the card, tap Pass and hand the phone on. Whoever holds it when it blows gets burned!', 'Zeg een woord dat bij de kaart past, tik op Geef door en geef de telefoon door. Wie hem vasthoudt als hij ontploft, verbrandt zich!'))),
+        h('div', { class: 'hotp-card hotp-wiz' }, wizard));
       }
 
       /* ---------- the game ---------- */

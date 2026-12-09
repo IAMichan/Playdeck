@@ -16,6 +16,11 @@ places to see what changed:
 
 ### Added
 
+- Setup wizard for games: `ctx.wizard({ steps, done, remember })` in `js/core/context.js` sets up a game one question
+  per screen (progress track, Back/Next, an overview with Change and the start button), with `check()` per step to stop
+  at a problem and `remember` to open on the overview for returning players. `ctx.cards()` gives big choice cards with a
+  line of explanation. Used by How well do you know each other?, Imposter, Hot potato, Explain it and Werewolves. The
+  startup budget in `tools/check.mjs` goes to 1100 kB for it. See [docs/game-contract.md](docs/game-contract.md).
 - Icons for games made with AI: in the studio (a suggestion, the menu, or the My games dialog) the AI draws a tile in
   the style of the built-in game tiles (one credit, `{ icon: true }` to `game-builder`, new
   `server/functions/game-builder/icon.js`, which rebuilds the SVG from an allowlist), or the player picks an emoji or a

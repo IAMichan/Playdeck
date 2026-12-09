@@ -97,6 +97,11 @@
   ];
   const CAT_KEYS = CATS.map((c) => c[0]);
   const LEVELS = [['kids', T('Kids', 'Kinderen')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]];
+  const LEVEL_INFO = {
+    kids: T('Easy words that children know.', 'Makkelijke woorden die kinderen kennen.'),
+    normal: T('Everyday words, with some easy ones.', 'Gewone woorden, met wat makkelijke ertussen.'),
+    hard: T('Trickier words for experienced players.', 'Lastigere woorden voor ervaren spelers.'),
+  };
   const TIMES = [[30, '30 s'], [45, '45 s'], [60, '60 s']];
   const PERS = [[4, '4'], [5, '5'], [6, '6']];
   const GOALS = [['p15', T('15 points', '15 punten')], ['p25', T('25 points', '25 punten')], ['p40', T('40 points', '40 punten')], ['r3', T('3 rounds', '3 rondes')], ['r5', T('5 rounds', '5 rondes')]];
@@ -147,9 +152,9 @@
   .expl-card p { margin: 0; color: var(--muted); font-size: 14px; }
   .expl-center { align-items: center; text-align: center; }
   .expl-center .btn.block { width: 100%; }
-  .expl-field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-  .expl-set .seg { display: flex; flex-wrap: wrap; overflow: visible; }
-  .expl-set .seg button { flex: 0 0 auto; }
+  .expl-field { display: flex; flex-direction: column; gap: 6px; }
+  .expl-goal .seg { flex-wrap: wrap; overflow: visible; }
+  .expl-goal .seg button { flex: 1 1 30%; }
   .expl-lbl { font-size: 13px; font-weight: 650; color: var(--ink-2); }
   .expl-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .expl .seg { align-self: flex-start; }
@@ -168,13 +173,9 @@
   .expl-count { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
   .expl-count b { min-width: 1.6em; text-align: center; font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
   .expl-count .btn { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 22px; line-height: 1; }
-  .expl-warn { color: var(--bad) !important; font-weight: 600; min-height: 0; }
-  .expl-warn:empty { display: none; }
   .expl-cats { display: flex; flex-wrap: wrap; gap: 6px; }
   .expl-cat { min-height: 40px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s; }
   .expl-cat[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); border-color: var(--accent); }
-  .expl-set summary { cursor: pointer; font-weight: 650; min-height: 32px; }
-  .expl-set summary small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; margin-top: 2px; }
   .expl-mode { display: flex; gap: 14px; align-items: center; text-align: left; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: var(--r-sm); background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
   .expl-mode svg { width: 26px; height: 26px; flex: none; }
   .expl-mode b { display: block; font-size: 15px; }
@@ -387,7 +388,7 @@
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: the TV keeps time and score, only the explainer\'s phone shows the words.', 'Groot scherm: de tv houdt tijd en stand bij, alleen de telefoon van de uitlegger toont de woorden.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: the TV keeps time and score, only the explainer\'s phone shows the words.', 'Groot scherm: de tv houdt tijd en stand bij, alleen de telefoon van de uitlegger toont de woorden.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
     desc: T('Teams race the clock: explain five words without saying them, your team shouts the answers.', 'Teams tegen de klok: leg vijf woorden uit zonder ze te zeggen, je team roept de antwoorden.'),
     tags: 'party team teams explain describe guess words timer group family uitleggen omschrijven raden woorden feest familie groep',
     badge: T('New', 'Nieuw'),
@@ -481,15 +482,18 @@
       ctx.on(document, 'visibilitychange', () => { if (cur) cur.vis(); });
       ctx.cleanup(() => { cur = null; });
 
-      /* ---------- setup ---------- */
-      function setup() {
-        app.replaceChildren();
+      /* ---------- setup: a wizard (teams, words, rules), then an overview with Start ---------- */
+      const okTeams = () => !ps || split.every((x) => x.length >= 2);
+      const TOO_FEW = () => T('Every team needs at least 2 players.', 'Elk team heeft minstens 2 spelers nodig.');
+      const labelOf = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
+      const catsText = () => (cfg.cats.length === CAT_KEYS.length ? T('all categories', 'alle categorieën') : cfg.cats.length + T(' categories', ' categorieën'));
+      const field = (label, el) => h('div', { class: 'expl-field' }, h('span', { class: 'expl-lbl' }, label), el);
+      const seg = (opts, k, after) => ctx.seg(opts, cfg[k], (v) => { setCfg(k, v); ctx.sfx.tap(); if (after) after(); });
+
+      function teamsBody() {
         const teamsBox = h('div', { class: 'expl-teams' });
-        const warn = h('p', { class: 'expl-warn', 'aria-live': 'polite' });
-        const okTeams = () => !ps || split.every((s) => s.length >= 2);
         function drawTeams() {
           teamsBox.replaceChildren(...Array.from({ length: nTeams }, (_, t) => teamEditor(t)));
-          warn.textContent = okTeams() ? '' : T('Every team needs at least 2 players.', 'Elk team heeft minstens 2 spelers nodig.');
         }
         function teamEditor(t) {
           const d = TEAMS[t];
@@ -522,55 +526,82 @@
           if (ps) reSplit();
           drawTeams(); ctx.sfx.tap();
         }) : null;
-
-        /* settings, folded away: the defaults are good to go */
-        const sum = h('small');
-        const showSum = () => {
-          const g = GOALS.find((x) => x[0] === cfg.goal)[1], lv = LEVELS.find((x) => x[0] === cfg.level)[1];
-          const cats = cfg.cats.length === CAT_KEYS.length ? T('all categories', 'alle categorieën') : cfg.cats.length + T(' categories', ' categorieën');
-          sum.textContent = `${cfg.time} s · ${cfg.per}${T(' words', ' woorden')} · ${T('to ', 'tot ')}${g} · ${lv} · ${cats}`;
-        };
-        const field = (label, el) => h('div', { class: 'expl-field' }, h('span', { class: 'expl-lbl' }, label), el);
-        const seg = (opts, k) => ctx.seg(opts, cfg[k], (v) => { setCfg(k, v); showSum(); ctx.sfx.tap(); });
+        const addPlayers = ps ? null : h('button', { type: 'button', class: 'expl-mode', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => {
+          const c = App.shell.current && App.shell.current();
+          if (c && c.ctx === ctx) { App.shell.unmount(); App.shell.mount(c.game, c.root, { mode: 'local', players: pl }); }
+        }) }, ico('users'), h('div', null, h('b', null, T('Add players by name', 'Spelers met naam toevoegen')), h('small', null, T('The app splits the teams and says who explains', 'De app maakt de teams en zegt wie er uitlegt'))));
+        drawTeams();
+        return [
+          teamSeg || ps ? h('div', { class: 'expl-hd' }, teamSeg ? h('span', { class: 'expl-lbl' }, T('Number of teams', 'Aantal teams')) : h('span'), teamSeg,
+            ps ? ctx.btn(T('Shuffle', 'Husselen'), () => { reSplit(); drawTeams(); ctx.sfx.tap(); ctx.vibrate(15); }, '', 'restart') : null) : null,
+          teamsBox, addPlayers,
+        ];
+      }
+      function wordsBody() {
         const catBtns = CATS.map(([k, label]) => {
           const b = h('button', { type: 'button', class: 'expl-cat', 'aria-pressed': String(cfg.cats.includes(k)), onclick: () => {
             const on = cfg.cats.includes(k);
             if (on && cfg.cats.length === 1) return ctx.toast(T('Keep at least one category', 'Houd minstens één categorie'));
             setCfg('cats', on ? cfg.cats.filter((x) => x !== k) : CAT_KEYS.filter((x) => x === k || cfg.cats.includes(x)));
             b.setAttribute('aria-pressed', String(!on));
-            showSum(); ctx.sfx.tap();
+            ctx.sfx.tap();
           } }, label);
           return b;
         });
-        const settings = h('details', { class: 'expl-card expl-set' },
-          h('summary', null, T('Settings', 'Instellingen'), sum),
+        return [
+          field(T('Difficulty', 'Moeilijkheid'), ctx.cards(LEVELS.map(([v, l]) => [v, l, LEVEL_INFO[v]]), cfg.level, (v) => setCfg('level', v), T('Difficulty', 'Moeilijkheid'))),
+          field(T('Categories', 'Categorieën'), h('div', { class: 'expl-cats' }, catBtns)),
+        ];
+      }
+      function rulesBody() {
+        return [
           field(T('Time per turn', 'Tijd per beurt'), seg(TIMES, 'time')),
           field(T('Words per card', 'Woorden per kaart'), seg(PERS, 'per')),
-          field(T('Play to', 'Spelen tot'), seg(GOALS, 'goal')),
-          field(T('Difficulty', 'Moeilijkheid'), seg(LEVELS, 'level')),
-          field(T('Categories', 'Categorieën'), h('div', { class: 'expl-cats' }, catBtns)));
-        showSum();
-
-        const addPlayers = ps ? null : h('button', { type: 'button', class: 'expl-mode', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => {
-          const c = App.shell.current && App.shell.current();
-          if (c && c.ctx === ctx) { App.shell.unmount(); App.shell.mount(c.game, c.root, { mode: 'local', players: pl }); }
-        }) }, ico('users'), h('div', null, h('b', null, T('Add players by name', 'Spelers met naam toevoegen')), h('small', null, T('The app splits the teams and says who explains', 'De app maakt de teams en zegt wie er uitlegt'))));
-
+          h('div', { class: 'expl-goal' }, field(T('Play to', 'Spelen tot'), seg(GOALS, 'goal'))),
+        ];
+      }
+      function setup() {
+        app.replaceChildren();
+        const teamsStep = {
+          label: T('Teams', 'Teams'),
+          title: ps ? T('Who is in which team?', 'Wie zit in welk team?') : T('Your teams', 'Jullie teams'),
+          hint: ps
+            ? T('Tap a name to move it to another team. The first name explains first.', 'Tik op een naam om die naar een ander team te verplaatsen. De eerste naam legt als eerste uit.')
+            : T('Give each team a name and say how many players it has.', 'Geef elk team een naam en zeg hoeveel spelers erin zitten.'),
+          body: teamsBody,
+          summary: () => {
+            const list = Array.from({ length: nTeams }, (_, t) => (clean(names[t]) || TEAMS[t].name) + (ps ? `: ${split[t].map(pName).join(', ')}` : ` (${counts[t]})`));
+            return list.join(' · ');
+          },
+          check: () => (okTeams() ? null : TOO_FEW()), // the wizard stops here until every team has 2 players
+        };
+        const wordsStep = {
+          label: T('Words', 'Woorden'),
+          title: T('Which words?', 'Welke woorden?'),
+          hint: T('Pick how hard the words are and which kinds you want.', 'Kies hoe moeilijk de woorden zijn en welke soorten je wilt.'),
+          body: wordsBody,
+          summary: () => `${labelOf(LEVELS, cfg.level)} · ${catsText()}`,
+        };
+        const rulesStep = {
+          label: T('Rules', 'Spelregels'),
+          title: T('How do you play?', 'Hoe spelen jullie?'),
+          hint: T('The defaults are good to go; change them if you like.', 'De standaard is prima; verander het als je wilt.'),
+          body: rulesBody,
+          summary: () => `${cfg.time} s · ${cfg.per}${T(' words', ' woorden')} · ${T('to ', 'tot ')}${labelOf(GOALS, cfg.goal)}`,
+        };
+        const wizard = ctx.wizard({
+          steps: [teamsStep, wordsStep, rulesStep],
+          remember: 'setup',
+          done: { label: T('Start the game', 'Start het spel'), icon: 'play', onClick: () => {
+            ctx.setSetting('names', names.map(clean));
+            start();
+          } },
+        });
         app.append(
           h('div', { class: 'expl-card' },
             h('h3', null, T('Explain It', 'Leg Uit')),
-            h('p', null, T('Explain the words without saying them. Your team shouts the answers. Most words wins!', 'Leg de woorden uit zonder ze te zeggen. Je team roept de antwoorden. De meeste woorden wint!')),
-            h('div', { class: 'expl-hd' }, h('span', { class: 'expl-lbl' }, T('Teams', 'Teams')), teamSeg,
-              ps ? ctx.btn(T('Shuffle', 'Husselen'), () => { reSplit(); drawTeams(); ctx.sfx.tap(); ctx.vibrate(15); }, '', 'restart') : null),
-            ps ? h('p', null, T('Tap a name to move it to another team. The first name explains first.', 'Tik op een naam om die naar een ander team te verplaatsen. De eerste naam legt als eerste uit.')) : null,
-            teamsBox, warn, addPlayers),
-          settings,
-          h('button', { class: 'btn primary block lg', type: 'button', onclick: () => {
-            if (!okTeams()) { ctx.toast(T('Every team needs at least 2 players.', 'Elk team heeft minstens 2 spelers nodig.')); return; }
-            ctx.setSetting('names', names.map(clean));
-            start();
-          } }, ico('play'), T('Start the game', 'Start het spel')));
-        drawTeams();
+            h('p', null, T('Explain the words without saying them. Your team shouts the answers. Most words wins!', 'Leg de woorden uit zonder ze te zeggen. Je team roept de antwoorden. De meeste woorden wint!'))),
+          h('div', { class: 'expl-card' }, wizard));
       }
 
       /* ---------- the game ---------- */

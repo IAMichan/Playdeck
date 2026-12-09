@@ -104,12 +104,10 @@
   .imposter-card .btn.block { width: 100%; }
   .imposter-hero { width: 72px; height: 72px; }
   .imposter-hero svg { width: 100%; height: 100%; display: block; }
-  .imposter-opts { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
-  .imposter-opt { display: flex; flex-direction: column; gap: 6px; }
-  .imposter-opt > span { font-size: 13px; font-weight: 650; color: var(--ink-2); }
-  .imposter-opt .seg { display: flex; width: 100%; box-sizing: border-box; }
-  .imposter-opt .seg button { flex: 1; height: 40px; font-size: 14px; }
-  .imposter-opt small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+  .imposter-sub { font-size: 13px; font-weight: 750; color: var(--ink-2); margin-top: 4px; }
+  .imposter-info { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+  .imposter-cats .wiz-cards { grid-template-columns: 1fr 1fr; }
+  .imposter-wiz .wiz-row .imposter-chips { justify-content: flex-start; padding-top: 4px; }
   .imposter-step { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .imposter-step .btn { width: 48px; height: 48px; padding: 0; font-size: 24px; font-weight: 700; flex: none; }
   .imposter-step b { font-size: 18px; }
@@ -323,7 +321,7 @@
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: every phone shows its own secret, the TV runs the round and the vote.', 'Groot scherm: elke telefoon toont zijn eigen geheim, de tv leidt de ronde en de stemming.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: every phone shows its own secret, the TV runs the round and the vote.', 'Groot scherm: elke telefoon toont zijn eigen geheim, de tv leidt de ronde en de stemming.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
     desc: T('Everyone knows the secret word, except the imposter. Say one word each, then point at the faker.', 'Iedereen kent het geheime woord, behalve de imposter. Zeg elk één woord en wijs dan de bluffer aan.'),
     tags: 'imposter impostor undercover spy spion bluf bluff party feest group groep word woord pass phone telefoon doorgeven social deduction among us',
     badge: T('New', 'Nieuw'),
@@ -426,52 +424,79 @@
       const two = () => ctx.tune('two'); // from this many players there may be 2 imposters
       const nImps = () => (G.players.length >= two() ? (S.imps === '2' ? 2 : S.imps === 'rand' ? 1 + ctx.rand(2) : 1) : 1);
 
-      /* ---------- setup ---------- */
-      function setup() {
+      /* ---------- setup: a wizard (players, words, the imposter, timer), then an overview with Start ---------- */
+      const impLabel = () => (names.length < two() || S.imps === '1' ? T('1 imposter', '1 imposter')
+        : S.imps === '2' ? T('2 imposters', '2 imposters') : T('1 or 2 imposters', '1 of 2 imposters'));
+      const impInfo = () => (names.length < two() ? T(`1 imposter. From ${two()} players you can pick 2.`, `1 imposter. Vanaf ${two()} spelers kun je er 2 kiezen.`)
+        : S.imps === 'rand' ? T('Nobody knows if there are 1 or 2 imposters.', 'Niemand weet of er 1 of 2 imposters zijn.')
+        : S.imps === '2' ? T('2 imposters: catching one of them is enough.', '2 imposters: één van hen betrappen is genoeg.')
+        : T('1 imposter.', '1 imposter.'));
+      const labelOf = (list, v) => (list.find((o) => o[0] === v) || list[0])[1];
+      function playersBody() {
         const n = () => names.length;
-        const impRow = h('div', { class: 'imposter-opt' });
-        const impInfo = () => (n() < two() ? T(`1 imposter. From ${two()} players you can pick 2.`, `1 imposter. Vanaf ${two()} spelers kun je er 2 kiezen.`)
-          : S.imps === 'rand' ? T('Nobody knows if there are 1 or 2 imposters.', 'Niemand weet of er 1 of 2 imposters zijn.')
-          : S.imps === '2' ? T('2 imposters: catching one of them is enough.', '2 imposters: één van hen betrappen is genoeg.')
-          : T('1 imposter.', '1 imposter.'));
-        let impBig = null;
-        function drawImps() {
-          const big = n() >= two();
-          if (big === impBig) { impRow.lastChild.textContent = impInfo(); return; }
-          impBig = big;
-          const small = h('small', null, impInfo());
-          ctx.put(impRow, h('span', null, T('Imposters', 'Imposters')),
-            big ? ctx.seg([['1', '1'], ['2', '2'], ['rand', T('1 or 2', '1 of 2')]], S.imps, (v) => { set('imps', v); small.textContent = impInfo(); }) : null,
-            small);
-        }
-        let playersEl;
-        if (fromShell) {
-          playersEl = h('div', { class: 'imposter-opt' }, h('span', null, T(n() + ' players', n() + ' spelers')),
-            h('div', { class: 'imposter-chips' }, names.map((nm, i) => h('span', { class: 'imposter-chip' }, av(i), h('span', null, nm)))));
-        } else {
-          const count = h('b');
-          const list = h('div', { class: 'imposter-names' });
-          const minus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => { if (n() > MIN) { names.pop(); ctx.sfx.tap(); draw(); } } }, '−');
-          const plus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => {
-            if (n() >= MAX) return;
-            names.push(defName(n())); ctx.sfx.tap(); draw();
-            const last = list.lastElementChild; if (last) { last.focus(); last.select(); }
-          } }, '+');
-          const draw = () => {
-            count.textContent = T(n() + ' players', n() + ' spelers');
-            minus.disabled = n() <= MIN; plus.disabled = n() >= MAX;
-            list.replaceChildren(...names.map((nm, i) => h('input', { class: 'input', value: nm, maxlength: NAME_LEN, autocomplete: 'off', enterkeyhint: 'next', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1),
-              oninput: (e) => { names[i] = e.target.value; },
-              onfocus: (e) => { if (e.target.value === defName(i)) e.target.select(); },
-              onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.children[i + 1]; if (nx) nx.focus(); else e.target.blur(); } } })));
-            drawImps();
-          };
-          playersEl = h('div', { class: 'imposter-opt' }, h('span', null, T('Players', 'Spelers')),
-            h('div', { class: 'imposter-step' }, minus, count, plus), list);
-          draw();
-        }
-        if (fromShell) drawImps();
-        const hintInfo = h('small', null, HINT_INFO[S.hint]);
+        const count = h('b');
+        const list = h('div', { class: 'imposter-names' });
+        const minus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => { if (n() > MIN) { names.pop(); ctx.sfx.tap(); draw(); } } }, '−');
+        const plus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => {
+          if (n() >= MAX) return;
+          names.push(defName(n())); ctx.sfx.tap(); draw();
+          const last = list.lastElementChild; if (last) { last.focus(); last.select(); }
+        } }, '+');
+        const draw = () => {
+          count.textContent = T(n() + ' players', n() + ' spelers');
+          minus.disabled = n() <= MIN; plus.disabled = n() >= MAX;
+          list.replaceChildren(...names.map((nm, i) => h('input', { class: 'input', value: nm, maxlength: NAME_LEN, autocomplete: 'off', enterkeyhint: 'next', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1),
+            oninput: (e) => { names[i] = e.target.value; },
+            onfocus: (e) => { if (e.target.value === defName(i)) e.target.select(); },
+            onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.children[i + 1]; if (nx) nx.focus(); else e.target.blur(); } } })));
+        };
+        draw();
+        return [h('div', { class: 'imposter-step' }, minus, count, plus), list];
+      }
+      function setup() {
+        const players = {
+          label: T('Players', 'Spelers'),
+          title: T('Who is playing?', 'Wie spelen er mee?'),
+          hint: T(`${MIN} to ${MAX} players, passing this device round. Tap a name to change it.`, `${MIN} tot ${MAX} spelers, die dit toestel doorgeven. Tik op een naam om hem te veranderen.`),
+          body: fromShell ? null : playersBody,
+          summary: () => (fromShell
+            ? h('div', { class: 'imposter-chips' }, names.map((nm, i) => h('span', { class: 'imposter-chip' }, av(i), h('span', null, nm))))
+            : cleanNames().join(', ')),
+        };
+        const words = {
+          label: T('Words', 'Woorden'),
+          title: T('Which secret words?', 'Welke geheime woorden?'),
+          hint: T('The secret word comes from this category.', 'Het geheime woord komt uit deze categorie.'),
+          body: () => h('div', { class: 'imposter-cats' }, ctx.cards(CATS, S.cat, (v) => set('cat', v), T('Category', 'Categorie'))),
+          summary: () => catName(S.cat),
+        };
+        const imposter = {
+          label: T('Imposter', 'Imposter'),
+          title: T('How does the imposter play?', 'Hoe speelt de imposter?'),
+          hint: T('More imposters and less help make it harder for them, or for you.', 'Meer imposters en minder hulp maken het lastiger, voor hen of voor jullie.'),
+          body: () => {
+            const info = h('small', { class: 'imposter-info' }, impInfo());
+            const count = names.length >= two()
+              ? ctx.seg([['1', '1'], ['2', '2'], ['rand', T('1 or 2', '1 of 2')]], S.imps, (v) => { set('imps', v); info.textContent = impInfo(); })
+              : null;
+            return [h('b', { class: 'imposter-sub' }, T('How many imposters?', 'Hoeveel imposters?')), count, info,
+              h('b', { class: 'imposter-sub' }, T('Hint for the imposter', 'Hint voor de imposter')),
+              ctx.cards(HINTS.map(([v, l]) => [v, l, HINT_INFO[v]]), S.hint, (v) => set('hint', v), T('Hint for the imposter', 'Hint voor de imposter'))];
+          },
+          summary: () => impLabel() + ' · ' + T('hint: ', 'hint: ') + labelOf(HINTS, S.hint).toLowerCase(),
+        };
+        const timer = {
+          label: T('Timer', 'Timer'),
+          title: T('A timer for talking?', 'Een timer om te praten?'),
+          hint: T('After the cards, everyone says one word and you talk about it. A timer keeps the round short.', 'Na de kaarten zegt iedereen één woord en praten jullie erover. Een timer houdt de ronde kort.'),
+          body: () => ctx.seg(TIMES, S.time, (v) => set('time', v)),
+          summary: () => (S.time ? T(`${S.time} min to talk`, `${S.time} min praten`) : T('No timer', 'Geen timer')),
+        };
+        const wizard = ctx.wizard({
+          steps: [players, words, imposter, timer],
+          remember: 'setup',
+          done: { label: T('Start', 'Start'), icon: 'play', onClick: start },
+        });
         show(h('div', { class: 'imposter-card' },
           h('div', { class: 'imposter-hero', html: '<svg viewBox="0 0 48 48" aria-hidden="true">' + ART + '</svg>' }),
           h('h3', null, T('Imposter', 'Imposter')),
@@ -480,15 +505,7 @@
             h('div', null, h('b', null, '1'), T('Look at your card', 'Bekijk je kaart')),
             h('div', null, h('b', null, '2'), T('One word each', 'Elk één woord')),
             h('div', null, h('b', null, '3'), T('Point at the imposter', 'Wijs de imposter aan')))),
-        h('div', { class: 'imposter-card' },
-          h('div', { class: 'imposter-opts' },
-            playersEl,
-            impRow,
-            h('div', { class: 'imposter-opt' }, h('span', null, T('Category', 'Categorie')), ctx.choice(CATS, S.cat, (v) => set('cat', v), T('Category', 'Categorie'))),
-            h('div', { class: 'imposter-opt' }, h('span', null, T('Hint for the imposter', 'Hint voor de imposter')),
-              ctx.seg(HINTS, S.hint, (v) => { set('hint', v); hintInfo.textContent = HINT_INFO[v]; }), hintInfo),
-            h('div', { class: 'imposter-opt' }, h('span', null, T('Timer for talking', 'Timer om te praten')), ctx.seg(TIMES, S.time, (v) => set('time', v)))),
-          h('button', { class: 'btn primary block lg', type: 'button', onclick: start }, ico('play'), T('Start', 'Start'))));
+        h('div', { class: 'imposter-card imposter-wiz' }, wizard));
       }
 
       function start() {

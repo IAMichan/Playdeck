@@ -16,6 +16,16 @@ async function open(page, session, settings = {}) {
   }, [session, settings]);
 }
 
+/** Clicks through the setup wizard to its overview. */
+async function toOverview(page) {
+  const wiz = page.locator('.wiz');
+  while (!(await wiz.locator('.wiz-sum').count())) {
+    const next = wiz.locator('.wiz-next');
+    await expect(next).toBeVisible();
+    await next.click();
+  }
+}
+
 /** Passes the phone round: every player looks at their card. Returns { imps: [names], word }. */
 async function revealAll(page, n, { peekFirst = false } = {}) {
   const imps = [];
@@ -64,8 +74,37 @@ test('own players: reveal, vote, steal, scores over rounds and a ranked finish',
   const inputs = page.locator('.imposter-names input');
   await expect(inputs).toHaveCount(3);
   for (const [i, n] of ['Ann', 'Bob', 'Cas'].entries()) await inputs.nth(i).fill(n);
+  // the setup wizard: players, words, the imposter, timer, then the overview with Start
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 5');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('Which secret words?');
+  await expect(wiz.getByRole('radio', { name: 'Animals' })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('radio', { name: 'Food' }).click();
+  await wiz.getByRole('button', { name: 'Back' }).click();
+  await expect(inputs.nth(1)).toHaveValue('Bob'); // the names are kept
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.getByRole('radio', { name: 'Food' })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('How does the imposter play?');
+  await expect(wiz.locator('.seg')).toHaveCount(0); // 3 players: always 1 imposter
+  await expect(wiz).toContainText(/1 imposter. From \d+ players you can pick 2./);
+  await expect(wiz.getByRole('radio', { name: /^Category/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('A timer for talking?');
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  const sum = wiz.locator('.wiz-sum');
+  await expect(sum).toContainText('Ann, Bob, Cas');
+  await expect(sum).toContainText('Food');
+  await expect(sum).toContainText('1 imposter · hint: category');
+  await expect(sum).toContainText('No timer');
+  await wiz.getByRole('button', { name: 'Change Words' }).click(); // Change goes back to that step
+  await wiz.getByRole('radio', { name: 'Animals' }).click();
+  await wiz.getByRole('button', { name: /^Start\s*, step 5 of 5$/ }).click(); // a step you saw can be picked again
+  await expect(sum).toContainText('Animals');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   expect(await page.evaluate(() => App.profile.get('g:imposter:set:names'))).toEqual(['Ann', 'Bob', 'Cas']);
+  expect(await page.evaluate(() => App.profile.get('g:imposter:set:wizard:setup'))).toBe(true);
 
   // round 1: catch the imposter, who guesses right and steals the win
   const r1 = await revealAll(page, 3, { peekFirst: true });
@@ -127,8 +166,17 @@ test('Play together players, 2 imposters, talk timer runs out', async ({ page })
   const errors = watchErrors(page);
   const players = ['Ann', 'Bob', 'Cas', 'Dex', 'Eva', 'Fay'].map((name, i) => ({ name, avatar: ['🦊', '🐻', '🐼', '🐸', '🐯', '🐨'][i] }));
   await open(page, { mode: 'local', seed: 9, players }, { time: 1, imps: '2', hint: 'none' });
-  await expect(page.locator('.imposter-chip')).toHaveCount(6);
-  await expect(page.locator('.imposter-names')).toHaveCount(0); // names come from the shell
+  // names come from the shell: no players step, the players only show in the overview
+  await expect(page.locator('.imposter-names')).toHaveCount(0);
+  await expect(page.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('.wiz .seg')).toHaveCount(1); // 6 players: 1, 2 or either
+  await expect(page.locator('.wiz .seg [aria-pressed="true"]')).toHaveText('2');
+  await toOverview(page);
+  await expect(page.locator('.wiz-sum .imposter-chip')).toHaveCount(6);
+  await expect(page.getByRole('button', { name: 'Change Players' })).toHaveCount(0);
+  await expect(page.locator('.wiz-sum')).toContainText('2 imposters · hint: no hint');
+  await expect(page.locator('.wiz-sum')).toContainText('1 min to talk');
   await page.clock.install();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const r = await revealAll(page, 6);
@@ -156,7 +204,11 @@ test('Play together players, 2 imposters, talk timer runs out', async ({ page })
 
 test('undercover: the imposter gets a related word and does not know it', async ({ page }) => {
   const errors = watchErrors(page);
-  await open(page, { mode: 'solo', seed: 4 }, { time: 0, hint: 'under', names: ['Ann', 'Bob', 'Cas', 'Dex'] });
+  // played before: the wizard opens on the overview
+  await open(page, { mode: 'solo', seed: 4 }, { time: 0, hint: 'under', names: ['Ann', 'Bob', 'Cas', 'Dex'], 'wizard:setup': true });
+  await expect(page.locator('.wiz-title')).toHaveText('Ready to play?');
+  await expect(page.locator('.wiz-sum')).toContainText('Ann, Bob, Cas, Dex');
+  await expect(page.locator('.wiz-sum')).toContainText('hint: undercover');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   const words = [];
   for (let k = 0; k < 4; k++) {

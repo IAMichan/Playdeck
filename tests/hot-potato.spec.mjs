@@ -39,6 +39,31 @@ test('alone: name entry, passing in circle order, lives and a winner', async ({ 
   await expect(page.locator('.hotp-names input')).toHaveCount(3);
   await page.getByLabel('Name of player 1').fill('Ann');
   await page.getByLabel('Name of player 2').fill('Bob');
+
+  // the setup wizard: players, how to win, cards, fuse, then the overview
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 5');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('How do you win?');
+  await expect(wiz.getByRole('radio', { name: /^1 life/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByLabel('Name of player 1')).toHaveValue('Ann'); // the names are kept
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('How hard are the cards?');
+  await expect(wiz.getByRole('radio', { name: /^Normal/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.getByRole('radio', { name: /^Short fuse/ })).toContainText('10 to 25 seconds');
+  await wiz.getByRole('radio', { name: /^Long fuse/ }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('Long fuse');
+  await wiz.getByRole('button', { name: 'Change Fuse' }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 4 of 5');
+  await wiz.getByRole('radio', { name: /^Short fuse/ }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  const sum = wiz.locator('.wiz-sum');
+  for (const t of ['1 life', 'Normal', 'Short fuse']) await expect(sum).toContainText(t);
+  await expect(sum).toContainText('Ann → Bob → Player 3'); // the circle order
   await page.getByRole('button', { name: "Let's go" }).click();
   expect(await page.evaluate(() => App.profile.get('g:hot-potato:set:names'))).toEqual(['Ann', 'Bob']);
   expect(await page.evaluate(() => App.profile.get('g:hot-potato:set:count'))).toBe(3);
@@ -104,7 +129,16 @@ test('together: players from the shell, rounds mode, fewest explosions wins', as
   const players = [{ name: 'Ann', avatar: '🦊' }, { name: 'Bob', avatar: '🐻' }, { name: 'Cy', avatar: '🐰' }];
   await open(page, { mode: 'local', seed: 9, players }, { goal: 'r5', level: 'easy', fuse: 'short' });
   await page.clock.install();
-  await expect(page.locator('.hotp-seat')).toHaveCount(3);
+  // the players came with Play together: no players step, they show in the overview only
+  await expect(page.locator('.hotp-names')).toHaveCount(0);
+  await expect(page.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await expect(page.locator('.wiz-title')).toHaveText('How do you win?');
+  await expect(page.getByRole('radio', { name: /^5 rounds/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await expect(page.locator('.wiz-sum')).toContainText('Ann → Bob → Cy');
+  await expect(page.getByRole('button', { name: 'Change Players' })).toHaveCount(0);
   await page.getByRole('button', { name: "Let's go" }).click();
   await expect(page.locator('.hotp-card h3')).toHaveText('Round 1 of 5');
 
@@ -128,5 +162,24 @@ test('together: players from the shell, rounds mode, fewest explosions wins', as
   expect(fin.points).toEqual(names.map((n) => 5 - booms[n]));
   expect(fin.data.rounds).toBe(5);
   expect(fin.title).toBe(names[fin.winner] + ' wins');
+  expect(errors).toEqual([]);
+});
+
+test('the setup wizard opens on the overview once you played; a changed goal is used by the game', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo', seed: 2 }, { goal: 'l2', names: ['Ann', 'Bob'], count: 2, 'wizard:setup': true });
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-title')).toHaveText('Ready to play?');
+  await expect(wiz.locator('.wiz-sum')).toContainText('2 lives');
+  await wiz.getByRole('button', { name: 'Change Winning' }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 2 of 5');
+  await wiz.getByRole('radio', { name: /^5 rounds/ }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('5 rounds');
+  await page.getByRole('button', { name: "Let's go" }).click();
+  await expect(page.locator('.hotp-card h3')).toHaveText('Round 1 of 5');
+  expect(await page.evaluate(() => App.profile.get('g:hot-potato:set:goal'))).toBe('r5');
   expect(errors).toEqual([]);
 });

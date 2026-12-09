@@ -31,16 +31,35 @@ async function dealAll(page, names) {
 }
 const pick = (page, name) => page.locator('.ww-pick').filter({ hasText: new RegExp('^' + name + '$') }).click();
 const tap = (page, name) => page.getByRole('button', { name, exact: true }).click();
+/** The setup wizard: from the step shown to the given one (Leader 1, Players 2, Roles 3, Options 4, overview 5). */
+async function stepTo(page, n) {
+  const wiz = page.locator('.wiz');
+  for (;;) {
+    const at = await wiz.locator('.wiz-count').textContent();
+    const m = /Step (\d) of 5/.exec(at);
+    if (!m || +m[1] >= n) return;
+    await wiz.locator('.wiz-next').click();
+    await expect(wiz.locator('.wiz-count')).not.toHaveText(at);
+  }
+}
 
 test('game master: a full game the village wins, with the witch, the seer and the timer', async ({ page }) => {
   const errors = watchErrors(page);
   const names = ['Ann', 'Bob', 'Cas', 'Dee', 'Eve', 'Fay'];
   await page.clock.install();
   await open(page, { mode: 'local', seed: 4, players: names.map((name) => ({ name, avatar: '🙂' })) }, { talk: 60 });
-  // recommended for 6: one werewolf, a seer and a witch
+  // the setup wizard starts with who leads; the players from Play together are on the list
+  await expect(page.locator('.wiz-title')).toHaveText('Who leads the game?');
+  await expect(page.getByRole('radio', { name: /^Game master/ })).toHaveAttribute('aria-checked', 'true');
+  await stepTo(page, 2);
   await expect(page.locator('.ww-name input')).toHaveCount(6);
+  // recommended for 6: one werewolf, a seer and a witch
+  await stepTo(page, 3);
   await expect(page.locator('.ww-role.wide b')).toHaveText('1');
   await expect(page.locator('.ww-balmsg')).toHaveText('Balanced');
+  await stepTo(page, 5);
+  await expect(page.locator('.wiz-sum')).toContainText('Werewolf · Seer · Witch · 3× Villager');
+  await expect(page.locator('.wiz-sum')).toContainText('Discuss 1 min');
   await tap(page, 'Deal the roles');
   const roles = await dealAll(page, names);
   const by = (r) => names.filter((n) => roles[n] === r);
@@ -111,16 +130,21 @@ test('own setup: cupid, the hunter and the poison, and the lovers win', async ({
   const errors = watchErrors(page);
   await open(page, { mode: 'solo', seed: 9 }, { talk: 0 });
   // no players given: the game's own setup with 8 default names
+  await stepTo(page, 2);
   await expect(page.locator('.ww-name input')).toHaveCount(8);
   await page.getByRole('button', { name: 'One player less' }).click();
   await expect(page.locator('.ww-name input')).toHaveCount(7);
   await page.locator('.ww-name input').first().fill('Ann');
   // recommended for 7: two werewolves, seer, witch, hunter; add cupid
+  await stepTo(page, 3);
   await expect(page.locator('.ww-role.wide b')).toHaveText('2');
   await page.getByRole('button', { name: /^Cupid/ }).click();
   await expect(page.getByRole('button', { name: /^Cupid/ })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Recommended' })).toBeVisible();
   await expect(page.locator('.ww-role.fixed small')).toHaveText('1 (the rest)');
+  await stepTo(page, 5);
+  await expect(page.locator('.wiz-sum')).toContainText('7 players: Ann, Player 2');
+  await expect(page.locator('.wiz-sum')).toContainText('2× Werewolf · Seer · Witch · Hunter · Cupid · Villager');
   await tap(page, 'Deal the roles');
   const names = ['Ann', 'Player 2', 'Player 3', 'Player 4', 'Player 5', 'Player 6', 'Player 7'];
   expect(await page.evaluate(() => App.profile.get('g:werewolves:set:names'))).toEqual(names);
@@ -206,7 +230,8 @@ test('phone in the middle: each role wakes itself, steps go on by themselves', a
   const names = ['Ann', 'Bob', 'Cas', 'Dee', 'Eve'];
   await page.clock.install();
   await open(page, { mode: 'local', seed: 2, players: names.map((name) => ({ name })) });
-  await page.getByRole('button', { name: /^Phone in the middle/ }).click();
+  await page.getByRole('radio', { name: /^Phone in the middle/ }).click();
+  await stepTo(page, 5);
   await tap(page, 'Deal the roles');
   const roles = await dealAll(page, names);
   const prey = names.find((n) => roles[n] !== 'Werewolf');
@@ -233,6 +258,45 @@ test('phone in the middle: each role wakes itself, steps go on by themselves', a
   await page.getByRole('button', { name: 'Stop the game' }).click();
   await page.locator('.modal').getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.locator('.ww-play')).toHaveCount(0);
+  // once a game started, the setup opens on the overview
+  await expect(page.locator('.wiz-title')).toHaveText('Ready to play?');
+  await expect(page.locator('.wiz-sum')).toContainText('Phone in the middle');
   await expect(page.getByRole('button', { name: 'Deal the roles' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('setup wizard: steps, Back, the step track, and Change from the overview', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo', seed: 1 }, { talk: 120 });
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 5');
+  await expect(wiz.getByRole('button', { name: /^Roles\s*, step 3 of 5$/ })).toBeDisabled(); // not reached yet
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('Who is playing?');
+  await expect(wiz.locator('.wiz-hint')).toContainText('the game master is not on the list');
+  await wiz.getByRole('button', { name: 'Back' }).click();
+  await wiz.getByRole('radio', { name: /^Game master/ }).press('ArrowDown');
+  await expect(wiz.getByRole('radio', { name: /^Phone in the middle/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: /^Players\s*, step 2 of 5$/ }).click();
+  await expect(wiz.locator('.wiz-hint')).toContainText('Everyone plays');
+  await page.getByRole('button', { name: 'One player less' }).click();
+  await stepTo(page, 3);
+  await expect(page.locator('.ww-role.wide b')).toHaveText('2'); // recommended for 7
+  await stepTo(page, 4);
+  await wiz.getByRole('button', { name: '5 min' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('Phone in the middle');
+  await expect(wiz.locator('.wiz-sum')).toContainText('7 players: Player 1');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Discuss 5 min · roles shown on death');
+  // Change goes back to that step, the overview shows the new choice
+  await wiz.getByRole('button', { name: 'Change Roles' }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 3 of 5');
+  await page.getByRole('button', { name: /^Hunter/ }).click();
+  await expect(page.getByRole('button', { name: 'Recommended' })).toBeVisible();
+  await wiz.getByRole('button', { name: /^Start\s*, step 5 of 5$/ }).click(); // a step you saw can be picked again
+  await expect(wiz.locator('.wiz-sum')).toContainText('2× Werewolf · Seer · Witch · 3× Villager');
+  expect(await page.evaluate(() => App.profile.get('g:werewolves:set:roles'))).toMatchObject({ auto: false, hunter: false });
+  expect(await page.evaluate(() => App.profile.get('g:werewolves:set:talk'))).toBe(300);
+  expect(await page.evaluate(() => App.profile.get('g:werewolves:set:narr'))).toBe('middle');
   expect(errors).toEqual([]);
 });
