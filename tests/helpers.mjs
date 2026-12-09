@@ -6,9 +6,11 @@ export const gameIds = [...readFileSync(new URL('../js/games/registry.js', impor
 /** Collects page errors and console errors (without noise from external beacons or offline requests). */
 export function watchErrors(page) {
   const errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  // WebKit reports a cross-origin request that a reload cuts off as "... due to access control checks"
+  const aborted = /due to access control checks/;
+  page.on('pageerror', (e) => { if (!aborted.test(e.message)) errors.push(e.message); });
   page.on('console', (m) => {
-    if (m.type() === 'error' && !/cloudflareinsights|ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text())) errors.push('console: ' + m.text());
+    if (m.type() === 'error' && !/cloudflareinsights|ERR_INTERNET_DISCONNECTED|Failed to load resource|due to access control checks/.test(m.text())) errors.push('console: ' + m.text());
   });
   return errors;
 }

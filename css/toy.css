@@ -110,13 +110,13 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .btn.sm:active { transform: translateY(2px); }
 .btn.lg { height: 52px; border-radius: 15px; font-size: 16px; }
 .btn.lg svg { width: 20px; height: 20px; }
-.btn.danger { background: #D6453D; color: #fff; border-color: var(--edge); }
+.btn.danger { background: #CF3F37; color: #fff; /* white text at 4.5:1 or more */ border-color: var(--edge); }
 .btn.danger:hover { opacity: 1; filter: brightness(1.06); }
 .btn.on { background: var(--accent-soft); border-color: var(--edge); color: var(--ink); }
 .btn:disabled { box-shadow: none; }
 
 /* ---------- surfaces: cards, tiles, panels ---------- */
-.card, .feature, .mode-tile, .stat, .lv-head, .ach, .ach-sum, .ach-head, .ach-rows, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
+.card, .feature, .mode-tile, .stat, .lv-head, .ach, .ach-sum, .ach-head, .ach-rows, .set-list, .daily-hero, .daily-row, .lb, .duel-card, .vs-side,
 .pf-head, .pf-stats .stat, .pf-row, .gr-row, .gr-invite, .rivals, .friends, .fc-card, .party-hero, .party-g, .party-board, .party-next, .pn-game.big, .lb-step, .room-code,
 .recent-item, .mode-banner, .ghost-hud, .canvas-wrap, .search input, .input, .scan-paste, .code-box, .party-last, .party-recap, .duel-score,
 .mk-path, .mk-game, .mk-row, .mk-card, .mk-panel, .mk-thumb.lg, .mk-board li {
