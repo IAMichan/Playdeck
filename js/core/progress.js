@@ -6,6 +6,7 @@
   const P = App.profile;
   const DAILY_COUNT = 3; // games in the daily challenge
   const SURPRISE_XP = 20; // bonus for a finished round picked by 'Surprise me'
+  const LOTW_XP = 50; // bonus the first time you finish the level of the week in its week (js/shell/votes.js)
 
   /* ---------- levels ---------- */
   const TITLES = T(
@@ -76,6 +77,7 @@
     { id: 'week1', name: T('Weekly winner', 'Weekwinnaar'), desc: T('Complete all three weekly tasks.', 'Voltooi alle drie de weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 1 },
     { id: 'week4', name: T('Month of missions', 'Maand vol missies'), desc: T('Complete all weekly tasks in 4 different weeks.', 'Voltooi in 4 verschillende weken alle weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 4 },
     { id: 'family', name: T('Family feud', 'Familieduel'), desc: T('Top the family leaderboard with 3 or more players.', 'Sta bovenaan de familieranglijst met 3 of meer spelers.'), icon: 'users', test: () => { const b = App.progress.familyBoard(); return b.length >= 3 && b[0].me && b[0].xp > b[1].xp; } },
+    { id: 'lotw5', name: T('Weekly regular', 'Vaste weekspeler'), desc: T('Finish 5 levels of the week.', 'Speel 5 levels van de week uit.'), icon: 'calendar', test: (e, s) => (s.lotw || 0) >= 5 }, // js/shell/votes.js
     { id: 'community', name: T('Explorer', 'Ontdekker'), desc: T('Finish a community game.', 'Speel een communityspel uit.'), icon: 'globe', test: (e, s) => s.packPlays >= 1 }, // js/shell/packs.js
     { id: 'p1000', name: T('Playdeck legend', 'Playdeck-legende'), desc: T('Play 1000 games.', 'Speel 1000 potjes.'), icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
@@ -119,6 +121,7 @@
     if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
     if (ev.record) xp += 10;
     if (ev.surprise) xp += SURPRISE_XP;
+    if (ev.lotw) xp += LOTW_XP;
     if (ev.win && ev.hints === 0 && game && game.cat === 'logic') xp += 10;
     const lv = ev.options && (ev.options.level || ev.options.lvl);
     if (ev.win && (lv === 'hard' || lv === 'expert' || lv === 2)) xp += 15;
@@ -207,7 +210,7 @@
   }
 
   App.progress = {
-    TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP,
+    TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP, LOTW_XP,
     weekKey, weekNumber, weeklyQuests, weekState, familyBoard,
     unlocked: () => P.get('ach', {}),
     /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week, event }. */
@@ -236,6 +239,7 @@
         }
       }
       if (ev.mode === 'party-end') s.parties++;
+      if (ev.lotw) s.lotw = (s.lotw || 0) + 1; // a level of the week, finished for the first time that week
       const week = weeklyRecord(ev);
       if (week.all) s.weeksDone++;
       const event = App.events ? App.events.record(ev) : null; // weekly event and season (js/core/events.js)

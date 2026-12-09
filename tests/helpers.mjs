@@ -17,6 +17,11 @@ export function watchErrors(page) {
     that never answers, so the app keeps polling as without Realtime (tests that test Realtime route it themselves). */
 export async function skipIntros(page) {
   await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {}); // also for pages opened later
+  // what players think (js/shell/votes.js) is fetched a moment after every start: answer it here with nothing, so no
+  // test reaches the real server; tests that fake the Data API register their own route later, which wins
+  await page.context().route(/\/rest\/v1\/rpc\/(sk_game_votes|sk_level_week)$/, (route) => route.request().method() === 'OPTIONS'
+    ? route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type' } })
+    : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: null }));
   await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), gameIds);
 }
 

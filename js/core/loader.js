@@ -64,8 +64,14 @@
     document.head.appendChild(s);
   }));
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
-     tools/check.mjs): reactions and spectators for rooms. Everything that uses App.social checks that it is there. */
-  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => App.loadScript('js/core/social.js'), { timeout: 4000 });
+     tools/check.mjs): reactions and spectators for rooms, and what players think (votes per game, ratings and the
+     level of the week). Everything that uses App.social or App.votes checks that it is there. */
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => {
+    App.loadScript('js/core/social.js');
+    // js/shell/votes.js draws with the shell (App.shell): only once every script of the page has run
+    const votes = () => App.loadScript('js/shell/votes.js');
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', votes, { once: true }); else votes();
+  }, { timeout: 4000 });
 
   /** Load some games ahead, one by one while the browser is idle (recently played, featured). */
   App.preloadGames = function (ids) {

@@ -59,7 +59,7 @@
     beaten: () => T('Map you must beat yourself first', 'Kaart die je eerst zelf uitspeelt'),
     valid: () => T('Your own content', 'Je eigen inhoud'),
   };
-  const SORTS = () => [['trending', T('Trending', 'Trending')], ['likes', T('Most liked', 'Meeste likes')], ['played', T('Most played', 'Meest gespeeld')], ['new', T('Newest', 'Nieuwste')]];
+  const SORTS = () => [['trending', T('Trending', 'Trending')], ['rated', T('Best rated', 'Best beoordeeld')], ['likes', T('Most liked', 'Meeste likes')], ['played', T('Most played', 'Meest gespeeld')], ['new', T('Newest', 'Nieuwste')]];
   const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
   const ago = (t) => {
     const s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000);
@@ -151,6 +151,7 @@
     const mine = h('div', { class: 'mk-list' });
     const body = [
       paths(games),
+      lotwBlock(),
       drafts.length ? section(T('Your drafts', 'Je concepten'), h('div', { class: 'mk-list' }, drafts.map((d) => draftRow(d)))) : null,
       section(T('Published in the gallery', 'Gepubliceerd in de galerij'), mine),
       h('section', { class: 'pg-sec', id: 'mk-pick' },
@@ -172,7 +173,7 @@
         list.forEach((r) => mine.appendChild(h('button', { class: 'mk-row', onclick: () => S.go('#/c/' + r.code) },
           S.gameIcon(App.byId[r.game]),
           h('div', { class: 'mk-row-main' }, h('b', null, r.title), h('small', null, App.byId[r.game].name + ' · ' + ago(r.created_at) + (r.hidden ? T(' · hidden after reports', ' · verborgen na meldingen') : ''))),
-          h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes')))));
+          h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), r.ratings ? stat('starFill', r.rating, T('stars on average', 'sterren gemiddeld')) : null, stat('star', r.likes, 'likes')))));
       }).catch((e) => { mine.replaceChildren(h('p', { class: 'pg-note' }, errorText(e))); });
     }
   };
@@ -363,6 +364,38 @@
   };
   const options = (game, data) => { try { return game.create.options ? game.create.options(data) || {} : {}; } catch (e) { return {}; } };
 
+  /* ---------- the level of the week (js/shell/votes.js): from the cache at once, refreshed in the background ---------- */
+  const weekLabel = (w) => T('Week of ', 'Week van ') + new Date(w + 'T12:00:00').toLocaleDateString(App.locale, { day: 'numeric', month: 'long' });
+  function lotwBlock() {
+    const slot = h('div', { class: 'lotw-slot' });
+    const draw = () => {
+      const L = App.votes && App.votes.lotw, cur = L && L.current(), past = L ? L.archive() : [];
+      if (!cur && !past.length) return slot.replaceChildren();
+      const game = cur && App.byId[cur.game];
+      if (game && !App.loaded(game)) ensure([game.id]).then(() => { if (slot.isConnected && App.loaded(game)) draw(); });
+      const done = L.done();
+      slot.replaceChildren(h('section', { class: 'lotw', 'aria-label': T('Level of the week', 'Level van de week') },
+        cur ? h('div', { class: 'lotw-top' }, h('h2', { class: 'lotw-h' }, icon('trophy'), T('Level of the week', 'Level van de week')), h('small', null, weekLabel(cur.week))) : null,
+        cur ? h('button', { class: 'lotw-main', onclick: () => { cache[cur.code] = cache[cur.code] || cur; S.go('#/c/' + cur.code); } },
+          App.loaded(game) ? thumb(game, cur.data) : h('div', { class: 'mk-thumb icon' }, S.gameIcon(game)),
+          h('span', { class: 'lotw-body' },
+            h('b', null, cur.title),
+            h('small', null, game.name + T(' · by ', ' · door ') + cur.author),
+            S.ratingLine(cur.rating, +cur.ratings || 0),
+            h('span', { class: 'lotw-xp' + (done ? ' done' : '') }, done ? T('You finished it this week', 'Je hebt hem deze week uitgespeeld') : T(`Finish it this week: +${PR.LOTW_XP} XP`, `Speel hem deze week uit: +${PR.LOTW_XP} XP`))),
+          icon('arrowR', 'chev')) : null,
+        past.length ? h('details', { class: 'lotw-past' }, h('summary', null, T('Previous weeks', 'Vorige weken')),
+          h('ul', null, past.map((a) => h('li', null, h('button', { class: 'lotw-row', onclick: () => S.go('#/c/' + a.code) },
+            S.gameIcon(App.byId[a.game]),
+            h('span', null, h('b', null, a.title), h('small', null, weekLabel(a.week) + ' · ' + App.byId[a.game].name + T(' · by ', ' · door ') + a.author))))))) : null));
+    };
+    draw();
+    // js/shell/votes.js loads while idle after the start: when it is not there yet, load it now
+    (App.votes ? Promise.resolve(true) : App.loadScript('js/shell/votes.js')).then((ok) => ok && App.votes && App.votes.lotw.refresh())
+      .then((changed) => { if (slot.isConnected && (changed || !slot.childElementCount)) draw(); });
+    return slot;
+  }
+
   /* ---------- #/gallery[/<game>] ---------- */
   S.screens.gallery = function (root, param) {
     const filter = param && App.byId[param] && C.has(App.byId[param]) ? param : '';
@@ -375,6 +408,7 @@
       h('option', { value: '' }, T('All games', 'Alle spellen')),
       games.map((g) => h('option', { value: g.id, selected: g.id === filter }, g.name)));
     S.page(root, T('Gallery', 'Galerij'), T('Made by players', 'Gemaakt door spelers'), [
+      lotwBlock(),
       h('div', { class: 'mk-bar' }, S.seg(SORTS(), sort, (v) => { sort = v; App.store.set('gallerySort', v); load(true); }), pick),
       grid, more,
     ], { actions: h('button', { class: 'btn sm primary', onclick: () => S.go('#/make') }, icon('plus'), T('Make', 'Maken')) });
@@ -409,6 +443,7 @@
           h('b', null, r.title),
           h('small', null, game.name + (summary(game, r.data) ? ' · ' + summary(game, r.data) : '')),
           h('span', { class: 'mk-author' }, App.profile.avatar(r.avatar, 20), r.author),
+          S.ratingLine ? S.ratingLine(r.rating, +r.ratings || 0) : null,
           h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes'))));
     }
     load(true);
@@ -452,6 +487,11 @@
       } }, icon(liked ? 'starFill' : 'star'), T('Like', 'Like'), likes);
       const pct = c.plays ? Math.round((c.finishes / c.plays) * 100) : null;
       const board = Array.isArray(c.board) ? c.board : null;
+      // ratings: only on a server that has them (sk_creation_get then returns 'ratings'), and only after playing it
+      const rated = c.ratings !== undefined && S.rateBox;
+      const ratingEl = h('b', null, c.ratings ? Number(c.rating).toFixed(1) + ' (' + c.ratings + ')' : '–');
+      const tagsEl = h('div', null, rated ? S.tagChips(c.tags) : null);
+      const lotwNow = App.votes && App.votes.lotw.current();
       box.replaceChildren(
         h('div', { class: 'mk-detail' },
           thumb(game, c.data, 'lg'),
@@ -459,16 +499,25 @@
             h('h1', { class: 'mk-h1' }, c.title),
             h('p', { class: 'sub' }, game.name + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
             h('p', { class: 'mk-author' }, App.profile.avatar(c.avatar, 20), T('Made by ', 'Gemaakt door ') + c.author + ' · ' + ago(c.created_at)),
+            lotwNow && lotwNow.code === code ? h('p', { class: 'lotw-badge' }, icon('trophy'), T('Level of the week', 'Level van de week') + (App.votes.lotw.done() ? T(' · finished', ' · uitgespeeld') : T(` · +${PR.LOTW_XP} XP the first time this week`, ` · +${PR.LOTW_XP} XP de eerste keer deze week`))) : null,
             c.hidden ? h('p', { class: 'pg-note warn' }, T('Hidden from the gallery after reports. The team will take a look.', 'Verborgen uit de galerij na meldingen. Het team kijkt ernaar.')) : null)),
         h('div', { class: 'stats mk-detail-stats' },
           h('div', null, h('span', null, T('Played', 'Gespeeld')), h('b', null, String(c.plays || 0))),
           h('div', null, h('span', null, T('Finished', 'Uitgespeeld')), h('b', null, String(c.finishes || 0) + (pct != null ? ' (' + pct + '%)' : ''))),
+          rated ? h('div', null, h('span', null, T('Rating', 'Beoordeling')), ratingEl) : null,
           h('div', null, h('span', null, 'Likes'), h('b', null, String(c.likes || 0)))),
+        tagsEl,
         me && me.finished ? h('p', { class: 'pg-note' }, icon('check'), ' ', T('You finished this one', 'Jij hebt deze uitgespeeld') + (me.score != null && game.score ? ' · ' + PR.formatScore(game, me.score) : '')) : null,
         h('div', { class: 'actions mk-actions' },
           h('button', { class: 'btn primary lg', onclick: () => S.go('#/play/' + code) }, icon('play'), T('Play', 'Spelen')),
           likeBtn,
           h('button', { class: 'btn', onclick: () => App.share({ title: c.title, text: T(`Play "${c.title}" in Playdeck, made by ${c.author}`, `Speel "${c.title}" in Playdeck, gemaakt door ${c.author}`), url: location.origin + location.pathname + '#/c/' + code }) }, icon('share'), T('Share', 'Delen'))),
+        rated && me ? (me.played ? S.rateBox(me, (stars, tags) => C.online.rate(code, stars, tags), (r) => {
+          if (!r) return;
+          Object.assign(c, { rating: r.rating, ratings: r.ratings, tags: r.tags });
+          ratingEl.textContent = r.ratings ? Number(r.rating).toFixed(1) + ' (' + r.ratings + ')' : '–';
+          tagsEl.replaceChildren(S.tagChips(r.tags) || '');
+        }) : h('p', { class: 'pg-note' }, T('Play it to rate it.', 'Speel hem om hem te beoordelen.'))) : null,
         board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), App.profile.avatar(b.avatar, 20), h('b', null, b.name), h('span', { class: 'sc' }, PR.formatScore(game, b.score)))))) : null,
         h('div', { class: 'mk-foot' },
           h('button', { class: 'linkish', onclick: () => { const d = C.remix(game, c.data, c.title); S.go('#/edit/' + d.id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')),
@@ -560,10 +609,18 @@
   function finishCustom(game, ctx, o, c, code) {
     const hasScore = game.score && o.score != null;
     const win = o.win === undefined && hasScore ? true : !!o.win;
-    const prog = PR.record({ game: game.id, mode: 'custom', win, score: o.score, hints: o.hints || 0, options: o.options });
+    // the level of the week: a bonus the first time you finish it in its week (js/shell/votes.js)
+    const lotw = !!(win && code && App.votes && App.votes.lotw.claim(code));
+    const prog = PR.record({ game: game.id, mode: 'custom', win, score: o.score, hints: o.hints || 0, options: o.options, lotw });
     S.meta.played(game.id, win);
     if (win) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else App.sfx.lose();
     if (win && code && C.online.enabled()) C.online.finish(code, game, hasScore ? o.score : null).catch(() => {});
+    // rate it right away, on a server that has ratings (its data then carries 'ratings'), with your earlier rating filled in
+    let rate = null;
+    if (code && c.ratings !== undefined && S.rateBox && C.online.enabled()) {
+      rate = S.rateBox(null, (stars, tags) => C.online.rate(code, stars, tags), (r) => { if (r && cache[code]) Object.assign(cache[code], { rating: r.rating, ratings: r.ratings, tags: r.tags }); });
+      C.online.me(code).then((m) => { if (m && rate.isConnected) rate.set(m); }).catch(() => {});
+    }
     App.modal((close) => [
       S.art(win ? 'trophy' : 'x', 'ico-art'),
       h('h2', null, win ? T('Solved!', 'Gelukt!') : T('Not this time', 'Deze keer niet')),
@@ -571,6 +628,9 @@
       o.text ? h('p', { class: 'sub', html: o.text }) : null,
       hasScore ? h('div', { class: 'stats' }, h('div', null, h('span', null, T('Score', 'Score')), h('b', null, PR.formatScore(game, o.score)))) : null,
       S.xpBar ? S.xpBar(prog) : null,
+      lotw ? h('p', { class: 'sub lotw-note' }, icon('trophy'), T(`Level of the week: includes a bonus of +${PR.LOTW_XP} XP`, `Level van de week: inclusief een bonus van +${PR.LOTW_XP} XP`)) : null,
+      prog.newAch && prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+      rate,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => { close(); S.remount(); } }, icon('restart'), T('Again', 'Opnieuw')),
         h('button', { class: 'btn primary', onclick: () => { close(); S.go(code ? '#/c/' + code : '#/gallery'); } }, code ? T('Like or share', 'Liken of delen') : T('Gallery', 'Galerij'))),
