@@ -46,7 +46,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-list { gap: 10px; }
 .bd-row { position: relative; padding: 10px; border-radius: var(--r); transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
 /* pressing the play button does not press the whole card */
-.bd-row:active:not(:has(.btn:active)) { transform: translateY(3px); box-shadow: none; }
+.bd-row:active:not(:has(.btn:active, .bd-row-more:active)) { transform: translateY(3px); box-shadow: none; }
 .bd-row .bd-tile { width: 46px; height: 46px; font-size: 21px; transition: transform .14s var(--ease); }
 @media (hover: hover) {
   .bd-row:hover { transform: translateY(-2px); box-shadow: var(--toy-up); }
@@ -57,7 +57,8 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-row .mk-row-main:focus-visible { outline: none; }
 .bd-row:has(.mk-row-main:focus-visible) { outline: 3px solid color-mix(in srgb, var(--hi) 80%, transparent); outline-offset: 2px; }
 .bd-row .mk-row-main b { font: 850 16.5px/1.25 var(--round); }
-.bd-row .btn { position: relative; z-index: 1; }
+.bd-row .btn, .bd-row .bd-row-more { position: relative; z-index: 1; }
+.bd-row .bd-row-more { flex: none; margin-left: -4px; }
 .bd-row.busy .bd-tile { animation: bd-bob 1.2s ease-in-out infinite; }
 @keyframes bd-bob { 50% { transform: translateY(-3px) rotate(-4deg); } }
 .bd-row .btn-label { margin-left: 2px; }
