@@ -10,7 +10,8 @@
        apply(state, move) → state                    // pure: return a new state
        result(state) → null | { winner: index | -1 } // -1 = draw
        evaluate?(state, player) → number             // for the default AI (minimax)
-       ai?(state, level, rng) → move                 // custom AI (overrides minimax)
+       ai?(state, level, rng, ctl) → move | Promise<move> // custom AI (overrides minimax); an AI that thinks in
+                                                     // time slices returns a Promise and stops once ctl.cancelled
        autoPass?: true                               // with no moves the turn passes automatically (Reversi)
        pass?(state) → state                          // how a turn is passed
        valid?(state, move) → bool                    // for games with too many moves to enumerate (Woordbord);
@@ -213,6 +214,9 @@
       // without the tune values, see js/shell/replay.js
       const rec = { g: game.id, s: seed, o: Object.fromEntries(Object.entries(options).filter(([k]) => k !== 'tune')), p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
       let over = false, last = null, busy = false, undos = 0, played = 0;
+      // a thinking AI (rules.ai returning a Promise) stops when the round is left or restarted
+      const aiCtl = { cancelled: false };
+      ctx.cleanup(() => (aiCtl.cancelled = true));
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
 
@@ -285,9 +289,16 @@
         if (over || !p.ai) return;
         busy = true; render();
         ctx.timeout(() => {
-          const m = rules.ai ? rules.ai(state, cfg.level, ctx.rng) : minimaxAI(rules, state, cfg.level, ctx.rng);
-          busy = false;
-          if (m != null) play(m, false); else render();
+          const from = state;
+          const m = rules.ai ? rules.ai(state, cfg.level, ctx.rng, aiCtl) : minimaxAI(rules, state, cfg.level, ctx.rng);
+          const done = (mv) => {
+            if (aiCtl.cancelled || from !== state || over) return;
+            busy = false;
+            if (mv != null) play(mv, false); else render();
+          };
+          // an AI that thinks in small time slices returns a Promise (Go), so the page never freezes
+          if (m && typeof m.then === 'function') m.then(done, (e) => { console.error(e); done(null); });
+          else done(m);
         }, 380 + ctx.rand(320));
       }
       function end(r, quiet) {

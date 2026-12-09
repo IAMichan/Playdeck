@@ -299,7 +299,8 @@ App.registerBoardGame({
     apply(state, move) → state                    // pure: return a new state
     result(state) → null | { winner: index | -1 } // -1 = draw
     evaluate?(state, player) → number             // for the default AI (minimax)
-    ai?(state, level, rng) → move                 // custom AI (overrides minimax)
+    ai?(state, level, rng, ctl) → move | Promise  // custom AI (overrides minimax); an AI that thinks in time
+                                                  // slices returns a Promise and stops once ctl.cancelled (Go)
     autoPass?: true                               // with no moves the turn passes automatically (Reversi)
     pass?(state) → state                          // how a turn is passed
     valid?(state, move) → bool                    // for games with too many moves to enumerate
