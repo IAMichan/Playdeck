@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors } from './helpers.mjs';
+import { stubVotes, watchErrors } from './helpers.mjs';
+
+// the vote totals and level of the week load a moment after every start: keep them off the real server
+test.beforeEach(async ({ page }) => { await stubVotes(page); });
 
 /* Installations from before the rename have progress under 'speelkamer:' with Dutch ids, categories, option values
    and achievement ids. js/core/legacy.js converts it once; puzzles must stay exactly the same. */

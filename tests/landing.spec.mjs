@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { gameIds, watchErrors } from './helpers.mjs';
+import { gameIds, stubVotes, watchErrors } from './helpers.mjs';
+
+// the vote totals and level of the week load a moment after every start: keep them off the real server
+test.beforeEach(async ({ page }) => { await stubVotes(page); });
 
 test('a new visitor first sees the welcome page with all games', async ({ page }) => {
   const errors = watchErrors(page);
