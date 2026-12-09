@@ -64,13 +64,18 @@
   D.on(syncWake);
 
   /* ---------- the keep-screen-on button (top bar of a game) and both buttons in a game's Settings dialog ---------- */
-  const ICON_WAKE = '<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="11" r="2.6"/><path d="M12 5.6v.8M12 15.6v.8M7.6 11h.8M15.6 11h.8"/>';
+  // the common "keep awake" sign: a cup of coffee. On: it steams; off: it has gone cold (no steam).
+  // (not a sun and moon: those are the theme toggle, js/shell/chrome.js)
+  const ICON_WAKE = '<path d="M3.5 9h13v5.5a5.5 5.5 0 0 1-5.5 5.5H9a5.5 5.5 0 0 1-5.5-5.5z"/><path d="M16.5 10.5h1.5a3 3 0 0 1 0 6h-1.5"/><path d="M7.5 6.5c-1.2-1.2 1.2-2.3 0-4.5M11.5 6.5c-1.2-1.2 1.2-2.3 0-4.5" stroke-width="2"/>';
+  const ICON_SLEEP = '<path d="M3.5 9h13v5.5a5.5 5.5 0 0 1-5.5 5.5H9a5.5 5.5 0 0 1-5.5-5.5z"/><path d="M16.5 10.5h1.5a3 3 0 0 1 0 6h-1.5"/>';
+  const wakeIcon = (on) => App.svg(on ? ICON_WAKE : ICON_SLEEP);
   function paintWake(b) {
     const on = D.get().wake, label = on ? T('Screen stays on (tap to turn off)', 'Scherm blijft aan (tik om uit te zetten)') : T('Keep screen on', 'Scherm aan houden');
     b.title = label;
     b.setAttribute('aria-label', T('Keep screen on', 'Scherm aan houden'));
     b.setAttribute('aria-pressed', String(on));
     b.classList.toggle('on', on);
+    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.replaceChildren(wakeIcon(on)); }
   }
   /** Toggles "Keep screen on" (the same setting as in Settings); null where the browser has no Screen Wake Lock. */
   S.wakeBtn = function () {
@@ -79,7 +84,7 @@
       const on = !D.get().wake;
       D.set({ wake: on });
       App.toast(on ? T('The screen stays on during games', 'Het scherm blijft aan tijdens spellen') : T('The screen may dim again', 'Het scherm mag weer dimmen'));
-    } }, App.svg(ICON_WAKE));
+    } });
     paintWake(b);
     return b;
   };
@@ -91,8 +96,15 @@
     if (!fs && !wk) return null;
     const fsBtn = fs ? h('button', { type: 'button', class: 'btn gd-fs', 'aria-pressed': String(FS.active()), onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } },
       App.svg(ICON_ENTER), FS.active() ? T('Exit full screen', 'Volledig scherm sluiten') : T('Full screen', 'Volledig scherm')) : null;
-    const wkBtn = wk ? h('button', { type: 'button', class: 'btn gd-wake', 'aria-pressed': String(D.get().wake), onclick: () => { D.set({ wake: !D.get().wake }); wkBtn.setAttribute('aria-pressed', String(D.get().wake)); } },
-      App.svg(ICON_WAKE), T('Keep screen on', 'Scherm aan houden')) : null;
+    const wkLabel = h('span'), wkPaint = () => {
+      const on = D.get().wake;
+      wkBtn.setAttribute('aria-pressed', String(on));
+      wkBtn.firstChild.replaceWith(wakeIcon(on));
+      wkLabel.textContent = on ? T('Screen stays on', 'Scherm blijft aan') : T('Screen may dim', 'Scherm mag dimmen');
+    };
+    const wkBtn = wk ? h('button', { type: 'button', class: 'btn gd-wake', 'aria-label': T('Keep screen on', 'Scherm aan houden'), onclick: () => { D.set({ wake: !D.get().wake }); wkPaint(); } },
+      wakeIcon(false), wkLabel) : null;
+    if (wkBtn) wkPaint();
     return h('div', { class: 'gs-display', role: 'group', 'aria-label': T('Screen', 'Scherm') }, fsBtn, wkBtn);
   };
 
