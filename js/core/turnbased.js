@@ -458,7 +458,7 @@
         ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
         return;
       }
-      if (!net) { root.append(h('p', { class: 'g-msg' }, T('No connection.', 'Geen verbinding.'))); return; }
+      if (!net) { root.append(App.shell.placeholder({ big: true, art: 'wifi', text: T('No connection.', 'Geen verbinding.') })); return; }
       const me = App.profile.active();
       const meP = { name: me.name, avatar: me.avatar, color: me.color, local: true };
       const them = { name: s.opponent || T('Opponent', 'Tegenstander'), avatar: s.opponentAvatar || '🙂', color: rival(me.color), remote: true };

@@ -161,6 +161,23 @@
   /** Illustrated tile (or standalone shape) as <span class="ui-art">. */
   S.art = (name, cls, col) => h('span', { class: 'ui-art ' + (cls || ''), 'aria-hidden': 'true' },
     App.svg(FREE[name] || A[name] || fallback(name, col), null, '0 0 48 48'));
+  /**
+   * Placeholder for an empty list, an offline or missing feature, or an error: an illustrated tile
+   * tilted in a dashed slot, a title, a line of text and optional buttons.
+   *   S.placeholder({ art, color, title, text, actions, big, alert, cls })
+   * art: an S.art name (or a line icon name; color picks its tile colour). big: centred, for a whole page.
+   * alert: announced as an error (role="alert"). actions: one node or an array of nodes (usually .btn).
+   */
+  S.placeholder = (o) => {
+    o = o || {};
+    const acts = [].concat(o.actions || []).filter(Boolean);
+    return h('div', { class: 'placeholder' + (o.big ? ' big' : '') + (o.cls ? ' ' + o.cls : ''), role: o.alert ? 'alert' : null },
+      o.art === false ? null : h('span', { class: 'placeholder-slot' }, S.art(o.art || 'star', 'placeholder-art', o.color)),
+      h('div', { class: 'placeholder-body' },
+        o.title ? h('b', null, o.title) : null,
+        o.text ? h('p', null, o.text) : null,
+        acts.length ? h('div', { class: 'placeholder-actions' }, acts) : null));
+  };
   /** Achievement as a medal; not yet earned turns grey via CSS (.ui-medal.off). */
   S.medal = (name, got) => h('span', { class: 'ui-art ui-medal' + (got === false ? ' off' : ''), 'aria-hidden': 'true' }, App.svg(medalSvg(name), null, '0 0 48 48'));
 })(window.App);

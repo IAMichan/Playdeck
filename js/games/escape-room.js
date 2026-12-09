@@ -931,7 +931,7 @@
     function solo() {
       stageEl = h('div', { class: 'er' });
       root.appendChild(stageEl);
-      if (validateRoom(ctx.custom).length) { put(stageEl, h('div', { class: 'empty' }, h('p', null, T('This escape room is damaged.', 'Deze escaperoom is beschadigd.')))); return; }
+      if (validateRoom(ctx.custom).length) { put(stageEl, ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This escape room is damaged.', 'Deze escaperoom is beschadigd.') })); return; }
       const me = App.profile.active();
       const cr = ctx.session.creation;
       const W = customWorld(ctx.custom, ctx.seed, cr && cr.title);

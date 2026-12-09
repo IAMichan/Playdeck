@@ -28,7 +28,7 @@ for (const id of gameIds) {
     for (const route of routes) {
       await page.goto('./' + route);
       await page.waitForTimeout(300);
-      await expect(page.locator('.empty', { hasText: "couldn't start" }), route).toHaveCount(0);
+      await expect(page.locator('.placeholder', { hasText: "couldn't start" }), route).toHaveCount(0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow, `${route} scrolls horizontally`).toBeLessThanOrEqual(1);
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));

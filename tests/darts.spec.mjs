@@ -16,14 +16,20 @@ async function open(page, hash = '#/') {
 async function throwAt(page, target) {
   const wrap = page.locator('.dt-wrap');
   await expect(wrap).toHaveAttribute('data-ready', '1');
-  const box = await page.locator('.dt-wrap canvas').boundingBox();
+  const before = Number((await wrap.getAttribute('data-thrown')) || 0);
+  const canvas = page.locator('.dt-wrap canvas');
   const p = target === 'miss' ? { x: 6, y: 6 } : await page.evaluate((t) => App.dartsRules.aimPoint(t), target);
   const { W, H } = await page.evaluate(() => App.dartsRules);
-  await page.mouse.move(box.x + (p.x / W) * box.width, box.y + (p.y / H) * box.height);
+  // hover() waits until the board stands still: a box measured just before a layout shift (the message under the
+  // board changes) put the press next to the board, and no dart was thrown
+  const box = await canvas.boundingBox();
+  await canvas.hover({ position: { x: (p.x / W) * box.width, y: (p.y / H) * box.height } });
   await page.mouse.down();
   await page.waitForTimeout(40);
   await page.mouse.up();
-  await expect(wrap).toHaveAttribute('data-ready', '0'); // the dart is on its way
+  // the dart left: counted on the board (the game also sets data-ready to 0 right away, so the next throw waits
+  // for the board to be ready again)
+  await expect.poll(() => wrap.getAttribute('data-thrown').then(Number)).toBeGreaterThan(before);
 }
 /** Single-segment plan to get from `left` to exactly 0 without busting. */
 const plan = (left) => ({ n: Math.min(20, left), mult: 1 });

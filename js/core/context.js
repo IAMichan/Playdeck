@@ -91,14 +91,16 @@
     const assistChanged = () => { if (hooks.assist) hooks.assist(); };
     const ctx = {
       game, root, h, put(el, ...kids) { el.replaceChildren(); App.append(el, kids); return el; }, svg: App.svg, icon: App.icon,
+      /** Placeholder for something empty, missing or damaged (S.placeholder in js/shell/uiart.js). */
+      placeholder: (o) => App.shell.placeholder(o),
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked, zen,
       players: session.players || null, net: session.net || session.room || null, room: session.room || null,
       /** Drop-in 2..6 player Nearby + Online multiplayer component (js/core/room.js). */
       multiplayer(cfg, container) {
         // the Sandbox is a round of your own: no rooms, or other players would get rules they never chose (and results that count)
         if (sandbox) {
-          const el = h('div', { class: 'empty' }, h('p', null, T("Playing together isn't possible in the Sandbox: there everything is only for you.", 'Samen spelen kan niet in de zandbak: daar is alles alleen voor jou.')),
-            h('button', { class: 'btn', onclick: () => App.go('#/' + game.id) }, T('Normal game', 'Normaal spel')));
+          const el = App.shell.placeholder({ big: true, art: 'users', color: '#2E9C9A', text: T("Playing together isn't possible in the Sandbox: there everything is only for you.", 'Samen spelen kan niet in de zandbak: daar is alles alleen voor jou.'),
+            actions: h('button', { class: 'btn', onclick: () => App.go('#/' + game.id) }, T('Normal game', 'Normaal spel')) });
           (container || root).appendChild(el);
           return { showLobby() {}, stop() {} };
         }

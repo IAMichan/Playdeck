@@ -84,10 +84,10 @@ test('Explain hints can be switched off in the game settings: a hint then fills 
   await skipIntros(page);
   await page.goto('./#/sudoku');
   await page.locator('.game-top .icon-btn[aria-label="Game settings"]').click();
-  const row = page.locator('label.toggle', { hasText: 'Explain hints' });
-  await expect(row.locator('input')).toBeChecked();
+  const row = page.getByRole('button', { name: /Explain hints/ });
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
   await row.click();
-  await expect(row.locator('input')).not.toBeChecked();
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => App.profile.get('hintx:sudoku', true))).toBe(false);
   await page.keyboard.press('Escape');
   await expect(page.locator('.modal-bg')).toHaveCount(0);

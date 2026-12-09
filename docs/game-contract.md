@@ -159,6 +159,7 @@ the loader simply loads every game at startup.
 | `ctx.onHint(fn)`, `ctx.canHint(bool)`, `ctx.hintsUsed` | With `hints`: the Hint button and H call `fn`; return `false` when there was no hint to give (not counted). Counted hints go into `ctx.finish` when you pass no `hints` yourself |
 | `ctx.zen` | `true` in a Zen round: drop time limits, move limits and fail states (see Zen mode) |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
+| `ctx.placeholder({ art, title, text, actions, big, alert })` | The shared placeholder for something empty, missing or damaged, e.g. a custom level that no longer validates (`S.placeholder` in `js/shell/uiart.js`) |
 
 ## Keyboard and controller
 

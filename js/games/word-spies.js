@@ -383,7 +383,7 @@
       const S = App.shell;
       // Make: a word list someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
       const custom = ctx.custom ? (validateWords(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This word list is damaged and cannot be played.', 'Deze woordenlijst is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This word list is damaged and cannot be played.', 'Deze woordenlijst is beschadigd en kan niet gespeeld worden.') })); return; }
 
       /* ---------- the key on a handler's own phone ---------- */
 

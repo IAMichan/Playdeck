@@ -200,7 +200,7 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
-- The startup budget in `tools/check.mjs` is now 1056 kB (was 1040 kB): explained hints and the loader for game votes
+- The startup budget in `tools/check.mjs` is now 1064 kB (was 1044 kB): explained hints and the loader for game votes
   and gallery ratings start with the app.
 - The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the
   keyboard and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators

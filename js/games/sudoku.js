@@ -549,7 +549,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a sudoku someone made themselves
-      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This sudoku is damaged and cannot be played.', 'Deze sudoku is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (ctx.custom && !custom) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This sudoku is damaged and cannot be played.', 'Deze sudoku is beschadigd en kan niet gespeeld worden.') })); return; }
       const fixed = isLevel || !!custom;
       const v0 = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const v = ctx.zen && v0 !== 'mini' ? 'std' : v0; // Zen: no fail state, so no time race or flawless
