@@ -51,7 +51,12 @@ const SAFE_VALUE = /^[\w\s.,#%()+\-/]*$/;
 /** The SVG in a model's answer, rebuilt with only the allowed elements and attributes; null when there is none. */
 export function cleanSvg(text) {
   if (typeof text !== 'string') return null;
-  const m = text.replace(/<!--[\s\S]*?-->/g, '').match(/<svg\b[\s\S]*<\/svg\s*>/i);
+  // comments out, again until none is left (a comment inside a comment would otherwise leave a new one behind);
+  // the result is rebuilt from allowed tags below anyway, so text between them never reaches the output
+  let plain = text, prev;
+  do { prev = plain; plain = plain.replace(/<!--[\s\S]*?-->/g, ''); } while (plain !== prev);
+  plain = plain.replace(/<!--/g, '');
+  const m = plain.match(/<svg\b[\s\S]*<\/svg\s*>/i);
   if (!m) return null;
   const out = [];
   const open = [];
