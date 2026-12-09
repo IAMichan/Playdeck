@@ -584,6 +584,30 @@
     ['kraken', 9], ['penguin', 9], ['ship', 9], ['time', 9], ['fairy', 10],
   ];
 
+  /* ---------- tune: the values players may change (App.tune in js/core/context.js) ----------
+     drag is a feel setting (how far you move the mouse before an element is picked up); the others only change in the
+     Sandbox. start needs a new round: the extra elements are the simplest ones, never the target of a challenge. */
+  const TUNE = [
+    { key: 'start', name: T('Elements at the start', 'Elementen bij de start'), desc: T('The four classics, plus the simplest elements made from them.', 'De vier basiselementen, plus de eenvoudigste elementen die je ervan maakt.'), min: 4, max: 40, step: 1, def: 4, restart: true },
+    { key: 'fail', name: T('Moves for a failed mix', 'Zetten voor een mislukte mix'), desc: T('What a mix that does not react costs.', 'Wat een mix die niet reageert kost.'), min: 0, max: 3, step: 1, def: 1 },
+    { key: 'hint', name: T('Moves per hint', 'Zetten per hint'), min: 0, max: 5, step: 1, def: 0 },
+    { key: 'drag', name: T('Drag distance', 'Sleepafstand'), desc: T('How far you move the mouse before an element is picked up.', 'Hoe ver je de muis beweegt voordat je een element oppakt.'), min: 3, max: 30, step: 1, def: 8, feel: true, fmt: (v) => `${v} px` },
+  ];
+  /** The elements in order of how simple they are: the roots, then what they make, and so on (catalog order within each round of mixing). */
+  let simplest = null;
+  function simplestOrder() {
+    if (simplest) return simplest;
+    const have = new Set(ROOTS);
+    simplest = ROOTS.slice();
+    for (let added = true; added;) {
+      const now = [];
+      for (const [a, b, res] of RECIPES) if (have.has(a) && have.has(b) && !have.has(res) && !now.includes(res)) now.push(res);
+      now.sort((x, y) => EL_ORDER[x] - EL_ORDER[y]).forEach((x) => { have.add(x); simplest.push(x); });
+      added = now.length > 0;
+    }
+    return simplest;
+  }
+
   const EXACT_PAR = Object.create(null);
   LEVELS.forEach(([id, p]) => { EXACT_PAR[id] = p; });
   CHALLENGE_POOL.forEach(([id, p]) => { EXACT_PAR[id] = p; });
@@ -874,7 +898,8 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-08',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the elements you start with and what failed mixes and hints cost. Under the gear: the drag distance.', 'Zandbak: speel met de elementen waarmee je begint en wat mislukte mixen en hints kosten. Onder het tandwiel: de sleepafstand.') }],
     desc: T('Combine Water, Fire, Earth and Air to discover 120 elements.', 'Combineer Water, Vuur, Aarde en Lucht en ontdek 120 elementen.'),
     tags: 'alchemy alchemie elements elementen combine craft ontdekken little alchemy science magie puzzel',
     badge: T('New', 'Nieuw'),
@@ -929,6 +954,7 @@
       <li><b>Uitdaging, Dagelijks &amp; Levels</b>: maak een specifiek doelelement in zo min mogelijk combinaties.</li></ul>
       <p>Gebruik <b>Hint</b> voor een zetje in de goede richting, of open <b>Recepten</b> om je ontdekkingen terug te zien. Op een toetsenbord geeft <b>H</b> een hint en wist <b>Esc</b> de werkbank.</p>`),
     css,
+    tune: TUNE,
     create: CREATE,
     levels: {
       count: LEVELS.length,
@@ -979,6 +1005,9 @@
       let moves = 0;
       let hintsUsed = 0;
       let done = false;
+      // the elements a round starts with: the four roots, or in the Sandbox maybe more (never the target, see below)
+      const nStart = custom ? ROOTS.length : ctx.tune('start');
+      const startWith = (skip) => simplestOrder().filter((id) => id !== skip).slice(0, nStart);
 
       if (custom) {
         targetId = custom.target;
@@ -988,7 +1017,7 @@
         const lockedTarget = ctx.option('target', null);
         const st = ctx.load();
         const validSave = st && st.v === 1 && st.mode === 'target' && st.target && EL_MAP[st.target] &&
-          Array.isArray(st.discovered) && (!lockedTarget || st.target === lockedTarget);
+          Array.isArray(st.discovered) && (!lockedTarget || st.target === lockedTarget) && (st.start || ROOTS.length) === nStart;
         if (validSave) {
           targetId = st.target;
           discovered = st.discovered.filter((id) => EL_MAP[id]);
@@ -1003,13 +1032,17 @@
             const pick = CHALLENGE_POOL[ctx.rand(CHALLENGE_POOL.length)];
             targetId = pick[0];
           }
+          if (nStart > ROOTS.length) discovered = startWith(targetId);
         }
-        targetPar = EXACT_PAR[targetId] || (planTo(new Set(ROOTS), targetId) || []).length || 5;
+        targetPar = nStart > ROOTS.length ? (planTo(new Set(startWith(targetId)), targetId) || []).length || 1
+          : EXACT_PAR[targetId] || (planTo(new Set(ROOTS), targetId) || []).length || 5;
         if (discovered.includes(targetId)) done = true;
       } else {
-        // Free play persists in profile stats so switching to Challenge/Daily never wipes it
-        const col = ctx.stat('collection', null);
-        if (col && col.v === 1 && Array.isArray(col.discovered)) {
+        // Free play persists in profile stats so switching to Challenge/Daily never wipes it; the Sandbox has its own
+        // collection in its own save, so it never touches the real one
+        const col = ctx.sandbox ? ctx.load() : ctx.stat('collection', null);
+        if (ctx.sandbox && !(col && col.v === 1 && col.mode === 'free' && col.start === nStart && Array.isArray(col.discovered))) discovered = startWith(null);
+        else if (col && col.v === 1 && Array.isArray(col.discovered)) {
           discovered = col.discovered.filter((id) => EL_MAP[id]);
           ROOTS.forEach((r) => { if (!discovered.includes(r)) discovered.unshift(r); });
           recipesFound = Array.isArray(col.recipes) ? col.recipes : [];
@@ -1033,7 +1066,9 @@
 
       function persist() {
         if (isTarget) {
-          ctx.save({ v: 1, mode: 'target', target: targetId, discovered, recipes: recipesFound, moves, hints: hintsUsed });
+          ctx.save({ v: 1, mode: 'target', target: targetId, discovered, recipes: recipesFound, moves, hints: hintsUsed, start: nStart });
+        } else if (ctx.sandbox) {
+          ctx.save({ v: 1, mode: 'free', start: nStart, discovered, recipes: recipesFound, moves });
         } else {
           ctx.setStat('collection', { v: 1, discovered, recipes: recipesFound, moves });
           ctx.setStat('found', discovered.length);
@@ -1182,9 +1217,9 @@
         if (done) return;
         slotA = a;
         slotB = b;
-        moves++;
         const k = pairKey(a, b);
         const res = PAIR_MAP[k] || null;
+        moves += res && !ban.has(res) ? 1 : ctx.tune('fail'); // a mix that does not react costs 1 move, or the Sandbox value
 
         if (res && ban.has(res)) {
           lastRes = { kind: 'nope', a, b };
@@ -1308,13 +1343,20 @@
         return best;
       }
 
+      /** A hint is counted, and in the Sandbox it may cost moves too. */
+      function useHint() {
+        hintsUsed++;
+        moves += ctx.tune('hint');
+        updateStats();
+        persist();
+      }
+
       function onHint() {
         if (done) return;
         if (activeHint && !discSet.has(activeHint.res) && discSet.has(activeHint.a) && discSet.has(activeHint.b)) {
           if (activeHint.stage === 1) {
             activeHint.stage = 2;
-            hintsUsed++;
-            persist();
+            useHint();
           }
         } else {
           const next = findNextHint();
@@ -1323,8 +1365,7 @@
             return;
           }
           activeHint = { a: next.a, b: next.b, res: next.res, stage: 1 };
-          hintsUsed++;
-          persist();
+          useHint();
         }
         ctx.sfx.soft();
         ctx.vibrate(8);
@@ -1407,9 +1448,9 @@
             ctx.btn(T('Cancel', 'Annuleren'), close),
             ctx.btn(T('Reset', 'Resetten'), () => {
               close();
-              discovered = ROOTS.slice();
+              discovered = ctx.sandbox ? startWith(null) : ROOTS.slice();
               discSet.clear();
-              ROOTS.forEach((r) => discSet.add(r));
+              discovered.forEach((r) => discSet.add(r));
               recipesFound = [];
               recKeySet.clear();
               recentSet.clear();
@@ -1555,7 +1596,7 @@
       ctx.on(window, 'pointermove', (e) => {
         if (!drag) return;
         if (!drag.started) {
-          if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
+          if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < ctx.tune('drag')) return;
           drag.started = true;
           const item = EL_MAP[drag.id];
           drag.ghost = h('div', { class: 'al-ghost' },

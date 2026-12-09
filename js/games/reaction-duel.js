@@ -89,6 +89,16 @@
     ['green', 'stroop', 'shapes', 'stars', 'sum', 'wordcolor', 'arrows', 'fruit'],
   ];
   const sec = (ms) => { const v = String(Math.round(ms / 100) / 10); return T(v, v.replace('.', ',')); };
+  const secs = (ms) => sec(ms) + ' s';
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  /* Sandbox values (docs/game-contract.md), for the party game on one device. The solo levels keep their own target times. */
+  const TUNE = [
+    { key: 'gap', name: T('Picture time', 'Tijd per plaatje'), desc: T('How long each picture stays before the next one.', 'Hoe lang elk plaatje blijft staan voor het volgende komt.'), min: 500, max: 2500, step: 50, def: 1050, fmt: secs },
+    { key: 'late', name: T('Time to react', 'Tijd om te reageren'), desc: T('How long you have to tap once the right one shows.', 'Hoe lang je hebt om te tikken als de goede verschijnt.'), min: 0.4, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'ready', name: T('Pause between rounds', 'Pauze tussen rondes'), desc: T('How long the task is shown before the round starts.', 'Hoe lang de opdracht te zien is voordat de ronde begint.'), min: 600, max: 5000, step: 100, def: 2100, fmt: secs },
+    { key: 'wait', name: T('Random wait for green', 'Willekeurige wachttijd op groen'), desc: T('Up to how much extra time the light may take to turn green.', 'Tot hoeveel extra tijd het lampje nodig mag hebben om groen te worden.'), min: 0, max: 8000, step: 100, def: 3200, fmt: secs },
+    { key: 'foul', name: T('Penalty for a wrong tap', 'Straf voor fout tikken'), desc: T('Points lost for tapping too early or on the wrong one.', 'Punten die je kwijtraakt als je te vroeg of fout tikt.'), min: 0, max: 3, step: 1, def: 1 },
+  ];
   function rdLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const pool = LV_WORLDS[w];
@@ -107,6 +117,8 @@
   App.register({
     id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') }],
+    tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
     duel: false,
@@ -268,7 +280,7 @@
           const t = taskName();
           setTask(T('Round ', 'Ronde ') + round + (solo ? T(' of ', ' van ') + solo.rounds : ''));
           setCard(`<div class="info"><b>${TASKS[t].title}</b><span>${T('Ready…', 'Klaar…')}</span></div>`);
-          ctx.timeout(() => { if (my === token) run(t, my); }, 2100);
+          ctx.timeout(() => { if (my === token) run(t, my); }, ctx.tune('ready'));
         }
 
         function run(t, my) {
@@ -276,12 +288,13 @@
           setTask(TASKS[t].title);
           if (t === 'green') {
             setCard(stimGreen(false));
-            ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500); }, 1300 + ctx.rng.next() * 3200);
+            ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500 * ctx.tune('late')); }, 1300 + ctx.rng.next() * ctx.tune('wait'));
             return;
           }
           const make = STIM[t] || stimStroop;
           const hit = 2 + ctx.rand(5); // which picture is the hit
-          const gap = t === 'stars' || t === 'arrows' || t === 'sum' ? 1250 : 1050;
+          // read once per round: the slow tasks (counting, sums) get 200 ms more
+          const gap = ctx.tune('gap') + (t === 'stars' || t === 'arrows' || t === 'sum' ? 200 : 0);
           let k = 0;
           const show = () => {
             if (my !== token) return;
@@ -289,7 +302,7 @@
             target = isT;
             setCard(make(isT));
             k++;
-            if (isT) { stimT = performance.now(); timeoutRound(my, solo ? solo.limit : gap + 500); return; }
+            if (isT) { stimT = performance.now(); timeoutRound(my, solo ? solo.limit : (gap + 500) * ctx.tune('late')); return; }
             ctx.timeout(show, gap);
           };
           show();
@@ -313,10 +326,11 @@
             out.add(i);
             fouls[i]++;
             if (solo) misses++;
-            else scores[i] = Math.max(0, scores[i] - 1);
+            else scores[i] = Math.max(0, scores[i] - ctx.tune('foul'));
             renderPips(i);
             zones[i].el.classList.add('foul');
-            setZoneCard(i, '<div class="msg" style="color:var(--p-red)">' + (solo ? T('Wrong', 'Fout') : T('Wrong, −1', 'Fout, −1')) + '</div>');
+            const pen = ctx.tune('foul');
+            setZoneCard(i, '<div class="msg" style="color:var(--p-red)">' + (solo || !pen ? T('Wrong', 'Fout') : T('Wrong, −' + pen, 'Fout, −' + pen)) + '</div>');
             ctx.sfx.bad(); ctx.vibrate(30);
             if (out.size >= N) {
               phase = 'done';
@@ -371,7 +385,7 @@
         zones.forEach((_, i) => renderPips(i));
         setTask(T('Get your finger ready', 'Leg je vinger klaar'));
         if (solo) setCard('<div class="info"><b>' + T('Get ' + solo.need + ' of ' + solo.rounds + ' rounds', 'Haal ' + solo.need + ' van ' + solo.rounds + ' rondes') + '</b><span>' + T('Tap each time within ' + sec(solo.limit) + ' seconds', 'Tik steeds binnen ' + sec(solo.limit) + ' seconde') + '</span></div>');
-        else setCard('<div class="info"><b>' + T('First to ' + goalN + ' points', 'Eerst tot ' + goalN + ' punten') + '</b><span>' + T('Too early or wrong costs a point', 'Te vroeg of fout kost een punt') + '</span></div>');
+        else setCard('<div class="info"><b>' + T('First to ' + goalN + ' points', 'Eerst tot ' + goalN + ' punten') + '</b><span>' + ({ 0: T('Too early or wrong: out for that round', 'Te vroeg of fout: die ronde lig je eruit'), 1: T('Too early or wrong costs a point', 'Te vroeg of fout kost een punt') }[ctx.tune('foul')] || T('Too early or wrong costs ' + ctx.tune('foul') + ' points', 'Te vroeg of fout kost ' + ctx.tune('foul') + ' punten')) + '</span></div>');
         ctx.timeout(nextRound, 1800);
       }
     },

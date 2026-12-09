@@ -68,9 +68,9 @@
   }
   /** Six words for the caught imposter's guess: the secret word and five from the same category.
       With a plain imposter the related word is one of them (tempting); an undercover imposter never sees their own word. */
-  function guessOptions(ctx, r, undercover) {
+  function guessOptions(ctx, r, undercover, n) {
     const others = lang()[r.cat].flat().filter((w) => w !== r.word && w !== r.decoy);
-    const pick = ctx.shuffle(others.slice()).slice(0, undercover ? 5 : 4);
+    const pick = ctx.shuffle(others.slice()).slice(0, undercover ? n - 1 : n - 2);
     if (!undercover) pick.push(r.decoy);
     pick.push(r.word);
     return ctx.shuffle(pick);
@@ -210,6 +210,15 @@
     icon: ICON,
     art: ART,
     players: { min: MIN, max: MAX },
+    // points and choices only change the game in the Sandbox; the suspense before the verdict is just drama
+    tune: [
+      { key: 'crew', name: T('Points for the crew', 'Punten voor de groep'), desc: T('What every crew member gets when the imposter is caught.', 'Wat elk groepslid krijgt als de imposter betrapt wordt.'), min: 0, max: 5, step: 1, def: 1 },
+      { key: 'imp', name: T('Points for the imposter', 'Punten voor de imposter'), desc: T('What an imposter gets for getting away.', 'Wat een imposter krijgt als hij ontsnapt.'), min: 0, max: 5, step: 1, def: 2 },
+      { key: 'steal', name: T('Points for a stolen win', 'Punten voor gestolen winst'), desc: T('What a caught imposter gets for guessing the word.', 'Wat een betrapte imposter krijgt als hij het woord raadt.'), min: 0, max: 6, step: 1, def: 3 },
+      { key: 'choices', name: T('Words to guess from', 'Woorden om uit te raden'), desc: T('How many words a caught imposter picks from. Fewer is easier.', 'Uit hoeveel woorden een betrapte imposter kiest. Minder is makkelijker.'), min: 2, max: 12, step: 2, def: 6 },
+      { key: 'two', name: T('2 imposters from', '2 imposters vanaf'), desc: T('From how many players you can pick 2 imposters.', 'Vanaf hoeveel spelers je 2 imposters kunt kiezen.'), min: 4, max: 12, step: 1, def: 6, restart: true, fmt: (v) => T(`${v} players`, `${v} spelers`) },
+      { key: 'drama', name: T('Suspense', 'Spanning'), desc: T('How long the phone waits before it says who the suspect is.', 'Hoe lang de telefoon wacht voordat hij zegt wie de verdachte is.'), min: 0.4, max: 4, step: 0.1, def: 1.5, feel: true, fmt: (v) => `${v.toFixed(1)} s` },
+    ],
     setup: true,
     surprise: false, // needs a group: not for 'Surprise me'
     online: false, // one phone that goes round
@@ -293,19 +302,20 @@
         if (p.avatar) return h('span', { class: 'imposter-av emoji' + (big ? ' big' : ''), 'aria-hidden': 'true' }, p.avatar);
         return h('span', { class: 'imposter-av' + (big ? ' big' : ''), 'aria-hidden': 'true', style: { background: 'var(' + COLS[i % COLS.length] + ')' } }, initial(p.name));
       }
-      const nImps = () => (G.players.length >= 6 ? (S.imps === '2' ? 2 : S.imps === 'rand' ? 1 + ctx.rand(2) : 1) : 1);
+      const two = () => ctx.tune('two'); // from this many players there may be 2 imposters
+      const nImps = () => (G.players.length >= two() ? (S.imps === '2' ? 2 : S.imps === 'rand' ? 1 + ctx.rand(2) : 1) : 1);
 
       /* ---------- setup ---------- */
       function setup() {
         const n = () => names.length;
         const impRow = h('div', { class: 'imposter-opt' });
-        const impInfo = () => (n() < 6 ? T('1 imposter. From 6 players you can pick 2.', '1 imposter. Vanaf 6 spelers kun je er 2 kiezen.')
+        const impInfo = () => (n() < two() ? T(`1 imposter. From ${two()} players you can pick 2.`, `1 imposter. Vanaf ${two()} spelers kun je er 2 kiezen.`)
           : S.imps === 'rand' ? T('Nobody knows if there are 1 or 2 imposters.', 'Niemand weet of er 1 of 2 imposters zijn.')
           : S.imps === '2' ? T('2 imposters: catching one of them is enough.', '2 imposters: één van hen betrappen is genoeg.')
           : T('1 imposter.', '1 imposter.'));
         let impBig = null;
         function drawImps() {
-          const big = n() >= 6;
+          const big = n() >= two();
           if (big === impBig) { impRow.lastChild.textContent = impInfo(); return; }
           impBig = big;
           const small = h('small', null, impInfo());
@@ -552,8 +562,8 @@
         const box = h('div', { class: 'imposter-card' }, av(i, true), sus);
         show(box);
         ctx.vibrate(20);
-        const delay = calm() ? 400 : 1500;
-        if (!calm()) { ctx.tone(392, 0.12, 'sine', 0.05); ctx.timeout(() => ctx.tone(440, 0.12, 'sine', 0.05), 450); ctx.timeout(() => ctx.tone(494, 0.12, 'sine', 0.05), 900); }
+        const delay = calm() ? 400 : ctx.tune('drama') * 1000;
+        if (!calm()) { ctx.tone(392, 0.12, 'sine', 0.05); ctx.timeout(() => ctx.tone(440, 0.12, 'sine', 0.05), delay * 0.3); ctx.timeout(() => ctx.tone(494, 0.12, 'sine', 0.05), delay * 0.6); }
         ctx.timeout(() => {
           const undercover = R.hint === 'under';
           sus.remove();
@@ -574,7 +584,7 @@
       function guess(i) {
         const undercover = R.hint === 'under';
         let picked = false;
-        const opts = guessOptions(ctx, R, undercover);
+        const opts = guessOptions(ctx, R, undercover, ctx.tune('choices'));
         const grid = h('div', { class: 'imposter-grid' }, opts.map((w) => h('button', { class: 'btn', type: 'button', onclick: (e) => {
           if (picked) return;
           picked = true;
@@ -596,8 +606,8 @@
         const plus = G.players.map(() => 0);
         G.players.forEach((_, i) => {
           const imp = R.imps.includes(i);
-          if (impWin && imp) plus[i] = res.type === 'steal' && i === res.voted ? 3 : 2;
-          else if (!impWin && !imp) plus[i] = 1;
+          if (impWin && imp) plus[i] = res.type === 'steal' && i === res.voted ? ctx.tune('steal') : ctx.tune('imp');
+          else if (!impWin && !imp) plus[i] = ctx.tune('crew');
         });
         plus.forEach((p, i) => { G.pts[i] += p; });
         if (impWin) { G.streak = 0; G.impWins++; } else { G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak); }

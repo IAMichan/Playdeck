@@ -41,6 +41,17 @@
   };
   const MAZE_IDS = Object.keys(MAZES);
   const MAZE_NAMES = { pillars: T('Pillars', 'Pilaren'), beams: T('Beams', 'Balken'), frame: T('Frame', 'Kader'), corners: T('Corners', 'Hoeken'), planks: T('Planks', 'Planken'), cross: T('Cross', 'Kruis'), rooms: T('Rooms', 'Kamers'), comb: T('Comb', 'Kam'), rings: T('Rings', 'Ringen'), dots: T('Dots', 'Stippen') };
+  /* Sandbox values (docs/game-contract.md). The editor and its check keep the fixed rules; only a running round reads these.
+     Steps are whole cells, so speed can never make the snake skip a wall. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'speed', name: T('Speed', 'Snelheid'), desc: T('How fast the snake moves.', 'Hoe snel de slang beweegt.'), min: 0.4, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'ramp', name: T('Speed-up', 'Versnelling'), desc: T('How much faster the snake gets with every point.', 'Hoeveel sneller de slang wordt bij elk punt.'), min: 0, max: 3, step: 0.1, def: 1, fmt: pct(1) },
+    { key: 'grow', name: T('Growth per apple', 'Groei per appel'), min: 1, max: 5, step: 1, def: 1, fmt: (v) => '+' + v },
+    { key: 'gold', name: T('Golden apple chance', 'Kans op een gouden appel'), desc: T('Only in Gold.', 'Alleen bij Goud.'), min: 0, max: 1, step: 0.05, def: 0.3, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'goldLife', name: T('Golden apple stays', 'Gouden appel blijft'), desc: T('Steps before a golden apple disappears.', 'Stappen voordat een gouden appel verdwijnt.'), min: 10, max: 120, step: 2, def: 42 },
+    { key: 'shrink', name: T('Shrink every', 'Krimpen na elke'), desc: T('Points between two shrinks, in Shrink.', 'Punten tussen twee keer krimpen, bij Krimp.'), min: 2, max: 15, step: 1, def: 6, fmt: (v) => T(v + ' points', v + ' punten') },
+  ];
   const PORTALS = [[{ x: 3, y: 3 }, { x: 13, y: 13 }], [{ x: 13, y: 3 }, { x: 3, y: 13 }]];
 
   /* 60 levels in six worlds. Everything is fixed per level: no randomness in the layout. */
@@ -304,7 +315,9 @@
       <ul><li><b>Goud</b>: soms verschijnt een gouden appel. Die is 3 punten waard, maar verdwijnt snel weer.</li><li><b>Portalen</b>: stap in een gekleurde ring en je komt uit bij de ring met dezelfde kleur.</li><li><b>Krimp</b>: na elke 6 punten groeit er een rand van stenen naar binnen.</li></ul>
       <p>In de <b>levels</b> haal je een vast aantal punten. Hoe sneller, hoe meer sterren.</p>`),
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') }],
     create: CREATE,
     levels: {
       count: 60,
@@ -375,7 +388,9 @@
       let snake = custom ? startCells(custom.start) : [{ x: 6, y: 8 }, { x: 5, y: 8 }, { x: 4, y: 8 }];
       let prev = snake.map((p) => ({ ...p }));
       let dir = custom ? DIR_IDS[custom.start[2]] : 'right', queue = [], food = null, score = 0, acc = 0, state = 'ready', deadT = 0, eatT = 0, t = 0;
-      const interval = speed ? () => Math.max(0.06, 0.17 - speed * 0.014 - score * 0.0025) : () => Math.max(0.065, 0.15 - score * 0.0035);
+      // read live, so the Sandbox sliders apply at once; at the defaults this is the plain formula
+      const interval = speed ? () => Math.max(0.06, 0.17 - speed * 0.014 - score * 0.0025 * ctx.tune('ramp')) / ctx.tune('speed') : () => Math.max(0.065, 0.15 - score * 0.0035 * ctx.tune('ramp')) / ctx.tune('speed');
+      let growLeft = 0; // extra cells still to grow (Sandbox: more than one per apple)
 
       function freeCells() {
         const free = [];
@@ -394,9 +409,9 @@
       }
       placeFood();
       function maybeGold() {
-        if (!hasGold || gold || ctx.rng.next() >= 0.3) return;
+        if (!hasGold || gold || ctx.rng.next() >= ctx.tune('gold')) return;
         const free = freeCells();
-        if (free.length) gold = Object.assign(ctx.pick(free), { life: 42 });
+        if (free.length) gold = Object.assign(ctx.pick(free), { life: ctx.tune('goldLife') });
       }
       function shrink() {
         if (shrinks >= 3) return;
@@ -485,25 +500,27 @@
         const eatsSet = appleSet.has(cell(nx, ny));
         const eats = eatsSet || (food && nx === food.x && ny === food.y);
         const eatsGold = gold && nx === gold.x && ny === gold.y;
-        const body = eats || eatsGold ? snake : snake.slice(0, -1);
+        const body = eats || eatsGold || growLeft > 0 ? snake : snake.slice(0, -1);
         if (nx < 0 || ny < 0 || nx >= N || ny >= N || blocks.has(cell(nx, ny)) || pending.has(cell(nx, ny)) || body.some((p) => p.x === nx && p.y === ny)) return die();
         prev = snake.map((p) => ({ ...p }));
         snake.unshift({ x: nx, y: ny });
         if (gold && !eatsGold && --gold.life <= 0) gold = null;
         if (eats || eatsGold) {
           prev.push({ ...prev[prev.length - 1] });
+          growLeft += ctx.tune('grow') - 1;
           const before = score;
           score += eatsGold ? 3 : 1; eatT = 1; apples++;
           if (eatsGold) { goldEaten++; gold = null; ctx.tone(1040, 0.12, 'sine', 0.05); }
           else ctx.tone(520 + Math.min(score, 30) * 18, 0.07, 'sine', 0.05);
           ctx.vibrate(6);
           showScore(); bar.set('l', snake.length);
-          if (hasShrink && Math.floor(score / 6) > Math.floor(before / 6)) shrink();
+          const every = ctx.tune('shrink');
+          if (hasShrink && Math.floor(score / every) > Math.floor(before / every)) shrink();
           if (eatsSet) appleSet.delete(cell(nx, ny));
           else if (eats) { placeFood(); maybeGold(); }
           if (target && score >= target) return die(false, true);
           if (!food && !appleGoal) return die(true);
-        } else snake.pop();
+        } else if (growLeft > 0) { growLeft--; prev.push({ ...prev[prev.length - 1] }); bar.set('l', snake.length); } else snake.pop();
         if (pending.size) settle();
       }
 

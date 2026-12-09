@@ -6,6 +6,17 @@
   const W = 360, H = 480, R = 11, FLOOR = 440, G = 900, ROUND = 60;
   const BOARD_X = 318, BOARD_W = 7, RIM_BACK = 312, RIM_R = 3;
   const MAX_V = 1050, POW = 7.5; // full power at a pull of 140 px
+  /* Sandbox values (docs/game-contract.md). The ball moves in steps of at most 4 px (see physics), so a harder throw still
+     hits the rim. Tested at every corner: from every spot a basket can be made (the hardest throw grows with gravity, see
+     maxV), the narrowest rim still lets the ball through, and the moving hoop keeps its board on the court. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'time', name: T('Round time', 'Speeltijd'), min: 15, max: 180, step: 5, def: ROUND, restart: true, fmt: (v) => v + ' s' },
+    { key: 'grav', name: T('Gravity', 'Zwaartekracht'), min: 400, max: 1600, step: 25, def: G, fmt: pct(G) },
+    { key: 'power', name: T('Throwing power', 'Werpkracht'), desc: T('How hard you throw for the same pull.', 'Hoe hard je gooit bij dezelfde trek.'), min: 0.75, max: 1.6, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'rim', name: T('Rim size', 'Grootte van de ring'), min: 0.75, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'move', name: T('Moving hoop', 'Bewegende basket'), desc: T('How far the basket moves up and down, on top of Hard.', 'Hoe ver de basket op en neer beweegt, bovenop Moeilijk.'), min: 0, max: 40, step: 5, def: 0, fmt: (v) => '+' + v + ' px' },
+  ];
   const WAIT_MAX = 8000; // ms to wait for the opponent's 'ready' in a race
   /* Offline opponent: a shot every few seconds with a hit rate per level. */
   const AI = {
@@ -68,6 +79,8 @@
     daily: true,
     computer: true,
     css,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') }],
     achievements: [
       { id: 'swish5', name: T('Nothing but Net', 'Alleen net'), desc: T('Make 5 swishes in one round.', 'Maak 5 swishes in één ronde.'), icon: 'starFill', test: (e) => e.data && e.data.swishes >= 5 },
       { id: 'streak10', name: T('On Fire', 'In vuur en vlam'), desc: T('Score 10 baskets in a row.', 'Scoor 10 baskets op rij.'), icon: 'flame', test: (e) => e.data && e.data.bestStreak >= 10 },
@@ -80,6 +93,11 @@
       const { h } = ctx;
       const level = ctx.option('level', 'normal');
       const L = LEVELS[level] || LEVELS.normal;
+      // Sandbox values, read where they are used so the sliders apply at once
+      const ROUND_N = ctx.tune('time'), grav = () => ctx.tune('grav'), power = () => ctx.tune('power');
+      // the hardest throw: with more gravity it may be harder, so the basket stays within reach at every setting
+      const maxV = () => MAX_V * power() * Math.max(1, Math.sqrt(grav() / G));
+      const front = () => RIM_BACK - (RIM_BACK - L.front) * ctx.tune('rim');
 
       // race (Nearby/Online): same seed on both devices, the opponent's score live in the bar
       const net = (ctx.mode === 'nearby' || ctx.mode === 'online') && ctx.net ? ctx.net : null;
@@ -88,7 +106,7 @@
       const AIP = AI[aiLevel] || null;
       const rival = net ? { name: ctx.session.opponent || T('Opponent', 'Tegenstander'), avatar: ctx.session.opponentAvatar || '🙂' } : AIP ? { name: T('Computer', 'Computer'), avatar: '🤖' } : null;
 
-      const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: ROUND },
+      const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: ROUND_N },
         rival ? { key: 'o', label: rival.avatar + ' ' + rival.name, value: 0 } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
       root.appendChild(bar);
       const opts = [ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')];
@@ -111,7 +129,7 @@
 
       /* ---------- state ---------- */
       let points = 0, streak = 0, bestStreak = 0, swishes = 0, made = 0, shots = 0;
-      let left = ROUND, clock = 0, state = 'ready';
+      let left = ROUND_N, clock = 0, state = 'ready';
       let spotX = 150; // first spot is fixed, later ones come from ctx.rng
       let ball = null, resetT = 0;
       let drag = null; // { sx, sy, x, y, id }
@@ -122,7 +140,7 @@
       const aiRng = App.makeRng((ctx.seed ^ 0x5bd1e995) >>> 0);
       let aiNext = AIP ? AIP.every * (0.6 + 0.4 * aiRng.next()) : Infinity, aiStreak = 0;
 
-      const hoopY = () => 170 + (L.move ? Math.sin(clock * 1.6) * L.move : 0);
+      const hoopY = () => { const mv = L.move + ctx.tune('move'); return 170 + (mv ? Math.sin(clock * 1.6) * mv : 0); };
       const restBall = () => ({ x: spotX, y: FLOOR - 62, vx: 0, vy: 0, live: false, touched: false, scored: false, bounces: 0, t: 0, spin: 0 });
       ball = restBall();
       const three = () => spotX < 110;
@@ -130,7 +148,7 @@
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in 60 seconds.', 'Scoor in 60 seconden meer dan de computer.') : T('60 seconds. Every basket counts.', '60 seconden. Elke basket telt.'));
+      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in ' + ROUND_N + ' seconds.', 'Scoor in ' + ROUND_N + ' seconden meer dan de computer.') : T(ROUND_N + ' seconds. Every basket counts.', ROUND_N + ' seconden. Elke basket telt.'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function go() { if (state === 'play') return; state = 'play'; t0 = performance.now(); ov.remove(); }
       function start() {
@@ -176,12 +194,13 @@
       const canShoot = () => state === 'play' && left > 0 && !ball.live && resetT <= 0;
       function shoot(vx, vy) {
         const s = Math.hypot(vx, vy);
-        if (s > MAX_V) { vx *= MAX_V / s; vy *= MAX_V / s; }
+        const max = maxV();
+        if (s > max) { vx *= max / s; vy *= max / s; }
         ball.vx = vx; ball.vy = vy; ball.live = true; ball.spin = -vx / 60;
         shots++;
         ctx.sfx.tap();
       }
-      const dragVel = (d) => ({ vx: (d.sx - d.x) * POW, vy: (d.sy - d.y) * POW }); // slingshot: pull back (down) to throw up
+      const dragVel = (d) => ({ vx: (d.sx - d.x) * POW * power(), vy: (d.sy - d.y) * POW * power() }); // slingshot: pull back (down) to throw up
 
       ctx.on(cv, 'pointerdown', (e) => {
         if (state === 'ready' || state === 'paused') return start();
@@ -200,7 +219,7 @@
       });
       ctx.on(cv, 'pointercancel', () => { drag = null; });
 
-      const keyVel = () => { const s = 450 + charge * 600, a = (aim * Math.PI) / 180; return { vx: Math.cos(a) * s, vy: -Math.sin(a) * s }; };
+      const keyVel = () => { const s = (450 + charge * 600) * (maxV() / MAX_V), a = (aim * Math.PI) / 180; return { vx: Math.cos(a) * s, vy: -Math.sin(a) * s }; };
       ctx.keys((e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
@@ -233,7 +252,7 @@
         const n = Math.max(1, Math.ceil((Math.hypot(ball.vx, ball.vy) * dt) / 4)), sdt = dt / n;
         for (let k = 0; k < n; k++) {
           const py = ball.y;
-          ball.vy += G * sdt;
+          ball.vy += grav() * sdt;
           ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
           // backboard
           const top = hy - 78, bot = hy + 24;
@@ -244,10 +263,10 @@
             ball.touched = true;
           }
           // rim: front and back point
-          const hitFront = bouncePoint(L.front, hy, RIM_R, 0.55), hitBack = bouncePoint(RIM_BACK, hy, RIM_R, 0.55);
+          const hitFront = bouncePoint(front(), hy, RIM_R, 0.55), hitBack = bouncePoint(RIM_BACK, hy, RIM_R, 0.55);
           if (hitFront || hitBack) ball.touched = true;
           // through the rim from above
-          if (!ball.scored && ball.vy > 0 && py < hy && ball.y >= hy && ball.x > L.front + RIM_R && ball.x < RIM_BACK - RIM_R) basket();
+          if (!ball.scored && ball.vy > 0 && py < hy && ball.y >= hy && ball.x > front() + RIM_R && ball.x < RIM_BACK - RIM_R) basket();
           // floor and walls
           if (ball.y > FLOOR - R) {
             ball.y = FLOOR - R;
@@ -269,7 +288,7 @@
         bar.set('p', points); bar.set('s', streak);
         sendScore();
         const label = '+' + add + (swish ? ' ' + T('Swish!', 'Swish!') : '') + (streak >= 3 ? ' 🔥' : '');
-        popups.push({ x: (L.front + RIM_BACK) / 2, y: hoopY() - 30, text: label, t: 1.1 });
+        popups.push({ x: (front() + RIM_BACK) / 2, y: hoopY() - 30, text: label, t: 1.1 });
         ctx.sfx.good();
         ctx.vibrate && ctx.vibrate(15);
       }
@@ -313,7 +332,7 @@
       // race: the clock runs on wall time, also when the tab is in the background (no animation frames then)
       if (net) ctx.interval(() => {
         if (state !== 'play' || left <= 0) return;
-        left = Math.max(0, ROUND - (performance.now() - t0) / 1000);
+        left = Math.max(0, ROUND_N - (performance.now() - t0) / 1000);
         bar.set('t', Math.ceil(left));
         if (left <= 0) { drag = null; charging = false; if (!ball.live) end(); }
       }, 500);
@@ -321,7 +340,7 @@
       function update(dt) {
         clock += dt;
         if (left > 0) {
-          left = net ? Math.max(0, ROUND - (performance.now() - t0) / 1000) : Math.max(0, left - dt);
+          left = net ? Math.max(0, ROUND_N - (performance.now() - t0) / 1000) : Math.max(0, left - dt);
           bar.set('t', Math.ceil(left));
           if (left <= 0) { drag = null; charging = false; if (!ball.live) end(); }
         }
@@ -345,7 +364,7 @@
         const steps = Math.round(len / 0.04);
         for (let i = 1; i <= steps; i++) {
           const t = i * 0.04;
-          x = ball.x + vx * t; y = ball.y + vy * t + 0.5 * G * t * t;
+          x = ball.x + vx * t; y = ball.y + vy * t + 0.5 * grav() * t * t;
           g.globalAlpha = 1 - i / (steps + 1);
           g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
         }
@@ -388,7 +407,7 @@
         g.strokeStyle = P.ink; g.lineWidth = 1.8; g.strokeRect(BOARD_X + 10, hy - 40, 8, FLOOR - hy + 40);
         g.fillStyle = P.paper; rr(BOARD_X, hy - 78, BOARD_W, 102, 2); g.fill(); g.lineWidth = 2; g.stroke();
         // net (behind the front of the rim)
-        const fx = L.front, bx = RIM_BACK, ny = hy + 34;
+        const fx = front(), bx = RIM_BACK, ny = hy + 34;
         g.strokeStyle = 'rgba(255, 255, 255, .85)'; g.lineWidth = 1.4; g.beginPath();
         for (let i = 0; i <= 4; i++) { const x0 = fx + ((bx - fx) * i) / 4, x1 = fx + 7 + ((bx - fx - 14) * i) / 4; g.moveTo(x0, hy); g.lineTo(x1, ny); }
         g.moveTo(fx + 3, hy + 12); g.lineTo(bx - 3, hy + 12); g.moveTo(fx + 6, hy + 24); g.lineTo(bx - 6, hy + 24); g.stroke();
@@ -404,7 +423,7 @@
         if (drag && canShoot()) {
           const v = dragVel(drag);
           if (v.vy < 0) {
-            const s = Math.hypot(v.vx, v.vy), k = s > MAX_V ? MAX_V / s : 1;
+            const s = Math.hypot(v.vx, v.vy), max = maxV(), k = s > max ? max / s : 1;
             preview(v.vx * k, v.vy * k, P, L.preview);
           }
           // the pull is drawn at the ball, wherever the finger went down, so you can pull back from anywhere

@@ -204,6 +204,17 @@
   const LEVELS = [5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9];
   const sizeName = (n) => (n <= 6 ? 'easy' : n <= 8 ? 'normal' : 'hard');
 
+  /* Sandbox values (docs/game-contract.md, "Tune"). The size is an offset on the level, kept within the 5×5 to 9×9 the
+     generator is tuned for (the levels use all of them), so generating stays fast and every puzzle has one solution. */
+  const sign = (v) => (v > 0 ? '+' + v : String(v));
+  const TUNE = [
+    { key: 'size', name: T('Grid size', 'Roostergrootte'), desc: T('Rows and columns more or fewer than the level (5×5 to 9×9).', 'Rijen en kolommen meer of minder dan het niveau (5×5 tot 9×9).'), min: -2, max: 2, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'reveal', name: T('Head start', 'Voorsprong'), desc: T('Part of the white squares already filled in at the start.', 'Deel van de witte vakjes dat aan het begin al is ingevuld.'), min: 0, max: 0.6, step: 0.05, def: 0, restart: true, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'mis', name: T('Mistakes allowed', 'Toegestane fouten'), desc: T('One more and the game is over.', 'Eén meer en het spel is voorbij.'), min: 0, max: 11, step: 1, def: 11, fmt: (v) => (v >= 11 ? '∞' : String(v)) },
+    { key: 'limit', name: T('Time limit', 'Tijdslimiet'), min: 0, max: 1800, step: 30, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('None', 'Geen')) },
+    { key: 'marks', name: T('Show wrong digits', 'Foute cijfers tonen'), desc: T('Wrong digits turn red.', 'Foute cijfers worden rood.'), min: 0, max: 1, step: 1, def: 1, fmt: (v) => (v ? T('On', 'Aan') : T('Off', 'Uit')) },
+  ];
+
   /** Digit combinations for a run of `len` cells with sum `sum` that contain all digits in mask `has`. */
   function combos(len, sum, has) {
     const out = [];
@@ -466,7 +477,9 @@
   App.register({
     id: 'kakuro',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the grid size, a head start, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de roostergrootte, een voorsprong, toegestane fouten, een tijdslimiet en rode markeringen.') }],
+    tune: TUNE,
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
     desc: T('Cross sums: fill the white cells so every run adds up to its clue, without repeating a digit.', 'Kruissommen: vul de witte vakjes zo dat elke reeks optelt tot zijn som, zonder een cijfer te herhalen.'),
@@ -533,12 +546,19 @@
       const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a kakuro someone made themselves
       if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This kakuro is damaged and cannot be played.', 'Deze kakuro is beschadigd en kan niet gespeeld worden.')))); return; }
       const level = custom ? sizeName(custom.n) : isLevel ? ctx.option('level', 'easy') : ctx.option('level', 'normal');
-      const n = custom ? custom.n : isLevel ? ctx.option('n', 5) : LV[level] ? LV[level][0] : 7;
+      const free = !custom && !isLevel; // the Sandbox values only change a normal round
+      const n = custom ? custom.n : isLevel ? ctx.option('n', 5) : Math.min(9, Math.max(5, (LV[level] ? LV[level][0] : 7) + ctx.tune('size')));
+      const reveal = free ? ctx.tune('reveal') : 0, limit = free ? ctx.tune('limit') : 0;
       let st = ctx.load();
       if (custom) st = { seed: ctx.seed, n, level, B: custom.B, white: custom.white, solution: custom.solution, runs: custom.runs, grid: Array(custom.B * custom.B).fill(0), notes: Array(custom.B * custom.B).fill(0), mistakes: 0, hints: 0, time: 0, combos: false };
-      else if (!st || st.done || st.n !== n || st.level !== level || st.seed !== ctx.seed) {
+      else if (!st || st.done || st.n !== n || st.level !== level || st.seed !== ctx.seed || (ctx.sandbox && st.tk !== reveal + ':' + limit)) {
         const p = make(n, ctx.rng);
         st = { seed: ctx.seed, n, level, B: p.B, white: p.white, solution: p.solution, runs: p.runs, grid: Array(p.B * p.B).fill(0), notes: Array(p.B * p.B).fill(0), mistakes: 0, hints: 0, time: 0, combos: false };
+        if (ctx.sandbox) st.tk = reveal + ':' + limit; // a Sandbox round restarts when its values change
+        if (reveal) { // a head start: drawn only when asked, so the normal game draws the same numbers; always leaves a square open
+          const ws = ctx.range(p.B * p.B).filter((i) => p.white[i]);
+          ctx.shuffle(ws).slice(0, Math.min(ws.length - 1, Math.round(ws.length * reveal))).forEach((i) => { st.grid[i] = p.solution[i]; });
+        }
       }
       const B = st.B, NN = B * B, W = st.white, runs = st.runs;
       const ra = Array(NN).fill(-1), rd = Array(NN).fill(-1);
@@ -547,8 +567,13 @@
       let sel = whites[0], notesMode = false, showCombos = ctx.setting('combos', n <= 5);
       const undo = [];
 
-      const bar = ctx.bar([{ key: 'lv', label: T('Grid', 'Rooster'), value: n + '×' + n }, { key: 'time', label: T('Time', 'Tijd'), value: '0:00' }, { key: 'mis', label: T('Mistakes', 'Fouten'), value: st.mistakes }]);
-      const timer = ctx.timer((s) => bar.set('time', ctx.fmtTime(s)));
+      const bar = ctx.bar([{ key: 'lv', label: T('Grid', 'Rooster'), value: n + '×' + n }, { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }, { key: 'mis', label: T('Mistakes', 'Fouten'), value: st.mistakes }]);
+      let ready = false;
+      const timer = ctx.timer((s) => {
+        if (!limit) { bar.set('time', ctx.fmtTime(s)); return; }
+        bar.set('time', ctx.fmtTime(Math.max(0, limit - s)));
+        if (s >= limit && !st.done && ready) lose(T('Time’s up', 'Tijd is op'), T('You had ' + ctx.fmtTime(limit) + '.', 'Je had ' + ctx.fmtTime(limit) + '.'));
+      });
       timer.reset(st.time);
       const persist = () => { st.time = timer.get(); ctx.save(st); };
 
@@ -592,7 +617,7 @@
           el.className = 'kakuro-w';
           if (ra[i] === a || rd[i] === d) el.classList.add('kakuro-run');
           if (i === sel) el.classList.add('kakuro-sel');
-          if (x && x !== st.solution[i]) el.classList.add('kakuro-err');
+          if (x && x !== st.solution[i] && ctx.tune('marks')) el.classList.add('kakuro-err');
           if (x) el.textContent = x;
           else if (st.notes[i]) el.replaceChildren(h('div', { class: 'kakuro-notes' }, ctx.range(9).map((k) => h('span', null, st.notes[i] & (1 << (k + 1)) ? k + 1 : ''))));
           else el.textContent = '';
@@ -605,7 +630,8 @@
           return h('div', null, h('b', null, (j ? '↓ ' : '→ ') + r.sum + ' / ' + r.cells.length),
             list.length > 8 ? h('span', { class: 'kakuro-none' }, ok.length + T(' combinations', ' combinaties')) : list.map((c) => h('span', { class: ok.includes(String(c)) ? '' : 'kakuro-x' }, c.join(''))));
         }) : [h('div', { class: 'kakuro-none' }, T('Tip: tap Combos to see which digits fit the selected runs.', 'Tip: tik op Combi’s om te zien welke cijfers in de gekozen reeksen passen.'))]));
-        bar.set('mis', st.mistakes);
+        const mis = free ? ctx.tune('mis') : 11;
+        bar.set('mis', mis < 11 ? st.mistakes + '/' + mis : st.mistakes);
       }
 
       function input(x) {
@@ -625,7 +651,16 @@
           }
         }
         render(); persist();
+        const mis = free ? ctx.tune('mis') : 11;
+        if (mis < 11 && st.mistakes > mis) { lose(T('Too many mistakes', 'Te veel fouten'), !mis ? T('Not a single mistake was allowed.', 'Je mocht geen enkele fout maken.') : T('You could make ' + mis + (mis === 1 ? ' mistake.' : ' mistakes.'), 'Je mocht ' + mis + (mis === 1 ? ' fout' : ' fouten') + ' maken.')); return; }
         checkWin();
+      }
+      /** Only in the Sandbox: too many mistakes or out of time. */
+      function lose(title, text) {
+        if (st.done) return;
+        st.done = true; timer.stop();
+        ctx.clearSave();
+        ctx.finish({ win: false, score: limit || timer.get(), hints: st.hints, data: { n, level, mistakes: st.mistakes, combos: !!st.combos }, title, text, stats: [[T('Time', 'Tijd'), ctx.fmtTime(timer.get())], [T('Mistakes', 'Fouten'), st.mistakes]] });
       }
       function doUndo() { const u = undo.pop(); if (!u || st.done) return; st.grid[u.i] = u.v; st.notes[u.i] = u.n; sel = u.i; render(); persist(); }
       function hint() {
@@ -671,7 +706,8 @@
       root.append(bar, seg ? h('div', { class: 'g-row' }, seg) : '', board, comboEl, tools, pad);
       fit();
       render();
-      if (st.grid.some((x) => x)) timer.start();
+      ready = true;
+      if (st.grid.some((x) => x) || limit) timer.start();
       persist();
     },
   });

@@ -2,6 +2,8 @@
 /* Check before you publish:  node tools/check.mjs
    - syntax of all JavaScript
    - every game in js/games/registry.js has a file, and every game file is in the list
+   - every game has a tune list with at least one value for the Sandbox (App.tune, docs/game-contract.md); a game only
+     played with other devices has feel settings only
    - every game names its maker (by) and the day it was added (added), for the changelog and credits,
      and every later change to a game (changes) names who made it, when and what changed
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
@@ -72,6 +74,12 @@ try {
     if (!by.length || by.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${g.id}.js: set "by" to your GitHub username (or a list of them), for the credits`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(g.added || '')) errors.push(`${g.id}.js: set "added" to the date you added the game, as 'YYYY-MM-DD', for the changelog`);
     if (g.changes != null && !Array.isArray(g.changes)) errors.push(`${g.id}.js: "changes" must be a list of { by, date, what }`);
+    // tune: every game lets players try other values in the Sandbox (the ranges themselves are checked by App.tuneErrors)
+    // (a game you can only play with other devices has no Sandbox, which is a round of your own: feel settings only)
+    const roomOnly = g.multiplayer && g.multiplayer.devicesOnly;
+    if (!Array.isArray(g.tune) || !g.tune.length) errors.push(`${g.id}.js: add "tune" (see "Tune: feel settings and the Sandbox" in docs/game-contract.md)`);
+    else if (!roomOnly && !g.tune.some((t) => !t.feel)) errors.push(`${g.id}.js: add at least one value for the Sandbox to "tune" (one without feel: true)`);
+    else if (roomOnly && g.tune.some((t) => !t.feel)) errors.push(`${g.id}.js: a game only played with other devices has no Sandbox: every "tune" value must be feel: true`);
     [].concat(g.changes || []).forEach((c, i) => {
       const at = `${g.id}.js: changes[${i}]`, cb = [].concat((c && c.by) || []);
       if (!cb.length || cb.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${at}: set "by" to your GitHub username (or a list of them)`);

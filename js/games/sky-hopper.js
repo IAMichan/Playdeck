@@ -12,6 +12,18 @@
   `;
   const W = 360, H = 560, GROUND = 64, R = 13, PX = 100, PW = 58, SPACING = 205;
   const GRAV = 1500, FLAP = -440;
+  /* Sandbox values (docs/game-contract.md). Only a running round reads them; the editor and its check keep the constants
+     above. At the fastest wind a frame moves 235 × 1.15 × 2 × 0.05 = 27 px, less than a post is wide (PW), and the
+     widest gap still leaves 70 px of post above and below it. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'grav', name: T('Gravity', 'Zwaartekracht'), min: 800, max: 2600, step: 50, def: GRAV, fmt: pct(GRAV) },
+    { key: 'flap', name: T('Boost', 'Duwtje omhoog'), desc: T('How hard a tap pushes the copter up.', 'Hoe hard een tik de copter omhoog duwt.'), min: 300, max: 600, step: 10, def: -FLAP, fmt: pct(-FLAP) },
+    { key: 'wind', name: T('Wind speed', 'Windsnelheid'), desc: T('How fast the posts come at you.', 'Hoe snel de palen op je af komen.'), min: 0.5, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'gap', name: T('First gaps', 'Eerste openingen'), desc: T('How high the gaps are at the start.', 'Hoe hoog de openingen aan het begin zijn.'), min: 110, max: 260, step: 2, def: 168, fmt: pct(168) },
+    { key: 'gapMin', name: T('Narrowest gap', 'Smalste opening'), desc: T('The gaps never get narrower than this.', 'Smaller dan dit worden de openingen nooit.'), min: 100, max: 240, step: 2, def: 124, fmt: pct(124) },
+    { key: 'spacing', name: T('Distance between posts', 'Afstand tussen palen'), min: 130, max: 400, step: 5, def: SPACING, fmt: pct(SPACING) },
+  ];
 
   /* ---------- drawing (the game and the editor) ---------- */
   const cloudPath = (g, x, y, rx, ry) => { g.moveTo(x + rx, y); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); };
@@ -315,7 +327,9 @@
       { id: 'stars10', name: T('Stargazer', 'Sterrenvanger'), desc: T('Catch 10 stars in one flight.', 'Vang 10 sterren in één vlucht.'), icon: 'bolt', test: (e) => e.data && e.data.stars >= 10 },
     ],
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with gravity, the boost, the wind, the gaps and the distance between posts.', 'Zandbak: speel met de zwaartekracht, het duwtje omhoog, de wind, de openingen en de afstand tussen de palen.') }],
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
@@ -343,17 +357,20 @@
       if (custom) posts = custom.gates.map(([x, top, gap, st]) => ({ x, top, gap, passed: false, star: st ? { got: false, dy: gap / 2 } : null }));
       let finishX = custom ? finishOf(custom) : Infinity, won = false;
 
-      const gapFor = () => Math.max(124, 168 - gates * 1.4) + DIFF.gap;
-      const speedFor = () => (custom ? WINDS[custom.wind] : Math.min(235, 150 + gates * 2) * DIFF.speed);
+      // the tune values are read where they are used, so the Sandbox sliders apply at once
+      const gapFor = () => Math.max(ctx.tune('gapMin'), ctx.tune('gap') - gates * 1.4) + DIFF.gap;
+      const speedFor = () => (custom ? WINDS[custom.wind] : Math.min(235, 150 + gates * 2) * DIFF.speed * ctx.tune('wind'));
       function addPost() {
         const gap = gapFor();
         const minY = 70, maxY = H - GROUND - 70 - gap;
         const prev = posts.length ? posts[posts.length - 1].top : (H - GROUND) / 2 - gap / 2;
-        // not too far from the previous gap, so it's always reachable
-        const lo = Math.max(minY, prev - 170), hi = Math.min(maxY, prev + 170);
-        const top = lo + ctx.rng.next() * (hi - lo);
+        // not too far from the previous gap, so it's always reachable (closer posts: a smaller step up or down)
+        const reach = 170 * (ctx.tune('spacing') / SPACING);
+        const lo = Math.max(minY, prev - reach), hi = Math.min(maxY, prev + reach);
+        // (the clamp only matters when a Sandbox slider widened the gaps since the last post)
+        const top = Math.min(maxY, lo + ctx.rng.next() * (hi - lo));
         posts.push({ x: nextX, top, gap, passed: false, star: ctx.rng.next() < 0.35 ? { got: false, dy: gap / 2 } : null });
-        nextX += SPACING;
+        nextX += ctx.tune('spacing');
       }
 
       const ov = h('div', { class: 'overlay' });
@@ -362,8 +379,8 @@
 
       function flap() {
         if (state === 'dead' || state === 'won') return;
-        if (state === 'ready' || state === 'paused') { if (state === 'ready' && !custom) { while (nextX < W + SPACING * 3) addPost(); } state = 'play'; ov.remove(); }
-        vy = FLAP;
+        if (state === 'ready' || state === 'paused') { if (state === 'ready' && !custom) { while (nextX < W + ctx.tune('spacing') * 3) addPost(); } state = 'play'; ov.remove(); }
+        vy = -ctx.tune('flap');
         ctx.tone(700, 0.04, 'sine', 0.03);
       }
       function crash() {
@@ -414,14 +431,14 @@
         if (state === 'play') {
           const v = speedFor() * dt;
           dist += v;
-          vy = Math.min(620, vy + GRAV * dt);
+          vy = Math.min(620, vy + ctx.tune('grav') * dt);
           y += vy * dt;
           for (const p of posts) p.x -= v;
           nextX -= v; finishX -= v;
           for (const c of clouds) { c.x -= v * 0.2; if (c.x < -80) c.x = W + 60; }
           for (const hl of hills) { hl.x -= v * 0.45; if (hl.x < -120) hl.x = W + 60; }
           if (posts.length && posts[0].x < -PW - 10) posts.shift();
-          if (!custom) while (nextX < W + SPACING * 2) addPost();
+          if (!custom) while (nextX < W + ctx.tune('spacing') * 2) addPost();
           if (y < R) { y = R; vy = 0; }
           for (const p of posts) {
             if (!p.passed && p.x + PW < PX - R) { p.passed = true; gates++; score++; ctx.tone(880, 0.05, 'triangle', 0.04); }
@@ -443,7 +460,7 @@
           for (const p of posts) p.x -= v;
           vy *= 0.9; y += (START_Y - y) * Math.min(1, dt * 2);
         } else if (state === 'dead') {
-          vy = Math.min(700, vy + GRAV * dt);
+          vy = Math.min(700, vy + ctx.tune('grav') * dt);
           y = Math.min(H - GROUND - R, y + vy * dt);
         }
         for (const p of pops) { p.life -= dt; p.y -= 40 * dt; }

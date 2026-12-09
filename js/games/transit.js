@@ -19,7 +19,22 @@
   `;
   const W = 360, H = 520;
   const COLORS = ['#D6453D', '#3A78C9', '#E0A91E', '#4E9F5E', '#7B5CC8', '#EE8E33', '#E0679A'];
-  const MAX_LINES = 7, CAP = 6, TRAIN_CAP = 6, SPEED = 72, WEEK = 50, OVERCROWD = 22;
+  const MAX_LINES = 7;
+  /* The values players may change in the Sandbox (see App.tune in js/core/context.js); def is the normal game. They are
+     read where they are used (every frame, every stop), so a slider applies at once; only the lines and trains you start
+     with need a new round. A train moves at most one stop per frame and a station gets at most one passenger per frame,
+     so even the fastest values stay calm. */
+  const pct = (d) => (v) => `${Math.round((v / d) * 100)}%`;
+  const TUNE = [
+    { key: 'speed', name: T('Train speed', 'Snelheid van de treinen'), min: 30, max: 180, step: 6, def: 72, fmt: pct(72) },
+    { key: 'cap', name: T('Seats per train', 'Plaatsen per trein'), min: 1, max: 12, step: 1, def: 6 },
+    { key: 'wait', name: T('Crowd before the alarm', 'Drukte voor het alarm'), desc: T('How many people may wait at a station before its red ring starts to fill.', 'Hoeveel mensen er op een station mogen wachten voordat de rode ring volloopt.'), min: 2, max: 16, step: 1, def: 6 },
+    { key: 'crowd', name: T('Time until overcrowded', 'Tijd tot overvol'), desc: T('How long a too busy station holds out before the game is over.', 'Hoe lang een te druk station het volhoudt voordat het spel voorbij is.'), min: 6, max: 60, step: 1, def: 22, fmt: (v) => `${v} s` },
+    { key: 'pax', name: T('Passengers', 'Reizigers'), desc: T('How quickly new passengers appear.', 'Hoe snel er nieuwe reizigers bij komen.'), min: 0.3, max: 3, step: 0.1, def: 1, fmt: pct(1) },
+    { key: 'week', name: T('Length of a week', 'Lengte van een week'), desc: T('Every week brings a new line or an extra train.', 'Elke week brengt een nieuwe lijn of een extra trein.'), min: 15, max: 120, step: 5, def: 50, fmt: (v) => `${v} s` },
+    { key: 'lines', name: T('Lines at the start', 'Lijnen bij de start'), min: 1, max: MAX_LINES, step: 1, def: 3, restart: true },
+    { key: 'trains', name: T('Trains at the start', 'Treinen bij de start'), min: 1, max: 7, step: 1, def: 3, restart: true },
+  ];
   const INK = '#231F2A', PAPER = '#FBF6EA';
 
   /** Draws station shape s (0 circle, 1 triangle, 2 square, 3 diamond, 4 star) around (x, y) with radius r. */
@@ -171,7 +186,8 @@
   App.register({
     id: 'transit', name: T('Transit', 'Spitsuur'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with train speed and seats, how busy stations may get, passengers, the length of a week and the lines and trains you start with.', 'Zandbak: speel met de snelheid en plaatsen van de treinen, hoe druk stations mogen worden, reizigers, de lengte van een week en de lijnen en treinen waarmee je begint.') }],
     desc: T('Draw metro lines and get every passenger home on time.', 'Teken metrolijnen en breng elke reiziger op tijd thuis.'),
     tags: 'metro trein lijnen netwerk stad reizigers subway train lines network city passengers strategy',
     daily: true,
@@ -197,6 +213,7 @@
       { id: 'week8', name: T('Long haul', 'Lange adem'), desc: T('Keep your city running until week 8.', 'Houd je stad draaiende tot week 8.'), icon: 'clock', test: (e) => e.data && e.data.week >= 8 },
     ],
     css,
+    tune: TUNE,
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
@@ -213,7 +230,7 @@
       const legend = h('div', { class: 'tr-legend' });
       root.append(legend, h('div', { class: 'tr-hint' }, T('Drag from station to station to draw a line. Drag the round end of a line to extend it.', 'Sleep van station naar station om een lijn te tekenen. Sleep het rondje aan het eind om een lijn te verlengen.')));
 
-      let stations = [], lines = [], nextId = 1, state = 'ready', time = 0, delivered = 0, week = 1, slots = 3, spare = 3;
+      let stations = [], lines = [], nextId = 1, state = 'ready', time = 0, delivered = 0, week = 1, slots = ctx.tune('lines'), spare = ctx.tune('trains');
       if (custom) { slots = Math.max(1, Math.min(MAX_LINES, custom.lines | 0 || 3)); spare = Math.max(1, Math.min(7, custom.trains | 0 || 3)); }
       const grow = !custom || custom.grow === true, showRiver = !custom || custom.river !== false;
       let stationT = 0, paxT = 0, weekT = 0, dist = {}, draw = null, failed = null, overT = 0;
@@ -289,7 +306,7 @@
         tr.pax = stay;
         // on: when the next stop is closer to where they want to go
         st.q = st.q.filter((p) => {
-          if (tr.pax.length >= TRAIN_CAP || hops(p, next) >= hops(p, st.id)) return true;
+          if (tr.pax.length >= ctx.tune('cap') || hops(p, next) >= hops(p, st.id)) return true;
           tr.pax.push(p); moved++;
           return false;
         });
@@ -305,7 +322,7 @@
         if (tr.wait > 0) { tr.wait -= dt; return; }
         const a = byId(L.st[tr.at]), b = byId(L.st[tr.to]);
         const len = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
-        tr.t += (SPEED * dt) / len;
+        tr.t += (ctx.tune('speed') * dt) / len;
         if (tr.t >= 1) { tr.at = tr.to; tr.t = 0; arrive(L, tr); }
       }
 
@@ -452,13 +469,14 @@
           time += dt;
           stationT += dt; paxT += dt; weekT += dt;
           if (stationT >= Math.max(7, 13 - week)) { stationT = 0; if (grow && stations.length < 22) { addStation(newStationShape()); recompute(); } }
-          const every = Math.max(0.55, 2.6 - time * 0.006) * (5 / Math.max(5, stations.length)) * 1.4;
+          const every = (Math.max(0.55, 2.6 - time * 0.006) * (5 / Math.max(5, stations.length)) * 1.4) / ctx.tune('pax');
           if (paxT >= every) { paxT = 0; addPassenger(); }
-          if (weekT >= WEEK) { weekT = 0; newWeek(); }
+          if (weekT >= ctx.tune('week')) { weekT = 0; newWeek(); }
           for (const L of lines) for (const tr of L.trains) moveTrain(L, tr, dt);
+          const cap = ctx.tune('wait'), over = ctx.tune('crowd');
           for (const st of stations) {
-            if (st.q.length > CAP) st.crowd += dt / OVERCROWD;
-            else st.crowd = Math.max(0, st.crowd - (dt / OVERCROWD) * 1.5);
+            if (st.q.length > cap) st.crowd += dt / over;
+            else st.crowd = Math.max(0, st.crowd - (dt / over) * 1.5);
             if (st.crowd >= 1) { gameOver(st); break; }
           }
         }
@@ -522,7 +540,7 @@
           const r = 11 * (sc < 1 ? 0.4 + sc * 0.6 : 1) * (failed === st ? 1 + Math.abs(Math.sin(overT * 8)) * 0.3 : 1);
           shapePath(g, st.s, st.x, st.y, r);
           g.fillStyle = failed === st ? '#F6B3AE' : PAPER; g.fill(); g.strokeStyle = INK; g.lineWidth = 3.2; g.stroke();
-          g.fillStyle = st.q.length > CAP ? '#D6453D' : INK;
+          g.fillStyle = st.q.length > ctx.tune('wait') ? '#D6453D' : INK;
           st.q.slice(0, 12).forEach((p, i) => { shapePath(g, p, st.x + 18 + (i % 6) * 8.5, st.y - 6 + Math.floor(i / 6) * 9, 3); g.fill(); });
           if (st.q.length > 12) { g.font = '700 10px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText('+' + (st.q.length - 12), st.x + 18, st.y + 21); }
         }
@@ -535,14 +553,14 @@
           g.fillStyle = COLORS[L.col]; g.strokeStyle = INK; g.lineWidth = 2;
           g.beginPath(); g.roundRect(-14, -8, 28, 16, 4); g.fill(); g.stroke();
           g.fillStyle = PAPER;
-          tr.pax.forEach((p, i) => { shapePath(g, p, -8.5 + (i % 3) * 8.5, i < 3 ? -3.4 : 3.4, 2.4); g.fill(); });
+          tr.pax.slice(0, 6).forEach((p, i) => { shapePath(g, p, -8.5 + (i % 3) * 8.5, i < 3 ? -3.4 : 3.4, 2.4); g.fill(); });
           g.restore();
         }
         // week clock
         if (state !== 'ready') {
           const cx = W - 22, cy = 22;
           g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 13, 0, Math.PI * 2); g.fill(); g.stroke();
-          g.fillStyle = 'rgba(58,120,201,.55)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 11, -Math.PI / 2, -Math.PI / 2 + (weekT / WEEK) * Math.PI * 2); g.closePath(); g.fill();
+          g.fillStyle = 'rgba(58,120,201,.55)'; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 11, -Math.PI / 2, -Math.PI / 2 + Math.min(1, weekT / ctx.tune('week')) * Math.PI * 2); g.closePath(); g.fill();
         }
       }
       recompute();

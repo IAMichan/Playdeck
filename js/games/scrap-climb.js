@@ -10,9 +10,25 @@
   .sc-wrap .overlay p { color: #5b5560; }
   .sc-hint { font-size: 12.5px; color: var(--muted); text-align: center; max-width: 440px; }
   `;
-  const W = 360, H = 560, R = 15, HR = 6, ARM = 108, G = 1400, ARM_SPEED = 950, ARM_EASE = 40, MAXV = 560, MU = 1.1, ROLL = 3;
-  const SUB = 1 / 480; // the longest physics step: short enough that nothing passes through a plank
-  const TOUCH_GAIN = 1.25, AIM_MAX = ARM + 24; // a finger drag moves the aim a bit further; the aim stays near the arm
+  const W = 360, H = 560, R = 15, HR = 6;
+  const SUB = 1 / 480; // the longest physics step: short enough that nothing passes through a plank, also at the extremes of TUNE
+  const TOUCH_GAIN = 1.25, AIM_SLACK = 24; // a finger drag moves the aim a bit further; the aim stays near the arm
+  /* The values players may change (see App.tune in js/core/context.js). sens is a feel setting, in every mode; the physics
+     only changes in the Sandbox. The ranges are tested (no tunnelling through scrap at any combination), so keep
+     SUB * (armSpeed + maxv) below HR when you widen them. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'sens', name: T('Sensitivity', 'Gevoeligheid'), desc: T('How far the plunger moves when you move the mouse or your finger.', 'Hoe ver de ontstopper beweegt als je de muis of je vinger beweegt.'), min: 0.5, max: 2, step: 0.05, def: 1, feel: true, fmt: pct(1) },
+    { key: 'grav', name: T('Gravity', 'Zwaartekracht'), min: 300, max: 2600, step: 50, def: 1400, fmt: pct(1400) },
+    { key: 'arm', name: T('Arm length', 'Armlengte'), min: 60, max: 160, step: 2, def: 108, fmt: pct(108) },
+    { key: 'armSpeed', name: T('Arm speed', 'Armsnelheid'), desc: T('How fast the plunger can swing.', 'Hoe snel de ontstopper kan zwaaien.'), min: 300, max: 2000, step: 50, def: 950, fmt: pct(950) },
+    { key: 'ease', name: T('Arm response', 'Reactie van de arm'), desc: T('Low: the arm trails behind smoothly. High: it follows at once.', 'Laag: de arm loopt soepel achter je aan. Hoog: hij volgt meteen.'), min: 5, max: 100, step: 1, def: 40, fmt: pct(40) },
+    { key: 'maxv', name: T('Top speed', 'Topsnelheid'), min: 200, max: 1000, step: 20, def: 560, fmt: pct(560) },
+    { key: 'grip', name: T('Plunger grip', 'Grip van de ontstopper'), min: 0, max: 3, step: 0.05, def: 1.1, fmt: pct(1.1) },
+    { key: 'roll', name: T('Rolling resistance', 'Rolweerstand'), min: 0, max: 10, step: 0.25, def: 3, fmt: pct(3) },
+  ];
+  /** The physics values: the defaults of TUNE, or what ctx.tune() gives. */
+  const PHYS = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
   const TOP = -2640; // the platform at the top
   const INK = '#231F2A';
 
@@ -158,17 +174,18 @@
      The plunger swings freely through the air. When it hits the junk it stays put (it grips, more on flat
      surfaces than on steep ones, and it slides down walls) and the robot moves instead: push to lift
      yourself, pull to hoist yourself up, swing and let go to fling yourself. */
-  function physStep(s, tx, ty, h, course) {
+  function physStep(s, tx, ty, h, course, k) {
+    const ARM = k.arm;
     // the aim may pass right through the robot: the arm gets short instead of flipping to the other side in one go
     const tl = Math.hypot(tx, ty) || 1, cl = Math.min(ARM, tl);
     tx = (tx / tl) * cl; ty = (ty / tl) * cl;
-    // the arm eases towards the aim (smooth for small moves) and never swings faster than ARM_SPEED
+    // the arm eases towards the aim (smooth for small moves) and never swings faster than armSpeed
     let dx = tx - s.ox, dy = ty - s.oy;
-    const dl = Math.hypot(dx, dy), lim = Math.min(ARM_SPEED * h, dl * (1 - Math.exp(-ARM_EASE * h)));
+    const dl = Math.hypot(dx, dy), lim = Math.min(k.armSpeed * h, dl * (1 - Math.exp(-k.ease * h)));
     if (dl > lim) { dx = (dx / dl) * lim; dy = (dy / dl) * lim; }
     let ox = s.ox + dx, oy = s.oy + dy;
     const x0 = s.x, y0 = s.y, hx0 = x0 + s.ox, hy0 = y0 + s.oy;
-    let bx = x0 + s.vx * h, by = y0 + (s.vy + G * h) * h;
+    let bx = x0 + s.vx * h, by = y0 + (s.vy + k.grav * h) * h;
     // the plunger
     let [hx, hy, px, py] = pushOut(bx + ox, by + oy, HR, course);
     const grip = !!(px || py);
@@ -177,7 +194,7 @@
       const d = Math.hypot(px, py), nx = px / d, ny = py / d;
       const mx = hx - hx0, my = hy - hy0, mn = mx * nx + my * ny;
       const gx = mx - nx * mn, gy = my - ny * mn, gl = Math.hypot(gx, gy);
-      if (gl > 1e-9) { const cut = Math.min(gl, MU * d) / gl; [hx, hy] = pushOut(hx - gx * cut, hy - gy * cut, HR, course); }
+      if (gl > 1e-9) { const cut = Math.min(gl, k.grip * d) / gl; [hx, hy] = pushOut(hx - gx * cut, hy - gy * cut, HR, course); }
       bx = hx - ox; by = hy - oy;
     }
     // the robot
@@ -197,11 +214,11 @@
     let vx = (bx - x0) / h, vy = (by - y0) / h;
     if (onGround && !grip) {
       // rolling resistance of the wheel
-      const n = Math.hypot(qx, qy), nx = qx / n, ny = qy / n, vn = vx * nx + vy * ny, f = Math.min(1, ROLL * h);
+      const n = Math.hypot(qx, qy), nx = qx / n, ny = qy / n, vn = vx * nx + vy * ny, f = Math.min(1, k.roll * h);
       vx -= (vx - nx * vn) * f; vy -= (vy - ny * vn) * f;
     }
     const v = Math.hypot(vx, vy);
-    if (v > MAXV) { vx *= MAXV / v; vy *= MAXV / v; }
+    if (v > k.maxv) { vx *= k.maxv / v; vy *= k.maxv / v; }
     s.x = bx; s.y = by; s.vx = vx; s.vy = vy; s.ox = ox; s.oy = oy;
     return grip;
   }
@@ -641,6 +658,7 @@
       { id: 'fall', name: T('What goes up', 'Wat omhoog gaat'), desc: T('Fall 80 m in one go.', 'Val 80 m in één keer.'), icon: 'bolt', test: (e) => e.data && e.data.bigFall >= 80 },
     ],
     css,
+    tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Smoother controls: the plunger moves along with your mouse or finger instead of jumping to where you touch.', 'Soepelere besturing: de ontstopper beweegt mee met je muis of vinger in plaats van te springen naar waar je tikt.') }],
     create: CREATE,
@@ -683,12 +701,16 @@
       showOverlay(saved ? T('Carry on climbing', 'Verder klimmen') : T('Tap to start', 'Tik om te starten'), T('Move the mouse or drag your finger to swing the plunger. Push, hook and pull your way up.', 'Beweeg de muis of sleep je vinger om de ontstopper te zwaaien. Duw, haak en trek je omhoog.'));
       ctx.on(ov, 'pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); begin(); });
       function begin() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
+      // the physics values of this round: the defaults, or the Sandbox values (read every frame, so a slider applies at once)
+      const phys = Object.assign({}, PHYS);
+      const readPhys = () => { for (const t of TUNE) phys[t.key] = ctx.tune(t.key) ?? t.def; };
+      readPhys();
       const steer = (e, gain) => {
         if (last && state === 'play') {
-          const k = (W / cv.getBoundingClientRect().width) * gain;
+          const k = (W / cv.getBoundingClientRect().width) * gain * phys.sens, max = phys.arm + AIM_SLACK;
           aim.x += (e.clientX - last.x) * k; aim.y += (e.clientY - last.y) * k;
           const l = Math.hypot(aim.x, aim.y);
-          if (l > AIM_MAX) { aim.x *= AIM_MAX / l; aim.y *= AIM_MAX / l; }
+          if (l > max) { aim.x *= max / l; aim.y *= max / l; }
         }
         last = { x: e.clientX, y: e.clientY };
       };
@@ -710,7 +732,7 @@
 
       // ---------- physics ----------
       function step(h1) {
-        physStep(s, aim.x, aim.y, h1, course);
+        physStep(s, aim.x, aim.y, h1, course, phys);
         wheel += (s.vx * h1) / R;
       }
 
@@ -718,6 +740,7 @@
       let lastSec = -1;
       ctx.loop((dt) => {
         if (state === 'play') {
+          readPhys();
           s.time += dt;
           const n = Math.ceil(dt / SUB);
           for (let i = 0; i < n; i++) step(dt / n);
@@ -768,7 +791,7 @@
         // the aim: a faint ring, stronger when the junk holds the plunger back
         if (state === 'play') {
           let ax = aim.x, ay = aim.y;
-          const al = Math.hypot(ax, ay) || 1, ac = Math.min(ARM, al);
+          const al = Math.hypot(ax, ay) || 1, ac = Math.min(phys.arm, al);
           ax = (ax / al) * ac; ay = (ay / al) * ac;
           const off = Math.hypot(ax - s.ox, ay - s.oy) > 12;
           g.strokeStyle = off ? 'rgba(35,31,42,.45)' : 'rgba(35,31,42,.18)'; g.lineWidth = 2; g.setLineDash([3, 4]);

@@ -11,6 +11,16 @@
   const T = App.T;
   const RED = 'r', BLUE = 'b', NEUTRAL = 'n', TRAITOR = 'x';
   const COUNTS = [[RED, 9], [BLUE, 8], [NEUTRAL, 7], [TRAITOR, 1]];
+  /* Sandbox values (docs/game-contract.md), for a round on one device. At most 11 + 11 + 3 = 25 cards, so the rest
+     (bystanders) never goes below zero. Two devices (Duo) always play the normal rules. */
+  const TUNE = [
+    { key: 'red', name: T('Red agents', 'Rode agenten'), desc: T('Team Red starts.', 'Team Rood begint.'), min: 1, max: 11, step: 1, def: 9, restart: true },
+    { key: 'blue', name: T('Blue agents', 'Blauwe agenten'), min: 1, max: 11, step: 1, def: 8, restart: true },
+    { key: 'traitors', name: T('Traitors', 'Verraders'), desc: T('Touch one and your team loses.', 'Tik je er een aan, dan verliest je team.'), min: 0, max: 3, step: 1, def: 1, restart: true },
+    { key: 'extra', name: T('Extra guesses', 'Extra pogingen'), desc: T('Guesses on top of the number in the hint.', 'Pogingen bovenop het getal van de hint.'), min: 0, max: 3, step: 1, def: 1 },
+  ];
+  /** The card counts for a round: [[kind, n]], the bystanders fill up to 25. */
+  const countsOf = (r, b, x) => [[RED, r], [BLUE, b], [NEUTRAL, 25 - r - b - x], [TRAITOR, x]];
   const TEAM = {
     r: { name: T('Red', 'Rood'), team: T('Team Red', 'Team Rood'), color: '#D6453D' },
     b: { name: T('Blue', 'Blauw'), team: T('Team Blue', 'Team Blauw'), color: '#3A78C9' },
@@ -26,11 +36,11 @@
   const wordList = (lang) => listCache[lang] || (listCache[lang] = Array.from(new Set(WORDS[lang === 'nl' ? 'nl' : 'en'].split(/\s+/).filter(Boolean))));
 
   /** Board and key from a seed: the same seed and language give the same board everywhere. */
-  function makeBoard(seed, lang, own) {
+  function makeBoard(seed, lang, own, counts) {
     const rng = App.makeRng(seed >>> 0);
     const words = rng.shuffle((own || wordList(lang)).slice()).slice(0, 25);
     const key = [];
-    COUNTS.forEach(([k, n]) => { for (let i = 0; i < n; i++) key.push(k); });
+    (counts || COUNTS).forEach(([k, n]) => { for (let i = 0; i < n; i++) key.push(k); });
     return { words, key: rng.shuffle(key) };
   }
   /** Duo: one board and two keys. Per key 8 agents (3 shared) and 2 traitors (1 shared);
@@ -321,7 +331,9 @@
   App.register({
     id: 'word-spies',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of agents and traitors and the extra guesses, on one device.', 'Zandbak: speel met het aantal agenten en verraders en de extra pogingen, op één toestel.') }],
+    tune: TUNE,
     name: T('Word Spies', 'Woordspionnen'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'
@@ -405,9 +417,13 @@
       let st = null, board = null, sel = -1, cards = [], ui = {};
       const lang = App.lang === 'nl' ? 'nl' : 'en';
 
+      // the card counts of this round: the Sandbox's, else the normal 9, 8 and 1 (kept in the save, so a resumed round keeps its board)
+      const tuned = countsOf(ctx.tune('red'), ctx.tune('blue'), ctx.tune('traitors'));
+      const normal = (c) => !c || JSON.stringify(c) === JSON.stringify(COUNTS);
       function fresh() {
-        return { seed: ctx.seed >>> 0, lang, rev: Array(25).fill(false), turn: RED, phase: 'clue', num: 0, left: 0, got: 0, run: 0, bestRun: 0, turns: 1, teams: teams };
+        return { seed: ctx.seed >>> 0, lang, rev: Array(25).fill(false), turn: RED, phase: 'clue', num: 0, left: 0, got: 0, run: 0, bestRun: 0, turns: 1, teams: teams, counts: normal(tuned) ? null : tuned };
       }
+      const total = (t) => (st.counts || COUNTS).find((c) => c[0] === t)[1];
       function setup() {
         teams = splitTeams(ctx.players.map((_, i) => i));
         const box = h('div', { class: 'ws' });
@@ -429,7 +445,7 @@
 
       function start() {
         teams = st.teams || teams;
-        board = makeBoard(st.seed, st.lang, custom ? custom.words.map(mkwClean) : null);
+        board = makeBoard(st.seed, st.lang, custom ? custom.words.map(mkwClean) : null, st.counts);
         const wrap = h('div', { class: 'ws' });
         ui.wrap = wrap;
         ui.teams = h('div', { class: 'ws-teams' });
@@ -479,7 +495,7 @@
       const kindName = (k) => (k === RED ? T('red agent', 'rode agent') : k === BLUE ? T('blue agent', 'blauwe agent') : k === NEUTRAL ? T('bystander', 'omstander') : T('traitor', 'verrader'));
 
       function clue(n) {
-        st.phase = 'guess'; st.num = n; st.left = n ? n + 1 : 25; st.run = 0; sel = -1;
+        st.phase = 'guess'; st.num = n; st.left = n ? n + ctx.tune('extra') : 25; st.run = 0; sel = -1;
         ctx.sfx.tap(); save(); render();
       }
       function tap(i) {
@@ -517,7 +533,7 @@
         render();
         if (!custom) ctx.setStat('games', ctx.stat('games', 0) + 1);
         const data = { bestRun: st.bestRun, turns: st.turns, traitor: board.key.some((k, i) => k === TRAITOR && st.rev[i]) };
-        const stats = [[TEAM.r.team, (9 - leftOf(RED)) + ' / 9'], [TEAM.b.team, (8 - leftOf(BLUE)) + ' / 8'], [T('Turns', 'Beurten'), st.turns]];
+        const stats = [[TEAM.r.team, (total(RED) - leftOf(RED)) + ' / ' + total(RED)], [TEAM.b.team, (total(BLUE) - leftOf(BLUE)) + ' / ' + total(BLUE)], [T('Turns', 'Beurten'), st.turns]];
         const o = { title: TEAM[win].team + T(' wins', ' wint'), text: why, data, stats };
         ctx.timeout(() => {
           if (local) {
@@ -535,7 +551,8 @@
           const body = h('div', { class: 'ws-key' });
           const reveal = () => {
             // the QR code rebuilds the board from the seed with the built-in words: not for your own list
-            const qr = !custom && App.qr && App.qr.svg ? App.qr.svg(keyUrl(st.seed, st.lang), 3) : null;
+            // (nor for the Sandbox's own card counts: the key page knows only the normal ones)
+            const qr = !custom && normal(st.counts) && App.qr && App.qr.svg ? App.qr.svg(keyUrl(st.seed, st.lang), 3) : null;
             body.replaceChildren(
               keyGrid(board, st.rev), legend(),
               qr ? h('div', { class: 'ws-qr' }, h('div', { class: 'qr-box', html: qr }), h('span', null, T('Handlers can scan this to keep the key on their own phone for this round.', 'Contactpersonen kunnen dit scannen om de sleutel deze ronde op hun eigen telefoon te hebben.'))) : null,
@@ -724,7 +741,8 @@
       const net = ctx.net && (ctx.mode === 'nearby' || ctx.mode === 'online') ? ctx.net : null;
       if (net) return duo(net);
       const saved = !local && ctx.load();
-      if (saved && saved.phase !== 'over' && Array.isArray(saved.rev)) { st = saved; start(); }
+      // a saved round with other card counts than the Sandbox now has starts over
+      if (saved && saved.phase !== 'over' && Array.isArray(saved.rev) && JSON.stringify(saved.counts || null) === JSON.stringify(normal(tuned) ? null : tuned)) { st = saved; start(); }
       else if (local) setup();
       else { st = fresh(); start(); }
     },

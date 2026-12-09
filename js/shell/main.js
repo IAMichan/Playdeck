@@ -16,7 +16,7 @@
   window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/achievements[/games|/<id>] · #/friends[/<code>]
+     #/ home · #/<id> game · #/<id>/sandbox (the game's values on sliders, see App.tune) · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/achievements[/games|/<id>] · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/turns[/new[/<id>]|/join/<code>] · #/turn/<id>
      #/changelog · #/credits (who made which game, see credits.js)
      #/together (every way to play with others, see nav.js)
@@ -68,7 +68,12 @@
         const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
         if (n > App.levels.unlocked(game)) { App.toast(T('This level is still locked', 'Dit level is nog op slot')); S.go('#/' + game.id + '/levels'); }
         else S.mount(game, root, App.levels.session(game, n));
-      } else if (game) S.mount(game, root);
+      } else if (game && rest[0] === 'sandbox') {
+        // a game only played with other devices has no Sandbox (App.tune.hasSandbox): the normal game instead
+        if (App.tune.hasSandbox(game)) S.mount(game, root, { mode: 'solo', sandbox: true });
+        else { history.replaceState(null, '', location.pathname + location.search + '#/' + game.id); S.mount(game, root); }
+      }
+      else if (game) S.mount(game, root);
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {

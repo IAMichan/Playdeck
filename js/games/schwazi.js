@@ -9,6 +9,15 @@
   const TEAM_NAME = ['A', 'B', 'C', 'D'];
   const WAIT = 1200; // fingers must be still in number for this long before the countdown
   const COUNT = 2400; // countdown length
+  const secs = (v) => { const t = String(Math.round(v / 100) / 10); return T(t + ' s', t.replace('.', ',') + ' s'); };
+  /* docs/game-contract.md. The waits are feel settings (under the gear): they never change who gets picked, the shuffle is
+     drawn the same. The roulette values are for the Sandbox; ctx.rand(4) is still drawn, so the picks stay the same too. */
+  const TUNE = [
+    { key: 'wait', name: T('Wait for more fingers', 'Wachten op meer vingers'), desc: T('How long nobody may join before the countdown starts.', 'Hoe lang er niemand meer bij mag komen voordat het aftellen begint.'), min: 400, max: 4000, step: 100, def: WAIT, feel: true, fmt: secs },
+    { key: 'count', name: T('Countdown', 'Aftellen'), min: 900, max: 6000, step: 100, def: COUNT, feel: true, fmt: secs },
+    { key: 'hops', name: T('Roulette length', 'Lengte van de roulette'), desc: T('How many fingers the light passes before it stops.', 'Langs hoeveel vingers het licht gaat voordat het stopt.'), min: 2, max: 40, step: 1, def: 10 },
+    { key: 'slow', name: T('Roulette slowdown', 'Afremmen van de roulette'), desc: T('How much the roulette slows down towards the end.', 'Hoeveel de roulette op het eind afremt.'), min: 0, max: 4, step: 0.1, def: 1.2 },
+  ];
   const css = `
   .sz-arena { --sz-ink: var(--ill-ink); position: relative; width: 100%; max-width: 760px; height: 440px; box-sizing: border-box; border-radius: 22px; border: 2px solid var(--line); overflow: hidden;
     background: radial-gradient(circle at 50% 45%, var(--surface) 0 30%, transparent 70%), repeating-radial-gradient(circle at 50% 45%, transparent 0 38px, rgba(127, 127, 127, .07) 38px 40px), var(--surface);
@@ -50,6 +59,8 @@
   App.register({
     id: 'schwazi',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Set how long it waits and counts down under the gear, and play with the roulette in the Sandbox.', 'Stel onder het tandwiel in hoe lang het wacht en aftelt, en speel met de roulette in de zandbak.') }],
+    tune: TUNE,
     name: 'Schwazi',
     cat: 'arcade',
     surprise: false, // a picker for a group, not a round you finish: not for 'Surprise me'
@@ -161,10 +172,11 @@
           return;
         }
         status.textContent = T('Anyone else?', 'Nog iemand?');
-        ctx.timeout(() => { if (my === token) arm(my); }, WAIT);
+        ctx.timeout(() => { if (my === token) arm(my); }, ctx.tune('wait'));
       }
       function arm(my) {
         phase = 'arming';
+        const COUNT = ctx.tune('count'); // read once per countdown, so the ring and the numbers stay in step
         arena.style.setProperty('--sz-t', COUNT + 'ms');
         // restart the closing ring animation
         fingers.forEach((f) => { const r = f.el.querySelector('.sz-ring'); r.style.animation = 'none'; void r.offsetWidth; r.style.animation = ''; });
@@ -210,13 +222,13 @@
         const all = [...fingers.values()];
         const winners = list.slice(0, pickN);
         const last = winners[0];
-        const hops = 10 + ctx.rand(4);
+        const hops = ctx.tune('hops') + ctx.rand(4), slow = ctx.tune('slow');
         const path = [];
         for (let i = 0; i < hops; i++) { const n = all.length; path.push(all[(((all.indexOf(last) - (hops - i)) % n) + n) % n]); }
         path.push(last);
         let t = 0;
         path.forEach((f, i) => {
-          t += 45 + i * i * 1.2;
+          t += 45 + Math.min(i * i * slow, 600); // a long roulette stops slowing down at under a second per step
           ctx.timeout(() => {
             if (my !== token) return;
             all.forEach((x) => x.el.classList.toggle('hot', x === f));

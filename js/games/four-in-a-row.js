@@ -27,6 +27,18 @@
   const G = (s) => geo(s.w || 7, s.h || 6, s.k || 4);
   const BOARDS = { '76': [7, 6], '87': [8, 7], '55': [5, 5], '97': [9, 7] };
 
+  /* Tune (docs/game-contract.md). drop is a feel setting (only the animation); the computer's values only change in the
+     Sandbox. The rules are pure, so setup copies those into the state (s.tn); a state without them plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'drop', name: T('Drop speed', 'Valsnelheid'), desc: T('How fast a disc falls into the rack. Only the animation.', 'Hoe snel een schijf in het rek valt. Alleen de animatie.'), min: 0.4, max: 3, step: 0.1, def: 1, feel: true, fmt: pct(1) },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1.5, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.filter((t) => !t.feel).map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+
   const winLine = (g, b) => g.WINDOWS.find((win) => b[win[0]] != null && win.every((i) => b[i] === b[win[0]]));
   const dropRow = (g, b, c) => { for (let r = g.H - 1; r >= 0; r--) if (b[r * g.W + c] == null) return r; return -1; };
 
@@ -161,6 +173,8 @@
       { key: 'line', label: T('In a row', 'Op een rij'), choices: [['4', T('Four', 'Vier')], ['5', T('Five', 'Vijf')]], def: '4' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the computer\'s mistakes and thinking time. Under the gear: how fast the discs drop.', 'Zandbak: speel met de fouten en bedenktijd van de computer. Onder het tandwiel: hoe snel de schijven vallen.') }],
     achievements: [
       { id: 'diagonal', name: T('Slant shot', 'Scheve schaats'), desc: T('Beat the computer with a diagonal row.', 'Win van de computer met een schuine rij.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
       { id: 'fast', name: T('Rocket start', 'Raketstart'), desc: T('Beat the computer within 7 moves.', 'Win van de computer binnen 7 zetten.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
@@ -175,18 +189,21 @@
       setup(rng, o) {
         const bd = BOARDS[o && o.board] || BOARDS['76'];
         const k = String(o && o.line) === '5' ? 5 : 4;
-        return { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0 };
+        return { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0, tn: tuneOf(o) };
       },
       moves: (s) => { const g = G(s); return winLine(g, s.b) ? [] : g.ORDER.filter((c) => s.b[c] == null); },
-      apply: (s, c) => { const g = G(s), b = s.b.slice(); b[dropRow(g, b, c) * g.W + c] = s.turn; return { w: s.w, h: s.h, k: s.k, b, turn: 1 - s.turn }; },
+      apply: (s, c) => { const g = G(s), b = s.b.slice(); b[dropRow(g, b, c) * g.W + c] = s.turn; const o = { w: s.w, h: s.h, k: s.k, b, turn: 1 - s.turn }; if (s.tn) o.tn = s.tn; return o; },
       result: (s) => { const l = winLine(G(s), s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
       evaluate: (s, p) => evaluate(G(s), s.b, p),
       ai(s, level, rng) {
         const ms = G(s).ORDER.filter((c) => s.b[c] == null);
         if (!ms.length) return null;
-        if (level === 0) return rng.chance(0.45) ? rng.pick(ms) : search(s, 2, 200);
-        if (level === 1) return rng.chance(0.1) ? search(s, 2, 200) : search(s, 4, 300);
-        return search(s, 42, 560);
+        // Sandbox: err scales the chance of a careless move, think the time budget (both 1 in the real game: same draws)
+        const e = tn(s, 'err'), th = tn(s, 'think');
+        if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
+        if (level === 0) return rng.chance(Math.min(1, 0.45 * e)) ? rng.pick(ms) : search(s, 2, 200 * th);
+        if (level === 1) return rng.chance(Math.min(1, 0.1 * e)) ? search(s, 2, 200 * th) : search(s, 4, 300 * th);
+        return search(s, 42, 560 * th);
       },
     },
     css: `
@@ -277,7 +294,7 @@
                   if (lastB && lastB[i] == null) {
                     d.classList.add('drop');
                     d.style.setProperty('--from', 'calc(' + -(r + 1) * 100 + '% - ' + (r + 1) * 25 + '%)');
-                    d.style.setProperty('--t', (0.22 + 0.05 * r).toFixed(2) + 's');
+                    d.style.setProperty('--t', ((0.22 + 0.05 * r) / api.ctx.tune('drop')).toFixed(2) + 's');
                   }
                   cell.appendChild(d);
                 }

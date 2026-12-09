@@ -12,7 +12,7 @@ The contract is enforced in two places:
   performance budget and that every game registers in the sandbox used for lazy loading.
 
 Contents: [Adding a game](#adding-a-game) · [The contract](#the-contract) · [Lazy loading rules](#lazy-loading-rules) ·
-[ctx](#ctx-in-short) · [Levels](#levels) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
+[ctx](#ctx-in-short) · [Tune and the Sandbox](#tune-feel-settings-and-the-sandbox) · [Levels](#levels) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
 [Weekly tasks, family leaderboard and share images](#weekly-tasks-family-leaderboard-and-share-images) ·
 [Languages](#languages) · [Quality rules](#quality-rules)
 
@@ -91,6 +91,10 @@ App.register({
   needs: ['chess'],             // only if your file uses another game's file (App.chess): that one loads first
   data: ['dict-nl'],            // shared data files your game reads (js/data/<name>.js → App.DATA['dict-nl']), loaded first;
                                 //   list new ones in PLAYDECK_DATA in js/games/registry.js
+  tune: [                       // required by tools/check.mjs: values players may change, each within a range you tested,
+    { key: 'speed', name: T('Speed', 'Snelheid'), min: 0.5, max: 2, step: 0.1, def: 1 },   // only in the Sandbox
+    { key: 'sens', name: T('Sensitivity', 'Gevoeligheid'), min: 0.5, max: 2, def: 1, feel: true },  // in every mode
+  ],                            //   read with ctx.tune('speed'); see "Tune: feel settings and the Sandbox" below
   create: { … },                // Make: an editor for players' own puzzles and maps, see below
 });
 ```
@@ -124,6 +128,7 @@ the loader simply loads every game at startup.
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
 | `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace), `custom` (a creation from Make) |
+| `ctx.tune(key)`, `ctx.sandbox` | A value from the game's `tune` list, always within its range. `ctx.sandbox` is true in the Sandbox (a solo round where nothing counts). See below. |
 | `ctx.players` | The players on one device when the game declares `players` |
 | `ctx.multiplayer(cfg)` | **Drop-in 2–6 player Online + Offline component**: renders host/join/QR/code/lobby UI and passes a unified `room` to `onStart(room, stage, info)`. See [multiplayer.md](multiplayer.md). |
 | `ctx.room`, `ctx.net` | Unified room object (and transport) in shell-launched Nearby/Online games |
@@ -139,6 +144,48 @@ the loader simply loads every game at startup.
 | `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
+
+## Tune: feel settings and the Sandbox
+
+Every game lists the values players may change in `tune` (required by `tools/check.mjs`, with at least one Sandbox
+value). The shell builds all the screens; the game only reads the values with `ctx.tune(key)`.
+
+```js
+tune: [
+  { key: 'sens', name: T('Sensitivity', 'Gevoeligheid'), desc: T('How far …', 'Hoe ver …'),
+    min: 0.5, max: 2, step: 0.05, def: 1, feel: true, fmt: (v) => Math.round(v * 100) + '%' },
+  { key: 'grav', name: T('Gravity', 'Zwaartekracht'), min: 300, max: 2600, step: 50, def: 1400 },
+  { key: 'size', name: T('Board size', 'Bordgrootte'), min: 6, max: 14, step: 1, def: 9, restart: true },
+],
+```
+
+| Field | What |
+|---|---|
+| `key` | Letters and digits, unique. `ctx.tune(key)` returns the value. |
+| `name`, `desc?` | Shown with the slider, in both languages with `T()`. |
+| `min`, `max`, `def`, `step?` | The range and the default (the value the game had before). `ctx.tune()` never returns anything outside the range or off the step, also when storage holds something else. |
+| `feel?` | `true`: a **feel setting**. It sits under the gear in every mode, also in daily challenges, duels and levels, so it may only change how the game *feels* (sensitivity, smoothing, animation speed, sound), never how hard it is or what the score means. |
+| `restart?` | `true`: the value is read once (size, count, layout); changing it starts a new round. Without it the value must apply at once: read it where you use it (every frame, every move), not once at the start. |
+| `fmt?` | `(value) => text` next to the slider, e.g. a percentage of the default or a unit. |
+
+**The Sandbox** (`#/<id>/sandbox`, from the gear: *Sandbox*) is a solo round (`ctx.mode` is `'solo'`, `ctx.sandbox` is
+`true`) with every value on a slider above the game. Its values are a separate copy, so the normal game never changes.
+Nothing counts there: the shell skips records, XP, achievements, weekly tasks and duels, `ctx.setBest` and `ctx.setStat`
+do nothing, and the save is separate. A game that writes progress itself (`App.records(...).set`) must check
+`ctx.sandbox` first.
+
+Rules for choosing values (`tests/tune.spec.mjs` plays every game with all values at the minimum, the maximum and mixed):
+
+- **Nothing may break.** Pick ranges the game handles at every combination: no crashes, no endless loops, no
+  unsolvable or unwinnable states that freeze the game, no physics that tunnel through walls, nothing off the screen or
+  too slow to render. When a value has a limit in the code (a step size, a grid that must fit, a generator that must
+  find a solution), stay inside it. Test the extremes yourself.
+- **Interesting, not exhaustive.** Three to eight values that visibly change how the game plays: speeds, gravity, time
+  limits, lives, counts, sizes, the computer's strength, how forgiving it is. Not internal details nobody notices.
+- **The default is the real game.** `def` is exactly the value the game used before, so normal play is unchanged.
+- **Feel only when it truly is.** If it can make the game easier or harder, it is not `feel`.
+- Values that are fixed by daily challenges, duels or levels (`ctx.option`) stay options; `tune` is for what was a
+  constant in the code.
 
 ## Levels
 

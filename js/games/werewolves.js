@@ -269,6 +269,12 @@
     tags: 'werewolf werewolves mafia wakkerdam weerwolf party group bluff deduction narrator game master spelleider liegen bluffen groep feest',
     badge: T('New', 'Nieuw'),
     players: { min: 5, max: 16 },
+    // the narrator's voice speed only changes how it sounds; the potions only change the game in the Sandbox
+    tune: [
+      { key: 'voice', name: T('Narrator speed', 'Snelheid verteller'), desc: T('How fast the phone speaks when narration is on.', 'Hoe snel de telefoon praat als vertellen aan staat.'), min: 0.6, max: 1.6, step: 0.05, def: 0.95, feel: true, fmt: (v) => Math.round((v / 0.95) * 100) + '%' },
+      { key: 'heal', name: T('Healing potions', 'Levensdrankjes'), desc: T('How often the witch may save the victim.', 'Hoe vaak de heks het slachtoffer mag redden.'), min: 0, max: 3, step: 1, def: 1, restart: true },
+      { key: 'poison', name: T('Poison potions', 'Gifdrankjes'), desc: T('How often the witch may poison a player.', 'Hoe vaak de heks een speler mag vergiftigen.'), min: 0, max: 3, step: 1, def: 1, restart: true },
+    ],
     setup: true,
     surprise: false,
     online: false,
@@ -338,7 +344,7 @@
           u.lang = want;
           const v = pickVoice();
           if (v) u.voice = v;
-          u.rate = 0.95; u.pitch = 0.95;
+          u.rate = ctx.tune('voice'); u.pitch = 0.95;
           window.speechSynthesis.speak(u);
         } catch { /* no speech: the text stays on screen */ }
       }
@@ -518,7 +524,7 @@
         const roles = ctx.shuffle(deck);
         G = {
           players: rows.map((r, i) => ({ name: names[i], src: r.src, role: roles[i], alive: true, when: '' })),
-          narr, reveal, talk, kind: 'deal', night: 0, day: 0, heal: true, poison: true, lovers: null,
+          narr, reveal, talk, kind: 'deal', night: 0, day: 0, heal: ctx.tune('heal'), poison: ctx.tune('poison'), lovers: null,
           victim: null, healed: false, poisoned: null, log: [], over: false, result: null, innocent: 0, seerWolves: 0,
         };
         depth = 0; at = '';
@@ -743,12 +749,12 @@
               show(...head(), h('p', null, T('Do you want to use your poison? Choose a player, or skip.', 'Wil je je gif gebruiken? Kies een speler, of sla over.')),
                 ...picker(alive().filter((i) => i !== w && !(i === v && !G.healed)), { roles: gm(), label: (x) => T('Poison ', 'Vergiftig ') + nm(x[0]),
                   extra: btn(T('No poison', 'Geen gif'), done, ''),
-                  done: ([t]) => { G.poison = false; G.poisoned = t; SND.bubble(); log(T('The witch poisoned ', 'De heks vergiftigde ') + nm(t), null, true); done(); } }));
+                  done: ([t]) => { G.poison--; G.poisoned = t; SND.bubble(); log(T('The witch poisoned ', 'De heks vergiftigde ') + nm(t), null, true); done(); } }));
             };
             if (G.heal && v != null) {
               show(...head(), victim(), h('p', null, T('Use your healing potion to save them?', 'Gebruik je je levensdrankje om te redden?')),
                 spacer(), foot(
-                  btn(T('Heal ', 'Red ') + nm(v), () => { G.heal = false; G.healed = true; SND.bubble(); log(T('The witch healed ', 'De heks redde ') + nm(v), null, true); poison(); }, 'primary', 'check'),
+                  btn(T('Heal ', 'Red ') + nm(v), () => { G.heal--; G.healed = true; SND.bubble(); log(T('The witch healed ', 'De heks redde ') + nm(v), null, true); poison(); }, 'primary', 'check'),
                   btn(T("Don't heal", 'Niet redden'), poison, '')));
             } else {
               show(...head(), victim(), note(T('Your healing potion is used up.', 'Je levensdrankje is op.')), spacer(), foot(btn(T('Continue', 'Verder'), poison, 'primary', 'arrowR')));

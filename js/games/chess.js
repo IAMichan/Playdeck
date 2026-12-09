@@ -209,6 +209,21 @@
     return knights === 0 && !mixed;
   }
 
+  /* ---------- Sandbox values (tune, docs/game-contract.md) ----------
+     The rules are pure, so setup copies them into the state (s.tn); a state without them (At your pace replays, older
+     saves, positions from fen()) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'fifty', name: T('Moves without capture', 'Zetten zonder slaan'), desc: T('Draw after this many moves per side without a capture or pawn move.', 'Remise na zoveel zetten per kant zonder slaan of pionzet.'), min: 10, max: 100, step: 5, def: 50, restart: true },
+    { key: 'rep', name: T('Repetitions for a draw', 'Herhalingen voor remise'), desc: T('How often the same position may appear before it is a draw.', 'Hoe vaak dezelfde stelling mag voorkomen voor het remise is.'), min: 2, max: 5, step: 1, def: 3, restart: true, fmt: (v) => v + '×' },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+  const quiet = (s) => tn(s, 'fifty') * 2; // half-moves without a capture or pawn move until a draw (100)
+
   /* ---------- rules (pure, on JSON state) ---------- */
   const cache = new WeakMap();
   function analyse(s) {
@@ -220,21 +235,23 @@
     let res = null;
     if (!legal.length) res = check ? { winner: 1 - s.turn, reason: 'mate' } : { winner: -1, reason: 'stalemate' };
     else if (insufficient(p.b)) res = { winner: -1, reason: 'material' };
-    else if (s.hm >= 100) res = { winner: -1, reason: 'fifty' };
-    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= 3) res = { winner: -1, reason: 'repetition' }; }
+    else if (s.hm >= quiet(s)) res = { winner: -1, reason: 'fifty' };
+    else { const h = s.h || [], cur = h[h.length - 1]; if (h.filter((x) => x === cur).length >= tn(s, 'rep')) res = { winner: -1, reason: 'repetition' }; }
     a = { legal, check, res, moves: res ? [] : legal.map(toMove), king: p.k[s.turn] };
     cache.set(s, a);
     return a;
   }
 
-  function fromPos(p, ply, h, x, pr) {
-    return { b: boardStr(p), turn: p.side, c: p.castle, ep: p.ep, hm: p.hm, ply, h, x, pr };
+  function fromPos(p, ply, h, x, pr, tune) {
+    const s = { b: boardStr(p), turn: p.side, c: p.castle, ep: p.ep, hm: p.hm, ply, h, x, pr };
+    if (tune) s.tn = tune;
+    return s;
   }
 
   const rules = {
-    setup() {
+    setup(rng, o) {
       const p = load({ b: START, turn: 0, c: 15, ep: -1, hm: 0 });
-      return fromPos(p, 0, [p.key()], '', [0, 0]);
+      return fromPos(p, 0, [p.key()], '', [0, 0], tuneOf(o));
     },
     moves(s) { return analyse(s).moves; },
     apply(s, m) {
@@ -244,19 +261,22 @@
       const pr = (s.pr || [0, 0]).slice();
       if ((im >> 12) & 7) pr[us]++;
       const key = p.key();
-      return fromPos(p, (s.ply || 0) + 1, p.hm === 0 ? [key] : (s.h || []).concat(key), (s.x || '') + (cap ? toChar(cap) : ''), pr);
+      return fromPos(p, (s.ply || 0) + 1, p.hm === 0 ? [key] : (s.h || []).concat(key), (s.x || '') + (cap ? toChar(cap) : ''), pr, s.tn);
     },
     result(s) { return analyse(s).res; },
     ai(s, level, rng) {
       const p = load(s), legal = p.legal();
       if (!legal.length) return null;
       if (legal.length === 1) return toMove(legal[0]);
+      // Sandbox: err scales the chance of a random move and the noise, think the time budget (both 1 in the real game)
+      const e = tn(s, 'err'), th = tn(s, 'think');
+      if (e > 1 && rng.chance((e - 1) / 4)) return toMove(rng.pick(legal));
       if (level <= 0) {
-        if (rng.chance(0.3)) return toMove(rng.pick(legal));
-        return toMove(think(p, s, 2, 150, rng, 40));
+        if (rng.chance(Math.min(1, 0.3 * e))) return toMove(rng.pick(legal));
+        return toMove(think(p, s, 2, 150 * th, rng, 40 * e));
       }
-      if (level === 1) return toMove(think(p, s, 4, 500, rng, 12));
-      return toMove(think(p, s, 64, 900, rng, 0));
+      if (level === 1) return toMove(think(p, s, 4, 500 * th, rng, 12 * e));
+      return toMove(think(p, s, 64, 900 * th, rng, 0));
     },
     /** Tests only: state from a FEN string. */
     fen(fen) {
@@ -320,6 +340,7 @@
     const best = new Map(); // position key → best move, only for move ordering
     const killers = [], hist = new Int32Array(64 * 64);
     const path = (s.h || []).map((k) => (k % 4294967296) | 0);
+    const limit = quiet(s);
 
     const victim = (m) => { const fl = m >> 15; return fl & F_EP ? P : Math.abs(p.b[(m >> 6) & 63]); };
     function order(ms, ply, hm) {
@@ -361,7 +382,7 @@
     function search(d, alpha, beta, ply) {
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) stop = true;
       if (stop) return 0;
-      if (p.hm >= 100) return 0;
+      if (p.hm >= limit) return 0;
       // repetition within the search tree or with the game counts as a draw
       for (let i = path.length - 3, lim = path.length - 1 - p.hm; i >= 0 && i >= lim; i -= 2) if (path[i] === p.z1) return 0;
       const us = p.side, check = p.attacked(p.k[us], us ^ 1);
@@ -499,6 +520,8 @@
       + '<h3>Einde</h3><p>Staat je koning aangevallen, dan sta je <b>schaak</b> en moet je dat opheffen. Kan dat niet, dan is het <b>schaakmat</b> en verlies je. '
       + 'Remise is het bij <b>pat</b> (geen zet en niet schaak), te weinig stukken om mat te zetten, 50 zetten per kant zonder slaan of pionzet, of drie keer dezelfde stelling.</p>'),
     players: { min: 2, max: 2 },
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'quickmate', name: T('Lightning Mate', 'Bliksemmat'), desc: T('Checkmate the computer in fewer than 20 moves.', 'Zet de computer mat in minder dan 20 zetten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mate' && e.data.myMoves < 20) },
       { id: 'promotion', name: T('Promotion', 'Promotie'), desc: T('Win a game in which you promoted a pawn.', 'Win een potje waarin je een pion hebt laten promoveren.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
@@ -670,7 +693,10 @@
           const res = I.result, col = (t) => (t === 0 ? T('White', 'Wit') : T('Black', 'Zwart'));
           const names = I.players.map((p) => p.name);
           if (res) {
-            status.replaceChildren(h('b', null, REASON[res.reason] || ''), res.winner >= 0 ? ' ' + col(res.winner) + ' (' + names[res.winner] + T(') wins.', ') wint.') : '');
+            // the draw rules can differ in the Sandbox: name the numbers of this round
+            const why = res.reason === 'fifty' ? T('Draw: ' + tn(S, 'fifty') + ' moves without a capture or pawn move.', 'Remise: ' + tn(S, 'fifty') + ' zetten zonder slaan of pionzet.')
+              : res.reason === 'repetition' && tn(S, 'rep') !== 3 ? T('Draw: the same position ' + tn(S, 'rep') + ' times.', 'Remise: ' + tn(S, 'rep') + ' keer dezelfde stelling.') : REASON[res.reason];
+            status.replaceChildren(h('b', null, why || ''), res.winner >= 0 ? ' ' + col(res.winner) + ' (' + names[res.winner] + T(') wins.', ') wint.') : '');
           } else {
             status.replaceChildren(a.check ? h('span', { class: 'ck' }, T('Check! ', 'Schaak! ')) : '', h('b', null, col(S.turn)), ' (' + names[S.turn] + T(') to move', ') aan zet'),
               last ? ' · ' + sqName(last.f) + '-' + sqName(last.t) + (last.p ? '=' + last.p.toUpperCase() : '') : '');

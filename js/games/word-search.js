@@ -22,6 +22,14 @@
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
   const RACE = { 8: 120, 10: 180, 12: 270 };
+  /* Sandbox values (docs/game-contract.md), relative to the grid size, so they work for 8×8, 10×10 and 12×12.
+     A grid that can't hold them all gets as many words as fit (see mount). Levels and your own lists keep theirs. */
+  const pct = (v) => v + '%';
+  const TUNE = [
+    { key: 'words', name: T('Words', 'Woorden'), desc: T('How many words are hidden, compared with normal.', 'Hoeveel woorden er verstopt zijn, vergeleken met normaal.'), min: 30, max: 150, step: 10, def: 100, restart: true, fmt: pct },
+    { key: 'minLen', name: T('Shortest word', 'Kortste woord'), min: 3, max: 7, step: 1, def: 3, restart: true, fmt: (v) => T(v + ' letters', v + ' letters') },
+    { key: 'race', name: T('Time race', 'Tijdrace'), desc: T('The clock in the Time race variant, compared with normal.', 'De klok in de variant Tijdrace, vergeleken met normaal.'), min: 25, max: 300, step: 5, def: 100, restart: true, fmt: pct },
+  ];
 
   // Levels: bigger grids, more words, diagonal and backwards only, a secret list and finally against the clock.
   const WORLDS = [[T('Warm-up', 'Instap'), 1], [T('Criss-cross', 'Kriskras'), 13], [T('Mirror image', 'Spiegelbeeld'), 25], [T('Secret code', 'Geheimschrift'), 37], [T('Sprint', 'Sprint'), 49]];
@@ -44,12 +52,12 @@
     return { options, goal, stars: [time || 99999, Math.max(t2, t3 + 1), t3] };
   }
 
-  function build(THEMES, FILL, n, theme, ctx, dirSet, count) {
+  function build(THEMES, FILL, n, theme, ctx, dirSet, count, minLen = 3) {
     const dirs = DIRSETS[dirSet] || SETS[n] || DIRSETS.all;
     const want = count || COUNT[n] || n;
     for (let attempt = 0; attempt < 40; attempt++) {
       const grid = Array(n * n).fill('');
-      const cand = ctx.shuffle(THEMES[theme].split(' ').filter((w) => w.length <= n && w.length >= 3));
+      const cand = ctx.shuffle(THEMES[theme].split(' ').filter((w) => w.length <= n && w.length >= minLen));
       const placed = [];
       // place longer words first
       const pick = cand.slice(0, Math.min(cand.length, want + 6)).sort((a, b) => b.length - a.length);
@@ -289,7 +297,9 @@
   App.register({
     id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of words, the shortest word and the time race.', 'Zandbak: speel met het aantal woorden, het kortste woord en de tijdrace.') }],
+    tune: TUNE,
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
@@ -332,17 +342,22 @@
       const isLevel = ctx.mode === 'level';
       const mode = isLevel ? 'level' : custom ? 'custom' : variant(ctx, 'mode', 'std', ['std', 'diag', 'blind', 'race']);
       const dirSet = custom ? custom.dirs : isLevel ? ctx.option('dirs', 'all') : mode === 'diag' ? 'diag' : null;
-      const count = isLevel ? ctx.option('count', 10) : null;
+      // the Sandbox: more or fewer words (100%: the normal count, null as before) and only longer ones
+      const wp = ctx.tune('words'), minLen = isLevel || custom ? 3 : ctx.tune('minLen');
+      const count = isLevel ? ctx.option('count', 10) : wp === 100 ? null : Math.max(2, Math.round(((COUNT[n] || n) * wp) / 100));
       const blind = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
-      const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE[n] || 180 : 0;
+      const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? Math.round(((RACE[n] || 180) * ctx.tune('race')) / 100) : 0;
       // The language is fixed in daily/duel, so everyone gets the same puzzle.
       const nl = ctx.option('lang', App.lang) === 'nl';
       const THEMES = nl ? THEMES_NL : THEMES_EN, FILL = nl ? FILL_NL : FILL_EN;
       const themeNames = Object.keys(THEMES);
       let theme, data;
       if (custom) { theme = (custom.theme || '').trim() || T('Your own words', 'Eigen woorden'); data = buildCustom(custom); data = { grid: data.grid.slice(), words: data.words.map((w) => ({ w: w.w, cells: w.cells.slice() })) }; }
-      else { theme = ctx.pick(themeNames); data = build(THEMES, FILL, n, theme, ctx, dirSet, count); }
-      for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(THEMES, FILL, n, theme, ctx, dirSet, count); }
+      else { theme = ctx.pick(themeNames); data = build(THEMES, FILL, n, theme, ctx, dirSet, count, minLen); }
+      for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(THEMES, FILL, n, theme, ctx, dirSet, count, minLen); }
+      // Sandbox values that no theme can fill (many long words in a small grid): as many words as fit, in the first theme
+      // that has them. The normal game never gets here.
+      for (let c = (count || COUNT[n] || n) - 1; !data && c >= 1; c--) for (let k = 0; !data && k < themeNames.length; k++) { theme = themeNames[k]; data = build(THEMES, FILL, n, theme, ctx, dirSet, c, minLen); }
       const { grid, words } = data;
       words.forEach((w, i) => { w.hue = HUES[i % HUES.length]; });
       const found = new Set();

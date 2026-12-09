@@ -11,6 +11,17 @@
   const W = 400, H = 500, COLS = 10, GAP = 4, SIDE = 14, TOP = 58, BH = 15;
   const BW = (W - SIDE * 2 - GAP * (COLS - 1)) / COLS;
   const PY = 462, PH = 10, R = 6;
+  /* Sandbox values (docs/game-contract.md). Only a running round reads them; the editor and its check keep the constants.
+     The ball speed scales the time step of moveBall, which already moves in steps of at most 3 px, so a fast ball still
+     can't pass through a brick or the paddle. The ball size stays fixed: the check of the editor counts on it. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'speed', name: T('Ball speed', 'Snelheid van de bal'), min: 0.5, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'paddle', name: T('Paddle width', 'Breedte van de peddel'), min: 40, max: 200, step: 4, def: 76, fmt: pct(76) },
+    { key: 'lives', name: T('Lives', 'Levens'), desc: T('Not in One life.', 'Niet bij Eén leven.'), min: 1, max: 9, step: 1, def: 3, restart: true },
+    { key: 'caps', name: T('Capsule chance', 'Kans op een capsule'), desc: T('How often a broken brick drops a capsule.', 'Hoe vaak een gebroken steen een capsule laat vallen.'), min: 0, max: 0.6, step: 0.02, def: 0.12, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'power', name: T('Capsule time', 'Duur van capsules'), desc: T('How long wide, slow and fire last.', 'Hoe lang breed, traag en vuur duren.'), min: 0.25, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+  ];
 
   /* ---------- designed levels ----------
      Drawn pictures ('.' empty, '1' normal, '2' sturdy, '#' steel) and shapes with fixed rules.
@@ -284,7 +295,9 @@
       <p><b>Varianten</b>: <b>Eén leven</b> (één misser en het is voorbij), <b>Snel</b> (de bal vliegt meteen hard) en <b>Ontwerpen</b> (de 60 getekende levels achter elkaar).</p>
       <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`),
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed, the paddle, your lives and the capsules.', 'Zandbak: speel met de snelheid van de bal, de peddel, je levens en de capsules.') }],
     create: CREATE,
     levels: {
       count: 60,
@@ -313,8 +326,9 @@
       const stageOpt = lvl ? opt('stage', 1) : 0;
       const design = variant === 'design' || lvl;
       const fast = custom ? !!custom.fast : variant === 'fast' || (lvl && opt('fast', 0));
-      const startLives = custom ? custom.lives : lvl ? opt('lives', 3) : variant === 'one' ? 1 : 3;
-      const capChance = custom ? custom.caps : lvl ? opt('caps', 0.12) : 0.12;
+      const startLives = custom ? custom.lives : lvl ? opt('lives', 3) : variant === 'one' ? 1 : ctx.tune('lives');
+      const capChance = () => (custom ? custom.caps : lvl ? opt('caps', 0.12) : ctx.tune('caps'));
+      const padW = () => ctx.tune('paddle'); // read live: the paddle eases to a new width at once
       const dots3 = (n) => '●'.repeat(Math.max(0, n)) || '–';
       const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'lv', label: 'Level', value: custom ? '★' : lvl ? stageOpt : 1 }, { key: 'l', label: T('Lives', 'Levens'), value: dots3(startLives) }, fixed ? { key: 'b', label: T('Bricks', 'Stenen'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
@@ -335,7 +349,7 @@
       };
 
       let level = lvl ? stageOpt : 1, lives = startLives, score = 0, state = 'ready', bricks = [], balls = [], caps = [], parts = [];
-      let px = W / 2, pw = 76, wideT = 0, slowT = 0, fireT = 0, fireCount = 0, target = null, keyL = false, keyR = false, flash = 0;
+      let px = W / 2, pw = padW(), wideT = 0, slowT = 0, fireT = 0, fireCount = 0, target = null, keyL = false, keyR = false, flash = 0;
       let lost = 0, cleared = 0, fireBest = 0, maxBalls = 1, broken = 0;
 
       const baseSpeed = () => (fixed ? 290 + (level - 1) * 2 : Math.min(300 + (level - 1) * 22, 420)) + (fast ? 110 : 0);
@@ -371,7 +385,7 @@
       }
       function resetBall() {
         balls = [{ x: px, y: PY - R - 1, vx: 0, vy: 0, stuck: true }];
-        caps = []; wideT = 0; pw = 76; slowT = 0; fireT = 0;
+        caps = []; wideT = 0; pw = padW(); slowT = 0; fireT = 0;
       }
       function launch() {
         for (const b of balls) if (b.stuck) {
@@ -428,7 +442,7 @@
             const vx = i < 6 ? (ctx.rng.next() - 0.5) * 200 : (Math.random() - 0.5) * 200, vy = i < 6 ? (ctx.rng.next() - 0.75) * 180 : (Math.random() - 0.75) * 180;
             parts.push({ x: br.x + 4 + Math.random() * (BW - 8), y: br.y + BH / 2, vx, vy, t: 0.6, c: br.r, a: Math.random() * 6, va: (Math.random() - 0.5) * 14, s: 3 + Math.random() * 3 });
           }
-          if (ctx.rng.next() < capChance) { const k = ctx.rng.next(); caps.push({ x: br.x + BW / 2, y: br.y + BH / 2, kind: k < 0.32 ? 'wide' : k < 0.62 ? 'multi' : k < 0.78 ? 'slow' : k < 0.92 ? 'fire' : 'life' }); }
+          if (ctx.rng.next() < capChance()) { const k = ctx.rng.next(); caps.push({ x: br.x + BW / 2, y: br.y + BH / 2, kind: k < 0.32 ? 'wide' : k < 0.62 ? 'multi' : k < 0.78 ? 'slow' : k < 0.92 ? 'fire' : 'life' }); }
         } else { score += 5 * pts(); ctx.tone(300, 0.05, 'triangle', 0.04); }
         bar.set('s', score);
       }
@@ -463,20 +477,20 @@
         if (keyL) px -= 460 * dt;
         if (keyR) px += 460 * dt;
         px = Math.max(pw / 2, Math.min(W - pw / 2, px));
-        if (wideT > 0) { wideT -= dt; pw += (116 - pw) * Math.min(1, dt * 10); if (wideT <= 0) wideT = 0; } else pw += (76 - pw) * Math.min(1, dt * 10);
+        if (wideT > 0) { wideT -= dt; pw += (padW() + 40 - pw) * Math.min(1, dt * 10); if (wideT <= 0) wideT = 0; } else pw += (padW() - pw) * Math.min(1, dt * 10);
         if (slowT > 0) slowT -= dt;
         if (fireT > 0) { fireT -= dt; if (fireT <= 0) fireCount = 0; }
-        const bdt = slowT > 0 ? dt * 0.62 : dt;
+        const bdt = (slowT > 0 ? dt * 0.62 : dt) * ctx.tune('speed');
         for (const b of balls) { if (b.stuck) { b.x = px; b.y = PY - R - 1; } else moveBall(b, bdt); }
         balls = balls.filter((b) => !b.dead);
         for (const c of caps) {
           c.y += 130 * dt;
           if (c.y > PY - 6 && c.y < PY + PH + 6 && Math.abs(c.x - px) < pw / 2 + 12) {
             c.dead = true; ctx.sfx.good();
-            if (c.kind === 'wide') wideT = 12;
-            else if (c.kind === 'slow') slowT = 8;
-            else if (c.kind === 'fire') { fireT = 6; fireCount = 0; }
-            else if (c.kind === 'life') { lives = Math.min(5, lives + 1); bar.set('l', dots3(lives)); }
+            if (c.kind === 'wide') wideT = 12 * ctx.tune('power');
+            else if (c.kind === 'slow') slowT = 8 * ctx.tune('power');
+            else if (c.kind === 'fire') { fireT = 6 * ctx.tune('power'); fireCount = 0; }
+            else if (c.kind === 'life') { lives = Math.min(Math.max(5, startLives), lives + 1); bar.set('l', dots3(lives)); }
             else {
               const src = balls.find((b) => !b.stuck) || balls[0];
               if (src) for (const a of [-0.5, 0.5]) { const s = Math.hypot(src.vx, src.vy) || baseSpeed(); balls.push({ x: src.x, y: src.y, vx: Math.sin(a) * s, vy: -Math.cos(a) * s }); }

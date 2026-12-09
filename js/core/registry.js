@@ -43,6 +43,8 @@
     added: 'string', // when the game was added, 'YYYY-MM-DD' (changelog in Settings)
     credits: 'string', // optional thanks: inspiration, sounds, word lists or other work by others
     changes: 'object', // changes to the game after it was added: [{ by, date: 'YYYY-MM-DD', what }], oldest first
+    tune: 'object', // values players may change, each within the range the maker chose: [{ key, name, min, max, def, step?, feel?, restart?, desc?, fmt? }]
+                    //   feel: true → in the game's settings in every mode; the rest only in the Sandbox (#/<id>/sandbox), see App.tuneErrors
     create: 'object', // Make: players build their own puzzles/maps in an editor and share them, see js/core/creator.js
     needs: 'object', // ids of other games whose file this game uses (e.g. ['chess']): loaded first (js/core/loader.js)
     data: 'object', // shared data files this game reads (js/data/<name>.js, e.g. ['dict-nl']): loaded first, into App.DATA
@@ -100,6 +102,33 @@
     return null;
   };
 
+  /** Errors in a game's tune list (empty = OK); shared with tools/check.mjs.
+      Every value has a range the maker tested: ctx.tune() never returns anything outside it, so no setting can break the game.
+      feel: the value only changes how the game feels (sensitivity, smoothing), never how hard it is: it may be changed in
+      every mode, also in daily challenges and duels. Without feel the value only changes in the Sandbox, where nothing counts. */
+  App.tuneErrors = function (tune) {
+    if (tune == null) return [];
+    if (!Array.isArray(tune) || !tune.length) return ['"tune" must be a non-empty list of { key, name, min, max, def }'];
+    const errors = [], seen = new Set();
+    const num = (v) => typeof v === 'number' && Number.isFinite(v);
+    tune.forEach((t, i) => {
+      const at = `"tune"[${i}]`;
+      if (!t || typeof t !== 'object') { errors.push(`${at} must be an object`); return; }
+      if (typeof t.key !== 'string' || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(t.key)) errors.push(`${at}.key must be letters and digits`);
+      else if (seen.has(t.key)) errors.push(`${at}.key "${t.key}" is used twice`);
+      else seen.add(t.key);
+      if (typeof t.name !== 'string' || !t.name) errors.push(`${at}.name is missing`);
+      if (!num(t.min) || !num(t.max) || !(t.min < t.max)) errors.push(`${at} needs numbers min < max`);
+      else if (!num(t.def) || t.def < t.min || t.def > t.max) errors.push(`${at}.def must lie between min and max`);
+      if (t.step != null && !(num(t.step) && t.step > 0)) errors.push(`${at}.step must be a positive number`);
+      for (const k of ['feel', 'restart']) if (t[k] != null && typeof t[k] !== 'boolean') errors.push(`${at}.${k} must be true or false`);
+      if (t.desc != null && typeof t.desc !== 'string') errors.push(`${at}.desc must be a string`);
+      if (t.fmt != null && typeof t.fmt !== 'function') errors.push(`${at}.fmt must be a function (value) => text`);
+      for (const k of Object.keys(t)) if (!['key', 'name', 'min', 'max', 'def', 'step', 'feel', 'restart', 'desc', 'fmt'].includes(k)) errors.push(`${at} has an unknown field "${k}"`);
+    });
+    return errors;
+  };
+
   /** Checks a game against the contract. Returns a list of errors (empty = OK). */
   App.validateGame = function (g) {
     const errors = [];
@@ -109,6 +138,7 @@
     if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
     if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
     errors.push(...App.changeErrors(g.changes));
+    errors.push(...App.tuneErrors(g.tune));
     if (g.create != null && App.creator) errors.push(...App.creator.specErrors(g.create));
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');

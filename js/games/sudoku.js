@@ -86,6 +86,16 @@
   .sd .notes span.hl { color: var(--ill-ink); font-weight: 800; background: color-mix(in srgb, var(--p-yellow) 55%, transparent); border-radius: 50%; }
   `;
 
+  /* Sandbox values (docs/game-contract.md, "Tune"). The givens are an offset on the level, so 0 is the real game at every
+     level; the generator simply stops removing digits when no more can go (about 22 on 9×9), and always leaves one empty. */
+  const sign = (v) => (v > 0 ? '+' + v : String(v));
+  const TUNE = [
+    { key: 'givens', name: T('Extra givens', 'Extra gegeven cijfers'), desc: T('Digits you get for free, compared with the level.', 'Cijfers die je cadeau krijgt, vergeleken met het niveau.'), min: -10, max: 20, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'mis', name: T('Mistakes allowed', 'Toegestane fouten'), desc: T('One more and the game is over. Flawless always allows none.', 'Eén meer en het spel is voorbij. Foutloos staat er altijd geen toe.'), min: 0, max: 11, step: 1, def: 11, restart: true, fmt: (v) => (v >= 11 ? '∞' : String(v)) },
+    { key: 'limit', name: T('Time limit', 'Tijdslimiet'), desc: T('Minutes to solve it. 0: as in the variant (only Time race has one).', 'Minuten om op te lossen. 0: zoals in de variant (alleen Tijdrace heeft er een).'), min: 0, max: 60, step: 1, def: 0, restart: true, fmt: (v) => (v ? v + ' min' : T('Variant', 'Variant')) },
+    { key: 'marks', name: T('Show wrong digits', 'Foute cijfers tonen'), desc: T('Wrong digits turn red.', 'Foute cijfers worden rood.'), min: 0, max: 1, step: 1, def: 1, fmt: (v) => (v ? T('On', 'Aan') : T('Off', 'Uit')) },
+  ];
+
   const VARS = [['std', T('Classic', 'Klassiek')], ['mini', 'Mini 6×6'], ['race', T('Time race', 'Tijdrace')], ['flawless', T('Flawless', 'Foutloos')]];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
@@ -298,7 +308,9 @@
   App.register({
     id: 'sudoku', name: 'Sudoku', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the givens, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de gegeven cijfers, toegestane fouten, een tijdslimiet en rode markeringen.') }],
+    tune: TUNE,
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
@@ -355,14 +367,14 @@
       let level = custom ? custom.level : isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
       const N = custom ? custom.n : isLevel ? lvOpt(ctx, 'n', 9) : v === 'mini' ? 6 : 9;
       const NN = N * N;
-      const target = custom ? 0 : isLevel ? lvOpt(ctx, 'givens', 36) : N === 6 ? LV6[level] : LV[level][0];
-      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
-      const maxmis = custom ? -1 : isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : -1;
+      const target = custom ? 0 : isLevel ? lvOpt(ctx, 'givens', 36) : Math.min(NN - 1, (N === 6 ? LV6[level] : LV[level][0]) + ctx.tune('givens'));
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') ? ctx.tune('limit') * 60 : v === 'race' ? RACE[level] : 0;
+      const maxmis = custom ? -1 : isLevel ? lvOpt(ctx, 'maxmis', -1) : v === 'flawless' ? 0 : ctx.tune('mis') >= 11 ? -1 : ctx.tune('mis');
       let st = ctx.load();
       if (custom) st = { level, n: N, var: v, puzzle: custom.puzzle, solution: custom.solution, grid: custom.puzzle.slice(), notes: Array(NN).fill(0), mistakes: 0, time: 0, hints: 0 };
-      else if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v) {
+      else if (!st || st.done || st.level !== level || (st.n || 9) !== N || (st.var || 'std') !== v || (ctx.sandbox && st.tk !== [target, limit, maxmis].join())) {
         const g = generate(target, ctx.rng, N);
-        st = { level, n: N, var: v, puzzle: g.puzzle, solution: g.solution, grid: g.puzzle.slice(), notes: Array(NN).fill(0), mistakes: 0, time: 0, hints: 0 };
+        st = { level, n: N, var: v, tk: ctx.sandbox ? [target, limit, maxmis].join() : undefined, puzzle: g.puzzle, solution: g.solution, grid: g.puzzle.slice(), notes: Array(NN).fill(0), mistakes: 0, time: 0, hints: 0 };
       }
       G = GEO[N];
       level = st.level;
@@ -408,14 +420,14 @@
           if (r === sr || c === sc || box(i) === sb) d.classList.add('peer');
           if (sv && x === sv) d.classList.add('same');
           if (i === sel) d.classList.add('sel');
-          if (x && !st.puzzle[i] && x !== st.solution[i]) d.classList.add('err');
+          if (x && !st.puzzle[i] && x !== st.solution[i] && ctx.tune('marks')) d.classList.add('err');
           if (x) d.textContent = x;
           else if (st.notes[i]) {
             d.replaceChildren(h('div', { class: 'notes' }, range(N).map((k) => h('span', { class: sv === k + 1 ? 'hl' : '' }, st.notes[i] & (1 << (k + 1)) ? k + 1 : ''))));
           } else d.textContent = '';
         });
         padBtns.forEach((b, k) => { b.classList.toggle('done', counts[k + 1] >= N); b.lastChild.textContent = N - counts[k + 1] || ''; });
-        bar.set('mis', maxmis === 0 ? (st.mistakes ? '✗' : '✓') : st.mistakes);
+        bar.set('mis', maxmis === 0 ? (st.mistakes ? '✗' : '✓') : maxmis > 0 ? st.mistakes + '/' + maxmis : st.mistakes);
       }
 
       function input(x) {
@@ -439,7 +451,7 @@
           }
         }
         render(); persist();
-        if (maxmis >= 0 && st.mistakes > maxmis) { lose(T('A mistake', 'Een fout'), T('In this variant you can’t make a single mistake.', 'In deze variant mag je geen enkele fout maken.')); return; }
+        if (maxmis >= 0 && st.mistakes > maxmis) { lose(maxmis ? T('Too many mistakes', 'Te veel fouten') : T('A mistake', 'Een fout'), maxmis ? T('You could make ' + maxmis + (maxmis === 1 ? ' mistake.' : ' mistakes.'), 'Je mocht ' + maxmis + (maxmis === 1 ? ' fout' : ' fouten') + ' maken.') : T('In this variant you can’t make a single mistake.', 'In deze variant mag je geen enkele fout maken.')); return; }
         checkWin();
       }
       function flashUnits(i) {

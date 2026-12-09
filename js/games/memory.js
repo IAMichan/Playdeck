@@ -209,6 +209,13 @@
   const SIZES = { '4x4': [4, 4], '4x6': [4, 6], '6x6': [6, 6], '3x4': [4, 3], '4x5': [4, 5], '5x6': [5, 6] };
   // Triples: the number of cards must be divisible by three.
   const TRIO = { '4x4': '3x4', '4x6': '4x6', '6x6': '6x6', '3x4': '3x4', '4x5': '3x4', '5x6': '5x6' };
+  /* Sandbox values (docs/game-contract.md); the board sizes stay options. All are read where they are used. */
+  const TUNE = [
+    { key: 'peek', name: T('Look time', 'Kijktijd'), desc: T('How long two wrong cards stay face up.', 'Hoe lang twee verkeerde kaarten open blijven liggen.'), min: 300, max: 4000, step: 100, def: 1000, fmt: (v) => (v / 1000).toFixed(1) + ' s' },
+    { key: 'lim', name: T('Move limit', 'Zettenlimiet'), desc: T('Moves per pair in the Limited variant.', 'Zetten per paar in de variant Beperkt.'), min: 1, max: 5, step: 0.1, def: 2, fmt: (v) => v.toFixed(1) + '×' },
+    { key: 'every', name: T('Shuffle after', 'Schuiven na'), desc: T('In the Shuffle variant: cards swap after this many misses.', 'In de variant Schuiven: kaarten wisselen na zoveel missers.'), min: 1, max: 6, step: 1, def: 2, fmt: (v) => T(v + (v === 1 ? ' miss' : ' misses'), v + (v === 1 ? ' misser' : ' missers')) },
+    { key: 'swaps', name: T('Swaps', 'Wissels'), desc: T('In the Shuffle variant: how many pairs of cards swap at a time.', 'In de variant Schuiven: hoeveel tweetallen kaarten tegelijk wisselen.'), min: 1, max: 4, step: 1, def: 1 },
+  ];
 
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
@@ -508,7 +515,9 @@
   App.register({
     id: 'memory', name: 'Memory', cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the look time, the move limit and how often and how much the cards shuffle.', 'Zandbak: speel met de kijktijd, de zettenlimiet en hoe vaak en hoeveel de kaarten schuiven.') }],
+    tune: TUNE,
     desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
     tags: 'geheugen paren kaarten pairs cards concentration',
     daily: true,
@@ -565,7 +574,9 @@
       // your own pairs: the text of each card (a pair can have two different faces), tinted per pair
       const own = custom ? custom.pairs.map((p) => [mpClean(p[0]), mpClean(p[1]) || mpClean(p[0])]) : null;
       const TH = custom ? { tint: own.map((_, i) => TINTS[i % TINTS.length]) } : THEMES[themeId];
-      const limit = isLevel ? ctx.option('limit', 0) : mode === 'limit' ? Math.ceil(pairs * 2) : 0;
+      let limit = 0; // read again with every move: the Sandbox slider works at once
+      const readLimit = () => { limit = isLevel ? ctx.option('limit', 0) : mode === 'limit' ? Math.max(1, Math.ceil(pairs * ctx.tune('lim'))) : 0; };
+      readLimit();
 
       const syms = custom ? ctx.range(pairs) : ctx.shuffle(ctx.range(TH.sym.length)).slice(0, pairs);
       // which side of its pair a card shows (only differs for pairs of your own with two faces)
@@ -581,7 +592,7 @@
         ? ctx.bar([{ key: 'm', label: T('Moves', 'Zetten'), value: 0 }, { key: 'p', label: T('Pairs', 'Paren'), value: '0/' + pairs, hl: true }])
         : ctx.bar([{ key: 'm', label: limit ? T('Moves left', 'Zetten over') : T('Moves', 'Zetten'), value: limit || 0, hl: true }, { key: 'p', label: group === 3 ? T('Triples', 'Drietallen') : T('Pairs', 'Paren'), value: '0/' + pairs }, { key: 't', label: T('Time', 'Tijd'), value: '0:00' }]);
       const timer = ctx.timer((s) => bar.set('t', ctx.fmtTime(s)));
-      const showMoves = () => bar.set('m', limit ? limit - moves : moves);
+      const showMoves = () => { readLimit(); bar.set('m', limit ? Math.max(0, limit - moves) : moves); };
       const seg = custom || (isLevel && !['4x4', '4x6', '6x6'].includes(ctx.option('size', '4x4'))) ? null : ctx.optionSeg('size', [['4x4', '4×4'], ['4x6', '4×6'], ['6x6', '6×6']], '4x4');
       const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['trio', T('Triples', 'Drietallen')], ['limit', T('Limited', 'Beperkt')], ['shuffle', T('Shuffle', 'Schuiven')]], 'classic');
       const themeSeg = !custom && (ctx.mode === 'solo' || multi) ? ctx.choice(THEME_ORDER.map((t) => [t, THEMES[t].name]), themeId, (nv) => { ctx.setSetting('theme', nv); ctx.restart(); }, 'theme') : null;
@@ -602,11 +613,16 @@
       function slide() {
         const closed = ctx.range(deck.length).filter((k) => !got[k] && !cards[k].classList.contains('up'));
         if (closed.length < 3) return;
-        const [a, b] = ctx.shuffle(closed).slice(0, 2);
-        [deck[a], deck[b]] = [deck[b], deck[a]];
-        setFace(a); setFace(b);
-        [a, b].forEach((k) => { cards[k].classList.remove('swap'); void cards[k].offsetWidth; cards[k].classList.add('swap'); });
-        ctx.timeout(() => [a, b].forEach((k) => cards[k].classList.remove('swap')), 1400);
+        // the default (one swap) draws exactly as before; more swaps take further distinct cards from the same shuffle
+        const mixed = ctx.shuffle(closed), moved = [];
+        for (let s = 0; s < ctx.tune('swaps') && s * 2 + 1 < mixed.length; s++) {
+          const a = mixed[s * 2], b = mixed[s * 2 + 1];
+          [deck[a], deck[b]] = [deck[b], deck[a]];
+          setFace(a); setFace(b);
+          moved.push(a, b);
+        }
+        moved.forEach((k) => { cards[k].classList.remove('swap'); void cards[k].offsetWidth; cards[k].classList.add('swap'); });
+        ctx.timeout(() => moved.forEach((k) => cards[k].classList.remove('swap')), 1400);
         ctx.tone(440, 0.06, 'triangle', 0.03); ctx.timeout(() => ctx.tone(560, 0.06, 'triangle', 0.03), 120);
       }
 
@@ -626,13 +642,14 @@
         if (deck[openSet[0]] !== deck[i]) {
           moves++; misses++; showMoves(); lock = true;
           const set = openSet.slice(); openSet = [];
-          ctx.timeout(() => set.forEach((k) => cards[k].classList.add('miss')), 380);
+          const peek = ctx.tune('peek');
+          ctx.timeout(() => set.forEach((k) => cards[k].classList.add('miss')), Math.round(peek * 0.38));
           ctx.timeout(() => {
             set.forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', T('Card ' + (k + 1) + ', face down', 'Kaart ' + (k + 1) + ', dicht')); });
             lock = false;
             if (limit && moves >= limit) return out();
-            if (mode === 'shuffle' && misses % 2 === 0) slide();
-          }, 1000);
+            if (mode === 'shuffle' && misses % ctx.tune('every') === 0) slide();
+          }, peek);
           return;
         }
         if (openSet.length < 3) return;
@@ -670,14 +687,15 @@
         } else {
           lock = true; misses++;
           const a = first, b = second;
-          ctx.timeout(() => { cards[a].classList.add('miss'); cards[b].classList.add('miss'); }, 380);
+          const peek = ctx.tune('peek');
+          ctx.timeout(() => { cards[a].classList.add('miss'); cards[b].classList.add('miss'); }, Math.round(peek * 0.38));
           ctx.timeout(() => {
             [a, b].forEach((k) => { cards[k].classList.remove('up', 'miss'); cards[k].setAttribute('aria-label', T('Card ' + (k + 1) + ', face down', 'Kaart ' + (k + 1) + ', dicht')); });
             first = second = -1; lock = false;
             if (multi) { turn = (turn + 1) % players.length; renderPlayers(); }
             if (limit && moves >= limit) return out();
-            if (mode === 'shuffle' && misses % 2 === 0) slide();
-          }, 1000);
+            if (mode === 'shuffle' && misses % ctx.tune('every') === 0) slide();
+          }, peek);
         }
       }
 

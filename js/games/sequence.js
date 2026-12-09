@@ -49,6 +49,16 @@
   const FREQ6 = [329.6, 392, 493.9, 587.3, 659.3, 784];
   const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, q: 0, w: 1, a: 2, s: 3, Q: 0, W: 1, A: 2, S: 3 };
   const KEYS6 = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, q: 0, w: 1, e: 2, a: 3, s: 4, d: 5, Q: 0, W: 1, E: 2, A: 3, S: 4, D: 5 };
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const secs = (v) => T(v + ' s', String(v).replace('.', ',') + ' s');
+  /* Sandbox values (docs/game-contract.md). Levels keep their own lives; the rest applies in every mode at the default. */
+  const TUNE = [
+    { key: 'tempo', name: 'Tempo', desc: T('How fast the lights play the sequence.', 'Hoe snel de lampjes de reeks voorspelen.'), min: 0.5, max: 2.5, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'flash', name: T('First flash', 'Eerste flits'), desc: T('How long a light stays on in the first round.', 'Hoe lang een lampje in de eerste ronde aan blijft.'), min: 0.2, max: 1, step: 0.02, def: 0.46, fmt: secs },
+    { key: 'ramp', name: T('Speed-up per round', 'Versnelling per ronde'), desc: T('How much shorter the flashes get each round.', 'Hoeveel korter de flitsen elke ronde worden.'), min: 0, max: 0.04, step: 0.002, def: 0.016, fmt: pct(0.016) },
+    { key: 'start', name: T('Starting length', 'Beginlengte'), desc: T('How many lights the first round shows.', 'Hoeveel lampjes de eerste ronde laat zien.'), min: 1, max: 8, step: 1, def: 1, restart: true },
+    { key: 'lives', name: T('Chances', 'Kansen'), desc: T('How many mistakes end the game. After a mistake you see the same sequence again.', 'Na hoeveel fouten het spel voorbij is. Na een fout zie je dezelfde reeks nog een keer.'), min: 1, max: 5, step: 1, def: 1, restart: true },
+  ];
 
   /* 50 levels: reach a target length. Later faster, with six buttons and in reverse. You get three tries per level. */
   function rkLevel(n) {
@@ -71,6 +81,8 @@
   App.register({
     id: 'sequence', name: T('Sequence', 'Reeks'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') }],
+    tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
     daily: true,
@@ -108,11 +120,12 @@
       const rev = lvl ? !!opt('rev', 0) : variant === 'reverse';
       const tempo = lvl ? opt('speed', 1) : variant === 'fast' ? 1.6 : 1;
       const target = lvl ? opt('target', 8) : 0;
-      let lives = lvl ? opt('lives', 3) : 1, misses = 0, taps = 0;
+      let lives = lvl ? opt('lives', 3) : ctx.tune('lives'), misses = 0, taps = 0;
+      const tries = lvl || lives > 1; // chances in the bar: in levels, and in the Sandbox when it gives extra ones
       const COLS = NP === 6 ? COLORS6 : COLORS, FRQ = NP === 6 ? FREQ6 : FREQ, KMAP = NP === 6 ? KEYS6 : KEYS;
       const items = [{ key: 'l', label: T('Sequence', 'Reeks'), value: target ? '0/' + target : 0, hl: true }];
-      if (lvl) items.push({ key: 'k', label: T('Chances', 'Kansen'), value: '●'.repeat(lives) });
-      else items.push({ key: 'b', label: T('Best', 'Record'), value: best || '–' });
+      if (tries) items.push({ key: 'k', label: T('Chances', 'Kansen'), value: '●'.repeat(lives) });
+      if (!lvl) items.push({ key: 'b', label: T('Best', 'Record'), value: best || '–' });
       const bar = ctx.bar(items);
       const msg = h('div', { class: 'g-msg' }, rev ? T('Tap Start. Then tap the sequence back in reverse.', 'Tik op Start. Daarna tik je de reeks achterstevoren na.') : T('Tap Start and watch closely.', 'Tik op Start en kijk goed.'));
       const hub = h('div', { class: 'sq-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, T('tap here', 'tik hier'))));
@@ -129,7 +142,11 @@
 
       const seq = [];
       let pos = 0, state = 'ready', done = 0;
-      const timing = () => { const n = seq.length; return { on: Math.max(0.2, 0.46 - n * 0.016) / tempo, gap: Math.max(0.07, 0.16 - n * 0.005) / tempo }; };
+      // read on every round, so the Sandbox sliders apply at once; the gap shrinks in step with the flash (0.005 per 0.016)
+      const timing = () => {
+        const n = seq.length, fl = ctx.tune('flash'), r = ctx.tune('ramp'), t = tempo * ctx.tune('tempo');
+        return { on: Math.max(Math.min(0.2, fl), fl - n * r) / t, gap: Math.max(0.07, 0.16 - n * r * 0.3125) / t };
+      };
       const expected = () => (rev ? seq[seq.length - 1 - pos] : seq[pos]);
       const showLen = () => bar.set('l', target ? Math.min(done, target) + '/' + target : done);
 
@@ -139,7 +156,7 @@
       ctx.on(hub, 'click', () => { if (state === 'ready') { ctx.sfx.tap(); nextRound(); } });
 
       function nextRound(again) {
-        if (!again) seq.push(ctx.rand(NP));
+        if (!again) do seq.push(ctx.rand(NP)); while (seq.length < ctx.tune('start'));
         pos = 0; state = 'show';
         board.classList.remove('sq-in');
         setHub(seq.length, T('watch', 'kijk'));
@@ -178,7 +195,7 @@
         let k = 0;
         const blink = ctx.interval(() => { if (k++ < 6) pads[right].classList.toggle('lit'); else clearInterval(blink); }, 160);
         misses++; lives--;
-        if (lvl && lives > 0) {
+        if (lives > 0) {
           state = 'wait';
           bar.set('k', '●'.repeat(lives));
           setHub('×', T('try again', 'nog eens'));
@@ -187,7 +204,7 @@
           return;
         }
         state = 'over';
-        if (lvl) bar.set('k', '–');
+        if (tries) bar.set('k', '–');
         setHub(done, T('reached', 'bereikt'));
         msg.textContent = T('Miss. It was this pad.', 'Mis. Dit vlak was het.');
         ctx.timeout(() => finishGame(false), 1300);

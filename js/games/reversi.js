@@ -27,6 +27,19 @@
   }
   const sz = (b) => Math.round(Math.sqrt(b.length));
 
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup copies them into the state (s.tn); a state
+     without them (At your pace replays, older saves) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'holes', name: T('Extra holes', 'Extra gaten'), desc: T('Pairs of holes on top of the chosen start, also on a board without holes.', 'Paren gaten bovenop de gekozen start, ook op een bord zonder gaten.'), min: 0, max: 4, step: 1, def: 0, restart: true, fmt: (v) => (v ? '+' + v * 2 : '0') },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1.3, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+  const next = (s, b, turn) => (s.tn ? { b, turn, tn: s.tn } : { b, turn });
+
   function flips(b, i, p) {
     if (b[i] != null) return null;
     const S = sz(b), r0 = Math.floor(i / S), c0 = i % S, out = [];
@@ -120,9 +133,10 @@
       const start = o && o.start;
       if (start === 'side') { b[at(m - 1, m - 1)] = 1; b[at(m, m - 1)] = 1; b[at(m - 1, m)] = 0; b[at(m, m)] = 0; }
       else { b[at(m - 1, m - 1)] = 1; b[at(m, m)] = 1; b[at(m - 1, m)] = 0; b[at(m, m - 1)] = 0; }
-      if (start === 'holes') {
-        // holes in mirrored pairs, outside the centre and not on a corner
-        const pairs = S === 6 ? 1 : S === 8 ? 2 : 3;
+      const tune = tuneOf(o);
+      if (start === 'holes' || tune.holes > 0) {
+        // holes in mirrored pairs, outside the centre and not on a corner (plus the Sandbox's extra pairs)
+        const pairs = (start === 'holes' ? (S === 6 ? 1 : S === 8 ? 2 : 3) : 0) + tune.holes;
         let tries = 0, made = 0;
         while (made < pairs && tries++ < 200) {
           const r = rng.int(S), c = rng.int(S), i = at(r, c), j = at(S - 1 - r, S - 1 - c);
@@ -132,11 +146,11 @@
           b[i] = -1; b[j] = -1; made++;
         }
       }
-      return { b, turn: 0 };
+      return { b, turn: 0, tn: tune };
     },
     moves: (s) => legal(s.b, s.turn),
-    apply: (s, i) => { const b = s.b.slice(); b[i] = s.turn; for (const f of flips(s.b, i, s.turn)) b[f] = s.turn; return { b, turn: 1 - s.turn }; },
-    pass: (s) => ({ b: s.b, turn: 1 - s.turn }),
+    apply: (s, i) => { const b = s.b.slice(); b[i] = s.turn; for (const f of flips(s.b, i, s.turn)) b[f] = s.turn; return next(s, b, 1 - s.turn); },
+    pass: (s) => next(s, s.b, 1 - s.turn),
     autoPass: true,
     result(s) {
       const full = s.b.every((v) => v != null);
@@ -149,15 +163,18 @@
     ai(s, level, rng) {
       const ms = legal(s.b, s.turn);
       if (!ms.length) return null;
+      // Sandbox: err scales the chance of a careless move, think the time budget (both 1 in the real game: same draws)
+      const e = tn(s, 'err'), th = tn(s, 'think');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
       if (level === 0) {
-        if (rng.chance(0.5)) return rng.pick(ms);
+        if (rng.chance(Math.min(1, 0.5 * e))) return rng.pick(ms);
         // greedy: as many discs as possible
         let best = ms[0], bn = -1;
         for (const i of rng.shuffle(ms.slice())) { const n = flips(s.b, i, s.turn).length; if (n > bn) { bn = n; best = i; } }
         return best;
       }
-      if (level === 1) return rng.chance(0.15) ? rng.pick(ms) : search(s, 2, 250);
-      return search(s, 20, sz(s.b) > 8 ? 650 : 520);
+      if (level === 1) return rng.chance(Math.min(1, 0.15 * e)) ? rng.pick(ms) : search(s, 2, 250 * th);
+      return search(s, 20, (sz(s.b) > 8 ? 650 : 520) * th);
     },
   };
 
@@ -218,6 +235,8 @@
       { key: 'start', label: T('Start', 'Start'), choices: [['cross', T('Cross', 'Kruis')], ['side', T('Side by side', 'Naast elkaar')], ['holes', T('With holes', 'Met gaten')]], def: 'cross' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'corners', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
       { id: 'wipeout', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },

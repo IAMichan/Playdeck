@@ -348,10 +348,21 @@
   };
   const h2 = (ed, label, el) => ed.h('div', { class: 'wai-mk-field' }, ed.h('span', null, label), el);
 
+  /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The time per turn stays an option. */
+  const secs = (v) => (v === 0 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v) + ' s');
+  const TUNE = [
+    { key: 'count', name: T('Countdown from', 'Aftellen vanaf'), desc: T('The number the countdown before a turn starts at.', 'Het getal waarmee het aftellen voor een beurt begint.'), min: 1, max: 5, step: 1, def: 3 },
+    { key: 'gap', name: T('Pause between words', 'Pauze tussen woorden'), desc: T('How long Correct or Pass stays on the screen.', 'Hoe lang Goed of Pas op het scherm blijft staan.'), min: 200, max: 2500, step: 50, def: 650, fmt: (v) => v / 1000 + ' s' },
+    { key: 'bonus', name: T('Time per correct word', 'Tijd per goed woord'), desc: T('Seconds added to the clock for every word guessed.', 'Seconden die erbij komen voor elk geraden woord.'), min: 0, max: 10, step: 1, def: 0, fmt: secs },
+    { key: 'penalty', name: T('Time per pass', 'Tijd per pas'), desc: T('Seconds taken off the clock for every word passed.', 'Seconden die eraf gaan voor elk overgeslagen woord.'), min: 0, max: 10, step: 1, def: 0, fmt: (v) => secs(-v) },
+  ];
+
   App.register({
     id: 'who-am-i',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the countdown, the pause between words and time won or lost per word.', 'Zandbak: speel met het aftellen, de pauze tussen woorden en tijd erbij of eraf per woord.') }],
+    tune: TUNE,
     name: T('Who am I?', 'Wie ben ik?'),
     cat: 'trivia',
     desc: T('Phone on your forehead, the others give hints: tilt down when you guess it.', 'Telefoon op je voorhoofd, de rest geeft hints: kantel omlaag als je het raadt.'),
@@ -508,7 +519,7 @@
 
         // countdown 3-2-1: meanwhile collect the neutral position
         tilt.onTilt = null; tilt.calibrating = true; tilt.samples = []; tilt.base = null; tilt.armed = true;
-        let n = 3;
+        let n = ctx.tune('count');
         const count = () => {
           if (phase !== 'count') return;
           if (n === 0) return begin();
@@ -551,7 +562,7 @@
           const sec = Math.ceil(ms / 1000);
           time.textContent = String(sec);
           time.classList.toggle('low', sec <= 5);
-          fill.style.width = (ms / (TIME * 1000)) * 100 + '%';
+          fill.style.width = Math.min(100, (ms / (TIME * 1000)) * 100) + '%'; // time won per word can take it past the start
           if (sec !== lastSec) { if (sec <= 5 && sec > 0 && lastSec !== -1) ctx.tone(880, 0.06, 'square', 0.03); lastSec = sec; }
           if (ms <= 0) finishRound(true);
         }
@@ -565,7 +576,10 @@
           else { ctx.sfx.bad(); ctx.vibrate([20, 40, 20]); show(T('Pass', 'Pas'), 'pass'); }
           sub.textContent = byTilt ? T('Back to the start position', 'Terug naar de beginstand') : '';
           word = null;
-          ctx.timeout(() => { minDone = true; maybeNext(); }, 650);
+          ctx.timeout(() => { minDone = true; maybeNext(); }, ctx.tune('gap'));
+          // Sandbox: time won or lost per word (none in the real game); a pass can end the turn at once
+          const extra = (kind === 'ok' ? ctx.tune('bonus') : -ctx.tune('penalty')) * 1000;
+          if (extra) { deadline += extra; update(); }
         }
         function finishRound(timeUp) {
           if (phase === 'over') return;
