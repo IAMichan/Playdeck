@@ -16,6 +16,12 @@ places to see what changed:
 
 ### Added
 
+- Two traditional board games: Backgammon (hitting, the bar, bearing off, gammons and backgammons, an optional
+  doubling cube with the Crawford rule, matches to 1, 3, 5 or 7) and Ludo (2 to 4 players, a 6 to leave the yard,
+  captures, optional safe squares and three-sixes rule, computers in any empty seat). Both have a computer opponent
+  at three levels, 24 levels, achievements, tune values and Nearby, Online and At your pace through
+  `App.registerBoardGame`; their dice come from the seed and a roll counter, so replays and At your pace replay
+  exactly. Tests in `tests/backgammon-ludo.spec.mjs`.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side

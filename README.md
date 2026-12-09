@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-60-E5382B)](#games)
+[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 60 puzzle, word, party, arcade, board and card games in one
+**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,13 +37,13 @@ friends.**
 
 ## Features
 
-- **60 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
 - **Daily challenge**: the same puzzle for everyone each day (36 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 2,000 fixed levels with stars and unlocking, in 40 games.
+- **Levels**: over 2,000 fixed levels with stars and unlocking, in 42 games.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -146,7 +146,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Reaction Duel](js/games/reaction-duel.js) | 2 to 4 players around one screen: who taps right first? | 50 levels · 2–4 players |
 | [Schwazi](js/games/schwazi.js) | Everyone puts a finger on the screen: who gets picked? |  |
 
-### Board (11)
+### Board (13)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -161,6 +161,8 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Sea Battle](js/games/sea-battle.js) | Hide your fleet and sink your opponent's. | 47 levels · vs computer · Nearby & Online · At your pace |
 | [Pool](js/games/pool.js) | Eight-ball on a felt table. Pocket your group, then the black. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Dice Five](js/games/dice-five.js) | Roll five dice up to three times a turn and fill all thirteen rows for the highest score. | daily · 2–6 players |
+| [Backgammon](js/games/backgammon.js) | Race your fifteen checkers home and bear them off, hitting your opponent on the way. | 24 levels · vs computer · Nearby & Online · At your pace |
+| [Ludo](js/games/ludo.js) | Roll a six to leave your yard, race your tokens around the cross and send others back home. | 24 levels · vs computer · Nearby & Online · At your pace |
 
 ### Cards (2)
 
