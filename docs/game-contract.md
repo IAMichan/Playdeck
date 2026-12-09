@@ -12,7 +12,7 @@ The contract is enforced in two places:
   performance budget and that every game registers in the sandbox used for lazy loading.
 
 Contents: [Adding a game](#adding-a-game) · [The contract](#the-contract) · [Lazy loading rules](#lazy-loading-rules) ·
-[ctx](#ctx-in-short) · [Levels](#levels) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
+[ctx](#ctx-in-short) · [Levels](#levels) · [Tutorials](#tutorials) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
 [Weekly tasks, family leaderboard and share images](#weekly-tasks-family-leaderboard-and-share-images) ·
 [Languages](#languages) · [Quality rules](#quality-rules)
 
@@ -92,6 +92,7 @@ App.register({
   data: ['dict-nl'],            // shared data files your game reads (js/data/<name>.js → App.DATA['dict-nl']), loaded first;
                                 //   list new ones in PLAYDECK_DATA in js/games/registry.js
   create: { … },                // Make: an editor for players' own puzzles and maps, see below
+  tutorial: { steps: [ … ] },   // a guided first round with coach marks, see Tutorials below
 });
 ```
 
@@ -138,6 +139,7 @@ the loader simply loads every game at startup.
 | `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
 | `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
+| `ctx.tutorialStep(name)` | Tell a running tutorial that the player did a step (`waitFor: name`); a no-op otherwise |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
 
 ## Levels
@@ -161,6 +163,43 @@ In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.r
 n is the same for everyone. Board games get 30 standard levels against an ever stronger computer unless they pass their
 own `levels` (or `levels: false`).
 
+## Tutorials
+
+Instead of (or next to) the `help` text, a game can teach itself with a short guided first round. The first time a
+player opens the game (solo), the shell offers "Show me" or "Skip" instead of the help dialog; the help dialog then has
+"Show me how" to play it again. "Show me" starts a **practice round**: the tutorial's `options` and `seed` are fixed,
+nothing is saved over the player's own game, and the end of the round does not count for records, XP or daily results.
+Whether a profile finished or skipped the tutorial is stored per profile (`tut:<game>`).
+
+```js
+tutorial: {
+  options: { level: 'easy', var: 'mini' },   // optional: fixed options for the practice round (locked, as in a daily)
+  seed: 2026,                                // optional: the same puzzle every time, so every step fits
+  steps: [                                   // 1 to 12 steps
+    { target: '.sd.board', text: T('Fill every row, column and box…', 'Vul elke rij, kolom en vak…') },
+    { target: '.sd.board > div:not(.given)', waitFor: 'select', text: T('Tap an empty cell.', 'Tik op een leeg vakje.') },
+    { target: (root) => root.querySelector('.sd-pad'), waitFor: (root) => root.querySelector('.err, .flash'),
+      text: T('Now tap a number.', 'Tik nu op een cijfer.') },
+  ],
+},
+```
+
+- `text`: plain text in both languages (no HTML), one or two short sentences.
+- `target` (optional): a CSS selector inside the game's root (the first match) or a function `(root) → element`. It is
+  looked up again while the step is shown, so a board that redraws is fine. Without a target the bubble sits at the
+  bottom of the screen.
+- `waitFor` (optional): the step waits until the player really does the move. Either an event name that the game
+  reports with `ctx.tutorialStep(name)` (letters, digits, `-`, `_`, `:`), or a predicate `(root) → truthy` checked a few
+  times per second. Without `waitFor` the step has a Next button.
+
+The coach marks ([`js/core/tutorial.js`](../js/core/tutorial.js), loaded the first time a tutorial starts) dim the
+screen around a spotlight on the target, with a speech bubble in the toy style. They are accessible: the bubble is a
+labelled non-modal dialog, each step is announced in a polite live region, focus goes to Next or into the control the
+player has to use and back where it was at the end, Escape or "Skip tutorial" ends it, and nothing moves with
+`prefers-reduced-motion`. `App.validateGame` checks the spec (unknown fields are rejected), and `tests/tutorial.spec.mjs`
+checks that every tutorial is valid and that its first target exists. Sudoku (`js/games/sudoku.js`) is a short,
+complete example; `tools/new-game.mjs` puts a commented one in every new game.
+
 ## Board games
 
 Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing
@@ -169,7 +208,7 @@ Online, and At your pace.
 
 ```js
 App.registerBoardGame({
-  id, name, cat, desc, icon, help?, css?, players: { min, max },
+  id, name, cat, desc, icon, help?, tutorial?, css?, players: { min, max },
   options?: [{ key, label, choices: [[value, label]], def }],
   rules: {
     setup(rng, options, nPlayers) → state        // JSON-serializable, with state.turn (index of the player to move)

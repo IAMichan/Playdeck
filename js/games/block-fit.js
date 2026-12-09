@@ -272,7 +272,18 @@
   App.register({
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      seed: 2026,
+      steps: [
+        { target: '.bf-board', text: T('This is the board. Fill a whole row or column with blocks and it disappears for points.', 'Dit is het bord. Vul een hele rij of kolom met blokken en die verdwijnt voor punten.') },
+        { target: '.bf-tray', waitFor: 'select', text: T('These are your three blocks. Tap one to pick it up.', 'Dit zijn je drie blokken. Tik er een aan om hem op te pakken.') },
+        { target: '.bf-board', waitFor: 'place', text: T('Now tap a square on the board: the top left corner of the block goes there. You can also drag a block.', 'Tik nu op een vakje van het bord: daar komt de linkerbovenhoek van het blok. Je kunt een blok ook slepen.') },
+        { target: '.g-bar', text: T('Every square gives a point, and lines give much more. Clear lines on turns in a row for a combo bonus.', 'Elk vakje geeft een punt, en lijnen veel meer. Speel beurten achter elkaar lijnen weg voor een combobonus.') },
+        { target: '.bf-tray', text: T('Blocks cannot be rotated. When none of your blocks fits anywhere, the game is over. Good luck!', 'Blokken kun je niet draaien. Past geen van je blokken nog ergens, dan is het spel voorbij. Succes!') },
+      ],
+    },
     desc: T('Drop blocks on the board and clear full rows and columns.', 'Zet blokken op het bord en maak rijen en kolommen vol.'),
     tags: 'blokken puzzel rijen kolommen blocks grid lines combo',
     daily: true,
@@ -415,6 +426,7 @@
         const lines = countLines(st.grid), full = fullLines(st.grid);
         st.tray[i] = null; sel = -1;
         renderBoard();
+        ctx.tutorialStep('place');
         sh.forEach(([y, x]) => cells[(r + y) * N + c + x].classList.add('new'));
         if (lines) {
           st.combo++;
@@ -503,6 +515,7 @@
         sel = sel === i ? -1 : i;
         ctx.sfx.tap();
         renderTray();
+        if (sel >= 0) ctx.tutorialStep('select');
       }
       function moveDrag(e) {
         if (!drag) return;

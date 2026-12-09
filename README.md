@@ -52,6 +52,11 @@ friends.**
   changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
+- **Learn by playing**: popular games (Sudoku, Murderdoku, Nonogram, Minesweeper, Word Hunt, Chess Puzzles, Solitaire,
+  Block Fit, Link Up) offer a guided practice round on the first open, with coach marks on the real board; replay it
+  any time from the game's help.
+- **Backup without an account**: save every profile's progress to a file (or share it), restore it with a preview and
+  a choice to merge or replace (with undo), or move it to another device offline by scanning two QR codes (Nearby).
 - **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
 - **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
 
@@ -216,7 +221,8 @@ read [CONTRIBUTING.md](CONTRIBUTING.md).
 Every game is one file that calls `App.register({...})`. The required fields are `id`, `name`, `cat`, `desc`, `icon`
 and `mount(root, ctx)`; `tools/check.mjs` also requires `by` (your GitHub username) and `added` (the date). Optional
 fields switch features on: `score` (records, duels, leaderboards), `daily`, `levels`, `players`, `multiplayer`,
-`achievements`, `create` (Make), `changes` (credits for later improvements) and more.
+`achievements`, `create` (Make), `tutorial` (a guided first round), `changes` (credits for later improvements) and
+more.
 
 ```js
 const T = App.T; // every visible text in English and Dutch

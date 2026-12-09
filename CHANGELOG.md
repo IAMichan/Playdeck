@@ -16,6 +16,16 @@ places to see what changed:
 
 ### Added
 
+- Tutorials: a game can declare an optional `tutorial` (steps with bilingual text, an optional `target` with a coach
+  mark and an optional `waitFor`, plus fixed `options` and `seed` for the practice round). The first open offers
+  "Show me" or "Skip"; the help dialog replays it; completion is remembered per profile. New `ctx.tutorialStep(name)`,
+  checked by `App.validateGame`, and a commented example in the `tools/new-game.mjs` templates. Sudoku, Murderdoku,
+  Nonogram, Minesweeper, Word Hunt, Chess Puzzles, Solitaire, Block Fit and Link Up have one. New:
+  `js/core/tutorial.js` (on demand), `js/shell/tutorial.js`. See [docs/game-contract.md](docs/game-contract.md#tutorials).
+- Settings → Backup and transfer: export all profiles to a versioned JSON file (download or Web Share, no secrets),
+  import with checking, a preview and merge or replace, a snapshot before every import to undo it, and transfer
+  between two devices over Nearby (QR pairing, WebRTC). New: `js/core/backup.js`, `js/shell/backup-ui.js` (both on
+  demand), `js/shell/backup.js`. See [docs/architecture.md](docs/architecture.md#backup-and-transfer).
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

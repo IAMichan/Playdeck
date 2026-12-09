@@ -143,6 +143,18 @@
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      options: { kind: 'klondike', draw: 1 },
+      seed: 2026,
+      steps: [
+        { target: '.sl.board', text: T('Goal: move every card to the four piles at the top right, one suit per pile, from ace up to king.', 'Doel: leg alle kaarten op de vier stapels rechtsboven, één kleur per stapel, van aas tot heer.') },
+        { target: '.sl-slot.stock', waitFor: 'draw', text: T('Tap the face-down pile at the top left to turn over a card.', 'Tik op de dichte stapel linksboven om een kaart om te draaien.') },
+        { target: '.sl-felt', waitFor: 'move', text: T('In the columns you build down, alternating red and black. Tap a face-up card and it jumps to the best spot. Find a card that fits.', 'In de kolommen leg je aflopend, om en om rood en zwart. Tik op een open kaart en hij springt naar de beste plek. Zoek een kaart die past.') },
+        { target: '.sl-felt', text: T('You can also drag a card, or a whole face-up run. Only a king may go on an empty column.', 'Je kunt een kaart ook slepen, of een hele open reeks. Op een lege kolom mag alleen een heer.') },
+        { target: '.sl-undo', text: T('Wrong move? Undo is always there. Now try to finish the game!', 'Verkeerde zet? Ongedaan maken kan altijd. Probeer het spel nu uit te spelen!') },
+      ],
+    },
     desc: T('Classic Klondike: build up every suit in order.', 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.'),
     tags: 'solitaire klondike kaarten patience spider spin vegas',
     daily: true,
@@ -261,7 +273,7 @@
         board.appendChild(el);
         return el;
       });
-      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), undo, '', 'undo');
+      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), undo, 'sl-undo', 'undo');
       const right = h('div', { class: 'g-row' }, undoBtn);
       if (vegas) right.prepend(ctx.btn(T('Stop', 'Stoppen'), () => stopVegas(), 'ghost', 'flag'));
       const tools = h('div', { class: 'sl-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
@@ -409,6 +421,7 @@
         ctx.tone(dest.t === 'found' ? 760 : 560, 0.04, 'sine', 0.03);
         clearRuns();
         commit();
+        ctx.tutorialStep('move');
         return true;
       }
       function bestMove(id) {
@@ -454,6 +467,7 @@
         timer.start();
         ctx.sfx.tap();
         commit();
+        ctx.tutorialStep('draw');
       }
       function undo() {
         if (busy || done || !history.length) return;
