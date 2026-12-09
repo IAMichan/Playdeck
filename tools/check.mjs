@@ -135,8 +135,9 @@ try {
    test badges and the studio load with the builder. 1068 kB: explained hints (App.hintCoach in js/shell/assist.js)
    and the loader for game votes and gallery ratings. 1076 kB: the Sandbox panel beside the game and its phone dock
    (S.sandboxPanel in js/shell/view.js). 1080 kB: the Vandaag card's road, finished-day summary and week progress bar
-   (css/toy.css, js/shell/home.js). */
-const BUDGET = { startup: 1080 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   (css/toy.css, js/shell/home.js). 1084 kB: Settings as a page with titled groups (S.screens.settings in
+   js/shell/settings.js, its styles in css/shell.css). */
+const BUDGET = { startup: 1084 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

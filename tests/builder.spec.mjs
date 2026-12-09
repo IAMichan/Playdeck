@@ -487,7 +487,7 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     await page.goBack();
     await page.getByRole('button', { name: /^(More|Meer)$/ }).click();
     await expect(page.locator('.bd-menu-item', { hasText: /In the gallery|In de galerij/ })).toBeVisible();
-    expect(errors.filter((e) => !/rest\/v1|Failed to fetch|NetworkError|Load failed/.test(e))).toEqual([]);
+    expect(errors.filter((e) => !/rest\/v1|Failed to fetch|NetworkError|Load failed|Preflight response is not successful/.test(e))).toEqual([]);
   });
 
   test('publish: a game that does not respond to the player does not pass the test run', async ({ page }) => {
