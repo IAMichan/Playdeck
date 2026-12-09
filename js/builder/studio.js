@@ -3,7 +3,7 @@
      #/build              start: describe a game (or photograph a drawing), ideas, your games
      #/build/<id>         the studio: chat on the left (a tab on phones), the game on the right, versions
      #/build/<id>/play    the game on the whole screen
-   Games run in sandbox.html inside <iframe sandbox="allow-scripts …"> (no same origin, no network); the page talks to
+   Games run in sandbox.html (served at /sandbox) inside <iframe sandbox="allow-scripts …"> (no same origin, no network); the page talks to
    it with postMessage only (see the comment in sandbox.html). */
 (function (App) {
   'use strict';
@@ -175,7 +175,7 @@
         htmlText = text;
         booted = false;
         clearTimeout(timer);
-        frame = h('iframe', { class: 'bd-frame', src: 'sandbox.html', title: p.title, sandbox: 'allow-scripts allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay; accelerometer; gyroscope', referrerpolicy: 'no-referrer' });
+        frame = h('iframe', { class: 'bd-frame', src: 'sandbox', title: p.title, sandbox: 'allow-scripts allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay; accelerometer; gyroscope', referrerpolicy: 'no-referrer' });
         stage.replaceChildren(frame);
         if (frame.contentWindow) mine.add(frame.contentWindow);
         timer = setTimeout(() => { if (!booted) hooks.fail && hooks.fail(); }, 9000);
