@@ -231,7 +231,21 @@
       h('div', { class: 'remind-ctrl' }, pickHour, h('label', { class: 'toggle' }, input, h('i'))));
   };
 
-  S.openSettings = function () {
+  /* ---------- the settings page (#/settings) ----------
+     A page rather than a dialog: it has grown into many groups, and a page scrolls, links and comes back
+     with the browser's back button. Back returns to where Settings was opened from; the changelog, credits and
+     welcome pages it opens come back here. */
+  let from = '#/';
+  const SUB = /^#\/?(settings|changelog|credits|welcome)(\/|$)/;
+  window.addEventListener('hashchange', (e) => {
+    const old = new URL(e.oldURL).hash;
+    if (/^#\/?settings/.test(location.hash) && !SUB.test(old)) from = old || '#/';
+  });
+  S.openSettings = () => S.go('#/settings');
+
+  S.screens = S.screens || {};
+  S.screens.settings = function (root) {
+    const again = () => S.go('#/settings');
     // English and Dutch, plus the translated languages (locales/, docs/translating.md) with how much is translated;
     // more than two become a drop-down (three buttons no longer fit next to the label on a phone)
     const langs = (App.i18n ? App.i18n.shown : Object.keys(App.LANGS).map((code) => ({ code, name: App.LANGS[code], builtin: true })))
@@ -240,37 +254,51 @@
       : h('select', { class: 'btn sm', 'aria-label': T('Language', 'Taal'), onchange: (e) => App.setLang(e.target.value) }, langs.map(([v, l]) => h('option', { value: v, selected: v === App.lang }, l)));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
     const synced = () => cloudOn() && C.signedIn();
-    App.modal((close) => [
-      h('h2', null, T('Settings', 'Instellingen')),
-      h('p', { class: 'sub' }, synced() ? T('Your progress is stored on this device and in your Infaris account.', 'Je voortgang staat op dit apparaat en in je Infaris-account.') : T('Everything is stored on this device only.', 'Alles wordt alleen op dit apparaat opgeslagen.')),
-      cloudOn() ? h('div', { style: { marginTop: '12px' } }, S.cloudCard()) : null,
-      h('div', { style: { marginTop: '10px' } },
+    const view = (label, hash) => h('button', { class: 'btn sm', onclick: () => S.go(hash) }, label);
+    /** A titled group of rows; empty rows (null) drop out, and a group without rows too. */
+    const group = (title, rows, key) => {
+      rows = rows.flat().filter(Boolean);
+      return rows.length ? h('section', { class: 'pg-sec set-sec', dataset: { group: key } }, h('h2', { class: 'pg-h' }, title), h('div', { class: 'set-list' }, rows)) : null;
+    };
+    const clearBtn = h('button', { class: 'btn sm danger', onclick: () => {
+      if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
+      const t = store.get('theme', 'auto'), disp = store.get('display', null);
+      store.clearAll(); store.set('theme', t); store.set('lang', App.lang);
+      if (disp) store.set('display', disp); // accessibility and display belong to the device, not to the progress
+      if (synced()) C.sync().catch(() => {});
+      App.toast(T('Progress cleared', 'Voortgang gewist'));
+      again();
+    } }, T('Clear', 'Wissen'));
+    const deleteBtn = h('button', { class: 'btn sm danger', onclick: () => {
+      if (!confirm(T('Delete all progress from your Infaris account? Your other devices will then stop syncing.', 'Alle voortgang uit je Infaris-account verwijderen? Je andere apparaten synchroniseren dan niet meer.'))) return;
+      C.deleteCloudData().then(() => { App.toast(T('Cloud data deleted', 'Cloudgegevens verwijderd')); again(); }).catch(() => App.toast(T('Deleting failed, please try again', 'Verwijderen lukte niet, probeer het opnieuw')));
+    } }, T('Delete', 'Verwijderen'));
+
+    S.page(root, T('Settings', 'Instellingen'), synced() ? T('Stored on this device and in your Infaris account', 'Opgeslagen op dit apparaat en in je Infaris-account') : T('Everything is stored on this device only', 'Alles wordt alleen op dit apparaat opgeslagen'), [
+      cloudOn() ? h('section', { class: 'pg-sec set-sec', dataset: { group: 'account' } }, h('h2', { class: 'pg-h' }, T('Account', 'Account')), S.cloudCard()) : null,
+      group(T('General', 'Algemeen'), [
         row(T('Language', 'Taal'), T('Language of the app and the games', 'Taal van de app en de spellen'), langSeg),
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
-        S.displayRows ? S.displayRows() : null,
         App.online.enabled() || App.online.reminder.get() ? S.reminderRow() : null,
+      ], 'general'),
+      S.displayRows ? group(T('Accessibility and display', 'Toegankelijkheid en weergave'), S.displayRows(), 'display') : null,
+      group(T('App', 'App'), [
         offlineRow(),
-        row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
         S.update && S.update.available() ? updateRow() : null,
-        row(T('Changelog', 'Wijzigingen'), T('Which games were added, when and by whom', 'Welke spellen erbij kwamen, wanneer en door wie'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/changelog'); } }, T('View', 'Bekijk'))),
-        row('Credits', T('The makers of the games and the code we build on', 'De makers van de spellen en de code waarop we bouwen'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/credits'); } }, T('View', 'Bekijk'))),
-        row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
-        S.backupRow ? S.backupRow(close) : null,
-        row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
-          if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
-          const t = store.get('theme', 'auto'), disp = store.get('display', null);
-          store.clearAll(); store.set('theme', t); store.set('lang', App.lang);
-          if (disp) store.set('display', disp); // accessibility and display belong to the device, not to the progress
-          if (synced()) C.sync().catch(() => {});
-          close(); App.toast(T('Progress cleared', 'Voortgang gewist'));
-        } }, T('Clear', 'Wissen'))),
-        synced() ? row(T('Delete cloud data', 'Cloudgegevens verwijderen'), T('Removes everything from your account and signs you out; this device keeps its progress', 'Haalt alles uit je account en logt uit; dit toestel houdt zijn voortgang'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
-          if (!confirm(T('Delete all progress from your Infaris account? Your other devices will then stop syncing.', 'Alle voortgang uit je Infaris-account verwijderen? Je andere apparaten synchroniseren dan niet meer.'))) return;
-          C.deleteCloudData().then(() => { close(); App.toast(T('Cloud data deleted', 'Cloudgegevens verwijderd')); }).catch(() => App.toast(T('Deleting failed, please try again', 'Verwijderen lukte niet, probeer het opnieuw')));
-        } }, T('Delete', 'Verwijderen'))) : null),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
-    ], { onClose: () => S.render() });
+      ], 'app'),
+      group(T('Your data', 'Je gegevens'), [
+        S.backupRow ? S.backupRow(() => {}) : null,
+        row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), clearBtn),
+        synced() ? row(T('Delete cloud data', 'Cloudgegevens verwijderen'), T('Removes everything from your account and signs you out; this device keeps its progress', 'Haalt alles uit je account en logt uit; dit toestel houdt zijn voortgang'), deleteBtn) : null,
+      ], 'data'),
+      group(T('About', 'Over'), [
+        row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => S.openFeedback('idea') }, T('Send', 'Stuur'))),
+        row(T('Changelog', 'Wijzigingen'), T('Which games were added, when and by whom', 'Welke spellen erbij kwamen, wanneer en door wie'), view(T('View', 'Bekijk'), '#/changelog')),
+        row('Credits', T('The makers of the games and the code we build on', 'De makers van de spellen en de code waarop we bouwen'), view(T('View', 'Bekijk'), '#/credits')),
+        row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), view(T('View', 'Bekijk'), '#/welcome')),
+      ], 'about'),
+    ], { back: () => S.go(from) });
   };
 })(window.App);
