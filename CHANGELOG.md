@@ -17,6 +17,7 @@ places to see what changed:
 ### Added
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
@@ -47,6 +48,14 @@ places to see what changed:
   offers all three ways to play together from one file: `players` (pass the phone), `multiplayer` without
   `devicesOnly` (`ctx.multiplayer`, Nearby and Online) and a `tv` contract for the big screen.
 >>>>>>> add-know-each-other-game
+=======
+- Two traditional board games: Backgammon (hitting, the bar, bearing off, gammons and backgammons, an optional
+  doubling cube with the Crawford rule, matches to 1, 3, 5 or 7) and Ludo (2 to 4 players, a 6 to leave the yard,
+  captures, optional safe squares and three-sixes rule, computers in any empty seat). Both have a computer opponent
+  at three levels, 24 levels, achievements, tune values and Nearby, Online and At your pace through
+  `App.registerBoardGame`; their dice come from the seed and a roll counter, so replays and At your pace replay
+  exactly. Tests in `tests/backgammon-ludo.spec.mjs`.
+>>>>>>> add-backgammon-ludo
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side

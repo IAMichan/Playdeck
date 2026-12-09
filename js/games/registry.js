@@ -69,4 +69,6 @@ self.PLAYDECK_GAMES = [
   'werewolves',
   'klaverjassen',
   'know-each-other',
+  'backgammon',
+  'ludo',
 ];

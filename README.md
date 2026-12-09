@@ -10,10 +10,14 @@
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
 <<<<<<< HEAD
-[![Games](https://img.shields.io/badge/games-63-E5382B)](#games)
+<<<<<<< HEAD
+[![Games](https://img.shields.io/badge/games-65-E5382B)](#games)
 =======
 [![Games](https://img.shields.io/badge/games-61-E5382B)](#games)
 >>>>>>> add-know-each-other-game
+=======
+[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
+>>>>>>> add-backgammon-ludo
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
@@ -21,10 +25,14 @@
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
 <<<<<<< HEAD
-**Free, open-source browser games that work offline: 63 puzzle, word, party, arcade, board and card games in one
+<<<<<<< HEAD
+**Free, open-source browser games that work offline: 65 puzzle, word, party, arcade, board and card games in one
 =======
 **Free, open-source browser games that work offline: 61 puzzle, word, party, arcade, board and card games in one
 >>>>>>> add-know-each-other-game
+=======
+**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
+>>>>>>> add-backgammon-ludo
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -46,16 +54,24 @@ friends.**
 ## Features
 
 <<<<<<< HEAD
-- **63 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+<<<<<<< HEAD
+- **65 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
 =======
 - **61 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
 >>>>>>> add-know-each-other-game
+=======
+- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+>>>>>>> add-backgammon-ludo
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
 - **Daily challenge**: the same puzzle for everyone each day (36 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 2,100 fixed levels with stars and unlocking, in 42 games.
+<<<<<<< HEAD
+- **Levels**: over 2,100 fixed levels with stars and unlocking, in 44 games.
+=======
+- **Levels**: over 2,000 fixed levels with stars and unlocking, in 42 games.
+>>>>>>> add-backgammon-ludo
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -158,7 +174,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Reaction Duel](js/games/reaction-duel.js) | 2 to 4 players around one screen: who taps right first? | 50 levels · 2–4 players |
 | [Schwazi](js/games/schwazi.js) | Everyone puts a finger on the screen: who gets picked? |  |
 
-### Board (11)
+### Board (13)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -173,6 +189,8 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Sea Battle](js/games/sea-battle.js) | Hide your fleet and sink your opponent's. | 47 levels · vs computer · Nearby & Online · At your pace |
 | [Pool](js/games/pool.js) | Eight-ball on a felt table. Pocket your group, then the black. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Dice Five](js/games/dice-five.js) | Roll five dice up to three times a turn and fill all thirteen rows for the highest score. | daily · 2–6 players |
+| [Backgammon](js/games/backgammon.js) | Race your fifteen checkers home and bear them off, hitting your opponent on the way. | 24 levels · vs computer · Nearby & Online · At your pace |
+| [Ludo](js/games/ludo.js) | Roll a six to leave your yard, race your tokens around the cross and send others back home. | 24 levels · vs computer · Nearby & Online · At your pace |
 
 ### Cards (4)
 
