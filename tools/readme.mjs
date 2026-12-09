@@ -16,7 +16,8 @@ const END = '<!-- games:end -->';
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
 const range = (min, max) => (min === max ? String(min) : `${min}–${max}`);
-const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+/** Text for a Markdown table cell: backslashes first, then pipes, so neither breaks the table. */
+const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 
 /** What a game supports besides solo play, for the "Also" column. */
 export function also(g) {
