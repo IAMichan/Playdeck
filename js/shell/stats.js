@@ -131,12 +131,18 @@
   /** Shapes and groups: element children only, never text. */
   const sv = (tag, attrs, ...kids) => {
     const el = svAttrs(svEl(tag), attrs);
-    for (const c of kids) if (c instanceof Node) el.appendChild(c);
+    for (const c of kids) {
+      if (!(c instanceof Node)) continue;
+      el.appendChild(c);
+      if (svTexts.has(c)) c.textContent = svTexts.get(c);
+    }
     return el;
   };
-  /** Text in a chart (a label, or a tooltip title) is always plain text. */
-  const svText = (attrs, text) => { const el = svAttrs(document.createElementNS(NS, 'text'), attrs); el.textContent = String(text); return el; };
-  const svTitle = (text) => { const el = document.createElementNS(NS, 'title'); el.textContent = String(text); return el; };
+  /* Text in a chart (a label, or a tooltip title) is always plain text: the element goes in empty and gets its text
+     as textContent once it is in place (see sv). */
+  const svTexts = new WeakMap();
+  const svText = (attrs, text) => { const el = svAttrs(document.createElementNS(NS, 'text'), attrs); svTexts.set(el, String(text)); return el; };
+  const svTitle = (text) => { const el = document.createElementNS(NS, 'title'); svTexts.set(el, String(text)); return el; };
   const tile = (label, value, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label), h('b', null, value));
   const pct = (x) => Math.round(x * 100) + '%';
   const when = (t) => new Date(t * 1000).toLocaleDateString(App.locale, { day: 'numeric', month: 'short' });

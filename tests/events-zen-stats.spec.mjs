@@ -131,6 +131,10 @@ test('statistics screen shows the numbers of the rounds played', async ({ page }
   expect(await val('Hints')).toBe('1');
   // chart with an accessible table behind it
   await expect(page.locator('svg.st-chart')).toBeVisible();
+  // its labels and tooltips are filled in (plain text, set once in place)
+  const texts = await page.locator('svg.st-chart').evaluate((svg) => [...svg.querySelectorAll('title, text')].map((el) => el.textContent));
+  expect(texts.length).toBeGreaterThan(2);
+  expect(texts.every((t) => t && t.length > 2)).toBe(true);
   expect(await page.locator('.st-table tbody tr').count()).toBeGreaterThanOrEqual(3);
   // the overview lists the game
   await page.goto('./#/stats');
