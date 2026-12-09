@@ -735,7 +735,8 @@
         if (!dx && !dy) return;
         aim.x += dx * 220 * dt; aim.y += dy * 220 * dt;
         const l = Math.hypot(aim.x, aim.y);
-        if (l > AIM_MAX) { aim.x *= AIM_MAX / l; aim.y *= AIM_MAX / l; }
+        const max = phys.arm + AIM_SLACK;
+        if (l > max) { aim.x *= max / l; aim.y *= max / l; }
       };
       ctx.on(document, 'visibilitychange', () => { if (document.hidden && state === 'play') { state = 'paused'; ctx.save(s); showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } });
 

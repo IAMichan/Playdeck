@@ -77,10 +77,13 @@
   const link = (code) => location.origin + location.pathname + '#/replay/' + code;
 
   /** Every position of the round: [{ s, last, pass }]; null when a move isn't legal (another version of the game). */
+  /** The options the rules got: a replay stores no tune values (only normal rounds are kept, and those play with the
+      defaults; feel values never change the rules), so they are the game's defaults again. */
+  const withTune = (def, o) => Object.assign({}, o, { tune: Object.fromEntries(App.tune.items(def).map((t) => [t.key, t.def])) });
   function frames(def, r) {
     const rules = def.rules;
     try {
-      let s = rules.setup(App.makeRng(r.s), r.o, r.p.length);
+      let s = rules.setup(App.makeRng(r.s), withTune(def, r.o), r.p.length);
       const out = [{ s, last: null, pass: null }];
       for (const m of r.m) {
         if (rules.result(s)) return null;
@@ -122,7 +125,7 @@
     const board = h('div', { class: 'board-stage rp-board', style: { width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' } });
     const msg = h('div', { class: 'g-msg rp-msg', 'aria-live': 'polite' });
     const api = {
-      ctx, options: r.o, players, replay: true,
+      ctx, options: withTune(def, r.o), players, replay: true,
       get state() { return fr[i].s; },
       legal: (s) => def.rules.moves(s || fr[i].s),
       myTurn: () => false,

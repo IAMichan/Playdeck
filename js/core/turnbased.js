@@ -210,7 +210,8 @@
       const history = [state];
       // replay: the moves so far; at[i] = number of moves at history[i], so Undo can take them back.
       // rec.m is also what a spectator who joins mid-round catches up from (room.setSnapshot).
-      const rec = { g: game.id, s: seed, o: options, p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
+      // without the tune values, see js/shell/replay.js
+      const rec = { g: game.id, s: seed, o: Object.fromEntries(Object.entries(options).filter(([k]) => k !== 'tune')), p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
       let over = false, last = null, busy = false, undos = 0, played = 0;
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
