@@ -678,7 +678,19 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the puzzles per set, tries, hints and the points off. Under the gear: how fast the defence answers.', 'Zandbak: speel met het aantal puzzels, pogingen, hints en de strafpunten. Onder het tandwiel: hoe snel de verdediging antwoordt.') }],
+    tutorial: {
+      options: { level: 'm1' },
+      seed: 2026,
+      steps: [
+        { target: '.cp-head', text: T('Every puzzle has a forced checkmate. This line shows whose move it is and in how many moves you must mate.', 'Elke puzzel heeft een geforceerd schaakmat. Deze regel toont wie aan zet is en in hoeveel zetten je mat moet zetten.') },
+        { target: '.ch-grid', waitFor: 'select', text: T('Your pieces are always at the bottom. Tap one of them to see where it can go.', 'Jouw stukken staan altijd onderaan. Tik er een aan om te zien waar hij heen kan.') },
+        { target: '.cp-hint', waitFor: 'hint', text: T('Not sure where to start? Tap Hint: it lights up the piece to move. A second hint shows the square too.', 'Weet je niet waar je moet beginnen? Tik op Hint: die licht het stuk op dat moet. Een tweede hint toont ook het veld.') },
+        { target: '.ch-grid', waitFor: 'mate', text: T('Now give checkmate: tap the piece, then its target square. A wrong move shakes the board and costs points.', 'Zet nu mat: tik het stuk aan en daarna het doelveld. Een foute zet laat het bord schudden en kost punten.') },
+        { target: '.cp-dots', text: T('A set has five puzzles. Each is worth 100 points, minus a little for every mistake or hint. Good luck!', 'Een reeks heeft vijf puzzels. Elke puzzel is 100 punten waard, min een beetje voor elke fout of hint. Succes!') },
+      ],
+    },
     tune: TUNE,
     desc: T('Find the winning checkmate in 1, 2 or 3 moves.', 'Vind het winnende schaakmat in 1, 2 of 3 zetten.'),
     tags: 'chess puzzles tactics mate checkmate schaak schaakpuzzels mat schaakmat tactiek',
@@ -691,6 +703,12 @@
       const v = rec.get('stat:solved', 0);
       return v ? T(v + ' solved', v + ' opgelost') : null;
     },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+    ],
     help: T(
       '<p>Find the forced <b>checkmate</b> within the given number of moves (1, 2 or 3). The board automatically flips so your pieces are always at the bottom.</p>'
       + '<ul><li>Tap a piece to see its legal moves, then tap a target square. You can also use the arrow keys, Enter or Space, and <b>H</b> for a hint.</li>'
@@ -844,7 +862,7 @@
       const frame = h('div', { class: 'ch-frame cp-frame' }, grid, promo);
 
       const levelSeg = isLevel || custom ? null : ctx.optionSeg('level', MODE_OPTS, 'mix');
-      const hintBtn = ctx.btn(T('Hint', 'Hint'), () => useHint(), 'ghost', 'bulb');
+      const hintBtn = ctx.btn(T('Hint', 'Hint'), () => useHint(), 'ghost cp-hint', 'bulb');
       const newBtn = isLevel || custom || ctx.locked ? null : ctx.btn(T('New set', 'Nieuwe reeks'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const keysTip = h('div', { class: 'cp-keys' }, T('Arrows move · Enter selects · H for hint', 'Pijltjes verplaatsen · Enter kiest · H voor hint'));
 
@@ -1039,6 +1057,7 @@
         const c = CH.boardStr(pos)[sq];
         sel = c !== '.' && CH.isWhite(c) === (attacker === 0) && movesFrom(sq).length && sel !== sq ? sq : -1;
         draw(true);
+        if (sel >= 0) ctx.tutorialStep('select');
       }
 
       function tryMove(m) {
@@ -1120,6 +1139,7 @@
 
       function onSolved(withPromo) {
         solvedNow = true;
+        ctx.tutorialStep('mate');
         busy = true;
         const item = set[idx];
         const clean = puzzleMistakes === 0 && puzzleHints === 0;
@@ -1212,12 +1232,13 @@
         ctx.sfx.tap();
         draw(true);
         saveState();
+        ctx.tutorialStep('hint');
       }
 
       /* ---------- keyboard ---------- */
       ctx.on(grid, 'keydown', (e) => {
         const k = e.key;
-        if (k === 'Escape') { sel = -1; draw(true); return; }
+        if (k === 'Escape') { if (sel < 0) return; e.preventDefault(); sel = -1; draw(true); return; }
         const dd = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[k];
         if (dd == null) return;
         e.preventDefault();
@@ -1236,6 +1257,7 @@
           e.preventDefault();
           useHint();
         } else if (e.key === 'Escape' && sel >= 0) {
+          e.preventDefault();
           sel = -1;
           draw(true);
         }

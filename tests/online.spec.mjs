@@ -234,7 +234,7 @@ test('groups: make a group on the profile and see its leaderboards', async ({ pa
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/profile');
-  await page.getByRole('button', { name: 'Groups' }).click();
+  await page.getByRole('tab', { name: 'Groups' }).click();
   await expect(page.locator('.gr-empty')).toContainText('Your own leaderboard');
   await page.getByRole('button', { name: 'New group' }).click();
   const dialog = page.getByRole('dialog');

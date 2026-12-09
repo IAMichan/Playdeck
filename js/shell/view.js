@@ -34,6 +34,7 @@
     session = session || (S.pendingSurprise === game.id ? { mode: 'solo', surprise: true } : { mode: 'solo' });
     S.pendingSurprise = null;
     session = rankedAttempt(game, session);
+    if (S.zenSession) session = S.zenSession(game, session); // Zen: js/shell/assist.js
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
     root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
@@ -43,6 +44,7 @@
       home: () => S.go('#/'),
       played: (win) => S.meta.played(game.id, win),
       finish: (o) => S.finish(game, ctx, o, hooks),
+      assist: () => S.assistSync && S.assistSync(), // Undo/Hint buttons in the top bar (js/shell/assist.js)
       // daily: remember the clock of the attempt, so leaving and resuming never gives back time
       onTime: session.ranked && session.mode === 'daily' ? trackTime(game, session) : null,
     };
@@ -51,11 +53,18 @@
     if (S.tabbar) S.tabbar.update(); // no tab bar over a game
     if (session.surprise) stage.appendChild(h('div', { class: 'mode-banner surprise' }, S.art('dice'), h('span', null, h('b', null, T('Surprise!', 'Verrassing!')), T(` · +${App.progress.SURPRISE_XP} XP bonus when you finish this round`, ` · +${App.progress.SURPRISE_XP} XP bonus als je dit potje uitspeelt`)),
       h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
+    if (session.zen && S.zenBanner) { stage.classList.add('zen'); stage.appendChild(S.zenBanner(game)); }
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo' || session.sandbox) stage.appendChild(S.modeBanner(game, session, ctx));
     if (session.sandbox) stage.appendChild(S.sandboxPanel(game));
+    // reactions, spectators and the room menu for games played over Nearby and Online (js/core/social.js)
+    if (App.social && (session.mode === 'nearby' || session.mode === 'online') && (session.room || session.net)) {
+      const sx = App.social.bar(session.room || session.net, { scope: stage, opponent: session.opponent, host: session.host, big: session.big });
+      stage.appendChild(sx.el);
+      ctx.cleanup(sx.destroy);
+    }
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
-    else if (App.levels.has(game) && session.mode !== 'custom' && !session.sandbox) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
+    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && !session.sandbox && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
@@ -67,9 +76,10 @@
       stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T("This game couldn't start.", 'Dit spel kon niet starten.')), h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
     }
     window.scrollTo(0, 0);
-    if (game.help && !store.get('seen:' + game.id)) {
+    if ((game.help || game.tutorial) && !store.get('seen:' + game.id) && !session.tutorial && session.mode !== 'replay') {
       store.set('seen:' + game.id, true);
-      setTimeout(() => S.openHelp(game), 250);
+      // a game with a tutorial offers it (js/shell/tutorial.js); otherwise the rules
+      setTimeout(() => (S.offersTutorial && S.offersTutorial(game, session) ? S.offerTutorial(game) : S.openHelp(game)), 250);
     }
   };
 
@@ -208,6 +218,8 @@
       App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
+      S.gameOptionsExtra ? S.gameOptionsExtra(game, close) : null, // Zen and statistics: js/shell/assist.js
+      S.gameDisplay ? S.gameDisplay() : null,
       S.gameCredits ? S.gameCredits(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
     ], { wide: true });
@@ -236,6 +248,7 @@
     if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : [T(' · against ', ' · tegen '), App.profile.who({ avatar: s.opponentAvatar, name: s.opponent || T('opponent', 'tegenstander') }), T(', same puzzle', ', dezelfde puzzel')]), connBadge());
     if (s.mode === 'custom' && s.creation) return h('div', { class: 'mode-banner custom' }, S.art('star'), h('span', null, h('b', null, s.creation.title || T('Untitled', 'Zonder naam')),
       s.test ? T(' · test round of your draft', ' · testronde van je concept') : s.creation.author ? T(' · made by ', ' · gemaakt door ') + s.creation.author : ''));
+    if (s.mode === 'replay') return h('div', { class: 'mode-banner' }, S.art('play'), h('span', null, h('b', null, T('Replay', 'Herhaling')), ' · ' + (s.replay ? s.replay.p.map((p) => p.n).join(T(' vs ', ' tegen ')) : '')));
     if (s.sandbox) return h('div', { class: 'mode-banner sandbox' }, S.art('star'), h('span', null, h('b', null, T('Sandbox', 'Zandbak')), T(" · play with how the game works; records, XP and achievements don't count", ' · speel met hoe het spel werkt; records, XP en prestaties tellen niet')));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
@@ -290,8 +303,9 @@
       S.gameIcon(game, 'ico-game'),
       h('h2', null, game.name),
       h('div', { class: 'help', html: game.help || '<p>' + game.desc + '</p>' }),
+      S.controlsHelp ? S.controlsHelp(game) : null,
       S.madeBy ? S.madeBy(game) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Got it', 'Begrepen'))),
+      h('div', { class: 'actions' }, S.tutorialButton ? S.tutorialButton(game, close) : null, h('button', { class: 'btn primary', onclick: close }, T('Got it', 'Begrepen'))),
     ], { wide: true });
   };
 })(window.App);

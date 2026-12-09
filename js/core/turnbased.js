@@ -18,11 +18,14 @@
      },
      view: { mount(el, api) → { render(state, info) } },
      undo?: false                                    // no 'Undo' against the computer (hidden information)
+     replay?: false                                  // don't record replays (js/shell/replay.js)
    })
 
    api.move(m) makes a move for the player to move (if that player is local),
    api.legal(state) returns the legal moves, api.ctx is the regular game context.
 
+   Watching (a spectator, or the big screen that hosts a room, js/shell/tv.js): kind 'watch' shows the same board
+   without a local player; it catches up from the host's snapshot ({ seed, moves, score, round }, room.setSnapshot).
    tune (docs/game-contract.md): rules are pure, so they get the values through options. options.tune holds every value
    of the game's tune list as ctx.tune() gives it (the defaults, or the Sandbox values in the Sandbox), so setup() can
    copy what it needs into the state. Values the view uses (speeds, animations) it reads with api.ctx.tune().
@@ -30,7 +33,11 @@
 
    At your pace (mode 'async'): a two-player game stored on the server. Each player moves
    whenever it suits them; the moves are replayed from the seed, so rules must be
-   deterministic and moves must stay small and JSON-serializable. */
+   deterministic and moves must stay small and JSON-serializable.
+
+   Replays: every finished round is recorded as { g, s (seed), o (options), p (players), m (moves), w, f (hash of
+   the final state) } and kept in App.replays (the last few per game, per profile). js/shell/replay.js (loaded on
+   demand) plays it back with the game's own view in mode 'replay' and shares it as a link. */
 (function (App) {
   'use strict';
   /** Colour for the opponent: bright and clearly different from the player's own profile colour. */
@@ -93,6 +100,23 @@
   `;
 
   const boardGames = new Set();
+  const defs = {};
+
+  /* ---------- saved replays: the last RP_GAME per game and RP_ALL in total, per profile ---------- */
+  const RP_GAME = 5, RP_ALL = 20, RP_SIZE = 12000;
+  App.replays = {
+    list: () => App.profile.get('replays', []),
+    get: (id) => App.replays.list().find((r) => r.id === id) || null,
+    save(r) {
+      if (!r.m.length || JSON.stringify(r).length > RP_SIZE) return null;
+      const id = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      const per = {};
+      const all = [Object.assign({ id }, r)].concat(App.replays.list()).filter((x) => (per[x.g] = (per[x.g] || 0) + 1) <= RP_GAME).slice(0, RP_ALL);
+      App.profile.set('replays', all);
+      return id;
+    },
+    remove(id) { App.profile.set('replays', App.replays.list().filter((r) => r.id !== id)); },
+  };
 
   /** Default levels for a board game: 30 rounds against an ever stronger computer,
       across the variants of the game. A game can pass its own `levels` (or false for no levels). */
@@ -113,10 +137,11 @@
 
   App.registerBoardGame = function (def) {
     const { rules, view } = def;
+    defs[def.id] = def;
     const game = {
       id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
-      by: def.by, added: def.added, credits: def.credits, changes: def.changes, needs: def.needs, data: def.data, tune: def.tune,
+      by: def.by, added: def.added, credits: def.credits, changes: def.changes, needs: def.needs, data: def.data, tutorial: def.tutorial, controls: def.controls, tune: def.tune,
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, board: true, setup: true,
       async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
@@ -129,6 +154,7 @@
           const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
           return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
+        if (mode === 'replay') return App.shell.replay.stage(root, ctx, def);
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'async') return startAsync(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
@@ -179,15 +205,20 @@
       App.tune.items(game).forEach((t) => { tune[t.key] = cfg.kind === 'ai' || cfg.kind === 'local' ? ctx.tune(t.key) : t.feel ? ctx.tune(t.key) : t.def; });
       const options = Object.assign({}, cfg.options || readOptions(ctx), { tune });
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
-      let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
+      const seed = (cfg.seed != null ? cfg.seed : ctx.seed) >>> 0;
+      let state = rules.setup(App.makeRng(seed), options, players.length);
       const history = [state];
+      // replay: the moves so far; at[i] = number of moves at history[i], so Undo can take them back.
+      // rec.m is also what a spectator who joins mid-round catches up from (room.setSnapshot).
+      // without the tune values, see js/shell/replay.js
+      const rec = { g: game.id, s: seed, o: Object.fromEntries(Object.entries(options).filter(([k]) => k !== 'tune')), p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
       let over = false, last = null, busy = false, undos = 0, played = 0;
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
 
       const chips = players.map((p, i) => {
         const sc = h('span', { class: 'sc' }, score[i] || '');
-        const el = h('div', { class: 'tb-player' }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, p.avatar ? App.profile.who({ avatar: p.avatar, name: p.name }) : p.name), h('small', null, '')), sc);
+        const el = h('div', { class: 'tb-player', 'data-seat': i }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, p.avatar ? App.profile.who({ avatar: p.avatar, name: p.name }) : p.name), h('small', null, '')), sc);
         el._sub = el.querySelector('small'); el._sc = sc;
         return el;
       });
@@ -227,12 +258,12 @@
       function step(m, quiet) {
         state = rules.apply(state, m);
         last = m; played++;
-        history.push(state);
+        history.push(state); rec.m.push(m); at.push(rec.m.length);
         let r = rules.result(state);
         if (!r && !rules.moves(state).length && rules.autoPass) {
           const who = players[state.turn].name;
           state = rules.pass ? rules.pass(state) : Object.assign({}, state, { turn: (state.turn + 1) % players.length });
-          history.push(state);
+          history.push(state); at.push(rec.m.length);
           if (!quiet) App.toast(who + T(' cannot move and passes', ' kan niet en past'));
           r = rules.result(state);
         }
@@ -267,17 +298,19 @@
         chips.forEach((c, i) => (c._sc.textContent = score[i] || (rules.score ? rules.score(state, i) : '')));
         const resigned = r.resigned != null ? players[r.resigned] : null;
         msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
+        if (cfg.kind === 'watch') { tools.replaceChildren(); return; } // watching: no result of your own, the players start the next round
         tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai && !ctx.sandbox) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
+        const replay = def.replay === false || ctx.sandbox ? null : App.replays.save(Object.assign(rec, { w: r.winner, f: App.hash(JSON.stringify(state)).toString(36), t: Date.now() }));
         let pending = null;
         const show = () => {
           pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           delete opts.tune; // the options name the variant (records, share text); tune values are not a variant
           const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
-          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
+          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
         // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
@@ -296,7 +329,7 @@
         document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
         root.replaceChildren();
         // alternate who starts by rotating the player order for local and AI
-        const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1 });
+        const next = Object.assign({}, cfg, { score, seed: App.randomSeed(), round: round + 1, replay: null });
         if (link) next.seed = (cfg.seed + 1) >>> 0;
         if (!link) { next.players = cfg.players.slice(1).concat(cfg.players[0]); next.score = score.slice(1).concat(score[0]); }
         ctx.finishedReset && ctx.finishedReset();
@@ -313,9 +346,12 @@
             if (i < 0 || !players[history[i].turn].local) return;
             undos++;
             history.length = i + 1;
+            at.length = history.length; rec.m.length = at[at.length - 1];
             state = history[i]; last = null; render();
           }, '', 'undo'));
       }
+      // the host's state is what a spectator who joins now catches up from
+      if (cfg.room && cfg.room.setSnapshot) cfg.room.setSnapshot(() => ({ seed: cfg.seed, moves: rec.m.slice(), score: score.slice(), round }));
       if (link) {
         // a transport/room outlives a single round: register the handlers once
         // and let them always serve the current round, otherwise they pile up with every rematch
@@ -399,6 +435,14 @@
         const players = room.players.map((p) => Object.assign({}, p));
         const seed = room.seed != null ? room.seed : s.seed;
         const options = Object.assign(readOptions(ctx), room.options || s.options || {});
+        // a spectator, or the big screen that hosts the room: the same board, nobody local; catch up from the snapshot
+        if (room.spectator || (room.host && room.tv)) {
+          const snap = s.snapshot && Array.isArray(s.snapshot.moves) ? s.snapshot : null;
+          startMatch(root, ctx, { kind: 'watch', room, seed: snap && snap.seed != null ? snap.seed >>> 0 : seed, options, players, seat: -1,
+            replay: snap ? snap.moves : null, score: snap && Array.isArray(snap.score) ? snap.score : null, round: (snap && snap.round) || 0 });
+          ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
+          return;
+        }
         startMatch(root, ctx, { kind: 'net', room, seed, options, players, seat: room.seat });
         ctx.cleanup(() => { try { room.close(); } catch (_e) {} });
         return;
@@ -416,5 +460,5 @@
     return game;
   };
 
-  App.turnbased = { minimaxAI, has: (g) => !!(g && (g.board || boardGames.has(g.id))) };
+  App.turnbased = { minimaxAI, has: (g) => !!(g && (g.board || boardGames.has(g.id))), def: (id) => defs[id] || null };
 })(window.App);

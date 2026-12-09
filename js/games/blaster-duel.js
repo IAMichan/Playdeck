@@ -55,7 +55,8 @@
   App.register({
     id: 'blaster-duel',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the lives, the charges, the recharge time, the shot speed and how fast your cannon moves.', 'Zandbak: speel met de levens, de ladingen, de oplaadtijd, de snelheid van schoten en van je kanon.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the lives, the charges, the recharge time, the shot speed and how fast your cannon moves.', 'Zandbak: speel met de levens, de ladingen, de oplaadtijd, de snelheid van schoten en van je kanon.') }],
     tune: TUNE,
     name: T('Blaster Duel', 'Schietduel'),
     cat: 'arcade',
@@ -67,6 +68,12 @@
     computer: true,
     css,
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Move', 'Bewegen') },
+      { keys: ['Space', 'Up'], pad: 'A', do: T('Fire (and start)', 'Schieten (en starten)') },
+      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
+      { keys: ['A', 'D', 'W'], do: T('Second player on this device', 'Tweede speler op dit toestel') },
+    ],
     help: T(`<p>Two screens face each other. Your cannon sits at the bottom of your screen; every shot that leaves the top of your screen drops onto your opponent's screen, and theirs onto yours.</p>
       <ul><li><b>Move</b>: drag left and right, or use the arrow keys.</li><li><b>Shoot</b>: tap, or press Space or the up arrow. You have ${CHARGES} charges that refill slowly.</li><li>Moving while you shoot sends the shot at an angle; shots bounce off the side walls.</li><li>Dodge incoming shots or shoot them down. Every hit costs a life; whoever loses all ${LIVES} first loses.</li></ul>
       <p><b>Together on one device</b>: the top half is turned towards the second player (A/D and W on a keyboard). <b>Nearby</b> or <b>Online</b>: lay two phones head to head and the shots really cross from one screen to the other.</p>`,
@@ -357,7 +364,7 @@
           fire(local && (e.key === 'w' || e.key === 'W') ? 1 : 0);
           return;
         }
-        if (e.key === 'Escape' || e.key === 'p') { pause(); return; }
+        if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); pause(); return; }
         const m = keymap(e.key);
         if (m) { e.preventDefault(); if (solo && m[0] === 1) return; fields[m[0]][m[1]] = true; fields[m[0]].target = null; }
       });

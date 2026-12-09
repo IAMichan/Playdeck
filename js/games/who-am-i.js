@@ -361,6 +361,7 @@
     id: 'who-am-i',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the countdown, the pause between words and time won or lost per word.', 'Zandbak: speel met het aftellen, de pauze tussen woorden en tijd erbij of eraf per woord.') }],
     tune: TUNE,
     name: T('Who am I?', 'Wie ben ik?'),
@@ -373,6 +374,11 @@
     players: { min: 2, max: 8 },
     setup: true,
     async: false,
+    controls: [
+      { keys: ['Down', 'Space'], pad: 'A', do: T('Correct', 'Goed') },
+      { keys: ['Up', 'Backspace'], pad: 'X', do: T('Pass', 'Overslaan') },
+      { keys: 'Esc', do: T('End the round', 'Ronde beëindigen') },
+    ],
     help: T(`<p>A party game for one phone. Hold it against your forehead with the screen facing the others, so you can't see the word but they can.</p>
       <ul><li>The others give hints: describe it, act it out, hum it. Don't say the word itself!</li>
       <li><b>Got it?</b> Tilt the phone <b>down</b> (screen to the floor). <b>Want to skip?</b> Tilt it <b>up</b> (screen to the ceiling). Return to the starting position for the next word.</li>
@@ -426,15 +432,10 @@
       }
 
       /* ---------- screen awake during a round (only inside this game) ---------- */
-      let lock = null;
+      let unhold = null; // the shared screen wake lock (js/core/display.js App.wake)
       function wake(on) {
-        if (on && !lock && navigator.wakeLock) {
-          lock = 'pending';
-          navigator.wakeLock.request('screen').then((l) => { if (lock === 'pending') lock = l; else l.release().catch(() => {}); }, () => { lock = null; });
-        } else if (!on && lock) {
-          if (lock !== 'pending') lock.release().catch(() => {});
-          lock = null;
-        }
+        if (on && !unhold) unhold = App.wake.hold();
+        else if (!on && unhold) { unhold(); unhold = null; }
       }
       ctx.cleanup(() => wake(false));
 

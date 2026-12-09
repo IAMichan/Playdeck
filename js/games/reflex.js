@@ -79,7 +79,8 @@
   App.register({
     id: 'reflex', name: 'Reflex', cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') }],
     tune: TUNE,
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
@@ -87,6 +88,9 @@
     score: { unit: 'points', better: 'min' },
     icon: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     bestLabel: (s) => { const v = s.get('best:avg', null); return v ? v + ' ms' : null; },
+    controls: [
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Tap', 'Tikken') },
+    ],
     help: T(`<p>After a random wait, the panel turns green. Tap it as fast as you can. After ${ROUNDS} rounds you'll see your average reaction time in milliseconds: the lower, the better.</p>
       <ul><li>Tapped too early? Then you redo that round and ${PENALTY} ms is added to your total.</li><li>Space or Enter works too.</li></ul>
       <p><b>Variants</b></p>

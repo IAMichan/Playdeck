@@ -200,7 +200,19 @@
     id: 'word-hunt', name: T('Word Hunt', 'Woordjacht'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the reveal speed.', 'Zandbak: speel met het aantal pogingen, een klok en het omdraaitempo.') }],
+    tutorial: {
+      options: { len: 5 },
+      seed: 4242,
+      steps: [
+        { target: '.wh.board', text: T('Find the hidden word of five letters. You have six tries.', 'Vind het verborgen woord van vijf letters. Je hebt zes pogingen.') },
+        { target: '.wh-kb', waitFor: 'full', text: T('Type a real word of five letters: tap the letters or use your keyboard.', 'Typ een bestaand woord van vijf letters: tik op de letters of gebruik je toetsenbord.') },
+        { target: '.wh-kb .enter', waitFor: 'guess', text: T('Tap Enter to check your word.', 'Tik op Enter om je woord te controleren.') },
+        { target: '.wh-row', text: T('Green: right letter in the right spot. Orange: the letter is in the word, but somewhere else. Grey: not in the word.', 'Groen: goede letter op de goede plek. Oranje: de letter zit in het woord, maar ergens anders. Grijs: niet in het woord.') },
+        { target: '.wh-kb', text: T('The keyboard keeps the colours too, so you know which letters are left. Now find the word!', 'Het toetsenbord houdt de kleuren ook bij, zo zie je welke letters er nog over zijn. Vind nu het woord!') },
+      ],
+    },
     tune: TUNE,
     desc: T('Find the five-letter word in six tries.', 'Vind het woord van vijf letters in zes pogingen.'),
     tags: T('lingo wordle word guess letters', 'lingo wordle woord raden letters'),
@@ -208,6 +220,12 @@
     score: { unit: 'moves', better: 'min' },
     icon: '<rect x="2.5" y="8" width="5" height="8" rx="1.2"/><rect x="9.5" y="8" width="5" height="8" rx="1.2" fill="currentColor"/><rect x="16.5" y="8" width="5" height="8" rx="1.2"/><path d="M4 19.5h16"/>',
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' guessed', w + ' geraden') : null; },
+    controls: [
+      { keys: 'A-Z', do: T('Type a letter', 'Letter typen') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a key on the screen', 'Kies een toets op het scherm') },
+      { keys: 'Enter', pad: 'Y', do: T('Try the word', 'Woord proberen') },
+      { keys: 'Backspace', pad: 'X', do: T('Delete a letter', 'Letter wissen') },
+    ],
     help: T(`<p>Guess the five-letter English word in no more than six tries. After each try the letters change colour:</p>
       <ul><li><b style="color:var(--ok)">Green</b>: right letter in the right spot.</li>
       <li><b style="color:var(--warn)">Orange</b>: the letter is in the word, but in a different spot.</li>
@@ -299,7 +317,7 @@
         rows[ri].tiles.forEach((t, i) => { t.className = 'wh-t' + (cur[i] ? ' f' : '') + (i === cur.length ? ' cur' : ''); t.firstChild.textContent = cur[i] || ''; });
         bar.set('p', ri + 1 + ' / ' + TRIES);
       }
-      function type(c) { if (busy || over || cur.length >= LEN) return; cur += c; ctx.sfx.tap(); renderCurrent(); }
+      function type(c) { if (busy || over || cur.length >= LEN) return; cur += c; ctx.sfx.tap(); renderCurrent(); if (cur.length === LEN) ctx.tutorialStep('full'); }
       function back() { if (busy || over || !cur) return; cur = cur.slice(0, -1); renderCurrent(); }
       function invalid(msg) { const r = rows[st.guesses.length]; r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); ctx.toast(msg); ctx.vibrate(20); }
       function submit() {
@@ -310,6 +328,7 @@
         st.guesses.push(g); cur = ''; busy = true;
         ctx.save(st);
         paintRow(ri, g, res, true);
+        ctx.tutorialStep('guess');
         ctx.timeout(() => {
           busy = false; paintKeys();
           const won = g === answer;

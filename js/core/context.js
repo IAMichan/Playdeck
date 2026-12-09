@@ -6,6 +6,9 @@
    - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
    - tune:      ctx.tune(key): a value from the game's tune list, always within its range (see App.tune below)
    - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
+   - zen:       ctx.zen: relaxed round (no timer shown, no fail state, no records), see docs/game-contract.md
+   - assist:    ctx.onUndo(fn)/ctx.onHint(fn) + ctx.canUndo(b)/ctx.canHint(b): the shell's Undo and Hint buttons
+   - input:     ctx.input: keyboard and game controller as actions, grid focus, arcade buttons (js/core/input.js)
    See docs/game-contract.md for the full contract. */
 (function (App) {
   'use strict';
@@ -63,7 +66,7 @@
     const rng = App.makeRng(seed);
     const locked = session.options || null; // daily/duel: options are fixed
     const usedOptions = {};
-    const saveKey = session.probe ? null : session.sandbox ? 'save:sandbox' : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
+    const saveKey = session.probe || session.tutorial ? null : session.sandbox ? 'save:sandbox' : session.zen ? 'save:zen' : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
     const sandbox = !!session.sandbox; // the Sandbox: a solo round where the tune values change and nothing counts
     // the values of ctx.tune(), read once and kept up to date while the game runs
@@ -79,9 +82,16 @@
     const elapsed = () => (live.t0 == null ? live.acc : live.acc + (live.hidden ? 0 : (performance.now() - live.t0) / 1000));
     const startClock = () => { if (live.t0 == null && !finished) live.t0 = performance.now(); };
     const pointsGame = !!(game.score && game.score.unit === 'points');
+    // Zen (js/shell/assist.js): bar items to hide (the clock by default) and quiet sound effects unless turned on
+    const zen = !!session.zen;
+    const zenHide = zen ? [].concat((game.zen && game.zen.hide) || ['time']) : [];
+    const sfx = zen && !App.store.get('zenSound', false) ? Object.fromEntries(Object.keys(App.sfx).map((k) => [k, () => {}])) : App.sfx;
+    // Undo and Hint as shell buttons (contract fields undo / hints): the game registers what they do
+    const assist = { undo: null, hint: null, canUndo: true, canHint: true, hints: 0 };
+    const assistChanged = () => { if (hooks.assist) hooks.assist(); };
     const ctx = {
       game, root, h, put(el, ...kids) { el.replaceChildren(); App.append(el, kids); return el; }, svg: App.svg, icon: App.icon,
-      session, mode: session.mode || 'solo', seed, rng, locked: !!locked,
+      session, mode: session.mode || 'solo', seed, rng, locked: !!locked, zen,
       players: session.players || null, net: session.net || session.room || null, room: session.room || null,
       /** Drop-in 2..6 player Nearby + Online multiplayer component (js/core/room.js). */
       multiplayer(cfg, container) {
@@ -96,8 +106,10 @@
       },
       /** Make: the data of a player's own creation to play instead of a generated round (js/core/creator.js). */
       custom: session.custom || null,
+      /** Tutorials (js/core/tutorial.js): report that the player did a step, e.g. ctx.tutorialStep('placed'). No-op otherwise. */
+      tutorialStep(name) { if (session.tutorial && App.coach) App.coach.signal(name); },
       rand: rng.int, pick: rng.pick, range: App.range, shuffle: rng.shuffle,
-      fmtTime: App.fmtTime, toast: App.toast, sfx: App.sfx, vibrate: App.vibrate, tone: App.tone,
+      fmtTime: App.fmtTime, toast: App.toast, sfx, vibrate: App.vibrate, tone: App.tone,
       css: App.cssVar,
       cleanup(fn) { cleanups.push(fn); },
       on(target, ev, fn, o) { target.addEventListener(ev, fn, o); cleanups.push(() => target.removeEventListener(ev, fn, o)); },
@@ -143,7 +155,7 @@
       clearSave() { if (saveKey) App.store.del(key(saveKey)); },
       best(k) { return App.store.get(key('best:' + k), null); },
       setBest(k, v, mode) {
-        if (sandbox) return false; // the Sandbox never sets records
+        if (zen || sandbox) return false; // Zen rounds and the Sandbox never set records
         const cur = ctx.best(k);
         const better = cur == null || (mode === 'min' ? v < cur : v > cur);
         if (better) App.store.set(key('best:' + k), v);
@@ -152,6 +164,15 @@
       stat(k, d) { return App.store.get(key('stat:' + k), d); },
       setStat(k, v) { if (!sandbox) App.store.set(key('stat:' + k), v); },
       restart() { hooks.restart(); },
+      /** Undo/Hint in the top bar (game fields undo / hints): fn runs on the button, Ctrl/Cmd+Z or H.
+          A hint fn that returns false did not give a hint (nothing to reveal) and is not counted. */
+      onUndo(fn) { assist.undo = fn; assistChanged(); },
+      onHint(fn) { assist.hint = fn; assistChanged(); },
+      canUndo(v) { if (assist.canUndo !== (v !== false)) { assist.canUndo = v !== false; assistChanged(); } },
+      canHint(v) { if (assist.canHint !== (v !== false)) { assist.canHint = v !== false; assistChanged(); } },
+      /** Hints taken with the shell's Hint button this round. */
+      get hintsUsed() { return assist.hints; },
+      get assist() { return assist; },
       onRestart: null,
       /** Seconds of play so far (from the first tap or key, without time the app was hidden). */
       elapsed,
@@ -182,7 +203,7 @@
           const b = h('b', null, it.value == null ? '–' : it.value);
           els[it.key] = b;
           if (it.hl && pointsGame && scoreKey == null) scoreKey = it.key;
-          return h('div', { class: 'stat' + (it.hl ? ' hl' : '') }, h('span', null, it.label), b);
+          return h('div', { class: 'stat' + (it.hl ? ' hl' : '') + (zenHide.includes(it.key) ? ' zen-off' : ''), dataset: it.key != null ? { key: it.key } : null }, h('span', null, it.label), b);
         }));
         el.set = (k, v) => {
           if (els[k]) els[k].textContent = v;
@@ -195,12 +216,14 @@
       /** Settings card (App.settingsCard): one row per setting, name left, control right. */
       settings(rows) { return App.settingsCard(rows); },
       seg(options, value, onChange) {
-        const el = h('div', { class: 'seg', role: 'tablist' });
+        // a group of toggle buttons (not a tablist: there are no tab panels), the chosen one aria-pressed
+        const el = h('div', { class: 'seg', role: 'group' });
         const btns = options.map((o) => {
           const [v, label] = Array.isArray(o) ? o : [o, o];
-          const b = h('button', { class: v === value ? 'active' : '', onclick: () => {
-            btns.forEach((x) => x.classList.remove('active'));
+          const b = h('button', { type: 'button', class: v === value ? 'active' : '', 'aria-pressed': String(v === value), onclick: () => {
+            btns.forEach((x) => { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
             b.classList.add('active');
+            b.setAttribute('aria-pressed', 'true');
             el.value = v;
             onChange(v);
           } }, label);
@@ -275,7 +298,8 @@
         return h('label', { class: 'toggle' }, input, h('i'), label);
       },
       btn(label, onClick, cls, iconName) {
-        return h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick }, iconName ? App.icon(iconName) : null, label);
+        // data-icon lets the controller's LB/RB find Undo and Hint (js/shell/controls.js)
+        return h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick, dataset: iconName ? { icon: iconName } : null }, iconName ? App.icon(iconName) : null, label);
       },
       timer(onTick) {
         let start = 0, acc = 0, running = false, id = null;
@@ -304,6 +328,7 @@
         finished = true;
         o = Object.assign({}, o || {});
         o.options = Object.assign({}, usedOptions, o.options);
+        if (o.hints == null && assist.hints) o.hints = assist.hints;
         if (o.ghost === undefined) o.ghost = ctx.timeline(o.score);
         return hooks.finish(o);
       },
@@ -349,6 +374,8 @@
       if (document.hidden && !live.hidden) { live.acc += (performance.now() - live.t0) / 1000; live.hidden = true; }
       else if (!document.hidden && live.hidden) { live.t0 = performance.now(); live.hidden = false; }
     });
+    /** Keyboard and game controller as actions, a focus grid and arcade buttons (js/core/input.js). */
+    ctx.input = App.input ? App.input.attach(ctx) : null;
     ctx._cleanup = () => { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.error(e); } } };
     return ctx;
   };

@@ -240,12 +240,154 @@
     .expl *, .expl-play, .expl-play * { animation: none !important; transition: none !important; }
   }`;
 
+  /* ---------- Big screen (js/shell/tv.js): the TV keeps time and score, only the explainer's phone shows the words ----------
+     Teams by seat (seat % teams). Screen → all: { t: 'xs', turn, team, ex } whose turn, { t: 'xo', turn, n } time is up,
+     { t: 'xe' } the end. Screen → explainer only: { t: 'xc', turn, c, words } a card. Explainer → screen: { t: 'xg', turn }
+     start, { t: 'xk', turn, c, i } tick (or untick) word i of card c. */
+  const TV = {
+    min: 4, max: 8,
+    options: [
+      { key: 'teams', label: T('Teams', 'Teams'), choices: [['2', '2'], ['3', '3']], def: '2' },
+      { key: 'rounds', label: T('Rounds', 'Rondes'), choices: [['2', '2'], ['3', '3'], ['4', '4']], def: '3' },
+      { key: 'time', label: T('Time per turn', 'Tijd per beurt'), choices: TIMES.map(([v, l]) => [String(v), l]), def: '45' },
+      { key: 'level', label: T('Difficulty', 'Moeilijkheid'), choices: LEVELS, def: 'normal' },
+    ],
+    screen(stage, room, info, api) {
+      const h = App.h;
+      const N = room.players.length;
+      const nT = Math.max(2, Math.min(3, +api.options.teams || 2, Math.floor(N / 2)));
+      const rounds = Math.max(1, Math.min(6, +api.options.rounds || 3));
+      const secs = Math.max(15, Math.min(90, +api.options.time || 45));
+      const teams = Array.from({ length: nT }, (_, t) => Object.assign({}, TEAMS[t], { seats: room.players.filter((p) => p.seat % nT === t).map((p) => p.seat), score: 0 }));
+      let deck = api.rng.shuffle(pool(LEVELS.some((l) => l[0] === api.options.level) ? api.options.level : 'normal', CAT_KEYS).filter((w) => !used.has(w)));
+      let turn = -1, phase = 'ready', cards = [], timer = null, ex = -1;
+      const team = () => teams[turn % nT];
+      const got = () => cards.reduce((n, c) => n + c.ok.filter(Boolean).length, 0);
+      function deal() {
+        if (deck.length < 5) deck = api.rng.shuffle(pool('normal', CAT_KEYS));
+        const words = deck.splice(0, 5);
+        words.forEach((w) => used.add(w));
+        cards.push({ words, ok: words.map(() => false) });
+        room.sendTo(ex, { t: 'xc', turn, c: cards.length - 1, words });
+      }
+      api.fromPhone((m, seat) => {
+        if (seat !== ex || m.turn !== turn) return;
+        if (m.t === 'xg' && phase === 'ready') begin();
+        else if (m.t === 'xk' && phase === 'play') {
+          const c = cards[m.c | 0], i = m.i | 0;
+          if (!c || i < 0 || i >= c.ok.length) return;
+          c.ok[i] = !c.ok[i];
+          if (m.c === cards.length - 1 && c.ok.every(Boolean)) deal();
+          draw();
+        }
+      });
+      function next() {
+        turn++;
+        if (turn >= nT * rounds) return end();
+        const tm = team();
+        const k = Math.floor(turn / nT);
+        ex = tm.seats.length ? tm.seats[k % tm.seats.length] : -1;
+        cards = [];
+        phase = 'ready';
+        room.send({ t: 'xs', turn, team: turn % nT, ex });
+        draw();
+      }
+      function begin() {
+        if (phase !== 'ready') return;
+        phase = 'play';
+        timer = api.timer(secs, over);
+        deal();
+        draw();
+      }
+      function over() {
+        if (phase !== 'play') return;
+        phase = 'over';
+        timer.stop();
+        const n = got();
+        team().score += n;
+        room.send({ t: 'xo', turn, n });
+        draw();
+      }
+      function scores() {
+        return h('div', { class: 'tvg-board' }, teams.map((t) => h('div', { class: 'tv-pl', style: { borderColor: t.color } },
+          h('span', null, t.emoji), h('span', { class: 'tv-name' }, t.name + ' · ' + t.seats.map((s) => api.name(s)).join(', ')),
+          h('span', { class: 'tv-val' }, String(t.score)))));
+      }
+      function draw() {
+        const tm = team();
+        let main;
+        if (phase === 'ready') {
+          main = [h('p', { class: 'tvg-big' }, `${tm.emoji} ${tm.name}`),
+            h('p', { class: 'tvg-sub' }, T(`${api.name(ex)} explains, the team guesses. ${api.name(ex)}: tap Start on your phone.`, `${api.name(ex)} legt uit, het team raadt. ${api.name(ex)}: tik op Start op je telefoon.`)),
+            h('div', { class: 'tvg-row' }, h('button', { class: 'btn lg', type: 'button', onclick: begin }, T('Start from here', 'Start vanaf hier')))];
+        } else if (phase === 'play') {
+          main = [h('p', { class: 'tvg-big' }, `${tm.emoji} ${api.name(ex)} ` + T('is explaining…', 'legt uit…')), timer.el,
+            h('p', { class: 'tvg-big', 'aria-live': 'polite' }, T(`${got()} guessed`, `${got()} geraden`))];
+        } else {
+          main = [h('p', { class: 'tvg-big' }, T(`Time! ${tm.name} +${got()}`, `Tijd! ${tm.name} +${got()}`)),
+            h('div', { class: 'tvg-opts' }, cards.flatMap((c) => c.words.map((w, i) => h('div', { class: 'tvg-opt' + (c.ok[i] ? ' ok' : ' dim') }, h('span', null, w))))),
+            h('div', { class: 'tvg-row' }, h('button', { class: 'btn primary lg', type: 'button', onclick: next }, turn + 1 >= nT * rounds ? T('See who won', 'Bekijk wie er wint') : T('Next turn', 'Volgende beurt')))];
+        }
+        stage.replaceChildren(h('div', { class: 'tvg-cols' },
+          h('div', { class: 'tvg-card', style: { '--tc': tm.color } }, h('div', { class: 'tvg-row' }, h('span', { class: 'sx-chip' }, T(`Round ${Math.floor(turn / nT) + 1} of ${rounds}`, `Ronde ${Math.floor(turn / nT) + 1} van ${rounds}`))), main),
+          h('div', { class: 'tvg-card' }, h('h2', { class: 'tv-h' }, T('Teams', 'Teams')), scores())));
+      }
+      function end() {
+        phase = 'end';
+        room.send({ t: 'xe' });
+        const max = Math.max(...teams.map((t) => t.score));
+        const win = teams.filter((t) => t.score === max);
+        stage.replaceChildren(h('div', { class: 'tvg-card' },
+          h('p', { class: 'tvg-big' }, win.length === 1 ? `🏆 ${win[0].emoji} ${win[0].name}` : T("It's a tie!", 'Gelijkspel!')),
+          scores(),
+          h('div', { class: 'tvg-row' },
+            h('button', { class: 'btn primary lg', type: 'button', onclick: () => api.again() }, T('Play again', 'Nog een keer')),
+            h('button', { class: 'btn lg', type: 'button', onclick: () => api.lobby() }, T('Back to the room', 'Terug naar de kamer')))));
+      }
+      next();
+    },
+    phone(stage, room, info, api) {
+      const h = App.h;
+      let turn = -1, ex = -1, team = 0, cards = [];
+      const nT = () => Math.max(2, Math.min(3, +api.options.teams || 2, Math.floor(room.players.length / 2)));
+      const show = (...kids) => stage.replaceChildren(h('div', { class: 'tvg-phone', 'aria-live': 'polite' }, kids));
+      function drawCard() {
+        const c = cards[cards.length - 1];
+        if (!c) return;
+        show(h('p', { class: 'tvg-sub' }, T('Explain these words, never say them. Tap a word when it is guessed.', 'Leg deze woorden uit, zeg ze nooit. Tik een woord aan als het geraden is.')),
+          h('div', { class: 'tvg-opts' }, c.words.map((w, i) => h('button', {
+            class: 'tvg-opt' + (c.ok[i] ? ' ok' : ''), type: 'button', 'aria-pressed': String(c.ok[i]),
+            onclick: () => { c.ok[i] = !c.ok[i]; room.sendToHost({ t: 'xk', turn, c: cards.length - 1, i }); drawCard(); },
+          }, h('span', null, w)))));
+      }
+      api.fromScreen((m) => {
+        if (m.t === 'xs') {
+          turn = m.turn | 0; ex = m.ex | 0; team = m.team | 0; cards = [];
+          const tm = TEAMS[team] || TEAMS[0];
+          if (ex === room.seat) {
+            show(h('p', { class: 'tvg-big' }, T('You explain!', 'Jij legt uit!')),
+              h('p', { class: 'tvg-sub' }, T('Only you see the words. Ready?', 'Alleen jij ziet de woorden. Klaar?')),
+              h('button', { class: 'btn primary block lg', type: 'button', onclick: () => room.sendToHost({ t: 'xg', turn }) }, T('Start', 'Start')));
+          } else if (room.seat % nT() === team) show(h('p', { class: 'tvg-big' }, `${tm.emoji} ` + T('Your team is up: guess!', 'Jouw team is aan de beurt: raden!')), h('p', { class: 'tvg-sub' }, api.name(ex) + T(' explains.', ' legt uit.')));
+          else show(h('p', { class: 'tvg-big' }, `${tm.emoji} ${tm.name}`), h('p', { class: 'tvg-sub' }, T('Not your turn: keep quiet and watch the big screen.', 'Niet jouw beurt: stil zijn en kijk op het grote scherm.')));
+        } else if (m.t === 'xc' && m.turn === turn && ex === room.seat && Array.isArray(m.words)) {
+          cards[m.c | 0] = { words: m.words.slice(0, 6).map(String), ok: m.words.slice(0, 6).map(() => false) };
+          drawCard();
+        } else if (m.t === 'xo' && m.turn === turn) {
+          show(h('p', { class: 'tvg-big' }, T('Time!', 'Tijd!')), h('p', { class: 'tvg-sub' }, T(`${m.n | 0} guessed. Look at the big screen.`, `${m.n | 0} geraden. Kijk op het grote scherm.`)));
+        } else if (m.t === 'xe') show(h('p', { class: 'tvg-big' }, T('Done!', 'Klaar!')), h('p', { class: 'tvg-sub' }, T('The winner is on the big screen.', 'De winnaar staat op het grote scherm.')));
+      });
+      show(h('p', { class: 'tvg-big' }, T('Get ready…', 'Maak je klaar…')));
+    },
+  };
+
   App.register({
     id: 'explain-it',
     name: T('Explain It', 'Leg Uit'),
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: the TV keeps time and score, only the explainer\'s phone shows the words.', 'Groot scherm: de tv houdt tijd en stand bij, alleen de telefoon van de uitlegger toont de woorden.') }],
     desc: T('Teams race the clock: explain five words without saying them, your team shouts the answers.', 'Teams tegen de klok: leg vijf woorden uit zonder ze te zeggen, je team roept de antwoorden.'),
     tags: 'party team teams explain describe guess words timer group family uitleggen omschrijven raden woorden feest familie groep',
     badge: T('New', 'Nieuw'),
@@ -286,6 +428,7 @@
       { id: 'crowd', name: T('Big Crowd', 'Volle bak'), desc: T('Play Explain It with 12 or more players.', 'Speel Leg Uit met 12 of meer spelers.'), icon: 'users', test: (e) => !!(e.data && e.data.n >= 12) },
     ],
     css,
+    tv: TV,
 
     mount(root, ctx) {
       const { h } = ctx;
@@ -325,15 +468,10 @@
       const pName = (p) => ps[p].name;
 
       /* ---------- screen awake during a turn (only inside this game) ---------- */
-      let lock = null;
+      let unhold = null; // the shared screen wake lock (js/core/display.js App.wake)
       function wake(on) {
-        if (on && !lock && navigator.wakeLock) {
-          lock = 'pending';
-          navigator.wakeLock.request('screen').then((l) => { if (lock === 'pending') lock = l; else l.release().catch(() => {}); }, () => { lock = null; });
-        } else if (!on && lock) {
-          if (lock !== 'pending') lock.release().catch(() => {});
-          lock = null;
-        }
+        if (on && !unhold) unhold = App.wake.hold();
+        else if (!on && unhold) { unhold(); unhold = null; }
       }
       ctx.cleanup(() => wake(false));
 

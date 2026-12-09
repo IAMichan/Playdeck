@@ -287,6 +287,11 @@
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3" y="4" width="5" height="3" rx="1"/><rect x="9.5" y="4" width="5" height="3" rx="1"/><rect x="16" y="4" width="5" height="3" rx="1"/><rect x="6" y="9" width="5" height="3" rx="1"/><rect x="13" y="9" width="5" height="3" rx="1"/><circle cx="12" cy="15.5" r="1.5"/><path d="M8 20h8"/>',
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Move the paddle', 'Batje bewegen') },
+      { keys: ['Space', 'Up'], pad: 'A', do: T('Launch the ball', 'Bal afschieten') },
+      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
+    ],
     help: T(`<p>Move the paddle and keep the ball in play. Every brick you break scores points; bricks with rivets need two hits. Grey steel bricks never break.</p>
       <ul><li>Drag across the field or use the arrow keys. Tap or space launches the ball.</li><li>Catch falling capsules: <b>W</b> makes the paddle wider, <b>3</b> gives three balls, <b>S</b> slows the ball down, <b>F</b> is a fireball that smashes straight through bricks and <b>+</b> gives an extra life.</li><li>You have three lives. The further the level, the more points per brick.</li></ul>
       <p><b>Variants</b>: <b>One life</b> (one miss and it's over), <b>Fast</b> (the ball flies hard right away) and <b>Designs</b> (the 60 hand-drawn levels in a row).</p>
@@ -297,6 +302,7 @@
     css,
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed, the paddle, your lives and the capsules.', 'Zandbak: speel met de snelheid van de bal, de peddel, je levens en de capsules.') }],
     create: CREATE,
     levels: {

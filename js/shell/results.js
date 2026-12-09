@@ -76,9 +76,10 @@
     if (session.onFinish) return session.onFinish(o, ctx); // game night and race handle their own finish
     if (mode === 'level') return S.levelFinish(game, ctx, o, hooks);
     if (session.sandbox) return sandboxFinish(game, ctx, o);
-    const hasScore = game.score && o.score != null;
+    const zen = !!session.zen; // Zen (js/shell/assist.js): XP and history, but no records, duels or leaderboards
+    const scored = !!(game.score && o.score != null), hasScore = scored && !zen;
     // win omitted in a game with a score (like Verdubbel without 2048) = completed, not lost
-    const res = { win: o.win === undefined && hasScore ? true : !!o.win, score: o.score, hints: o.hints || 0 };
+    const res = { win: o.win === undefined && scored ? true : !!o.win, score: o.score, hints: o.hints || 0 };
     if (Array.isArray(o.shareGrid) && o.shareGrid.length) res.grid = o.shareGrid.map(String).slice(0, 12);
 
     // record per option combination (only when won, for games with a score)
@@ -106,14 +107,14 @@
       rival = PR.recordRival(session.duel.name, duelResult, game.id);
     }
 
-    const prog = PR.record({ game: game.id, mode: mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players, data: o.data, surprise: !!session.surprise });
+    const prog = PR.record({ game: game.id, mode: zen ? 'zen' : mode === 'daily' && !dailyFirst ? 'solo' : mode, win: res.win, score: zen ? null : res.score, hints: res.hints, options: o.options, record, duelResult, players: o.players, data: o.data, surprise: !!session.surprise });
     const surprised = !!session.surprise;
     session.surprise = false; // the bonus counts once; 'Play again' is a normal round
     hooks.played(res.win);
 
     const won = duelResult != null ? duelResult > 0 : res.win;
     const lost = duelResult != null ? duelResult < 0 : o.win === false;
-    if (won) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else if (lost) { App.sfx.lose(); App.vibrate(30); } else App.sfx.good();
+    if (zen) { if (App.store.get('zenSound', false)) App.sfx.good(); } else if (won) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else if (lost) { App.sfx.lose(); App.vibrate(30); } else App.sfx.good();
     if (prog.after.level > prog.before.level) setTimeout(() => App.toast(T(`Reached level ${prog.after.level} · ${prog.after.title}`, 'Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title)), 900);
 
     const stats = (o.stats || []).slice();
@@ -135,8 +136,9 @@
         const r = PR.dailyResult(game.id);
         extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
       }
-      if (mode === 'daily' || mode === 'duel' || (mode === 'solo' && (res.win || hasScore)))
+      if (mode === 'daily' || mode === 'duel' || (mode === 'solo' && !zen && (res.win || hasScore)))
         extra.push(h('button', { class: 'btn block', onclick: () => S.shareResultCard(game, mode === 'daily' ? Object.assign({}, res, PR.dailyResult(game.id) || {}) : res, { mode, options: o.options, stats, record }) }, icon('image'), T('Share as image', 'Deel als plaatje')));
+      if (o.replay && S.screens.replay) extra.push(h('button', { class: 'btn block', onclick: () => { close(); S.go('#/replay/local/' + o.replay); } }, icon('play'), T('Watch replay', 'Kijk de herhaling')));
       if (mode === 'duel' && session.duel)
         extra.push(challengeBtn(T('Rematch', 'Revanche'), T(`Challenge ${session.duel.name} back`, 'Daag ' + session.duel.name + ' terug uit'), () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); }));
 
@@ -155,6 +157,8 @@
         xpBar(prog),
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
         S.weekNote(prog),
+        S.eventNote ? S.eventNote(prog) : null,
+        zen ? h('p', { class: 'sub zen-note' }, T('Zen round: XP counts, your records stay as they were.', 'Zen-potje: XP telt, je records blijven zoals ze waren.')) : null,
         mode === 'daily' && dailyFirst ? (friendsEl = h('button', { type: 'button', class: 'streak-note friends-note', hidden: true, onclick: () => { App.store.set('dailyScope', 'friends'); close(); S.go('#/daily'); } })) : null,
         mode === 'daily' && dailyFirst ? groupNotes(close) : null,
         mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), T(`Streak: ${prog.streak} ${prog.streak === 1 ? 'day' : 'days'}`, `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`)) : null,

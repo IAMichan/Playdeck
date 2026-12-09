@@ -76,6 +76,7 @@
     { id: 'week1', name: T('Weekly winner', 'Weekwinnaar'), desc: T('Complete all three weekly tasks.', 'Voltooi alle drie de weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 1 },
     { id: 'week4', name: T('Month of missions', 'Maand vol missies'), desc: T('Complete all weekly tasks in 4 different weeks.', 'Voltooi in 4 verschillende weken alle weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 4 },
     { id: 'family', name: T('Family feud', 'Familieduel'), desc: T('Top the family leaderboard with 3 or more players.', 'Sta bovenaan de familieranglijst met 3 of meer spelers.'), icon: 'users', test: () => { const b = App.progress.familyBoard(); return b.length >= 3 && b[0].me && b[0].xp > b[1].xp; } },
+    { id: 'community', name: T('Explorer', 'Ontdekker'), desc: T('Finish a community game.', 'Speel een communityspel uit.'), icon: 'globe', test: (e, s) => s.packPlays >= 1 }, // js/shell/packs.js
     { id: 'p1000', name: T('Playdeck legend', 'Playdeck-legende'), desc: T('Play 1000 games.', 'Speel 1000 potjes.'), icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
   /** Achievements every game gets automatically: playing, winning and (with levels) levels and stars. */
@@ -102,7 +103,7 @@
       autoAchievements(g).forEach((a) => extra.push(Object.assign({ game: g.id }, a, { id: g.id + ':' + a.id })));
       (g.achievements || []).forEach((a) => extra.push(Object.assign({ icon: 'star', game: g.id }, a, { id: g.id + ':' + a.id })));
     });
-    return ACH.concat(extra);
+    return ACH.concat(App.events ? App.events.achievements() : [], extra); // weekly event and season badges: js/core/events.js
   }
 
   /* ---------- stats ---------- */
@@ -200,7 +201,8 @@
       const s = Object.assign(blank(), App.profile.getFor(p.id, 'stats', {}));
       const w = App.profile.getFor(p.id, wk, null) || { done: {} };
       const streak = s.lastDaily === App.today() || s.lastDaily === App.today(y) ? s.streak : 0;
-      return { profile: p, me: p.id === act, xp: s.xp, level: levelInfo(s.xp).level, wins: s.wins, played: s.played, streak, week: qs.filter((q) => w.done && w.done[q.id]).length };
+      const xp = s.xp - (s.packXp || 0); // XP from community games (js/packs/ui.js) never counts on a leaderboard
+      return { profile: p, me: p.id === act, xp, level: levelInfo(xp).level, wins: s.wins, played: s.played, streak, week: qs.filter((q) => w.done && w.done[q.id]).length };
     }).sort((a, b) => b.xp - a.xp || b.wins - a.wins);
   }
 
@@ -208,7 +210,7 @@
     TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP,
     weekKey, weekNumber, weeklyQuests, weekState, familyBoard,
     unlocked: () => P.get('ach', {}),
-    /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week }. */
+    /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week, event }. */
     record(ev) {
       const game = App.byId[ev.game];
       const s = stats();
@@ -236,7 +238,9 @@
       if (ev.mode === 'party-end') s.parties++;
       const week = weeklyRecord(ev);
       if (week.all) s.weeksDone++;
-      const xp = (ev.mode === 'party-end' ? 40 : xpFor(ev, game)) + week.xp;
+      const event = App.events ? App.events.record(ev) : null; // weekly event and season (js/core/events.js)
+      if (App.history) App.history.add(ev); // per-game history for the statistics screen (js/core/history.js)
+      const xp = (ev.mode === 'party-end' ? 40 : xpFor(ev, game)) + week.xp + (event ? event.xp : 0);
       s.xp += xp;
       P.set('stats', s);
       // achievements
@@ -249,7 +253,7 @@
         if (ok) { got[a.id] = Date.now(); newAch.push(a); }
       });
       P.set('ach', got);
-      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week };
+      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week, event };
     },
     /** Current streak; 0 if no daily challenge was played yesterday or today. */
     currentStreak() {

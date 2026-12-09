@@ -198,6 +198,7 @@
     id: 'letter-lock',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the dial speed.', 'Zandbak: speel met het aantal pogingen, een klok en het draaitempo.') }],
     tune: TUNE,
     name: T('Letter Lock', 'Letterslot'),
@@ -222,6 +223,12 @@
       '<path d="M22.9 29.2v2.6h2.2" fill="none" stroke="#231F2A" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<path d="M32.6 28.2h2.8M34 28.2v5" fill="none" stroke="#8A8273" stroke-width="1.3" stroke-linecap="round"/>',
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' opened', w + ' geopend') : null; },
+    controls: [
+      { keys: 'A-Z', do: T('Type a letter', 'Letter typen') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a key on the screen', 'Kies een toets op het scherm') },
+      { keys: 'Enter', pad: 'Y', do: T('Try the combination', 'Combinatie proberen') },
+      { keys: 'Backspace', pad: 'X', do: T('Delete a letter', 'Letter wissen') },
+    ],
     help: T(`<p>Crack the lock: find the hidden five-letter word in at most <b>six tries</b>. Type a word and press <b>Try</b>; only real words count.</p>
       <p>After each try every dial shows what it knows:</p><ul>
       <li><b>Pin</b> (solid teal with a bar): the right letter in the right spot.</li>

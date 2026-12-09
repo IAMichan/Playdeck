@@ -173,6 +173,7 @@
   const game = App.registerBoardGame({
     id: 'tic-tac-toe', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
     desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
     tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
@@ -187,6 +188,10 @@
         + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
         + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
         + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>'),
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your piece', 'Zet je stuk') },
+    ],
     players: { min: 2, max: 2 },
     options: [
       { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
@@ -194,7 +199,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'rock', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
       { id: 'big', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
@@ -251,6 +255,7 @@
         const sub = { classic: rowWins, reverse: T('Reversed: whoever makes ' + w[0] + ' in a row loses.', 'Omgekeerd: wie ' + w[1] + ' op een rij maakt, verliest.'), vanish: T('Vanishing: when you place your ' + (k0 + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + (k0 + 1) + 'e stuk verdwijnt je oudste.') + (rowWins ? ' ' + rowWins : '') }[s0.rule || 'classic'];
         if (sub) el.appendChild(h('p', { class: 'ttt-rule' }, sub));
         el.appendChild(board);
+        if (api.ctx.input) api.ctx.input.grid(board, 'button', { cols: n });
         return {
           render(s, info) {
             const line = info.result && info.result.line;

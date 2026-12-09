@@ -415,14 +415,32 @@
     id: 'nonogram', name: 'Nonogram', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how full the puzzle is, a head start, auto-crosses and a time limit.', 'Zandbak: speel met hoe vol de puzzel is, een voorsprong, automatische kruisjes en een tijdslimiet.') }],
+    tutorial: {
+      options: { size: 5, var: 'std' },
+      seed: 515,
+      steps: [
+        { target: '.ng.board', text: T('Each number is a run of filled squares in that row or column, in that order. Between two runs there is at least one empty square.', 'Elk getal is een reeks gekleurde vakjes in die rij of kolom, in die volgorde. Tussen twee reeksen zit minstens één leeg vakje.') },
+        { target: '.ng.board', waitFor: 'fill', text: T('Tap a square to fill it. You can also drag across a row or column.', 'Tik op een vakje om het te kleuren. Je kunt ook over een rij of kolom slepen.') },
+        { target: '.ng-mode', waitFor: 'cross', text: T('Sure a square stays empty? Choose Cross and tap that square to mark it.', 'Weet je zeker dat een vakje leeg blijft? Kies Kruisje en tik op dat vakje.') },
+        { target: '.ng.board', text: T('A clue turns green as soon as its row or column matches it.', 'Een getal wordt groen zodra de rij of kolom ermee klopt.') },
+        { target: '.ng-check', text: T('Check shows your mistakes, but a checked round does not set a record. Now colour in the rest!', 'Controleer laat je fouten zien, maar een gecontroleerd potje zet geen record. Kleur nu de rest in!') },
+      ],
+    },
     tune: TUNE,
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: true,
     icon: '<rect x="8" y="8" width="12.5" height="12.5" rx="1.5"/><path d="M3.5 9.5h2M3.5 13.5h2M3.5 17.5h2M10 3.5v2M14 3.5v2M18 3.5v2"/><rect x="10.5" y="10.5" width="3" height="3" fill="currentColor"/><rect x="14.5" y="14.5" width="3" height="3" fill="currentColor"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Fill the square (or cross it in Cross mode)', 'Vak kleuren (of een kruisje in Kruisje-stand)') },
+      { keys: 'X', pad: 'X', do: T('Put a cross', 'Kruisje zetten') },
+    ],
     help: T(`<p>The numbers tell you how many consecutive squares in that row or column are filled, in that order. There is at least one empty square between two groups.</p>
       <h3>Controls</h3><ul><li>Tap or drag to fill squares.</li><li>Choose <b>Cross</b> to mark squares as empty.</li><li>Every puzzle has one solution that can be found without guessing.</li></ul>
       <h3>Variants</h3><ul><li><b>Pictures</b>: there’s a drawing hidden behind the puzzle (5×5, 10×10 or 15×15). What will it be?</li>
@@ -468,7 +486,7 @@
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
-      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') || (v === 'race' ? RACE[n] || 300 : 0);
+      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') || (v === 'race' ? RACE[n] || 300 : 0);
       let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
       if (v === 'pic' && PICS[n]) { // preferably a picture you have not discovered yet
         const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));
@@ -491,6 +509,7 @@
       const seg = fixed ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
       const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['fill', T('Fill', 'Kleuren')], ['cross', T('Cross', 'Kruisje')]], mode, (v) => (mode = v));
+      modeSeg.classList.add('ng-mode');
       const maxR = Math.max(...pz.rows.map((r) => r.length)), maxC = Math.max(...pz.cols.map((c) => c.length));
       const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
       const board = h('div', { class: 'ng board', style: { gridTemplateColumns: `minmax(${maxR * fs}px, auto) repeat(${n}, 1fr)`, fontSize: fs + 'px' } });
@@ -529,6 +548,8 @@
         const r = (i / n) | 0, c = i % n;
         cells.forEach((el, k) => el.classList.toggle('hl', (k / n | 0) === r || k % n === c));
       }
+      // keys and controller: Enter/A fills (or crosses, in Cross mode), X always crosses
+      ctx.input.grid(board, '.cl', { cols: n, secondary: (cell) => { const m = mode; mode = 'cross'; App.input.tapAt(cell); mode = m; } });
       ctx.on(board, 'pointerdown', (e) => {
         const t = e.target.closest('.cl');
         if (!t || done) return;
@@ -538,6 +559,7 @@
         const target = mode === 'fill' ? 1 : 2;
         drag = { value: g[i] === target ? 0 : target, done: new Set(), axis: null, start: i };
         apply(i); highlight(i); ctx.sfx.tap();
+        if (drag.value) ctx.tutorialStep(drag.value === 1 ? 'fill' : 'cross');
       });
       ctx.on(window, 'pointermove', (e) => {
         if (!drag) return;
@@ -591,7 +613,7 @@
           let wrong = 0;
           cells.forEach((el, i) => { if ((g[i] === 1 && !pz.sol[i]) || (g[i] === 2 && pz.sol[i])) { wrong++; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); el.style.outline = '2px solid var(--bad)'; setTimeout(() => (el.style.outline = ''), 1400); } });
           ctx.toast(wrong ? T(wrong + (wrong === 1 ? ' mistake found' : ' mistakes found'), wrong + (wrong === 1 ? ' fout gevonden' : ' fouten gevonden')) : T('No mistakes so far', 'Nog geen fouten'));
-        }, '', 'check')));
+        }, 'ng-check', 'check')));
       render();
       if (limit) timer.start();
     },

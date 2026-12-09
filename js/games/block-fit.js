@@ -281,7 +281,18 @@
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the blocks per round and the points for lines and a clean slate.', 'Zandbak: speel met de bordgrootte, de blokken per ronde en de punten voor lijnen en een schone lei.') }],
+    tutorial: {
+      seed: 2026,
+      steps: [
+        { target: '.bf-board', text: T('This is the board. Fill a whole row or column with blocks and it disappears for points.', 'Dit is het bord. Vul een hele rij of kolom met blokken en die verdwijnt voor punten.') },
+        { target: '.bf-tray', waitFor: 'select', text: T('These are your three blocks. Tap one to pick it up.', 'Dit zijn je drie blokken. Tik er een aan om hem op te pakken.') },
+        { target: '.bf-board', waitFor: 'place', text: T('Now tap a square on the board: the top left corner of the block goes there. You can also drag a block.', 'Tik nu op een vakje van het bord: daar komt de linkerbovenhoek van het blok. Je kunt een blok ook slepen.') },
+        { target: '.g-bar', text: T('Every square gives a point, and lines give much more. Clear lines on turns in a row for a combo bonus.', 'Elk vakje geeft een punt, en lijnen veel meer. Speel beurten achter elkaar lijnen weg voor een combobonus.') },
+        { target: '.bf-tray', text: T('Blocks cannot be rotated. When none of your blocks fits anywhere, the game is over. Good luck!', 'Blokken kun je niet draaien. Past geen van je blokken nog ergens, dan is het spel voorbij. Succes!') },
+      ],
+    },
     tune: TUNE,
     desc: T('Drop blocks on the board and clear full rows and columns.', 'Zet blokken op het bord en maak rijen en kolommen vol.'),
     tags: 'blokken puzzel rijen kolommen blocks grid lines combo',
@@ -289,6 +300,11 @@
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="3.5" y="9.25" width="5.5" height="5.5" rx="1"/><rect x="15" y="15" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="15" width="5.5" height="5.5" rx="1"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
+    controls: [
+      { keys: ['X', '1-3'], pad: 'X', do: T('Pick a block', 'Kies een blok') },
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose where it goes', 'Kies waar het komt') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place the block', 'Blok neerzetten') },
+    ],
     help: T(`<p>Drag one of the three blocks onto the board. When a row or column is completely full, it disappears and you score points. When all three blocks are placed, you get three new ones.</p>
       <p>Blocks can't be rotated. The game is over when none of your blocks fits anywhere.</p>
       <h3>Points</h3><ul><li>1 point for every square you place.</li><li>Clearing lines gives 10 points per line, and more when you clear several at once.</li><li><b>Combo</b>: clear lines on consecutive turns and the bonus keeps growing.</li></ul>
@@ -427,6 +443,7 @@
         const lines = countLines(st.grid), full = fullLines(st.grid);
         st.tray[i] = null; sel = -1;
         renderBoard();
+        ctx.tutorialStep('place');
         sh.forEach(([y, x]) => cells[(r + y) * N + c + x].classList.add('new'));
         if (lines) {
           st.combo++;
@@ -516,6 +533,7 @@
         sel = sel === i ? -1 : i;
         ctx.sfx.tap();
         renderTray();
+        if (sel >= 0) ctx.tutorialStep('select');
       }
       function moveDrag(e) {
         if (!drag) return;
@@ -551,6 +569,15 @@
       });
       ctx.on(board, 'touchmove', (e) => e.preventDefault(), { passive: false });
       ctx.on(window, 'resize', renderTray);
+      // keys and controller: X or 1-3 picks a block, the arrows show where it lands, Enter/A places it there
+      const nextBlock = () => { for (let k = 1; k <= 3; k++) { const j = ((sel < 0 ? -1 : sel) + k) % 3; if (st.tray[j]) { if (j !== sel) select(j); return; } } };
+      ctx.input.grid(grid, '.bf-c', {
+        cols: N,
+        onMove: (el, i) => { if (sel >= 0 && st.tray[sel]) showGhost(st.tray[sel], (i / N) | 0, i % N); },
+        activate: (el) => { if (sel < 0) nextBlock(); else App.input.tapAt(el); },
+        secondary: nextBlock,
+      });
+      ctx.input.on((a) => { if (!/^b[123]$/.test(a.action)) return false; select(+a.action[1] - 1); }, { keys: { 1: 'b1', 2: 'b2', 3: 'b3' } });
 
       if (fresh) refill();
       renderBoard(); update();

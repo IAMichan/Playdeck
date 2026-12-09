@@ -135,6 +135,17 @@ const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contra
     desc: T('${q(desc)}', '${q(nlDesc)}'),
     icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
     help: T('<p>Explain in a few sentences how the game works.</p>', '<p>Leg hier in een paar zinnen uit hoe het spel werkt.</p>'),
+    // A guided first round, offered on the first open (js/core/tutorial.js). Each step: text, an optional target
+    // (CSS selector inside root) to put a spotlight on, and an optional waitFor: an event your game reports with
+    // ctx.tutorialStep(name), or a function (root) → true once the player did it. options/seed fix the practice round.
+    // tutorial: {
+    //   options: { level: 'easy' },
+    //   seed: 1,
+    //   steps: [
+    //     { target: '.${id}-btn', text: T('Tap this button to play.', 'Tik op deze knop om te spelen.'), waitFor: 'tap' },
+    //     { text: T('Keep tapping until you reach the target. Good luck!', 'Blijf tikken tot je het doel haalt. Succes!') },
+    //   ],
+    // },
     score: { unit: 'points', better: 'max' }, // omit if there is no score
     daily: true,                                // part of the daily challenge (requires score + ctx.rng)
     // values players may change, each within a range you tested; read them with ctx.tune(key). Without feel they only
@@ -153,6 +164,7 @@ const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contra
       const btn = h('button', { class: 'btn ${id}-btn', onclick: () => {
         taps++;
         ctx.sfx.tap();
+        ctx.tutorialStep('tap'); // tells a running tutorial the player did this step (a no-op otherwise)
         if (taps === target) ctx.finish({ win: true, score: target, options: ctx.options });
       } }, T('Tap', 'Tik'));
       root.append(ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal'), info, btn);
@@ -335,6 +347,9 @@ writeFileSync(regFile, readFileSync(regFile, 'utf8').replace(/\n\];/, `\n  '${id
 let readmeNote = 'brought README.md up to date';
 try { const { updateReadme } = await import('./readme.mjs'); updateReadme(); }
 catch (e) { readmeNote = `could not update README.md (${e.message}); run node tools/readme.mjs`; }
+// locales/en.json and nl.json: the translation template, generated from the T() texts (tools/check.mjs fails when stale)
+try { const { writeTemplate } = await import('./i18n.mjs'); writeTemplate(); readmeNote += ' and the translation template (locales/)'; }
+catch (e) { readmeNote += `; could not update locales/en.json (${e.message}), run npm run i18n`; }
 
 const url = `http://localhost:3000/#/${id}`;
 console.log(`

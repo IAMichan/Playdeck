@@ -263,6 +263,7 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }],
     desc: T('The phone narrates, the werewolves hunt at night. Unmask them before the village is gone.', 'De telefoon vertelt, de weerwolven jagen ’s nachts. Ontmasker ze voordat het dorp leeg is.'),
     icon: ICON,
     art: ART,
@@ -365,15 +366,10 @@
       };
 
       /* ---------- screen awake while playing ---------- */
-      let lock = null;
+      let unhold = null; // the shared screen wake lock (js/core/display.js App.wake)
       function wake(on) {
-        if (on && !lock && navigator.wakeLock) {
-          lock = 'pending';
-          navigator.wakeLock.request('screen').then((l) => { if (lock === 'pending') lock = l; else l.release().catch(() => {}); }, () => { lock = null; });
-        } else if (!on && lock) {
-          if (lock !== 'pending') lock.release().catch(() => {});
-          lock = null;
-        }
+        if (on && !unhold) unhold = App.wake.hold();
+        else if (!on && unhold) { unhold(); unhold = null; }
       }
       ctx.cleanup(() => wake(false));
 

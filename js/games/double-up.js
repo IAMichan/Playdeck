@@ -71,8 +71,8 @@
   App.register({
     id: 'double-up', name: T('Double Up', 'Verdubbel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }],
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }],
     tune: TUNE,
     tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,
@@ -102,6 +102,10 @@
       { id: 'points', name: T('Point hunter', 'Puntenjager'), desc: T('Score 20,000 points in one game.', 'Scoor 20.000 punten in één potje.'), icon: 'bolt', test: (e) => e.mode !== 'level' && e.score >= 20000 },
       { id: 'roomy', name: T('Room to move', 'Ruim baan'), desc: T('Make a 2048 tile on 6×6.', 'Maak een tegel van 2048 op 6×6.'), icon: 'star', test: (e) => e.data && e.data.n === 6 && e.data.top >= 2048 },
       { id: 'noundo', name: T('No way back', 'Geen weg terug'), desc: T('Make 2048 on 4×4 without using undo.', 'Maak 2048 op 4×4 zonder ongedaan maken.'), icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
+    ],
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Slide the tiles', 'Tegels schuiven') },
+      { keys: ['U', 'Backspace'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(`<p>Swipe or use the arrow keys to slide all the tiles at once. Two equal tiles that bump into each other become one tile with double the value, and you score that value in points.</p>
       <p>After every move a new tile appears (usually a 2, sometimes a 4). Reach the <b>2048</b> tile, or keep playing for the highest score you can. The game is over when no move is possible.</p>

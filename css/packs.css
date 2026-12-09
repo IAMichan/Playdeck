@@ -1,0 +1,65 @@
+/* Community games (game packs, js/shell/packs.js): the home section, #/packs, the consent dialog and the player.
+   The game itself is drawn inside pack.html, which has its own styles. */
+.pack-shelf .section-h { margin-top: 0; }
+.pack-gi { display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, var(--surface)); border: 2px solid var(--edge, var(--line)); color: var(--ink); }
+.pack-gi .pack-glyph { font: 900 26px/1 var(--round, var(--font)); }
+.pack-gi > svg { width: 55%; height: 55%; }
+.pack-gi.lg { width: 64px; height: 64px; border-radius: 16px; flex: none; }
+.pack-gi.lg .pack-glyph { font-size: 32px; }
+.pack-badge { background: var(--hi, var(--accent-soft)); color: var(--hi-ink, var(--accent)); border: 1.5px solid var(--edge, transparent); font-weight: 800; }
+.tile .pack-gi { width: 66px; height: 66px; border-radius: 16px; box-shadow: var(--toy-sm, none); }
+.tile .pack-gi .pack-glyph { font-size: 34px; }
+
+.pack-invite { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 14px; border: 2px solid var(--edge, var(--line)); border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--toy, var(--shadow)); cursor: pointer; font: inherit; }
+.pack-invite:active { transform: translateY(2px); box-shadow: none; }
+.pack-invite > span:not(.ui-art) { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.pack-invite small { color: var(--muted); }
+.pack-invite > svg { width: 20px; height: 20px; flex: none; }
+.pack-invite-art { width: 40px; height: 40px; flex: none; }
+.pack-invite-art svg { width: 100%; height: 100%; display: block; }
+
+/* #/packs */
+.pack-note { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 2px solid var(--edge, var(--line)); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy, none); }
+.pack-note svg { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.pack-note p { margin: 0; }
+.pack-list { display: flex; flex-direction: column; gap: 10px; }
+.pack-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px; border: 2px solid var(--edge, var(--line)); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy-sm, none); }
+.pack-row .gi { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.pack-info { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 2px; }
+.pack-info b { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pack-info small { color: var(--muted); overflow-wrap: anywhere; }
+.pack-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.pack-btns svg { width: 16px; height: 16px; }
+.pack-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px 14px; border: 2px dashed var(--edge, var(--line-2)); border-radius: var(--r); background: var(--surface-2, var(--surface)); text-align: center; }
+.pack-drop.over { background: var(--accent-soft); }
+.pack-drop > svg { width: 28px; height: 28px; }
+.pack-drop p { margin: 0; color: var(--muted); }
+.pack-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pack-form { display: flex; gap: 8px; margin-top: 6px; }
+.pack-url { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 2px solid var(--edge, var(--line)); border-radius: var(--r-md); background: var(--surface); color: var(--ink); }
+
+/* consent, info and end dialogs */
+.pack-consent, .pack-end { display: flex; flex-direction: column; gap: 12px; }
+.pack-consent h2, .pack-end h2 { margin: 0; }
+.pack-consent-head { display: flex; gap: 14px; align-items: center; padding-right: 28px; }
+.pack-consent-head p { margin: 4px 0 0; color: var(--muted); }
+.pack-dl { margin: 0; display: grid; gap: 6px; }
+.pack-dl-row { display: grid; grid-template-columns: minmax(84px, auto) 1fr; gap: 10px; }
+.pack-dl dt { color: var(--muted); }
+.pack-dl dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.pack-safety { list-style: none; margin: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; border-radius: var(--r-md); background: var(--surface-2, var(--accent-soft)); }
+.pack-safety li { display: flex; gap: 10px; align-items: flex-start; }
+.pack-safety svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.pack-warn { margin: 0; padding: 8px 10px; border-radius: var(--r-sm); background: var(--accent-soft); font-weight: 700; }
+.pack-errors { margin: 0; padding-left: 20px; color: var(--bad); }
+.pack-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.pack-score { margin: 0; font-size: 18px; }
+.pack-xp { margin: 0; font: 900 22px var(--round, var(--font)); }
+.pack-ach { margin: 0; display: flex; gap: 8px; align-items: center; font-weight: 800; }
+.pack-ach svg { width: 20px; height: 20px; }
+
+/* the player: the frame fills the screen under the top bar */
+.game-main.pack-main { display: flex; flex-direction: column; padding: 8px 12px calc(12px + var(--safe-b, 0px)); }
+.pack-stage { flex: 1; display: flex; min-height: calc(100dvh - 96px); }
+.pack-frame { flex: 1; width: 100%; min-height: calc(100dvh - 96px); border: 2px solid var(--edge, var(--line)); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy, none); }
+.pack-stopped { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; }

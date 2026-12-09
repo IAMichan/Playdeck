@@ -79,6 +79,7 @@ test('Nearby codes are small and read well by a camera @chromium-only', async ({
   await page.goto('./');
   await page.addScriptTag({ url: 'js/vendor/jsqr.js' });
   const r = await page.evaluate(async () => {
+    await App.qr.ready(); // loaded on first use, not at startup
     const h = await App.net.webrtc.host({ n: 'Noord', a: '🦊', g: 'four-in-a-row', s: 123456789, o: { size: '7x6' } });
     const j = await App.net.webrtc.join(h.code, { n: 'Zuid', a: '🐼' });
     const modules = (t) => { const svg = App.qr.svg(t, 1); return +/viewBox="0 0 (\d+)/.exec(svg)[1] - 8; };

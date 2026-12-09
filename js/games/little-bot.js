@@ -904,6 +904,7 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with what steps and lift shifts cost and how far you can undo. Under the gear: animation speed and how far you swipe to turn the view.', 'Zandbak: speel met wat stappen en liftschuiven kosten en hoe ver je terug kunt. Onder het tandwiel: animatiesnelheid en hoe ver je veegt om het beeld te draaien.') }],
     desc: T('Guide a little robot across 3D dioramas with stairs, switches and sliding lifts.', 'Leid een robotje door 3D-diorama\'s met trappen, knoppen en schuifliften.'),
     tags: 'mekorama isometric 3d robot puzzle stairs lifts sliders bridges diorama robotje trappen liften schuiven',
@@ -941,6 +942,14 @@
       const v = rec.get('stat:wins', 0);
       return v ? T(`${v} solved`, `${v} opgelost`) : null;
     },
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Walk', 'Lopen') },
+      { keys: ['Q', 'E'], pad: ['LT', 'RT'], do: T('Turn the view', 'Beeld draaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Move a slider', 'Schuif bewegen') },
+      { keys: 'Tab', do: T('Next slider', 'Volgende schuif') },
+      { keys: ['Z', 'U'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: 'R', pad: 'X', do: T('Start over', 'Opnieuw beginnen') },
+    ],
     help: T(
       `<p>Guide Little Bot across miniature 3D islands to reach the waving <b>red goal flag</b> in as few moves as possible.</p>
       <h3>Controls</h3><ul>

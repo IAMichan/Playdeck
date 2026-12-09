@@ -298,14 +298,20 @@
     id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of words, the shortest word and the time race.', 'Zandbak: speel met het aantal woorden, het kortste woord en de tijdrace.') }],
     tune: TUNE,
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['t'] },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 8.5l9 7" stroke-width="3.2" opacity=".35"/><path d="M8 13h.01M12 8h.01M16 12h.01M12 16h.01"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a letter', 'Kies een letter') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Mark the first letter, then the last', 'Eerste letter aanwijzen, daarna de laatste') },
+    ],
     help: T(`<p>Find all the words from the list in the grid. Words run horizontally, vertically or diagonally, and in bigger grids also backwards.</p>
       <ul><li><b>Drag</b> across the letters from the first to the last letter of a word.</li><li>Or <b>tap</b> the first letter and then the last.</li>
       <li>The clock is running: find everything as fast as you can.</li></ul>
@@ -346,7 +352,7 @@
       const wp = ctx.tune('words'), minLen = isLevel || custom ? 3 : ctx.tune('minLen');
       const count = isLevel ? ctx.option('count', 10) : wp === 100 ? null : Math.max(2, Math.round(((COUNT[n] || n) * wp) / 100));
       const blind = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
-      const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? Math.round(((RACE[n] || 180) * ctx.tune('race')) / 100) : 0;
+      const limit = ctx.zen ? 0 : isLevel ? ctx.option('time', 0) : mode === 'race' ? Math.round(((RACE[n] || 180) * ctx.tune('race')) / 100) : 0;
       // The language is fixed in daily/duel, so everyone gets the same puzzle.
       const nl = ctx.option('lang', App.lang) === 'nl';
       const THEMES = nl ? THEMES_NL : THEMES_EN, FILL = nl ? FILL_NL : FILL_EN;
@@ -457,7 +463,8 @@
       ctx.on(gridEl, 'pointerdown', (e) => {
         if (done || pid != null) return;
         e.preventDefault();
-        pid = e.pointerId; gridEl.setPointerCapture(e.pointerId);
+        pid = e.pointerId;
+        try { gridEl.setPointerCapture(e.pointerId); } catch (_e) { /* a key press (js/core/input.js) has no real pointer */ }
         const p = cellAt(e); start = p.r * n + p.c; moved = false;
         if (!timer.running) timer.start();
         cur = [start]; showDrag(tapStart >= 0 ? null : cur);
@@ -498,6 +505,8 @@
 
       root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, bar, head, gridEl, list].filter(Boolean));
       timer.start();
+      // keys and controller: Enter/A on the first letter of a word, then on its last letter (the tap mode above)
+      ctx.input.grid(cellsEl, ':scope > div', { cols: n });
     },
   });
   // for the tests

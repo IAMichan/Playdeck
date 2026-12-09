@@ -390,13 +390,26 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of pairs, the shortest line and how much the lines twist.', 'Zandbak: speel met het aantal paren, de kortste lijn en hoeveel de lijnen kronkelen.') }],
+    tutorial: {
+      options: { size: 5 },
+      seed: 2026,
+      steps: [
+        { target: '.lu-dot', text: T('Every coloured dot has a twin with the same number. Your job: link each pair with a line.', 'Elke gekleurde stip heeft een tweeling met hetzelfde nummer. Jouw taak: verbind elk paar met een lijn.') },
+        { target: '.lu-board', waitFor: 'linked', text: T('Drag from a dot through the cells (up, down, left or right) to its twin. Try one pair now.', 'Sleep van een stip door de vakjes (omhoog, omlaag, links of rechts) naar zijn tweeling. Probeer nu één paar.') },
+        { target: '.lu-board', text: T('Lines cannot cross. Drawing over another line cuts it, and dragging from the end of a line changes its route.', 'Lijnen mogen niet kruisen. Over een andere lijn tekenen knipt die door, en slepen vanaf het eind van een lijn verandert de route.') },
+        { target: '.g-bar', text: T('You win when every pair is linked and every cell is filled. Perfect is one stroke per pair.', 'Je wint als elk paar verbonden is en elk vakje gevuld. Perfect is één streek per paar.') },
+        { target: '.lu-clear', text: T('Made a mess? Clear removes every line. Now finish the puzzle!', 'Er een rommeltje van gemaakt? Wissen haalt alle lijnen weg. Maak de puzzel nu af!') },
+      ],
+    },
     tune: TUNE,
     desc: T('Join every pair of dots and fill the whole board with lines.', 'Verbind elk paar stippen en vul het hele bord met lijntjes.'),
     tags: 'numberlink lines paths pipes connect dots lijnen paden verbinden stippen',
     badge: T('New', 'Nieuw'),
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['m'] },
     icon: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6H14a4 4 0 0 1 4 4v5.6"/><circle cx="6" cy="17" r="1.6"/><path d="M6 15.4V11"/>',
     art: (function () {
       const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
@@ -413,6 +426,11 @@
         dot(13, 12.5, '#D6453D') + dot(24.3, 35, '#D6453D') + dot(24.3, 23.8, '#F2C641') + dot(35.6, 35, '#F2C641');
     })(),
     bestLabel: (rec) => { const v = rec.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move, or draw the line', 'Bewegen, of de lijn trekken') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Start or finish a line', 'Lijn beginnen of afmaken') },
+      { keys: 'Esc', do: T('Stop drawing', 'Stoppen met tekenen') },
+    ],
     help: T(`<p>Every coloured dot has a twin with the same number. Drag from a dot to draw a line through neighbouring cells (up, down, left or right) to its twin.</p>
       <ul><li>Lines can't cross. Draw over another line and you cut it; back off and it comes back.</li>
       <li>Drag back along your own line to undo part of it. Tap a dot to clear its line.</li>
@@ -539,6 +557,7 @@
         if (!quiet) {
           conn.forEach((c) => {
             if (prevConn.has(c)) return;
+            ctx.tutorialStep('linked');
             ctx.tone(NOTES[Math.min(NOTES.length - 1, conn.size - 1)], 0.16, 'triangle', 0.06);
             ctx.vibrate(12);
             pairs[c].forEach((x) => ring(x, c));
@@ -687,6 +706,7 @@
         }
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
           if (e.target && e.target.closest && e.target.closest('button, a, .choice, input, select') && e.key !== 'Escape') return;
+          if (e.key === 'Escape' && active < 0) return; // nothing to cancel: Escape opens the game menu
           e.preventDefault();
           board.classList.add('kb');
           if (active >= 0) end();
@@ -701,6 +721,7 @@
         paths = pairs.map(() => []); last = -1; active = -1;
         update(true); ctx.save({ v: 1, n, pairs, paths, moves, last, tk });
       }, 'ghost', 'erase');
+      clearBtn.classList.add('lu-clear');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const sizeSeg = isLevel || made ? null : ctx.optionSeg('size', SIZES, 6);
       root.append(bar, h('div', { class: 'g-row' }, sizeSeg, clearBtn, newBtn), board,

@@ -101,7 +101,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Daily challenge | `sk_submit_daily` | authenticated |
 | Leaderboards and counts | `sk_daily_board`, `sk_daily_count`, `sk_top_players` | anon, authenticated |
 | Online rooms (2 players) | `sk_room_create`, `sk_room_join`, `sk_quickmatch`, `sk_room_send`, `sk_room_poll`, `sk_room_leave` | authenticated |
-| Party rooms (2 to 8 players) | `sk_party_create`, `sk_party_join`, `sk_party_send`, `sk_party_poll`, `sk_party_leave` | authenticated |
+| Party rooms (2 to 8 players, spectators, big screen) | `sk_party_create`, `sk_party_join`, `sk_party_send`, `sk_party_poll`, `sk_party_leave`, `sk_party_remove` | authenticated |
 | At your pace | `sk_async_create`, `sk_async_join`, `sk_async_list`, `sk_async_get`, `sk_async_move`, `sk_async_resign` | authenticated |
 | At your pace without a token | `sk_async_inbox`, `sk_async_move_secret` (player id + secret) | anon, authenticated |
 | Cloud sync | `sk_cloud_info`, `sk_cloud_pull`, `sk_cloud_push`, `sk_cloud_reset` | authenticated |
@@ -136,6 +136,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-groups.sql` | Groups with their own leaderboards: `sk_groups`, `sk_group_members`, `sk_xp_week` (XP at the start of each week, written by `sk_update_profile`) and the `sk_group_*` functions | Yes | No |
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
+| `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
 
 A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
 `drop … if exists`), put a copy in `migrations/YYYY-MM-<topic>.sql` with a header that says what it does and when to

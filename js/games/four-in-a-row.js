@@ -155,9 +155,14 @@
   const game = App.registerBoardGame({
     id: 'four-in-a-row', name: T('Four in a Row', 'Vier op een rij'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the computer\'s mistakes and thinking time. Under the gear: how fast the discs drop.', 'Zandbak: speel met de fouten en bedenktijd van de computer. Onder het tandwiel: hoe snel de schijven vallen.') }],
     desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
     tags: 'connect four 4 in a row op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a column', 'Kies een kolom') },
+      { keys: ['Enter', 'Space', 'Down'], pad: 'A', do: T('Drop your disc', 'Schijf laten vallen') },
+    ],
     help: T(
       '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins.</p><p>Tap a column to drop your disc.</p>'
       + '<h3>Variants</h3><ul><li><b>Rack</b>: play on the classic 7×6 rack, a big 8×7 or 9×7 rack, or a small 5×5 rack that fills up fast.</li>'
@@ -174,7 +179,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the computer\'s mistakes and thinking time. Under the gear: how fast the discs drop.', 'Zandbak: speel met de fouten en bedenktijd van de computer. Onder het tandwiel: hoe snel de schijven vallen.') }],
     achievements: [
       { id: 'diagonal', name: T('Slant shot', 'Scheve schaats'), desc: T('Beat the computer with a diagonal row.', 'Win van de computer met een schuine rij.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.diag) },
       { id: 'fast', name: T('Rocket start', 'Raketstart'), desc: T('Beat the computer within 7 moves.', 'Win van de computer binnen 7 zetten.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves <= 7) },
@@ -271,7 +275,7 @@
         });
         function paintHead() {
           const s = api.state, can = info0 && info0.myTurn;
-          if (info0) head.style.setProperty('--c', info0.players[s.turn].color);
+          if (info0) { head.style.setProperty('--c', info0.players[s.turn].color); head.dataset.sym = s.turn; } // data-sym: colour-blind symbol (css/a11y.css)
           arrows.forEach((a, c) => a.classList.toggle('on', !!can && c === hover && s.b[c] == null));
         }
         return {
@@ -299,6 +303,7 @@
                   cell.appendChild(d);
                 }
                 d.style.setProperty('--c', info.players[v].color);
+                d.dataset.sym = v;
                 d.classList.toggle('win', !!line && line.includes(i));
                 d.classList.toggle('dim', !!line && !line.includes(i));
               }

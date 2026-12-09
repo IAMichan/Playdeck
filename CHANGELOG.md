@@ -16,6 +16,75 @@ places to see what changed:
 
 ### Added
 
+- Tutorials: a game can declare an optional `tutorial` (steps with bilingual text, an optional `target` with a coach
+  mark and an optional `waitFor`, plus fixed `options` and `seed` for the practice round). The first open offers
+  "Show me" or "Skip"; the help dialog replays it; completion is remembered per profile. New `ctx.tutorialStep(name)`,
+  checked by `App.validateGame`, and a commented example in the `tools/new-game.mjs` templates. Sudoku, Murderdoku,
+  Nonogram, Minesweeper, Word Hunt, Chess Puzzles, Solitaire, Block Fit and Link Up have one. New:
+  `js/core/tutorial.js` (on demand), `js/shell/tutorial.js`. See [docs/game-contract.md](docs/game-contract.md#tutorials).
+- Settings → Backup and transfer: export all profiles to a versioned JSON file (download or Web Share, no secrets),
+  import with checking, a preview and merge or replace, a snapshot before every import to undo it, and transfer
+  between two devices over Nearby (QR pairing, WebRTC). New: `js/core/backup.js`, `js/shell/backup-ui.js` (both on
+  demand), `js/shell/backup.js`. See [docs/architecture.md](docs/architecture.md#backup-and-transfer).
+- Community games (game packs): players can install games that are not part of Playdeck from a file or an https
+  address (or a `?pack=<address>` link), after a consent screen. They are listed under Community games on the home
+  screen, work offline (kept in their own IndexedDB database) and can be updated and removed. A pack runs in
+  `pack.html`, a sandboxed frame with an opaque origin and no network, and talks to the app only through checked,
+  rate-limited messages; it gives a little XP and the achievement Explorer, nothing else. The app's own
+  Content-Security-Policy is unchanged: `pack.html` and `pack-fetch.html` (downloads) get their own policies in
+  `_headers`. New: `js/shell/packs.js`, `js/packs/` and `css/packs.css` (loaded on demand), `tools/pack.mjs`
+  (`npm run pack <id>`), the example `packs/example-dice/` and `npm start` serving `packs/` for development.
+  Self-hosters can turn it off with `packs: false` in `js/config.js`. See [docs/game-packs.md](docs/game-packs.md).
+- Tournaments (`#/tournament`, under Together): 3 to 16 players on one device, as knockout with byes, round robin or
+  mixed (a different game every round), seeded at random or by Playdeck level. Matches played in the app fill in their
+  own result from `ctx.finish`; matches played in real life are entered by hand. The tournament is saved on the device
+  (key `tournament`, not synced) and continues from the home screen; a podium with confetti and a share image at the
+  end. A tournament across several devices is left for later.
+- Replays for every board game (`App.registerBoardGame`): the engine records seed, options, players and moves of
+  each finished round and keeps the last 5 per game, 20 in total (`App.replays`, per profile, not synced). *Watch
+  replay* on the end screen and `#/replay` open a viewer with play/pause, step, scrubber and speed in the game's own
+  view (mode `'replay'`); a replay is shared as a link and QR code (`#/replay/<code>`, `R1.` + base64url + checksum,
+  at most 6000 characters, checked field by field and replayed through the game's rules). Opt out with
+  `replay: false`.
+- New files, loaded on demand (precached in `sw.js`, not in `index.html`): `js/shell/tournament.js`,
+  `js/shell/replay.js`, `css/tournament.css`, `css/replay.css`.
+- Weekly event (`#/event`, a card on home): five games around a theme with one goal each, seeded by ISO week (offline,
+  the same for everyone), +40 XP per goal, +150 XP and a theme badge for all five, with a countdown to Monday. Seasons of
+  8 weeks with a tier track on the profile (titles and badges only). New: `js/core/events.js`, `js/shell/event.js`.
+- Zen mode: contract field `zen` and `ctx.zen`; a relaxed solo round without clock, losing or records (XP still
+  counts), switched on behind the gear. In Sudoku, Kakuro, Solitaire, Nonogram, Binairo, Lights Out, Sliding puzzle,
+  Word search and Link-up.
+- Statistics per game (`#/stats`, `#/stats/<game>`, from the gear and the profile): win rate, best/average/median,
+  streaks, a chart with a table version and a breakdown per difficulty. The last 100 rounds per game are kept per
+  profile (`js/core/history.js`); `js/shell/stats.js` loads on demand.
+- Undo and Hint as contract options (`undo`, `hints: { max, cost }`) with `ctx.onUndo/canUndo/onHint/canHint`: the
+  shell shows them in the top bar with Ctrl/Cmd+Z and H, and exposes `App.view.undo()/hint()`. Sudoku, Kakuro,
+  Solitaire and Binairo use them. New: `js/shell/assist.js`, `css/play.css`.
+- Livelier playing together. **Reactions**: a React button in every Nearby and Online room and game, with eight emoji
+  and eight bilingual phrases (no free text), floating bubbles at the sender's seat, read out for screen readers,
+  rate-limited on both ends and mutable per device in the new room menu. **Spectators**: extra devices watch a Nearby
+  or Online room without a seat (Online: Watch with the room code, `#/watch/<code>`; Nearby: Add a spectator), also
+  when joining mid-round; the host can turn them off. **Big screen** (`#/tv`, "Show on big screen"): a TV or laptop
+  hosts the room without a seat and shows the board, standings and reactions while the phones play, with their own
+  big-screen layouts for Quiz, Imposter and Explain It. New: `js/core/social.js`, `js/shell/tv.js` (loaded on first
+  use), the optional `tv` field in the game contract, and the migration `server/migrations/2026-12-party-spectators.sql`
+  (`sk_party_remove`: expose it for `authenticated`; without it everything works, a removed member's server membership
+  just stays until they leave). Docs: [docs/multiplayer.md](docs/multiplayer.md#reactions).
+- Accessibility and display settings (Settings, stored per device and never synced): colour-blind friendly mode
+  (symbols on Codebreaker pegs, Four in a Row and Reversi discs, Sequence pads, Lights Out and Word Spies cards; orange
+  and blue instead of green and yellow in Word Hunt, Letter Lock and the on-screen keyboards), high contrast, four
+  text sizes, reduce motion (System/On/Off, overriding `prefers-reduced-motion`) and keep the screen on during
+  games. Fullscreen and keep-screen-on buttons in the top bar of every game (hidden where the browser can't, e.g.
+  iPhone Safari) and in a game's Settings dialog.
+  New: `js/core/display.js` (in `<head>`, before the first paint), `js/shell/display-settings.js`, `css/a11y.css`,
+  `docs/accessibility.md`. For game makers: `App.reducedMotion()` replaces `matchMedia('(prefers-reduced-motion…)')`,
+  `App.wake.hold()` is the one shared screen wake lock (now used by QR codes, Hot Potato, Who Am I, Werewolves,
+  Explain It and Build with AI), and `data-sym` marks a piece for colour-blind symbols.
+- Keyboard and game controller: every screen and game can be used with the keys or a standard controller (d-pad,
+  A, B, Start). New `js/core/input.js` (controller polling and `ctx.input` with `grid()`, `on()` and `buttons()`) and
+  `js/shell/controls.js` (the game menu on Escape / Start / B, arrow keys between buttons, LB / RB for Undo and Hint).
+  New optional contract field `controls` (`{ keys, pad, do }` rows, checked by `validateGame`), shown as a bilingual
+  Controls section in each game's help. See docs/game-contract.md (Keyboard and controller).
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the
@@ -30,6 +99,14 @@ places to see what changed:
   model under AI model in the menu (Automatic by default); the reply shows which model answered. Secrets:
   `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`), `GROQ_API_KEY`,
   `ANTHROPIC_API_KEY`, each optional.
+- Translations without touching JavaScript: languages besides English and Dutch come from `locales/<lang>.json`, keyed
+  by the English text of each `T()` call (monolingual JSON, ready for Weblate). `npm run i18n` (`tools/i18n.mjs`)
+  generates the template `locales/en.json` and the Dutch context `locales/nl.json`, reports coverage, obsolete keys
+  and texts that can't be translated; `tools/check.mjs` fails when the template is out of date. The build generates
+  `locales/index.js` and `locales/<lang>.js`, which `js/boot.js` loads before any `T()` runs; the service worker
+  precaches them. Settings lists a language from 60 % translated (`?lang=<code>` or the `playdeck.devLangs` flag shows
+  the others). New: `App.baseLang`, `App.i18n`. A first German catalog (`locales/de.json`) translates the shell. See
+  [docs/translating.md](docs/translating.md).
 - **Groups:** make a group for your family, class or friends, pick one of the drawn icons for it (a new house icon
   among them) and share its code or invite link. Everyone joins on their
   own device and the group gets its own leaderboards: XP this week, all-time XP and today's daily challenges. Works
@@ -53,6 +130,13 @@ places to see what changed:
   your GitHub username for the credits and opens the app on the new game. The arguments of `tools/new-game.mjs` still work.
 - `tools/readme.mjs` (`npm run readme`) generates the games badge, the counts and the Games table in `README.md`;
   `tools/check.mjs` fails when they are out of date. Nobody has to edit them by hand any more.
+- Contributor tooling: a dev container for GitHub Codespaces and VS Code (`.devcontainer/`), `npm run doctor`
+  (`tools/doctor.mjs`) to check Node, the dev tools, the Playwright browsers and the ports, starter tasks in
+  [docs/good-first-issues.md](docs/good-first-issues.md) with `tools/issues.mjs` to turn them into GitHub issues
+  (dry run by default), and a **Preview build** workflow that attaches the built `dist/` to every pull request.
+- Automated accessibility checks: `tests/a11y.spec.mjs` runs axe-core (WCAG 2.1 A/AA) on the shell screens in both
+  themes and on every game, with known problems in `tests/a11y-allowlist.mjs` (new dev dependency
+  `@axe-core/playwright`; `npm run test:a11y`). See [docs/testing.md](docs/testing.md#accessibility).
 
 ### Changed
 
@@ -64,7 +148,11 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
-- The startup budget in `tools/check.mjs` is now 920 kB (was 900 kB).
+- The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the
+  keyboard and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators
+  (`js/core/social.js`) and the QR library (`js/vendor/qrcode.js`) no longer load at startup but while idle or on first
+  use; `App.qr.svg()` returns a placeholder until then and `App.qr.ready()` waits for the library. New
+  `App.loadScript(src)`. See [docs/architecture.md](docs/architecture.md#lazy-loading).
 - The board game template of `tools/new-game.mjs --board` follows the contract of `App.registerBoardGame` (`result`,
   `view.mount`); before, the generated game did not show its board.
 - **Self-hosting:** unknown paths now get a real 404 with `404.html` instead of the app. `tools/serve.mjs` no longer falls
@@ -75,6 +163,10 @@ places to see what changed:
   showed as the app at such an address are reloaded once when the new one takes over.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) now contains the full Contributor Covenant 2.1.
 - [SECURITY.md](SECURITY.md) has a scope, response targets, a disclosure policy and a safe harbour statement.
+- Accessibility fixes in the shell: `ctx.seg()` is a group of toggle buttons with `aria-pressed` instead of a tablist
+  without tabs; the profile chip, the daily steps on the home screen and the language button of the welcome page are
+  named by their visible text; better contrast for the offline sync status (light theme) and the play mode cards (dark
+  theme).
 
 ### Server
 

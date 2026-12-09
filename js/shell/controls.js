@@ -1,0 +1,138 @@
+/* Controls in the shell: keyboard and game controller outside the game itself (see js/core/input.js).
+   - Arrow keys and the d-pad move the focus between buttons on every screen and in dialogs (keyboard: once
+     something has the focus; controller: always), and in games that don't read keys themselves. Enter/A presses.
+   - Escape, B and Start in a game open the game menu (continue, how to play, settings, restart, leave), unless the
+     game used the key itself. Outside a game Escape and B go back.
+   - LB and RB press the game's Undo and Hint buttons (ctx.btn with the 'undo' or 'bulb' icon), unless the game
+     maps those buttons itself.
+   - S.controlsHelp(game): the 'Controls' section of the help, from the game's `controls` (js/core/registry.js). */
+(function (App) {
+  'use strict';
+  const { h, icon } = App;
+  const S = App.shell;
+  const T = App.T;
+  const I = App.input;
+  const DIR = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+
+  App.injectCss('controls', `
+  .ctl-help { margin-top: 4px; }
+  .ctl { display: grid; grid-template-columns: max-content max-content 1fr; gap: 7px 10px; align-items: center; font-size: 14px; color: var(--ink-2, var(--ink)); }
+  .ctl-k, .ctl-p { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .ctl-or { color: var(--muted); font-size: 12px; }
+  .ctl kbd, .ctl .pad { font: 800 12.5px/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 2px solid var(--edge, var(--ink));
+    border-bottom-width: 4px; border-radius: 8px; min-width: 26px; height: 26px; padding: 0 7px; display: inline-grid; place-items: center; white-space: nowrap; }
+  .ctl .pad { background: var(--surface-2, var(--surface)); }
+  .ctl .pad.round { border-radius: 50%; padding: 0; width: 26px; }
+  .gm-list { display: grid; gap: 10px; margin-top: 14px; }
+  .gm-list .btn { justify-content: flex-start; }
+  @media (max-width: 380px) { .ctl { grid-template-columns: max-content 1fr; } .ctl-p { display: none; } }
+  `);
+
+  /* ---------- the Controls section in the help ---------- */
+  const KEY_LABEL = () => ({ arrows: '↑ ↓ ← →', space: T('Space', 'Spatie'), enter: 'Enter', esc: 'Esc', escape: 'Esc', backspace: '⌫', delete: 'Delete', tab: 'Tab', shift: 'Shift',
+    up: '↑', down: '↓', left: '←', right: '→' });
+  const PAD_LABEL = () => ({ dpad: T('D-pad', 'D-pad'), stick: T('Stick', 'Stick') });
+  const kbd = (k) => h('kbd', null, KEY_LABEL()[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k));
+  const padChip = (p) => h('span', { class: 'pad' + (/^[ABXY]$/.test(p) ? ' round' : ''), title: T('Controller', 'Controller') }, PAD_LABEL()[p] || p);
+  const list = (items, make) => [].concat(items || []).flatMap((x, i) => (i ? [h('span', { class: 'ctl-or' }, '/'), make(x)] : [make(x)]));
+  const row = (c) => [h('span', { class: 'ctl-k' }, list(c.keys, kbd)), h('span', { class: 'ctl-p' }, list(c.pad, padChip)), h('span', { class: 'ctl-do' }, c.do)];
+
+  /** The rows a game shows: its own `controls`, otherwise the general ones, plus Undo/Hint and the game menu. */
+  S.controlsFor = function (game) {
+    const own = Array.isArray(game.controls) ? game.controls : null;
+    const rows = own ? own.slice() : [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', do: T('Press the button', 'Knop indrukken') },
+    ];
+    const pads = new Set(rows.flatMap((c) => [].concat(c.pad || [])));
+    const stage = S.current && S.current() && S.current().game === game ? document.querySelector('.game-main .stage') : null;
+    // the game's own buttons, or the shell's Undo and Hint in the top bar (contract fields undo and hints, js/shell/assist.js)
+    if (!pads.has('LB') && (game.undo || (stage && stage.querySelector('[data-icon="undo"]')))) rows.push({ pad: 'LB', do: T('Undo', 'Ongedaan maken') });
+    if (!pads.has('RB') && (game.hints || (stage && stage.querySelector('[data-icon="bulb"]')))) rows.push({ pad: 'RB', do: T('Hint', 'Hint') });
+    rows.push({ keys: 'Esc', pad: ['Start', 'B'], do: T('Game menu', 'Spelmenu') });
+    return rows;
+  };
+  S.controlsHelp = function (game) {
+    return h('div', { class: 'help ctl-help' }, h('h3', null, T('Controls', 'Besturing')), h('div', { class: 'ctl' }, S.controlsFor(game).map(row)));
+  };
+
+  /* ---------- the game menu (Escape, B or Start in a game) ---------- */
+  const pinRing = () => setTimeout(() => {
+    const a = document.activeElement;
+    if (a && a !== document.body) I.showRing(() => (document.activeElement === a ? a : null), 'nav');
+  }, 80);
+  S.gameMenu = function () {
+    const cur = S.current && S.current();
+    if (!cur || document.querySelector('.modal-bg, .choice-menu')) return;
+    const { game } = cur;
+    const top = document.querySelector('#app .game-top');
+    const restart = top && top.querySelector('[aria-label="' + T('Restart', 'Opnieuw') + '"]');
+    const back = top && top.querySelector('.icon-btn.bordered');
+    App.modal((close) => [
+      h('div', { class: 'gs-head' }, S.gameIcon(game), h('div', null, h('h2', null, game.name), h('small', null, T('Game menu', 'Spelmenu')))),
+      h('div', { class: 'gm-list' },
+        h('button', { class: 'btn primary', onclick: close }, icon('play'), T('Continue', 'Verder spelen')),
+        h('button', { class: 'btn', onclick: () => { close(); S.openHelp(game); } }, icon('help'), T('How to play', 'Uitleg')),
+        h('button', { class: 'btn', onclick: () => { close(); S.openGameOptions(game, document.querySelector('.game-main .stage')); } }, icon('settings'), T('Settings', 'Instellingen')),
+        restart ? h('button', { class: 'btn', onclick: () => { close(); restart.click(); } }, icon('restart'), T('Restart', 'Opnieuw')) : null,
+        back ? h('button', { class: 'btn', onclick: () => { close(); back.click(); } }, icon('back'), T('Leave game', 'Spel verlaten')) : null),
+    ], { wide: false });
+    if (I.lastSource === 'pad') pinRing();
+  };
+
+  /** Back on a screen outside a game: the back button at the top, if there is one. */
+  function back() {
+    if (S.welcome && S.welcome.active && S.welcome.active()) return;
+    const b = document.querySelector('#app .topbar .icon-btn.bordered');
+    if (b) b.click();
+  }
+  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+
+  /* The shell reacts after the game: the capture listener adds `late` for this key press, and a listener added
+     during the dispatch runs after every listener the game put on window. So `defaultPrevented` tells whether the
+     game used the key. */
+  let modalAtStart = false;
+  window.addEventListener('keydown', (e) => {
+    modalAtStart = !!document.querySelector('.modal-bg, .choice-menu');
+    if (!e.fromPad && e.isTrusted) I.lastSource = 'keyboard';
+    window.addEventListener('keydown', late, { once: true });
+  }, true);
+  function late(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const key = e.key, fromPad = !!e.fromPad, cur = S.current && S.current();
+    if (I.isTyping(e.target)) { if (fromPad && key === 'Escape') e.target.blur(); return; }
+    const dir = DIR[key];
+    if (dir) {
+      if (e.defaultPrevented) return;
+      const open = document.querySelector('.modal-bg, .choice-menu');
+      if (open) { if ((modalAtStart || fromPad) && I.nav(dir)) e.preventDefault(); return; }
+      if (cur) {
+        // a game that reads the arrows itself owns them
+        if (cur.ctx.input && cur.ctx.input.usesKeys) return;
+        if (I.nav(dir, document.getElementById('app'))) e.preventDefault();
+        return;
+      }
+      if (fromPad || (document.activeElement && document.activeElement !== document.body)) { if (I.nav(dir)) e.preventDefault(); }
+      return;
+    }
+    if (key === 'Escape' || key === 'GamepadStart') {
+      if (modalAtStart) {
+        // Start in a dialog closes it, like Escape
+        if (key === 'GamepadStart') { const x = [...document.querySelectorAll('.modal-bg .modal-x')].pop(); if (x) x.click(); }
+        return;
+      }
+      // a game that used Escape itself (deselect, close a picker) keeps it
+      if (document.querySelector('.modal-bg, .choice-menu') || (key === 'Escape' && e.defaultPrevented)) return;
+      if (cur) { e.preventDefault(); S.gameMenu(); }
+      else if (key === 'Escape') back();
+      return;
+    }
+    if (cur && !modalAtStart && !e.defaultPrevented && (key === 'GamepadLB' || key === 'GamepadRB')) {
+      const action = key === 'GamepadLB' ? 'undo' : 'hint';
+      if (cur.ctx.input && cur.ctx.input.handles(action)) return;
+      const sel = '.game-main .stage [data-icon="' + (action === 'undo' ? 'undo' : 'bulb') + '"], .tb-' + action;
+      const b = [...document.querySelectorAll(sel)].find((x) => !x.disabled && !x.hidden && visible(x));
+      if (b) { e.preventDefault(); b.click(); }
+    }
+  }
+})(window.App);

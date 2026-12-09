@@ -20,8 +20,8 @@
   /** Stays per device: language, theme, sound, vibration, active player, filter on the home screen,
       and the content language games derive from the app language (e.g. p:<id>:g:word-board:set:lang).
       Games made with Build with AI (build:…) stay on the device too: whole HTML files with their versions are too
-      large for the cloud rows. */
-  const LOCAL = /^(lang|theme|sound|haptics|activeProfile|filter)$|^p:[^:]+:g:[^:]+:set:lang$|^build:/;
+      large for the cloud rows. A tournament in progress and saved replays (p:<id>:replays) belong to this device too. */
+  const LOCAL = /^(lang|theme|display|sound|haptics|activeProfile|filter|tournament)$|^p:[^:]+:g:[^:]+:set:lang$|^build:|^p:[^:]+:replays$/;
   const cfg = () => (App.config && App.config.cloud) || {};
   const key = () => (App.config && App.config.online && App.config.online.key) || '';
   const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -139,7 +139,7 @@
     const altcha = await prepareBotCheck();
     powNext = null; // a solution works once
     const v = verifier();
-    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.lang, ...(altcha ? { altcha } : {}) });
+    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.baseLang, ...(altcha ? { altcha } : {}) });
     pending = { email, verifier: v, codeLength: (res && res.code_length) || 6 };
     return { codeLength: pending.codeLength, expiresIn: (res && res.expires_in) || 600 };
   }
@@ -324,7 +324,7 @@
       const url = new URL(cfg().auth.replace(/\/$/, '') + '/login');
       url.searchParams.set('redirect_to', returnUrl());
       url.searchParams.set('code_challenge', await challenge(v));
-      url.searchParams.set('lang', App.lang);
+      url.searchParams.set('lang', App.baseLang); // the sign-in pages speak English and Dutch
       location.assign(url.toString());
     },
     /** Sign out: your progress stays on this device. */

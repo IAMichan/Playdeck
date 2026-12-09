@@ -47,6 +47,7 @@
   App.register({
     id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }],
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
@@ -55,6 +56,11 @@
     computer: true,
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
+    controls: [
+      { keys: ['Up', 'Down'], pad: 'dpad', do: T('Move your bat', 'Batje bewegen') },
+      { keys: 'Space', pad: 'A', do: T('Start or pause', 'Starten of pauze') },
+      { keys: ['W', 'S'], do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
+    ],
     help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>
       <ul><li>Where the ball hits your bat decides the angle. The ball gets a little faster every time.</li><li>Solo: drag across the field, or use W/S or the arrow keys.</li><li>Together: the left player uses the left half of the screen or W/S, the right player the right half or the arrow keys.</li></ul>
       <p><b>Variants</b>: <b>Two balls</b> (two balls in play at once), <b>Shrinking</b> (each bat gets a little smaller with every hit, until the next point) and <b>Fast</b> (the ball starts hard and speeds up faster).</p>
@@ -64,7 +70,6 @@
       <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`),
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }],
     levels: {
       count: 50,
       get: ttLevel,

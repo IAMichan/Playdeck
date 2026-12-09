@@ -376,10 +376,16 @@
   const game = App.registerBoardGame({
     id: 'checkers', name: T('Checkers', 'Dammen'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     desc: T('Jump diagonally over your opponent\'s pieces and crown your own.', 'Spring schuin over de stukken van de ander en haal een dam.'),
     tags: 'checkers draughts dammen damspel dam king schijven',
     icon: '<ellipse cx="12" cy="15.5" rx="8" ry="3.2"/><path d="M4 15.5v2.3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-2.3"/><path d="M8 12.6L7 5.5l3 2.5 2-3.5 2 3.5 3-2.5-1 7.1"/>',
     art: ART,
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+    ],
     help: T('<p>Light moves first. Tap one of your pieces (they are ringed when they can move), then tap where it should go. With several jumps in one move, tap the square where the piece ends up; if there are several routes to it, tap the squares along the way. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Men</b> move one square diagonally forwards.</li><li><b>Capturing</b>: jump over an opposing piece to the empty square right behind it. If you can then jump again, you must: the whole series is one move. Capturing is <b>mandatory</b>.</li>'
       + '<li>A man that ends its move on the far row becomes a <b>king</b> (with a crown).</li></ul>'
@@ -399,7 +405,6 @@
     players: { min: 2, max: 2 },
     options: [{ key: 'variant', label: T('Rules', 'Regels'), choices: [['intl', T('International 10×10', 'Internationaal 10×10')], ['eng', T('English 8×8', 'Engels 8×8')]], def: 'intl' }],
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'multi', name: T('Chain reaction', 'Kettingreactie'), desc: T('Capture at least four pieces in one move and win.', 'Sla minstens vier stukken in één zet en win.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.chain >= 4) },
       { id: 'kings', name: T('Royal court', 'Hofhouding'), desc: T('Win a game in which you crowned three kings.', 'Win een potje waarin je drie dammen haalde.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.kings >= 3) },
@@ -477,7 +482,7 @@
           draw();
         }
         grid.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') { reset(); draw(); return; }
+          if (e.key === 'Escape') { if (sel < 0) return; e.preventDefault(); reset(); draw(); return; }
           const dd = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
           if (dd == null) return;
           e.preventDefault();

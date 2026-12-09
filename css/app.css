@@ -193,7 +193,7 @@ svg { display: block; }
 .chip .n { font-size: 12px; opacity: .55; font-variant-numeric: tabular-nums; }
 .chip .sw { width: 7px; height: 7px; border-radius: 50%; }
 
-.section-h { display: flex; align-items: baseline; justify-content: space-between; margin: 30px 0 12px; }
+.section-h { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin: 30px 0 12px; }
 .section-h h2 { font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); margin: 0; }
 .section-h span { font-size: 13px; color: var(--muted); }
 

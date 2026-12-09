@@ -232,7 +232,12 @@
   };
 
   S.openSettings = function () {
-    const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
+    // English and Dutch, plus the translated languages (locales/, docs/translating.md) with how much is translated;
+    // more than two become a drop-down (three buttons no longer fit next to the label on a phone)
+    const langs = (App.i18n ? App.i18n.shown : Object.keys(App.LANGS).map((code) => ({ code, name: App.LANGS[code], builtin: true })))
+      .map((l) => [l.code, l.builtin ? l.name : l.name + ' · ' + l.coverage + '%']);
+    const langSeg = langs.length <= 2 ? seg(langs, App.lang, (v) => App.setLang(v))
+      : h('select', { class: 'btn sm', 'aria-label': T('Language', 'Taal'), onchange: (e) => App.setLang(e.target.value) }, langs.map(([v, l]) => h('option', { value: v, selected: v === App.lang }, l)));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
     const synced = () => cloudOn() && C.signedIn();
     App.modal((close) => [
@@ -244,6 +249,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        S.displayRows ? S.displayRows() : null,
         App.online.enabled() || App.online.reminder.get() ? S.reminderRow() : null,
         offlineRow(),
         row(T('Ideas and bugs', 'Ideeën en bugs'), T('Share an idea or report a problem', 'Deel een idee of meld een probleem'), h('button', { class: 'btn sm', onclick: () => { close(); S.openFeedback('idea'); } }, T('Send', 'Stuur'))),
@@ -251,10 +257,12 @@
         row(T('Changelog', 'Wijzigingen'), T('Which games were added, when and by whom', 'Welke spellen erbij kwamen, wanneer en door wie'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/changelog'); } }, T('View', 'Bekijk'))),
         row('Credits', T('The makers of the games and the code we build on', 'De makers van de spellen en de code waarop we bouwen'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/credits'); } }, T('View', 'Bekijk'))),
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
+        S.backupRow ? S.backupRow(close) : null,
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
-          const t = store.get('theme', 'auto');
+          const t = store.get('theme', 'auto'), disp = store.get('display', null);
           store.clearAll(); store.set('theme', t); store.set('lang', App.lang);
+          if (disp) store.set('display', disp); // accessibility and display belong to the device, not to the progress
           if (synced()) C.sync().catch(() => {});
           close(); App.toast(T('Progress cleared', 'Voortgang gewist'));
         } }, T('Clear', 'Wissen'))),

@@ -90,10 +90,10 @@
       changed();
     }
     function render() {
-      slots.replaceChildren(...d.code.map((x, i) => h('button', { type: 'button', class: 'ck-peg' + (x >= 0 ? ' f' : '') + (i === at ? ' on' : ''), style: x >= 0 ? { background: COLS[x] } : null,
+      slots.replaceChildren(...d.code.map((x, i) => h('button', { type: 'button', class: 'ck-peg' + (x >= 0 ? ' f' : '') + (i === at ? ' on' : ''), style: x >= 0 ? { background: COLS[x] } : null, 'data-sym': x >= 0 ? x : null,
         'aria-label': T('Peg ', 'Pin ') + (i + 1) + (x >= 0 ? '' : T(', empty', ', leeg')), 'aria-pressed': String(i === at),
         onclick: () => { if (at === i && d.code[i] >= 0) { d.code[i] = -1; changed(); } else { at = i; render(); } } })));
-      palette.replaceChildren(...COLS.slice(0, d.nc).map((c, i) => h('button', { type: 'button', style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => pick(i) })));
+      palette.replaceChildren(...COLS.slice(0, d.nc).map((c, i) => h('button', { type: 'button', style: { background: c }, 'data-sym': i, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => pick(i) })));
       info.textContent = T(d.len + ' pegs · ' + d.nc + ' colours · ' + d.tries + ' guesses' + (d.uniq ? ' · no repeated colours' : ' · colours can repeat'), d.len + ' pinnen · ' + d.nc + ' kleuren · ' + d.tries + ' pogingen' + (d.uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen'));
     }
     const random = () => {
@@ -161,6 +161,7 @@
     id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of guesses and colours, and peek at the code.', 'Zandbak: speel met het aantal pogingen en kleuren, en spiek in de code.') }],
     tune: TUNE,
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
@@ -169,6 +170,12 @@
     score: { unit: 'moves', better: 'min' },
     icon: '<circle cx="6" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="18" cy="12" r="2.5"/><path d="M4 6h16M4 18h16"/>',
     bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? T(v === 1 ? '1 guess' : v + ' guesses', v + ' pogingen') : null; },
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a colour', 'Kies een kleur') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Add the colour; with a full row: check', 'Kleur toevoegen; met een volle rij: controleren') },
+      { keys: '1-8', do: T('Add colour 1 to 8', 'Kleur 1 tot 8 toevoegen') },
+      { keys: 'Backspace', pad: 'X', do: T('Remove the last peg', 'Laatste pin weghalen') },
+    ],
     help: T(`<p>The computer picks a secret code of coloured pegs. Guess the code.</p><ul>
       <li>A <b>filled</b> dot: right colour in the right spot.</li><li>An <b>open</b> dot: right colour in the wrong spot.</li>
       <li>Colours can repeat. You have 10 guesses.</li></ul>
@@ -230,7 +237,7 @@
       const seg = isLevel || made ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
       const vseg = isLevel || made || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const list = h('div', { class: 'ck' });
-      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
+      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'data-sym': i, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
       const submit = h('button', { class: 'btn primary', onclick: guess }, T('Check', 'Controleer'));
       const info = h('div', { class: 'ck-info' }, T(len + ' pegs · ' + nc + ' colours · ' + tries + ' guesses' + (uniq ? ' · no repeated colours' : ' · colours can repeat'), len + ' pinnen · ' + nc + ' kleuren · ' + tries + ' pogingen' + (uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen')));
       function score(g) {
@@ -257,7 +264,7 @@
         render();
       }
       function pegs(g, editable) {
-        return h('div', { class: 'ck-pegs', style: len >= 6 ? { gap: '5px' } : null }, g.map((x, i) => h('button', { class: 'ck-peg' + (x >= 0 ? ' f' : ''), style: x >= 0 ? { background: COLS[x] } : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
+        return h('div', { class: 'ck-pegs', style: len >= 6 ? { gap: '5px' } : null }, g.map((x, i) => h('button', { class: 'ck-peg' + (x >= 0 ? ' f' : ''), style: x >= 0 ? { background: COLS[x] } : null, 'data-sym': x >= 0 ? x : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
       }
       function render() {
         list.replaceChildren();
@@ -272,6 +279,15 @@
       }
       root.append(seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', info, list, palette, submit);
       render();
+      // keys and controller: pick colours on the palette; with a full row Enter/A checks it
+      ctx.input.grid(palette, 'button', { activate: (b) => (cur.includes(-1) ? b.click() : guess()) });
+      const keys = { Backspace: 'erase' };
+      for (let k = 1; k <= nc; k++) keys[k] = 'c' + k;
+      ctx.input.on((a) => {
+        if (a.action === 'erase') { const i = cur.findLastIndex((x) => x >= 0); if (i >= 0 && !over) { cur[i] = -1; render(); } return; }
+        if (/^c\d$/.test(a.action)) { add(+a.action.slice(1) - 1); return; }
+        return false;
+      }, { keys });
     },
   });
 })();

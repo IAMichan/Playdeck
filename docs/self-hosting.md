@@ -21,13 +21,17 @@ Then:
 
 1. **Turn the online part off** (or point it at your own backend, see below). In `js/config.js` set `online.url` to
    `''` (and `cloud.auth` to `''`). The bundled key only works from playdeck.infaris.app anyway. With an empty
-   `feedback.form`, "Share an idea" and "Report a bug" open the GitHub issue forms instead.
+   `feedback.form`, "Share an idea" and "Report a bug" open the GitHub issue forms instead. Set `packs: false` to
+   turn community games off: players then can't install games that aren't part of your copy
+   ([game-packs.md](game-packs.md#turning-packs-off)).
 2. **Build** with `node tools/build.mjs` and **publish `dist/`** at the root of a domain (the service worker scope and
    the paths assume `/`).
 3. **Serve over HTTPS.** Service workers, the camera (QR scanning) and Web Push only work in a secure context.
 4. **Apply the headers.** `dist/_headers` holds the security headers in the format of Cloudflare static assets and
    Netlify. On another server (nginx, Apache, Caddy) set the same headers yourself; `tools/headers.mjs` lists them.
    The Content-Security-Policy is also in a `<meta>` tag in `index.html`, so the app is protected even without them.
+   `sandbox.html`, `pack.html` and `pack-fetch.html` get their own, stricter policies (in `_headers` and in their own
+   `<meta>` tags).
 5. **Match the host behaviour** that `tools/serve.mjs` mimics: a folder serves its `index.html`, `/index.html`
    redirects to `/`, an unknown path gets `404.html`, and `sw.js` must not be cached for long (send
    `Cache-Control: no-cache` for it).

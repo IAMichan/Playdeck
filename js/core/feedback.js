@@ -50,7 +50,7 @@
   };
 
   App.confetti = function () {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (App.reducedMotion()) return;
     const cv = h('canvas', { class: 'confetti' });
     document.body.appendChild(cv);
     const dpr = Math.min(2, devicePixelRatio || 1);

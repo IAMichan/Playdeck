@@ -4,7 +4,7 @@
    hash in sw.js changed with every pull request and kept causing merge conflicts.
    tools/build.mjs writes it into dist/sw.js and tools/serve.mjs on every request, so installations
    pick up an update as soon as anything changes. */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,8 +17,8 @@ const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return
 
 /** All files that make up the site (and therefore belong in the hash). */
 export function siteFiles() {
-  return ['js', 'css', 'fonts', 'icons'].flatMap((d) => walk(join(root, d)))
-    .concat(['index.html', 'sandbox.html', 'manifest.webmanifest', 'sw.js'].map((f) => join(root, f)));
+  return ['js', 'css', 'fonts', 'icons', 'locales'].filter((d) => existsSync(join(root, d))).flatMap((d) => walk(join(root, d)))
+    .concat(['index.html', 'sandbox.html', 'pack.html', 'pack-fetch.html', 'manifest.webmanifest', 'sw.js'].map((f) => join(root, f)));
 }
 
 export function siteVersion() {

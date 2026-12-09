@@ -26,12 +26,16 @@
   App.register({
     id: 'tower-stack', name: T('Tower Stack', 'Torenbouwer'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') }],
     desc: T('Tap at the right moment and stack your tower to the clouds.', 'Tik op het goede moment en bouw je toren tot in de wolken.'),
     tags: 'toren stapelen timing tik tower stack tap timing blocks',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="5" y="16" width="14" height="4" rx="1"/><rect x="6.5" y="11.5" width="11" height="4" rx="1"/><rect x="8" y="7" width="8" height="4" rx="1"/><path d="M12 3v2"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
+    controls: [
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Drop the block', 'Blok laten vallen') },
+    ],
     help: T(`<p>A block slides back and forth above your tower. Tap (or press space) to drop it. Whatever sticks out over the edge falls off, so your next block gets smaller.</p>
       <p>Drop a block exactly on top for a <b>perfect</b>: nothing gets cut off. Three perfects in a row and your block grows a little again.</p>
       <p>The blocks keep getting faster. The game is over when you miss the tower completely.</p>
@@ -48,7 +52,6 @@
     ],
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') }],
     mount(root, ctx) {
       const { h } = ctx;
       // difficulty: speed of the blocks and how precise a perfect must be (daily/duel without it: normal)

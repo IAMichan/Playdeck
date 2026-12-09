@@ -81,7 +81,8 @@
   App.register({
     id: 'sequence', name: T('Sequence', 'Reeks'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') }],
     tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
@@ -89,6 +90,11 @@
     score: { unit: 'points', better: 'max' },
     icon: '<path d="M11 3.5A8.5 8.5 0 0 0 3.5 11H11z"/><path d="M13 3.5a8.5 8.5 0 0 1 7.5 7.5H13z"/><path d="M11 20.5A8.5 8.5 0 0 1 3.5 13H11z"/><path d="M13 20.5a8.5 8.5 0 0 0 7.5-7.5H13z"/>',
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('sequence of ' + v, 'reeks van ' + v) : null; },
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a button', 'Kies een knop') },
+      { keys: 'Enter', pad: 'A', do: T('Press it', 'Indrukken') },
+      { keys: 'Space', do: T('Next round', 'Volgende ronde') },
+    ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
       <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D.</li><li>The daily challenge has the same sequence for everyone.</li></ul>
       <p><b>Variants</b>: <b>6 buttons</b> (more colours and tones), <b>Backwards</b> (tap the sequence back from last to first) and <b>Fast</b> (everything goes at a higher tempo).</p>

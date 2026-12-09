@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Downloads a community game (game pack, docs/game-packs.md) from an address the player typed in, for the app.
+     The app's own Content-Security-Policy only lets it talk to Playdeck's servers, and it stays that way: instead the
+     app opens this page in an <iframe sandbox="allow-scripts"> without allow-same-origin. Its own policy (below, and
+     as a header from tools/headers.mjs) allows https (and http on this computer, for developers) for fetch only.
+     Because the frame has an opaque origin, a request carries no cookies or credentials of Playdeck, and the server
+     has to allow it with CORS (Access-Control-Allow-Origin: *, as GitHub's raw files do).
+
+     No pack code ever runs here: this page only hands text back to the app, which checks it (js/packs/rules.js).
+     Messages: app → { pdf: 'get', n, url } · page → { pdf: 1, t: 'boot' } and { pdf: 1, t: 'got', n, ok, … } -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; connect-src https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Playdeck pack download</title>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  var parentWin = window.parent;
+  var MAX = 300 * 1024;
+  var up = function (m) { m.pdf = 1; try { parentWin.postMessage(m, '*'); } catch (e) { /* the app is gone */ } };
+  function okUrl(s) {
+    var u;
+    try { u = new URL(s); } catch (e) { return null; }
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname);
+    if (!(u.protocol === 'https:' || (u.protocol === 'http:' && local)) || u.username || u.password) return null;
+    return u;
+  }
+  function get(url) {
+    return fetch(url, { credentials: 'omit', cache: 'no-store', redirect: 'follow', referrerPolicy: 'no-referrer' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      var n = Number(r.headers.get('content-length'));
+      if (n > MAX) throw new Error('too-big');
+      return r.text();
+    }).then(function (t) { if (t.length > MAX) throw new Error('too-big'); return t; });
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.source !== parentWin || !d || d.pdf !== 'get' || typeof d.url !== 'string' || typeof d.n !== 'number') return;
+    var u = okUrl(d.url);
+    if (!u) { up({ t: 'got', n: d.n, ok: false, error: 'bad-url' }); return; }
+    var job;
+    // a folder (…/packs/<id>/): its manifest.json and game.js, as `npm start` serves them during development
+    if (/\/$/.test(u.pathname)) {
+      job = Promise.all([get(new URL('manifest.json', u).href), get(new URL('game.js', u).href)]).then(function (r) { return { kind: 'folder', manifest: r[0], code: r[1] }; });
+    } else {
+      job = get(u.href).then(function (t) { return { kind: 'file', text: t }; });
+    }
+    job.then(function (r) { r.t = 'got'; r.n = d.n; r.ok = true; up(r); }, function (err) {
+      var m = String((err && err.message) || err);
+      up({ t: 'got', n: d.n, ok: false, error: /^(http \d+|too-big)$/.test(m) ? m : 'network' });
+    });
+  });
+  up({ t: 'boot' });
+})();
+</script>
+</body>
+</html>

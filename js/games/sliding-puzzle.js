@@ -303,14 +303,19 @@
     id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how far the puzzle is shuffled and the move limit. The slide speed is under the gear.', 'Zandbak: speel met hoe ver de puzzel geschud is en de zettenlimiet. De schuiftijd staat onder het tandwiel.') }],
     tune: TUNE,
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['t', 'm'] },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 12h17M12 3.5V12"/><path d="M14.5 16.2h3M16 14.7l1.5 1.5-1.5 1.5"/>',
     bestLabel: (rec) => { const v = rec.get('rec:size=4', null) ?? rec.get('rec:size=3', null); return v != null ? T(v + (v === 1 ? ' move' : ' moves'), v + ' zetten') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Slide a tile into the gap', 'Tegel in het gat schuiven') },
+    ],
     help: T(`<p>Put the tiles in order from 1 at the top left to the highest number, with the empty space at the bottom right.</p>
       <h3>Controls</h3><ul><li>Tap a tile in the same row or column as the empty space: all the tiles in between slide along.</li>
       <li>The arrow keys slide a tile in that direction into the empty space.</li>
@@ -367,7 +372,7 @@
       let n = made ? made.n : isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
       if (![3, 4, 5].includes(n)) n = 4;
       const kind = made ? made.kind : isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
-      const baseLimit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
+      const baseLimit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
       let limit = baseLimit; // read again before every move: the Sandbox slider works at once
       const readLimit = () => { limit = baseLimit ? Math.max(1, Math.round(baseLimit * ctx.tune('lim'))) : 0; };
       readLimit();

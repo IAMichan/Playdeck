@@ -228,10 +228,19 @@
     const p = App.profile.active(), lv = PR.levelInfo(PR.stats().xp);
     const again = () => S.screens.profile(root);
     const body = h('div', { class: 'pf-body' });
-    const draw = () => body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()));
-    const tabs = S.seg([['overview', T('Overview', 'Overzicht')], ['groups', T('Groups', 'Groepen')], ['achievements', T('Achievements', 'Prestaties')]], pfTab, (v) => { pfTab = v; draw(); });
+    const TABS = [['overview', T('Overview', 'Overzicht')], ['groups', T('Groups', 'Groepen')], ['achievements', T('Achievements', 'Prestaties')]];
+    const tabs = S.seg(TABS, pfTab, (v) => { pfTab = v; draw(); });
     tabs.classList.add('pf-tabs');
     tabs.setAttribute('role', 'tablist');
+    body.id = 'pf-panel';
+    body.setAttribute('role', 'tabpanel');
+    const btns = [...tabs.querySelectorAll('button')];
+    btns.forEach((b, i) => { b.id = 'pf-tab-' + TABS[i][0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'pf-panel'); });
+    const draw = () => {
+      btns.forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i][0] === pfTab)));
+      body.setAttribute('aria-labelledby', 'pf-tab-' + pfTab);
+      body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()));
+    };
     draw();
     S.page(root, T('Profile', 'Profiel'), null, [
       h('div', { class: 'pf-head' },
@@ -274,7 +283,9 @@
       fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'pf-rows' }, fav.map(([id, x]) => h('button', { class: 'pf-row', onclick: () => S.go('#/' + id) },
         S.gameIcon(App.byId[id]),
         h('div', { class: 'pf-row-main' }, h('b', null, App.byId[id].name), h('small', null, x.wins + T(' won', ' gewonnen'))),
-        h('span', { class: 'pf-row-n' }, x.played + '×'))))) : null,
+        h('span', { class: 'pf-row-n' }, x.played + '×'))),
+        h('button', { class: 'btn sm st-all', onclick: () => { S.statsBack = '#/profile'; S.go('#/stats'); } }, icon('chart'), T('Statistics for every game', 'Statistieken van elk spel')))) : null,
+      S.seasonCard ? section(T('Season', 'Seizoen'), S.seasonCard()) : null, // js/shell/event.js
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
     ];
   }

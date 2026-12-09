@@ -12,7 +12,7 @@ The contract is enforced in two places:
   performance budget and that every game registers in the sandbox used for lazy loading.
 
 Contents: [Adding a game](#adding-a-game) · [The contract](#the-contract) · [Lazy loading rules](#lazy-loading-rules) ·
-[ctx](#ctx-in-short) · [Tune and the Sandbox](#tune-feel-settings-and-the-sandbox) · [Levels](#levels) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
+[ctx](#ctx-in-short) · [Tune and the Sandbox](#tune-feel-settings-and-the-sandbox) · [Levels](#levels) · [Tutorials](#tutorials) · [Board games](#board-games) · [Make your own](#make-your-own-editor-and-gallery) ·
 [Weekly tasks, family leaderboard and share images](#weekly-tasks-family-leaderboard-and-share-images) ·
 [Languages](#languages) · [Quality rules](#quality-rules)
 
@@ -58,6 +58,10 @@ App.register({
   mount(root, ctx) {},          // required: build the game in root
 
   help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
+  controls: [                   // keyboard and controller, shown as 'Controls' under the help; see Keyboard and controller
+    { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },
+    { keys: 'F', pad: 'X', do: T('Place a flag', 'Vlag zetten') },  // pad X now presses F
+  ],
   css: '.mygame { … }',         // own CSS, only loaded when the game opens; prefix your classes
   tags: 'search words',
   badge: T('New', 'Nieuw'),
@@ -73,6 +77,10 @@ App.register({
   async: false,                 // turn off At your pace for a board game
   setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
   surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
+  zen: { hide: ['t'] },         // offers Zen mode (true, or the bar keys to hide; default ['time']), see Zen mode below
+  undo: true,                   // the shell shows Undo in the top bar (Ctrl/Cmd+Z); register it with ctx.onUndo
+  hints: { max: 3, cost: T('Costs a star', 'Kost een ster') }, // or true: Hint in the top bar (H), via ctx.onHint
+  tv: { min, max, options, screen(stage, room, info, api), phone(stage, room, info, api) }, // big screen layout, see multiplayer.md
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
@@ -96,6 +104,7 @@ App.register({
     { key: 'sens', name: T('Sensitivity', 'Gevoeligheid'), min: 0.5, max: 2, def: 1, feel: true },  // in every mode
   ],                            //   read with ctx.tune('speed'); see "Tune: feel settings and the Sandbox" below
   create: { … },                // Make: an editor for players' own puzzles and maps, see below
+  tutorial: { steps: [ … ] },   // a guided first round with coach marks, see Tutorials below
 });
 ```
 
@@ -127,7 +136,7 @@ the loader simply loads every game at startup.
 | Part | What |
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace), `custom` (a creation from Make) |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace), `custom` (a creation from Make), `replay` (board games only, handled by the engine) |
 | `ctx.tune(key)`, `ctx.sandbox` | A value from the game's `tune` list, always within its range. `ctx.sandbox` is true in the Sandbox (a solo round where nothing counts). See below. |
 | `ctx.players` | The players on one device when the game declares `players` |
 | `ctx.multiplayer(cfg)` | **Drop-in 2–6 player Online + Offline component**: renders host/join/QR/code/lobby UI and passes a unified `room` to `onStart(room, stage, info)`. See [multiplayer.md](multiplayer.md). |
@@ -138,12 +147,41 @@ the loader simply loads every game at startup.
 | `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
 | `ctx.settings(rows)` / `App.settingsCard(rows)` | Settings card for a start or lobby screen: one row per setting, name left, control right. `rows` holds `[label, control]` pairs or `ctx.choice`/`ctx.optionSeg` controls (name from their label). Not for the in-game `g-row`: those move behind the gear in levels. |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
+| `ctx.input.grid()`, `ctx.input.on()`, `ctx.input.buttons()` | Keyboard and controller, see below |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
 | `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
 | `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
+| `ctx.tutorialStep(name)` | Tell a running tutorial that the player did a step (`waitFor: name`); a no-op otherwise |
+| `ctx.onUndo(fn)`, `ctx.canUndo(bool)` | With `undo: true`: the shell's Undo button and Ctrl/Cmd+Z call `fn`; tell it when there is something to undo |
+| `ctx.onHint(fn)`, `ctx.canHint(bool)`, `ctx.hintsUsed` | With `hints`: the Hint button and H call `fn`; return `false` when there was no hint to give (not counted). Counted hints go into `ctx.finish` when you pass no `hints` yourself |
+| `ctx.zen` | `true` in a Zen round: drop time limits, move limits and fail states (see Zen mode) |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
+
+## Keyboard and controller
+
+Every game should be playable with a keyboard and a game controller. A controller needs no code of its own:
+`js/core/input.js` turns its buttons into key presses (d-pad and left stick → arrow keys, A → Enter, B → Escape, the
+other buttons → `GamepadX`, `GamepadLB` … or the key the game's `controls` gives them). So a game that works with the
+keyboard works with a controller.
+
+- **Grid games**: `ctx.input.grid(boardEl, '.cell', { cols })` moves a focus ring with the arrow keys and presses the
+  cell as a tap would on Enter / Space / A. `secondary(cell)` (X, or key `x`) defaults to a right-click; `keys: { f:
+  'secondary', ' ': false }` changes which keys do what, `false` leaves a key to the game.
+- **Actions**: `ctx.input.on('undo', fn)` (also `confirm`, `back`, `secondary`, `tertiary`, `prev`, `next`, `hint`,
+  directions); `opts.keys` maps extra keys. Return `false` when you did not use the key.
+- **Arcade games**: `const b = ctx.input.buttons({ left: ['ArrowLeft', 'a'], fire: [' '] })`, then `b.held('left')` and
+  `b.pressed('fire')` in `ctx.loop`.
+- Call `e.preventDefault()` on every key your game uses (also Escape): keys nobody used go to the shell. Escape / B /
+  Start open the game menu (Continue, How to play, Settings, Restart, Leave), LB / RB press the Undo and Hint buttons
+  made with `ctx.btn(…, 'undo' | 'bulb')`, and in games without arrow keys of their own the arrows move the focus
+  between buttons.
+- Nothing reacts while a field has focus or a dialog is open.
+- `controls`: one row per control, `{ keys, pad, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
+  `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Start`, `Select`), `do` says what it does. A pad button in a row presses
+  that row's first key (or, with as many buttons as keys, each button its own key). Without `controls` the help shows
+  general controls.
 
 ## Tune: feel settings and the Sandbox
 
@@ -208,6 +246,43 @@ In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.r
 n is the same for everyone. Board games get 30 standard levels against an ever stronger computer unless they pass their
 own `levels` (or `levels: false`).
 
+## Tutorials
+
+Instead of (or next to) the `help` text, a game can teach itself with a short guided first round. The first time a
+player opens the game (solo), the shell offers "Show me" or "Skip" instead of the help dialog; the help dialog then has
+"Show me how" to play it again. "Show me" starts a **practice round**: the tutorial's `options` and `seed` are fixed,
+nothing is saved over the player's own game, and the end of the round does not count for records, XP or daily results.
+Whether a profile finished or skipped the tutorial is stored per profile (`tut:<game>`).
+
+```js
+tutorial: {
+  options: { level: 'easy', var: 'mini' },   // optional: fixed options for the practice round (locked, as in a daily)
+  seed: 2026,                                // optional: the same puzzle every time, so every step fits
+  steps: [                                   // 1 to 12 steps
+    { target: '.sd.board', text: T('Fill every row, column and box…', 'Vul elke rij, kolom en vak…') },
+    { target: '.sd.board > div:not(.given)', waitFor: 'select', text: T('Tap an empty cell.', 'Tik op een leeg vakje.') },
+    { target: (root) => root.querySelector('.sd-pad'), waitFor: (root) => root.querySelector('.err, .flash'),
+      text: T('Now tap a number.', 'Tik nu op een cijfer.') },
+  ],
+},
+```
+
+- `text`: plain text in both languages (no HTML), one or two short sentences.
+- `target` (optional): a CSS selector inside the game's root (the first match) or a function `(root) → element`. It is
+  looked up again while the step is shown, so a board that redraws is fine. Without a target the bubble sits at the
+  bottom of the screen.
+- `waitFor` (optional): the step waits until the player really does the move. Either an event name that the game
+  reports with `ctx.tutorialStep(name)` (letters, digits, `-`, `_`, `:`), or a predicate `(root) → truthy` checked a few
+  times per second. Without `waitFor` the step has a Next button.
+
+The coach marks ([`js/core/tutorial.js`](../js/core/tutorial.js), loaded the first time a tutorial starts) dim the
+screen around a spotlight on the target, with a speech bubble in the toy style. They are accessible: the bubble is a
+labelled non-modal dialog, each step is announced in a polite live region, focus goes to Next or into the control the
+player has to use and back where it was at the end, Escape or "Skip tutorial" ends it, and nothing moves with
+`prefers-reduced-motion`. `App.validateGame` checks the spec (unknown fields are rejected), and `tests/tutorial.spec.mjs`
+checks that every tutorial is valid and that its first target exists. Sudoku (`js/games/sudoku.js`) is a short,
+complete example; `tools/new-game.mjs` puts a commented one in every new game.
+
 ## Board games
 
 Turn-based games use `App.registerBoardGame` and only supply rules and a view. That gives them for free: playing
@@ -216,7 +291,7 @@ Online, and At your pace.
 
 ```js
 App.registerBoardGame({
-  id, name, cat, desc, icon, help?, css?, players: { min, max },
+  id, name, cat, desc, icon, help?, tutorial?, css?, players: { min, max },
   options?: [{ key, label, choices: [[value, label]], def }],
   rules: {
     setup(rng, options, nPlayers) → state        // JSON-serializable, with state.turn (index of the player to move)
@@ -241,6 +316,15 @@ At your pace replays a game from the seed using the list of moves stored on the 
 must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves
 to enumerate (such as Word Board, `js/games/word-board.js`) supply `rules.valid(state, move)`. If a game should not be
 playable At your pace, pass `async: false`.
+
+**Replays** come for free as well. The engine records the seed, the options, the players and every move of a finished
+round and keeps the last 5 per game (20 in total) in `App.replays`, per profile. The end screen offers *Watch replay*;
+the viewer (`js/shell/replay.js`, `#/replay`) rebuilds every position with `setup` and `apply`, checks each move with
+`moves`/`valid`, and draws it with the game's own `view` in mode `'replay'`: `api.myTurn()` is always false,
+`api.move()` does nothing and `info.replay` is true. A board game needs to do nothing, as long as its view draws a
+position from `render(state, info)` alone (it should, for At your pace). A game whose replays would give away hidden
+information or that cannot be replayed from its moves passes `replay: false` to `App.registerBoardGame`. Share links
+carry the moves, so they use the same rules as At your pace: deterministic `setup`/`apply`, small JSON moves.
 
 The full contract is in the header of [`js/core/turnbased.js`](../js/core/turnbased.js);
 [`js/games/tic-tac-toe.js`](../js/games/tic-tac-toe.js) is a complete, short example.
@@ -279,6 +363,37 @@ the proof of its kind; `tests/make.spec.mjs` opens the editor of every game that
 
 Publishing to the gallery needs the online server; see [server/README.md](../server/README.md#make-and-gallery).
 
+## Zen mode, Undo and Hint
+
+- **Zen** (`zen` in the contract): a relaxed solo round, switched on per game and profile behind the gear (not in
+  levels, daily, duels or multiplayer). The shell hides the bar items with the key `time` (or the keys in `zen.hide`),
+  mutes sound effects unless 'Sounds in Zen' is on, shows a banner, and on finishing gives XP but never touches records,
+  leaderboards or duels (`ctx.setBest` returns false; the round counts as mode `zen`). The game reads `ctx.zen` to drop
+  its clock, time and move limits and ways to lose. In: Sudoku, Kakuro, Solitaire, Nonogram, Binairo, Lights Out,
+  Sliding puzzle, Word search, Link-up.
+- **Undo and Hint** (`undo`, `hints`): the shell draws the buttons in the top bar, with Ctrl/Cmd+Z and H. Other code
+  (keyboard and gamepad layers) uses `App.view.undo()`, `App.view.hint()`, `App.view.canUndo()`, `App.view.canHint()`
+  and `App.view.state()`. `hints.max` caps the hints per round (the button shows how many are left); `hints.cost` is
+  shown in its tooltip. In: Sudoku and Kakuro (both), Solitaire (Undo), Binairo (Hint). Still with their own buttons:
+  Merge tiles, Little bot, Alchemy, Chess puzzles, Draw & guess, Word board and the editors in Make.
+
+## Statistics
+
+`App.progress.record` also keeps the last 100 rounds per game per profile (`js/core/history.js`, `hist:<game>`:
+time, win, score, hints, mode, options). `#/stats/<game>` (from the gear and the profile) shows played, won, win rate,
+best/average/median, streaks, a chart of recent scores with a table version, and a breakdown per difficulty. Older
+rounds count from the totals and the records you already had. Zen rounds count as played, never for scores or streaks.
+
+## Weekly event and seasons
+
+Next to the three weekly tasks there is one **weekly event** (`js/core/events.js`, `App.events`): five games around a
+theme (puzzle, words, arcade, brain, grand tour) with one goal each (play n times, win, win twice in a row, win
+without hints), picked from a seed per ISO week, so it is the same everywhere without a server. Only solo-friendly
+games with a score take part. A goal gives +40 XP, all five +150 XP and the theme's badge; progress is per profile
+under `event:<YYYY-Www>`. Completed events and goals fill the **season** track (8 weeks, tiers Rookie to Legend),
+shown on the event screen and the profile; seasons give titles and badges only. The home screen shows the event card
+with a countdown to Monday; `#/event` has the details.
+
 ## Weekly tasks, family leaderboard and share images
 
 - **Weekly tasks** (`App.progress.weeklyQuests`, `weekState` in `js/core/progress.js`): every Monday three tasks,
@@ -306,12 +421,20 @@ reloads the app, so every text is built again in the new language. The core is
 - Ids, storage keys and option values are English and never shown. Renaming a stored id or option value? Add it to the
   maps in [`js/core/legacy.js`](../js/core/legacy.js) so existing progress, links and duel codes keep working.
 
-Adding a third language is a larger change (every `App.T` call takes exactly two strings); open an issue first.
+Other languages don't change the code: they are translation files in `locales/`, keyed by the English text of each
+`T()` call ([translating.md](translating.md)). For that to work, keep each sentence whole in one `T()` call and put
+numbers and names inside it (`` T(`${n} solved`, `${n} opgelost`) `` becomes the key `"{n} solved"`), and run
+`npm run i18n` after changing texts. `App.lang` can then also be `'de'` and so on: pick content that only exists in
+English and Dutch with `App.lang === 'nl'` or `App.baseLang`.
 
 ## Quality rules
 
 - UI text is in English and Dutch via `App.T`; short and direct.
 - Only colours from the CSS variables (`--ink`, `--surface`, `--accent` …), so light and dark both look right.
+- Colour never carries meaning on its own: give pieces a shape, number or letter too, or add `data-sym="<index>"` and a
+  rule in `css/a11y.css` so colour-blind mode shows a symbol ([accessibility.md](accessibility.md)).
+- Motion: check `App.reducedMotion()` in scripts (not `matchMedia`); `@media (prefers-reduced-motion: reduce)` blocks
+  in your CSS follow the player's setting automatically. Keep the screen on with `App.wake.hold()` (returns release).
 - Works with mouse, touch and keyboard; no hover-dependent controls.
 - Playable at 360 px wide.
 - All randomness through `ctx.rng`, so daily challenges, duels, levels and races are the same for everyone.

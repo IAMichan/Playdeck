@@ -142,12 +142,19 @@
   App.register({
     id: 'dice-five',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
     name: T('Dice Five', 'Vijf Dobbel'),
     cat: 'board',
     desc: T('Roll five dice up to three times a turn and fill all thirteen rows for the highest score.', 'Gooi vijf dobbelstenen tot drie keer per beurt en vul alle dertien rijen voor de hoogste score.'),
     tags: 'dice dobbelstenen yacht poker dice kniffel full house straat reeks',
     icon,
     art,
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between the dice and the score rows', 'Tussen de stenen en de scorerijen bewegen') },
+      { keys: 'Enter', pad: 'A', do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
+      { keys: '1-5', do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
+      { keys: ['R', 'Space'], pad: 'X', do: T('Roll', 'Gooien') },
+    ],
     help: T(
       `<p>Each turn you roll five dice up to <b>three times</b>. Tap a die (or press 1–5) to <b>hold</b> it; held dice stay put on the next roll. Then pick one open row on the score sheet. Every row is used exactly once, so after 13 turns the game is over.</p>
       <p><b>Numbers</b>: Ones to Sixes score the total of that number. Reach <b>63</b> or more in this column for a <b>bonus of 35</b>.</p>
@@ -171,7 +178,6 @@
     ],
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
 
     mount(root, ctx) {
       const { h } = ctx;

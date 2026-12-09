@@ -459,7 +459,7 @@
         wrap.append(ui.teams, ui.panel, ui.grid,
           h('div', { class: 'ws-row' }, ctx.btn(T('Key for handlers', 'Sleutel voor contactpersonen'), showKey, '', 'lock')));
         root.append(wrap);
-        ctx.keys((e) => { if (e.key === 'Escape' && sel >= 0) { cards[sel].classList.remove('sel'); sel = -1; } });
+        ctx.keys((e) => { if (e.key === 'Escape' && sel >= 0) { e.preventDefault(); cards[sel].classList.remove('sel'); sel = -1; } });
         render();
       }
 

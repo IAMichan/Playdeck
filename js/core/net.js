@@ -9,13 +9,19 @@
   const T = App.T;
 
   function makeTransport(sendRaw) {
-    const handlers = [], closers = [], statuses = [];
+    const handlers = [], closers = [], statuses = [], socials = [];
     let queue = [], closed = false, status = 'ok';
     const t = {
       peer: null,
       get closed() { return closed; },
       get status() { return status; },
       send(obj) { if (!closed) sendRaw(JSON.stringify(obj)); },
+      /** Reactions (js/core/social.js) travel beside the game's messages: the game never sees them. */
+      sendSocial(d) { if (!closed) sendRaw(JSON.stringify({ _sx: 1, d })); },
+      onSocial(fn) {
+        socials.push(fn);
+        return () => { const i = socials.indexOf(fn); if (i >= 0) socials.splice(i, 1); };
+      },
       onMessage(fn) {
         handlers.push(fn);
         const q = queue; queue = [];
@@ -39,6 +45,7 @@
       _receive(raw) {
         if (closed) return;
         let m; try { m = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
+        if (m && m._sx) { socials.slice().forEach((fn) => fn(m.d)); return; }
         if (!handlers.length) queue.push(m); else handlers.slice().forEach((fn) => fn(m));
       },
       _closed() {

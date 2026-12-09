@@ -899,6 +899,7 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the elements you start with and what failed mixes and hints cost. Under the gear: the drag distance.', 'Zandbak: speel met de elementen waarmee je begint en wat mislukte mixen en hints kosten. Onder het tandwiel: de sleepafstand.') }],
     desc: T('Combine Water, Fire, Earth and Air to discover 120 elements.', 'Combineer Water, Vuur, Aarde en Lucht en ontdek 120 elementen.'),
     tags: 'alchemy alchemie elements elementen combine craft ontdekken little alchemy science magie puzzel',
@@ -941,6 +942,12 @@
       const w = rec.get('stat:wins', 0);
       return w ? T(`${w} crafted`, `${w} gemaakt`) : null;
     },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move between your elements', 'Tussen je elementen bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick an element', 'Element kiezen') },
+      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Esc', do: T('Clear your choice', 'Keuze wissen') },
+    ],
     help: T(`<p>Start with the four classic elements — <b>Water</b>, <b>Fire</b>, <b>Earth</b> and <b>Air</b> — and combine any two to discover new creations. You can also combine an element with itself!</p>
       <ul><li><b>Tap or click</b> an element to place it in the workbench, then tap a second element to mix them. Tap the result card to keep chaining!</li>
       <li>On desktop you can also <b>drag &amp; drop</b> elements onto the workbench or directly onto another element.</li>
@@ -1675,8 +1682,11 @@
           const chips = Array.from(tray.querySelectorAll('.al-chip'));
           if (!chips.length) return;
           const idx = chips.indexOf(document.activeElement);
-          if (idx < 0) return;
           e.preventDefault();
+          if (idx < 0) {
+            chips[0].focus();
+            return;
+          }
           const r0 = chips[0].getBoundingClientRect();
           const cols = Math.max(1, Math.round(tray.clientWidth / (r0.width + 6)));
           let next = idx;

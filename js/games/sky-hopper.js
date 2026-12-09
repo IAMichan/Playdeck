@@ -314,6 +314,9 @@
     score: { unit: 'points', better: 'max' },
     icon: '<circle cx="11" cy="14" r="5"/><path d="M11 9V6M6 6h10M16 14h4M18 12v4"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
+    controls: [
+      { keys: ['Space', 'Up', 'W'], pad: 'A', do: T('Flap', 'Fladderen') },
+    ],
     help: T(`<p>Tap (or press space) to give your copter a little boost upward. Let go and it drops. Fly through the gaps between the posts without touching anything.</p>
       <ul><li>Every gap you pass is worth 1 point.</li><li>Grab the <b>stars</b> for 2 extra points.</li><li>The further you get, the narrower the gaps and the faster the wind.</li></ul>
       <p><b>Easy</b>: wider gaps and less wind. <b>Hard</b>: narrower gaps and more wind.</p>`,
@@ -329,6 +332,7 @@
     css,
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with gravity, the boost, the wind, the gaps and the distance between posts.', 'Zandbak: speel met de zwaartekracht, het duwtje omhoog, de wind, de openingen en de afstand tussen de palen.') }],
     create: CREATE,
     mount(root, ctx) {

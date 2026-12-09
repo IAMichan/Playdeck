@@ -338,7 +338,8 @@
         h('div', { class: 'rm-sec' },
           h('h3', null, T(`Players (${count} of ${range.max})`, `Spelers (${count} van ${range.max})`)),
           roster,
-          connect),
+          connect,
+          App.social ? App.social.lobbyInfo(room) : null),
         optionsPicker(game, (opts) => room.setOptions(opts)),
         h('button', {
           class: 'btn primary block lg',
@@ -402,6 +403,9 @@
 
   function guestRoomWaiting(root, game, room, backHash) {
     active = { room };
+    // watching, and games made for the big screen, have their own screens (js/shell/tv.js)
+    if (room.spectator && S.watchRoom) return S.watchRoom(root, game, room, backHash);
+    if (S.tvGuest && S.tvGuest(root, game, room, backHash)) return;
     const body = h('div', { class: 'rm' });
     S.page(root, room.via === 'nearby' ? T('Nearby', 'Dichtbij') : 'Online', game.name, [body], {
       back: () => { S.lobbyCleanup(); S.go(backHash); },
@@ -414,8 +418,11 @@
         h('div', { class: 'rm-conn-warn', role: 'status', hidden: room.status !== 'reconnecting' }, T('Reconnecting…', 'Opnieuw verbinden…')),
         h('div', { class: 'rm-sec' },
           h('h3', null, T('Connected', 'Verbonden')),
-          h('p', { class: 'rm-note' }, T(`Waiting for ${room.hostName} to start the game…`, `Wachten tot ${room.hostName} het spel start…`)),
-          h('div', { class: 'rm-crew' }, room.players.map((p) => App.room.playerRow(p)))),
+          h('p', { class: 'rm-note' }, room.tv
+            ? T('Waiting for the game to start on the big screen…', 'Wachten tot het spel start op het grote scherm…')
+            : T(`Waiting for ${room.hostName} to start the game…`, `Wachten tot ${room.hostName} het spel start…`)),
+          h('div', { class: 'rm-crew' }, room.players.map((p) => App.room.playerRow(p))),
+          App.social ? App.social.lobbyInfo(room) : null),
         h('button', { class: 'btn block', type: 'button', onclick: () => { S.lobbyCleanup(); S.go(backHash); } }, T('Leave', 'Verlaten')),
       ]);
     }
@@ -430,6 +437,7 @@
       if (reason === 'local' || room.started) return;
       if (reason === 'full') App.toast(T('This game is full or has already started', 'Dit spel is vol of al begonnen'));
       else if (reason === 'kicked') App.toast(T('You were removed from the room', 'Je bent uit de kamer verwijderd'));
+      else if (reason === 'nospec') App.toast(T('The host has turned spectators off', 'De host heeft toeschouwers uitgezet'));
       else App.toast(T('The host left the game', 'De host heeft het spel verlaten'));
       S.go(backHash);
     });
@@ -464,6 +472,7 @@
         ? h('button', { class: 'btn primary block lg', onclick: () => hostNearbyGroup(root, game, range) }, icon('qr'), T(`I'll host: room for 2–${range.max} players`, `Ik start: kamer voor 2–${range.max} spelers`))
         : h('button', { class: 'btn primary block lg', onclick: () => hostNearby2p(root, game) }, icon('qr'), T("I'll host: show my code", 'Ik start: toon mijn code')),
       h('button', { class: 'btn block lg', onclick: () => joinNearby(root) }, icon('scan'), T("I'll join: scan the code", 'Ik doe mee: scan de code')),
+      S.tvButton ? S.tvButton(game, 'nearby') : null,
       h('p', { class: 'pg-note' }, T('Tip: not working? Check that all devices are on the same network. A hotspot from one device works too, also without mobile data or internet.', 'Tip: werkt het niet? Controleer of alle toestellen op hetzelfde netwerk zitten. Een hotspot van één toestel werkt ook, zonder mobiele data of internet.')),
       airplaneHelp(game, !navigator.onLine),
     ], { back: () => S.go('#/nearby') });
@@ -526,8 +535,9 @@
     active = { cancel: j.cancel };
     stayAwake();
     const gameId = (j.meta && j.meta.g) || (j.meta && j.meta.er ? 'escape-room' : null);
-    const game = gameId && App.byId[gameId];
+    const game = gameId && (await App.loadGame(gameId));
     if (!game) { j.cancel(); active = null; sleep(); return App.toast(T("This game isn't on this device. Update the app.", 'Dit spel staat niet op dit toestel. Werk de app bij.')); }
+    if (j.meta && j.meta.sp && S.watchNearby) { active = null; sleep(); return S.watchNearby(j); } // a spectator code
     // Component-managed multiplayer game (Escape Room or any new game using ctx.multiplayer)
     if (game.multiplayer) {
       active = null;
@@ -580,7 +590,15 @@
         App.toast(T('This is not an online room code', 'Dit is geen online kamercode'));
       },
     }, icon('scan'));
-    const joinRow = h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Got a code?', 'Code gekregen?')), h('div', { class: 'g-row', style: { maxWidth: 'none' } }, codeIn, joinBtn, scanBtn));
+    const watchBtn = h('button', {
+      class: 'btn', type: 'button', title: T('Watch without playing', 'Kijk mee zonder te spelen'),
+      onclick: () => {
+        const c = String(codeIn.value || '').replace(/\D/g, '');
+        if (c.length < 4) return App.toast(T('Enter the room code', 'Vul de kamercode in'));
+        S.go('#/watch/' + c);
+      },
+    }, T('Watch', 'Kijk mee'));
+    const joinRow = h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Got a code?', 'Code gekregen?')), h('div', { class: 'g-row', style: { maxWidth: 'none' } }, codeIn, joinBtn, watchBtn, scanBtn));
     if (!game) {
       return S.page(root, 'Online', T('Play remotely', 'Speel op afstand'), [
         h('div', { class: 'party-hero' }, S.art('online', 'ph-art'),
@@ -602,6 +620,7 @@
         ? h('button', { class: 'btn primary block lg', onclick: () => hostOnlineGroup(root, game, range) }, icon('users'), T(`Create a room (2–${range.max} players)`, `Maak een kamer (2–${range.max} spelers)`))
         : h('button', { class: 'btn primary block lg', onclick: () => hostOnline2p(root, game, false) }, icon('users'), T('Play against a friend', 'Speel tegen een vriend')),
       h('button', { class: 'btn block lg', onclick: () => hostOnline2p(root, game, true) }, icon('bolt'), T('Find an opponent', 'Zoek een tegenstander')),
+      S.tvButton ? S.tvButton(game, 'online') : null,
       joinRow,
     ], { back: () => S.go('#/online') });
   };
@@ -653,7 +672,8 @@
     S.lobbyCleanup();
     try {
       const res = await App.online.joinAny(clean);
-      const game = App.byId[res.info.game] || (res.kind === 'party' && !res.info.game ? App.byId['escape-room'] : null);
+      const gid = res.info.game || (res.kind === 'party' ? 'escape-room' : null);
+      const game = gid && App.byId[gid] ? (await App.loadGame(gid)) || App.byId[gid] : null;
       if (!game) {
         res.transport.close();
         return App.toast(T("This game isn't on this device. Update the app.", 'Dit spel staat niet op dit toestel. Werk de app bij.'));
@@ -680,4 +700,43 @@
   };
 
   S.netRange = netRange;
+
+  /* ---------- big screen and watching: js/shell/tv.js loads on first use (and while idle), these stand in ---------- */
+  const tvDef = (g) => (g && g.tv && typeof g.tv === 'object' ? g.tv : null);
+  /** 'tv' (own big-screen layout), 'board', 'race' or null. Works on lazy stubs (the tv field is in js/games/meta.js). */
+  const tvKind = (g) => (tvDef(g) ? 'tv' : ((netRange(g) || {}).kind === 'board' || (netRange(g) || {}).kind === 'race') ? netRange(g).kind : null);
+  let tvLoading = null;
+  const loadTv = () => tvLoading || (tvLoading = new Promise((done) => {
+    const s = document.createElement('script');
+    s.src = 'js/shell/tv.js';
+    s.onload = () => done(true);
+    s.onerror = () => { tvLoading = null; s.remove(); done(false); };
+    document.head.appendChild(s);
+  }).then((ok) => (ok ? App.loadScript('js/core/social.js') : false))); // tv.js uses App.social (js/core/social.js) directly
+  const later = (name) => (...args) => {
+    const own = S[name];
+    loadTv().then((ok) => (ok && S[name] !== own ? S[name](...args) : App.toast(T("This part of the app couldn't be loaded.", 'Dit deel van de app kon niet geladen worden.'))));
+  };
+  App.tv = { kind: tvKind, supports: (g) => !!tvKind(g), load: loadTv };
+  S.screens.tv = function (root, param) { root.replaceChildren(S.topbar(null)); const at = location.hash; loadTv().then(() => { if (location.hash === at && S.screens.tv.real) S.screens.tv(root, param); }); };
+  S.screens.watch = function (root, param) { root.replaceChildren(S.topbar(null)); const at = location.hash; loadTv().then(() => { if (location.hash === at && S.screens.watch.real) S.screens.watch(root, param); }); };
+  S.watchNearby = later('watchNearby');
+  /** A spectator's or a big-screen phone's room: true when tv.js takes it (it loads first if needed). */
+  S.watchRoom = (...a) => { later('watchRoom')(...a); return true; };
+  S.tvGuest = (root, game, room, backHash) => {
+    if (!tvDef(game)) return false;
+    later('tvGuest')(root, game, room, backHash);
+    return true;
+  };
+  /** "Show on big screen" for a game page. */
+  S.tvButton = (game) => (tvKind(game)
+    ? h('button', { class: 'btn block lg tv-btn', type: 'button', onclick: () => S.go('#/tv/' + game.id) }, icon('chart'), T('Show on big screen', 'Toon op groot scherm'))
+    : null);
+  // a play mode on the home screen and in #/together (js/shell/nav.js)
+  if (Array.isArray(S.modes)) {
+    const at = S.modes.findIndex((m) => m.id === 'turns');
+    S.modes.splice(at < 0 ? S.modes.length : at, 0, { id: 'tv', art: 'computer', color: 'var(--c-trivia)', title: () => T('Big screen', 'Groot scherm'), sub: () => T('A TV or laptop as the board', 'Een tv of laptop als bord'), hash: '#/tv', group: 'together' });
+  }
+  // load it ahead while idle, so a phone that joins a room for the big screen has it at once
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => loadTv(), { timeout: 5000 });
 })(window.App);

@@ -220,14 +220,20 @@
     id: 'lights-out', name: T('Lights Out', 'Lichtjes uit'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the scramble, a move limit and lights that wrap around.', 'Zandbak: speel met de bordgrootte, het husselen, een zettenlimiet en lampen die rondom doorlopen.') }],
     tune: TUNE,
     desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['m', 'par'] },
     icon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Toggle the light', 'Lamp omzetten') },
+    ],
     help: T(`<p>Tap a light to toggle it and the lights above, below, left and right of it. Turn all the lights off in as few moves as possible.</p>
       <h3>Variants</h3><ul>
       <li><b>Classic</b>: a tap toggles the light and its four neighbours (above, below, left, right).</li>
@@ -282,7 +288,7 @@
       const presses0 = made ? made.par : isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
       // more or fewer scramble taps, and as many more as the board has more squares
       const presses = free ? Math.max(1, Math.min(n * n, Math.round(presses0 * ctx.tune('mess') * (n * n) / (n0 * n0)))) : presses0;
-      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit');
+      const limit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit');
       const wrap = free && !!ctx.tune('wrap');
       const mod = kind === 'tri' ? 3 : 2;
       const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -320,6 +326,7 @@
       }
       const legend = wrap ? T('The edges wrap around: a tap at the edge also switches the lights on the other side.', 'De randen lopen rond: een tik aan de rand schakelt ook de lampen aan de overkant.') : kind === 'tri' ? T('Off, yellow, red and off again: each tap moves the lights one step on.', 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.') : kind === 'diag' ? T('A tap toggles the light and its diagonal neighbours.', 'Een tik schakelt de lamp en zijn schuine buren.') : null;
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, legend ? h('div', { class: 'lo-legend' }, legend) : '');
+      ctx.input.grid(board, 'button', { cols: n });
       render();
     },
   });

@@ -38,7 +38,11 @@
   <link rel="stylesheet" href="css/shell.css">
   <link rel="stylesheet" href="css/toy.css">
   <link rel="stylesheet" href="css/welcome.css">
+  <link rel="stylesheet" href="css/play.css">
+  <link rel="stylesheet" href="css/a11y.css">
+  <script src="locales/index.js"></script>
   <script src="js/boot.js"></script>
+  <script src="js/core/display.js"></script>
   <!-- The site and the app. tools/seo.mjs adds the page, an ItemList of every game page and the FAQ (read from the
        visible questions below) at the marker. -->
   <script type="application/ld+json">
@@ -112,7 +116,7 @@
           <a href="#wc-open-source">Open source</a>
         </nav>
         <div class="spacer"></div>
-        <button class="icon-btn lp-lang" id="wc-lang" type="button" title="Nederlands" aria-label="Nederlands" data-i18n-attr="title:lang;aria-label:lang">NL</button>
+        <button class="icon-btn lp-lang" id="wc-lang" type="button" title="Nederlands" aria-label="NL, Nederlands" data-i18n-attr="title:lang;aria-label:lang.label">NL</button>
         <a class="icon-btn" href="https://github.com/IAMichan/playdeck" rel="noopener" title="Source code on GitHub" aria-label="Source code on GitHub" data-i18n-attr="title:source;aria-label:source">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.6 9.6 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.69-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg>
         </a>
@@ -281,12 +285,14 @@ node tools/check.mjs
   <script src="js/core/modal.js"></script>
   <script src="js/core/profile.js"></script>
   <script src="js/core/progress.js"></script>
+  <script src="js/core/events.js"></script>
+  <script src="js/core/history.js"></script>
   <script src="js/core/levels.js"></script>
   <script src="js/core/duel.js"></script>
   <script src="js/core/sharecard.js"></script>
+  <script src="js/core/input.js"></script>
   <script src="js/core/context.js"></script>
   <script src="js/core/turnbased.js"></script>
-  <script src="js/vendor/qrcode.js"></script>
   <script src="js/core/qr.js"></script>
   <script src="js/core/net.js"></script>
   <script src="js/core/online.js"></script>
@@ -306,17 +312,24 @@ node tools/check.mjs
   <script src="js/shell/nav.js"></script>
   <script src="js/shell/home.js"></script>
   <script src="js/shell/view.js"></script>
+  <script src="js/shell/tutorial.js"></script>
+  <script src="js/shell/assist.js"></script>
+  <script src="js/shell/controls.js"></script>
   <script src="js/shell/results.js"></script>
   <script src="js/shell/screens.js"></script>
+  <script src="js/shell/event.js"></script>
   <script src="js/shell/levels.js"></script>
   <script src="js/shell/party.js"></script>
   <script src="js/shell/lobby.js"></script>
   <script src="js/shell/turns.js"></script>
   <script src="js/shell/settings.js"></script>
+  <script src="js/shell/backup.js"></script>
+  <script src="js/shell/display-settings.js"></script>
   <script src="js/shell/credits.js"></script>
   <script src="js/shell/make.js"></script>
   <script src="js/shell/login.js"></script>
   <script src="js/shell/welcome.js"></script>
+  <script src="js/shell/packs.js"></script>
   <script src="js/shell/main.js"></script>
 </body>
 </html>

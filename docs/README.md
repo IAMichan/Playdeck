@@ -6,9 +6,13 @@ for how to contribute.
 | Document | For | What's in it |
 |---|---|---|
 | [game-contract.md](game-contract.md) | game makers | Every field of `App.register`, all of `ctx`, levels, board games, Make, languages, quality rules |
+| [translating.md](translating.md) | translators, contributors | Translating Playdeck into other languages (Weblate or a pull request), the file format, placeholders, adding a language |
 | [multiplayer.md](multiplayer.md) | game makers | Ways to play together, the room engine, `ctx.multiplayer()`, Nearby, At your pace |
+| [game-packs.md](game-packs.md) | game makers | Community games outside the core: the pack format, its `ctx`, the protocol, the security model, limits, promoting a pack to core |
 | [architecture.md](architecture.md) | contributors | Startup order, a map of every file, routes, lazy loading, service worker, build, storage, online stack, security headers |
-| [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, test policy |
+| [accessibility.md](accessibility.md) | everyone | Colour-blind mode, high contrast, text size, reduce motion, fullscreen and keep screen on; how games take part |
+| [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, accessibility checks, test policy |
+| [good-first-issues.md](good-first-issues.md) | new contributors | Small, well-scoped starter tasks with files and acceptance criteria |
 | [releasing.md](releasing.md) | maintainers | CI workflows, required checks, how a change goes live, versions, releases and release notes |
 | [self-hosting.md](self-hosting.md) | operators | Running your own copy, with or without a backend |
 | [../server/README.md](../server/README.md) | operators | Database schema, functions per role, migrations, edge functions, Realtime |

@@ -117,7 +117,8 @@
   App.register({
     id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') }],
     tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
@@ -126,6 +127,9 @@
     players: { min: 2, max: 4 },
     icon: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 3v18M3 12h18"/><circle cx="7.5" cy="7.5" r="1.2"/><circle cx="16.5" cy="16.5" r="1.2"/>',
     bestLabel: (s) => { const v = s.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game played' : ' games played'), v + '× gespeeld') : null; },
+    controls: [
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Tap (alone)', 'Tikken (alleen)') },
+    ],
     help: T(`<p>A party game for 2 to 4 players around one device. Everyone gets their own zone, turned towards their side of the table.</p>
       <ul><li>Each round has a different task: tap when it turns green, when it says <b>RED</b> (in any colour), when the two shapes match, or at exactly 5 stars.</li>
       <li>Whoever taps right first gets a point. Too early or wrong costs a point and you're out for that round.</li>

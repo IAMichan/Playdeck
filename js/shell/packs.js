@@ -1,0 +1,155 @@
+/* Community games (game packs): games that are not (yet) part of Playdeck, installed by the player from a file or
+   an address. docs/game-packs.md has the format, the protocol and the security model.
+
+   This file is the small part that loads at startup: the list of installed packs (its own IndexedDB database,
+   'playdeck-packs', outside the app's storage: works offline, never synced), the "Community games" section on the
+   home screen and the routes. Installing and playing (js/packs/rules.js, js/packs/ui.js, css/packs.css) load the
+   first time they are needed. A pack's code never runs in this page: only in pack.html, a sandboxed frame.
+
+   Routes: #/packs (installed games, add a game) and #/pack/<id> (play). A ?pack=<address> link opens #/packs and
+   asks to install from that address, with the usual consent dialog. App.config.packs === false turns it all off. */
+(function (App) {
+  'use strict';
+  const { h, icon } = App;
+  const S = App.shell;
+  const T = App.T;
+  const on = () => !!(App.config && App.config.packs !== false);
+
+  /* ---------- storage: an IndexedDB database of its own ---------- */
+  const DB = 'playdeck-packs', STORES = ['packs', 'data'];
+  let opening = null;
+  function open() {
+    if (!self.indexedDB) return Promise.reject(new Error('no IndexedDB'));
+    if (opening) return opening;
+    opening = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => STORES.forEach((s) => { if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s); });
+      req.onsuccess = () => { const db = req.result; db.onversionchange = () => { db.close(); opening = null; }; resolve(db); };
+      req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('IndexedDB blocked'));
+    }).catch((e) => { opening = null; throw e; });
+    return opening;
+  }
+  function run(store, mode, fn) {
+    return open().then((db) => new Promise((resolve, reject) => {
+      const t = db.transaction(store, mode);
+      const req = fn(t.objectStore(store));
+      t.oncomplete = () => resolve(req ? req.result : undefined);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error('aborted'));
+    }));
+  }
+  const idb = {
+    get: (s, k) => run(s, 'readonly', (o) => o.get(k)),
+    set: (s, k, v) => run(s, 'readwrite', (o) => o.put(v, k)),
+    del: (s, k) => run(s, 'readwrite', (o) => o.delete(k)),
+    all: (s) => run(s, 'readonly', (o) => o.getAll()),
+  };
+
+  /* ---------- the installed packs ---------- */
+  let list = null; // null until read from IndexedDB
+  let loaded = null;
+  const nameOf = (m) => (App.lang === 'nl' && m.name.nl) || m.name.en;
+  const descOf = (m) => (App.lang === 'nl' && m.desc.nl) || m.desc.en;
+  function load() {
+    if (!on()) return Promise.resolve([]);
+    loaded = loaded || idb.all('packs').then((all) => {
+      list = (all || []).filter((r) => r && r.manifest && r.manifest.name && typeof r.code === 'string')
+        .sort((a, b) => nameOf(a.manifest).localeCompare(nameOf(b.manifest), App.locale));
+      return list;
+    }).catch(() => (list = []));
+    return loaded;
+  }
+  const reload = () => { loaded = null; return load(); };
+  const find = (id) => (list || []).find((r) => r.manifest.id === id) || null;
+
+  /** A pack's icon: text (emoji or letters) or a Playdeck icon by name, never markup from the pack. */
+  function packIcon(m, cls) {
+    const c = App.CATS[m.cat] ? App.CATS[m.cat].color : 'var(--accent)';
+    const named = m.icon && Object.hasOwn(App.ICONS, m.icon);
+    return h('div', { class: 'gi pack-gi ' + (cls || ''), style: { '--c': c }, 'aria-hidden': 'true' },
+      named ? icon(m.icon) : h('span', { class: 'pack-glyph' }, m.icon || nameOf(m).slice(0, 1).toUpperCase()));
+  }
+  const badge = () => h('span', { class: 'badge pack-badge' }, T('Community', 'Community'));
+
+  /* ---------- installing and playing: loaded on demand ---------- */
+  let ui = null, css = null;
+  const loadCss = () => css || (css = new Promise((resolve) => {
+    const l = h('link', { rel: 'stylesheet', href: 'css/packs.css', 'data-packs': '' });
+    l.onload = () => resolve(true);
+    l.onerror = () => { css = null; l.remove(); resolve(false); };
+    document.head.appendChild(l);
+  }));
+  function loadUi() {
+    if (ui) return ui;
+    const js = (src) => new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false; // rules.js before ui.js
+      s.onload = () => resolve(true);
+      s.onerror = () => { s.remove(); resolve(false); };
+      document.head.appendChild(s);
+    });
+    ui = Promise.all([loadCss(), js('js/packs/rules.js'), js('js/packs/ui.js')]).then((ok) => {
+      if (ok.every(Boolean) && S.packsUi) return true;
+      ui = null; // try again next time
+      return false;
+    });
+    return ui;
+  }
+  function lazy(root, go) {
+    if (!on()) return S.go('#/');
+    if (S.packsUi) return go();
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    loadUi().then((ok) => {
+      if (location.hash !== at) return;
+      if (ok) return go();
+      App.toast(T("Community games couldn't be loaded.", 'Communityspellen konden niet geladen worden.'));
+      S.go('#/');
+    });
+  }
+  S.screens = S.screens || {};
+  S.screens.packs = (root) => lazy(root, () => S.packsUi.packs(root));
+  S.screens.pack = (root, id) => lazy(root, () => S.packsUi.pack(root, id));
+  S.moreTitles = Object.assign(S.moreTitles || {}, { packs: T('Community games', 'Communityspellen'), pack: T('Community game', 'Communityspel') });
+
+  /* ---------- home screen: Community games ---------- */
+  let pending = null;
+  S.packs = {
+    on, idb, load, reload, find, nameOf, descOf, packIcon, badge,
+    list: () => list || [],
+    /** The address from a ?pack= link, once. */
+    takePending() { const u = pending; pending = null; return u; },
+    /** How many messages from packs were dropped since the start (tests, docs/game-packs.md). */
+    dropped: () => (S.packsUi ? S.packsUi.dropped() : 0),
+    /** The section on the home screen: null when packs are off or the list isn't read yet. */
+    homeSection() {
+      if (!on() || !list) return null;
+      const head = h('div', { class: 'section-h' }, h('h2', { id: 'packs-h' }, T('Community games', 'Communityspellen')),
+        h('button', { class: 'linkish more', onclick: () => S.go('#/packs') }, list.length ? T('Manage', 'Beheren') : T('Add a game', 'Spel toevoegen'), icon('arrowR')));
+      const body = list.length
+        ? h('div', { class: 'shelf-row' }, list.map((r) => h('button', { class: 'tile pack-tile', onclick: () => S.go('#/pack/' + r.manifest.id) },
+          packIcon(r.manifest), h('b', null, nameOf(r.manifest)), h('small', null, T('by ', 'door ') + r.manifest.author), badge())))
+        : h('button', { class: 'pack-invite', onclick: () => S.go('#/packs') }, S.art('dice', 'pack-invite-art'),
+          h('span', null, h('b', null, T('Try games made by others', 'Probeer spellen van anderen')),
+            h('small', null, T('They run isolated and cannot see your progress.', 'Ze draaien afgeschermd en zien je voortgang niet.'))), icon('arrowR'));
+      return h('section', { class: 'shelf pack-shelf', 'aria-labelledby': 'packs-h' }, head, body);
+    },
+  };
+
+  App.packs = S.packs;
+
+  /* ---------- start ---------- */
+  // ?pack=<address>: open the install screen for it (the same consent as always). Removed from the address at once.
+  const params = new URLSearchParams(location.search);
+  if (params.has('pack')) {
+    const u = params.get('pack');
+    params.delete('pack');
+    const q = params.toString();
+    if (on()) pending = u;
+    history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + (on() ? '#/packs' : location.hash));
+  }
+  // the home section (with its styles) once the list is read
+  if (on()) App.ready.then(() => Promise.all([load(), loadCss()])).then(() => { if (S.render) S.render(); });
+})(window.App);

@@ -100,9 +100,12 @@
     const quest = w.quests.find((q) => !q.done);
     const step = (g, i) => {
       const r = results[i];
+      // named by its visible text (WCAG 2.5.3, label in name): "Now", the name and the category or result
+      const mark = r ? h('i', r.win ? { class: 'td-mark', role: 'img', 'aria-label': T('Solved:', 'Opgelost:') } : { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x'))
+        : i === nextI ? h('i', { class: 'td-now' }, T('Now', 'Nu')) : null;
       return h('li', { class: 'td-step' + (r ? (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
-        h('button', { onclick: () => S.go('#/daily/' + g.id), 'aria-label': g.name + (r ? (r.win ? T(', solved', ', opgelost') : T(', not solved', ', niet gelukt')) : i === nextI ? T(', up next', ', nu aan de beurt') : '') },
-          h('span', { class: 'td-ic' }, S.gameIcon(g), r ? h('i', { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x')) : i === nextI ? h('i', { class: 'td-now', 'aria-hidden': 'true' }, T('Now', 'Nu')) : null),
+        h('button', { onclick: () => S.go('#/daily/' + g.id) },
+          h('span', { class: 'td-ic' }, S.gameIcon(g), mark),
           h('b', null, g.name),
           h('small', null, r ? (r.win ? PR.formatScore(g, r.score) : T('Not this time', 'Niet gelukt')) : App.catLabel(g.cat))));
     };
@@ -123,8 +126,11 @@
   function meChip() {
     const p = App.profile.active(), PR = App.progress;
     const lv = PR.levelInfo(PR.stats().xp);
-    return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), 'aria-label': T('Your profile', 'Je profiel') + ': ' + p.name },
-      App.profile.avatar(p, 34),
+    const avatar = App.profile.avatar(p, 34);
+    avatar.setAttribute('aria-hidden', 'true');
+    // named by its visible text (WCAG 2.5.3, label in name), "Your profile" as its description
+    return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), title: T('Your profile', 'Je profiel') },
+      avatar,
       h('span', { class: 'me-txt' }, h('b', null, p.name), h('small', null, T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title)),
       h('span', { class: 'progress', 'aria-hidden': 'true' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } })));
   }
@@ -171,7 +177,7 @@
   const SHELF_MAX = 12;
   /** Back and forward buttons for a sideways row, shown only for a mouse (css: .shelf-nav); touch just flicks. */
   function scrollButtons(row) {
-    const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: App.reducedMotion() ? 'auto' : 'smooth' });
     const prev = h('button', { 'aria-label': T('Scroll back', 'Terug scrollen'), onclick: () => go(-1) }, icon('back'));
     const next = h('button', { 'aria-label': T('Scroll on', 'Verder scrollen'), onclick: () => go(1) }, icon('back'));
     const sync = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
@@ -258,12 +264,15 @@
       showExtras ? extra(h('div', { class: 'home-top' },
         todayCard(),
         h('div', { class: 'home-side' },
+          S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
+          S.tournamentAlert ? S.tournamentAlert() : null,
           recent.length ? (() => { const row = h('div', { class: 'shelf-row' }, recent.map((g) => tile(g, bestLabel(g)))); return h('section', { class: 'recent-box' }, head(T('Continue playing', 'Verder spelen'), scrollButtons(row)), row); })() : null,
           featured ? featuredCard(featured) : null))) : null,
       showExtras ? extra(partyShelf(games, setFilter)) : null,
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
+      showExtras && S.packs ? extra(S.packs.homeSection()) : null,
       head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),
         h('input', { type: 'search', placeholder: T(`Search ${games.length} games…`, `Zoek in ${games.length} spellen…`), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),

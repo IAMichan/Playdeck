@@ -4,7 +4,8 @@
    to /, /sandbox.html to /sandbox (which serves sandbox.html), a folder without / gets one, and an unknown path gets the 404 page with status 404 (no SPA fallback: every app
    route is a hash route on /). Just like in the build, sw.js gets its cache version, index.html gets the games as HTML,
    and the generated files are served on the fly: the static game pages (/games/<id>/, /nl/spellen/<id>/), 404.html,
-   sitemap.xml, llms.txt, robots.txt, security.txt and the security headers. Used by the tests in CI. */
+   sitemap.xml, llms.txt, robots.txt, security.txt, the language files (locales/*.js) and the security headers. Also serves
+   packs/ (community games in development, with CORS; never part of the build). Used by the tests in CI. */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
@@ -13,6 +14,7 @@ import { renderIndex, robotsTxt, staticFiles } from './seo.mjs';
 import { securityHeaders, securityTxt } from './headers.mjs';
 import { metaSource } from './meta.mjs';
 import { fileHashes } from './hashes.mjs';
+import { localeFiles } from './i18n.mjs';
 
 const port = Number(process.argv[2] || process.env.PORT || 3000);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
@@ -21,11 +23,16 @@ const GENERATED = { '/robots.txt': robotsTxt, '/.well-known/security.txt': secur
 createServer(async (req, res) => {
   // the same security headers as dist/_headers, so a CSP violation also shows up in the tests
   for (const [k, v] of Object.entries(securityHeaders(new URL(req.url, 'http://x').pathname))) res.setHeader(k, v);
+  // community games in development (packs/<id>/, docs/game-packs.md): ?pack=http://localhost:3000/packs/<id>/ downloads
+  // them through pack-fetch.html, a sandboxed frame with an opaque origin, so they need CORS. Only served locally.
+  if (req.url.startsWith('/packs/')) { res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); }
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(body); };
   const notFound = () => send(404, types['.html'], staticFiles()['404.html']);
   let path;
   try { path = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { return notFound(); }
   if (GENERATED[path]) return send(200, types[extname(path)], GENERATED[path]());
+  // the languages (locales/index.js) and their catalogs (locales/<lang>.js), from locales/*.json (tools/i18n.mjs)
+  if (/^\/locales\/[^/]+\.js$/.test(path)) { const f = localeFiles()[path.slice(1)]; return f == null ? notFound() : send(200, types['.js'], f); }
   if (path.endsWith('/index.html')) { res.writeHead(308, { Location: path.slice(0, -10) || '/' }); return res.end(); }
   // generated pages and files, as dist/ has them (games/sudoku/index.html, sitemap.xml, ...)
   const pages = path === '/' ? {} : staticFiles();

@@ -31,10 +31,26 @@ export function sandboxCsp() {
   return sandboxMetaCsp() + "; frame-ancestors 'self'";
 }
 
-/** The headers of a path: every page gets the site's policy, except the sandbox, which gets its own. */
+/** Community games (game packs, docs/game-packs.md). pack.html runs a pack's code in a sandboxed frame without
+    allow-same-origin: inline scripts only, no eval, no network at all. pack-fetch.html runs no pack code; it only
+    downloads a pack from an address the player typed in (https, or http on this computer for developers), so the
+    app's own connect-src stays as it is. Both pages carry the same policy in a <meta> tag as well. */
+export const PACK = '/pack.html';
+export const PACK_FETCH = '/pack-fetch.html';
+export function packCsp() {
+  return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+}
+export function packFetchCsp() {
+  return "default-src 'none'; script-src 'unsafe-inline'; connect-src https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+}
+// Hosting also serves every .html page without its extension (/pack.html as /pack): both addresses get the policy.
+const OWN_CSP = { [PACK]: packCsp, [PACK_FETCH]: packFetchCsp, '/pack': packCsp, '/pack-fetch': packFetchCsp };
+for (const p of SANDBOX_PATHS) OWN_CSP[p] = sandboxCsp;
+
+/** The headers of a path: every page gets the site's policy, except the sandboxes, which get their own. */
 export function securityHeaders(path) {
   return {
-    'Content-Security-Policy': SANDBOX_PATHS.includes(path) ? sandboxCsp() : csp(),
+    'Content-Security-Policy': OWN_CSP[path] ? OWN_CSP[path]() : csp(),
     'Strict-Transport-Security': 'max-age=31536000',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
@@ -49,7 +65,7 @@ export function headersFile() {
   // the sandbox: the policy of /* is detached (!) and replaced by its own. It may be kept a while, so games made with
   // AI keep opening without a connection (a sandboxed frame is not served by the service worker).
   return '/*\n' + Object.entries(securityHeaders()).map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n'
-    + SANDBOX_PATHS.map((p) => p + '\n  ! Content-Security-Policy\n  Content-Security-Policy: ' + sandboxCsp() + '\n  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000\n').join('');
+    + Object.keys(OWN_CSP).map((p) => p + '\n  ! Content-Security-Policy\n  Content-Security-Policy: ' + OWN_CSP[p]() + '\n  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000\n').join('');
 }
 
 /** RFC 9116; Expires one year after the build, so every deploy renews it. */

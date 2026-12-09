@@ -1062,6 +1062,7 @@
     added: '2026-12-08',
     changes: [
       { by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed and size, the aim line, the limits of a shot and the length of a course.', 'Zandbak: speel met de snelheid en grootte van de bal, de richtlijn, de grenzen van een schot en de lengte van een reeks.') },
     ],
     tune: TUNE,
@@ -1097,6 +1098,13 @@
       const w = rec.get('stat:wins', 0);
       return w ? T(`${w} cleared`, `${w} opgelost`) : null;
     },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move the cannon', 'Kanon verplaatsen') },
+      { keys: ['A', 'D'], pad: ['LT', 'RT'], do: T('Turn (Shift: fine)', 'Draaien (Shift: fijn)') },
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Shoot', 'Schieten') },
+      { keys: 'R', pad: 'X', do: T('Reset', 'Opnieuw') },
+      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+    ],
     help: T(
       `<p>Place the ball anywhere in open space, drag to aim and release to shoot. Your goal is to clear <b>every coloured block in a single shot</b>.</p>
       <ul>

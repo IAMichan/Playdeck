@@ -219,8 +219,13 @@
   const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
     tags: 'othello flip discs',
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your disc', 'Leg je schijf') },
+    ],
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="9" r="2.3" fill="currentColor"/><circle cx="9" cy="15" r="2.3" fill="currentColor"/><circle cx="15" cy="15" r="2.3"/>',
     help: T(
       '<p>Place a disc so that you trap one or more of your opponent\'s discs between your new disc and another of your discs, in a straight or diagonal line. The trapped discs become yours.</p><p>The dots show where you can move. If you can\'t move, you lose your turn. When nobody can move any more, whoever has the most discs wins.</p>'
@@ -236,7 +241,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'corners', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
       { id: 'wipeout', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },
@@ -285,6 +289,7 @@
         const grid = h('div', { class: 'rv-grid board s' + S, role: 'grid', 'aria-label': T('Game board', 'Speelbord'), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
         const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell' + (api.state.b[i] === -1 ? ' hole' : ''), 'aria-label': T('Square ', 'Vak ') + 'ABCDEFGHIJ'[i % S] + (Math.floor(i / S) + 1) + (api.state.b[i] === -1 ? T(', hole', ', gat') : ''), onclick: () => api.move(i) })));
         el.appendChild(h('div', { class: 'rv' + (S > 8 ? ' wide' : '') }, grid));
+        api.ctx.input.grid(grid, '.rv-cell:not(.hole)', { start: (list) => list.findIndex((c) => !c.disabled) });
         let prev = null;
         return {
           render(s, info) {
@@ -309,6 +314,7 @@
                 d.classList.remove('flip'); void d.offsetWidth; d.classList.add('flip');
               }
               d.style.setProperty('--to', col);
+              d.dataset.sym = v; // colour-blind symbol of the owner (css/a11y.css)
               c._v = v;
             });
             prev = s.b.slice();

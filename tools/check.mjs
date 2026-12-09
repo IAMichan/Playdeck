@@ -12,6 +12,7 @@
    - the pages for search engines (tools/pages.mjs): one in English and one in Dutch per game, each with its own title;
      every category has a label and a colour (App.CATS); help only uses the HTML the static pages allow
    - README.md is up to date: the games badge, the counts and the Games table (tools/readme.mjs)
+   - locales/en.json (the translation template) and locales/nl.json are up to date with the T() calls (tools/i18n.mjs)
    - the performance budget: startup size, size per game file and per game in js/games/meta.js
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -26,6 +27,7 @@ import { catalog } from './catalog.mjs';
 import { META_FILE, gamesMeta } from './meta.mjs';
 import { readmeIsCurrent } from './readme.mjs';
 import { sandboxMetaCsp } from './headers.mjs';
+import { catalogs, templateIsCurrent } from './i18n.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
@@ -114,11 +116,22 @@ try {
   if (!readmeIsCurrent()) errors.push('README.md: the games list or a count in it is out of date. Run: node tools/readme.mjs');
 } catch (e) { errors.push('README.md (tools/readme.mjs): ' + e.message); }
 
+// translations: the template (locales/en.json) and the Dutch context (locales/nl.json) match the T() calls in js/**,
+// and every catalog (locales/<lang>.json) is valid JSON with text values (tools/i18n.mjs, docs/translating.md)
+try {
+  if (!templateIsCurrent()) errors.push('locales/en.json or locales/nl.json is out of date with the texts in the code. Run: npm run i18n');
+  for (const [l, c] of Object.entries(catalogs())) if (c.obsolete.length) warn.push(`locales/${l}.json: ${c.obsolete.length} texts are no longer in the code (npm run i18n lists them)`);
+} catch (e) { errors.push('locales (tools/i18n.mjs): ' + e.message); }
+
 /* Performance budget: Playdeck stays fast however many games it gets.
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)
    - per game: its file (loaded when the game opens) and its share of js/games/meta.js (loaded at every start)
-   Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler. */
-const BUDGET = { startup: 920 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler, and load
+   screens that are not needed at start on demand (like js/shell/stats.js and js/shell/tournament.js).
+   Startup went from 920 to about 1020 kB for accessibility and display settings before the first paint, the keyboard
+   and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators (js/core/social.js) and
+   the QR library load later: see "Lazy loading" in docs/architecture.md. */
+const BUDGET = { startup: 1040 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

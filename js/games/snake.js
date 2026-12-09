@@ -305,6 +305,10 @@
     score: { unit: 'points', better: 'max' },
     icon: '<path d="M4 17.5h8.5a3 3 0 0 0 0-6h-3a3 3 0 0 1 0-6H17"/><circle cx="19.5" cy="5.5" r="1.4"/><circle cx="4" cy="17.5" r=".6"/>',
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Steer', 'Sturen') },
+      { keys: ['Space', 'P'], pad: 'A', do: T('Start or pause', 'Starten of pauze') },
+    ],
     help: T(`<p>Steer the snake to the food. Every bite scores a point and makes the snake longer and faster.</p>
       <ul><li>Swipe across the field, or use the arrow keys or WASD.</li><li>With <b>Walls</b> you're out if you hit the edge; with <b>Wrap</b> you come out on the other side. <b>Maze</b> puts stone walls in the field.</li><li>Space or P pauses.</li></ul>
       <p><b>Variants</b></p>
@@ -317,6 +321,7 @@
     css,
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') }],
     create: CREATE,
     levels: {

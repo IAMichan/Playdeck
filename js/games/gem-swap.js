@@ -13,6 +13,7 @@
   .gs-t.still { transition: none; }
   .gs-t svg { position: absolute; inset: 8%; width: 84%; height: 84%; overflow: visible; transition: transform .12s; }
   .gs-t.sel svg { transform: scale(1.16); filter: drop-shadow(0 0 6px rgba(255, 255, 255, .9)); }
+  .gs-t.sel.held { outline: 3px dashed var(--hi, #F2C641); outline-offset: -3px; border-radius: 30%; }
   .gs-t.hint svg { animation: gshint .7s ease-in-out 2; }
   .gs-t.pop svg { animation: gspop .22s ease-in forwards; }
   .gs-t.born svg { animation: pop .25s var(--ease); }
@@ -61,14 +62,19 @@
   App.register({
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
     tune: TUNE,
     tags: 'match 3 drie op een rij edelstenen wisselen gems swap combo cascade',
     daily: true,
     score: { unit: 'points', better: 'max' },
     icon: '<path d="M7 3l4 4.5L7 12 3 7.5z"/><circle cx="17" cy="7.5" r="3.6"/><rect x="3.5" y="14" width="7" height="7" rx="1.5"/><path d="M17 13.5l4 7h-8z"/>',
     bestLabel: (rec) => { const v = rec.get('best:moves', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move the cursor', 'Cursor verplaatsen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick up the gem; the next arrow swaps it', 'Steen oppakken; de volgende pijl wisselt hem') },
+      { keys: 'Shift+Arrows', do: T('Swap right away', 'Meteen wisselen') },
+    ],
     help: T(`<p>Swap two neighbouring gems by swiping, or by tapping one gem and then the other. A swap only counts when it makes a row or column of <b>three or more</b> of the same gem.</p>
       <p>Matched gems disappear, the rest fall down and new gems drop in. Chain reactions score more and more points.</p>
       <h3>Special gems</h3><ul><li><b>Four in a row</b> makes a striped gem. When it goes, it clears its whole row or column.</li><li><b>Five in a row</b>, or an <b>L or T shape</b>, makes a bomb. It blows up everything around it, and you can swap a bomb with any gem to set it off.</li></ul>
@@ -371,14 +377,17 @@
         else { select(d.c); ctx.sfx.tap(); }
       });
       ctx.on(board, 'touchmove', (e) => e.preventDefault(), { passive: false });
-      // keyboard: arrows move a cursor, Enter picks up/swaps
+      // keyboard: arrows move a cursor, Enter picks up the gem (or Shift+arrow) and the next arrow swaps
+      let held = false;
+      const hold = (v) => { held = v; const g = sel && at(sel[0], sel[1]); if (g) g.el.classList.toggle('held', v); };
       ctx.keys((e) => {
         const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        if ((e.key === 'Enter' || e.key === ' ') && sel) { e.preventDefault(); hold(!held); ctx.sfx.tap(); return; }
         if (dirs[e.key]) {
           e.preventDefault();
           const cur = sel || [3, 3];
           const nx = Math.max(0, Math.min(N - 1, cur[0] + dirs[e.key][0])), ny = Math.max(0, Math.min(N - 1, cur[1] + dirs[e.key][1]));
-          if (e.shiftKey && sel) { select(null); trySwap(cur, [nx, ny]); } else select([nx, ny]);
+          if ((e.shiftKey || held) && sel) { hold(false); select(null); trySwap(cur, [nx, ny]); } else select([nx, ny]);
         }
       });
 

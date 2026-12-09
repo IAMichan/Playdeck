@@ -281,6 +281,7 @@
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }],
     desc: T('Say a word that fits the card and pass the phone before the potato blows!', 'Zeg een woord dat bij de kaart past en geef de telefoon door voordat de aardappel ontploft!'),
     tags: 'party pass the parcel bomb fuse words category letters group feest doorgeven bom lont woorden categorie letters groep kinderen kids family familie',
     badge: T('New', 'Nieuw'),
@@ -298,6 +299,10 @@
     online: false,
     async: false,
     surprise: false, // needs a group: not for 'Surprise me'
+    controls: [
+      { keys: ['Space', 'Enter', 'Right'], pad: 'A', do: T('Pass the potato', 'Aardappel doorgeven') },
+      { keys: 'Esc', do: T('Stop the round', 'Ronde stoppen') },
+    ],
     help: T(`<p>A loud party game for 2 to 12 players and one phone. Sit in a circle in the order the players are listed.</p>
       <ul><li>Every round shows a <b>card</b>: a category (<i>something yellow</i>), a first letter or a letter combination (<i>…ER…</i>).</li>
       <li>Holding the phone? Say a word that fits, out loud, tap <b>Pass!</b> and hand the phone to the next player. No repeating words that were already said this round.</li>
@@ -349,15 +354,10 @@
       }
 
       /* ---------- screen awake while the fuse burns (only inside this game) ---------- */
-      let lock = null;
+      let unhold = null; // the shared screen wake lock (js/core/display.js App.wake)
       function wake(on) {
-        if (on && !lock && navigator.wakeLock) {
-          lock = 'pending';
-          navigator.wakeLock.request('screen').then((l) => { if (lock === 'pending') lock = l; else l.release().catch(() => {}); }, () => { lock = null; });
-        } else if (!on && lock) {
-          if (lock !== 'pending') lock.release().catch(() => {});
-          lock = null;
-        }
+        if (on && !unhold) unhold = App.wake.hold();
+        else if (!on && unhold) { unhold(); unhold = null; }
       }
       /* the running round: { pass, abort, vis, kill } */
       let live = null;

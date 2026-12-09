@@ -52,6 +52,21 @@
     return loading[id];
   };
 
+  /** A script that is not needed for the first screen, once (a failed load can be retried). Resolves to true when
+      loaded. The service worker precaches these too, so they work offline. */
+  const scripts = {};
+  App.loadScript = (src) => scripts[src] || (scripts[src] = new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => resolve(true);
+    // quietly: a page that navigates away (or goes offline before the cache has it) cancels it; the next use tries again
+    s.onerror = () => { s.remove(); delete scripts[src]; resolve(false); };
+    document.head.appendChild(s);
+  }));
+  /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
+     tools/check.mjs): reactions and spectators for rooms. Everything that uses App.social checks that it is there. */
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => App.loadScript('js/core/social.js'), { timeout: 4000 });
+
   /** Load some games ahead, one by one while the browser is idle (recently played, featured). */
   App.preloadGames = function (ids) {
     const todo = ids.filter((id) => App.byId[id] && !App.loaded(App.byId[id]));
@@ -64,10 +79,21 @@
   const sort = () => App.games.sort((a, b) => (a.order ?? rank[a.id] ?? 999) - (b.order ?? rank[b.id] ?? 999));
   const usable = meta && Array.isArray(meta.ids) && Array.isArray(meta.en) && meta.ids.length === list.length && meta.ids.every((id, i) => id === list[i]);
 
+  /** A language with a catalog (js/core/i18n.js): meta.js only has English and Dutch, so its texts are looked up. */
+  const tr = App.lang !== 'en' && App.lang !== 'nl' && App.i18n ? App.i18n.tr : null;
+  const translated = (m) => {
+    const g = Object.assign({}, m);
+    ['name', 'desc', 'badge', 'tags'].forEach((k) => { if (typeof g[k] === 'string') g[k] = tr(g[k]); });
+    if (Array.isArray(g.achievements)) g.achievements = g.achievements.map((a) => Object.assign({}, a, { name: tr(a.name), desc: tr(a.desc) }));
+    if (Array.isArray(g.changes)) g.changes = g.changes.map((c) => Object.assign({}, c, { what: tr(c.what) }));
+    if (g.levels && Array.isArray(g.levels.worlds)) g.levels = Object.assign({}, g.levels, { worlds: g.levels.worlds.map((w) => (Array.isArray(w) ? [tr(w[0])].concat(w.slice(1)) : w)) });
+    return g;
+  };
+
   if (usable) {
     const local = meta[App.lang] || {};
     meta.en.forEach((m) => {
-      const g = Object.assign({}, m, App.lang === 'en' ? null : local[m.id]);
+      const g = tr ? translated(m) : Object.assign({}, m, App.lang === 'en' ? null : local[m.id]);
       App.games.push(g);
       App.byId[g.id] = g;
     });

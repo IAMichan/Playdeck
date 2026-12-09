@@ -13,12 +13,14 @@
       group 'together' = play with other people; 'more' = other places to find games. */
   S.modes = [
     { id: 'party', art: 'trophy', color: 'var(--c-cards)', title: () => T('Game night', 'Spelavond'), sub: () => T('2 to 8 players, one device', '2 tot 8 spelers, één toestel'), hash: '#/party', group: 'together' },
+    { id: 'tournament', art: 'flag', color: 'var(--c-board)', title: () => T('Tournament', 'Toernooi'), sub: () => T('3 to 16 players, knockout or league', '3 tot 16 spelers, knock-out of competitie'), hash: '#/tournament', group: 'together' },
     { id: 'nearby', art: 'nearby', color: 'var(--c-words)', title: () => T('Nearby', 'Dichtbij'), sub: () => T('Phones side by side, no internet', 'Telefoons naast elkaar, zonder internet'), hash: '#/nearby', group: 'together' },
     { id: 'online', art: 'online', color: 'var(--c-logic)', title: () => 'Online', sub: () => (App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden')), hash: '#/online', group: 'together' },
     { id: 'turns', art: 'clock', color: 'var(--c-board)', title: () => T('At your pace', 'Op je gemak'), sub: () => T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), hash: '#/turns', group: 'together', count: () => (S.turns ? S.turns.count() : 0) },
     { id: 'groups', art: 'groups', color: 'var(--c-trivia)', title: () => T('Groups', 'Groepen'), sub: () => { const n = App.online.groups.cached().length; return n ? T(n === 1 ? '1 group' : n + ' groups', n === 1 ? '1 groep' : n + ' groepen') + T(' · your leaderboards', ' · jullie ranglijsten') : T('Family, class or friends', 'Familie, klas of vrienden'); }, hash: '#/groups', group: 'together' },
     { id: 'friends', art: 'friends', color: 'var(--c-arcade)', title: () => T('Friends', 'Vrienden'), sub: () => T('Rivals and leaderboards', 'Rivalen en ranglijsten'), hash: '#/friends', group: 'together' },
     { id: 'build', art: 'sparkle', color: 'var(--p-yellow)', title: () => T('Build with AI', 'Bouwen met AI'), sub: () => T('Describe a game, play it right away', 'Beschrijf een spel, speel het meteen'), hash: '#/build', group: 'more' },
+    { id: 'replays', art: 'play', color: 'var(--c-cards)', title: () => T('Replays', 'Herhalingen'), sub: () => T('Watch your board games again', 'Kijk je bordspellen terug'), hash: '#/replay', group: 'more' },
     { id: 'gallery', art: 'star', color: 'var(--c-puzzle)', title: () => T('Gallery', 'Galerij'), sub: () => T('Puzzles and maps made by players', 'Puzzels en kaarten van spelers'), hash: '#/gallery', group: 'more' },
   ];
 
@@ -64,7 +66,7 @@
       const turns = S.turns ? S.turns.count() : 0;
       const next = h('nav', { class: 'tabbar', 'aria-label': T('Main menu', 'Hoofdmenu') },
         TABS.map((t) => h('a', { href: t.hash, class: t === tab ? 'on' : '', 'aria-current': t === tab ? 'page' : null,
-          onclick: (e) => { if (t === tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } } },
+          onclick: (e) => { if (t === tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' }); } } },
         icon(t.icon), h('span', null, t.label()),
         t.hash === '#/together' && turns ? h('i', { class: 'tab-dot', 'aria-label': T('Your move', 'Jij bent aan zet') }) : null)));
       if (bar) bar.replaceWith(next); else document.body.appendChild(next);

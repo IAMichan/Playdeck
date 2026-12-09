@@ -1,0 +1,286 @@
+import { test, expect } from '@playwright/test';
+import { watchErrors, skipIntros } from './helpers.mjs';
+
+/* Accessibility and display (js/core/display.js, js/shell/display-settings.js, css/a11y.css, docs/accessibility.md). */
+
+const root = (page, name) => page.evaluate((n) => document.documentElement.getAttribute(n), name);
+const setDisplay = (page, v) => page.addInitScript((v) => localStorage.setItem('playdeck:display', JSON.stringify(v)), v);
+
+async function openSettings(page) {
+  await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
+  await expect(page.locator('.modal [data-display="cb"]')).toBeVisible();
+}
+
+test('every setting applies at once and survives a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./');
+  const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.brand')).fontSize));
+  const muted = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--muted').trim());
+  await openSettings(page);
+  const m = page.locator('.modal');
+  await m.locator('[data-display="cb"] label.toggle').click();
+  await m.locator('[data-display="contrast"] label.toggle').click();
+  await m.locator('[data-display="text"] button[data-v="3"]').click();
+  await m.locator('[data-display="motion"] button[data-v="reduce"]').click();
+  await m.locator('[data-display="wake"] label.toggle').click();
+  await expect(m.locator('[data-display="text"] button[data-v="3"]')).toHaveAttribute('aria-pressed', 'true');
+
+  const check = async () => {
+    expect(await root(page, 'data-cb')).toBe('on');
+    expect(await root(page, 'data-contrast')).toBe('more');
+    expect(await root(page, 'data-text')).toBe('3');
+    expect(await root(page, 'data-motion')).toBe('reduce');
+    const s = await page.evaluate(() => ({
+      brand: parseFloat(getComputedStyle(document.querySelector('.brand')).fontSize),
+      muted: getComputedStyle(document.documentElement).getPropertyValue('--muted').trim(),
+      ts: getComputedStyle(document.documentElement).getPropertyValue('--pd-ts').trim(),
+      reduced: App.reducedMotion(),
+      display: App.display.get(),
+    }));
+    expect(s.ts).toBe('1.45');
+    expect(s.brand).toBeCloseTo(bodySize * 1.45, 0);
+    expect(s.muted).not.toBe(muted);
+    expect(s.reduced).toBe(true);
+    expect(s.display).toMatchObject({ cb: true, contrast: true, text: 3, motion: 'reduce', wake: true });
+  };
+  await check();
+  await page.reload();
+  await check();
+  // stored per device: never synced to the cloud, and kept when progress is cleared
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('playdeck:display')).cb)).toBe(true);
+
+  // back to the defaults: the attributes go away again
+  await page.evaluate(() => App.display.set(App.display.DEFAULTS));
+  for (const a of ['data-cb', 'data-contrast', 'data-text', 'data-motion']) expect(await root(page, a)).toBeNull();
+  expect(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.brand')).fontSize))).toBeCloseTo(bodySize, 0);
+  expect(errors).toEqual([]);
+});
+
+test('reduce motion: On and Off override the system setting, also in the CSS and for confetti', async ({ page }) => {
+  await skipIntros(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await setDisplay(page, { motion: 'reduce' });
+  await page.goto('./');
+  const anim = () => page.evaluate(() => (parseFloat(getComputedStyle(document.querySelector('.card')).animationDuration) < 0.001 ? 'off' : 'on'));
+  expect(await page.evaluate(() => App.reducedMotion())).toBe(true);
+  expect(await anim()).toBe('off'); // the global reduced-motion block in css/app.css now applies
+  await page.evaluate(() => App.confetti());
+  await expect(page.locator('canvas.confetti')).toHaveCount(0);
+
+  // the system asks for less motion, the player wants it anyway
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => App.display.set({ motion: 'full' }));
+  expect(await page.evaluate(() => App.reducedMotion())).toBe(false);
+  expect(await anim()).toBe('on');
+  await page.evaluate(() => App.confetti());
+  await expect(page.locator('canvas.confetti')).toHaveCount(1);
+
+  // System follows the device again
+  await page.evaluate(() => App.display.set({ motion: 'system' }));
+  // WebKit can take a moment to report the emulated system setting
+  await expect.poll(() => page.evaluate(() => App.reducedMotion())).toBe(true);
+  await expect.poll(anim).toBe('off');
+});
+
+test('colour-blind mode puts symbols on Codebreaker pegs', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await setDisplay(page, { cb: true });
+  await page.goto('./#/codebreaker');
+  const palette = page.locator('.ck-palette button');
+  await expect(palette.first()).toBeVisible();
+  const imgs = await palette.evaluateAll((bs) => bs.map((b) => getComputedStyle(b).backgroundImage));
+  expect(imgs.length).toBeGreaterThanOrEqual(4);
+  imgs.forEach((i) => expect(i).toContain('data:image/svg+xml'));
+  expect(new Set(imgs).size).toBe(imgs.length); // a different symbol per colour
+  await palette.nth(1).click();
+  const peg = page.locator('.ck-row.cur .ck-peg.f').first();
+  await expect(peg).toHaveAttribute('data-sym', '1');
+  expect(await peg.evaluate((p) => getComputedStyle(p).backgroundImage)).toBe(imgs[1]);
+
+  // without the mode: colour only, as before
+  await page.evaluate(() => App.display.set({ cb: false }));
+  expect(await palette.first().evaluate((b) => getComputedStyle(b).backgroundImage)).toBe('none');
+  expect(errors).toEqual([]);
+});
+
+test('colour-blind mode puts a symbol per player on Four in a Row discs and chips', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await setDisplay(page, { cb: true });
+  await page.goto('./#/four-in-a-row/level/1');
+  await page.locator('.v4-col').nth(3).click();
+  const mine = page.locator('.v4-disc[data-sym="0"]').first();
+  await expect(mine).toBeVisible();
+  await expect(page.locator('.v4-disc[data-sym="1"]').first()).toBeVisible(); // the computer answers
+  const [a, b] = await Promise.all(['0', '1'].map((s) => page.locator(`.v4-disc[data-sym="${s}"]`).first().evaluate((d) => getComputedStyle(d).backgroundImage)));
+  expect(a).toContain('data:image/svg+xml');
+  expect(b).toContain('data:image/svg+xml');
+  expect(a).not.toBe(b);
+  const chips = await page.locator('.tb-player .sw').evaluateAll((s) => s.map((x) => getComputedStyle(x).backgroundImage));
+  expect(chips).toEqual([a, b]);
+  expect(errors).toEqual([]);
+});
+
+test('word games use orange and blue for right and close letters in colour-blind mode', async ({ page }) => {
+  await skipIntros(page);
+  await setDisplay(page, { cb: true });
+  await page.goto('./');
+  const c = await page.evaluate(() => {
+    const kb = document.body.appendChild(App.h('div', { class: 'kb' }, App.h('button', { class: 'hit' }, 'A'), App.h('button', { class: 'near' }, 'B')));
+    const [hit, near] = Array.from(kb.children).map((b) => getComputedStyle(b).backgroundColor);
+    kb.remove();
+    return { hit, near };
+  });
+  expect(c.hit).toBe('rgb(245, 121, 58)');
+  expect(c.near).toBe('rgb(133, 192, 249)');
+});
+
+test.describe('largest text on a 360 px phone', () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+  for (const lang of ['en', 'nl']) {
+    test(`home, settings and a game do not scroll sideways (${lang})`, async ({ page }) => {
+      await skipIntros(page);
+      await setDisplay(page, { text: 3 });
+      await page.addInitScript((l) => localStorage.setItem('playdeck:lang', JSON.stringify(l)), lang);
+      await page.goto('./');
+      await expect(page.locator('#app .topbar')).toBeVisible();
+      const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      expect(await wide(), 'home').toBeLessThanOrEqual(1);
+      await page.evaluate(() => App.shell.openSettings());
+      await expect(page.locator('.modal [data-display="text"]')).toBeVisible();
+      expect(await wide(), 'settings').toBeLessThanOrEqual(1);
+      const box = await page.locator('.modal').evaluate((m) => ({ over: m.scrollWidth - m.clientWidth, right: m.getBoundingClientRect().right }));
+      expect(box.over, 'settings dialog').toBeLessThanOrEqual(1);
+      expect(box.right).toBeLessThanOrEqual(360);
+      // every row stays inside the dialog
+      const rows = await page.locator('.modal .settings-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).map((r) => r.textContent.slice(0, 40)));
+      expect(rows).toEqual([]);
+      // and a game with a score bar (its labels must not push past the edge)
+      await page.goto('./#/solitaire');
+      await expect(page.locator('.g-bar')).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(await wide(), 'solitaire').toBeLessThanOrEqual(1);
+    });
+  }
+});
+
+// @chromium-only: the iPhone emulation has no Fullscreen API to stub (and correctly shows no button, see the next test)
+test('the fullscreen button asks for full screen, and is only in a game @chromium-only', async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript(() => {
+    window.__fs = [];
+    for (const k of ['fullscreenEnabled', 'webkitFullscreenEnabled']) Object.defineProperty(Document.prototype, k, { configurable: true, get: () => true });
+    Element.prototype.requestFullscreen = function () { window.__fs.push(this === document.documentElement ? 'html' : this.tagName); return Promise.resolve(); };
+  });
+  await page.goto('./#/sudoku');
+  const btn = page.locator('.game-top .fs-btn');
+  await expect(btn).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-label', 'Full screen');
+  await btn.click();
+  expect(await page.evaluate(() => window.__fs)).toEqual(['html']);
+  // not on the home screen
+  await page.goto('./#/');
+  await expect(page.locator('.fs-btn')).toHaveCount(0);
+});
+
+test('no fullscreen button where the browser cannot go full screen', async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript(() => ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach((k) => Object.defineProperty(Document.prototype, k, { configurable: true, get: () => false })));
+  await page.goto('./#/sudoku');
+  await expect(page.locator('.game-top .icon-btn[aria-label="How to play"]')).toBeVisible();
+  await expect(page.locator('.fs-btn')).toHaveCount(0);
+});
+
+test('keep screen on holds one wake lock during a game and lets go after it', async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript(() => {
+    window.__wake = { asked: 0, released: 0 };
+    const fake = { request: () => { window.__wake.asked++; const l = new EventTarget(); l.release = () => { window.__wake.released++; return Promise.resolve(); }; return Promise.resolve(l); } };
+    Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => fake });
+  });
+  await setDisplay(page, { wake: true });
+  await page.goto('./#/sudoku');
+  await expect.poll(() => page.evaluate(() => window.__wake.asked)).toBe(1);
+  expect(await page.evaluate(() => App.wake.active())).toBe(true);
+  // a restart keeps the same lock
+  await page.locator('.game-top .icon-btn[aria-label="Restart"]').click();
+  await page.waitForTimeout(50);
+  expect(await page.evaluate(() => window.__wake)).toEqual({ asked: 1, released: 0 });
+  await page.locator('.game-top .icon-btn[aria-label="Back"]').click();
+  await expect.poll(() => page.evaluate(() => window.__wake.released)).toBe(1);
+  expect(await page.evaluate(() => App.wake.held())).toBe(false);
+
+  // off: no lock in a game
+  await page.evaluate(() => App.display.set({ wake: false }));
+  await page.evaluate(() => App.shell.go('#/sudoku'));
+  await expect(page.locator('.game-top')).toBeVisible();
+  await page.waitForTimeout(100);
+  expect(await page.evaluate(() => window.__wake.asked)).toBe(1);
+});
+
+test('the keep-screen-on button in a game toggles the setting and the lock', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.addInitScript(() => {
+    window.__wake = { asked: 0, released: 0 };
+    const fake = { request: () => { window.__wake.asked++; const l = new EventTarget(); l.release = () => { window.__wake.released++; return Promise.resolve(); }; return Promise.resolve(l); } };
+    Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => fake });
+  });
+  await page.goto('./#/sudoku');
+  const btn = page.locator('.game-top .wake-btn');
+  await expect(btn).toBeVisible();
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => window.__wake.asked)).toBe(1);
+  expect(await page.evaluate(() => App.display.get().wake)).toBe(true);
+  await btn.click();
+  await expect(btn).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => page.evaluate(() => window.__wake.released)).toBe(1);
+  expect(await page.evaluate(() => App.display.get().wake)).toBe(false);
+
+  // the game's Settings dialog has both buttons too (on phones the top bar has no room for this one)
+  await page.locator('.game-top .icon-btn[aria-label="Game settings"]').click();
+  const wk = page.locator('.modal .gs-display .gd-wake');
+  await expect(wk).toHaveAttribute('aria-pressed', 'false');
+  await wk.click();
+  await expect(wk).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => page.evaluate(() => window.__wake.asked)).toBe(2);
+  expect(errors).toEqual([]);
+});
+
+test('no keep-screen-on button where the browser has no wake lock', async ({ page }) => {
+  await skipIntros(page);
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'wakeLock', { configurable: true, get: () => undefined }));
+  await page.goto('./#/sudoku');
+  await expect(page.locator('.game-top .icon-btn[aria-label="How to play"]')).toBeVisible();
+  await expect(page.locator('.wake-btn')).toHaveCount(0);
+  await page.evaluate(() => App.shell.openSettings());
+  await expect(page.locator('.modal [data-display="cb"]')).toBeVisible();
+  await expect(page.locator('.modal [data-display="wake"]')).toHaveCount(0);
+});
+
+test('high contrast looks right in light and dark', async ({ page }) => {
+  await skipIntros(page);
+  await setDisplay(page, { contrast: true });
+  for (const scheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto('./');
+    await expect(page.locator('#app .topbar')).toBeVisible();
+    const c = await page.evaluate(() => {
+      const rgb = (s) => s.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = (s) => { const [r, g, b] = rgb(s).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const probe = document.body.appendChild(App.h('span', { style: { color: 'var(--muted)', background: 'var(--surface)' } }, 'x'));
+      const cs = getComputedStyle(probe), bg = getComputedStyle(document.body).backgroundColor;
+      const a = lum(cs.color), b = lum(cs.backgroundColor.startsWith('rgba(0, 0, 0, 0)') ? bg : cs.backgroundColor);
+      probe.remove();
+      return { ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), theme: document.documentElement.dataset.theme || '' };
+    });
+    expect(c.theme).toBe(scheme);
+    expect(c.ratio, scheme).toBeGreaterThanOrEqual(7); // WCAG AAA for the muted text
+  }
+});

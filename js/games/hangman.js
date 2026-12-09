@@ -209,6 +209,7 @@
     id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with lives, the time race and word lengths.', 'Zandbak: speel met levens, de tijdrace en woordlengtes.') }],
     tune: TUNE,
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
@@ -218,6 +219,11 @@
     players: { min: 1, max: 2 },
     icon: '<path d="M4 21h9M7 21V3h9v3"/><circle cx="16" cy="9" r="2.5"/><path d="M16 11.5v5M13.5 14h5M16 16.5l-2 3M16 16.5l2 3"/>',
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' guessed', w + ' geraden') : null; },
+    controls: [
+      { keys: 'A-Z', do: T('Guess a letter', 'Letter raden') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a letter on the screen', 'Kies een letter op het scherm') },
+      { keys: 'Enter', pad: 'A', do: T('Guess that letter', 'Die letter raden') },
+    ],
     help: T(`<p>Guess the word by picking letters. Every letter that isn't in the word draws a line on the gallows. After <b>10 mistakes</b> the game is over.</p>
       <ul><li>The category above the gallows is your hint.</li><li>Your score is the number of mistakes: the fewer, the better.</li>
       <li>Play together: player 1 thinks of a word, player 2 guesses.</li><li>Type on your keyboard or tap the letters.</li></ul>

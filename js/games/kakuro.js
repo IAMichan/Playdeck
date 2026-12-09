@@ -223,6 +223,7 @@
   }
 
   const css = `
+  .pad button.pen { outline: 3px solid var(--hi, #F2C641); outline-offset: -4px; }
   .kakuro { --kk-line: color-mix(in srgb, var(--ill-ink) 25%, var(--p-paper)); --kk-sh: var(--ill-shadow); display: grid; grid-template-columns: repeat(var(--b), 1fr); width: min(100%, 470px); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 6px; overflow: hidden; background: var(--ill-ink); gap: 1px; color: var(--ill-ink);
     box-shadow: 0 4px 0 var(--kk-sh), 6px 8px 0 -2px var(--p-cream), 6px 8px 0 0 var(--ill-ink); margin-bottom: 8px; user-select: none; -webkit-user-select: none; }
   [data-theme="dark"] .kakuro { --kk-sh: rgba(0, 0, 0, .55); }
@@ -478,6 +479,7 @@
     id: 'kakuro',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail. Undo in the top bar.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen. Ongedaan maken in de bovenbalk.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the grid size, a head start, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de roostergrootte, een voorsprong, toegestane fouten, een tijdslimiet en rode markeringen.') }],
     tune: TUNE,
     name: T('Kakuro', 'Kakuro'),
@@ -486,6 +488,8 @@
     tags: 'kakuro cross sums kruissommen sommen rekenen number logic puzzle',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['time', 'mis'] }, // Zen: no clock and no mistake count (Kakuro has no fail state)
+    undo: true, hints: true, // the shell's Undo and Hint buttons
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><path d="M3.5 3.5l5.7 5.7"/><path d="M15.5 7h3"/>',
     art: '<rect x="1" y="1" width="46" height="46" rx="11" fill="#7B5CC8" stroke="#231F2A" stroke-width="2"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>' +
       '<ellipse cx="24" cy="41.5" rx="15" ry="2.6" fill="rgba(35,31,42,.24)"/>' +
@@ -502,6 +506,16 @@
       '<path d="M22.6 32.2c2.6-.8 3.8 1.6 1.6 2.6 2.6.2 2.2 3.6-.6 3.2" fill="none" stroke="#3A78C9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<path d="M35.6 32v6M33.2 36h3.8M33.3 36l2.3-4" fill="none" stroke="#3A78C9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     bestLabel: (s) => { const v = s.get('best:normal', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a cell', 'Kies een vakje') },
+      { keys: '1-9', do: T('Write a digit', 'Cijfer invullen') },
+      { pad: ['LT', 'RT'], do: T('Choose a digit on the pad', 'Kies een cijfer op het toetsenblok') },
+      { pad: 'A', do: T('Write that digit', 'Dat cijfer invullen') },
+      { keys: ['Backspace', '0'], pad: 'X', do: T('Erase', 'Wissen') },
+      { keys: 'N', pad: 'Y', do: T('Notes on or off', 'Notities aan of uit') },
+      { keys: 'C', do: T('Show the combinations', 'Combinaties tonen') },
+      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+    ],
     help: T(`<p>Fill every white cell with a digit from 1 to 9. The number in a dark cell is a clue: the digits in the run to its <b>right</b> (top number) or <b>below</b> it (bottom number) must add up to it.</p>
       <p>A digit can appear only once in each run. Every puzzle has exactly one solution.</p>
       <h3>How to play</h3><ul>
@@ -603,8 +617,9 @@
       ctx.range(9).forEach((k) => pad.appendChild(h('button', { 'aria-label': String(k + 1), onclick: () => input(k + 1) }, String(k + 1))));
       const notesBtn = ctx.btn(T('Notes', 'Notities'), () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
       const comboBtn = ctx.btn(T('Combos', 'Combi’s'), () => { showCombos = !showCombos; ctx.setSetting('combos', showCombos); if (showCombos) st.combos = true; render(); persist(); }, '', 'chart');
-      const tools = h('div', { class: 'g-row kakuro-tools' },
-        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, comboBtn, ctx.btn('Hint', hint, '', 'bulb'));
+      const tools = h('div', { class: 'g-row kakuro-tools' }, ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, comboBtn);
+      ctx.onUndo(doUndo);
+      ctx.onHint(hint);
       if (showCombos) st.combos = true;
 
       const runMask = (k) => runs[k].cells.reduce((m, i) => m | (st.grid[i] ? 1 << st.grid[i] : 0), 0);
@@ -632,6 +647,7 @@
         }) : [h('div', { class: 'kakuro-none' }, T('Tip: tap Combos to see which digits fit the selected runs.', 'Tip: tik op Combi’s om te zien welke cijfers in de gekozen reeksen passen.'))]));
         const mis = free ? ctx.tune('mis') : 11;
         bar.set('mis', mis < 11 ? st.mistakes + '/' + mis : st.mistakes);
+        ctx.canUndo(undo.length > 0 && !st.done);
       }
 
       function input(x) {
@@ -664,9 +680,9 @@
       }
       function doUndo() { const u = undo.pop(); if (!u || st.done) return; st.grid[u.i] = u.v; st.notes[u.i] = u.n; sel = u.i; render(); persist(); }
       function hint() {
-        if (st.done) return;
+        if (st.done) return false;
         const i = st.grid[sel] !== st.solution[sel] ? sel : whites.find((k) => st.grid[k] !== st.solution[k]);
-        if (i == null) return;
+        if (i == null) return false;
         sel = i; st.hints++;
         const keep = notesMode; notesMode = false; input(st.solution[i]); notesMode = keep;
       }
@@ -691,7 +707,7 @@
       }
 
       ctx.keys((e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo(); return; }
+        if (e.metaKey || e.ctrlKey || e.altKey) return; // Ctrl/Cmd+Z: the shell's Undo
         if (/^[1-9]$/.test(e.key)) input(+e.key);
         else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') input(0);
         else if (e.key === 'n' || e.key === 'N') notesBtn.click();
@@ -701,6 +717,15 @@
           const [dr, dc] = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
           sel = step(sel, dr, dc); render();
         }
+      });
+
+      // controller: LT/RT choose a digit on the pad below, A writes it (X erases, Y notes: see controls)
+      let pen = 0;
+      const showPen = () => [...pad.children].forEach((b, k) => b.classList.toggle('pen', k === pen));
+      ctx.input.on((a) => {
+        if (a.action === 'prev' || a.action === 'next') { pen = (pen + (a.action === 'next' ? 1 : 8)) % 9; showPen(); return; }
+        if (a.action === 'confirm' && a.pad) { showPen(); input(pen + 1); return; }
+        return false;
       });
 
       root.append(bar, seg ? h('div', { class: 'g-row' }, seg) : '', board, comboEl, tools, pad);

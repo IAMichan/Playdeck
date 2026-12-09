@@ -5,7 +5,8 @@
    except that sw.js gets its cache version (tools/version.mjs) and index.html gets the games as plain HTML
    for search engines (tools/seo.mjs). Generated next to them (none of it is in the repository):
    - a static page per game in English and Dutch, the two game hubs, 404.html, sitemap.xml and llms.txt (tools/pages.mjs)
-   - robots.txt (tools/seo.mjs), _headers and .well-known/security.txt (tools/headers.mjs) */
+   - robots.txt (tools/seo.mjs), _headers and .well-known/security.txt (tools/headers.mjs)
+   - locales/index.js and a locales/<lang>.js per translated language (tools/i18n.mjs) */
 import { cpSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { root, siteVersion, swSource } from './version.mjs';
@@ -13,14 +14,17 @@ import { renderIndex, robotsTxt, staticFiles } from './seo.mjs';
 import { headersFile, securityTxt } from './headers.mjs';
 import { META_FILE, metaSource } from './meta.mjs';
 import { fileHashes } from './hashes.mjs';
+import { localeFiles } from './i18n.mjs';
 
 const dist = join(root, 'dist');
-export const SITE = ['index.html', 'sandbox.html', 'over', 'sw.js', 'manifest.webmanifest', 'css', 'fonts', 'js', 'icons', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
+export const SITE = ['index.html', 'sandbox.html', 'pack.html', 'pack-fetch.html', 'over', 'sw.js', 'manifest.webmanifest', 'css', 'fonts', 'js', 'icons', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 for (const f of SITE) cpSync(join(root, f), join(dist, f), { recursive: true });
 writeFileSync(join(dist, META_FILE), metaSource());
+mkdirSync(join(dist, 'locales')); // only what the app loads; the .json sources stay in the repository
+for (const [f, body] of Object.entries(localeFiles())) writeFileSync(join(dist, f), body);
 writeFileSync(join(dist, 'sw.js'), swSource(fileHashes()));
 writeFileSync(join(dist, 'index.html'), renderIndex());
 writeFileSync(join(dist, 'robots.txt'), robotsTxt());

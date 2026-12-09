@@ -126,14 +126,18 @@
   App.register({
     id: 'merge-tiles',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
     tune: TUNE,
     tags: 'merge slide tiles numbers samenvoegen schuiven getallen bollen 2048',
     icon,
     art,
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Slide the board', 'Bord schuiven') },
+      { keys: ['Z', 'U', 'Backspace'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+    ],
     help: T(
       `<p>Swipe (or use the arrow keys or WASD) to slide <b>every orb</b> on the board as far as it goes. Two orbs with the same number that bump into each other <b>melt into one</b> with double the value, and those points go on your score.</p>
       <p>After each move a new 2 (sometimes a 4) appears in an empty spot. The game ends when the board is full and nothing can merge anymore.</p>

@@ -47,12 +47,29 @@ friends.**
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
+- **Tournaments** for game night on one device: 3 to 16 players, knockout (with byes), round robin or mixed (a
+  different game every round). Results fill in from the game, or enter them for matches played in real life. A
+  bracket or standings that fit a phone and scale up on a TV, saved so you can continue later, and a podium to share.
+- **Replays**: every finished board game is saved (the last few per game). Watch it again move by move in the game's
+  own view, with play, step, scrubber and speed, and share it as a link or QR code.
+- **Livelier together**: quick reactions (emoji and short phrases, no free text) in every room, **spectators** who
+  watch a Nearby or Online game without a seat, and a **big screen** mode: a TV or laptop shows the board and the
+  scores while the phones are the players, with private views for Quiz, Imposter and Explain It.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
 - **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
   changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
-- **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
+- **Learn by playing**: popular games (Sudoku, Murderdoku, Nonogram, Minesweeper, Word Hunt, Chess Puzzles, Solitaire,
+  Block Fit, Link Up) offer a guided practice round on the first open, with coach marks on the real board; replay it
+  any time from the game's help.
+- **Backup without an account**: save every profile's progress to a file (or share it), restore it with a preview and
+  a choice to merge or replace (with undo), or move it to another device offline by scanning two QR codes (Nearby).
+- **English and Dutch**, light and dark mode, mouse, touch, keyboard and game controller (every game lists its controls
+  in its help), playable on a 360 px phone.
+- **Accessibility and display** (Settings, per device): colour-blind friendly symbols and orange/blue letter hints,
+  high contrast, four text sizes, reduce motion (System/On/Off), full screen in every game and keeping the screen
+  on while you play. See [docs/accessibility.md](docs/accessibility.md).
 - **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
 
 ## Games
@@ -172,11 +189,17 @@ git clone https://github.com/IAMichan/playdeck.git && cd playdeck
 npm start                                # http://localhost:3000
 ```
 
+**Or in the browser, with nothing to install:**
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/IAMichan/playdeck?quickstart=1)
+The dev container ([`.devcontainer/`](.devcontainer/devcontainer.json)) has Node.js 22, the dev tools and Chromium for
+the tests ready; run `npm start` and open the forwarded port 3000.
+
 **Check and test** (the dev tools are the only dependencies):
 
 ```bash
 node tools/check.mjs                     # syntax, registry, credits, offline cache, performance budget
 npm ci                                   # Biome and Playwright
+npm run doctor                           # is everything in place? prints a fix for what isn't
 npm run lint                             # Biome
 npx playwright install chromium webkit   # once
 npm test                                 # Playwright: every game on desktop Chrome and an iPhone profile (WebKit)
@@ -210,7 +233,8 @@ read [CONTRIBUTING.md](CONTRIBUTING.md).
 Every game is one file that calls `App.register({...})`. The required fields are `id`, `name`, `cat`, `desc`, `icon`
 and `mount(root, ctx)`; `tools/check.mjs` also requires `by` (your GitHub username) and `added` (the date). Optional
 fields switch features on: `score` (records, duels, leaderboards), `daily`, `levels`, `players`, `multiplayer`,
-`achievements`, `create` (Make), `changes` (credits for later improvements) and more.
+`achievements`, `create` (Make), `tutorial` (a guided first round), `changes` (credits for later improvements) and
+more.
 
 ```js
 const T = App.T; // every visible text in English and Dutch
@@ -258,12 +282,26 @@ and spends one daily credit per message; the app itself has no key. Players can 
 [`sandbox.html`](sandbox.html), a sandboxed frame without network access, and reports its score and errors back
 (one tap sends an error to the AI to fix). Setup: [server/README.md](server/README.md#game-builder-setup).
 
+### Community games (game packs)
+
+Try games that are not (yet) part of Playdeck: install a game pack from a file or an https address (or a
+`?pack=<address>` link) after a consent screen, and it appears under **Community games** on the home screen and keeps
+working offline. A pack runs in [`pack.html`](pack.html), a sandboxed frame with an opaque origin and no network: it
+can't see your progress, profiles, account or other games, and it gives only a little XP. Make one in `packs/<id>/`
+(`packs/example-dice/` is the example), try it with `npm start` and `?pack=http://localhost:3000/packs/<id>/`, and
+build it with `npm run pack <id>`. See [docs/game-packs.md](docs/game-packs.md), including how a pack becomes a core game.
+
 ## Languages
 
 English is the default; Dutch can be chosen in Settings. Every visible text is written as
 `App.T('English', 'Nederlands')` ([`js/core/i18n.js`](js/core/i18n.js)), so each text sits next to its translation,
 and word games carry real content for both languages. See
 [docs/game-contract.md](docs/game-contract.md#languages) and [CONTRIBUTING.md](CONTRIBUTING.md#languages).
+
+**Other languages** are translation files in [`locales/`](locales) (JSON keyed by the English text, ready for
+Weblate), so anyone can translate Playdeck without touching JavaScript. A language shows up in Settings from 60 %
+translated; any language opens with `?lang=<code>`. German translates the app around the games so far. How to
+translate, the file format and how to add a language: **[docs/translating.md](docs/translating.md)**.
 
 ## Project layout
 
@@ -272,7 +310,7 @@ index.html               welcome page and app shell; loads core → games/regist
 sw.js                    service worker: the whole app offline
 css/                     design tokens, shell, toy style, welcome page
 js/core/                 building blocks, no screens: contract, ctx, storage, progress, board game engine, multiplayer, online
-js/shell/                screens: home, game view, results, daily, profile, game night, lobby, At your pace, Make, settings
+js/shell/                screens: home, game view, results, daily, profile, game night, tournaments, replays, lobby, At your pace, Make, settings
 js/games/registry.js     THE list of games (one line per game)
 js/games/<id>.js         one file per game
 js/data/                 shared word lists
@@ -334,6 +372,7 @@ crawlable pages from the games themselves:
 | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | every pull request and push to `main` | `check.mjs`, Biome, a test build, and Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and deploys `dist/` once CI is green (check, Chromium and WebKit); every pull request gets a preview link |
+| [Preview build](.github/workflows/preview.yml) | every pull request, also from forks | builds `dist/` and attaches it to the run, with a one-line way to try the pull request locally |
 | [Live](.github/workflows/live.yml) | after every deploy and every 6 hours | waits until the new version is live and tests https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | security analysis of the JavaScript and the workflows |
 | [Scorecard](.github/workflows/scorecard.yml) | push to `main`, weekly | OpenSSF security score of the project |
@@ -356,6 +395,7 @@ JWT auth with anonymous accounts. Step by step: **[docs/self-hosting.md](docs/se
 |---|---|
 | [docs/game-contract.md](docs/game-contract.md) | the game contract, `ctx`, levels, board games, Make, languages, quality rules |
 | [docs/multiplayer.md](docs/multiplayer.md) | ways to play together, the room engine, Nearby, At your pace |
+| [docs/game-packs.md](docs/game-packs.md) | community games: making a pack, its `ctx`, the security model, promoting it to core |
 | [docs/architecture.md](docs/architecture.md) | every file, startup, routes, lazy loading, offline, build, online stack |
 | [docs/testing.md](docs/testing.md) | checks, Playwright projects and tags, helpers, test policy |
 | [docs/releasing.md](docs/releasing.md) | CI, deploys, versions and release notes |
@@ -373,7 +413,8 @@ issue before a new game or a large change, keep all randomness in `ctx.rng`, wri
 `App.T`, add no external requests, and run `node tools/check.mjs` before you open a pull request.
 
 Looking for a place to start? See the issues labelled
-[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue).
+[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue) and the starter tasks in
+[docs/good-first-issues.md](docs/good-first-issues.md).
 
 ## Community and support
 

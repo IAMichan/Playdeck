@@ -310,6 +310,7 @@
           token++;
           decide(token);
         } else if (e.key === 'Escape' && fingers.size) {
+          e.preventDefault();
           reset();
         }
       });

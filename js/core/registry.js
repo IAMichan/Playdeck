@@ -48,6 +48,29 @@
     create: 'object', // Make: players build their own puzzles/maps in an editor and share them, see js/core/creator.js
     needs: 'object', // ids of other games whose file this game uses (e.g. ['chess']): loaded first (js/core/loader.js)
     data: 'object', // shared data files this game reads (js/data/<name>.js, e.g. ['dict-nl']): loaded first, into App.DATA
+    tutorial: 'object', // { steps: [{ text, target?, waitFor? }], options?, seed? }: guided first round, see js/core/tutorial.js
+    zen: 'any', // true or { hide?: [bar keys] }: offers Zen (no timer shown, no fail state, no records), the game reads ctx.zen
+    undo: 'boolean', // true = the shell shows an Undo button (Ctrl/Cmd+Z) once the game calls ctx.onUndo(fn)
+    hints: 'any', // true or { max?, cost? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
+    tv: 'object', // big screen layout: { min, max, options?, screen(stage, room, info, api), phone(...) }, see js/shell/tv.js
+    controls: 'object', // keys and controller buttons: [{ keys: 'F', pad: 'X', do: 'Flag' }], shown in the help (js/core/input.js)
+  };
+  /** Controller buttons a `controls` entry may name (dpad and stick are the arrows). */
+  App.PAD_BUTTONS = ['dpad', 'stick', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Start', 'Select'];
+  /** Errors in a game's `controls` (empty = OK). */
+  App.controlsErrors = function (list) {
+    if (!Array.isArray(list)) return ['"controls" must be a list of { keys?, pad?, do }'];
+    const errors = [], strs = (v) => [].concat(v == null ? [] : v).every((x) => typeof x === 'string' && x.length > 0 && x.length < 24);
+    list.forEach((c, i) => {
+      const at = `"controls"[${i}]`;
+      if (!c || typeof c !== 'object') { errors.push(`${at} must be { keys?, pad?, do }`); return; }
+      if (typeof c.do !== 'string' || !c.do.trim()) errors.push(`${at}.do must say what the keys do`);
+      if (c.keys == null && c.pad == null) errors.push(`${at} needs keys or pad`);
+      if (!strs(c.keys)) errors.push(`${at}.keys must be a key name or a list of them`);
+      if (!strs(c.pad) || ![].concat(c.pad || []).every((p) => App.PAD_BUTTONS.includes(p))) errors.push(`${at}.pad must be one or more of ${App.PAD_BUTTONS.join(', ')}`);
+      for (const k of Object.keys(c)) if (!['keys', 'pad', 'do'].includes(k)) errors.push(`${at} has an unknown field "${k}"`);
+    });
+    return errors;
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
@@ -138,8 +161,10 @@
     if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
     if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
     errors.push(...App.changeErrors(g.changes));
+    if (g.controls != null) errors.push(...App.controlsErrors(g.controls));
     errors.push(...App.tuneErrors(g.tune));
     if (g.create != null && App.creator) errors.push(...App.creator.specErrors(g.create));
+    if (g.tutorial != null && App.coach) errors.push(...App.coach.specErrors(g.tutorial));
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);
     if (typeof g.id === 'string' && !/^[a-z0-9-]+$/.test(g.id)) errors.push('"id" may only contain lowercase letters, digits and -');
     if (g.cat && !App.CATS[g.cat]) errors.push(`unknown category "${g.cat}" (choose from ${Object.keys(App.CATS).join(', ')})`);
@@ -151,6 +176,18 @@
     if (g.multiplayer != null && typeof g.multiplayer !== 'boolean') {
       if (typeof g.multiplayer !== 'object') errors.push('"multiplayer" must be true or { min?, max?, devicesOnly? }');
       else if ((g.multiplayer.min != null && g.multiplayer.min < 2) || (g.multiplayer.max != null && g.multiplayer.max < (g.multiplayer.min || 2))) errors.push('"multiplayer" min/max must be >= 2 with max >= min');
+    }
+    if (g.zen != null && g.zen !== true && g.zen !== false) {
+      if (typeof g.zen !== 'object' || (g.zen.hide != null && !(Array.isArray(g.zen.hide) && g.zen.hide.every((k) => typeof k === 'string')))) errors.push('"zen" must be true or { hide?: [bar item keys] }');
+      else for (const k of Object.keys(g.zen)) if (k !== 'hide') errors.push(`"zen" has an unknown field "${k}"`);
+    }
+    if (g.hints != null && g.hints !== true && g.hints !== false) {
+      if (typeof g.hints !== 'object') errors.push('"hints" must be true or { max?, cost? }');
+      else {
+        if (g.hints.max != null && !(Number.isInteger(g.hints.max) && g.hints.max > 0)) errors.push('"hints".max must be a whole number above 0');
+        if (g.hints.cost != null && typeof g.hints.cost !== 'string') errors.push('"hints".cost must be a short text, e.g. T(\'+30 s\', \'+30 s\')');
+        for (const k of Object.keys(g.hints)) if (k !== 'max' && k !== 'cost') errors.push(`"hints" has an unknown field "${k}"`);
+      }
     }
     return errors;
   };

@@ -499,10 +499,16 @@
   const game = App.registerBoardGame({
     id: 'chess', name: T('Chess', 'Schaken'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     desc: T('The classic strategy game: checkmate the other king.', 'Het klassieke denkspel: zet de koning van de ander mat.'),
     tags: 'chess schaak koning dame toren loper paard pion mat king queen rook bishop knight pawn checkmate',
     icon: '<path d="M7 20.5h11"/><path d="M8.6 20.5c0-3.6 1.6-5.6 3.4-7.1-1.6.7-3.4.9-4.3-.1-.8-1.1-.2-2.3 1-3.3C10.4 8.3 11.4 6.6 12 4.5l1.4 1.6c3.5.3 5.6 3.2 5.6 7.4 0 2.8-.5 5-1 7"/><path d="M12.6 9.1h.01"/>',
     art: ART,
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+    ],
     help: T('<p>White moves first. Tap a piece, then tap one of the highlighted squares. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>King</b>: one square in any direction.</li><li><b>Queen</b>: as far as you like, straight and diagonally.</li><li><b>Rook</b>: straight.</li><li><b>Bishop</b>: diagonally.</li>'
       + '<li><b>Knight</b>: an L-shaped jump, and may jump over pieces.</li><li><b>Pawn</b>: one square forward, two from its starting row. Captures diagonally forward.</li></ul>'
@@ -521,7 +527,6 @@
       + 'Remise is het bij <b>pat</b> (geen zet en niet schaak), te weinig stukken om mat te zetten, 50 zetten per kant zonder slaan of pionzet, of drie keer dezelfde stelling.</p>'),
     players: { min: 2, max: 2 },
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'quickmate', name: T('Lightning Mate', 'Bliksemmat'), desc: T('Checkmate the computer in fewer than 20 moves.', 'Zet de computer mat in minder dan 20 zetten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.reason === 'mate' && e.data.myMoves < 20) },
       { id: 'promotion', name: T('Promotion', 'Promotie'), desc: T('Win a game in which you promoted a pawn.', 'Win een potje waarin je een pion hebt laten promoveren.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.promoted) },
@@ -632,7 +637,7 @@
         promo.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closePromo(); } });
         grid.addEventListener('keydown', (e) => {
           const k = e.key;
-          if (k === 'Escape') { sel = -1; draw(); return; }
+          if (k === 'Escape') { if (sel < 0) return; e.preventDefault(); sel = -1; draw(); return; }
           const dd = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[k];
           if (dd == null) return;
           e.preventDefault();

@@ -98,7 +98,8 @@
   App.register({
     id: 'darts',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') }],
     tune: TUNE,
     name: T('Darts', 'Darts'),
     cat: 'arcade',
@@ -113,6 +114,10 @@
       '<circle cx="22" cy="23" r="2.6" fill="#D6453D" stroke="#231F2A" stroke-width="1.2"/>' +
       '<path d="M23 22l13-13" stroke="#231F2A" stroke-width="3.2" stroke-linecap="round"/><path d="M23 22l13-13" stroke="#F2C641" stroke-width="1.4" stroke-linecap="round"/>' +
       '<path d="M34 7l5-1-1 5-3 1z" fill="#3A78C9" stroke="#231F2A" stroke-width="1.5" stroke-linejoin="round"/>',
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Aim (Shift: bigger steps)', 'Richten (Shift: grotere stappen)') },
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Aim, then throw', 'Richten, dan gooien') },
+    ],
     help: T(`<p>Press and hold on the board: a sight appears and starts to wobble. Steer it to where you want to hit and let go to throw. The longer you hold, the more it wobbles.</p>
       <ul><li><b>301 / 501</b>: count down to exactly 0. Going below 0 (or to 1 with <b>Double out</b>) is a bust: your turn ends and its score doesn't count.</li>
       <li><b>Around the clock</b>: hit 1, 2, 3 … up to 20 and finish on the bull. Doubles and trebles of the right number count too.</li>
