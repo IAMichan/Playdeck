@@ -10,3 +10,6 @@ test-results/
 js/games/meta.js
 # generated from locales/*.json by tools/i18n.mjs (build and serve)
 locales/*.js
+
+# built community game packs (npm run pack <id>)
+packs/*/dist/

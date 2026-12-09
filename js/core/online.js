@@ -252,7 +252,7 @@
     /** Name, avatar and level of the active player to the server, where everyone you play with reads them. */
     async syncProfile() {
       if (!App.online.enabled()) return;
-      const p = P.active(), lv = App.progress.levelInfo(App.progress.stats().xp);
+      const s = App.progress.stats(), p = P.active(), lv = App.progress.levelInfo(s.xp - (s.packXp || 0)); // community games' XP stays off the leaderboard
       const res = await call('sk_update_profile', { p_name: p.name, p_avatar: p.avatar, p_xp: lv.xp, p_level: lv.level });
       // remember what the others see now (this record syncs with your account, so your other devices know too)
       const a = P.get('online', null);

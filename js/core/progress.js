@@ -76,6 +76,7 @@
     { id: 'week1', name: T('Weekly winner', 'Weekwinnaar'), desc: T('Complete all three weekly tasks.', 'Voltooi alle drie de weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 1 },
     { id: 'week4', name: T('Month of missions', 'Maand vol missies'), desc: T('Complete all weekly tasks in 4 different weeks.', 'Voltooi in 4 verschillende weken alle weektaken.'), icon: 'calendar', test: (e, s) => s.weeksDone >= 4 },
     { id: 'family', name: T('Family feud', 'Familieduel'), desc: T('Top the family leaderboard with 3 or more players.', 'Sta bovenaan de familieranglijst met 3 of meer spelers.'), icon: 'users', test: () => { const b = App.progress.familyBoard(); return b.length >= 3 && b[0].me && b[0].xp > b[1].xp; } },
+    { id: 'community', name: T('Explorer', 'Ontdekker'), desc: T('Finish a community game.', 'Speel een communityspel uit.'), icon: 'globe', test: (e, s) => s.packPlays >= 1 }, // js/shell/packs.js
     { id: 'p1000', name: T('Playdeck legend', 'Playdeck-legende'), desc: T('Play 1000 games.', 'Speel 1000 potjes.'), icon: 'crown', test: (e, s) => s.played >= 1000 },
   ];
   /** Achievements every game gets automatically: playing, winning and (with levels) levels and stars. */
@@ -200,7 +201,8 @@
       const s = Object.assign(blank(), App.profile.getFor(p.id, 'stats', {}));
       const w = App.profile.getFor(p.id, wk, null) || { done: {} };
       const streak = s.lastDaily === App.today() || s.lastDaily === App.today(y) ? s.streak : 0;
-      return { profile: p, me: p.id === act, xp: s.xp, level: levelInfo(s.xp).level, wins: s.wins, played: s.played, streak, week: qs.filter((q) => w.done && w.done[q.id]).length };
+      const xp = s.xp - (s.packXp || 0); // XP from community games (js/packs/ui.js) never counts on a leaderboard
+      return { profile: p, me: p.id === act, xp, level: levelInfo(xp).level, wins: s.wins, played: s.played, streak, week: qs.filter((q) => w.done && w.done[q.id]).length };
     }).sort((a, b) => b.xp - a.xp || b.wins - a.wins);
   }
 

@@ -8,6 +8,7 @@ for how to contribute.
 | [game-contract.md](game-contract.md) | game makers | Every field of `App.register`, all of `ctx`, levels, board games, Make, languages, quality rules |
 | [translating.md](translating.md) | translators, contributors | Translating Playdeck into other languages (Weblate or a pull request), the file format, placeholders, adding a language |
 | [multiplayer.md](multiplayer.md) | game makers | Ways to play together, the room engine, `ctx.multiplayer()`, Nearby, At your pace |
+| [game-packs.md](game-packs.md) | game makers | Community games outside the core: the pack format, its `ctx`, the protocol, the security model, limits, promoting a pack to core |
 | [architecture.md](architecture.md) | contributors | Startup order, a map of every file, routes, lazy loading, service worker, build, storage, online stack, security headers |
 | [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, accessibility checks, test policy |
 | [good-first-issues.md](good-first-issues.md) | new contributors | Small, well-scoped starter tasks with files and acceptance criteria |

@@ -31,6 +31,7 @@ const SHELL = [
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/nav.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/tutorial.js', 'js/shell/results.js',
   'js/shell/screens.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/backup.js', 'js/shell/backup-ui.js', 'js/shell/credits.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
   'js/builder/api.js', 'js/builder/studio.js', // Build with AI: loaded on demand, cached for offline playing
+  'js/shell/packs.js', 'js/packs/rules.js', 'js/packs/ui.js', 'css/packs.css', 'pack.html', 'pack-fetch.html', // community games, the rest on demand (docs/game-packs.md)
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 const DATA = (self.PLAYDECK_DATA || []).map((name) => 'js/data/' + name + '.js');

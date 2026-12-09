@@ -270,6 +270,7 @@
           featured ? featuredCard(featured) : null))) : null,
       showExtras ? extra(partyShelf(games, setFilter)) : null,
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
+      showExtras && S.packs ? extra(S.packs.homeSection()) : null,
       head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),
         h('input', { type: 'search', placeholder: T(`Search ${games.length} games…`, `Zoek in ${games.length} spellen…`), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),

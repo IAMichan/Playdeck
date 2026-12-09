@@ -26,6 +26,15 @@ places to see what changed:
   import with checking, a preview and merge or replace, a snapshot before every import to undo it, and transfer
   between two devices over Nearby (QR pairing, WebRTC). New: `js/core/backup.js`, `js/shell/backup-ui.js` (both on
   demand), `js/shell/backup.js`. See [docs/architecture.md](docs/architecture.md#backup-and-transfer).
+- Community games (game packs): players can install games that are not part of Playdeck from a file or an https
+  address (or a `?pack=<address>` link), after a consent screen. They are listed under Community games on the home
+  screen, work offline (kept in their own IndexedDB database) and can be updated and removed. A pack runs in
+  `pack.html`, a sandboxed frame with an opaque origin and no network, and talks to the app only through checked,
+  rate-limited messages; it gives a little XP and the achievement Explorer, nothing else. The app's own
+  Content-Security-Policy is unchanged: `pack.html` and `pack-fetch.html` (downloads) get their own policies in
+  `_headers`. New: `js/shell/packs.js`, `js/packs/` and `css/packs.css` (loaded on demand), `tools/pack.mjs`
+  (`npm run pack <id>`), the example `packs/example-dice/` and `npm start` serving `packs/` for development.
+  Self-hosters can turn it off with `packs: false` in `js/config.js`. See [docs/game-packs.md](docs/game-packs.md).
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

@@ -4,7 +4,8 @@
    to /, a folder without / gets one, and an unknown path gets the 404 page with status 404 (no SPA fallback: every app
    route is a hash route on /). Just like in the build, sw.js gets its cache version, index.html gets the games as HTML,
    and the generated files are served on the fly: the static game pages (/games/<id>/, /nl/spellen/<id>/), 404.html,
-   sitemap.xml, llms.txt, robots.txt, security.txt, the language files (locales/*.js) and the security headers. Used by the tests in CI. */
+   sitemap.xml, llms.txt, robots.txt, security.txt, the language files (locales/*.js) and the security headers. Also serves
+   packs/ (community games in development, with CORS; never part of the build). Used by the tests in CI. */
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
@@ -22,6 +23,9 @@ const GENERATED = { '/robots.txt': robotsTxt, '/.well-known/security.txt': secur
 createServer(async (req, res) => {
   // the same security headers as dist/_headers, so a CSP violation also shows up in the tests
   for (const [k, v] of Object.entries(securityHeaders(new URL(req.url, 'http://x').pathname))) res.setHeader(k, v);
+  // community games in development (packs/<id>/, docs/game-packs.md): ?pack=http://localhost:3000/packs/<id>/ downloads
+  // them through pack-fetch.html, a sandboxed frame with an opaque origin, so they need CORS. Only served locally.
+  if (req.url.startsWith('/packs/')) { res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); }
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(body); };
   const notFound = () => send(404, types['.html'], staticFiles()['404.html']);
   let path;

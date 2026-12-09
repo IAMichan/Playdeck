@@ -18,4 +18,7 @@ App.config = {
   // Empty = the screens show that building with AI isn't available. The address is also in connect-src of the
   // Content-Security-Policy in index.html.
   builder: { url: 'https://fn-game-builder-9e2d01.infaris.app/' },
+  // Community games (game packs, docs/game-packs.md): players may install games that are not part of Playdeck; they
+  // run isolated in pack.html. false = the feature is off entirely (no home section, no install, no ?pack= links).
+  packs: true,
 };

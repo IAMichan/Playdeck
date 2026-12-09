@@ -44,6 +44,7 @@
     "check": "node tools/check.mjs",
     "doctor": "node tools/doctor.mjs",
     "new-game": "node tools/new-game.mjs",
+    "pack": "node tools/pack.mjs",
     "readme": "node tools/readme.mjs",
     "i18n": "node tools/i18n.mjs",
     "lint": "biome lint .",
