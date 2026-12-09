@@ -440,9 +440,9 @@
       return S.watchRoom(root, game, room, '#/nearby');
     }
     if (!code) {
-      return S.page(root, T('Watch', 'Meekijken'), null, [h('div', { class: 'empty' }, icon('users'),
-        h('p', null, T('Online: enter the room code on the Online screen and press Watch. Nearby: ask the host for a spectator code and scan it with "Join" on the Nearby screen.', 'Online: vul de kamercode in op het scherm Online en tik op Kijk mee. Dichtbij: vraag de host om een toeschouwerscode en scan die met "Doe mee" op het scherm Dichtbij.')),
-        h('button', { class: 'btn', onclick: () => S.go('#/online') }, icon('globe'), 'Online'))]);
+      return S.page(root, T('Watch', 'Meekijken'), null, [S.placeholder({ big: true, art: 'users', color: '#E0679A', title: T('Watch a game', 'Meekijken met een potje'),
+        text: T('Online: enter the room code on the Online screen and press Watch. Nearby: ask the host for a spectator code and scan it with "Join" on the Nearby screen.', 'Online: vul de kamercode in op het scherm Online en tik op Kijk mee. Dichtbij: vraag de host om een toeschouwerscode en scan die met "Doe mee" op het scherm Dichtbij.'),
+        actions: h('button', { class: 'btn', onclick: () => S.go('#/online') }, icon('globe'), 'Online') })]);
     }
     if (!App.online || !App.online.enabled()) return S.go('#/online');
     const status = h('p', { class: 'sub lb-status' }, T('Joining to watch…', 'Meekijken…'));

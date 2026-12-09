@@ -155,10 +155,11 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-fail p { margin: 0 0 8px; }
 .bd-fail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bd-note { align-self: center; font-size: 12.5px; color: var(--muted); text-align: center; padding: 2px 10px; }
-.bd-welcome, .bd-empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
-.bd-welcome b, .bd-empty b { font: 850 19px var(--round); color: var(--ink); }
-.bd-welcome p, .bd-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
-.bd-empty-art { width: 64px; height: 64px; margin-bottom: 6px; }
+.placeholder.bd-empty { margin: auto; max-width: 420px; }
+.bd-welcome { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
+.bd-welcome b { font: 850 19px var(--round); color: var(--ink); }
+.bd-welcome p { margin: 0; font-size: 14px; line-height: 1.5; }
+.bd-welcome-art { width: 64px; height: 64px; margin-bottom: 6px; }
 
 .bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
@@ -286,3 +287,8 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-pub-done .ui-art { width: 72px; height: 72px; margin-bottom: 6px; }
 .bd-pub-done b { font: 900 20px var(--round); }
 .bd-pub-done p { margin: 0; max-width: 34ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
+/* the tests an AI game passed, as badges on its gallery page (js/shell/make.js) */
+.mk-tested { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.mk-tested li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 2px solid var(--edge); border-radius: 999px; background: var(--surface);
+  font: 800 12px var(--round); color: var(--ink); }
+.mk-tested svg { width: 13px; height: 13px; color: var(--p-green); stroke-width: 3; }

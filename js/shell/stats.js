@@ -206,7 +206,8 @@
       return S.page(root, T('Statistics', 'Statistieken'), T('Per game', 'Per spel'), [
         list.length ? h('div', { class: 'ach-rows st-list' }, list.map(({ game: g, played }) => h('button', { class: 'ach-row', onclick: () => S.go('#/stats/' + g.id) },
           S.gameIcon(g), h('div', { class: 'ach-row-main' }, h('b', null, g.name)), h('small', null, played + '×'), icon('arrowR'))))
-          : h('div', { class: 'empty' }, h('p', null, T('Play a game and its statistics appear here.', 'Speel een spel en de statistieken verschijnen hier.'))),
+          : S.placeholder({ big: true, art: 'chart', color: '#7B5CC8', title: T('No statistics yet', 'Nog geen statistieken'), text: T('Play a game and its statistics appear here.', 'Speel een spel en de statistieken verschijnen hier.'),
+            actions: h('button', { class: 'btn primary', onclick: () => S.go('#/') }, icon('play'), T('Pick a game', 'Kies een spel')) }),
       ], { back: () => S.go('#/profile') });
     }
     const st = App.history.stats(game.id), sc = !!game.score;
@@ -215,7 +216,7 @@
         tile(T('Played', 'Gespeeld'), st.played), tile(T('Won', 'Gewonnen'), st.wins), tile(T('Win rate', 'Winst'), pct(st.rate)),
         sc ? tile(T('Best', 'Beste'), fmt(game, st.best), 'hl') : null, sc ? tile(T('Average', 'Gemiddeld'), fmt(game, st.avg)) : null, sc ? tile(T('Median', 'Mediaan'), fmt(game, st.median)) : null,
         tile(T('Win streak', 'Winstreeks'), st.streak), tile(T('Best streak', 'Beste reeks'), st.bestStreak), tile('Hints', st.hints)),
-      st.played ? null : h('p', { class: 'pg-note' }, T('No rounds yet. Play one and come back.', 'Nog geen potjes. Speel er een en kom terug.')),
+      st.played ? null : S.placeholder({ art: 'chart', color: '#7B5CC8', text: T('No rounds yet. Play one and come back.', 'Nog geen potjes. Speel er een en kom terug.') }),
       st.recent.length ? section(T('Recent results', 'Recente uitslagen'), chart(st), table(st)) : null,
       st.breakdown.length ? section(T('Per difficulty and mode', 'Per niveau en modus'), breakdown(st)) : null,
       h('p', { class: 'pg-note' }, T(`The chart and breakdown use your last ${App.history.LIMIT} rounds of this game` + (st.before ? `; ${st.before} earlier rounds count in the totals.` : '.') + (st.zen ? ` Zen rounds (${st.zen}) count as played, not for scores or streaks.` : ''),

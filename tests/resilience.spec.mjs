@@ -96,26 +96,29 @@ test('the home screen starts without loading game files, and a game loads when i
   expect(loaded.filter((id) => !featured.includes(id))).toEqual(['sudoku']);
 });
 
-test('an installed version serves its files from the cache without asking the network again @chromium-only', async ({ page, context }) => {
-  await skipIntros(page);
-  await page.goto('./#/');
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await expect.poll(() => page.evaluate(() => App.offline.ask('status').then((s) => s && s.missing.length)), { timeout: 30_000 }).toBe(0);
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  // the cache knows which version of every file it holds, so the next update only fetches what changed
-  const pinned = await page.evaluate(async () => {
-    for (const k of await caches.keys()) { const r = await (await caches.open(k)).match('__hashes'); if (r) return Object.keys(await r.json()).length; }
-    return 0;
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' }); // blocked for every other test (playwright.config.mjs)
+  test('an installed version serves its files from the cache without asking the network again @chromium-only', async ({ page, context }) => {
+    await skipIntros(page);
+    await page.goto('./#/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => page.evaluate(() => App.offline.ask('status').then((s) => s && s.missing.length)), { timeout: 30_000 }).toBe(0);
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    // the cache knows which version of every file it holds, so the next update only fetches what changed
+    const pinned = await page.evaluate(async () => {
+      for (const k of await caches.keys()) { const r = await (await caches.open(k)).match('__hashes'); if (r) return Object.keys(await r.json()).length; }
+      return 0;
+    });
+    expect(pinned).toBeGreaterThan(50);
+    const fetched = [];
+    context.on('request', (r) => { if (r.serviceWorker() && /\/(js|css)\//.test(r.url())) fetched.push(r.url()); });
+    await page.reload();
+    await expect(page.locator('.shelves .tile').first()).toBeVisible();
+    await page.goto('./#/sudoku');
+    await expect(page.locator('.stage .choice').first()).toBeAttached();
+    expect(fetched).toEqual([]);
   });
-  expect(pinned).toBeGreaterThan(50);
-  const fetched = [];
-  context.on('request', (r) => { if (r.serviceWorker() && /\/(js|css)\//.test(r.url())) fetched.push(r.url()); });
-  await page.reload();
-  await expect(page.locator('.shelves .tile').first()).toBeVisible();
-  await page.goto('./#/sudoku');
-  await expect(page.locator('.stage .choice').first()).toBeAttached();
-  expect(fetched).toEqual([]);
 });
 
 test('word games share their dictionaries, loaded once before the game', async ({ page }) => {
@@ -132,28 +135,31 @@ test('word games share their dictionaries, loaded once before the game', async (
   await expect(page.locator('.tb-mode').first()).toBeVisible();
 });
 
-test('the service worker sends waiting moves by itself, in order, and keeps what the server refuses @chromium-only', async ({ page, context }) => {
-  const sent = [];
-  await context.route('**/rpc/sk_async_move_secret', async (r) => {
-    const b = r.request().postDataJSON();
-    sent.push(b.p_game + '#' + b.p_n);
-    if (b.p_game === 'g-refused') return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'out of sync' }) });
-    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ n: b.p_n + 1, sent: true }) });
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' }); // blocked for every other test (playwright.config.mjs)
+  test('the service worker sends waiting moves by itself, in order, and keeps what the server refuses @chromium-only', async ({ page, context }) => {
+    const sent = [];
+    await context.route('**/rpc/sk_async_move_secret', async (r) => {
+      const b = r.request().postDataJSON();
+      sent.push(b.p_game + '#' + b.p_n);
+      if (b.p_game === 'g-refused') return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'out of sync' }) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ n: b.p_n + 1, sent: true }) });
+    });
+    await skipIntros(page);
+    await page.goto('./#/');
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    const left = await page.evaluate(async () => {
+      // the server on the app's own address: Playwright only intercepts a service worker's requests to its own origin
+      const rec = (game, n, at) => ({ profile: 'p1', game, n, mv: { i: n }, next: 1, winner: null, player: 'u1', secret: 's', url: location.origin + '/rest/v1', key: 'k', at });
+      await PlaydeckDB.set('outbox', 'p1|g-ok|1', rec('g-ok', 1, 2));
+      await PlaydeckDB.set('outbox', 'p1|g-ok|0', rec('g-ok', 0, 1));
+      await PlaydeckDB.set('outbox', 'p1|g-refused|0', rec('g-refused', 0, 3));
+      await PlaydeckDB.set('outbox', 'p1|g-refused|1', rec('g-refused', 1, 4));
+      const reg = await navigator.serviceWorker.ready;
+      return new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = (e) => resolve(e.data); reg.active.postMessage({ outbox: 'send' }, [ch.port2]); });
+    });
+    // oldest first; after a refusal the later move of that game waits (the app sorts it out when it opens)
+    expect(sent).toEqual(['g-ok#0', 'g-ok#1', 'g-refused#0']);
+    expect(left).toEqual({ left: 2 });
   });
-  await skipIntros(page);
-  await page.goto('./#/');
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  const left = await page.evaluate(async () => {
-    // the server on the app's own address: Playwright only intercepts a service worker's requests to its own origin
-    const rec = (game, n, at) => ({ profile: 'p1', game, n, mv: { i: n }, next: 1, winner: null, player: 'u1', secret: 's', url: location.origin + '/rest/v1', key: 'k', at });
-    await PlaydeckDB.set('outbox', 'p1|g-ok|1', rec('g-ok', 1, 2));
-    await PlaydeckDB.set('outbox', 'p1|g-ok|0', rec('g-ok', 0, 1));
-    await PlaydeckDB.set('outbox', 'p1|g-refused|0', rec('g-refused', 0, 3));
-    await PlaydeckDB.set('outbox', 'p1|g-refused|1', rec('g-refused', 1, 4));
-    const reg = await navigator.serviceWorker.ready;
-    return new Promise((resolve) => { const ch = new MessageChannel(); ch.port1.onmessage = (e) => resolve(e.data); reg.active.postMessage({ outbox: 'send' }, [ch.port2]); });
-  });
-  // oldest first; after a refusal the later move of that game waits (the app sorts it out when it opens)
-  expect(sent).toEqual(['g-ok#0', 'g-ok#1', 'g-refused#0']);
-  expect(left).toEqual({ left: 2 });
 });

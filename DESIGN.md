@@ -173,6 +173,16 @@ components:
     textColor: "#FFFFFF"
     rounded: "{rounded.pill}"
     height: "22px"
+  placeholder:
+    backgroundColor: "{colors.paper-sunk}"
+    textColor: "{colors.ink-soft}"
+    rounded: "{rounded.md}"
+    padding: "16px 18px"
+  placeholder-big:
+    backgroundColor: "{colors.paper-sunk}"
+    textColor: "{colors.ink-soft}"
+    rounded: "{rounded.md}"
+    padding: "36px 22px 32px"
 ---
 
 # Design System: Playdeck
@@ -325,6 +335,9 @@ A row of outlined cards, each tinted with its mode's colour, holding a 44px illu
 
 ### Badges
 22px pill in badge-pink with white 800 text, ink outline and small ledge; 18px without a ledge when pinned to a tile.
+
+### Placeholders
+Every empty list, offline or not-set-up feature, and error message uses one component: `S.placeholder()` (`js/shell/uiart.js`; `ctx.placeholder()` inside a game). A sunk well (paper-sunk with the dot grid) with a 2px dashed line-strong edge, so it reads as an empty spot rather than a raised object. An illustrated tile sits tilted in its own dashed slot, as if something still has to be put there, and bobs gently (still under reduced motion). Next to it a 16px rounded title, a line of running text and optional buttons. Inline by default, inside a section or list; `big` centres it for a whole page or grid. Errors (`alert`) get role="alert" and a red-tinted edge. Loading states are not placeholders: they stay a single muted line.
 
 ## Do's and Don'ts
 

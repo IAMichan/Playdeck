@@ -354,7 +354,7 @@
       const lvl = ctx.mode === 'level';
       // Make: a field someone built themselves (checked again here: it can come from a link)
       const custom = ctx.custom ? (validateField(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.') })); return; }
       const fixed = lvl || !!custom; // a goal to reach instead of a high score
       const appleGoal = !!custom && custom.goal === 'apples';
       // new options: always the default in daily (locked without this option)

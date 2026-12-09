@@ -14,7 +14,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
-  use: { baseURL, trace: 'off', screenshot: 'only-on-failure' },
+  // No service worker in a test, unless the test is about it (test.use({ serviceWorkers: 'allow' })): in every fresh
+  // context it downloaded the whole app for offline play, a heavy load on a CI runner, and on a busy runner its
+  // "A new version is ready" notice came up mid-test, over the buttons the test was about to press.
+  use: { baseURL, trace: 'off', screenshot: 'only-on-failure', serviceWorkers: live ? 'allow' : 'block' },
   projects: live
     ? [{ name: 'chromium-live', use: { ...devices['Desktop Chrome'] }, grepInvert: /@local/ }]
     : [

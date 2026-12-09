@@ -68,13 +68,14 @@ test('chess puzzles: set up a position, record the solution, share it and solve 
   for (const s of ['f7', 'g7', 'h7']) await sq(s).click();
   // drag a knight from the palette onto b1, then drag it off the board again
   const drag = async (from, to) => {
-    // the palette and the bottom rows of the board in view. Through the DOM: the editor rebuilds the palette on every
-    // render (also when the check finishes), so a locator waiting for it to be stable can lose it on a slow machine.
-    await page.evaluate(() => document.querySelector('.mk-cp-palette').scrollIntoView({ block: 'nearest', behavior: 'instant' }));
-    // a palette button replaced while it is measured has no box: measure the new one
+    // hover() scrolls into view and waits until the element stands still, so the positions below are the real ones
+    // (measured during a scroll or an animation, on a slow machine, the piece was dropped next to the square)
+    if (to) await to.hover();
+    await from.hover();
+    // the editor rebuilds the palette on every render (also when the check finishes): a button replaced while it is
+    // measured has no box, so measure the new one
     const box = async (l) => { for (let i = 0; i < 40; i++) { const r = await l.boundingBox().catch(() => null); if (r) return r; await page.waitForTimeout(50); } throw new Error('no box'); };
     const a = await box(from), b = to ? await box(to) : { x: 2, y: 2, width: 0, height: 0 };
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 });
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });

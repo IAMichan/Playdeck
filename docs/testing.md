@@ -62,6 +62,14 @@ Defined in [`playwright.config.mjs`](../playwright.config.mjs):
 
 In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the run.
 
+The service worker is blocked in every test (`serviceWorkers: 'block'`), so its install and precache don't slow a test
+down and its "A new version is ready" message can't cover a button. A test about the service worker or offline mode
+turns it on with `test.use({ serviceWorkers: 'allow' })` (see `tests/offline.spec.mjs`); the live tests always run with
+it.
+
+CI splits each project over parallel runners with `--shard` (see [releasing.md](releasing.md#workflows)). To run the
+same part locally: `npx playwright test --project=webkit-mobile --shard=2/4`.
+
 ## What is tested automatically
 
 - **Every game**: `tests/games.spec.mjs` reads the game list from `js/games/registry.js` and, for each game, opens it,

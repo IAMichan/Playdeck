@@ -80,37 +80,69 @@
       return studio(root, p);
     },
     /** A game from the gallery (#/play/<code>, js/shell/make.js), full screen like #/build/<id>/play. Its storage
-        lives only while the app is open. hooks: over(d) when a round ends, leave() for the back button. */
-    playShared(root, c, text, hooks) {
+        lives only while the app is open. A round's end goes to the gallery, with a dialog to play again or like. */
+    playShared(root, c, text, code) {
       S.buildCleanup();
       document.title = c.title + ' · Playdeck';
+      const C = App.creator;
+      const leave = () => S.go('#/c/' + code);
+      C.online.play(code).catch(() => {});
+      let open = false;
       const stage = h('div', { class: 'bd-stage' });
       const pl = makePlayer(stage, { id: 'c:' + c.code, title: c.title }, {
         ready: () => pl.focus(),
-        over: (d) => hooks.over && hooks.over(d),
+        over: (d) => {
+          if (open) return;
+          const hasScore = typeof d.score === 'number' && isFinite(d.score);
+          const win = d.win !== false;
+          if (C.online.enabled()) C.online.finish(code, C.AI, hasScore ? d.score : null).catch(() => {});
+          if (win) { App.sfx.win(); App.confetti(); } else App.sfx.lose();
+          open = true;
+          App.modal((close) => [
+            S.art(win ? 'trophy' : 'x', 'ico-art'),
+            h('h2', null, win ? T('Well played!', 'Goed gespeeld!') : T('Game over', 'Afgelopen')),
+            h('p', { class: 'sub' }, '"' + c.title + '"' + (c.author ? T(' by ', ' van ') + c.author : '')),
+            hasScore ? h('div', { class: 'stats' }, h('div', null, h('span', null, T('Score', 'Score')), h('b', null, String(d.score)))) : null,
+            h('div', { class: 'actions' },
+              h('button', { class: 'btn', onclick: () => { close(); pl.restart(); } }, icon('restart'), T('Again', 'Opnieuw')),
+              h('button', { class: 'btn primary', onclick: () => { close(); leave(); } }, T('Like or share', 'Liken of delen'))),
+          ], { dismiss: false, onClose: () => { open = false; } });
+        },
         fail: () => stage.replaceChildren(failNote()),
       });
       const wrap = h('div', { class: 'bd-full' },
         stage,
         h('div', { class: 'bd-full-bar' },
-          h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), title: T('Back', 'Terug'), onclick: () => hooks.leave() }, icon('back')),
+          h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
           h('b', { class: 'bd-full-title' }, c.title),
           h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => pl.restart() }, icon('restart'))));
       root.replaceChildren(wrap);
       const unfit = fitViewport(wrap);
-      const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal-bg')) hooks.leave(); };
+      const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal-bg')) leave(); };
       document.addEventListener('keydown', onKey);
       pl.run(text);
       cleanup = () => { pl.destroy(); unfit(); document.removeEventListener('keydown', onKey); };
-      return { restart: () => pl.restart() };
+    },
+    /** The tests an AI game passed before it was published (its proof), as badges on its gallery page. */
+    tested(proof) {
+      const pr = proof || {};
+      const chip = (ok, text) => ok ? h('li', null, icon('check'), text) : null;
+      return h('ul', { class: 'mk-tested', 'aria-label': T('Tested before publishing', 'Getest voor publicatie') },
+        chip(pr.works, T('Works', 'Werkt')), chip(pr.played, T('Played to the end', 'Uitgespeeld')), h('li', null, icon('check'), T('Checked by AI', 'Gecontroleerd door AI')));
     },
     /** Your own copy of a game from the gallery, as a new project (version 1 is the game as it was published). */
-    async remix(c, text) {
-      const p = B.create(c.title);
-      await B.addVersion(p, { html: text, title: c.title, kind: 'copy', note: T('From the gallery: ', 'Uit de galerij: ') + c.title + (c.author ? T(' by ', ' van ') + c.author : '') });
-      p.chat.push({ id: B.uid(), role: 'note', text: T('Your own version of “' + c.title + '” from the gallery. Ask for changes to make it yours.', 'Je eigen versie van “' + c.title + '” uit de galerij. Vraag om wijzigingen en maak hem van jou.'), at: Date.now() });
-      B.save(p);
-      return p;
+    remixShared(c) {
+      const C = App.creator;
+      if (!C.online.enabled()) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      App.toast(T('Copying…', 'Kopiëren…'), 1500);
+      C.online.aiGame(c.code).then(async (g) => {
+        if (!g || !g.html) throw new Error('not found');
+        const p = B.create(c.title);
+        await B.addVersion(p, { html: g.html, title: c.title, kind: 'copy', note: T('From the gallery: ', 'Uit de galerij: ') + c.title + (c.author ? T(' by ', ' van ') + c.author : '') });
+        p.chat.push({ id: B.uid(), role: 'note', text: T('Your own version of “' + c.title + '” from the gallery. Ask for changes to make it yours.', 'Je eigen versie van “' + c.title + '” uit de galerij. Vraag om wijzigingen en maak hem van jou.'), at: Date.now() });
+        B.save(p);
+        S.go('#/build/' + p.id);
+      }).catch((e) => App.toast(S.makeError(e)));
     },
   };
 
@@ -226,9 +258,9 @@
       destroy() { clearTimeout(timer); window.removeEventListener('message', onMsg); if (frame) frame.remove(); frame = null; },
     };
   }
-  const failNote = () => h('div', { class: 'bd-empty' }, S.art('x', 'bd-empty-art'),
-    h('b', null, T("The game player didn't start", 'De speler voor het spel startte niet')),
-    h('p', null, navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.')));
+  const failNote = () => S.placeholder({ big: true, alert: true, cls: 'bd-empty', art: navigator.onLine ? 'x' : 'wifi',
+    title: T("The game player didn't start", 'De speler voor het spel startte niet'),
+    text: navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
 
   /* ---------- keep the layout inside the visible area (the keyboard on phones) ---------- */
   function fitViewport(el) {
@@ -368,9 +400,9 @@
       renderBar();
       if (!v) {
         shownVersion = null;
-        stage.replaceChildren(h('div', { class: 'bd-empty' }, S.art('gamepad', 'bd-empty-art', '#3A78C9'),
-          h('b', null, T('Your game appears here', 'Hier verschijnt je spel')),
-          h('p', null, B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.'))));
+        stage.replaceChildren(S.placeholder({ big: true, cls: 'bd-empty', art: 'gamepad', color: '#3A78C9',
+          title: T('Your game appears here', 'Hier verschijnt je spel'),
+          text: B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.') }));
         return;
       }
       if (!force && shownVersion === v.n) return;
@@ -438,7 +470,7 @@
       liveEl = null;
       const items = p.chat.map(bubble);
       if (!p.chat.length) {
-        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-empty-art', '#F2C641'),
+        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-welcome-art', '#F2C641'),
           h('b', null, T('What shall we build?', 'Wat gaan we bouwen?')),
           h('p', null, T('Describe your game: what you control, the goal, what makes it hard. Or add a photo of a drawing.', 'Beschrijf je spel: wat je bestuurt, het doel, wat het moeilijk maakt. Of voeg een foto van een tekening toe.'))));
       }

@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { skipIntros, watchErrors } from './helpers.mjs';
 
+// these tests are about the service worker, which playwright.config.mjs blocks for every other test
+test.use({ serviceWorkers: 'allow' });
+
 test('works offline and after reload thanks to the service worker @chromium-only', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'offline emulation with a service worker is only reliable in Chromium');
   await skipIntros(page);
@@ -25,7 +28,7 @@ test.describe('airplane mode @local @chromium-only', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'offline emulation with a service worker and WebRTC is only reliable in Chromium');
 
   async function install(browser, name) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'allow' });
     const page = await context.newPage();
     const errors = watchErrors(page);
     await skipIntros(page);

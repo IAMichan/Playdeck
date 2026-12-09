@@ -36,36 +36,63 @@ jobs:
       - name: Build (what Infaris Hosting publishes)
         run: node tools/build.mjs && test -f dist/index.html && test ! -e dist/node_modules
 
-  e2e:
-    name: Tests (${{ matrix.project }})
+  # The tests are split over several runners (Playwright shards), so a run takes minutes instead of over twenty.
+  # The jobs "Tests (chromium)" and "Tests (webkit-mobile)" below gather the shards under the names Infaris Hosting
+  # requires (docs/releasing.md): keep those two names.
+  e2e-chromium:
+    name: Tests (chromium ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # webkit-mobile takes about 20 minutes on a runner
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        project: [chromium, webkit-mobile]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/e2e
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          project: chromium
+          shard: ${{ matrix.shard }}/2
+
+  e2e-webkit:
+    name: Tests (webkit-mobile ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.project }}
-      - name: Install browser
-        run: npx playwright install --with-deps ${{ matrix.project == 'chromium' && 'chromium' || 'webkit' }}
-      - run: npx playwright test --project=${{ matrix.project }}
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          persist-credentials: false
+      - uses: ./.github/actions/e2e
         with:
-          name: playwright-report-${{ matrix.project }}
-          path: playwright-report/
-          retention-days: 14
+          project: webkit-mobile
+          shard: ${{ matrix.shard }}/4
+
+  chromium:
+    name: Tests (chromium)
+    needs: e2e-chromium
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every chromium shard passed
+        env:
+          RESULT: ${{ needs.e2e-chromium.result }}
+        run: test "$RESULT" = success
+
+  webkit-mobile:
+    name: Tests (webkit-mobile)
+    needs: e2e-webkit
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every webkit-mobile shard passed
+        env:
+          RESULT: ${{ needs.e2e-webkit.result }}
+        run: test "$RESULT" = success
