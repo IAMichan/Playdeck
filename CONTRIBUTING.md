@@ -151,6 +151,11 @@ ctx.finish({ win: true, score, title: T(`${n} solved`, `${n} opgelost`) });
 - Don't speak Dutch? Write the English text and put the English text in the Dutch slot too, and say so in the pull
   request; the maintainer will translate it. Improvements to existing translations are very welcome.
 - Commit messages, pull requests, issues, code comments and docs are written in English.
+- Added or changed texts? Run `npm run i18n` and commit `locales/en.json` and `locales/nl.json` (the template for
+  other languages; `node tools/check.mjs` fails when they are out of date). Keep each sentence whole in one `T()` call,
+  with numbers and names inside it (`` T(`${n} solved`, `${n} opgelost`) ``), so it can be translated.
+- **Translating into another language** needs no code at all: see [docs/translating.md](docs/translating.md) (via
+  Weblate or a pull request on `locales/<code>.json`).
 
 ## Tests and lint
 

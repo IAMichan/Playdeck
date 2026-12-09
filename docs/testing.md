@@ -69,6 +69,9 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
   canonical, `hreflang`, JSON-LD, Play link), the hubs, the sitemap, real 404s for unknown addresses, `?lang=` and how
   the service worker treats these pages.
 - **Offline**: `tests/offline.spec.mjs` reloads the app offline through the service worker.
+- **Languages**: `tests/i18n.spec.mjs` switches between English and Dutch and starts every game in Dutch;
+  `tests/locales.spec.mjs` opens the app with `?lang=de` (a catalog language, [translating.md](translating.md)), checks
+  the German shell, the English fallback, the language picker and a lazily loaded game, and starts every game in German.
 - **Nearby and rooms**: `tests/multiplayer.spec.mjs`, `tests/room-multiplayer.spec.mjs` and
   `tests/escape-room.spec.mjs` connect several browser contexts over real WebRTC.
 - **Make**: `tests/make.spec.mjs` opens the editor of every game that has a `create` block.

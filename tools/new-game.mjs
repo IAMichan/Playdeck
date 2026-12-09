@@ -316,6 +316,9 @@ writeFileSync(regFile, readFileSync(regFile, 'utf8').replace(/\n\];/, `\n  '${id
 let readmeNote = 'brought README.md up to date';
 try { const { updateReadme } = await import('./readme.mjs'); updateReadme(); }
 catch (e) { readmeNote = `could not update README.md (${e.message}); run node tools/readme.mjs`; }
+// locales/en.json and nl.json: the translation template, generated from the T() texts (tools/check.mjs fails when stale)
+try { const { writeTemplate } = await import('./i18n.mjs'); writeTemplate(); readmeNote += ' and the translation template (locales/)'; }
+catch (e) { readmeNote += `; could not update locales/en.json (${e.message}), run npm run i18n`; }
 
 const url = `http://localhost:3000/#/${id}`;
 console.log(`

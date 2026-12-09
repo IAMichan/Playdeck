@@ -259,7 +259,11 @@ reloads the app, so every text is built again in the new language. The core is
 - Ids, storage keys and option values are English and never shown. Renaming a stored id or option value? Add it to the
   maps in [`js/core/legacy.js`](../js/core/legacy.js) so existing progress, links and duel codes keep working.
 
-Adding a third language is a larger change (every `App.T` call takes exactly two strings); open an issue first.
+Other languages don't change the code: they are translation files in `locales/`, keyed by the English text of each
+`T()` call ([translating.md](translating.md)). For that to work, keep each sentence whole in one `T()` call and put
+numbers and names inside it (`` T(`${n} solved`, `${n} opgelost`) `` becomes the key `"{n} solved"`), and run
+`npm run i18n` after changing texts. `App.lang` can then also be `'de'` and so on: pick content that only exists in
+English and Dutch with `App.lang === 'nl'` or `App.baseLang`.
 
 ## Quality rules
 

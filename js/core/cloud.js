@@ -139,7 +139,7 @@
     const altcha = await prepareBotCheck();
     powNext = null; // a solution works once
     const v = verifier();
-    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.lang, ...(altcha ? { altcha } : {}) });
+    const res = await authRequest('/otp', { email, flow_challenge: await challenge(v), flow_challenge_method: 'S256', language: App.baseLang, ...(altcha ? { altcha } : {}) });
     pending = { email, verifier: v, codeLength: (res && res.code_length) || 6 };
     return { codeLength: pending.codeLength, expiresIn: (res && res.expires_in) || 600 };
   }
@@ -324,7 +324,7 @@
       const url = new URL(cfg().auth.replace(/\/$/, '') + '/login');
       url.searchParams.set('redirect_to', returnUrl());
       url.searchParams.set('code_challenge', await challenge(v));
-      url.searchParams.set('lang', App.lang);
+      url.searchParams.set('lang', App.baseLang); // the sign-in pages speak English and Dutch
       location.assign(url.toString());
     },
     /** Sign out: your progress stays on this device. */

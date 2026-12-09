@@ -265,6 +265,11 @@ English is the default; Dutch can be chosen in Settings. Every visible text is w
 and word games carry real content for both languages. See
 [docs/game-contract.md](docs/game-contract.md#languages) and [CONTRIBUTING.md](CONTRIBUTING.md#languages).
 
+**Other languages** are translation files in [`locales/`](locales) (JSON keyed by the English text, ready for
+Weblate), so anyone can translate Playdeck without touching JavaScript. A language shows up in Settings from 60 %
+translated; any language opens with `?lang=<code>`. German translates the app around the games so far. How to
+translate, the file format and how to add a language: **[docs/translating.md](docs/translating.md)**.
+
 ## Project layout
 
 ```

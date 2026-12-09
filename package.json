@@ -44,6 +44,7 @@
     "check": "node tools/check.mjs",
     "new-game": "node tools/new-game.mjs",
     "readme": "node tools/readme.mjs",
+    "i18n": "node tools/i18n.mjs",
     "lint": "biome lint .",
     "test": "playwright test",
     "test:live": "BASE_URL=https://playdeck.infaris.app playwright test --project=chromium-live",
