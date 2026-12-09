@@ -118,7 +118,10 @@
   const sv = (tag, attrs, ...kids) => {
     const el = document.createElementNS(NS, tag);
     for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k]));
-    kids.forEach((c) => c && el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    for (const c of kids) {
+      if (typeof c === 'string') el.appendChild(document.createTextNode(c)); // text stays text
+      else if (c instanceof Node) el.appendChild(c);
+    }
     return el;
   };
   const tile = (label, value, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label), h('b', null, value));
