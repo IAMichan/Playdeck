@@ -204,6 +204,10 @@
     by: 'IAMichan', added: '2026-12-07',
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
     tags: 'othello flip discs',
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your disc', 'Leg je schijf') },
+    ],
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="2.3"/><circle cx="15" cy="9" r="2.3" fill="currentColor"/><circle cx="9" cy="15" r="2.3" fill="currentColor"/><circle cx="15" cy="15" r="2.3"/>',
     help: T(
       '<p>Place a disc so that you trap one or more of your opponent\'s discs between your new disc and another of your discs, in a straight or diagonal line. The trapped discs become yours.</p><p>The dots show where you can move. If you can\'t move, you lose your turn. When nobody can move any more, whoever has the most discs wins.</p>'
@@ -266,6 +270,7 @@
         const grid = h('div', { class: 'rv-grid board s' + S, role: 'grid', 'aria-label': T('Game board', 'Speelbord'), style: { gridTemplateColumns: 'repeat(' + S + ', 1fr)', gridTemplateRows: 'repeat(' + S + ', 1fr)' } });
         const cells = api.ctx.range(N).map((i) => grid.appendChild(h('button', { class: 'rv-cell' + (api.state.b[i] === -1 ? ' hole' : ''), 'aria-label': T('Square ', 'Vak ') + 'ABCDEFGHIJ'[i % S] + (Math.floor(i / S) + 1) + (api.state.b[i] === -1 ? T(', hole', ', gat') : ''), onclick: () => api.move(i) })));
         el.appendChild(h('div', { class: 'rv' + (S > 8 ? ' wide' : '') }, grid));
+        api.ctx.input.grid(grid, '.rv-cell:not(.hole)', { start: (list) => list.findIndex((c) => !c.disabled) });
         let prev = null;
         return {
           render(s, info) {

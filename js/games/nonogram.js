@@ -425,6 +425,11 @@
     zen: true,
     icon: '<rect x="8" y="8" width="12.5" height="12.5" rx="1.5"/><path d="M3.5 9.5h2M3.5 13.5h2M3.5 17.5h2M10 3.5v2M14 3.5v2M18 3.5v2"/><rect x="10.5" y="10.5" width="3" height="3" fill="currentColor"/><rect x="14.5" y="14.5" width="3" height="3" fill="currentColor"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Fill the square (or cross it in Cross mode)', 'Vak kleuren (of een kruisje in Kruisje-stand)') },
+      { keys: 'X', pad: 'X', do: T('Put a cross', 'Kruisje zetten') },
+    ],
     help: T(`<p>The numbers tell you how many consecutive squares in that row or column are filled, in that order. There is at least one empty square between two groups.</p>
       <h3>Controls</h3><ul><li>Tap or drag to fill squares.</li><li>Choose <b>Cross</b> to mark squares as empty.</li><li>Every puzzle has one solution that can be found without guessing.</li></ul>
       <h3>Variants</h3><ul><li><b>Pictures</b>: there’s a drawing hidden behind the puzzle (5×5, 10×10 or 15×15). What will it be?</li>
@@ -530,6 +535,8 @@
         const r = (i / n) | 0, c = i % n;
         cells.forEach((el, k) => el.classList.toggle('hl', (k / n | 0) === r || k % n === c));
       }
+      // keys and controller: Enter/A fills (or crosses, in Cross mode), X always crosses
+      ctx.input.grid(board, '.cl', { cols: n, secondary: (cell) => { const m = mode; mode = 'cross'; App.input.tapAt(cell); mode = m; } });
       ctx.on(board, 'pointerdown', (e) => {
         const t = e.target.closest('.cl');
         if (!t || done) return;

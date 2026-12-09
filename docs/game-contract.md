@@ -58,6 +58,10 @@ App.register({
   mount(root, ctx) {},          // required: build the game in root
 
   help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
+  controls: [                   // keyboard and controller, shown as 'Controls' under the help; see Keyboard and controller
+    { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },
+    { keys: 'F', pad: 'X', do: T('Place a flag', 'Vlag zetten') },  // pad X now presses F
+  ],
   css: '.mygame { … }',         // own CSS, only loaded when the game opens; prefix your classes
   tags: 'search words',
   badge: T('New', 'Nieuw'),
@@ -138,6 +142,7 @@ the loader simply loads every game at startup.
 | `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
 | `ctx.settings(rows)` / `App.settingsCard(rows)` | Settings card for a start or lobby screen: one row per setting, name left, control right. `rows` holds `[label, control]` pairs or `ctx.choice`/`ctx.optionSeg` controls (name from their label). Not for the in-game `g-row`: those move behind the gear in levels. |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
+| `ctx.input.grid()`, `ctx.input.on()`, `ctx.input.buttons()` | Keyboard and controller, see below |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |
 | `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
@@ -148,6 +153,30 @@ the loader simply loads every game at startup.
 | `ctx.onHint(fn)`, `ctx.canHint(bool)`, `ctx.hintsUsed` | With `hints`: the Hint button and H call `fn`; return `false` when there was no hint to give (not counted). Counted hints go into `ctx.finish` when you pass no `hints` yourself |
 | `ctx.zen` | `true` in a Zen round: drop time limits, move limits and fail states (see Zen mode) |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
+
+## Keyboard and controller
+
+Every game should be playable with a keyboard and a game controller. A controller needs no code of its own:
+`js/core/input.js` turns its buttons into key presses (d-pad and left stick → arrow keys, A → Enter, B → Escape, the
+other buttons → `GamepadX`, `GamepadLB` … or the key the game's `controls` gives them). So a game that works with the
+keyboard works with a controller.
+
+- **Grid games**: `ctx.input.grid(boardEl, '.cell', { cols })` moves a focus ring with the arrow keys and presses the
+  cell as a tap would on Enter / Space / A. `secondary(cell)` (X, or key `x`) defaults to a right-click; `keys: { f:
+  'secondary', ' ': false }` changes which keys do what, `false` leaves a key to the game.
+- **Actions**: `ctx.input.on('undo', fn)` (also `confirm`, `back`, `secondary`, `tertiary`, `prev`, `next`, `hint`,
+  directions); `opts.keys` maps extra keys. Return `false` when you did not use the key.
+- **Arcade games**: `const b = ctx.input.buttons({ left: ['ArrowLeft', 'a'], fire: [' '] })`, then `b.held('left')` and
+  `b.pressed('fire')` in `ctx.loop`.
+- Call `e.preventDefault()` on every key your game uses (also Escape): keys nobody used go to the shell. Escape / B /
+  Start open the game menu (Continue, How to play, Settings, Restart, Leave), LB / RB press the Undo and Hint buttons
+  made with `ctx.btn(…, 'undo' | 'bulb')`, and in games without arrow keys of their own the arrows move the focus
+  between buttons.
+- Nothing reacts while a field has focus or a dialog is open.
+- `controls`: one row per control, `{ keys, pad, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
+  `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Start`, `Select`), `do` says what it does. A pad button in a row presses
+  that row's first key (or, with as many buttons as keys, each button its own key). Without `controls` the help shows
+  general controls.
 
 ## Levels
 

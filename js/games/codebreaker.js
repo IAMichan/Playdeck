@@ -159,6 +159,12 @@
     score: { unit: 'moves', better: 'min' },
     icon: '<circle cx="6" cy="12" r="2.5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="18" cy="12" r="2.5"/><path d="M4 6h16M4 18h16"/>',
     bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? T(v === 1 ? '1 guess' : v + ' guesses', v + ' pogingen') : null; },
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a colour', 'Kies een kleur') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Add the colour; with a full row: check', 'Kleur toevoegen; met een volle rij: controleren') },
+      { keys: '1-8', do: T('Add colour 1 to 8', 'Kleur 1 tot 8 toevoegen') },
+      { keys: 'Backspace', pad: 'X', do: T('Remove the last peg', 'Laatste pin weghalen') },
+    ],
     help: T(`<p>The computer picks a secret code of coloured pegs. Guess the code.</p><ul>
       <li>A <b>filled</b> dot: right colour in the right spot.</li><li>An <b>open</b> dot: right colour in the wrong spot.</li>
       <li>Colours can repeat. You have 10 guesses.</li></ul>
@@ -255,6 +261,15 @@
       }
       root.append(seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', info, list, palette, submit);
       render();
+      // keys and controller: pick colours on the palette; with a full row Enter/A checks it
+      ctx.input.grid(palette, 'button', { activate: (b) => (cur.includes(-1) ? b.click() : guess()) });
+      const keys = { Backspace: 'erase' };
+      for (let k = 1; k <= nc; k++) keys[k] = 'c' + k;
+      ctx.input.on((a) => {
+        if (a.action === 'erase') { const i = cur.findLastIndex((x) => x >= 0); if (i >= 0 && !over) { cur[i] = -1; render(); } return; }
+        if (/^c\d$/.test(a.action)) { add(+a.action.slice(1) - 1); return; }
+        return false;
+      }, { keys });
     },
   });
 })();

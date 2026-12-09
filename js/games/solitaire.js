@@ -162,6 +162,12 @@
     zen: { hide: ['t'] }, undo: true,
     icon: '<rect x="4" y="3.5" width="11" height="15" rx="2"/><path d="M9 21h8.5a2 2 0 0 0 2-2V8"/><path d="M9.5 8.3c-1.4 1.2-2.3 2-2.3 3a1.3 1.3 0 0 0 2.3.8 1.3 1.3 0 0 0 2.3-.8c0-1-.9-1.8-2.3-3zM9.5 12v2"/>',
     bestLabel: (rec) => { const v = rec.get('rec:draw=1', null) ?? rec.get('rec:draw=3', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a card', 'Kies een kaart') },
+      { keys: 'Enter', pad: 'A', do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
+      { keys: ['Space', 'D'], pad: 'X', do: T('Draw from the stock', 'Van de stapel pakken') },
+      { keys: ['U', 'Ctrl+Z'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+    ],
     help: T(
       `<p>Move all the cards onto the four piles at the top right, one suit per pile, in order from ace to king.</p>
       <h3>Rules</h3><ul>
@@ -589,6 +595,8 @@
       });
 
       root.append(bar, h('div', { class: 'g-row sl-kind' }, segs), h('div', { class: 'sl-felt' }, board), tools);
+      // keys and controller: move over the face-up cards and the stock; Enter/A taps (the card goes where it fits best)
+      ctx.input.grid(board, '.sl-card:not(.down), .sl-slot.stock', { keys: { ' ': false } });
       geom(); layout();
       // fonts or scrollbar may still change the width
       ctx.timeout(() => { geom(); layout(); }, 60);

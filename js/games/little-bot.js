@@ -930,6 +930,14 @@
       const v = rec.get('stat:wins', 0);
       return v ? T(`${v} solved`, `${v} opgelost`) : null;
     },
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Walk', 'Lopen') },
+      { keys: ['Q', 'E'], pad: ['LT', 'RT'], do: T('Turn the view', 'Beeld draaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Move a slider', 'Schuif bewegen') },
+      { keys: 'Tab', do: T('Next slider', 'Volgende schuif') },
+      { keys: ['Z', 'U'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: 'R', pad: 'X', do: T('Start over', 'Opnieuw beginnen') },
+    ],
     help: T(
       `<p>Guide Little Bot across miniature 3D islands to reach the waving <b>red goal flag</b> in as few moves as possible.</p>
       <h3>Controls</h3><ul>

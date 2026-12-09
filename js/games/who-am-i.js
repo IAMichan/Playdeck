@@ -362,6 +362,11 @@
     players: { min: 2, max: 8 },
     setup: true,
     async: false,
+    controls: [
+      { keys: ['Down', 'Space'], pad: 'A', do: T('Correct', 'Goed') },
+      { keys: ['Up', 'Backspace'], pad: 'X', do: T('Pass', 'Overslaan') },
+      { keys: 'Esc', do: T('End the round', 'Ronde beëindigen') },
+    ],
     help: T(`<p>A party game for one phone. Hold it against your forehead with the screen facing the others, so you can't see the word but they can.</p>
       <ul><li>The others give hints: describe it, act it out, hum it. Don't say the word itself!</li>
       <li><b>Got it?</b> Tilt the phone <b>down</b> (screen to the floor). <b>Want to skip?</b> Tilt it <b>up</b> (screen to the ceiling). Return to the starting position for the next word.</li>

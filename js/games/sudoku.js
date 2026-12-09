@@ -280,6 +280,7 @@
     summary: (d) => T(`${d.n}×${d.n} · ${d.givens.filter(Boolean).length} givens`, `${d.n}×${d.n} · ${d.givens.filter(Boolean).length} gegeven`),
     thumb: thumbSudoku,
     css: `
+    .pad button.pen { outline: 3px solid var(--hi, #F2C641); outline-offset: -4px; }
     .sd-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
     .sd-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; }
     .sd-mk-board { margin-inline: auto; }
@@ -318,6 +319,15 @@
     undo: true, hints: true, // the shell's Undo and Hint buttons (top bar, Ctrl/Cmd+Z and H)
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
     bestLabel: (s) => { const v = s.get('best:medium', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a cell', 'Kies een vakje') },
+      { keys: '1-9', do: T('Write a digit', 'Cijfer invullen') },
+      { pad: ['LT', 'RT'], do: T('Choose a digit on the pad', 'Kies een cijfer op het toetsenblok') },
+      { pad: 'A', do: T('Write that digit', 'Dat cijfer invullen') },
+      { keys: ['Backspace', '0'], pad: 'X', do: T('Erase', 'Wissen') },
+      { keys: 'N', pad: 'Y', do: T('Notes on or off', 'Notities aan of uit') },
+      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+    ],
     help: T(`<p>Fill the grid so every row, every column and every 3×3 box contains the digits 1 to 9 exactly once.</p>
       <h3>Variants</h3><ul>
       <li><b>Mini 6×6</b>: digits 1 to 6, with boxes of 2 rows by 3 columns. Quick to squeeze in.</li>
@@ -500,6 +510,17 @@
           const d = { ArrowUp: -N, ArrowDown: N, ArrowLeft: -1, ArrowRight: 1 }[e.key];
           sel = (sel + d + NN) % NN; render();
         }
+      });
+
+      // controller: LT/RT choose a digit on the pad below, A writes it, X erases, Y switches notes
+      let pen = 0;
+      const showPen = () => padBtns.forEach((b, k) => b.classList.toggle('pen', k === pen));
+      ctx.input.on((a) => {
+        if (a.action === 'prev' || a.action === 'next') { pen = (pen + (a.action === 'next' ? 1 : N - 1)) % N; showPen(); return; }
+        if (a.action === 'confirm' && a.pad) { showPen(); input(pen + 1); return; }
+        if (a.action === 'secondary' && a.pad) { input(0); return; }
+        if (a.action === 'tertiary') { notesBtn.click(); return; }
+        return false;
       });
 
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, tools, pad);

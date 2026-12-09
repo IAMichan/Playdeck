@@ -44,6 +44,11 @@
     computer: true,
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
+    controls: [
+      { keys: ['Up', 'Down'], pad: 'dpad', do: T('Move your bat', 'Batje bewegen') },
+      { keys: 'Space', pad: 'A', do: T('Start or pause', 'Starten of pauze') },
+      { keys: ['W', 'S'], do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
+    ],
     help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>
       <ul><li>Where the ball hits your bat decides the angle. The ball gets a little faster every time.</li><li>Solo: drag across the field, or use W/S or the arrow keys.</li><li>Together: the left player uses the left half of the screen or W/S, the right player the right half or the arrow keys.</li></ul>
       <p><b>Variants</b>: <b>Two balls</b> (two balls in play at once), <b>Shrinking</b> (each bat gets a little smaller with every hit, until the next point) and <b>Fast</b> (the ball starts hard and speeds up faster).</p>

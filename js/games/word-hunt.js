@@ -211,6 +211,12 @@
     score: { unit: 'moves', better: 'min' },
     icon: '<rect x="2.5" y="8" width="5" height="8" rx="1.2"/><rect x="9.5" y="8" width="5" height="8" rx="1.2" fill="currentColor"/><rect x="16.5" y="8" width="5" height="8" rx="1.2"/><path d="M4 19.5h16"/>',
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' guessed', w + ' geraden') : null; },
+    controls: [
+      { keys: 'A-Z', do: T('Type a letter', 'Letter typen') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a key on the screen', 'Kies een toets op het scherm') },
+      { keys: 'Enter', pad: 'Y', do: T('Try the word', 'Woord proberen') },
+      { keys: 'Backspace', pad: 'X', do: T('Delete a letter', 'Letter wissen') },
+    ],
     help: T(`<p>Guess the five-letter English word in no more than six tries. After each try the letters change colour:</p>
       <ul><li><b style="color:var(--ok)">Green</b>: right letter in the right spot.</li>
       <li><b style="color:var(--warn)">Orange</b>: the letter is in the word, but in a different spot.</li>

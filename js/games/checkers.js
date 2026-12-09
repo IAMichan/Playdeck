@@ -361,6 +361,11 @@
     tags: 'checkers draughts dammen damspel dam king schijven',
     icon: '<ellipse cx="12" cy="15.5" rx="8" ry="3.2"/><path d="M4 15.5v2.3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-2.3"/><path d="M8 12.6L7 5.5l3 2.5 2-3.5 2 3.5 3-2.5-1 7.1"/>',
     art: ART,
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+    ],
     help: T('<p>Light moves first. Tap one of your pieces (they are ringed when they can move), then tap where it should go. With several jumps in one move, tap the square where the piece ends up; if there are several routes to it, tap the squares along the way. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Men</b> move one square diagonally forwards.</li><li><b>Capturing</b>: jump over an opposing piece to the empty square right behind it. If you can then jump again, you must: the whole series is one move. Capturing is <b>mandatory</b>.</li>'
       + '<li>A man that ends its move on the far row becomes a <b>king</b> (with a crown).</li></ul>'
@@ -456,7 +461,7 @@
           draw();
         }
         grid.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') { reset(); draw(); return; }
+          if (e.key === 'Escape') { if (sel < 0) return; e.preventDefault(); reset(); draw(); return; }
           const dd = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
           if (dd == null) return;
           e.preventDefault();

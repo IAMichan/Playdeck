@@ -689,6 +689,12 @@
       const v = rec.get('stat:solved', 0);
       return v ? T(v + ' solved', v + ' opgelost') : null;
     },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+    ],
     help: T(
       '<p>Find the forced <b>checkmate</b> within the given number of moves (1, 2 or 3). The board automatically flips so your pieces are always at the bottom.</p>'
       + '<ul><li>Tap a piece to see its legal moves, then tap a target square. You can also use the arrow keys, Enter or Space, and <b>H</b> for a hint.</li>'
@@ -1192,7 +1198,7 @@
       /* ---------- keyboard ---------- */
       ctx.on(grid, 'keydown', (e) => {
         const k = e.key;
-        if (k === 'Escape') { sel = -1; draw(true); return; }
+        if (k === 'Escape') { if (sel < 0) return; e.preventDefault(); sel = -1; draw(true); return; }
         const dd = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }[k];
         if (dd == null) return;
         e.preventDefault();
@@ -1211,6 +1217,7 @@
           e.preventDefault();
           useHint();
         } else if (e.key === 'Escape' && sel >= 0) {
+          e.preventDefault();
           sel = -1;
           draw(true);
         }

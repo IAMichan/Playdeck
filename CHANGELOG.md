@@ -81,6 +81,11 @@ places to see what changed:
   `docs/accessibility.md`. For game makers: `App.reducedMotion()` replaces `matchMedia('(prefers-reduced-motion…)')`,
   `App.wake.hold()` is the one shared screen wake lock (now used by QR codes, Hot Potato, Who Am I, Werewolves,
   Explain It and Build with AI), and `data-sym` marks a piece for colour-blind symbols.
+- Keyboard and game controller: every screen and game can be used with the keys or a standard controller (d-pad,
+  A, B, Start). New `js/core/input.js` (controller polling and `ctx.input` with `grid()`, `on()` and `buttons()`) and
+  `js/shell/controls.js` (the game menu on Escape / Start / B, arrow keys between buttons, LB / RB for Undo and Hint).
+  New optional contract field `controls` (`{ keys, pad, do }` rows, checked by `validateGame`), shown as a bilingual
+  Controls section in each game's help. See docs/game-contract.md (Keyboard and controller).
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

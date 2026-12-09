@@ -176,6 +176,10 @@
     tags: 'mancala kalah kalaha oware awari seeds zaadjes bao',
     icon: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.2 10v4"/><path d="M17.8 10v4"/><circle cx="10" cy="10" r="1.6"/><circle cx="14" cy="10" r="1.6"/><circle cx="10" cy="14" r="1.6"/><circle cx="14" cy="14" r="1.6"/>',
     art: ART,
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a pit', 'Kies een kuiltje') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Sow its stones', 'Stenen zaaien') },
+    ],
     help: T('<p>Each player has the six pits on their side of the board and the store on their right. Tap one of your pits: its seeds are sown one by one, counter-clockwise, into the next pits and your own store (never your opponent\'s store). You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Extra turn</b>: if your last seed lands in your own store, you go again.</li>'
       + '<li><b>Capture</b>: if your last seed lands in an empty pit on your side and the pit opposite has seeds, you take both your seed and all the seeds opposite into your store.</li>'

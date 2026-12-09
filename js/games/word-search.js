@@ -297,6 +297,10 @@
     zen: { hide: ['t'] },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 8.5l9 7" stroke-width="3.2" opacity=".35"/><path d="M8 13h.01M12 8h.01M16 12h.01M12 16h.01"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a letter', 'Kies een letter') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Mark the first letter, then the last', 'Eerste letter aanwijzen, daarna de laatste') },
+    ],
     help: T(`<p>Find all the words from the list in the grid. Words run horizontally, vertically or diagonally, and in bigger grids also backwards.</p>
       <ul><li><b>Drag</b> across the letters from the first to the last letter of a word.</li><li>Or <b>tap</b> the first letter and then the last.</li>
       <li>The clock is running: find everything as fast as you can.</li></ul>
@@ -443,7 +447,8 @@
       ctx.on(gridEl, 'pointerdown', (e) => {
         if (done || pid != null) return;
         e.preventDefault();
-        pid = e.pointerId; gridEl.setPointerCapture(e.pointerId);
+        pid = e.pointerId;
+        try { gridEl.setPointerCapture(e.pointerId); } catch (_e) { /* a key press (js/core/input.js) has no real pointer */ }
         const p = cellAt(e); start = p.r * n + p.c; moved = false;
         if (!timer.running) timer.start();
         cur = [start]; showDrag(tapStart >= 0 ? null : cur);
@@ -484,6 +489,8 @@
 
       root.append(...[seg || modeSeg ? h('div', { class: 'g-row' }, seg, modeSeg) : null, bar, head, gridEl, list].filter(Boolean));
       timer.start();
+      // keys and controller: Enter/A on the first letter of a word, then on its last letter (the tap mode above)
+      ctx.input.grid(cellsEl, ':scope > div', { cols: n });
     },
   });
   // for the tests

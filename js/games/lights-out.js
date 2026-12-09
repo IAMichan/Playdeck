@@ -218,6 +218,10 @@
     zen: { hide: ['m', 'par'] },
     icon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Toggle the light', 'Lamp omzetten') },
+    ],
     help: T(`<p>Tap a light to toggle it and the lights above, below, left and right of it. Turn all the lights off in as few moves as possible.</p>
       <h3>Variants</h3><ul>
       <li><b>Classic</b>: a tap toggles the light and its four neighbours (above, below, left, right).</li>
@@ -301,6 +305,7 @@
       }
       const legend = kind === 'tri' ? T('Off, yellow, red and off again: each tap moves the lights one step on.', 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.') : kind === 'diag' ? T('A tap toggles the light and its diagonal neighbours.', 'Een tik schakelt de lamp en zijn schuine buren.') : null;
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, legend ? h('div', { class: 'lo-legend' }, legend) : '');
+      ctx.input.grid(board, 'button', { cols: n });
       render();
     },
   });

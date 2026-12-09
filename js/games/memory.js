@@ -516,6 +516,10 @@
     players: { min: 1, max: 4 },
     icon: '<rect x="3" y="5" width="8" height="13" rx="1.8"/><rect x="13" y="5" width="8" height="13" rx="1.8"/><path d="M7 9.5l1.2 2-1.2 2-1.2-2zM17 9.5l1.2 2-1.2 2-1.2-2z"/>',
     bestLabel: (rec) => { const v = rec.get('rec:size=4x4', null); return v != null ? T('Best ' + v + (v === 1 ? ' move' : ' moves'), 'Record ' + v + ' zetten') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move between the cards', 'Tussen de kaarten bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Turn a card over', 'Kaart omdraaien') },
+    ],
     help: T(`<p>All the cards lie face down. Turn over two at a time. If they match, they stay face up; otherwise they turn back. Remember where everything is.</p>
       <h3>Solo</h3><p>Find all the pairs in as few moves as possible. Every two cards you turn over count as one move.</p>
       <h3>Together</h3><p>Take turns. Find a pair and you go again. Whoever has the most pairs wins.</p>

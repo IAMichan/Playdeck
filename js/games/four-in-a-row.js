@@ -146,6 +146,10 @@
     desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
     tags: 'connect four 4 in a row op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
+    controls: [
+      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a column', 'Kies een kolom') },
+      { keys: ['Enter', 'Space', 'Down'], pad: 'A', do: T('Drop your disc', 'Schijf laten vallen') },
+    ],
     help: T(
       '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins.</p><p>Tap a column to drop your disc.</p>'
       + '<h3>Variants</h3><ul><li><b>Rack</b>: play on the classic 7×6 rack, a big 8×7 or 9×7 rack, or a small 5×5 rack that fills up fast.</li>'

@@ -92,6 +92,7 @@ js/core/                   building blocks, no screens
   levels.js                level maps with stars and unlocking
   duel.js                  duel codes (version + base64url(JSON) + checksum) and ghost samples
   sharecard.js             a result as a share image (canvas → PNG)
+  input.js                 keyboard and game controller: controller polling, ctx.input (grid, actions, buttons)
   context.js               ctx: the only API a game uses
   tutorial.js              coach marks for a game's guided first round (loaded on demand)
   turnbased.js             board game engine (AI, together, 2–6p Nearby and Online, At your pace)
@@ -118,6 +119,7 @@ js/shell/                  screens
   view.js                  mounting, unmounting and restarting a game; the help dialog
   tutorial.js              offering, starting and remembering a game's tutorial (practice round)
   assist.js                Undo/Hint in the top bar (App.view), Zen mode, extra rows behind the gear
+  controls.js              Controls in the help, the game menu (Escape / Start) and arrow keys between buttons
   results.js               handles ctx.finish(): records, daily, duel, rivals, XP, achievements, end screen
   screens.js               daily challenge, receiving a duel, profile, achievements, friends, leaderboards
   event.js                 weekly event card and screen, season card

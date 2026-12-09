@@ -625,6 +625,10 @@
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="8" cy="15" r="4.5"/><path d="M8 19.5v1.5M11 12.5l7-7"/><path d="M16 3.5l4.5 4.5"/>',
     bestLabel: (rec) => { const v = rec.get('best:height', null); return v ? T('Best ', 'Record ') + v + ' m' : null; },
+    controls: [
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Swing the plunger', 'De ontstopper zwaaien') },
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Start or carry on', 'Starten of verder gaan') },
+    ],
     help: T(`<p>Your robot has no legs, only a wheel and an arm with a plunger. Move the mouse, or drag your finger anywhere on the screen: the plunger moves along with it, around the robot. Push it against the junk to lift yourself, hook it over edges to pull yourself up, and swing to fling yourself forward.</p>
       <p>Reach the golden platform at the top. It's tricky and falling is part of the fun, so take a breath and try again.</p>
       <h3>Variants</h3><ul><li><b>Flags</b>: there are four flags on the way up. Fallen down? Tap <b>Back to flag</b>.</li><li><b>No mercy</b>: no flags. Every fall counts.</li></ul>
@@ -698,6 +702,18 @@
       ctx.on(cv, 'pointercancel', (e) => { if (e.pointerType !== 'mouse') last = null; });
       // a mouse steers without a button and keeps steering when it leaves the canvas
       ctx.on(document, 'pointermove', (e) => { if (e.pointerType === 'mouse') steer(e, 1); });
+      // keyboard and controller: the arrow keys / d-pad move the aim, Space / Enter / A starts
+      const keys = ctx.input ? ctx.input.buttons({ left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], go: [' ', 'Enter'] }) : null;
+      const keySteer = (dt) => {
+        if (!keys) return;
+        if (keys.pressed('go')) begin();
+        if (state !== 'play') return;
+        const dx = (keys.held('right') ? 1 : 0) - (keys.held('left') ? 1 : 0), dy = (keys.held('down') ? 1 : 0) - (keys.held('up') ? 1 : 0);
+        if (!dx && !dy) return;
+        aim.x += dx * 220 * dt; aim.y += dy * 220 * dt;
+        const l = Math.hypot(aim.x, aim.y);
+        if (l > AIM_MAX) { aim.x *= AIM_MAX / l; aim.y *= AIM_MAX / l; }
+      };
       ctx.on(document, 'visibilitychange', () => { if (document.hidden && state === 'play') { state = 'paused'; ctx.save(s); showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } });
 
       function toFlag() {
@@ -717,6 +733,7 @@
       // ---------- loop ----------
       let lastSec = -1;
       ctx.loop((dt) => {
+        keySteer(dt);
         if (state === 'play') {
           s.time += dt;
           const n = Math.ceil(dt / SUB);

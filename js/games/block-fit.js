@@ -290,6 +290,11 @@
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="3.5" y="9.25" width="5.5" height="5.5" rx="1"/><rect x="15" y="15" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="15" width="5.5" height="5.5" rx="1"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
+    controls: [
+      { keys: ['X', '1-3'], pad: 'X', do: T('Pick a block', 'Kies een blok') },
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose where it goes', 'Kies waar het komt') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place the block', 'Blok neerzetten') },
+    ],
     help: T(`<p>Drag one of the three blocks onto the board. When a row or column is completely full, it disappears and you score points. When all three blocks are placed, you get three new ones.</p>
       <p>Blocks can't be rotated. The game is over when none of your blocks fits anywhere.</p>
       <h3>Points</h3><ul><li>1 point for every square you place.</li><li>Clearing lines gives 10 points per line, and more when you clear several at once.</li><li><b>Combo</b>: clear lines on consecutive turns and the bonus keeps growing.</li></ul>
@@ -551,6 +556,15 @@
       });
       ctx.on(board, 'touchmove', (e) => e.preventDefault(), { passive: false });
       ctx.on(window, 'resize', renderTray);
+      // keys and controller: X or 1-3 picks a block, the arrows show where it lands, Enter/A places it there
+      const nextBlock = () => { for (let k = 1; k <= 3; k++) { const j = ((sel < 0 ? -1 : sel) + k) % 3; if (st.tray[j]) { if (j !== sel) select(j); return; } } };
+      ctx.input.grid(grid, '.bf-c', {
+        cols: N,
+        onMove: (el, i) => { if (sel >= 0 && st.tray[sel]) showGhost(st.tray[sel], (i / N) | 0, i % N); },
+        activate: (el) => { if (sel < 0) nextBlock(); else App.input.tapAt(el); },
+        secondary: nextBlock,
+      });
+      ctx.input.on((a) => { if (!/^b[123]$/.test(a.action)) return false; select(+a.action[1] - 1); }, { keys: { 1: 'b1', 2: 'b2', 3: 'b3' } });
 
       if (fresh) refill();
       renderBoard(); update();

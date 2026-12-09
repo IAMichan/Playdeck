@@ -51,6 +51,24 @@
     undo: 'boolean', // true = the shell shows an Undo button (Ctrl/Cmd+Z) once the game calls ctx.onUndo(fn)
     hints: 'any', // true or { max?, cost? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
     tv: 'object', // big screen layout: { min, max, options?, screen(stage, room, info, api), phone(...) }, see js/shell/tv.js
+    controls: 'object', // keys and controller buttons: [{ keys: 'F', pad: 'X', do: 'Flag' }], shown in the help (js/core/input.js)
+  };
+  /** Controller buttons a `controls` entry may name (dpad and stick are the arrows). */
+  App.PAD_BUTTONS = ['dpad', 'stick', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Start', 'Select'];
+  /** Errors in a game's `controls` (empty = OK). */
+  App.controlsErrors = function (list) {
+    if (!Array.isArray(list)) return ['"controls" must be a list of { keys?, pad?, do }'];
+    const errors = [], strs = (v) => [].concat(v == null ? [] : v).every((x) => typeof x === 'string' && x.length > 0 && x.length < 24);
+    list.forEach((c, i) => {
+      const at = `"controls"[${i}]`;
+      if (!c || typeof c !== 'object') { errors.push(`${at} must be { keys?, pad?, do }`); return; }
+      if (typeof c.do !== 'string' || !c.do.trim()) errors.push(`${at}.do must say what the keys do`);
+      if (c.keys == null && c.pad == null) errors.push(`${at} needs keys or pad`);
+      if (!strs(c.keys)) errors.push(`${at}.keys must be a key name or a list of them`);
+      if (!strs(c.pad) || ![].concat(c.pad || []).every((p) => App.PAD_BUTTONS.includes(p))) errors.push(`${at}.pad must be one or more of ${App.PAD_BUTTONS.join(', ')}`);
+      for (const k of Object.keys(c)) if (!['keys', 'pad', 'do'].includes(k)) errors.push(`${at} has an unknown field "${k}"`);
+    });
+    return errors;
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
@@ -114,6 +132,7 @@
     if (g.by != null && !([].concat(g.by).length && [].concat(g.by).every((n) => typeof n === 'string' && GITHUB_NAME.test(n)))) errors.push('"by" must be a GitHub username or a list of them');
     if (g.added != null && !/^\d{4}-\d{2}-\d{2}$/.test(g.added)) errors.push('"added" must be a date as YYYY-MM-DD');
     errors.push(...App.changeErrors(g.changes));
+    if (g.controls != null) errors.push(...App.controlsErrors(g.controls));
     if (g.create != null && App.creator) errors.push(...App.creator.specErrors(g.create));
     if (g.tutorial != null && App.coach) errors.push(...App.coach.specErrors(g.tutorial));
     for (const k of Object.keys(g)) if (!(k in REQUIRED) && !(k in OPTIONAL)) errors.push(`unknown field "${k}"`);

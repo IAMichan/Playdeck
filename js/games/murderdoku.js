@@ -913,6 +913,12 @@
     tags: 'moord detective murder deductie sudoku',
     icon: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M20 20l-4.6-4.6"/><circle cx="10.5" cy="9" r="1.8"/><path d="M7.3 13.6c.7-1.3 1.8-2 3.2-2s2.5.7 3.2 2"/>',
     bestLabel: (s) => { const v = s.get('stat:solved', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place the chosen person', 'Gekozen persoon neerzetten') },
+      { keys: 'X', pad: 'X', do: T('Cross out a square', 'Vak wegkruisen') },
+      { keys: '1-9', pad: ['LT', 'RT'], do: T('Choose a person', 'Kies een persoon') },
+    ],
     help: T(`<p>A murder has been committed in the manor. You see the floor plan from above: thick walls separate the rooms. Put every person on the right square using the clues.</p>
       <h3>Rules</h3><ul>
       <li>Every <b>row</b> and every <b>column</b> holds exactly one person.</li>
@@ -1232,6 +1238,16 @@
 
       sel = Math.max(0, place.findIndex((c) => c < 0));
       renderCells(); renderRoster();
+      // keys and controller: Enter/A places the chosen person, X crosses a square, 1-9 or LT/RT choose the person
+      ctx.input.grid(boardEl, '.md-cell', { cols: N, secondary: nocross ? null : (cell) => { const m = mode; mode = 'cross'; cell.click(); mode = m; } });
+      const pick = (p) => { const b = roster.children[(p + pz.P) % pz.P]; if (b) b.click(); };
+      const keys = {};
+      for (let k = 1; k <= Math.min(9, pz.P); k++) keys[k] = 'p' + k;
+      ctx.input.on((a) => {
+        if (a.action === 'prev' || a.action === 'next') return pick(sel + (a.action === 'next' ? 1 : -1));
+        if (/^p\d$/.test(a.action)) return pick(+a.action.slice(1) - 1);
+        return false;
+      }, { keys });
       ready = true;
       if (place.some((c) => c >= 0) || limit) timer.start();
       persist();

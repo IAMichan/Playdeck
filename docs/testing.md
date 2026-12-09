@@ -84,6 +84,9 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
 - **Backup and transfer**: `tests/backup.spec.mjs` does export, clear, import and undo, the merge rules, rejected
   files, and a transfer between two browser contexts over real WebRTC (`@local @chromium-only`).
 - **Make**: `tests/make.spec.mjs` opens the editor of every game that has a `create` block.
+- **Keyboard and controller**: `tests/input.spec.mjs` plays games with keys only and with a simulated controller
+  (`navigator.getGamepads` replaced in an init script: `fakePad(page)`, then `window.__pad.tap('A')`), and checks the
+  game menu, the Controls section in the help and the `controls` of every game.
 - **Server code**: `tests/webpush.spec.mjs` and `tests/feedback.spec.mjs` import the edge functions in `server/functions/`
   and test them with mocked network calls.
 - **Languages**, **legacy migration**, **cloud sync**, **At your pace**, **credits**, **resilience** (full storage,
