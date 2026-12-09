@@ -125,8 +125,9 @@ a supported game also has **Show on big screen**. `js/shell/tv.js` loads on firs
 - **Board games**: the board, large and read-only (`turnbased.js` kind `'watch'`); the phones play.
 - **Games with a score**: everyone plays the race on their phone, the big screen shows live standings.
 - **Games with a `tv` contract** have their own layout: the big screen runs the round, each phone gets its private view.
-  Quiz (questions on the TV, answers on the phones), Imposter (each phone shows its own secret, voting on the phones) and
-  Explain It (only the explainer's phone shows the words, the TV keeps time and score).
+  Quiz (questions on the TV, answers on the phones), Imposter (each phone shows its own secret, voting on the phones),
+  Explain It (only the explainer's phone shows the words, the TV keeps time and score) and How well do you know each
+  other? (the TV asks and reveals, the phones answer and guess in secret).
 
 ```js
 tv: {
