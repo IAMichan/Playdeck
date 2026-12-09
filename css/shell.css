@@ -827,6 +827,14 @@ button.mk-row { cursor: pointer; }
 .mk-card .mk-thumb.ai .ui-art { width: 64px; height: 64px; }
 .mk-ai-ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--hi); }
 .mk-ai-ic .ui-art { width: 28px; height: 28px; }
+.mk-ai-ic.emoji { font: 900 24px/1 var(--round); }
+.mk-ai-art { display: block; width: 40px; height: 40px; flex: none; }
+/* an AI game's own icon (data.art): drawn on its own tile, so it sits on the yellow like a sticker */
+.mk-thumb.ai.has-art .mk-ai-art { width: 100%; height: 100%; }
+.mk-thumb.ai.has-art .mk-ai-ic.emoji { width: 100%; height: 100%; background: none; font-size: 26px; }
+.mk-card .mk-thumb.ai.has-art .mk-ai-art, .mk-thumb.ai.has-art.lg .mk-ai-art { width: 46%; max-width: 150px; height: auto; aspect-ratio: 1; filter: drop-shadow(0 3px 0 var(--ill-shadow, rgba(0, 0, 0, .25))); }
+.mk-card .mk-thumb.ai.has-art .mk-ai-ic.emoji, .mk-thumb.ai.has-art.lg .mk-ai-ic.emoji { font-size: 64px; }
+.mk-thumb.ai.has-art.lg:not(.mk-card *) .mk-ai-art { width: 60%; }
 .mk-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
 .mk-stats { display: flex; gap: 10px; flex: none; }
 .mk-stat { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }

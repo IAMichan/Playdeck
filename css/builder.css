@@ -305,3 +305,27 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .mk-tested li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 2px solid var(--edge); border-radius: 999px; background: var(--surface);
   font: 800 12px var(--round); color: var(--ink); }
 .mk-tested svg { width: 13px; height: 13px; color: var(--p-green); stroke-width: 3; }
+
+/* the game's icon (iconPicker in js/builder/studio.js; the tile itself is S.myGames.icon in js/shell/make.js) */
+.my-gi.xl { width: 112px; height: 112px; border-radius: 26px; flex: none; }
+.my-gi.xl .my-glyph { font-size: 56px; }
+.bd-tile.has-art, .my-gi.has-art { padding: 0; overflow: hidden; }
+.bd-tile.has-art img, .my-gi.has-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bd-tile.has-art.svg, .my-gi.has-art.svg { background: none; border: 0; }
+.bd-icon-prev { display: grid; place-items: center; margin: 4px 0 14px; }
+.bd-icon-prev.busy .my-gi { animation: bd-bob 1.2s ease-in-out infinite; opacity: .7; }
+.bd-icon-way { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; text-align: left; }
+.bd-icon-way b { font: 850 15px/1.25 var(--round); }
+.bd-icon-way small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.bd-icon-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.bd-icon-row .input { flex: 1 1 180px; min-width: 0; }
+.bd-icon-row .bd-emoji-in { flex: 0 0 68px; text-align: center; font-size: 20px; }
+.bd-icon-note { margin: -4px 0 12px; color: var(--p-red); font-size: 13.5px; }
+.bd-icon-edit { position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 16px; flex: none; }
+.bd-icon-pen { position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--edge); color: var(--ink); }
+.bd-icon-pen svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: reduce) { .bd-icon-prev.busy .my-gi { animation: none; } }
+.bd-pub-icon { display: flex; gap: 12px; align-items: center; margin: 0 0 12px; text-align: left; }
+.bd-pub-icon .my-gi { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.bd-pub-icon p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }

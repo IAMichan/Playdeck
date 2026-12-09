@@ -72,11 +72,22 @@
   };
   S.moreTitles = Object.assign(S.moreTitles || {}, { my: T('My games', 'Mijn spellen') });
   const TILE_COLORS = ['var(--p-yellow)', 'var(--p-red)', 'var(--p-blue)', 'var(--p-green)', 'var(--p-purple)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-pink)'];
-  /** The picture of a game made with AI: its emoji (as text), else its first letter, on a colour of its own. */
+  /** An <img> src for the icon the player chose (r.art, js/builder/api.js), or null. Always an image, never markup in
+      the page, so nothing in an SVG can run. */
+  function artSrc(art) {
+    if (!art || typeof art.data !== 'string') return null;
+    if (art.type === 'img') return /^data:image\/(?:jpeg|png|webp);base64,/.test(art.data) ? art.data : null;
+    if (art.type === 'svg') return /^<svg\b/.test(art.data) ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.data) : null;
+    return null;
+  }
+  /** The picture of a game made with AI: the icon the player chose, else its emoji (as text), else its first letter,
+      on a colour of its own. */
   function myIcon(r, cls) {
     let n = 0;
     for (const c of r.id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-    const glyph = (r.shelf && r.shelf.icon) || (r.title || '?').trim().charAt(0).toUpperCase() || '?';
+    const src = artSrc(r.art);
+    if (src) return h('div', { class: 'gi my-gi has-art ' + (r.art.type === 'svg' ? 'svg ' : '') + (cls || ''), 'aria-hidden': 'true' }, h('img', { class: 'my-art', src, alt: '', draggable: 'false' }));
+    const glyph = (r.art && r.art.type === 'emoji' && r.art.data) || (r.shelf && r.shelf.icon) || (r.title || '?').trim().charAt(0).toUpperCase() || '?';
     return h('div', { class: 'gi my-gi ' + (cls || ''), style: { '--c': TILE_COLORS[n % TILE_COLORS.length] }, 'aria-hidden': 'true' }, h('span', { class: 'my-glyph' }, glyph));
   }
   S.myGames = {
@@ -106,7 +117,14 @@
   const AI_NAME = () => T('Made with AI', 'Gemaakt met AI');
   const known = (r) => isAI(r) || (!!r && !!App.byId[r.game] && C.has(App.byId[r.game]));
   const gameName = (r) => isAI(r) ? AI_NAME() : App.byId[r.game].name;
-  const rowIcon = (r) => isAI(r) ? h('span', { class: 'mk-ai-ic' }, S.art('sparkle', null, '#F2C641')) : S.gameIcon(App.byId[r.game]);
+  /** The icon of an AI game in the gallery (data.art, checked with the game: server/migrations/2026-12-ai-gallery-icon.sql). */
+  const aiArt = (data, cls) => {
+    const art = data && data.art;
+    if (art && art.type === 'emoji' && typeof art.data === 'string') return h('span', { class: 'mk-ai-ic emoji ' + (cls || ''), 'aria-hidden': 'true' }, art.data);
+    const src = artSrc(art && art.type === 'svg' ? art : null);
+    return src ? h('img', { class: 'mk-ai-art ' + (cls || ''), src, alt: '', draggable: 'false' }) : null;
+  };
+  const rowIcon = (r) => isAI(r) ? aiArt(r.data) || h('span', { class: 'mk-ai-ic' }, S.art('sparkle', null, '#F2C641')) : S.gameIcon(App.byId[r.game]);
   const SORTS = () => [['trending', T('Trending', 'Trending')], ['rated', T('Best rated', 'Best beoordeeld')], ['likes', T('Most liked', 'Meeste likes')], ['played', T('Most played', 'Meest gespeeld')], ['new', T('Newest', 'Nieuwste')]];
   const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
   const ago = (t) => {
@@ -118,7 +136,7 @@
   };
   /** Small picture of a creation: the game's own thumbnail, else its icon. */
   function thumb(game, data, cls) {
-    if (!game) return h('div', { class: 'mk-thumb ai ' + (cls || '') }, S.art('sparkle', null, '#F2C641'));
+    if (!game) { const art = aiArt(data); return h('div', { class: 'mk-thumb ai ' + (art ? 'has-art ' : '') + (cls || '') }, art || S.art('sparkle', null, '#F2C641')); }
     let svg = null;
     try { svg = game.create.thumb && data ? game.create.thumb(data) : null; } catch (e) { svg = null; }
     return svg ? h('div', { class: 'mk-thumb ' + (cls || '') }, App.svg(svg, null, '0 0 48 48')) : h('div', { class: 'mk-thumb icon ' + (cls || '') }, S.gameIcon(game));

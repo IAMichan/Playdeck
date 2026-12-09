@@ -3,14 +3,17 @@
 
    A project is a game made in a chat. It lives on this device only (build:* is left out of the cloud sync, see
    js/core/cloud.js):
-     build:index        [{ id, title, created, updated, v, best, shelf }]                 newest first
+     build:index        [{ id, title, created, updated, v, best, shelf, art }]            newest first
      build:p:<id>       { id, title, created, updated, chat: [...], versions: [{ n, at, title, kind, note, size, played? }],
-                          cur, next, best, store, shelf, published?: [{ code, v, at }] }
+                          cur, next, best, store, shelf, art?, published?: [{ code, v, at }] }
      IndexedDB kv       pdbuild:<id>:<n> → the HTML of version n (can be hundreds of kB, so not in localStorage)
                         pdbuild:<id>:home → the copy that is in "My games" (see below)
    shelf: { n, at, icon } when the game is in "My games" on the home screen (js/shell/make.js, route #/my/<id>):
    a copy of version n, so it stays the same while the chat goes on, until the player updates it. icon: the emoji
    of Kit.game({ icon }), or null.
+   art: the icon the player chose for the game (see setArt): { type: 'svg', data: '<svg…' } drawn by the AI (one
+   credit, server/functions/game-builder/icon.js), { type: 'emoji', data: '🐸' } or { type: 'img', data: 'data:image/jpeg…' }
+   from a photo or drawing. Shown as an <img> (artUrl), never as markup in the page. null: the emoji or first letter.
    chat items: { id, role: 'user'|'assistant'|'note', text, at, thumb?, v?, error?, state?, auto? }
    auto: a message the app sent by itself (the fix of a game that broke right after it was built)
 
@@ -57,7 +60,7 @@
   const index = () => App.store.get('build:index', []);
   function writeIndex(p, remove) {
     const list = index().filter((x) => x.id !== p.id);
-    if (!remove) list.unshift({ id: p.id, title: p.title, created: p.created, updated: p.updated, v: p.versions.length ? p.versions[p.versions.length - 1].n : 0, best: p.best, shelf: p.shelf ? { at: p.shelf.at, icon: p.shelf.icon || null } : null });
+    if (!remove) list.unshift({ id: p.id, title: p.title, created: p.created, updated: p.updated, v: p.versions.length ? p.versions[p.versions.length - 1].n : 0, best: p.best, shelf: p.shelf ? { at: p.shelf.at, icon: p.shelf.icon || null } : null, art: validArt(p.art) });
     list.sort((a, b) => b.updated - a.updated);
     App.store.set('build:index', list);
   }
@@ -93,6 +96,7 @@
       const text = await html.get(src.id, v.n);
       if (text != null) await addVersion(p, { html: text, title: p.title, kind: 'copy', note: T('Copied from ', 'Gekopieerd van ') + src.title });
     }
+    p.art = validArt(src.art);
     p.chat.push({ id: uid(), role: 'note', text: T('A copy of “' + src.title + '”. Ask for changes to make it your own.', 'Een kopie van “' + src.title + '”. Vraag om wijzigingen en maak hem van jou.'), at: Date.now() });
     save(p);
     return p;
@@ -354,6 +358,72 @@
     const v = m ? m[2].trim() : '';
     return v && [...v].length <= 4 && !/^[\w\s]+$/.test(v) ? v : null;
   }
+  /* ---------- the game's icon ---------- */
+  const isEmoji = (v) => typeof v === 'string' && !!v.trim() && [...v.trim()].length <= 4 && !/^[\w\s]+$/.test(v.trim()) && !/[<>"'&]/.test(v);
+  /** The art when it has a shape the app can show, else null. */
+  function validArt(art) {
+    if (!art || typeof art.data !== 'string') return null;
+    if (art.type === 'svg') return /^<svg\b[\s\S]*<\/svg>$/.test(art.data) && art.data.length <= 16 * 1024 && !/<script|\bon\w+\s*=|href|<foreignObject|<image/i.test(art.data) ? art : null;
+    if (art.type === 'img') return /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(art.data) && art.data.length <= 48 * 1024 ? art : null;
+    if (art.type === 'emoji') return isEmoji(art.data) ? { type: 'emoji', data: art.data.trim() } : null;
+    return null;
+  }
+  /** The art as it may go into the gallery with the game: a drawing by the AI or an emoji, never a photo (it could
+      show a child or a home). null when there is none. */
+  function galleryArt(art) {
+    art = validArt(art);
+    return art && (art.type === 'svg' || art.type === 'emoji') ? { type: art.type, data: art.data } : null;
+  }
+  /** A src for an <img> of the art (svg and img), or null (emoji is text). */
+  function artUrl(art) {
+    art = validArt(art);
+    if (!art || art.type === 'emoji') return null;
+    return art.type === 'img' ? art.data : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.data);
+  }
+  /** Give the game an icon (null: back to its emoji or first letter). Returns the saved project. */
+  function setArt(id, art) {
+    const q = get(id);
+    if (!q) return null;
+    q.art = art ? validArt(art) : null;
+    save(q, false);
+    return q;
+  }
+  /** A photo or drawing as a square icon: the middle of it, 128 pixels, as a small JPEG. */
+  async function readIcon(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = url; });
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+      g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 128, 128);
+      return { type: 'img', data: c.toDataURL('image/jpeg', 0.85) };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  /** Let the AI draw an icon for the game (one credit). hint: what the player wants to see, may be empty.
+      Returns { type: 'svg', data }; throws an Error whose code is one of errorInfo's. */
+  async function drawIcon(p, hint) {
+    if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
+    const v = version(p);
+    const text = (v && (await html.get(p.id, v.n))) || '';
+    let res;
+    try {
+      res = await App.fetch(cfg().url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: await authHeader() },
+        body: JSON.stringify({ icon: true, title: (p.title || '').trim().slice(0, 60) || T('Game', 'Spel'), hint: (hint || '').trim().slice(0, 200), html: text.slice(0, 400 * 1024), lang: App.lang === 'nl' ? 'nl' : 'en' }) }, 90000);
+    } catch (e) { throw Object.assign(new Error('network'), { code: 'network' }); }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (data && data.left != null) setQuota(data);
+    const art = res.ok && data && validArt({ type: 'svg', data: data.svg });
+    if (!art) { const code = (data && data.error) || 'upstream'; throw Object.assign(new Error(code), { code }); }
+    return art;
+  }
+
   /** Put the version that is playing in My games, or replace the copy there with it. */
   async function shelve(id) {
     const p = get(id);
@@ -400,15 +470,15 @@
   }
 
   /* ---------- the gallery: the content check (server/functions/game-builder/review.js) ---------- */
-  /** Ask the AI to check this game before it goes into the gallery. Costs one credit. Returns { ok: true, ticket } or
+  /** Ask the AI to check this game (and its icon, see galleryArt) before it goes into the gallery. Costs one credit. Returns { ok: true, ticket } or
       { ok: false, problems: [{ kind, text }] }; throws an Error whose code is one of errorInfo's. */
-  async function review(text, title) {
+  async function review(text, title, art) {
     if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
     if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
     let res;
     try {
       res = await App.fetch(cfg().url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: await authHeader() },
-        body: JSON.stringify({ review: true, html: text, title, lang: App.lang === 'nl' ? 'nl' : 'en' }) }, 90000);
+        body: JSON.stringify(Object.assign({ review: true, html: text, title, lang: App.lang === 'nl' ? 'nl' : 'en' }, art ? { art } : {})) }, 90000);
     } catch (e) { throw Object.assign(new Error('network'), { code: 'network' }); }
     let data = null;
     try { data = await res.json(); } catch (e) { data = null; }
@@ -443,5 +513,6 @@
     quota: () => quota, fetchQuota, models: () => models, model, setModel, onQuota(fn) { quotaListeners.add(fn); return () => quotaListeners.delete(fn); },
     errorInfo, readImage, recordScore, saveGameStore, gameStore, uid, markPlayed, review, markPublished,
     shelve, unshelve, iconOf, awardRound,
+    validArt, galleryArt, artUrl, setArt, readIcon, drawIcon, isEmoji,
   };
 })(window.App);
