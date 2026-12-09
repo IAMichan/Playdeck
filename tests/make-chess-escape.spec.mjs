@@ -72,7 +72,10 @@ test('chess puzzles: set up a position, record the solution, share it and solve 
     // (measured during a scroll or an animation, on a slow machine, the piece was dropped next to the square)
     if (to) await to.hover();
     await from.hover();
-    const a = await from.boundingBox(), b = to ? await to.boundingBox() : { x: 2, y: 2, width: 0, height: 0 };
+    // the editor rebuilds the palette on every render (also when the check finishes): a button replaced while it is
+    // measured has no box, so measure the new one
+    const box = async (l) => { for (let i = 0; i < 40; i++) { const r = await l.boundingBox().catch(() => null); if (r) return r; await page.waitForTimeout(50); } throw new Error('no box'); };
+    const a = await box(from), b = to ? await box(to) : { x: 2, y: 2, width: 0, height: 0 };
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 });
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });

@@ -25,13 +25,14 @@ ${extra}
 const stream = (events) => events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('');
 
 /** The mocked function: answers the credits question and every build with the next of these replies. */
-async function mockBuilder(page, replies) {
+async function mockBuilder(page, replies, reviews) {
   const seen = [];
   let left = 8;
   await page.route('**/js/config.js', (route) => route.fulfill({ body: CONFIG, contentType: 'text/javascript' }));
   await page.route('**/__ai', async (route) => {
     const body = route.request().postDataJSON();
     if (body.quota) return route.fulfill({ json: { left, limit: 8, models: [{ id: 'gemini-flash', label: 'Gemini Flash', free: true }, { id: 'groq', label: 'Groq', free: true }, { id: 'claude', label: 'Claude', free: false }] } });
+    if (body.review) { seen.push({ body, auth: route.request().headers().authorization }); left--; return route.fulfill({ json: { left, limit: 8, ...((reviews && reviews.shift()) || { ok: true, ticket: '1999999999.' + 'a'.repeat(64) }) } }); }
     seen.push({ body, auth: route.request().headers().authorization });
     left--;
     const r = replies.shift() || [{ t: 'error', code: 'upstream' }];
@@ -358,4 +359,140 @@ test.describe('Build with AI', () => {
     expect(seen[1].body.model).toBe('groq');
     expect(errors).toEqual([]);
   });
+
+  /* Publishing in the gallery: three tests must pass (the game works, you played it to the end, the AI checked it).
+     The server side is stubbed in the page (App.online); its SQL is in server/migrations/2026-12-ai-gallery.sql. */
+  const PUB_GAME = `<!DOCTYPE html><html><head><title>Hop</title></head><body><h1 id="t">Hop 0</h1><button id="end">End</button>
+<script>let n = 0; addEventListener('pointerdown', () => { n++; t.textContent = 'Hop ' + n; }); addEventListener('keydown', () => { n++; t.textContent = 'Hop ' + n; });
+end.onclick = (e) => { e.stopPropagation(); playdeck.gameOver({ score: n, win: true }); };</script></body></html>`;
+  const STILL_GAME = `<!DOCTYPE html><html><head><title>Still</title></head><body><h1>Nothing happens here</h1><button id="end">End</button>
+<script>end.onclick = () => playdeck.gameOver({ score: 1 });</script></body></html>`;
+  const writeHtml = (title, html) => [{ t: 'status', s: 'thinking' }, { t: 'tool', name: 'write_game' }, { t: 'game', html, title, kind: 'write', edits: 0 }, { t: 'text', d: 'Here it is.' }, { t: 'done', stop: 'end_turn' }];
+  /** Signed in, with the gallery's server functions answered in the page. */
+  async function stubServer(page) {
+    await page.evaluate(() => {
+      window.__calls = [];
+      App.online.enabled = () => true;
+      App.online.canRank = () => true;
+      App.online.call = async (fn, args) => { window.__calls.push({ fn, args }); return fn === 'sk_ai_publish' ? { id: 'x', code: 'hop1234' } : { ok: true }; };
+    });
+  }
+  const openPublish = async (page) => {
+    await page.getByRole('button', { name: /^(More|Meer)$/ }).click();
+    await page.locator('.bd-menu-item', { hasText: /Publish in the gallery|Publiceren in de galerij/ }).click();
+  };
+
+  test('publish: the game is tested, must be played to the end, and the AI checks it before it goes in the gallery', async ({ page }) => {
+    const errors = watchErrors(page);
+    const seen = await mockBuilder(page, [writeHtml('Hop', PUB_GAME)], [{ ok: false, problems: [{ kind: 'network', text: 'Remove the link.' }] }]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A hopping game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').locator('#t')).toHaveText('Hop 0');
+    await stubServer(page);
+
+    await openPublish(page);
+    const tests = page.locator('.bd-test');
+    await expect(tests).toHaveCount(3);
+    // 1. the test run: starts, shows something, changes on input, no errors
+    await expect(tests.nth(0)).toHaveClass(/ok/, { timeout: 15000 });
+    // 2. not played yet: publishing waits
+    await expect(tests.nth(1)).not.toHaveClass(/ok/);
+    const publishBtn = page.locator('.bd-pub .actions .btn.primary');
+    await expect(publishBtn).toBeDisabled();
+    await tests.nth(1).getByRole('button', { name: /Play now|Nu spelen/ }).click();
+    await expect(page.locator('.modal')).toHaveCount(0);
+    await page.frameLocator('.bd-frame').getByRole('button', { name: 'End' }).click();
+    await openPublish(page);
+    await expect(tests.nth(0)).toHaveClass(/ok/, { timeout: 15000 });
+    await expect(tests.nth(1)).toHaveClass(/ok/);
+    await expect(publishBtn).toBeEnabled();
+
+    // 3. the AI finds a problem: shown, nothing published, the fix goes to the chat
+    await publishBtn.click();
+    await expect(tests.nth(2)).toHaveClass(/fail/);
+    await expect(tests.nth(2)).toContainText('Remove the link.');
+    expect(await page.locator('.bd-pub').innerText()).not.toMatch(/\bnull\b/);
+    expect(seen.at(-1).body).toMatchObject({ review: true, title: 'Hop', html: PUB_GAME });
+    expect(seen.at(-1).auth).toBe('Bearer player-token');
+    expect(await page.evaluate(() => window.__calls.filter((c) => c.fn === 'sk_ai_publish').length)).toBe(0);
+
+    // the next check passes: published with the ticket and what the tests found
+    await publishBtn.click();
+    await expect(page.locator('.bd-pub-done')).toContainText(/in the gallery|in de galerij/);
+    const pub = await page.evaluate(() => window.__calls.find((c) => c.fn === 'sk_ai_publish').args);
+    expect(pub).toMatchObject({ p_title: 'Hop', p_html: PUB_GAME, p_ticket: '1999999999.' + 'a'.repeat(64), p_test: { v: 1, works: true, played: true, seen: true, changed: true, errors: 0 } });
+    await page.getByRole('button', { name: /^(View|Bekijken)$/ }).click();
+    await expect(page).toHaveURL(/#\/c\/hop1234$/);
+    // back in the studio the menu points to the gallery
+    await page.goBack();
+    await page.getByRole('button', { name: /^(More|Meer)$/ }).click();
+    await expect(page.locator('.bd-menu-item', { hasText: /In the gallery|In de galerij/ })).toBeVisible();
+    expect(errors.filter((e) => !/rest\/v1|Failed to fetch|NetworkError|Load failed/.test(e))).toEqual([]);
+  });
+
+  test('publish: a game that does not respond to the player does not pass the test run', async ({ page }) => {
+    await mockBuilder(page, [writeHtml('Still', STILL_GAME)]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A still game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('heading')).toHaveText('Nothing happens here');
+    await stubServer(page);
+    await openPublish(page);
+    const works = page.locator('.bd-test').first();
+    await expect(works).toHaveClass(/fail/, { timeout: 15000 });
+    await expect(works).toContainText(/Nothing changed|Er veranderde niets/);
+    await expect(works.getByRole('button', { name: /Fix with AI|Laat AI het oplossen/ })).toBeVisible();
+    await expect(page.locator('.bd-pub .actions .btn.primary')).toBeDisabled();
+  });
+
+  test('an AI game in the gallery: a card, the tests it passed, play it and your own copy', async ({ page }) => {
+    await mockBuilder(page, []);
+    await open(page, '#/');
+    const row = { code: 'hop1234', game: 'ai', title: 'Hop', data: { v: 1, kb: 1 }, check: 'tested', proof: { v: 1, works: true, played: true }, created_at: new Date().toISOString(), author: 'Anna', avatar: '🦊', author_code: 'A1', plays: 5, finishes: 2, likes: 1, trend: 1 };
+    await page.evaluate(({ row, html }) => {
+      window.__calls = [];
+      App.online.enabled = () => true;
+      App.online.rpc = async (fn, args) => {
+        window.__calls.push({ fn, args });
+        if (fn === 'sk_gallery') return [row];
+        if (fn === 'sk_creation_get') return { ...row, board: [{ name: 'Bram', avatar: '🐻', score: 7 }] };
+        if (fn === 'sk_ai_game') return { code: row.code, html };
+        return null;
+      };
+      App.online.call = async (fn, args) => { window.__calls.push({ fn, args }); return fn === 'sk_creation_me' ? { played: false, finished: false, liked: false, mine: false } : { ok: true }; };
+    }, { row, html: PUB_GAME });
+
+    await page.evaluate(() => { location.hash = '#/gallery/ai'; });
+    const card = page.locator('.mk-card');
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(/Made with AI|Gemaakt met AI/);
+    await expect(card.locator('.mk-thumb.ai')).toBeVisible();
+    expect(await page.evaluate(() => window.__calls.find((c) => c.fn === 'sk_gallery').args.p_game)).toBe('ai');
+
+    await card.click();
+    await expect(page.locator('.mk-h1')).toHaveText('Hop');
+    await expect(page.locator('.mk-tested li')).toHaveCount(3);
+    await expect(page.locator('.mk-board')).toContainText('Bram');
+    await expect(page.locator('.mk-detail')).toBeVisible();
+    expect(await page.locator('.page-wrap, main').first().innerText()).not.toMatch(/\bnull\b/);
+
+    await page.getByRole('button', { name: /^(Play|Spelen)$/ }).click();
+    await expect(page).toHaveURL(/#\/play\/hop1234$/);
+    const frame = page.frameLocator('.bd-frame');
+    await expect(frame.locator('#t')).toHaveText('Hop 0');
+    await frame.locator('#t').click();
+    await frame.getByRole('button', { name: 'End' }).click();
+    await expect(page.locator('.modal h2')).toHaveText(/Well played|Goed gespeeld/);
+    const fin = await page.evaluate(() => window.__calls.find((c) => c.fn === 'sk_creation_finish').args);
+    expect(fin).toMatchObject({ p_code: 'hop1234', p_score: 2, p_better: 'max' }); // the tap and the press on End
+    await page.getByRole('button', { name: /Like or share|Liken of delen/ }).click();
+    await expect(page).toHaveURL(/#\/c\/hop1234$/);
+
+    await page.getByRole('button', { name: /Make your own version|Maak je eigen versie/ }).click();
+    await expect(page).toHaveURL(/#\/build\/[a-z0-9]+$/);
+    await expect(page.locator('.bd-title b')).toHaveText('Hop');
+    await expect(page.frameLocator('.bd-frame').locator('#t')).toHaveText('Hop 0');
+  });
 });
+

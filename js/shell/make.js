@@ -100,6 +100,13 @@
     beaten: () => T('Map you must beat yourself first', 'Kaart die je eerst zelf uitspeelt'),
     valid: () => T('Your own content', 'Je eigen inhoud'),
   };
+  /* Games made with Build with AI (js/builder/) are in the gallery too, as game 'ai': their HTML comes from the
+     server (sk_ai_game) and plays in the builder's sandbox. */
+  const isAI = (r) => !!r && r.game === 'ai';
+  const AI_NAME = () => T('Made with AI', 'Gemaakt met AI');
+  const known = (r) => isAI(r) || (!!r && !!App.byId[r.game] && C.has(App.byId[r.game]));
+  const gameName = (r) => isAI(r) ? AI_NAME() : App.byId[r.game].name;
+  const rowIcon = (r) => isAI(r) ? h('span', { class: 'mk-ai-ic' }, S.art('sparkle', null, '#F2C641')) : S.gameIcon(App.byId[r.game]);
   const SORTS = () => [['trending', T('Trending', 'Trending')], ['likes', T('Most liked', 'Meeste likes')], ['played', T('Most played', 'Meest gespeeld')], ['new', T('Newest', 'Nieuwste')]];
   const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
   const ago = (t) => {
@@ -111,13 +118,14 @@
   };
   /** Small picture of a creation: the game's own thumbnail, else its icon. */
   function thumb(game, data, cls) {
+    if (!game) return h('div', { class: 'mk-thumb ai ' + (cls || '') }, S.art('sparkle', null, '#F2C641'));
     let svg = null;
     try { svg = game.create.thumb && data ? game.create.thumb(data) : null; } catch (e) { svg = null; }
     return svg ? h('div', { class: 'mk-thumb ' + (cls || '') }, App.svg(svg, null, '0 0 48 48')) : h('div', { class: 'mk-thumb icon ' + (cls || '') }, S.gameIcon(game));
   }
-  const summary = (game, data) => { try { return game.create.summary ? game.create.summary(data) || '' : ''; } catch (e) { return ''; } };
+  const summary = (game, data) => { if (!game) return ''; try { return game.create.summary ? game.create.summary(data) || '' : ''; } catch (e) { return ''; } };
   const stat = (ic, n, label) => h('span', { class: 'mk-stat', title: label, 'aria-label': n + ' ' + label }, icon(ic), String(n || 0));
-  const errorText = (e) => {
+  const errorText = S.makeError = (e) => {
     const m = String((e && e.message) || '');
     if (/sign in required/.test(m)) return T('Sign in to do this.', 'Log in om dit te doen.');
     if (/too many/.test(m)) return T('You published a lot today. Try again tomorrow.', 'Je hebt vandaag al veel gepubliceerd. Probeer het morgen weer.');
@@ -209,13 +217,13 @@
       mine.appendChild(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
       C.online.mine().then((rows) => {
         mine.replaceChildren();
-        const list = (rows || []).filter((r) => App.byId[r.game]);
+        const list = (rows || []).filter((r) => isAI(r) || App.byId[r.game]);
         if (!list.length) mine.appendChild(S.placeholder({ art: 'star', title: T('Nothing published yet', 'Nog niets gepubliceerd'),
           text: T('Make a puzzle, level or map and share it in the gallery. Your creations and how often they are played show up here.', 'Maak een puzzel, level of kaart en deel hem in de galerij. Je creaties en hoe vaak ze gespeeld worden verschijnen hier.'),
           actions: h('button', { class: 'btn sm primary', onclick: () => document.getElementById('mk-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }) }, icon('plus'), T('Make something', 'Iets maken')) }));
         list.forEach((r) => mine.appendChild(h('button', { class: 'mk-row', onclick: () => S.go('#/c/' + r.code) },
-          S.gameIcon(App.byId[r.game]),
-          h('div', { class: 'mk-row-main' }, h('b', null, r.title), h('small', null, App.byId[r.game].name + ' · ' + ago(r.created_at) + (r.hidden ? T(' · hidden after reports', ' · verborgen na meldingen') : ''))),
+          rowIcon(r),
+          h('div', { class: 'mk-row-main' }, h('b', null, r.title), h('small', null, gameName(r) + ' · ' + ago(r.created_at) + (r.hidden ? T(' · hidden after reports', ' · verborgen na meldingen') : ''))),
           h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes')))));
       }).catch((e) => { mine.replaceChildren(S.placeholder({ art: 'x', alert: true, text: errorText(e) })); });
     }
@@ -409,7 +417,7 @@
 
   /* ---------- #/gallery[/<game>] ---------- */
   S.screens.gallery = function (root, param) {
-    const filter = param && App.byId[param] && C.has(App.byId[param]) ? param : '';
+    const filter = param === 'ai' || (param && App.byId[param] && C.has(App.byId[param])) ? param : '';
     let sort = App.store.get('gallerySort', 'trending');
     let offset = 0, busy = false;
     const grid = h('div', { class: 'mk-grid' });
@@ -417,6 +425,7 @@
     const games = C.games();
     const pick = h('select', { class: 'input mk-filter', 'aria-label': T('Game', 'Spel'), onchange: () => S.go('#/gallery' + (pick.value ? '/' + pick.value : '')) },
       h('option', { value: '' }, T('All games', 'Alle spellen')),
+      h('option', { value: 'ai', selected: filter === 'ai' }, AI_NAME()),
       games.map((g) => h('option', { value: g.id, selected: g.id === filter }, g.name)));
     S.page(root, T('Gallery', 'Galerij'), T('Made by players', 'Gemaakt door spelers'), [
       h('div', { class: 'mk-bar' }, S.seg(SORTS(), sort, (v) => { sort = v; App.store.set('gallerySort', v); load(true); }), pick),
@@ -434,12 +443,12 @@
       busy = true; more.hidden = true;
       if (!offset) grid.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
       C.online.gallery(sort, filter, offset).then((rows) => {
-        const list = (rows || []).filter((r) => App.byId[r.game] && C.has(App.byId[r.game]));
-        return ensure(list.map((r) => r.game)).then(() => list.filter((r) => App.loaded(App.byId[r.game]))).then((list) => {
+        const list = (rows || []).filter(known);
+        return ensure(list.map((r) => r.game)).then(() => list.filter((r) => isAI(r) || App.loaded(App.byId[r.game]))).then((list) => {
         if (!offset) grid.replaceChildren();
         list.forEach((r, i) => grid.appendChild(card(r, i)));
         if (!offset && !list.length) grid.appendChild(S.placeholder({ big: true, art: 'star', title: T('Nothing here yet', 'Hier staat nog niets'), text: T('Be the first! Make a puzzle, level or map and share it here.', 'Wees de eerste! Maak een puzzel, level of kaart en deel hem hier.'),
-          actions: h('button', { class: 'btn primary', onclick: () => S.go(filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een')) }));
+          actions: h('button', { class: 'btn primary', onclick: () => S.go(filter === 'ai' ? '#/build' : filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een')) }));
         offset += (rows || []).length;
         more.hidden = (rows || []).length < 24;
         });
@@ -447,12 +456,12 @@
         .finally(() => { busy = false; });
     }
     function card(r, i) {
-      const game = App.byId[r.game];
+      const game = isAI(r) ? null : App.byId[r.game];
       return h('button', { class: 'mk-card', style: { animationDelay: Math.min(i * 25, 300) + 'ms' }, onclick: () => { cache[r.code] = r; S.go('#/c/' + r.code); } },
         thumb(game, r.data),
         h('div', { class: 'mk-card-body' },
           h('b', null, r.title),
-          h('small', null, game.name + (summary(game, r.data) ? ' · ' + summary(game, r.data) : '')),
+          h('small', null, gameName(r) + (summary(game, r.data) ? ' · ' + summary(game, r.data) : '')),
           h('span', { class: 'mk-author' }, App.profile.avatar(r.avatar, 20), r.author),
           h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes'))));
     }
@@ -466,14 +475,14 @@
     if (code.startsWith('~')) return showLocal(root, code);
     const box = h('div');
     S.page(root, T('Creation', 'Creatie'), null, [box], { back: () => S.go('#/gallery') });
-    if (cache[code] && App.byId[cache[code].game]) render(cache[code], null);
+    if (known(cache[code])) render(cache[code], null);
     else box.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
     if (!C.online.enabled()) { if (!cache[code]) box.replaceChildren(S.placeholder({ big: true, art: 'wifi', title: T('You are offline', 'Je bent offline'), text: T('Opening a creation from the gallery needs a connection.', 'Een creatie uit de galerij openen heeft een verbinding nodig.') })); return; }
-    const g0 = cache[code] && App.byId[cache[code].game];
+    const g0 = cache[code] && (isAI(cache[code]) ? C.AI : App.byId[cache[code].game]);
     C.online.get(code, g0).then((c) => {
-      if (!c || !App.byId[c.game] || !C.has(App.byId[c.game])) { box.replaceChildren(S.placeholder({ big: true, art: 'x', text: T('This creation no longer exists.', 'Deze creatie bestaat niet meer.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')) })); return; }
+      if (!known(c)) { box.replaceChildren(S.placeholder({ big: true, art: 'x', text: T('This creation no longer exists.', 'Deze creatie bestaat niet meer.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')) })); return; }
       cache[code] = c;
-      if (!g0 && App.byId[c.game].score) return C.online.get(code, App.byId[c.game]).then((c2) => { cache[code] = c2 || c; render(cache[code], null); return loadMe(); });
+      if (!g0 && (isAI(c) || App.byId[c.game].score)) return C.online.get(code, isAI(c) ? C.AI : App.byId[c.game]).then((c2) => { cache[code] = c2 || c; render(cache[code], null); return loadMe(); });
       render(c, null);
       return loadMe();
     }).catch((e) => { if (!cache[code]) box.replaceChildren(S.placeholder({ big: true, alert: true, art: 'x', text: errorText(e) })); });
@@ -483,8 +492,11 @@
     }
 
     function render(c, me) {
-      const game = App.byId[c.game];
-      if (!App.loaded(game)) { App.loadGame(game).then((g) => { if (g && box.isConnected) render(c, me); }); return; }
+      const ai = isAI(c);
+      const game = ai ? null : App.byId[c.game];
+      const fmt = (v) => ai ? String(v) : PR.formatScore(game, v);
+      if (!ai && !App.loaded(game)) { App.loadGame(game).then((g) => { if (g && box.isConnected) render(c, me); }); return; }
+      if (ai && !S.builder) { S.loadBuilder().then((ok) => { if (ok && box.isConnected) render(c, me); }); return; } // its badges and remix
       const likes = h('span', null, String(c.likes || 0));
       let liked = !!(me && me.liked);
       const likeBtn = h('button', { class: 'btn' + (liked ? ' on' : ''), 'aria-pressed': String(liked), onclick: async () => {
@@ -497,29 +509,31 @@
       } }, icon(liked ? 'starFill' : 'star'), T('Like', 'Like'), likes);
       const pct = c.plays ? Math.round((c.finishes / c.plays) * 100) : null;
       const board = Array.isArray(c.board) ? c.board : null;
-      box.replaceChildren(
+      box.replaceChildren(...[ // replaceChildren would show a null as the text "null"
         h('div', { class: 'mk-detail' },
           thumb(game, c.data, 'lg'),
           h('div', { class: 'mk-detail-main' },
             h('h1', { class: 'mk-h1' }, c.title),
-            h('p', { class: 'sub' }, game.name + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
+            h('p', { class: 'sub' }, gameName(c) + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
             h('p', { class: 'mk-author' }, App.profile.avatar(c.avatar, 20), T('Made by ', 'Gemaakt door ') + c.author + ' · ' + ago(c.created_at)),
+            ai ? S.builder.tested(c.proof) : null,
             c.hidden ? h('p', { class: 'pg-note warn' }, T('Hidden from the gallery after reports. The team will take a look.', 'Verborgen uit de galerij na meldingen. Het team kijkt ernaar.')) : null)),
         h('div', { class: 'stats mk-detail-stats' },
           h('div', null, h('span', null, T('Played', 'Gespeeld')), h('b', null, String(c.plays || 0))),
           h('div', null, h('span', null, T('Finished', 'Uitgespeeld')), h('b', null, String(c.finishes || 0) + (pct != null ? ' (' + pct + '%)' : ''))),
           h('div', null, h('span', null, 'Likes'), h('b', null, String(c.likes || 0)))),
-        me && me.finished ? h('p', { class: 'pg-note' }, icon('check'), ' ', T('You finished this one', 'Jij hebt deze uitgespeeld') + (me.score != null && game.score ? ' · ' + PR.formatScore(game, me.score) : '')) : null,
+        me && me.finished ? h('p', { class: 'pg-note' }, icon('check'), ' ', T('You finished this one', 'Jij hebt deze uitgespeeld') + (me.score != null && (ai || game.score) ? ' · ' + fmt(me.score) : '')) : null,
         h('div', { class: 'actions mk-actions' },
           h('button', { class: 'btn primary lg', onclick: () => S.go('#/play/' + code) }, icon('play'), T('Play', 'Spelen')),
           likeBtn,
           h('button', { class: 'btn', onclick: () => App.share({ title: c.title, text: T(`Play "${c.title}" in Playdeck, made by ${c.author}`, `Speel "${c.title}" in Playdeck, gemaakt door ${c.author}`), url: location.origin + location.pathname + '#/c/' + code }) }, icon('share'), T('Share', 'Delen'))),
-        board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), App.profile.avatar(b.avatar, 20), h('b', null, b.name), h('span', { class: 'sc' }, PR.formatScore(game, b.score)))))) : null,
+        board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), App.profile.avatar(b.avatar, 20), h('b', null, b.name), h('span', { class: 'sc' }, fmt(b.score)))))) : null,
         h('div', { class: 'mk-foot' },
-          h('button', { class: 'linkish', onclick: () => { const d = C.remix(game, c.data, c.title); S.go('#/edit/' + d.id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')),
+          h('button', { class: 'linkish', onclick: () => ai ? S.builder.remixShared(c) : S.go('#/edit/' + C.remix(game, c.data, c.title).id) }, icon('copy'), T('Make your own version', 'Maak je eigen versie')),
           me && me.mine ? h('button', { class: 'linkish danger', onclick: () => removeOwn(code) }, icon('x'), T('Remove from gallery', 'Uit de galerij halen'))
             : C.reported(code) ? h('span', { class: 'pg-note' }, T('You reported this', 'Je hebt dit gemeld'))
-              : h('button', { class: 'linkish', onclick: () => report(code) }, icon('flag'), T('Report', 'Melden'))));
+              : h('button', { class: 'linkish', onclick: () => report(code) }, icon('flag'), T('Report', 'Melden'))),
+      ].filter(Boolean));
     }
   };
   function report(code) {
@@ -589,6 +603,7 @@
       C.online.get(code).then((x) => { if (x && x.data) { cache[code] = x; S.screens.play(root, code); } else S.go('#/c/' + code); }).catch(() => S.go('#/c/' + code));
       return;
     }
+    if (isAI(c)) return playAI(root, c, code);
     const game = App.byId[c.game];
     if (!game || !C.has(game)) { S.go('#/gallery'); return; }
     if (waitFor(root, [c.game], () => S.screens.play(root, code))) return;
@@ -600,6 +615,21 @@
       onFinish(o, ctx) { finishCustom(game, ctx, o, c, local ? null : code); },
     }));
   };
+
+  /** An AI game from the gallery: the builder's player (loaded on demand) runs its HTML from the server. */
+  function playAI(root, c, code) {
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    Promise.all([S.loadBuilder(), C.online.aiGame(code)]).then(([ok, g]) => {
+      if (location.hash !== at) return;
+      if (!ok || !g || !g.html) throw new Error(ok ? 'not found' : 'offline');
+      S.builder.playShared(root, c, g.html, code);
+    }).catch((e) => {
+      if (location.hash !== at) return;
+      App.toast(errorText(e));
+      S.go('#/c/' + code);
+    });
+  }
 
   /** The end of a round of someone's creation: XP like a normal round, the result to the gallery, and a like. */
   function finishCustom(game, ctx, o, c, code) {
