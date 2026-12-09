@@ -473,6 +473,8 @@
     tags: 'kakuro cross sums kruissommen sommen rekenen number logic puzzle',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['time', 'mis'] }, // Zen: no clock and no mistake count (Kakuro has no fail state)
+    undo: true, hints: true, // the shell's Undo and Hint buttons
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><path d="M3.5 3.5l5.7 5.7"/><path d="M15.5 7h3"/>',
     art: '<rect x="1" y="1" width="46" height="46" rx="11" fill="#7B5CC8" stroke="#231F2A" stroke-width="2"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>' +
       '<ellipse cx="24" cy="41.5" rx="15" ry="2.6" fill="rgba(35,31,42,.24)"/>' +
@@ -578,8 +580,9 @@
       ctx.range(9).forEach((k) => pad.appendChild(h('button', { 'aria-label': String(k + 1), onclick: () => input(k + 1) }, String(k + 1))));
       const notesBtn = ctx.btn(T('Notes', 'Notities'), () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
       const comboBtn = ctx.btn(T('Combos', 'Combi’s'), () => { showCombos = !showCombos; ctx.setSetting('combos', showCombos); if (showCombos) st.combos = true; render(); persist(); }, '', 'chart');
-      const tools = h('div', { class: 'g-row kakuro-tools' },
-        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, comboBtn, ctx.btn('Hint', hint, '', 'bulb'));
+      const tools = h('div', { class: 'g-row kakuro-tools' }, ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, comboBtn);
+      ctx.onUndo(doUndo);
+      ctx.onHint(hint);
       if (showCombos) st.combos = true;
 
       const runMask = (k) => runs[k].cells.reduce((m, i) => m | (st.grid[i] ? 1 << st.grid[i] : 0), 0);
@@ -606,6 +609,7 @@
             list.length > 8 ? h('span', { class: 'kakuro-none' }, ok.length + T(' combinations', ' combinaties')) : list.map((c) => h('span', { class: ok.includes(String(c)) ? '' : 'kakuro-x' }, c.join(''))));
         }) : [h('div', { class: 'kakuro-none' }, T('Tip: tap Combos to see which digits fit the selected runs.', 'Tip: tik op Combi’s om te zien welke cijfers in de gekozen reeksen passen.'))]));
         bar.set('mis', st.mistakes);
+        ctx.canUndo(undo.length > 0 && !st.done);
       }
 
       function input(x) {
@@ -629,9 +633,9 @@
       }
       function doUndo() { const u = undo.pop(); if (!u || st.done) return; st.grid[u.i] = u.v; st.notes[u.i] = u.n; sel = u.i; render(); persist(); }
       function hint() {
-        if (st.done) return;
+        if (st.done) return false;
         const i = st.grid[sel] !== st.solution[sel] ? sel : whites.find((k) => st.grid[k] !== st.solution[k]);
-        if (i == null) return;
+        if (i == null) return false;
         sel = i; st.hints++;
         const keep = notesMode; notesMode = false; input(st.solution[i]); notesMode = keep;
       }
@@ -656,7 +660,7 @@
       }
 
       ctx.keys((e) => {
-        if (e.metaKey || e.ctrlKey || e.altKey) { if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo(); return; }
+        if (e.metaKey || e.ctrlKey || e.altKey) return; // Ctrl/Cmd+Z: the shell's Undo
         if (/^[1-9]$/.test(e.key)) input(+e.key);
         else if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') input(0);
         else if (e.key === 'n' || e.key === 'N') notesBtn.click();

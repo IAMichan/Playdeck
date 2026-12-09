@@ -302,6 +302,8 @@
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['time', 'mis'] }, // Zen: no clock, no mistake count, no time race or flawless variant
+    undo: true, hints: true, // the shell's Undo and Hint buttons (top bar, Ctrl/Cmd+Z and H)
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
     bestLabel: (s) => { const v = s.get('best:medium', null); return v != null ? App.fmtTime(v) : null; },
     help: T(`<p>Fill the grid so every row, every column and every 3×3 box contains the digits 1 to 9 exactly once.</p>
@@ -351,7 +353,8 @@
       const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a sudoku someone made themselves
       if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This sudoku is damaged and cannot be played.', 'Deze sudoku is beschadigd en kan niet gespeeld worden.')))); return; }
       const fixed = isLevel || !!custom;
-      const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      const v0 = fixed ? 'std' : vOpt(ctx, 'var', 'std');
+      const v = ctx.zen && v0 !== 'mini' ? 'std' : v0; // Zen: no fail state, so no time race or flawless
       let level = custom ? custom.level : isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
       const N = custom ? custom.n : isLevel ? lvOpt(ctx, 'n', 9) : v === 'mini' ? 6 : 9;
       const NN = N * N;
@@ -381,7 +384,7 @@
       const persist = () => { st.time = timer.get(); ctx.save(st); };
 
       const seg = fixed ? null : ctx.optionSeg('level', Object.entries(LV).map(([k, x]) => [k, x[1]]), 'easy');
-      const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
+      const vseg = fixed || ctx.locked || ctx.zen ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const board = h('div', { class: 'sd board' + (N === 6 ? ' n6' : ''), style: { '--n': N } });
       const baseCls = range(NN).map((i) => {
         const r = (i / N) | 0, c = i % N, out = [];
@@ -394,8 +397,9 @@
       const pad = h('div', { class: 'pad', style: { gridTemplateColumns: `repeat(${N}, 1fr)` } });
       const padBtns = range(N).map((k) => { const b = h('button', { onclick: () => input(k + 1) }, String(k + 1), h('small')); pad.appendChild(b); return b; });
       const notesBtn = ctx.btn(T('Notes', 'Notities'), () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
-      const tools = h('div', { class: 'g-row' },
-        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, ctx.btn('Hint', hint, '', 'bulb'));
+      const tools = h('div', { class: 'g-row' }, ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn);
+      ctx.onUndo(doUndo);
+      ctx.onHint(hint);
 
       function render() {
         const sv = st.grid[sel], sr = (sel / N) | 0, sc = sel % N, sb = box(sel);
@@ -416,6 +420,7 @@
         });
         padBtns.forEach((b, k) => { b.classList.toggle('done', counts[k + 1] >= N); b.lastChild.textContent = N - counts[k + 1] || ''; });
         bar.set('mis', maxmis === 0 ? (st.mistakes ? '✗' : '✓') : st.mistakes);
+        ctx.canUndo(undo.length > 0 && !st.done);
       }
 
       function input(x) {
@@ -449,9 +454,9 @@
       }
       function doUndo() { const u = undo.pop(); if (!u || st.done) return; st.grid[u.i] = u.v; st.notes[u.i] = u.n; sel = u.i; render(); persist(); }
       function hint() {
-        if (st.done) return;
+        if (st.done) return false;
         let i = st.grid[sel] !== st.solution[sel] && !st.puzzle[sel] ? sel : st.grid.findIndex((x, k) => x !== st.solution[k]);
-        if (i < 0) return;
+        if (i < 0) return false;
         sel = i; st.hints++;
         const keep = notesMode; notesMode = false; input(st.solution[i]); notesMode = keep;
       }
@@ -480,7 +485,7 @@
           e.preventDefault();
           const d = { ArrowUp: -N, ArrowDown: N, ArrowLeft: -1, ArrowRight: 1 }[e.key];
           sel = (sel + d + NN) % NN; render();
-        } else if ((e.metaKey || e.ctrlKey) && e.key === 'z') doUndo();
+        }
       });
 
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, tools, pad);

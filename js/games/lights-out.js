@@ -215,6 +215,7 @@
     tags: 'lights out',
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['m', 'par'] },
     icon: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
     help: T(`<p>Tap a light to toggle it and the lights above, below, left and right of it. Turn all the lights off in as few moves as possible.</p>
@@ -267,7 +268,7 @@
       const kind = v === 'big' ? 'std' : v;
       const n = made ? made.n : isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
       const presses = made ? made.par : isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
-      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : 0;
+      const limit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : 0;
       const mod = kind === 'tri' ? 3 : 2;
       const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
       const g = Array(n * n).fill(0);

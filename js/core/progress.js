@@ -102,7 +102,7 @@
       autoAchievements(g).forEach((a) => extra.push(Object.assign({ game: g.id }, a, { id: g.id + ':' + a.id })));
       (g.achievements || []).forEach((a) => extra.push(Object.assign({ icon: 'star', game: g.id }, a, { id: g.id + ':' + a.id })));
     });
-    return ACH.concat(extra);
+    return ACH.concat(App.events ? App.events.achievements() : [], extra); // weekly event and season badges: js/core/events.js
   }
 
   /* ---------- stats ---------- */
@@ -208,7 +208,7 @@
     TITLES, levelInfo, formatScore, compare, allAchievements, stats, SURPRISE_XP,
     weekKey, weekNumber, weeklyQuests, weekState, familyBoard,
     unlocked: () => P.get('ach', {}),
-    /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week }. */
+    /** Processes a finished round. Returns { xp, before, after, newAch, streak, streakUp, week, event }. */
     record(ev) {
       const game = App.byId[ev.game];
       const s = stats();
@@ -236,7 +236,9 @@
       if (ev.mode === 'party-end') s.parties++;
       const week = weeklyRecord(ev);
       if (week.all) s.weeksDone++;
-      const xp = (ev.mode === 'party-end' ? 40 : xpFor(ev, game)) + week.xp;
+      const event = App.events ? App.events.record(ev) : null; // weekly event and season (js/core/events.js)
+      if (App.history) App.history.add(ev); // per-game history for the statistics screen (js/core/history.js)
+      const xp = (ev.mode === 'party-end' ? 40 : xpFor(ev, game)) + week.xp + (event ? event.xp : 0);
       s.xp += xp;
       P.set('stats', s);
       // achievements
@@ -249,7 +251,7 @@
         if (ok) { got[a.id] = Date.now(); newAch.push(a); }
       });
       P.set('ach', got);
-      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week };
+      return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week, event };
     },
     /** Current streak; 0 if no daily challenge was played yesterday or today. */
     currentStreak() {

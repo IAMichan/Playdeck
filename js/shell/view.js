@@ -34,6 +34,7 @@
     session = session || (S.pendingSurprise === game.id ? { mode: 'solo', surprise: true } : { mode: 'solo' });
     S.pendingSurprise = null;
     session = rankedAttempt(game, session);
+    if (S.zenSession) session = S.zenSession(game, session); // Zen: js/shell/assist.js
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
     root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
@@ -43,6 +44,7 @@
       home: () => S.go('#/'),
       played: (win) => S.meta.played(game.id, win),
       finish: (o) => S.finish(game, ctx, o, hooks),
+      assist: () => S.assistSync && S.assistSync(), // Undo/Hint buttons in the top bar (js/shell/assist.js)
       // daily: remember the clock of the attempt, so leaving and resuming never gives back time
       onTime: session.ranked && session.mode === 'daily' ? trackTime(game, session) : null,
     };
@@ -51,6 +53,7 @@
     if (S.tabbar) S.tabbar.update(); // no tab bar over a game
     if (session.surprise) stage.appendChild(h('div', { class: 'mode-banner surprise' }, S.art('dice'), h('span', null, h('b', null, T('Surprise!', 'Verrassing!')), T(` · +${App.progress.SURPRISE_XP} XP bonus when you finish this round`, ` · +${App.progress.SURPRISE_XP} XP bonus als je dit potje uitspeelt`)),
       h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
+    if (session.zen && S.zenBanner) { stage.classList.add('zen'); stage.appendChild(S.zenBanner(game)); }
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session, ctx));
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
@@ -160,6 +163,7 @@
       App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
+      S.gameOptionsExtra ? S.gameOptionsExtra(game, close) : null, // Zen and statistics: js/shell/assist.js
       S.gameCredits ? S.gameCredits(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
     ], { wide: true });

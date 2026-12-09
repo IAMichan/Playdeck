@@ -294,6 +294,7 @@
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['t'] },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M7.5 8.5l9 7" stroke-width="3.2" opacity=".35"/><path d="M8 13h.01M12 8h.01M16 12h.01M12 16h.01"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
     help: T(`<p>Find all the words from the list in the grid. Words run horizontally, vertically or diagonally, and in bigger grids also backwards.</p>
@@ -334,7 +335,7 @@
       const dirSet = custom ? custom.dirs : isLevel ? ctx.option('dirs', 'all') : mode === 'diag' ? 'diag' : null;
       const count = isLevel ? ctx.option('count', 10) : null;
       const blind = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
-      const limit = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE[n] || 180 : 0;
+      const limit = ctx.zen ? 0 : isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE[n] || 180 : 0;
       // The language is fixed in daily/duel, so everyone gets the same puzzle.
       const nl = ctx.option('lang', App.lang) === 'nl';
       const THEMES = nl ? THEMES_NL : THEMES_EN, FILL = nl ? FILL_NL : FILL_EN;

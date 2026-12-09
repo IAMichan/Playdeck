@@ -302,6 +302,7 @@
     tags: 'takuzu binary',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: true, hints: true,
     icon: '<circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3" fill="currentColor"/><circle cx="7.5" cy="16.5" r="3" fill="currentColor"/><circle cx="16.5" cy="16.5" r="3"/>',
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
     help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
@@ -354,8 +355,8 @@
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 6) : ctx.option('size', 6);
-      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 240 : 0;
-      const blind = custom ? false : isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
+      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 240 : 0;
+      const blind = custom || ctx.zen ? false : isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
       const extra = isLevel ? lvOpt(ctx, 'extra', 0) : 0;
       const { puzzle, solution } = custom || generate(n, ctx.rng);
       if (extra > 0) { // levels: give back part of the removed cells for free
@@ -417,15 +418,16 @@
         }
       }
       const tools = blind ? h('div', { class: 'bn-note' }, T('No safety net: no mistake marking and no hints.', 'Zonder vangnet: geen foutmarkering en geen hints.'))
-        : h('div', { class: 'g-row' }, ctx.toggle(T('Show mistakes', 'Fouten tonen'), showErr, (x) => { showErr = x; ctx.setSetting('err', x); render(); }),
-          ctx.btn('Hint', () => {
-            if (done) return;
-            const wrong = range(n * n).filter((i) => g[i] >= 0 && g[i] !== solution[i]);
-            const i = wrong.length ? wrong[0] : ctx.pick(range(n * n).filter((k) => g[k] < 0));
-            if (i == null) return;
-            hints++;
-            g[i] = solution[i]; cells[i].classList.add('shake'); render(); timer.start(); check();
-          }, '', 'bulb'));
+        : h('div', { class: 'g-row' }, ctx.toggle(T('Show mistakes', 'Fouten tonen'), showErr, (x) => { showErr = x; ctx.setSetting('err', x); render(); }));
+      // the shell's Hint button (top bar, H key); not in the no-safety-net variant
+      if (!blind) ctx.onHint(() => {
+        if (done) return false;
+        const wrong = range(n * n).filter((i) => g[i] >= 0 && g[i] !== solution[i]);
+        const i = wrong.length ? wrong[0] : ctx.pick(range(n * n).filter((k) => g[k] < 0));
+        if (i == null) return false;
+        hints++;
+        g[i] = solution[i]; cells[i].classList.add('shake'); render(); timer.start(); check();
+      });
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, tools);
       render();
       if (limit) timer.start();

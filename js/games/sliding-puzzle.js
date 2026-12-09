@@ -298,6 +298,7 @@
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['t', 'm'] },
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 12h17M12 3.5V12"/><path d="M14.5 16.2h3M16 14.7l1.5 1.5-1.5 1.5"/>',
     bestLabel: (rec) => { const v = rec.get('rec:size=4', null) ?? rec.get('rec:size=3', null); return v != null ? T(v + (v === 1 ? ' move' : ' moves'), v + ' zetten') : null; },
     help: T(`<p>Put the tiles in order from 1 at the top left to the highest number, with the empty space at the bottom right.</p>
@@ -356,7 +357,7 @@
       let n = made ? made.n : isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
       if (![3, 4, 5].includes(n)) n = 4;
       const kind = made ? made.kind : isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
-      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
+      const limit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
       const total = n * n;
       // pos[tile] = cell; tile 0 = the gap
       let grid = made ? made.start.slice() : ctx.range(total).map((i) => (i + 1) % total); // cell → tile

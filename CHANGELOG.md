@@ -16,6 +16,18 @@ places to see what changed:
 
 ### Added
 
+- Weekly event (`#/event`, a card on home): five games around a theme with one goal each, seeded by ISO week (offline,
+  the same for everyone), +40 XP per goal, +150 XP and a theme badge for all five, with a countdown to Monday. Seasons of
+  8 weeks with a tier track on the profile (titles and badges only). New: `js/core/events.js`, `js/shell/event.js`.
+- Zen mode: contract field `zen` and `ctx.zen`; a relaxed solo round without clock, losing or records (XP still
+  counts), switched on behind the gear. In Sudoku, Kakuro, Solitaire, Nonogram, Binairo, Lights Out, Sliding puzzle,
+  Word search and Link-up.
+- Statistics per game (`#/stats`, `#/stats/<game>`, from the gear and the profile): win rate, best/average/median,
+  streaks, a chart with a table version and a breakdown per difficulty. The last 100 rounds per game are kept per
+  profile (`js/core/history.js`); `js/shell/stats.js` loads on demand.
+- Undo and Hint as contract options (`undo`, `hints: { max, cost }`) with `ctx.onUndo/canUndo/onHint/canHint`: the
+  shell shows them in the top bar with Ctrl/Cmd+Z and H, and exposes `App.view.undo()/hint()`. Sudoku, Kakuro,
+  Solitaire and Binairo use them. New: `js/shell/assist.js`, `css/play.css`.
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

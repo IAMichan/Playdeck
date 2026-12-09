@@ -73,6 +73,9 @@ App.register({
   async: false,                 // turn off At your pace for a board game
   setup: true,                  // the game picks its own players; otherwise the shell shows 'Play together'
   surprise: false,              // needs other players or devices: left out of 'Surprise me' on the home screen
+  zen: { hide: ['t'] },         // offers Zen mode (true, or the bar keys to hide; default ['time']), see Zen mode below
+  undo: true,                   // the shell shows Undo in the top bar (Ctrl/Cmd+Z); register it with ctx.onUndo
+  hints: { max: 3, cost: T('Costs a star', 'Kost een ster') }, // or true: Hint in the top bar (H), via ctx.onHint
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card
@@ -138,6 +141,9 @@ the loader simply loads every game at startup.
 | `ctx.live(score)`, `ctx.elapsed()` | Live score for ghost duels. Games with a `points` score whose highlighted bar item (`hl: true`) shows the score report it automatically; others call `ctx.live` when the score changes. |
 | `ctx.setting()`, `ctx.stat()`, `ctx.best()` | Per-game storage within the active profile |
 | `ctx.sfx.tap/good/bad/win`, `ctx.vibrate()`, `ctx.toast()` | Feedback |
+| `ctx.onUndo(fn)`, `ctx.canUndo(bool)` | With `undo: true`: the shell's Undo button and Ctrl/Cmd+Z call `fn`; tell it when there is something to undo |
+| `ctx.onHint(fn)`, `ctx.canHint(bool)`, `ctx.hintsUsed` | With `hints`: the Hint button and H call `fn`; return `false` when there was no hint to give (not counted). Counted hints go into `ctx.finish` when you pass no `hints` yourself |
+| `ctx.zen` | `true` in a Zen round: drop time limits, move limits and fail states (see Zen mode) |
 | `ctx.h`, `ctx.svg`, `ctx.icon`, `ctx.put(el, ...kids)` | DOM helpers (`js/core/dom.js`) |
 
 ## Levels
@@ -231,6 +237,37 @@ check (`App.creator.check` in [`js/core/creator.js`](../js/core/creator.js)) run
 the proof of its kind; `tests/make.spec.mjs` opens the editor of every game that has one.
 
 Publishing to the gallery needs the online server; see [server/README.md](../server/README.md#make-and-gallery).
+
+## Zen mode, Undo and Hint
+
+- **Zen** (`zen` in the contract): a relaxed solo round, switched on per game and profile behind the gear (not in
+  levels, daily, duels or multiplayer). The shell hides the bar items with the key `time` (or the keys in `zen.hide`),
+  mutes sound effects unless 'Sounds in Zen' is on, shows a banner, and on finishing gives XP but never touches records,
+  leaderboards or duels (`ctx.setBest` returns false; the round counts as mode `zen`). The game reads `ctx.zen` to drop
+  its clock, time and move limits and ways to lose. In: Sudoku, Kakuro, Solitaire, Nonogram, Binairo, Lights Out,
+  Sliding puzzle, Word search, Link-up.
+- **Undo and Hint** (`undo`, `hints`): the shell draws the buttons in the top bar, with Ctrl/Cmd+Z and H. Other code
+  (keyboard and gamepad layers) uses `App.view.undo()`, `App.view.hint()`, `App.view.canUndo()`, `App.view.canHint()`
+  and `App.view.state()`. `hints.max` caps the hints per round (the button shows how many are left); `hints.cost` is
+  shown in its tooltip. In: Sudoku and Kakuro (both), Solitaire (Undo), Binairo (Hint). Still with their own buttons:
+  Merge tiles, Little bot, Alchemy, Chess puzzles, Draw & guess, Word board and the editors in Make.
+
+## Statistics
+
+`App.progress.record` also keeps the last 100 rounds per game per profile (`js/core/history.js`, `hist:<game>`:
+time, win, score, hints, mode, options). `#/stats/<game>` (from the gear and the profile) shows played, won, win rate,
+best/average/median, streaks, a chart of recent scores with a table version, and a breakdown per difficulty. Older
+rounds count from the totals and the records you already had. Zen rounds count as played, never for scores or streaks.
+
+## Weekly event and seasons
+
+Next to the three weekly tasks there is one **weekly event** (`js/core/events.js`, `App.events`): five games around a
+theme (puzzle, words, arcade, brain, grand tour) with one goal each (play n times, win, win twice in a row, win
+without hints), picked from a seed per ISO week, so it is the same everywhere without a server. Only solo-friendly
+games with a score take part. A goal gives +40 XP, all five +150 XP and the theme's badge; progress is per profile
+under `event:<YYYY-Www>`. Completed events and goals fill the **season** track (8 weeks, tiers Rookie to Legend),
+shown on the event screen and the profile; seasons give titles and badges only. The home screen shows the event card
+with a countdown to Monday; `#/event` has the details.
 
 ## Weekly tasks, family leaderboard and share images
 
