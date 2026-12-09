@@ -24,6 +24,16 @@
     ['hard', T('Hard', 'Moeilijk')],
   ];
 
+  /* The values players may change (App.tune in js/core/context.js). anim and swipe are feel settings (they never change a
+     move); what a step or a lift shift costs and how far you can undo only change in the Sandbox. All apply at once. */
+  const TUNE = [
+    { key: 'step', name: T('Moves per step', 'Zetten per stap'), min: 0, max: 3, step: 1, def: 1 },
+    { key: 'lift', name: T('Moves per lift shift', 'Zetten per liftschuif'), desc: T('What moving an orange slider or lift one place costs.', 'Wat het één plek verschuiven van een oranje schuif of lift kost.'), min: 0, max: 3, step: 1, def: 1 },
+    { key: 'undo', name: T('Undo steps', 'Stappen terug'), desc: T('How many moves you can take back.', 'Hoeveel zetten je terug kunt nemen.'), min: 0, max: 60, step: 1, def: 60, fmt: (v) => (v ? String(v) : T('None', 'Geen')) },
+    { key: 'anim', name: T('Animation speed', 'Animatiesnelheid'), desc: T('How quickly Little Bot walks, lifts glide and the view turns.', 'Hoe snel Robotje loopt, liften schuiven en het beeld draait.'), min: 0.5, max: 3, step: 0.1, def: 1, feel: true, fmt: (v) => `${Math.round(v * 100)}%` },
+    { key: 'swipe', name: T('Swipe to turn', 'Vegen om te draaien'), desc: T('How far you drag sideways before the view turns.', 'Hoe ver je opzij sleept voordat het beeld draait.'), min: 16, max: 80, step: 2, def: 28, feel: true, fmt: (v) => `${v} px` },
+  ];
+
   const css = `
   .lb-stage { position: relative; width: min(100%, 460px); aspect-ratio: 1; box-sizing: border-box;
     border: 2px solid var(--ill-ink); border-radius: 16px; overflow: hidden;
@@ -894,7 +904,8 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with what steps and lift shifts cost and how far you can undo. Under the gear: animation speed and how far you swipe to turn the view.', 'Zandbak: speel met wat stappen en liftschuiven kosten en hoe ver je terug kunt. Onder het tandwiel: animatiesnelheid en hoe ver je veegt om het beeld te draaien.') }],
     desc: T('Guide a little robot across 3D dioramas with stairs, switches and sliding lifts.', 'Leid een robotje door 3D-diorama\'s met trappen, knoppen en schuifliften.'),
     tags: 'mekorama isometric 3d robot puzzle stairs lifts sliders bridges diorama robotje trappen liften schuiven',
     badge: T('New', 'Nieuw'),
@@ -958,6 +969,7 @@
       <p>In de <b>levels</b> verken je 30 handgemaakte diorama's in 3 werelden — blijf dicht bij par voor 3 sterren!</p>`
     ),
     css,
+    tune: TUNE,
     levels: {
       count: LEVELS.length,
       get(k) {
@@ -1097,7 +1109,10 @@
 
       root.append(bar, topRow, stage, ctrlRow, hintLine);
 
+      // the undo history holds at most as many moves as the Undo steps value (60 in the normal game)
+      const trimHist = () => { while (hist.length > ctx.tune('undo')) hist.shift(); };
       function syncHud() {
+        trimHist();
         bar.set('m', moves);
         undoBtn.disabled = done || hist.length === 0;
       }
@@ -1109,7 +1124,7 @@
 
       function pushHist() {
         hist.push({ rx, ry, rz, spos: spos.slice(), sw, moves });
-        if (hist.length > 60) hist.shift();
+        trimHist();
       }
 
       function spawnBurst(wx, wy, wz, color, count) {
@@ -1136,6 +1151,7 @@
       }
 
       function doUndo() {
+        trimHist();
         if (done || !hist.length) return;
         finishCurrentStepImmediately();
         const prev = hist.pop();
@@ -1200,11 +1216,11 @@
 
       function applyWalkStep(st) {
         const oldSw = sw;
-        stepAnim = { fx: rx, fy: ry, fz: rz, tx: st.rx, ty: st.ry, tz: st.rz, t: 0, dur: 0.115 };
+        stepAnim = { fx: rx, fy: ry, fz: rz, tx: st.rx, ty: st.ry, tz: st.rz, t: 0, dur: 0.115 / ctx.tune('anim') };
         faceDir = st.dir;
         rx = st.rx; ry = st.ry; rz = st.rz;
         sw = st.sw;
-        moves++;
+        moves += ctx.tune('step');
         if (!t0) t0 = performance.now();
         ctx.tone(moves % 2 ? 490 : 550, 0.04, 'triangle', 0.035);
         if (sw !== oldSw) {
@@ -1267,7 +1283,7 @@
         pushHist();
         rx = res.rx; ry = res.ry; rz = res.rz;
         spos = res.spos;
-        moves++;
+        moves += ctx.tune('lift');
         if (!t0) t0 = performance.now();
         if (res.riding) { visRx = rx; visRy = ry; visRz = rz; }
         ctx.tone(330 + spos[sid] * 45, 0.065, 'square', 0.03);
@@ -1814,7 +1830,7 @@
 
         // Smooth camera angle interpolation
         if (camT < 1) {
-          camT = Math.min(1, camT + dt / 0.22);
+          camT = Math.min(1, camT + (dt * ctx.tune('anim')) / 0.22);
           const ease = 1 - (1 - camT) ** 3;
           camAngle = camFrom + (camTo - camFrom) * ease;
         }
@@ -1824,7 +1840,7 @@
           if (drag && drag.mode === 'slider' && drag.sid === i) continue;
           const diffP = spos[i] - visSpos[i];
           if (Math.abs(diffP) < 0.005) visSpos[i] = spos[i];
-          else visSpos[i] += diffP * Math.min(1, dt * 18);
+          else visSpos[i] += diffP * Math.min(1, dt * 18 * ctx.tune('anim'));
         }
 
         // Robot walking step interpolation
@@ -1936,7 +1952,7 @@
             if (!drag.pushedHist) { pushHist(); drag.pushedHist = true; }
             rx = res.rx; ry = res.ry; rz = res.rz;
             spos = res.spos;
-            moves++;
+            moves += ctx.tune('lift');
             sliderDir[sid] = delta;
             if (!t0) t0 = performance.now();
             ctx.tone(330 + spos[sid] * 45, 0.055, 'square', 0.028);
@@ -1955,7 +1971,7 @@
             triggerWin();
           }
         } else if (drag.mode === 'maybe') {
-          if (Math.abs(dx) > 28 && !drag.rotated) {
+          if (Math.abs(dx) > ctx.tune('swipe') && !drag.rotated) {
             drag.rotated = true;
             drag.moved = true;
             rotateCam(dx > 0 ? 1 : -1);

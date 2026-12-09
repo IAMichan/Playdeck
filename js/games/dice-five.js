@@ -5,7 +5,16 @@
 (function (App) {
   'use strict';
   const T = App.T;
-  const ROLLS = 3, DICE = 5, BONUS_AT = 63, BONUS = 35;
+  const ROLLS = 3, DICE = 5, BONUS_AT = 63, BONUS = 35, FIVE = 50;
+  /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The rules below keep these constants
+     as their defaults (App.diceFiveRules is shared), mount passes the tuned values in. */
+  const TUNE = [
+    { key: 'rolls', name: T('Rolls per turn', 'Worpen per beurt'), min: 1, max: 6, step: 1, def: ROLLS, restart: true },
+    { key: 'turns', name: T('Turns', 'Beurten'), desc: T('How many rows you get to fill before the game ends.', 'Hoeveel rijen je mag vullen voordat het spel eindigt.'), min: 1, max: 13, step: 1, def: 13, restart: true },
+    { key: 'bonusAt', name: T('Bonus threshold', 'Grens voor de bonus'), desc: T('What the numbers column needs for the bonus.', 'Wat de getallenkolom nodig heeft voor de bonus.'), min: 0, max: 105, step: 3, def: BONUS_AT },
+    { key: 'bonus', name: T('Bonus points', 'Bonuspunten'), min: 0, max: 150, step: 5, def: BONUS },
+    { key: 'five', name: T('Five alike points', 'Punten voor vijf gelijk'), min: 0, max: 200, step: 10, def: FIVE },
+  ];
 
   /* ---------- rules ---------- */
   const counts = (d) => { const c = [0, 0, 0, 0, 0, 0, 0]; d.forEach((v) => c[v]++); return c; };
@@ -26,8 +35,8 @@
     { id: 'five', name: T('Five alike', 'Vijf gelijk'), hint: '50' },
     { id: 'chance', name: T('Chance', 'Kans'), hint: T('sum', 'som') },
   ];
-  /** Points for row `id` with dice d (values 1..6). */
-  function points(id, d) {
+  /** Points for row `id` with dice d (values 1..6); five = what Five alike is worth. */
+  function points(id, d, five = FIVE) {
     const c = counts(d), max = Math.max(...c), s = sum(d);
     switch (id) {
       case 'three': return max >= 3 ? s : 0;
@@ -35,16 +44,16 @@
       case 'full': return c.includes(3) && c.includes(2) ? 25 : 0;
       case 'small': return run(c, 1, 4) || run(c, 2, 4) || run(c, 3, 4) ? 30 : 0;
       case 'large': return run(c, 1, 5) || run(c, 2, 5) ? 40 : 0;
-      case 'five': return max === 5 ? 50 : 0;
+      case 'five': return max === 5 ? five : 0;
       case 'chance': return s;
       default: { const v = +id.slice(1); return c[v] * v; }
     }
   }
-  /** { upper, bonus, lower, total } of one score sheet. */
-  function totals(sheet) {
+  /** { upper, bonus, lower, total } of one score sheet (at, bonus: the bonus rule). */
+  function totals(sheet, at = BONUS_AT, bonusPts = BONUS) {
     let upper = 0, lower = 0;
     CATS.forEach((k) => { const v = sheet[k.id]; if (v == null) return; if (k.up) upper += v; else lower += v; });
-    const bonus = upper >= BONUS_AT ? BONUS : 0;
+    const bonus = upper >= at ? bonusPts : 0;
     return { upper, bonus, lower, total: upper + bonus + lower };
   }
   App.diceFiveRules = { CATS, points, totals };
@@ -168,17 +177,25 @@
       { id: 'table', name: T('Full table', 'Volle tafel'), desc: T('Play together with 4 or more players.', 'Speel samen met 4 of meer spelers.'), icon: 'users', test: (e) => e.mode === 'local' && e.data && e.data.players >= 4 },
     ],
     css,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
 
     mount(root, ctx) {
       const { h } = ctx;
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const players = local ? ctx.players.slice(0, 6) : [{ name: T('You', 'Jij') }];
-      const N = players.length, TURNS = CATS.length * N;
+      // tune: rolls and turns shape the die table and the save (restart); the bonus and five alike are read where they count
+      const ROLLS = ctx.tune('rolls'), ROUNDS = ctx.tune('turns');
+      const N = players.length, TURNS = ROUNDS * N;
+      const tot = (sh) => totals(sh, ctx.tune('bonusAt'), ctx.tune('bonus'));
 
       /* ---------- state (resumable in solo and daily) ---------- */
       const saved = !local ? ctx.load() : null;
-      const ok = saved && saved.v === 1 && Array.isArray(saved.sheets) && saved.sheets.length === N && saved.t < TURNS;
+      // a save from other rolls or turns (the Sandbox) would read the wrong dice: start fresh
+      const ok = saved && saved.v === 1 && Array.isArray(saved.sheets) && saved.sheets.length === N && saved.t < TURNS && (saved.rolls ?? 3) === ROLLS && (saved.turns ?? 13) === ROUNDS;
       const st = ok ? saved : { v: 1, seed: ctx.seed, t: 0, roll: 0, dice: [0, 0, 0, 0, 0], held: [false, false, false, false, false], sheets: players.map(() => ({})), fives: 0 };
+      if (ROLLS !== 3) st.rolls = ROLLS;
+      if (ROUNDS !== 13) st.turns = ROUNDS;
       // all die values up front: index (turn × ROLLS + roll) × DICE + slot
       const table = (() => { const r = App.makeRng(st.seed), out = new Array(TURNS * ROLLS * DICE); for (let i = 0; i < out.length; i++) out[i] = 1 + r.int(6); return out; })();
       const valueAt = (t, roll, s) => table[(t * ROLLS + roll) * DICE + s];
@@ -189,7 +206,7 @@
 
       /* ---------- view ---------- */
       const bar = ctx.bar([
-        { key: 'round', label: T('Round', 'Ronde'), value: '1/' + CATS.length },
+        { key: 'round', label: T('Round', 'Ronde'), value: '1/' + ROUNDS },
         { key: 'score', label: local ? players[0].name : T('Score', 'Score'), value: 0, hl: true },
       ].concat(local ? [] : [{ key: 'best', label: T('Best', 'Record'), value: App.records(ctx.game.id).get('rec:std', null) ?? '–' }]));
       const chips = local ? h('div', { class: 'dice-five-players' }) : null;
@@ -229,20 +246,21 @@
         b.classList.toggle('blank', !v);
       }
       function render() {
-        const sh = sheet(), tt = totals(sh), rolled = st.roll > 0;
+        const sh = sheet(), tt = tot(sh), rolled = st.roll > 0, AT = ctx.tune('bonusAt'), FV = ctx.tune('five');
         const pots = {};
-        CATS.forEach((k) => { if (sh[k.id] == null && rolled) pots[k.id] = points(k.id, st.dice); });
+        CATS.forEach((k) => { if (sh[k.id] == null && rolled) pots[k.id] = points(k.id, st.dice, FV); });
         const best = Math.max(0, ...Object.values(pots));
         CATS.forEach((k) => {
           const el = rowEls[k.id], v = sh[k.id], filled = v != null, pot = pots[k.id];
           el.className = 'dice-five-row' + (filled ? ' filled' : rolled ? ' pot' + (pot ? '' : ' zero') + (pot && pot === best ? ' top' : '') : '') + (justFilled === k.id ? ' just' : '');
           el.disabled = filled || !rolled || busy;
-          el.val.replaceChildren(filled ? String(v) : rolled ? String(pot) : k.hint ? h('small', null, k.hint) : '');
+          el.val.replaceChildren(filled ? String(v) : rolled ? String(pot) : k.hint ? h('small', null, k.id === 'five' ? String(FV) : k.hint) : '');
           el.setAttribute('aria-label', k.name + ': ' + (filled ? v : rolled ? T(pot + ' if you pick this', pot + ' als je deze kiest') : T('open', 'open')));
         });
-        meter.style.width = Math.min(100, (tt.upper / BONUS_AT) * 100) + '%';
+        meter.style.width = (AT ? Math.min(100, (tt.upper / AT) * 100) : 100) + '%';
         bonusRow.classList.toggle('got', tt.bonus > 0);
-        bonusVal.textContent = tt.bonus ? '+' + BONUS : Math.min(tt.upper, BONUS_AT) + '/' + BONUS_AT;
+        bonusRow.firstChild.textContent = T('Bonus at ' + AT, 'Bonus bij ' + AT);
+        bonusVal.textContent = tt.bonus ? '+' + tt.bonus : Math.min(tt.upper, AT) + '/' + AT;
         upSum.textContent = tt.upper + tt.bonus;
         loSum.textContent = tt.lower;
         total.textContent = tt.total;
@@ -260,11 +278,11 @@
         rollBtn.setAttribute('aria-label', rollLabel.textContent + ' · ' + T(left + ' left', 'nog ' + left));
         rollBtn.disabled = !left || busy || st.held.every(Boolean);
         const round = Math.floor(st.t / N) + 1;
-        bar.set('round', Math.min(round, CATS.length) + '/' + CATS.length);
+        bar.set('round', Math.min(round, ROUNDS) + '/' + ROUNDS);
         if (local) bar.label('score', players[cur()].name);
         bar.set('score', tt.total);
         if (chips) chips.replaceChildren(...players.map((p, i) => h('div', { class: 'dice-five-p' + (i === cur() ? ' on' : ''), style: p.color ? { borderColor: i === cur() ? p.color : '' } : null },
-          p.avatar ? h('i', null, p.avatar) : null, h('span', null, p.name), h('b', null, totals(st.sheets[i]).total))));
+          p.avatar ? App.profile.avatar(p.avatar, 20) : null, h('span', null, p.name), h('b', null, tot(st.sheets[i]).total))));
         msg.replaceChildren(...(st.roll === 0
           ? [local ? h('b', null, players[cur()].name + ': ') : '', T('roll the dice.', 'gooi de stenen.')]
           : left ? [T('Tap dice to hold them, roll again or pick a row.', 'Tik stenen om ze vast te houden, gooi opnieuw of kies een rij.')]
@@ -310,10 +328,10 @@
       function choose(id) {
         const sh = sheet();
         if (busy || ctx.finished || st.roll === 0 || sh[id] != null) return;
-        const pts = points(id, st.dice);
-        const before = totals(sh).bonus;
+        const pts = points(id, st.dice, ctx.tune('five'));
+        const before = tot(sh).bonus;
         sh[id] = pts;
-        if (!before && totals(sh).bonus) ctx.toast(T('Bonus! +35', 'Bonus! +35'));
+        if (!before && tot(sh).bonus) ctx.toast(T('Bonus! +' + tot(sh).bonus, 'Bonus! +' + tot(sh).bonus));
         pts ? ctx.sfx.good() : ctx.sfx.tap();
         st.t++;
         st.roll = 0;
@@ -327,7 +345,7 @@
       }
       function end() {
         ctx.clearSave();
-        const tots = st.sheets.map(totals);
+        const tots = st.sheets.map(tot);
         const zeros = CATS.filter((k) => st.sheets[0][k.id] === 0).length;
         if (!local) {
           const t = tots[0];

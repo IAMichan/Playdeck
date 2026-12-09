@@ -55,7 +55,8 @@
       h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
     if (session.zen && S.zenBanner) { stage.classList.add('zen'); stage.appendChild(S.zenBanner(game)); }
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
-    else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session, ctx));
+    else if (session.mode !== 'solo' || session.sandbox) stage.appendChild(S.modeBanner(game, session, ctx));
+    if (session.sandbox) stage.appendChild(S.sandboxPanel(game));
     // reactions, spectators and the room menu for games played over Nearby and Online (js/core/social.js)
     if (App.social && (session.mode === 'nearby' || session.mode === 'online') && (session.room || session.net)) {
       const sx = App.social.bar(session.room || session.net, { scope: stage, opponent: session.opponent, host: session.host, big: session.big });
@@ -63,11 +64,11 @@
       ctx.cleanup(sx.destroy);
     }
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
-    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay') { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
-    if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)
+    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
+    if (session.mode === 'solo' && !session.sandbox && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
-    S.meta.touch(game.id);
+    if (!session.sandbox) S.meta.touch(game.id); // the Sandbox leaves no trace, also not under Recently played
     try {
       game.mount(stage, ctx);
     } catch (e) {
@@ -126,9 +127,12 @@
     document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   };
 
-  S.remount = function () {
+  /** fresh: a Sandbox restart value changed, so the round must not resume the Sandbox save made with the old one.
+      Only the Sandbox save is cleared; a normal save is never thrown away for a slider. */
+  S.remount = function (fresh) {
     if (!current) return;
-    const { game, root, session } = current;
+    const { game, root, session, ctx } = current;
+    if (fresh === true && session.sandbox) ctx.clearSave();
     S.unmount();
     // a daily/duel puzzle restarts with the same seed; solo gets a new one
     S.mount(game, root, session);
@@ -152,11 +156,49 @@
     queueMicrotask(scan);
   }
 
+  /* ---------- tune: feel settings and the Sandbox (App.tune in js/core/context.js) ---------- */
+  /** One slider for a tune value. where 'sandbox' changes the Sandbox copy, 'feel' the player's feel setting.
+      A change applies at once to the running game; values with restart: true start a new round when you let go. */
+  S.tuneSlider = function (game, t, where) {
+    const v0 = App.tune.get(game, t, where);
+    const id = 'tune-' + game.id + '-' + t.key;
+    const out = h('output', { for: id }, App.tune.label(t, v0));
+    const step = t.step || (t.max - t.min) / 100;
+    const input = h('input', { type: 'range', id, min: t.min, max: t.max, step, value: v0, 'data-key': t.key });
+    const reset = h('button', { type: 'button', class: 'tune-reset', hidden: v0 === t.def, title: T('Back to standard', 'Terug naar standaard'), 'aria-label': T('Back to standard: ', 'Terug naar standaard: ') + t.name }, App.icon('undo'));
+    const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; };
+    let dirty = false;
+    input.addEventListener('input', () => { show(App.tune.set(game, t, where, input.value)); dirty = true; });
+    const commit = () => { if (dirty && t.restart) S.remount(true); dirty = false; };
+    input.addEventListener('change', commit);
+    reset.addEventListener('click', () => { input.value = t.def; show(App.tune.set(game, t, where, t.def)); dirty = true; commit(); });
+    return h('div', { class: 'tune-row' },
+      h('label', { for: id }, h('span', null, t.name), out),
+      h('div', { class: 'tune-ctl' }, input, reset),
+      t.desc ? h('small', null, t.desc) : null);
+  };
+  /** The Sandbox: every value of the game on sliders, above the game. Nothing played here counts. */
+  S.sandboxPanel = function (game) {
+    const items = App.tune.items(game);
+    const list = h('div', { class: 'tune-list' }, items.map((t) => S.tuneSlider(game, t, 'sandbox')));
+    const all = h('button', { class: 'btn sm', type: 'button', onclick: () => {
+      items.forEach((t) => App.tune.set(game, t, 'sandbox', t.def));
+      list.replaceChildren(...items.map((t) => S.tuneSlider(game, t, 'sandbox')));
+      if (items.some((t) => t.restart)) S.remount(true);
+    } }, App.icon('restart'), T('All standard', 'Alles standaard'));
+    return h('details', { class: 'sandbox-panel', open: true },
+      h('summary', null, App.icon('settings'), T('Sandbox values', 'Zandbakwaarden')),
+      list,
+      h('div', { class: 'row' }, all, h('button', { class: 'btn sm', type: 'button', onclick: () => S.go('#/' + game.id) }, App.icon('back'), T('Normal game', 'Normaal spel'))));
+  };
+
   /** Settings of a game, behind the gear at the top: each setting as a group of buttons (all options
       visible at once; a choice restarts the game, which closes the dialog), then who made the game and
       everyone who changed it since (S.gameCredits). */
   S.openGameOptions = function (game, stage) {
     const choices = [];
+    const cur = S.current(), inSandbox = !!(cur && cur.game === game && cur.session.sandbox);
+    const feel = App.tune.items(game).filter((t) => t.feel);
     if (stage) optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
     App.modal((close) => [
       h('div', { class: 'gs-head' }, S.gameIcon(game), h('div', null, h('h2', null, game.name), h('small', null, T('Settings', 'Instellingen')))),
@@ -167,6 +209,12 @@
           h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
             onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
       ] : null,
+      // in the Sandbox its own panel shows every value; elsewhere the feel settings, which count everywhere
+      feel.length && !inSandbox ? h('div', { class: 'tune-list gs-feel', role: 'group', 'aria-label': T('Feel', 'Gevoel') },
+        h('span', { class: 'opt-label' }, T('Feel', 'Gevoel')), feel.map((t) => S.tuneSlider(game, t, 'feel'))) : null,
+      App.tune.hasSandbox(game) && !inSandbox ? h('div', { class: 'gs-sandbox' },
+        h('button', { class: 'btn', onclick: () => { close(); S.go('#/' + game.id + '/sandbox'); } }, App.icon('flask'), T('Sandbox', 'Zandbak')),
+        h('small', null, T('Change how the game works, just to try. Records, XP and achievements don\'t count there.', 'Verander hoe het spel werkt, gewoon om te proberen. Records, XP en prestaties tellen daar niet.'))) : null,
       App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
         h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
@@ -191,16 +239,17 @@
     };
     if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()),
       s.ranked ? T(' · everyone plays this puzzle today; only your first attempt counts', ' · iedereen speelt vandaag deze puzzel; alleen je eerste poging telt') : T(' · practice, your first attempt already counts', ' · oefenen, je eerste poging telt al')));
-    if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
+    if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, App.profile.who(s.duel)), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
     if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
-    if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander'))),
+    if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen '), App.profile.who({ avatar: s.opponentAvatar, name: s.opponent || T('opponent', 'tegenstander') })),
       s.async && s.async.status !== 'done' ? h('button', { class: 'btn sm', onclick: () => S.turns.resign() }, T('Resign', 'Opgeven')) : null);
     if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · against ', ' · tegen ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
-    if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), ' · ' + (s.player ? s.player.avatar + ' ' + s.player.name + T("'s turn", ' is aan de beurt') : '')));
-    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')), connBadge());
+    if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), s.player ? [' · ', App.profile.who(s.player), T("'s turn", ' is aan de beurt')] : null));
+    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : [T(' · against ', ' · tegen '), App.profile.who({ avatar: s.opponentAvatar, name: s.opponent || T('opponent', 'tegenstander') }), T(', same puzzle', ', dezelfde puzzel')]), connBadge());
     if (s.mode === 'custom' && s.creation) return h('div', { class: 'mode-banner custom' }, S.art('star'), h('span', null, h('b', null, s.creation.title || T('Untitled', 'Zonder naam')),
       s.test ? T(' · test round of your draft', ' · testronde van je concept') : s.creation.author ? T(' · made by ', ' · gemaakt door ') + s.creation.author : ''));
     if (s.mode === 'replay') return h('div', { class: 'mode-banner' }, S.art('play'), h('span', null, h('b', null, T('Replay', 'Herhaling')), ' · ' + (s.replay ? s.replay.p.map((p) => p.n).join(T(' vs ', ' tegen ')) : '')));
+    if (s.sandbox) return h('div', { class: 'mode-banner sandbox' }, S.art('star'), h('span', null, h('b', null, T('Sandbox', 'Zandbak')), T(" · play with how the game works; records, XP and achievements don't count", ' · speel met hoe het spel werkt; records, XP en prestaties tellen niet')));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
   };
@@ -215,7 +264,7 @@
     const meBar = h('i', { class: 'gh-me' }), themBar = h('i', { class: 'gh-them' });
     const line = h('span', { class: 'gh-line' });
     const el = h('div', { class: 'ghost-hud', role: 'status', 'aria-live': 'off' },
-      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, d.avatar), line),
+      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, App.profile.avatar(d.avatar, 22)), line),
       h('div', { class: 'gh-track' }, themBar, meBar));
     const fmt = (v) => PR.formatScore(game, v);
     const draw = () => {

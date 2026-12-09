@@ -45,6 +45,16 @@
   // target colours for 'Pick the colour' (name, colour)
   const HUES = [[T('green', 'groen'), '#4E9F5E'], [T('blue', 'blauw'), '#3A78C9'], [T('purple', 'paars'), '#8B5FBF'], [T('orange', 'oranje'), '#EE8E33'], [T('pink', 'roze'), '#E0679A']];
   const DECOY = ['#EE8E33', '#3A78C9', '#8B5FBF', '#E0679A'];
+  const ms = (v) => v + ' ms';
+  const secs = (v) => { const t = String(Math.round(v / 100) / 10); return T(t + ' s', t.replace('.', ',') + ' s'); };
+  /* Sandbox values (docs/game-contract.md); levels keep their own rounds and decoys. */
+  const TUNE = [
+    { key: 'rounds', name: T('Rounds', 'Rondes'), min: 1, max: 10, step: 1, def: ROUNDS, restart: true },
+    { key: 'penalty', name: T('Penalty', 'Straftijd'), desc: T('Added to your total when you tap too early.', 'Komt bij je totaal als je te vroeg tikt.'), min: 0, max: 500, step: 25, def: PENALTY, fmt: ms },
+    { key: 'wait', name: T('Shortest wait', 'Kortste wachttijd'), desc: T('The least time before the panel turns green.', 'De minste tijd voordat het vlak groen wordt.'), min: 200, max: 4000, step: 100, def: 1100, fmt: secs },
+    { key: 'spread', name: T('Random extra wait', 'Willekeurige extra wachttijd'), desc: T('Up to how much longer it may take: the higher, the harder to guess.', 'Tot hoeveel langer het kan duren: hoe hoger, hoe moeilijker te raden.'), min: 0, max: 6000, step: 100, def: 2900, fmt: secs },
+    { key: 'decoys', name: T('Extra decoys', 'Extra afleiders'), desc: T('Flashes in another colour before green. Pick the colour already has two.', 'Flitsen in een andere kleur vóór groen. Kleur kiezen heeft er al twee.'), min: 0, max: 4, step: 1, def: 0 },
+  ];
 
   /* 50 levels: reach a target average. Later with distractors, colour picking and targets in a grid. */
   function rfLevel(n) {
@@ -69,7 +79,9 @@
   App.register({
     id: 'reflex', name: 'Reflex', cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') }],
+    tune: TUNE,
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
     daily: true,
@@ -107,8 +119,9 @@
       const lvl = ctx.mode === 'level';
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       const variant = opt('var', 'classic');
-      const ROUNDS_N = lvl ? opt('rounds', ROUNDS) : ROUNDS;
-      const decoys = lvl ? opt('decoys', 0) : variant === 'color' ? 2 : 0;
+      const ROUNDS_N = lvl ? opt('rounds', ROUNDS) : ctx.tune('rounds');
+      const decoyBase = lvl ? opt('decoys', 0) : variant === 'color' ? 2 : 0;
+      const decoys = () => decoyBase + (lvl ? 0 : ctx.tune('decoys')); // read every round, so the slider applies at once
       const target = lvl ? opt('target', 500) : 0;
       const isGrid = variant === 'grid', isColor = variant === 'color';
       const best = ctx.best(variant === 'classic' ? 'avg' : 'avg:' + variant);
@@ -120,7 +133,7 @@
       root.append(panel, dots);
 
       const times = [];
-      let state = 'ready', goAt = 0, early = 0, waitId = null, want = null, goCell = -1, taps = 0;
+      let state = 'ready', goAt = 0, early = 0, penalty = 0, waitId = null, want = null, goCell = -1, taps = 0;
       const ICON = { bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>', hand: '<path d="M12 6v8M12 18v.01"/>', tap: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.5a6 6 0 0 1-4.6-2.2L4.6 16a1.5 1.5 0 0 1 2.3-2l2.1 2V11"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
       let cells = [];
       const set = (cls, title, text, ic, extra) => {
@@ -138,7 +151,7 @@
         bar.set('r', Math.min(times.length + 1, ROUNDS_N) + '/' + ROUNDS_N);
         if (times.length) bar.set('a', Math.round(times.reduce((a, b) => a + b, 0) / times.length) + ' ms');
       };
-      const intro = isGrid ? T('Tap the light that turns green.', 'Tik op het lampje dat groen wordt.') : isColor ? T('Only tap when the panel turns the requested colour.', 'Tik pas als het vlak de gevraagde kleur krijgt.') : decoys ? T('Only tap on green, not on any other colour.', 'Tik alleen bij groen, niet bij een andere kleur.') : T('Wait for the panel to turn green, then tap right away.', 'Wacht tot het vlak groen wordt en tik dan meteen.');
+      const intro = isGrid ? T('Tap the light that turns green.', 'Tik op het lampje dat groen wordt.') : isColor ? T('Only tap when the panel turns the requested colour.', 'Tik pas als het vlak de gevraagde kleur krijgt.') : decoys() ? T('Only tap on green, not on any other colour.', 'Tik alleen bij groen, niet bij een andere kleur.') : T('Wait for the panel to turn green, then tap right away.', 'Wacht tot het vlak groen wordt en tik dan meteen.');
       set('', T('Tap to start', 'Tik om te starten'), intro, 'bolt');
       renderDots();
 
@@ -150,11 +163,14 @@
         showWait();
         renderDots();
         // distractors: short flashes in another colour (or an orange light in the grid)
-        const nd = decoys ? ctx.rand(decoys + 1) + (isColor ? 1 : 0) : 0;
+        const nDec = decoys();
+        const nd = nDec ? ctx.rand(nDec + 1) + (isColor ? 1 : 0) : 0;
         let t = 0;
         const plan = [];
         for (let k = 0; k < nd; k++) { t += 700 + ctx.rng.next() * 900; plan.push(t); }
-        const delay = t + 1100 + ctx.rng.next() * (decoys ? 1800 : 2900);
+        // with decoys the random part is shorter (1800 of the standard 2900 ms): the flashes already make it hard to guess
+        const spread = ctx.tune('spread');
+        const delay = t + ctx.tune('wait') + ctx.rng.next() * (nDec ? (spread === 2900 ? 1800 : spread * 18 / 29) : spread);
         plan.forEach((at, k) => {
           ctx.timeout(() => {
             if (state !== 'wait') return;
@@ -177,10 +193,12 @@
       function tooEarly(cell) {
         clearTimeout(waitId);
         early++;
+        penalty += ctx.tune('penalty'); // the penalty as it was when you tapped
         state = 'early';
         panel.style.background = '';
         ctx.sfx.bad(); ctx.vibrate([20, 30, 20]);
-        set('early', cell ? T('Miss', 'Mis') : T('Too early', 'Te vroeg'), T('+' + PENALTY + ' ms penalty · tap to redo this round', '+' + PENALTY + ' ms straftijd · tik om deze ronde opnieuw te doen'), 'hand');
+        const pen = ctx.tune('penalty');
+        set('early', cell ? T('Miss', 'Mis') : T('Too early', 'Te vroeg'), pen ? T('+' + pen + ' ms penalty · tap to redo this round', '+' + pen + ' ms straftijd · tik om deze ronde opnieuw te doen') : T('Tap to redo this round', 'Tik om deze ronde opnieuw te doen'), 'hand');
       }
 
       function tap(cellIdx) {
@@ -202,7 +220,7 @@
       function done() {
         state = 'over';
         renderDots();
-        const sum = times.reduce((a, b) => a + b, 0) + early * PENALTY;
+        const sum = times.reduce((a, b) => a + b, 0) + penalty;
         const avg = Math.round(sum / ROUNDS_N);
         const fastest = Math.min(...times);
         set('res', avg + ' ms', T('average over ' + ROUNDS_N + ' rounds', 'gemiddeld over ' + ROUNDS_N + ' rondes'), 'check');

@@ -21,6 +21,19 @@
   const cardName = (c) => (isJoker(c) ? 'joker' : T((RANK_NAME[rank(c)] || rank(c)) + ' of ' + SUIT_NAME[suit(c)], SUIT_NAME[suit(c)] + ' ' + (RANK_NAME[rank(c)] || rank(c))));
   const cardShort = (c) => (isJoker(c) ? 'joker' : SUIT_SYM[suit(c)] + showRank(rank(c)));
 
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup uses them (the jokers) and copies the rest
+     into the state (s.tn); a state without them (At your pace replays, older saves) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'two', name: T('Penalty for a 2', 'Straf voor een 2'), desc: T('How many cards the next player draws after a 2.', 'Hoeveel kaarten de volgende pakt na een 2.'), min: 1, max: 3, step: 1, def: 2, restart: true },
+    { key: 'joker', name: T('Penalty for a joker', 'Straf voor een joker'), desc: T('How many cards the next player draws after a joker.', 'Hoeveel kaarten de volgende pakt na een joker.'), min: 2, max: 6, step: 1, def: 5, restart: true },
+    { key: 'jokers', name: T('Jokers in the deck', 'Jokers in het spel'), min: 0, max: 3, step: 1, def: 2, restart: true },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays carelessly. Above 100% even the hard computer slips up.', 'Hoe vaak de computer slordig speelt. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+
   /* deterministic rng in the state (mulberry32) */
   function srng(seed) {
     let s = seed >>> 0;
@@ -76,7 +89,9 @@
   }
 
   function clone(s) {
-    return { rule: s.rule, n: s.n, hands: s.hands.map((h) => h.slice()), stock: s.stock.slice(), discard: s.discard.slice(), turn: s.turn, dir: s.dir, pending: s.pending, suit: s.suit, free: s.free, drawn: s.drawn, seed: s.seed, dry: s.dry, log: s.log };
+    const c = { rule: s.rule, n: s.n, hands: s.hands.map((h) => h.slice()), stock: s.stock.slice(), discard: s.discard.slice(), turn: s.turn, dir: s.dir, pending: s.pending, suit: s.suit, free: s.free, drawn: s.drawn, seed: s.seed, dry: s.dry, log: s.log };
+    if (s.tn) c.tn = s.tn;
+    return c;
   }
   /** Draw k cards for player p; if the pile runs out, the discard pile (except the top card) is shuffled. */
   function take(s, p, k) {
@@ -104,16 +119,17 @@
       n = Math.max(2, Math.min(4, n || 2));
       const per = +(options && options.hand) === 5 ? 5 : 7;
       const rule = ['strict', 'king'].includes(options && options.rule) ? options.rule : 'classic';
+      const tune = tuneOf(options);
       const deck = [];
       for (const su of SUITS) for (const r of RANKS) deck.push(r + su);
-      deck.push('X1', 'X2');
+      for (let k = 1; k <= tune.jokers; k++) deck.push('X' + k);
       rng.shuffle(deck);
       const hands = Array.from({ length: n }, () => []);
       for (let k = 0; k < per; k++) for (let p = 0; p < n; p++) hands[p].push(deck.pop());
       // the starting card is never an action card: put it at the bottom
       let start = deck.pop(), guard = 0;
       while (SPECIAL.has(rank(start)) && guard++ < 60) { deck.unshift(start); start = deck.pop(); }
-      return { rule, n, hands, stock: deck, discard: [start], turn: 0, dir: 1, pending: 0, suit: null, free: false, drawn: null, seed: (rng.int(2147483647) + 1) >>> 0, dry: 0, log: null };
+      return { rule, n, hands, stock: deck, discard: [start], turn: 0, dir: 1, pending: 0, suit: null, free: false, drawn: null, seed: (rng.int(2147483647) + 1) >>> 0, dry: 0, log: null, tn: tune };
     },
     moves(s) {
       if (rules.result(s)) return [];
@@ -155,8 +171,8 @@
       s.suit = null; s.free = false; s.drawn = null; s.dry = 0;
       const log = { p, a: 'play', card: c };
       const r = rank(c);
-      if (r === '2') { s.pending += 2; s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
-      else if (r === 'X') { s.pending += 5; s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
+      if (r === '2') { s.pending += tn(s, 'two'); s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
+      else if (r === 'X') { s.pending += tn(s, 'joker'); s.turn = nextSeat(s, p); log.to = s.turn; log.n = s.pending; }
       else if (r === '7' || (r === 'H' && s.rule === 'king')) { s.turn = p; log.again = true; }
       else if (r === '8') { log.skip = nextSeat(s, p); s.turn = nextSeat(s, p, 2); }
       else if (r === 'B') { s.suit = m.suit; log.suit = m.suit; s.turn = nextSeat(s, p); }
@@ -189,8 +205,11 @@
       };
       const pickJack = (c) => ms.find((m) => m.card === c && m.suit === bestSuit(c));
       if (!plays.length) return ms[ms.length - 1];
+      // Sandbox: err scales the chance of a careless move and the noise (1 in the real game: the same draws)
+      const e = tn(s, 'err');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
       if (level === 0) {
-        if (rng.chance(0.12)) return ms[ms.length - 1];
+        if (rng.chance(Math.min(1, 0.12 * e))) return ms[ms.length - 1];
         const m = rng.pick(plays);
         return m.suit ? (rng.chance(0.5) ? pickJack(m.card) : m) : m;
       }
@@ -214,12 +233,12 @@
         // a suit you hold many of: then you can play again later
         if (!isJoker(c)) v += rest.filter((x) => suit(x) === suit(c)).length * 0.8;
         v += RANKS.indexOf(r) * 0.05;
-        if (level === 1) v += rng.next() * 3;
-        else v += rng.next() * 0.3;
+        if (level === 1) v += rng.next() * 3 * e;
+        else v += rng.next() * 0.3 * e;
         if (v > bv) { bv = v; best = m; }
       }
       if (!best) best = plays[0];
-      if (s.drawn && level === 1 && rng.chance(0.15)) return ms[ms.length - 1];
+      if (s.drawn && level === 1 && rng.chance(Math.min(1, 0.15 * e))) return ms[ms.length - 1];
       return best;
     },
   };
@@ -312,6 +331,8 @@
       { key: 'rule', label: T('Rules', 'Regels'), choices: [['classic', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')], ['king', T('King again', 'Heer nog eens')]], def: 'classic' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the penalties for a 2 and a joker, the number of jokers and the computer\'s mistakes.', 'Zandbak: speel met de straf voor een 2 en een joker, het aantal jokers en de fouten van de computer.') }],
     achievements: [
       { id: 'table', name: T('King of the table', 'Tafelkoning'), desc: T('Beat three computers at once.', 'Win van drie computers tegelijk.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.players === 4) },
       { id: 'clean', name: T('Clean hands', 'Schone handen'), desc: T('Win without drawing a single card.', 'Win zonder één kaart te pakken.'), icon: 'starFill', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.drawn === 0) },
@@ -476,7 +497,7 @@
           const p = info.players[s.turn];
           handEl.className = 'ce-hand';
           handEl.replaceChildren(h('div', { class: 'ce-cover', style: { '--pc': p.color } },
-            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('div', { class: 'av' }, App.profile.art(p.avatar) || p.name.charAt(0)),
             h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, T('Only ' + p.name + ' may look now.', 'Alleen ' + p.name + ' mag nu kijken.')),
             h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; shownHand = null; draw(); } }, T('Show my cards', 'Toon mijn kaarten'))));
@@ -596,7 +617,7 @@
         o.title = !w ? T('Draw', 'Gelijkspel') : o.win ? T('You won!', 'Gewonnen!') : w.name + T(' wins', ' wint');
         o.text = o.win ? '' : data.rank ? T('You finish ' + data.rank + (['', 'st', 'nd', 'rd'][data.rank] || 'th') + '.', 'Jij eindigt als ' + data.rank + 'e.') : '';
         o.options = Object.assign({}, o.options, { ai: String(c.__crowd), cpus: c.players.length - 1 });
-        if (o.win) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
+        if (o.win && !ctx.sandbox) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
       }
       o.data = Object.assign({}, o.data, data);
       return ctx.finish(o);

@@ -52,6 +52,13 @@
 
   const ROWS = ['qwertyuiop', 'asdfghjkl', '+zxcvbnm-'];
   const MAXTRY = 6;
+  /* Sandbox values (docs/game-contract.md). MAXTRY itself stays: the achievements and your own locks use it. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'tries', name: T('Tries', 'Pogingen'), desc: T('How many words you may try.', 'Hoeveel woorden je mag proberen.'), min: 1, max: 10, step: 1, def: MAXTRY, restart: true },
+    { key: 'time', name: T('Time limit', 'Tijdslimiet'), desc: T('0: no clock.', '0: geen klok.'), min: 0, max: 300, step: 10, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('Off', 'Uit')) },
+    { key: 'roll', name: T('Dial speed', 'Draaitempo'), desc: T('Time between the dials clicking into place. Typing waits until they are done.', 'Tijd tussen het vastklikken van de draaischijven. Typen wacht tot ze klaar zijn.'), min: 20, max: 500, step: 20, def: 140, fmt: pct(140) },
+  ];
   const SHARE = ['⬛', '🟧', '🟦'];
   const STATE = ['letter-lock-off', 'letter-lock-near', 'letter-lock-set'];
 
@@ -191,7 +198,9 @@
     id: 'letter-lock',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the dial speed.', 'Zandbak: speel met het aantal pogingen, een klok en het draaitempo.') }],
+    tune: TUNE,
     name: T('Letter Lock', 'Letterslot'),
     cat: 'words',
     desc: T('Crack the five-letter combination in six tries. Every dial tells you a little more.', 'Kraak de combinatie van vijf letters in zes pogingen. Elke draaischijf verraadt iets meer.'),
@@ -253,16 +262,25 @@
       const mode = custom ? custom.mode : ctx.option('mode', 'std');
       const L = lists(lang);
       const answer = custom ? custom.word : ctx.pick(L.answers);
+      const TRIES = custom ? MAXTRY : ctx.tune('tries'), TIME = custom ? 0 : ctx.tune('time');
       let st = ctx.load();
-      if (!st || st.done || st.answer !== answer || st.mode !== mode) st = { answer, mode, tries: [] };
+      // a saved round with more tries than this one allows (the Sandbox) starts over
+      if (!st || st.done || st.answer !== answer || st.mode !== mode || !Array.isArray(st.tries) || st.tries.length >= TRIES) st = { answer, mode, tries: [] };
       let cur = '', busy = false;
 
       const seg = custom ? null : ctx.optionSeg('mode', [['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], 'std');
-      const bar = ctx.bar([{ key: 't', label: T('Try', 'Poging'), value: '1 / ' + MAXTRY }, { key: 'p', label: T('Pins', 'Pinnen'), value: '0 / 5', hl: true }]);
+      const bar = ctx.bar([{ key: 't', label: T('Try', 'Poging'), value: '1 / ' + TRIES }, { key: 'p', label: T('Pins', 'Pinnen'), value: '0 / 5', hl: true }, TIME ? { key: 'c', label: T('Time', 'Tijd'), value: App.fmtTime(TIME) } : null].filter(Boolean));
+      const ROLL = () => ctx.tune('roll'); // ms between two dials clicking into place
+      // the Sandbox's clock: when it runs out the lock stays shut (an animation that is still running finishes first)
+      const clock = TIME ? ctx.timer((sec) => {
+        const left = Math.max(0, TIME - sec);
+        bar.set('c', App.fmtTime(left));
+        if (left <= 0 && !st.done && !busy) { st.done = true; end(false, true); }
+      }) : null;
       const shackle = ctx.svg('<path d="M20 50V26a44 22 0 0 1 88 0v24"/><path d="M20 50V26a44 22 0 0 1 88 0v24"/>', 'letter-lock-shackle', '0 0 128 46');
       const plate = h('div', { class: 'letter-lock-plate', role: 'grid', 'aria-label': T('Combination lock', 'Combinatieslot') });
       const lock = h('div', { class: 'letter-lock' }, shackle, plate);
-      const rows = ctx.range(MAXTRY).map(() => {
+      const rows = ctx.range(TRIES).map(() => {
         const dials = ctx.range(5).map(() => h('div', { class: 'letter-lock-dial letter-lock-blank', role: 'gridcell' }, h('span')));
         const pins = h('div', { class: 'letter-lock-pins', 'aria-hidden': 'true' }, ctx.range(5).map(() => h('i')));
         const el = h('div', { class: 'letter-lock-row', role: 'row' }, dials, pins);
@@ -289,7 +307,7 @@
           d.firstChild.textContent = word[i] || '';
           if (fb) {
             const apply = () => { d.classList.add(STATE[fb[i]]); if (roll) d.classList.add('letter-lock-roll'); };
-            if (roll) ctx.timeout(apply, i * 140); else apply();
+            if (roll) ctx.timeout(apply, i * ROLL()); else apply();
             d.setAttribute('aria-label', word[i].toUpperCase() + ': ' + [T('not in the word', 'niet in het woord'), T('elsewhere', 'andere plek'), T('right spot', 'goede plek')][fb[i]]);
           } else if (!word[i]) d.classList.add('letter-lock-blank');
         });
@@ -298,7 +316,7 @@
       }
       function paintCurrent() {
         const k = st.tries.length;
-        if (k >= MAXTRY || st.done) return;
+        if (k >= TRIES || st.done) return;
         const r = rows[k];
         r.el.classList.add('letter-lock-cur');
         r.dials.forEach((d, i) => {
@@ -313,7 +331,7 @@
       }
       function status() {
         const k = st.tries.length;
-        bar.set('t', Math.min(k + 1, MAXTRY) + ' / ' + MAXTRY);
+        bar.set('t', Math.min(k + 1, TRIES) + ' / ' + TRIES);
         const last = st.tries[k - 1];
         bar.set('p', (last ? last.fb.filter((x) => x === 2).length : 0) + ' / 5');
       }
@@ -345,7 +363,7 @@
         cur = '';
         busy = true;
         paintRow(k, st.tries[k].word, fb, true);
-        if (won || st.tries.length >= MAXTRY) st.done = true;
+        if (won || st.tries.length >= TRIES) st.done = true;
         ctx.save(st);
         ctx.timeout(() => {
           busy = false;
@@ -353,9 +371,10 @@
           if (won) end(true);
           else if (st.done) end(false);
           else { ctx.sfx.good(); paintCurrent(); }
-        }, 5 * 140 + 260);
+        }, 5 * ROLL() + 260);
       }
-      function end(won) {
+      function end(won, timeUp) {
+        if (clock) clock.stop();
         const n = st.tries.length, W = answer.toUpperCase();
         const shareGrid = st.tries.map((t) => t.fb.map((x) => SHARE[x]).join(''));
         const data = { mode, lang, tries: n };
@@ -366,10 +385,10 @@
           const had = !custom && ctx.best(mode) != null, nb = !custom && ctx.setBest(mode, n, 'min') && had;
           msg.replaceChildren(T('Click! ', 'Klik! '), h('b', null, W));
           ctx.timeout(() => ctx.finish({ win: true, score: n, data, shareGrid, title: n === 1 ? T('First try!', 'In één keer!') : T('Lock opened', 'Slot open'),
-            text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Tries', 'Pogingen'), n + ' / ' + MAXTRY, nb], [T('Word', 'Woord'), W]] }), 700);
+            text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Tries', 'Pogingen'), n + ' / ' + TRIES, nb], [T('Word', 'Woord'), W]] }), 700);
         } else {
           msg.replaceChildren(T('The word was ', 'Het woord was '), h('b', null, W));
-          ctx.timeout(() => ctx.finish({ win: false, score: MAXTRY + 1, data, shareGrid, title: T('Still locked', 'Nog op slot'),
+          ctx.timeout(() => ctx.finish({ win: false, score: TRIES + 1, data, shareGrid, title: timeUp ? T("Time's up", 'Tijd is om') : T('Still locked', 'Nog op slot'),
             text: T('The word was <b>' + W + '</b>.', 'Het woord was <b>' + W + '</b>.'), stats: [[T('Word', 'Woord'), W]] }), 900);
         }
       }
@@ -385,6 +404,7 @@
       if (custom && mode === 'strict') msg.textContent = T('Strict: pins stay put and ring letters must be used again.', 'Streng: pinnen blijven staan en ringletters moet je opnieuw gebruiken.');
       st.tries.forEach((t, k) => paintRow(k, t.word, t.fb, false));
       paintKeys(); status(); paintCurrent();
+      if (clock) clock.start();
     },
   });
   // for the tests

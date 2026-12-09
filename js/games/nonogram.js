@@ -153,10 +153,10 @@
     }
     return !g.includes(-1);
   }
-  function generate(n, rng) {
+  function generate(n, rng, fill) {
     if (rng) R = rng;
     for (let t = 0; t < 400; t++) {
-      const d = 0.52 + random() * 0.12;
+      const d = (fill ?? 0.52) + random() * 0.12;
       const sol = range(n * n).map(() => (random() < d ? 1 : 0));
       const rows = range(n).map((r) => clueOf(sol.slice(r * n, r * n + n)));
       const cols = range(n).map((c) => clueOf(range(n).map((r) => sol[r * n + c])));
@@ -190,6 +190,15 @@
   const VARS = [['std', T('Random', 'Willekeurig')], ['pic', T('Pictures', 'Plaatjes')], ['race', T('Time race', 'Tijdrace')]];
   const RACE = { 5: 60, 10: 300, 15: 720, 20: 1200 };
   const BASE = { 5: 30, 10: 180, 15: 480, 20: 900 };
+  /* Sandbox values (docs/game-contract.md, "Tune"). 'fill' moves the share of filled squares in a random puzzle; when the
+     generator finds no puzzle that is solvable without guessing at that share, the round falls back to the normal one. */
+  const onOff = (v) => (v ? T('On', 'Aan') : T('Off', 'Uit'));
+  const TUNE = [
+    { key: 'fill', name: T('Filled squares', 'Gekleurde vakjes'), desc: T('How full a random puzzle is. Fuller is usually easier.', 'Hoe vol een willekeurige puzzel is. Voller is meestal makkelijker.'), min: 0.46, max: 0.76, step: 0.02, def: 0.52, restart: true, fmt: (v) => Math.round((v + 0.06) * 100) + '%' },
+    { key: 'reveal', name: T('Head start', 'Voorsprong'), desc: T('Part of the squares already filled in or crossed at the start.', 'Deel van de vakjes dat aan het begin al gekleurd of gekruist is.'), min: 0, max: 0.5, step: 0.05, def: 0, restart: true, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'autox', name: T('Auto-cross', 'Automatisch kruisen'), desc: T('A finished row or column gets crosses in its empty squares.', 'Een afgemaakte rij of kolom krijgt kruisjes in de lege vakjes.'), min: 0, max: 1, step: 1, def: 0, fmt: onOff },
+    { key: 'limit', name: T('Time limit', 'Tijdslimiet'), desc: T('0: as in the variant (only Time race has one).', '0: zoals in de variant (alleen Tijdrace heeft er een).'), min: 0, max: 2400, step: 30, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('Variant', 'Variant')) },
+  ];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   const PIC_TOTAL = PICS[5].length + PICS[10].length + PICS[15].length;
@@ -406,7 +415,8 @@
     id: 'nonogram', name: 'Nonogram', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how full the puzzle is, a head start, auto-crosses and a time limit.', 'Zandbak: speel met hoe vol de puzzel is, een voorsprong, automatische kruisjes en een tijdslimiet.') }],
     tutorial: {
       options: { size: 5, var: 'std' },
       seed: 515,
@@ -418,6 +428,7 @@
         { target: '.ng-check', text: T('Check shows your mistakes, but a checked round does not set a record. Now colour in the rest!', 'Controleer laat je fouten zien, maar een gecontroleerd potje zet geen record. Kleur nu de rest in!') },
       ],
     },
+    tune: TUNE,
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,
@@ -475,16 +486,18 @@
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
-      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
+      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') || (v === 'race' ? RACE[n] || 300 : 0);
       let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
       if (v === 'pic' && PICS[n]) { // preferably a picture you have not discovered yet
         const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));
         picK = ctx.pick(fresh.length ? fresh : range(PICS[n].length));
       }
-      let pz = custom || (picK >= 0 && PICS[n] && PICS[n][picK] ? fromPic(n, picK) : generate(n, ctx.rng));
+      let pz = custom || (picK >= 0 && PICS[n] && PICS[n][picK] ? fromPic(n, picK) : generate(n, ctx.rng, isLevel ? undefined : ctx.tune('fill')));
       while (!pz) pz = generate(n, ctx.rng);
       let checks = 0;
       const g = Array(n * n).fill(0); // 0 empty, 1 filled, 2 cross
+      const reveal = fixed ? 0 : ctx.tune('reveal'); // a head start: only drawn when asked, so the normal game draws the same numbers
+      if (reveal) ctx.shuffle(range(n * n)).slice(0, Math.round(n * n * reveal)).forEach((i) => { g[i] = pz.sol[i] ? 1 : 2; });
       let mode = 'fill', done = false, drag = null, mistakesShown = false;
       const bar = ctx.bar([{ key: 'size', label: pz.name ? T('Picture', 'Plaatje') : T('Grid', 'Raster'), value: n + '×' + n }, { key: 'time', label: limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: limit ? ctx.fmtTime(limit) : '0:00' }]);
       const timer = ctx.timer((s) => {
@@ -563,7 +576,17 @@
         else apply(i);
         highlight(i);
       });
-      const up = () => { if (!drag) return; drag = null; cells.forEach((el) => el.classList.remove('hl')); check(); };
+      /** Auto-cross (Sandbox): the empty squares of a finished line get a cross. */
+      function autoCross() {
+        if (!ctx.tune('autox')) return;
+        let any = false;
+        for (let k = 0; k < n; k++) {
+          if (rowEls[k].classList.contains('ok')) for (let c = 0; c < n; c++) if (!g[k * n + c]) { g[k * n + c] = 2; any = true; }
+          if (colEls[k].classList.contains('ok')) for (let r = 0; r < n; r++) if (!g[r * n + k]) { g[r * n + k] = 2; any = true; }
+        }
+        if (any) render();
+      }
+      const up = () => { if (!drag) return; drag = null; cells.forEach((el) => el.classList.remove('hl')); autoCross(); check(); };
       ctx.on(window, 'pointerup', up);
       ctx.on(window, 'pointercancel', up);
       function check() {

@@ -279,9 +279,11 @@
     return out;
   }
 
-  function generate(level, rng) {
+  /** opt (only the Sandbox): { rooms, furn } instead of the level's number of rooms and 1× its furniture. */
+  function generate(level, rng, opt) {
     if (rng) R = rng;
-    const L = LEVELS[level], N = L.n, P = N, NN = N * N;
+    const L = Object.assign({}, LEVELS[level], opt && opt.rooms ? { rooms: opt.rooms } : null), N = L.n, P = N, NN = N * N;
+    const furnK = opt && opt.furn != null ? opt.furn : 1;
     for (let attempt = 0; attempt < 400; attempt++) {
       const rp = shuffle(range(N)), cp = shuffle(range(N));
       const sol = range(P).map((p) => rp[p] * N + cp[p]);
@@ -295,10 +297,10 @@
       const furn = Array(NN).fill(null);
       const occ = new Set(sol);
       const free = shuffle(range(NN).filter((c) => !occ.has(c)));
-      const nBlock = Math.round(N * 1.1) + rand(3);
+      const nBlock = Math.round(Math.round(N * 1.1) * furnK) + rand(3);
       for (let i = 0; i < nBlock && i < free.length; i++) furn[free[i]] = pick(BLOCK[level]);
       const open = shuffle(range(NN).filter((c) => !furn[c]));
-      const nStand = Math.round(N * 0.9) + rand(2);
+      const nStand = Math.round(Math.round(N * 0.9) * furnK) + rand(2);
       for (let i = 0; i < nStand && i < open.length; i++) furn[open[i]] = STAND[level].length > 2 && random() < 0.25 ? 'sofa' : random() < 0.55 ? 'chair' : 'rug';
       // the murderer's room must have at least one more free cell, else trivial
       const names = shuffle(NAMES.slice()).slice(0, P - 1).sort();
@@ -519,6 +521,16 @@
   const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['nocross', T('No crosses', 'Geen kruisjes')]];
   const RACE = { easy: 180, normal: 360, hard: 600, xl: 900 };
   const PAR = { easy: 90, normal: 180, hard: 360, xl: 600 };
+  /* Sandbox values (docs/game-contract.md, "Tune"). Rooms are an offset on the level: one more is the most a 5×5 house
+     reliably takes (the generator must find a case where exactly one suspect shares the victim's room). Extra clues are
+     true statements added after generating, so the case stays the same, just easier. */
+  const sign = (v) => (v > 0 ? '+' + v : String(v));
+  const TUNE = [
+    { key: 'rooms', name: T('Extra rooms', 'Extra kamers'), desc: T('More or fewer rooms than the level.', 'Meer of minder kamers dan het niveau.'), min: -1, max: 1, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'furn', name: T('Furniture', 'Meubels'), desc: T('How much furniture stands in the house.', 'Hoeveel meubels er in het huis staan.'), min: 0, max: 2, step: 0.25, def: 1, restart: true, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'extra', name: T('Extra clues', 'Extra aanwijzingen'), desc: T('More true clues than needed: easier.', 'Meer ware aanwijzingen dan nodig: makkelijker.'), min: 0, max: 6, step: 1, def: 0, restart: true },
+    { key: 'limit', name: T('Time limit', 'Tijdslimiet'), desc: T('0: as in the variant (only Time race has one).', '0: zoals in de variant (alleen Tijdrace heeft er een).'), min: 0, max: 1800, step: 30, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('Variant', 'Variant')) },
+  ];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   const CASES = (() => {
@@ -874,7 +886,8 @@
     id: 'murderdoku',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') }],
     tutorial: {
       options: { level: 'easy', var: 'std' },
       seed: 1313,
@@ -887,6 +900,7 @@
         { target: '.md-rule', text: T('The murderer is the only suspect in the same room as the victim. Now solve the case!', 'De dader is de enige verdachte in dezelfde kamer als het slachtoffer. Los nu de zaak op!') },
       ],
     },
+    tune: TUNE,
     name: T('Murderdoku', 'Moorddoku'),
     cat: 'logic',
     badge: T('New', 'Nieuw'),
@@ -986,11 +1000,14 @@
       let level = custom ? custom.level : isLevel ? lvOpt(ctx, 'level', 'easy') : ctx.option('level', 'easy');
       if (!LEVELS[level]) level = 'easy';
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
-      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[level] : 0;
+      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') || (v === 'race' ? RACE[level] : 0);
+      // the Sandbox's own values; a saved Sandbox case only continues while they stay the same
+      const tk = ctx.sandbox ? ['rooms', 'furn', 'extra', 'limit'].map((k) => ctx.tune(k)).join() : undefined;
       const nocross = custom ? false : isLevel ? !!lvOpt(ctx, 'nocross', 0) : v === 'nocross';
       let pz, place, marks, done, hints, mode = 'place', sel = 0, finished = false, caseNo;
       const saved = ctx.load();
-      if (saved && saved.pz && !saved.finished && saved.pz.level === level && (saved.v || 'std') === v) {
+      const resume = saved && saved.pz && !saved.finished && saved.pz.level === level && (saved.v || 'std') === v && saved.tk === tk;
+      if (resume) {
         ({ pz, place, marks, done, hints, caseNo } = saved);
         level = pz.level;
       } else newCase();
@@ -999,7 +1016,20 @@
         if (custom) {
           pz = JSON.parse(JSON.stringify(custom));
           if (!pz.story) pz.story = story(ctx.rng, pz.names[pz.victim], pz.P - 1);
-        } else pz = generate(level, ctx.rng);
+        } else if (!ctx.sandbox) pz = generate(level, ctx.rng);
+        else {
+          try { pz = generate(level, ctx.rng, { rooms: LEVELS[level].rooms + ctx.tune('rooms'), furn: ctx.tune('furn') }); } catch { pz = generate(level, ctx.rng); } // never seen, but a case is always better than none
+          const k = ctx.tune('extra');
+          if (k) { // extra clues: true ones that are not on the list yet
+            const has = new Set(pz.clues.map((c) => [c.t, c.p, c.q, c.k].join())), more = [];
+            for (const c of ctx.shuffle(candidates(pz))) {
+              const key = [c.t, c.p, c.q, c.k].join();
+              if (more.length >= k) break;
+              if (!has.has(key)) { has.add(key); more.push({ t: c.t, p: c.p, q: c.q, k: c.k }); }
+            }
+            pz.clues = pz.clues.concat(more).sort((a, b) => a.p - b.p || (a.q == null) - (b.q == null));
+          }
+        }
         place = Array(pz.P).fill(-1);
         marks = [];
         done = [];
@@ -1009,7 +1039,7 @@
         else if (ctx.session.tutorial) caseNo = 1; // a practice round does not count as a case of its own
         else { caseNo = ctx.stat('case', 0) + 1; ctx.setStat('case', caseNo); }
       }
-      const persist = () => ctx.save({ pz, place, marks, done, hints, caseNo, time: timer.get(), finished, v });
+      const persist = () => ctx.save({ pz, place, marks, done, hints, caseNo, time: timer.get(), finished, v, tk });
 
       const bar = ctx.bar([
         { key: 'case', label: T('Case', 'Zaak'), value: custom ? caseNo : '#' + caseNo },
@@ -1023,7 +1053,7 @@
         bar.querySelectorAll('.stat')[1].classList.toggle('warn', limit - s <= 20);
         if (s >= limit && ready && !finished) timeUp();
       });
-      timer.reset(saved && !saved.finished && (saved.v || 'std') === v && saved.pz.level === level ? saved.time || 0 : 0);
+      timer.reset(resume ? saved.time || 0 : 0);
 
       const seg = fixed ? null : ctx.optionSeg('level', Object.entries(LEVELS).map(([k, x]) => [k, x.label]), 'easy');
       const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.clearSave(); ctx.restart(); }, 'var');

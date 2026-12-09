@@ -23,6 +23,13 @@
   const extras = () => EXTRA || (EXTRA = NL ? [] : decode(DICT_EN_X));
   const PTS = { 3: 1, 4: 2, 5: 4, 6: 7, 7: 12 };
   const BONUS = 10, TIME = 90, BLITZ = 45;
+  /* Sandbox values (docs/game-contract.md). The time is relative, so it works for 90 seconds and for Blitz; Zen stays
+     without a clock. Words in the dictionaries have 3 to 7 letters. Levels, your own letters and playing together keep theirs. */
+  const TUNE = [
+    { key: 'time', name: T('Time', 'Tijd'), desc: T('The clock, compared with the variant you play.', 'De klok, vergeleken met de variant die je speelt.'), min: 25, max: 300, step: 5, def: 100, restart: true, fmt: (v) => v + '%' },
+    { key: 'minLen', name: T('Shortest word', 'Kortste woord'), desc: T('Long keeps at least four.', 'Lang houdt er minstens vier.'), min: 3, max: 6, step: 1, def: 3, restart: true, fmt: (v) => T(v + ' letters', v + ' letters') },
+    { key: 'bonus', name: T('Full rack bonus', 'Bonus volle rek'), desc: T('Extra points for a word with all seven letters.', 'Extra punten voor een woord met alle zeven letters.'), min: 0, max: 50, step: 5, def: BONUS, restart: true },
+  ];
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
     if (lk && k in lk) return ctx.option(k, d);
@@ -227,7 +234,9 @@
     tags: T('words letters anagram time race', 'woorden letters anagram tijd race'),
     badge: T('New', 'Nieuw'),
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time, the shortest word and the full rack bonus.', 'Zandbak: speel met de tijd, het kortste woord en de bonus voor een volle rek.') }],
+    tune: TUNE,
     daily: true,
     score: { unit: 'points', better: 'max' },
     players: { min: 1, max: 6 },
@@ -276,8 +285,11 @@
       // Make: someone's own letters (damaged data falls back to a normal round)
       const custom = ctx.custom && !validateDuel(ctx.custom).length ? ctx.custom : null;
       const mode = custom || isLevel || local0 ? 'std' : variant(ctx, 'mode', 'std', ['std', 'zen', 'blitz', 'long']);
-      const DUR = custom ? custom.time : isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : mode === 'blitz' ? BLITZ : TIME;
-      const MINL = custom ? custom.minLen : isLevel ? ctx.option('minLen', 3) : mode === 'long' ? 4 : 3;
+      const sandboxed = !custom && !isLevel && !local0; // where the tune values count (anywhere else they are the defaults anyway)
+      const DUR = custom ? custom.time : isLevel ? ctx.option('time', TIME) : mode === 'zen' ? 0 : Math.round(((mode === 'blitz' ? BLITZ : TIME) * ctx.tune('time')) / 100);
+      const MINL = custom ? custom.minLen : isLevel ? ctx.option('minLen', 3) : Math.max(mode === 'long' ? 4 : 3, sandboxed ? ctx.tune('minLen') : 3);
+      const BON = sandboxed ? ctx.tune('bonus') : BONUS;
+      const points = (w) => PTS[w.length] + (w.length === 7 ? BON : 0);
       const target = custom ? custom.target || 0 : isLevel ? ctx.option('target', 0) : 0;
       const seed = custom ? custom.letters : isLevel ? ctx.option('seed', LS[0][0]) : ctx.pick(NL ? SEEDS : SEEDS_EN);
       const letters = ctx.shuffle(seed.split(''));
@@ -297,7 +309,7 @@
       function pass(pi) {
         const p = players[pi];
         box.replaceChildren(h('div', { class: 'wd-pass' },
-          h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
+          h('div', { class: 'av', style: { background: p.color + '22' } }, App.profile.art(p.avatar)),
           h('h3', null, pi === 0 ? T(p.name + ' starts', p.name + ' begint') : T('Pass the device to ' + p.name, 'Geef het toestel aan ' + p.name)),
           h('p', null, T('Everyone gets the same seven letters. You have ' + DUR + ' seconds.', 'Iedereen krijgt dezelfde zeven letters. Je hebt ' + DUR + ' seconden.')),
           scoreboard(),
@@ -305,7 +317,7 @@
       }
       function scoreboard() {
         if (!local || results.every((r) => !r)) return null;
-        return h('div', { class: 'wd-board' }, players.map((p, i) => h('div', { class: results[i] ? 'done' : 'todo' }, h('span', null, p.avatar), p.name, h('b', null, results[i] ? results[i].pts + T(' pts', ' pt') : '…'))));
+        return h('div', { class: 'wd-board' }, players.map((p, i) => h('div', { class: results[i] ? 'done' : 'todo' }, p.avatar ? App.profile.avatar(p.avatar, 20) : null, p.name, h('b', null, results[i] ? results[i].pts + T(' pts', ' pt') : '…'))));
       }
 
       function round(pi) {
@@ -344,7 +356,7 @@
         function submit() {
           if (over || !cur.length) return;
           const w = cur.map((i) => letters[i]).join('');
-          if (w.length < MINL) return fail(MINL > 3 ? T('At least four letters', 'Minimaal vier letters') : T('At least three letters', 'Minimaal drie letters'));
+          if (w.length < MINL) return fail(MINL === 3 ? T('At least three letters', 'Minimaal drie letters') : MINL === 4 ? T('At least four letters', 'Minimaal vier letters') : T('At least ' + MINL + ' letters', 'Minimaal ' + MINL + ' letters'));
           if (found.includes(w)) return fail(T('Already found', 'Die had je al'));
           if (!valid.has(w)) return fail(T('Not in our dictionary', 'Geen woord in ons woordenboek'));
           const gained = points(w);

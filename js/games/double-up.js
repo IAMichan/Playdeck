@@ -48,6 +48,13 @@
   const VSET = { std: { n: 4, goal: 2048, stones: 0 }, v3: { n: 3, goal: 256, stones: 0 }, v5: { n: 5, goal: 2048, stones: 0 }, v6: { n: 6, goal: 4096, stones: 0 }, boulders: { n: 5, goal: 1024, stones: 3 } };
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
+  /* Sandbox values (docs/game-contract.md); board sizes stay variants. The spawn values are read with every move. */
+  const TUNE = [
+    { key: 'p4', name: T('Chance of a 4', 'Kans op een 4'), desc: T('How often a new tile is a 4 instead of a 2.', 'Hoe vaak een nieuwe tegel een 4 is in plaats van een 2.'), min: 0, max: 1, step: 0.05, def: 0.1, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'spawn', name: T('New tiles', 'Nieuwe tegels'), desc: T('How many tiles appear after every move.', 'Hoeveel tegels er na elke zet verschijnen.'), min: 1, max: 3, step: 1, def: 1 },
+    { key: 'start', name: T('Starting tiles', 'Starttegels'), min: 1, max: 6, step: 1, def: 2, restart: true },
+    { key: 'goal', name: T('Goal tile', 'Doeltegel'), desc: T('The tile to make: halved or doubled per step.', 'De tegel die je moet maken: per stap gehalveerd of verdubbeld.'), min: -4, max: 2, step: 1, def: 0, restart: true, fmt: (v) => (v === 0 ? '×1' : v > 0 ? '×' + 2 ** v : '÷' + 2 ** -v) },
+  ];
   /** Moves in which a tile of value T is reachable (about 2.2 points of new tiles per move). */
   const par = (t) => Math.round(t / 2.2);
   const LEVELS = (() => {
@@ -66,6 +73,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }],
+    tune: TUNE,
     tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,
     score: { unit: 'points', better: 'max' },
@@ -121,7 +130,7 @@
       const v = isLevel ? 'std' : vOpt(ctx, 'var', 'std');
       const VS = VSET[v] || VSET.std;
       const N = isLevel ? lvOpt(ctx, 'n', 4) : VS.n;
-      const GOALV = isLevel ? lvOpt(ctx, 'goal', 128) : VS.goal;
+      const GOALV = Math.max(8, (isLevel ? lvOpt(ctx, 'goal', 128) : VS.goal) * 2 ** ctx.tune('goal'));
       const nStones = isLevel ? lvOpt(ctx, 'stones', 0) : VS.stones;
       const limit = isLevel ? lvOpt(ctx, 'limit', 0) : 0;
       // boulders: fixed positions from the seed, never next to each other trapped in a corner
@@ -132,8 +141,10 @@
       }
       const isStone = (i) => stones.has(i);
       let st = ctx.load();
-      const fresh = !st || st.over || !Array.isArray(st.grid) || st.grid.length !== N * N || (st.var || 'std') !== v;
+      // a game saved with other starting tiles (the Sandbox) is not resumed: the slider starts a new one
+      const fresh = !st || st.over || !Array.isArray(st.grid) || st.grid.length !== N * N || (st.var || 'std') !== v || (st.start || 2) !== ctx.tune('start');
       if (fresh) st = { grid: Array(N * N).fill(0), score: 0, spawn: 0, moves: 0, won: false, cont: false, undo: null, undos: 0, var: v };
+      if (ctx.tune('start') !== 2) st.start = ctx.tune('start');
 
       let nextId = 1, busy = [], over = false;
       const tiles = new Map(); // cell index → tile
@@ -174,7 +185,7 @@
         const empty = []; st.grid.forEach((x, i) => { if (!x && !isStone(i)) empty.push(i); });
         if (!empty.length) return;
         const [a, b] = roll(st.spawn++);
-        const i = empty[Math.floor(a * empty.length)], v = b < 0.9 ? 2 : 4;
+        const i = empty[Math.floor(a * empty.length)], v = b < 1 - ctx.tune('p4') ? 2 : 4; // 1 - 0.1 is exactly 0.9
         st.grid[i] = v;
         makeTile(i, v, 'new');
       }
@@ -241,7 +252,7 @@
         st.undo = before;
         const fl = busy.slice();
         ctx.timeout(() => { if (busy.length && busy[0] === fl[0]) flush(); }, 115);
-        spawn();
+        for (let k = ctx.tune('spawn'); k > 0; k--) spawn();
         if (gained) ctx.tone(Math.min(1400, 300 + Math.log2(gained) * 70), 0.05, 'sine', 0.035); else ctx.sfx.tap();
         update();
         ctx.save(st);
@@ -323,8 +334,8 @@
         else if ((e.key === 'z' && (e.metaKey || e.ctrlKey)) || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); doUndo(); }
       });
 
-      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' ? h('div', { class: 'du-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'du-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'du-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
-      if (fresh) { spawn(); spawn(); }
+      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' || ctx.tune('goal') ? h('div', { class: 'du-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'du-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'du-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
+      if (fresh) for (let k = ctx.tune('start'); k > 0; k--) spawn();
       else rebuild();
       update();
       ctx.save(st);

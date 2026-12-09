@@ -256,14 +256,17 @@
       const res = await call('sk_update_profile', { p_name: p.name, p_avatar: p.avatar, p_xp: lv.xp, p_level: lv.level });
       // remember what the others see now (this record syncs with your account, so your other devices know too)
       const a = P.get('online', null);
-      if (a && a.id && P.active().id === p.id) P.set('online', Object.assign({}, a, { shown: { name: p.name, avatar: p.avatar } }));
+      if (a && a.id && P.active().id === p.id) P.set('online', Object.assign({}, a, { shown: { name: p.name, avatar: p.avatar, xp: lv.xp } }));
       return res;
     },
     /** Did the name or avatar change since the server last got it (offline, or on another device)? Then send it now.
-        Only for a player that is already online: no account is created for this. */
+        In a group your XP counts too, so the group's leaderboard stays current. Only for a player that is already
+        online: no account is created for this. */
     nameOutdated() {
       const a = P.get('online', null), p = P.active();
-      return !!(a && a.id && (!a.shown || a.shown.name !== p.name || a.shown.avatar !== p.avatar));
+      if (!a || !a.id) return false;
+      if (!a.shown || a.shown.name !== p.name || a.shown.avatar !== p.avatar) return true;
+      return !!(P.get('groups', null) || []).length && a.shown.xp !== App.progress.stats().xp;
     },
     catchUp() {
       if (!App.online.enabled() || !App.online.nameOutdated()) return Promise.resolve();
@@ -325,6 +328,38 @@
       },
     },
     addFriend: (code) => call('sk_add_friend', { p_code: code }),
+
+    /** Groups: your own leaderboards with family or friends, on every device (server: sk_group_*). The list of your
+        groups is kept in the profile, so the profile shows it right away and offline; list() refreshes it. */
+    groups: {
+      cached: () => P.get('groups', null) || [],
+      async list() {
+        const rows = await call('sk_groups', {});
+        P.set('groups', rows || []);
+        return rows || [];
+      },
+      async create(name, icon) {
+        await App.online.syncProfile(); // your name and XP are on the board right away
+        const g = await call('sk_group_create', { p_name: name, p_icon: icon });
+        App.online.groups.list().catch(() => {});
+        return g;
+      },
+      async join(code) {
+        await App.online.syncProfile();
+        const g = await call('sk_group_join', { p_code: String(code || '').trim().toUpperCase() });
+        App.online.groups.list().catch(() => {});
+        return g;
+      },
+      async leave(id) {
+        await call('sk_group_leave', { p_group: id });
+        P.set('groups', App.online.groups.cached().filter((g) => g.id !== id));
+      },
+      /** One group: { id, code, name, icon, owner, members: [{ name, avatar, friend_code, xp, week_xp, level, last_seen, me, owner, today }] } */
+      board: (id) => call('sk_group_board', { p_group: id, p_day: App.today() }),
+      /** Today's result of one daily game within a group, ranked like friendsDaily. */
+      daily: async (id, game) => rankFriends((await App.online.groups.board(id)).members, game),
+      link: (code) => location.origin + location.pathname + '#/group/join/' + code,
+    },
     topPlayers: () => rpc('sk_top_players', { p_limit: 50 }),
 
     /** Rooms (2 players). Returns { info, transport }; info = { room, code, seed, options, host, opponent? } */
@@ -411,7 +446,11 @@
     App.online.flushDaily();
   };
   (App.ready ? App.ready : Promise.resolve()).then(() => {
-    setTimeout(() => { catchUp(); App.online.reminder.sync(); }, 1500);
+    setTimeout(() => {
+      catchUp(); App.online.reminder.sync();
+      // your groups (joined on another device too) for the daily boards, Together and Friends
+      if (App.online.enabled() && P.get('online', null)) App.online.groups.list().catch(() => {});
+    }, 1500);
     if (App.cloud) App.cloud.on(() => App.online.flushDaily()); // just signed in: your results of today go up
   });
   window.addEventListener('online', catchUp);

@@ -38,7 +38,7 @@ function sandbox(lang) {
 const list = (v) => (v == null ? [] : [].concat(v));
 const plain = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
-/** A registered game as plain data. `by`, `added` and `changes` stay as the game wrote them (tools/check.mjs checks them). */
+/** A registered game as plain data. `by`, `added`, `changes` and `tune` stay as the game wrote them (tools/check.mjs checks them). */
 function toData(App, g, cats) {
   const cat = cats[g.cat];
   return {
@@ -52,6 +52,7 @@ function toData(App, g, cats) {
     levels: g.levels && g.levels.count > 0 ? g.levels.count : 0,
     achievements: Array.isArray(g.achievements) ? g.achievements.map((a) => ({ name: a.name, desc: a.desc })) : [],
     by: plain(g.by), added: g.added, changes: plain(g.changes), credits: typeof g.credits === 'string' ? g.credits : '',
+    tune: Array.isArray(g.tune) ? g.tune.map((t) => ({ key: t.key, feel: t.feel === true })) : null, // which values (tools/check.mjs)
   };
 }
 

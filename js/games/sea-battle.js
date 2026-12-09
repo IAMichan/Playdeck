@@ -19,6 +19,17 @@
     S = f.S; N = S * S; FLEET = f.fleet; NAMES = f.names; TOTAL = FLEET.reduce((a, b) => a + b, 0);
     ISL = new Set((s && s.isl) || []);
   }
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup uses them (the islands) and copies the rest
+     into the state (s.tn); a state without them (At your pace replays, older saves) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'again', name: T('Hit: shoot again', 'Raak: nog een keer'), desc: T('Off: after every shot it is the other player\'s turn.', 'Uit: na elk schot is de ander aan de beurt.'), min: 0, max: 1, step: 1, def: 1, restart: true, fmt: (v) => (v ? T('On', 'Aan') : T('Off', 'Uit')) },
+    { key: 'land', name: T('Amount of land', 'Hoeveelheid land'), desc: T('How many island squares lie in the sea (with Islands).', 'Hoeveel eilandvakjes er in de zee liggen (bij Eilanden).'), min: 0.25, max: 2.5, step: 0.25, def: 1, restart: true, fmt: pct(1) },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer fires carelessly. Above 100% even the hard computer slips up.', 'Hoe vaak de computer slordig schiet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 2.2, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
   const COLS = 'ABCDEFGHIJKL';
   const coord = (i) => COLS[i % S] + (Math.floor(i / S) + 1);
 
@@ -66,8 +77,8 @@
   const hitsOf = (s, p) => s.shots[p].reduce((a, v) => a + (v === 2 ? 1 : 0), 0);
 
   /** Islands: a few small patches of land where no ship lies and nobody shoots. */
-  function islands(rng) {
-    const want = S === 8 ? 4 : S === 12 ? 10 : 7;
+  function islands(rng, land) {
+    const want = Math.max(1, Math.round((S === 8 ? 4 : S === 12 ? 10 : 7) * land));
     for (let attempt = 0; attempt < 60; attempt++) {
       const land = new Set();
       let guard = 0;
@@ -97,8 +108,9 @@
     setup(rng, o) {
       const fk = FLEETS[o && o.fleet] ? o.fleet : 'classic';
       bind({ fk });
-      const st = { fk, phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)] };
-      if (o && o.sea === 'islands') st.isl = islands(rng);
+      const tune = tuneOf(o);
+      const st = { fk, phase: 'place', turn: 0, fleets: [[], []], shots: [Array(N).fill(0), Array(N).fill(0)], tn: tune };
+      if (o && o.sea === 'islands') st.isl = islands(rng, tune.land);
       return st;
     },
     moves(s) {
@@ -131,7 +143,7 @@
       const shots = [s.shots[0].slice(), s.shots[1].slice()];
       const hit = occupancy(s.fleets[1 - p])[m.shot] >= 0;
       shots[p][m.shot] = hit ? 2 : 1;
-      return Object.assign({}, s, { turn: hit ? p : 1 - p, shots });
+      return Object.assign({}, s, { turn: hit && tn(s, 'again') ? p : 1 - p, shots });
     },
     result(s) {
       if (s.phase !== 'shoot') return null;
@@ -168,10 +180,13 @@
     hits.forEach((i) => { const r = Math.floor(i / S), c = i % S; for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < S && cc >= 0 && cc < S) water.add(rr * S + cc); } });
     const smart = open.filter((i) => !water.has(i));
     const pool = smart.length ? smart : open;
+    // Sandbox: err scales the chance of a careless shot (1 in the real game: the same draws)
+    const e = tn(s, 'err');
+    if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(open);
     const nb = (i) => { const r = Math.floor(i / S), c = i % S, out = []; if (r > 0) out.push(i - S); if (r < S - 1) out.push(i + S); if (c > 0) out.push(i - 1); if (c < S - 1) out.push(i + 1); return out.filter((j) => !ISL.has(j)); };
 
     if (level === 0) {
-      if (hits.length && rng.chance(0.55)) { const t = hits.flatMap(nb).filter((i) => shots[i] === 0); if (t.length) return rng.pick(t); }
+      if (hits.length && rng.chance(Math.max(0, 1 - 0.45 * e))) { const t = hits.flatMap(nb).filter((i) => shots[i] === 0); if (t.length) return rng.pick(t); }
       return rng.pick(open);
     }
     if (level === 1) {
@@ -292,6 +307,8 @@
       { key: 'sea', label: T('Sea', 'Zee'), choices: [['open', T('Open sea', 'Open zee')], ['islands', T('Islands', 'Eilanden')]], def: 'open' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without an extra shot after a hit, with more or less land, and with the computer\'s mistakes.', 'Zandbak: speel zonder extra schot na raak, met meer of minder land en met de fouten van de computer.') }],
     achievements: [
       { id: 'sharpshooter', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Win with a hit rate of at least 55%.', 'Win met een trefkans van minstens 55%.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
       { id: 'unscathed', name: T('Unscathed', 'Ongeschonden'), desc: T('Beat the computer without losing a ship.', 'Win van de computer zonder een schip te verliezen.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },
@@ -417,7 +434,7 @@
           const p = info.players[s.turn];
           const sub = s.phase === 'place' ? T('Place your fleet now. The other player looks away for a moment.', 'Jij plaatst nu je vloot. De ander kijkt even weg.') : lastNote || T('It\'s your turn.', 'Jij bent aan de beurt.');
           root.replaceChildren(h('div', { class: 'sea-cover', style: { '--pc': p.color } },
-            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('div', { class: 'av' }, App.profile.art(p.avatar) || p.name.charAt(0)),
             h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, sub),
             h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; draw(); } }, T('I\'m ', 'Ik ben ') + p.name)));

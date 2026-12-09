@@ -20,7 +20,8 @@ export function csp() {
 /** The player of Build with AI (sandbox.html) runs games the AI wrote, as inline scripts in a sandboxed iframe without
     allow-same-origin. Its own policy allows those scripts but nothing from the network: no connect, no external files. */
 export const SANDBOX = '/sandbox.html';
-/** Hosting redirects /sandbox.html to /sandbox and serves the page there: both addresses get the sandbox's headers. */
+/** Hosting redirects /sandbox.html to /sandbox and serves the page there (the app loads /sandbox): both addresses get
+    the sandbox's headers. */
 export const SANDBOX_PATHS = [SANDBOX, '/sandbox'];
 /** Also in a meta tag in sandbox.html (without frame-ancestors, which a meta tag can't set); tools/check.mjs compares. */
 export function sandboxMetaCsp() {

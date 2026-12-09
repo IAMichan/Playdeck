@@ -4,6 +4,7 @@
    - mode:      ctx.mode ('solo' | 'daily' | 'duel' | 'level' | 'local' | 'nearby' | 'online' | 'custom'), ctx.session
    - make:      ctx.custom: a creation from the editor or the gallery to play (see js/core/creator.js)
    - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
+   - tune:      ctx.tune(key): a value from the game's tune list, always within its range (see App.tune below)
    - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
    - zen:       ctx.zen: relaxed round (no timer shown, no fail state, no records), see docs/game-contract.md
    - assist:    ctx.onUndo(fn)/ctx.onHint(fn) + ctx.canUndo(b)/ctx.canHint(b): the shell's Undo and Hint buttons
@@ -15,6 +16,47 @@
   const T = App.T;
   /* Setting names, for the settings dialog. */
   const OPT_LABEL = { size: T('Size', 'Formaat'), level: T('Level', 'Niveau'), lvl: T('Level', 'Niveau'), var: 'Variant', mode: 'Variant', theme: T('Theme', 'Thema'), shape: T('Shape', 'Vorm'), len: T('Word length', 'Woordlengte'), kind: T('Game', 'Spel'), draw: T('Draw', 'Trekken'), walls: T('Board', 'Speelveld'), ai: T('Opponent', 'Tegenstander'), set: T('Challenges', 'Opdrachten'), goal: T('Play to', 'Spelen tot'), aim: T('Aim', 'Richten'), out: T('Finish', 'Uitgooien'), rule: T('Rules', 'Regels'), board: T('Board', 'Bord'), line: T('In a row', 'Op een rij'), start: T('Start', 'Begin'), fleet: T('Fleet', 'Vloot'), sea: T('Sea', 'Zee'), hand: T('Hand', 'Hand') };
+  /* ---------- tune: values players may change ----------
+     A game lists them in its 'tune' field (checked by App.tuneErrors in js/core/registry.js). Every value is kept within
+     the range the maker chose, also when storage holds something else, so no setting can break a game.
+     - feel values (feel: true): the player's own setting, in every mode (they never change how hard a game is)
+     - the other values: only in the Sandbox (#/<id>/sandbox: a solo round with session.sandbox); everywhere else the
+       maker's default
+     The Sandbox has its own copy of every value, so playing with it never changes the normal game. */
+  App.tune = {
+    items: (game) => (game && Array.isArray(game.tune) ? game.tune : []),
+    item: (game, k) => App.tune.items(game).find((t) => t.key === k) || null,
+    /** Has values only the Sandbox changes (so a Sandbox is worth offering). A game only played with other devices has
+        no Sandbox: that is a round of your own. */
+    hasSandbox: (game) => !(game && game.multiplayer && game.multiplayer.devicesOnly) && App.tune.items(game).some((t) => !t.feel),
+    /** A value within the range of t, on its step. */
+    clean(t, v) {
+      if (v == null || v === '' || typeof v === 'boolean') return t.def;
+      v = Number(v);
+      if (!Number.isFinite(v)) return t.def;
+      v = Math.max(t.min, Math.min(t.max, v));
+      if (t.step) v = Math.min(t.max, t.min + Math.round((v - t.min) / t.step) * t.step);
+      return Math.round(v * 1e6) / 1e6;
+    },
+    key: (game, where, k) => App.profile.key('g:' + game.id + ':' + (where === 'sandbox' ? 'sandbox:' : 'tune:') + k),
+    /** The value of t. where 'sandbox' reads the Sandbox copy; anything else the feel setting, or the default. */
+    get(game, t, where) {
+      if (where === 'sandbox') return App.tune.clean(t, App.store.get(App.tune.key(game, 'sandbox', t.key), t.def));
+      return t.feel ? App.tune.clean(t, App.store.get(App.tune.key(game, 'feel', t.key), t.def)) : t.def;
+    },
+    set(game, t, where, v) {
+      v = App.tune.clean(t, v);
+      where = where === 'sandbox' ? 'sandbox' : 'feel';
+      if (where === 'feel' && !t.feel) return t.def;
+      if (v === t.def) App.store.del(App.tune.key(game, where, t.key)); else App.store.set(App.tune.key(game, where, t.key), v);
+      App.tune.changed.forEach((fn) => fn(game, t, v, where));
+      return v;
+    },
+    /** Shown next to a slider: the game's own format, or the number. */
+    label: (t, v) => (t.fmt ? String(t.fmt(v)) : String(v)),
+    changed: new Set(), // running contexts listen here, so a change applies at once
+  };
+
   /* ---------- game context ---------- */
   App.makeContext = function (game, root, hooks) {
     const cleanups = [];
@@ -24,8 +66,15 @@
     const rng = App.makeRng(seed);
     const locked = session.options || null; // daily/duel: options are fixed
     const usedOptions = {};
-    const saveKey = session.probe || session.tutorial ? null : session.zen ? 'save:zen' : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
+    const saveKey = session.probe || session.tutorial ? null : session.sandbox ? 'save:sandbox' : session.zen ? 'save:zen' : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
+    const sandbox = !!session.sandbox; // the Sandbox: a solo round where the tune values change and nothing counts
+    // the values of ctx.tune(), read once and kept up to date while the game runs
+    const tuned = {};
+    App.tune.items(game).forEach((t) => { tuned[t.key] = App.tune.get(game, t, sandbox ? 'sandbox' : 'feel'); });
+    const onTune = (g, t, v, where) => { if (g === game && (where === 'sandbox') === sandbox && (sandbox || t.feel)) tuned[t.key] = v; };
+    App.tune.changed.add(onTune);
+    cleanups.push(() => App.tune.changed.delete(onTune));
     let timeFloor = session.timeFloor || 0; // daily: clock of the attempt you are resuming
     // Live score for ghost duels: the clock starts at the first tap or key (or the first score), pauses while the app
     // is hidden, and every score change is a sample [seconds, score]. See js/shell/ghost.js.
@@ -45,7 +94,16 @@
       session, mode: session.mode || 'solo', seed, rng, locked: !!locked, zen,
       players: session.players || null, net: session.net || session.room || null, room: session.room || null,
       /** Drop-in 2..6 player Nearby + Online multiplayer component (js/core/room.js). */
-      multiplayer(cfg, container) { return App.room.mount(container || root, ctx, cfg); },
+      multiplayer(cfg, container) {
+        // the Sandbox is a round of your own: no rooms, or other players would get rules they never chose (and results that count)
+        if (sandbox) {
+          const el = h('div', { class: 'empty' }, h('p', null, T("Playing together isn't possible in the Sandbox: there everything is only for you.", 'Samen spelen kan niet in de zandbak: daar is alles alleen voor jou.')),
+            h('button', { class: 'btn', onclick: () => App.go('#/' + game.id) }, T('Normal game', 'Normaal spel')));
+          (container || root).appendChild(el);
+          return { showLobby() {}, stop() {} };
+        }
+        return App.room.mount(container || root, ctx, cfg);
+      },
       /** Make: the data of a player's own creation to play instead of a generated round (js/core/creator.js). */
       custom: session.custom || null,
       /** Tutorials (js/core/tutorial.js): report that the player did a step, e.g. ctx.tutorialStep('placed'). No-op otherwise. */
@@ -87,19 +145,24 @@
         return el;
       },
       get options() { return Object.assign({}, usedOptions); },
+      /** A value from the game's tune list (see App.tune): read it where you use it, e.g. every frame, and a change
+          applies at once. Always within the range the game declared. */
+      tune(k) { return k in tuned ? tuned[k] : undefined; },
+      /** True in the Sandbox: records, XP and achievements don't count there. */
+      sandbox,
       save(state) { if (saveKey) App.store.set(key(saveKey), state); },
       load() { return saveKey ? App.store.get(key(saveKey), null) : null; },
       clearSave() { if (saveKey) App.store.del(key(saveKey)); },
       best(k) { return App.store.get(key('best:' + k), null); },
       setBest(k, v, mode) {
-        if (zen) return false; // zen rounds never touch records
+        if (zen || sandbox) return false; // Zen rounds and the Sandbox never set records
         const cur = ctx.best(k);
         const better = cur == null || (mode === 'min' ? v < cur : v > cur);
         if (better) App.store.set(key('best:' + k), v);
         return better;
       },
       stat(k, d) { return App.store.get(key('stat:' + k), d); },
-      setStat(k, v) { App.store.set(key('stat:' + k), v); },
+      setStat(k, v) { if (!sandbox) App.store.set(key('stat:' + k), v); },
       restart() { hooks.restart(); },
       /** Undo/Hint in the top bar (game fields undo / hints): fn runs on the button, Ctrl/Cmd+Z or H.
           A hint fn that returns false did not give a hint (nothing to reveal) and is not counted. */

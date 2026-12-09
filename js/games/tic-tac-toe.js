@@ -20,20 +20,33 @@
     }
     return (GEO[key] = out);
   }
-  const winLen = (n) => (n <= 3 ? 3 : 4);
-  const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'classic' });
+    const geo = (s) => ({ n: s.n || 3, k: s.k || 3, rule: s.rule || 'classic' });
   const lineOf = (s) => { const g = geo(s); return linesFor(g.n, g.k).find((l) => s.b[l[0]] != null && l.every((i) => s.b[i] === s.b[l[0]])); };
-  const CAP = 40; // Vanishing: after this many moves it's a draw
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup copies them into the state (s.tn); a state
+     without them (At your pace replays, older saves) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'row', name: T('Row on big boards', 'Rij op grote borden'), desc: T('How many in a row win on 4×4 and 5×5. 3×3 always needs three.', 'Hoeveel op een rij er winnen op 4×4 en 5×5. Op 3×3 zijn het er altijd drie.'), min: 3, max: 5, step: 1, def: 4, restart: true, fmt: (v) => T(v + ' in a row', v + ' op een rij') },
+    { key: 'cap', name: T('Vanishing: moves until a draw', 'Verdwijnen: zetten tot gelijkspel'), min: 10, max: 80, step: 2, def: 40, restart: true },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1.3, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+  const cap = (s) => tn(s, 'cap'); // Vanishing: after this many moves it's a draw (40)
+  const WORD = { 3: ['three', 'drie'], 4: ['four', 'vier'], 5: ['five', 'vijf'] };
 
   const rules = {
     setup(rng, o) {
       const n = [3, 4, 5].includes(+(o && o.size)) ? +o.size : 3;
       const rule = ['classic', 'reverse', 'vanish'].includes(o && o.rule) ? o.rule : 'classic';
-      return { n, k: winLen(n), rule, b: Array(n * n).fill(null), turn: 0, q: [[], []], ply: 0 };
+      const tune = tuneOf(o);
+      return { n, k: n <= 3 ? 3 : Math.min(n, tune.row), rule, b: Array(n * n).fill(null), turn: 0, q: [[], []], ply: 0, tn: tune };
     },
     moves(s) {
       if (lineOf(s)) return [];
-      if (s.rule === 'vanish' && s.ply >= CAP) return [];
+      if (s.rule === 'vanish' && s.ply >= cap(s)) return [];
       return s.b.map((v, i) => (v == null ? i : -1)).filter((i) => i >= 0);
     },
     apply(s, m) {
@@ -43,12 +56,14 @@
         q[s.turn].push(m);
       }
       b[m] = s.turn;
-      return { n: s.n, k: s.k, rule: s.rule, b, turn: 1 - s.turn, q, ply: (s.ply || 0) + 1 };
+      const out = { n: s.n, k: s.k, rule: s.rule, b, turn: 1 - s.turn, q, ply: (s.ply || 0) + 1 };
+      if (s.tn) out.tn = s.tn;
+      return out;
     },
     result(s) {
       const l = lineOf(s);
       if (l) { const who = s.b[l[0]]; return { winner: s.rule === 'reverse' ? 1 - who : who, line: l }; }
-      if (s.rule === 'vanish') return s.ply >= CAP ? { winner: -1 } : null;
+      if (s.rule === 'vanish') return s.ply >= cap(s) ? { winner: -1 } : null;
       return s.b.every((v) => v != null) ? { winner: -1 } : null;
     },
     evaluate(s, p) {
@@ -69,9 +84,12 @@
     ai(s, level, rng) {
       const ms = rules.moves(s);
       if (!ms.length) return null;
-      if (level === 0) return rng.chance(0.55) ? rng.pick(ms) : think(s, 2, 150, rng);
-      if (level === 1) return rng.chance(0.15) ? think(s, 1, 100, rng) : think(s, s.n === 3 ? 2 : 3, 350, rng);
-      return think(s, 12, 700, rng);
+      // Sandbox: err scales the chance of a careless move, think the time budget (both 1 in the real game: same draws)
+      const e = tn(s, 'err'), th = tn(s, 'think');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
+      if (level === 0) return rng.chance(Math.min(1, 0.55 * e)) ? rng.pick(ms) : think(s, 2, 150 * th, rng);
+      if (level === 1) return rng.chance(Math.min(1, 0.15 * e)) ? think(s, 1, 100 * th, rng) : think(s, s.n === 3 ? 2 : 3, 350 * th, rng);
+      return think(s, 12, 700 * th, rng);
     },
   };
 
@@ -180,6 +198,8 @@
       { key: 'rule', label: T('Rules', 'Regels'), choices: [['classic', T('Classic', 'Klassiek')], ['reverse', T('Reversed', 'Omgekeerd')], ['vanish', T('Vanishing', 'Verdwijnen')]], def: 'classic' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'rock', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
       { id: 'big', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },
@@ -231,7 +251,9 @@
         const s0 = api.state, n = s0.n || 3;
         const board = h('div', { class: 'ttt board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
         const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': T('square ', 'vak ') + (i + 1) }); board.appendChild(b); return b; });
-        const sub = { classic: n > 3 ? T('Four in a row wins.', 'Vier op een rij wint.') : '', reverse: T('Reversed: whoever makes ' + (n > 3 ? 'four' : 'three') + ' in a row loses.', 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.'), vanish: T('Vanishing: when you place your ' + ((s0.k || 3) + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.') + (n > 3 ? T(' Four in a row wins.', ' Vier op een rij wint.') : '') }[s0.rule || 'classic'];
+        const k0 = s0.k || 3, w = WORD[k0], Up = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+        const rowWins = n > 3 ? T(Up(w[0]) + ' in a row wins.', Up(w[1]) + ' op een rij wint.') : '';
+        const sub = { classic: rowWins, reverse: T('Reversed: whoever makes ' + w[0] + ' in a row loses.', 'Omgekeerd: wie ' + w[1] + ' op een rij maakt, verliest.'), vanish: T('Vanishing: when you place your ' + (k0 + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + (k0 + 1) + 'e stuk verdwijnt je oudste.') + (rowWins ? ' ' + rowWins : '') }[s0.rule || 'classic'];
         if (sub) el.appendChild(h('p', { class: 'ttt-rule' }, sub));
         el.appendChild(board);
         if (api.ctx.input) api.ctx.input.grid(board, 'button', { cols: n });

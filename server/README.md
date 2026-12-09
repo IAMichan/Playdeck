@@ -33,6 +33,9 @@ The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/fe
   the device, created on the first online action. With that token the Data API runs as role `authenticated` and
   `auth.uid()` is the user. A player (profile, table `sk_players`) belongs to one user (`owner_id`); one user can have
   several players (family profiles on one device).
+- **Groups.** Players join a group with its invite code, each on their own device, also without signing in. Who is in
+  which group is readable (ids only); a group's name and code only to its members, or to whoever just typed the code
+  (`sk_group_join` puts it in the setting `sk.group` for the RLS policy, like `sk_claim` does with `sk.claim`).
 - **Authorization lives in the database.** Almost all `sk_*` functions are `SECURITY INVOKER`: they run with the
   caller's rights, and RLS policies on the tables decide what the caller may do. Only leaderboards, counts and the
   gallery can also be read without a token (role `anon`).
@@ -66,13 +69,21 @@ The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/fe
 2. **Apply the schema**, as the database owner, dry run first:
 
    ```bash
-   infaris-guard hosting db change <databaseId> --file server/schema.sql --dry-run
-   infaris-guard hosting db change <databaseId> --file server/schema.sql
+   infaris-guard hosting db change <databaseId> --summary "Playdeck schema" --file server/schema.sql --dry-run
+   infaris-guard hosting db change <databaseId> --summary "Playdeck schema" --file server/schema.sql --ack-risks --yes
    ```
+
+   `--summary` is required and names the change in the migration history. Without `--yes` nothing is applied.
+   The dry run lists risks (`drop policy if exists` before each policy is re-created, policies `to authenticated`);
+   when they are the expected ones, `--ack-risks` lets the real run through. Add `--org <workspaceId>` when the
+   database is not in your active workspace (`infaris-guard org` lists them): otherwise the command says
+   "Database not found".
 
    With plain `psql`: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/schema.sql` (the extra `;` of each `;;` is an
    empty statement to psql). A fresh install does **not** need anything from `migrations/`.
-3. **Expose the functions** listed below in the Data API, each for the roles shown.
+3. **Expose the functions** listed below in the Data API, each for the roles shown. The CLI has no command for this;
+   use the Guard app or its MCP tool `hosting_expose_data_api` (per function, `dryRun` first, then confirm with the
+   database name).
 4. **Turn on Realtime** (optional), see [Realtime](#realtime).
 5. **Deploy the edge functions** (optional), see [Edge functions](#edge-functions).
 6. **Configure the app**: put the Data API URL and its publishable key, the auth URL, the Realtime URL and the public
@@ -86,6 +97,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Feature | Functions | Roles |
 |---|---|---|
 | Players and friends | `sk_register`, `sk_claim`, `sk_update_profile`, `sk_add_friend`, `sk_friends` | authenticated |
+| Groups | `sk_group_create`, `sk_group_join`, `sk_group_leave`, `sk_groups`, `sk_group_board` | authenticated |
 | Daily challenge | `sk_submit_daily` | authenticated |
 | Leaderboards and counts | `sk_daily_board`, `sk_daily_count`, `sk_top_players` | anon, authenticated |
 | Online rooms (2 players) | `sk_room_create`, `sk_room_join`, `sk_quickmatch`, `sk_room_send`, `sk_room_poll`, `sk_room_leave` | authenticated |
@@ -108,16 +120,20 @@ databases that already existed before that change. Each file says in its header 
 in date order, as the owner, dry run first:
 
 ```bash
-infaris-guard hosting db change <databaseId> --file server/migrations/<file>.sql --dry-run
+infaris-guard hosting db change <databaseId> --summary "<what it adds>" --file server/migrations/<file>.sql --dry-run
+infaris-guard hosting db change <databaseId> --summary "<what it adds>" --file server/migrations/<file>.sql --ack-risks --yes
 ```
 
-Some headers contain the production database id; substitute your own.
+Add `--org <workspaceId>` when the database is not in your active workspace (see [Fresh install](#fresh-install)).
+Some headers contain the production database id; substitute your own. A migration that adds functions also needs
+them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 
 | File | What | In `schema.sql`? | Needed on a fresh install? |
 |---|---|---|---|
 | `2026-12-english-game-ids.sql` | Converts the old Dutch game ids in `sk_daily`, `sk_rooms` and `sk_async`, and adds `sk_game_id_trigger` to convert ids from installations that have not updated yet | No | No (only for databases that stored the old ids) |
 | `2026-12-creations.sql` | Make and the gallery: `sk_creations`, plays, likes, reports and their functions | Yes | No |
 | `2026-12-leaderboards-signed-in.sql` | `sk_players.registered`: only signed-in players appear on leaderboards | Yes | No |
+| `2026-12-groups.sql` | Groups with their own leaderboards: `sk_groups`, `sk_group_members`, `sk_xp_week` (XP at the start of each week, written by `sk_update_profile`) and the `sk_group_*` functions | Yes | No |
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
@@ -244,7 +260,7 @@ Hosting:
 ```bash
 infaris-guard hosting db realtime set <databaseId> --enabled true --auth-project <authProjectId> \
   --tables '[{"schema":"public","table":"sk_messages"},{"schema":"public","table":"sk_rooms"},{"schema":"public","table":"sk_async"},{"schema":"public","table":"sk_cloud"}]'
-infaris-guard hosting db change <databaseId> --file server/schema.sql   # re-run once Realtime exists, for the policy
+infaris-guard hosting db change <databaseId> --summary "Realtime policy" --file server/schema.sql --ack-risks --yes   # re-run once Realtime exists
 infaris-guard hosting db realtime <databaseId> --json                   # websocketUrl → js/config.js online.realtime
 infaris-guard hosting db realtime lint <databaseId>                     # check the setup
 ```

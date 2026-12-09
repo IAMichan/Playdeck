@@ -75,6 +75,7 @@
     const session = ctx.session, mode = ctx.mode;
     if (session.onFinish) return session.onFinish(o, ctx); // game night and race handle their own finish
     if (mode === 'level') return S.levelFinish(game, ctx, o, hooks);
+    if (session.sandbox) return sandboxFinish(game, ctx, o);
     const zen = !!session.zen; // Zen (js/shell/assist.js): XP and history, but no records, duels or leaderboards
     const scored = !!(game.score && o.score != null), hasScore = scored && !zen;
     // win omitted in a game with a score (like Verdubbel without 2048) = completed, not lost
@@ -148,7 +149,7 @@
         duelResult != null ? h('div', { class: 'vs' },
           h('div', { class: 'vs-side' + (duelResult > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, res.win ? PR.formatScore(game, res.score) : T('not completed', 'niet gehaald'))),
           h('div', { class: 'vs-mid' }, 'vs'),
-          h('div', { class: 'vs-side' + (duelResult < 0 ? ' win' : '') }, h('span', { class: 'avatar', style: { background: 'var(--surface-3)', width: '40px', height: '40px', fontSize: '22px' } }, session.duel.avatar), h('b', null, session.duel.name), h('span', null, session.duel.win ? PR.formatScore(game, session.duel.score) : T('not completed', 'niet gehaald')))) : null,
+          h('div', { class: 'vs-side' + (duelResult < 0 ? ' win' : '') }, App.profile.avatar(session.duel.avatar, 40), h('b', null, session.duel.name), h('span', null, session.duel.win ? PR.formatScore(game, session.duel.score) : T('not completed', 'niet gehaald')))) : null,
         rival ? h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, T(`Head to head: you ${rival.w} – ${rival.l} ${session.duel.name}`, `Onderlinge stand: jij ${rival.w} – ${rival.l} ${session.duel.name}`) + (rival.d ? T(` (${rival.d} ${rival.d === 1 ? 'draw' : 'draws'})`, ` (${rival.d} gelijk)`) : '')) : null,
         mode === 'daily' && !dailyFirst ? h('p', { class: 'sub' }, T('You already played this challenge today; only your first attempt counts.', 'Je had deze uitdaging vandaag al gespeeld; alleen je eerste poging telt.')) : null,
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0] + (s[2] ? T(' · new', ' · nieuw') : '')), h('b', null, s[1])))) : null,
@@ -159,6 +160,7 @@
         S.eventNote ? S.eventNote(prog) : null,
         zen ? h('p', { class: 'sub zen-note' }, T('Zen round: XP counts, your records stay as they were.', 'Zen-potje: XP telt, je records blijven zoals ze waren.')) : null,
         mode === 'daily' && dailyFirst ? (friendsEl = h('button', { type: 'button', class: 'streak-note friends-note', hidden: true, onclick: () => { App.store.set('dailyScope', 'friends'); close(); S.go('#/daily'); } })) : null,
+        mode === 'daily' && dailyFirst ? groupNotes(close) : null,
         mode === 'daily' && prog.streakUp ? h('div', { class: 'streak-note' }, S.art('flame'), T(`Streak: ${prog.streak} ${prog.streak === 1 ? 'day' : 'days'}`, `Reeks: ${prog.streak} ${prog.streak === 1 ? 'dag' : 'dagen'}`)) : null,
         h('div', { class: 'actions' }, actions),
         extra.length ? h('div', { class: 'actions col' }, extra) : null,
@@ -166,14 +168,53 @@
     });
   };
 
-  /** After a daily result: where you stand among your friends today, filled in once the server has it. */
-  let friendsEl = null;
+  /** The end of a Sandbox round: what happened, but no records, XP, achievements or weekly tasks. */
+  function sandboxFinish(game, ctx, o) {
+    const hasScore = game.score && o.score != null;
+    const win = o.win === undefined && hasScore ? true : !!o.win;
+    if (win) App.sfx.win(); else App.sfx.good();
+    const stats = (o.stats || []).filter((x) => x && typeof x[1] !== 'object');
+    App.modal((close) => [
+      S.art(win ? 'trophy' : 'check', 'ico-art'),
+      h('h2', null, o.title || (win ? T('You won!', 'Gewonnen!') : o.win === false ? T('Too bad', 'Helaas') : T('Done', 'Klaar'))),
+      o.text ? h('p', { class: 'sub', html: o.text }) : null,
+      stats.length ? h('div', { class: 'stats' }, stats.map((x) => h('div', null, h('span', null, x[0]), h('b', null, x[1])))) : null,
+      h('p', { class: 'sub sandbox-note' }, T("Sandbox: this round doesn't count for records, XP or achievements.", 'Zandbak: dit potje telt niet voor records, XP of prestaties.')),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => { close(); S.go('#/' + game.id); } }, T('Normal game', 'Normaal spel')),
+        h('button', { class: 'btn primary', onclick: () => { close(); (o.onAgain || ctx.restart)(); } }, o.again || T('Play again', 'Nog een keer'))),
+    ]);
+  }
+
+  /** After a daily result: where you stand among your friends and in each of your groups today, filled in once the
+      server has it. A tap opens that leaderboard on the daily screen. */
+  let friendsEl = null, groupsEl = null, closeResult = null;
+  const ordinal = (n) => (App.lang === 'nl' ? n + 'e' : n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th'));
+  function groupNotes(close) {
+    closeResult = close;
+    groupsEl = h('div', { class: 'group-notes', hidden: true });
+    return groupsEl;
+  }
+  function groupLines(game) {
+    const el = groupsEl;
+    App.online.groups.cached().slice(0, 3).forEach((grp) => {
+      App.online.groups.daily(grp.id, game).then((f) => {
+        const me = f.done.find((r) => r.me);
+        if (!me || f.total <= 1 || !el || !el.isConnected) return;
+        const where = grp.name;
+        el.append(h('button', { type: 'button', class: 'streak-note friends-note', onclick: () => { App.store.set('dailyScope', 'g:' + grp.id); if (closeResult) closeResult(); S.go('#/daily'); } },
+          S.groupArt(grp), h('span', null, me.rank === 1 ? T(`Best in ${where} so far today`, `Beste van ${where} tot nu toe vandaag`) : T(`${ordinal(me.rank)} of ${f.total} in ${where} today`, `${ordinal(me.rank)} van ${f.total} in ${where} vandaag`))));
+        el.hidden = false;
+      }).catch(() => {});
+    });
+  }
   function friendsLine(game, res) {
     if (!res.win) return;
+    groupLines(game);
     App.online.friendsDaily(game).then((f) => {
       const me = f && f.done.find((r) => r.me);
       if (!me || f.total <= 1 || !friendsEl || !friendsEl.isConnected) return;
-      const n = f.total, ord = App.lang === 'nl' ? me.rank + 'e' : me.rank + (['th', 'st', 'nd', 'rd'][me.rank % 100 > 10 && me.rank % 100 < 14 ? 0 : me.rank % 10] || 'th');
+      const n = f.total, ord = ordinal(me.rank);
       friendsEl.replaceChildren(S.art('friends'), h('span', null, me.rank === 1 ? T(`Best of ${n} friends so far today`, `Beste van ${n} vrienden tot nu toe vandaag`) : T(`${ord} of ${n} friends so far today`, `${ord} van ${n} vrienden tot nu toe vandaag`)));
       friendsEl.hidden = false;
     }).catch(() => {});

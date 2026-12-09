@@ -16,7 +16,7 @@
   window.addEventListener('appinstalled', () => { deferred = null; App.toast(T('Playdeck is installed', 'Playdeck is geïnstalleerd')); S.render(); });
 
   /* ---------- router ----------
-     #/ home · #/<id> game · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile · #/achievements[/games|/<id>] · #/friends[/<code>]
+     #/ home · #/<id> game · #/<id>/sandbox (the game's values on sliders, see App.tune) · #/<id>/levels · #/<id>/level/<n> · #/daily[/<id>] · #/duel/<code> · #/profile[/groups] · #/groups · #/group/<id> · #/group/join/<code> · #/achievements[/games|/<id>] · #/friends[/<code>]
      #/party · #/nearby[/<id>] · #/online[/<id>] · #/join/<code> · #/turns[/new[/<id>]|/join/<code>] · #/turn/<id>
      #/changelog · #/credits (who made which game, see credits.js)
      #/together (every way to play with others, see nav.js)
@@ -25,7 +25,7 @@
      #/welcome (welcome page, see welcome.js)
      #/tournament · #/replay[/<code>|/local/<id>] (tournaments and replays, loaded on demand, see party.js)
      #/event (weekly event and season, see event.js) · #/stats[/<id>] (statistics per game, see stats.js) */
-  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
+  const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), group: T('Group', 'Groep'), groups: T('Groups', 'Groepen'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
     together: T('Together', 'Samen'), make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie'),
     build: T('Build with AI', 'Bouwen met AI'), tournament: T('Tournament', 'Toernooi'), replay: T('Replay', 'Herhaling'),
     event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken'), tv: T('Big screen', 'Groot scherm'), watch: T('Watch', 'Meekijken') };
@@ -72,7 +72,12 @@
         const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
         if (n > App.levels.unlocked(game)) { App.toast(T('This level is still locked', 'Dit level is nog op slot')); S.go('#/' + game.id + '/levels'); }
         else S.mount(game, root, App.levels.session(game, n));
-      } else if (game) S.mount(game, root);
+      } else if (game && rest[0] === 'sandbox') {
+        // a game only played with other devices has no Sandbox (App.tune.hasSandbox): the normal game instead
+        if (App.tune.hasSandbox(game)) S.mount(game, root, { mode: 'solo', sandbox: true });
+        else { history.replaceState(null, '', location.pathname + location.search + '#/' + game.id); S.mount(game, root); }
+      }
+      else if (game) S.mount(game, root);
       else if (screen && TITLES[head]) screen(root, param);
       else root.replaceChildren(S.topbar(null), S.renderHome());
     } catch (e) {
@@ -91,7 +96,7 @@
   /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */
   S.refresh = function () {
     if (S.current() || document.querySelector('.modal-bg')) return;
-    if (/^#\/?profile$/.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); return; }
+    if (/^#\/?(profile|groups$|group\/)/.test(location.hash) && !/^#\/?group\/join\//.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); return; }
     S.render();
   };
   App.go = S.go;
@@ -110,7 +115,11 @@
 
   /* ---------- start ---------- */
   S.theme.apply();
-  App.ready.then(route);
+  App.ready.then(route).then(() => {
+    // the avatar drawings after the first screen and the page load, so they never hold up the start
+    if (document.readyState === 'complete') App.profile.loadArt();
+    else window.addEventListener('load', () => App.profile.loadArt(), { once: true });
+  });
 
   /* ---------- offline: is everything on this device? ----------
      ask('status') or ask('repair') (fetches what is missing) → Promise<{ total, missing: [urls] }>,

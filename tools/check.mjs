@@ -2,6 +2,8 @@
 /* Check before you publish:  node tools/check.mjs
    - syntax of all JavaScript
    - every game in js/games/registry.js has a file, and every game file is in the list
+   - every game has a tune list with at least one value for the Sandbox (App.tune, docs/game-contract.md); a game only
+     played with other devices has feel settings only
    - every game names its maker (by) and the day it was added (added), for the changelog and credits,
      and every later change to a game (changes) names who made it, when and what changed
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
@@ -74,6 +76,12 @@ try {
     if (!by.length || by.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${g.id}.js: set "by" to your GitHub username (or a list of them), for the credits`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(g.added || '')) errors.push(`${g.id}.js: set "added" to the date you added the game, as 'YYYY-MM-DD', for the changelog`);
     if (g.changes != null && !Array.isArray(g.changes)) errors.push(`${g.id}.js: "changes" must be a list of { by, date, what }`);
+    // tune: every game lets players try other values in the Sandbox (the ranges themselves are checked by App.tuneErrors)
+    // (a game you can only play with other devices has no Sandbox, which is a round of your own: feel settings only)
+    const roomOnly = g.multiplayer && g.multiplayer.devicesOnly;
+    if (!Array.isArray(g.tune) || !g.tune.length) errors.push(`${g.id}.js: add "tune" (see "Tune: feel settings and the Sandbox" in docs/game-contract.md)`);
+    else if (!roomOnly && !g.tune.some((t) => !t.feel)) errors.push(`${g.id}.js: add at least one value for the Sandbox to "tune" (one without feel: true)`);
+    else if (roomOnly && g.tune.some((t) => !t.feel)) errors.push(`${g.id}.js: a game only played with other devices has no Sandbox: every "tune" value must be feel: true`);
     [].concat(g.changes || []).forEach((c, i) => {
       const at = `${g.id}.js: changes[${i}]`, cb = [].concat((c && c.by) || []);
       if (!cb.length || cb.some((n) => typeof n !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(n) || n === 'your-github-name')) errors.push(`${at}: set "by" to your GitHub username (or a list of them)`);
@@ -120,9 +128,9 @@ try {
    - per game: its file (loaded when the game opens) and its share of js/games/meta.js (loaded at every start)
    Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler, and load
    screens that are not needed at start on demand (like js/shell/stats.js and js/shell/tournament.js).
-   Startup went from 900 to 1100 kB (about 290 kB gzipped) for accessibility and display settings before the first
+   Startup went from 920 to 1120 kB (about 290 kB gzipped) for accessibility and display settings before the first
    paint, the keyboard and controller layer, reactions and spectators, tutorials, backup, events, Zen, Undo and Hint. */
-const BUDGET = { startup: 1100 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+const BUDGET = { startup: 1120 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

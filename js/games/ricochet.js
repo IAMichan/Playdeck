@@ -19,6 +19,23 @@
   const MAX_BOUNCES = 42;
   const CANCEL_DIST = 12;
   const STAGES = 5;
+  const AIM_STUB = 76; // how far the aim line goes on after the first bounce
+
+  /* Sandbox values (docs/game-contract.md). Only a running round reads them (via ctx.tune, into phys in mount); the
+     handcrafted levels, the editor's checks (validLevel, openSpot) and the course builder keep the constants above.
+     Limits: a physics step (speed / 240) stays under the smallest ball radius (900 / 240 = 3.75 < 4), so the ball can't
+     pass through a block; a shot always ends (time and bounce limits), also when a big ball gets stuck between blocks. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'speed', name: T('Ball speed', 'Snelheid van de bal'), min: 200, max: 900, step: 10, def: SPEED, fmt: pct(SPEED) },
+    { key: 'ball', name: T('Ball size', 'Grootte van de bal'), desc: T('A bigger ball hits more, but fits through fewer gaps.', 'Een grotere bal raakt meer, maar past door minder gaten.'), min: 4, max: 12, step: 0.5, def: BALL_R, fmt: pct(BALL_R) },
+    { key: 'aim', name: T('Aim line', 'Richtlijn'), desc: T('How far the aim line shows the ball after its first bounce.', 'Hoe ver de richtlijn de bal na zijn eerste stuiter laat zien.'), min: 0, max: 400, step: 4, def: AIM_STUB, fmt: pct(AIM_STUB) },
+    { key: 'bounces', name: T('Bounces per shot', 'Stuiters per schot'), desc: T('After this many bounces the shot stops.', 'Na zoveel stuiters stopt het schot.'), min: 5, max: 120, step: 1, def: MAX_BOUNCES },
+    { key: 'time', name: T('Time per shot', 'Tijd per schot'), desc: T('After this many seconds of flying the shot stops.', 'Na zoveel seconden vliegen stopt het schot.'), min: 3, max: 30, step: 1, def: MAX_TIME, fmt: (v) => v + ' s' },
+    { key: 'stages', name: T('Puzzles per course', 'Puzzels per reeks'), desc: T('Solo only; a level is always one puzzle.', 'Alleen bij Solo; een level is altijd één puzzel.'), min: 1, max: 10, step: 1, def: STAGES, restart: true },
+  ];
+  /** The physics values of a running round: the constants, or what ctx.tune() gives (see mount). */
+  const PHYS = { speed: SPEED, r: BALL_R, aim: AIM_STUB, bounces: MAX_BOUNCES, time: MAX_TIME };
 
   const COLORS = ['#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#2E9C9A', '#3A78C9', '#7B5CC8', '#E0679A'];
   const PORTAL_COLORS = ['#2E9C9A', '#7B5CC8'];
@@ -108,16 +125,16 @@
     return inside;
   }
 
-  function canPlace(sx, sy, shapes, portals) {
+  function canPlace(sx, sy, shapes, portals, r = BALL_R) {
     if (sx < 18 || sx > W - 18 || sy < 18 || sy > H - 18) return false;
-    const pad = BALL_R + 5;
+    const pad = r + 5;
     const pad2 = pad * pad;
     for (let i = 0; i < shapes.length; i++) {
       const s = shapes[i];
       if (pointInPoly(sx, sy, s.pts)) return false;
       if (closestOnPoly(sx, sy, s.pts).d2 < pad2) return false;
     }
-    const pr2 = (PORTAL_R + BALL_R + 4) * (PORTAL_R + BALL_R + 4);
+    const pr2 = (PORTAL_R + r + 4) * (PORTAL_R + r + 4);
     for (let i = 0; i < portals.length; i++) {
       const p = portals[i];
       if ((sx - p.ax) * (sx - p.ax) + (sy - p.ay) * (sy - p.ay) < pr2) return false;
@@ -182,7 +199,7 @@
   }
 
   /** Advance a ball one fixed physics step. Returns collision / portal event info. */
-  function stepBall(ball, shapes, portals) {
+  function stepBall(ball, shapes, portals, r = BALL_R) {
     if (ball.pcd > 0) ball.pcd -= FIXED_DT;
     ball.x += ball.vx * FIXED_DT;
     ball.y += ball.vy * FIXED_DT;
@@ -213,7 +230,7 @@
 
     // Closest penetrating polygon
     let hit = null;
-    let bestD2 = BALL_R * BALL_R;
+    let bestD2 = r * r;
     let bestQ = null;
     for (let i = 0; i < shapes.length; i++) {
       const s = shapes[i];
@@ -243,29 +260,31 @@
       if (dot < 0) {
         ball.vx -= 2 * dot * nx;
         ball.vy -= 2 * dot * ny;
-        ball.x = bestQ.qx + nx * (BALL_R + 0.02);
-        ball.y = bestQ.qy + ny * (BALL_R + 0.02);
+        ball.x = bestQ.qx + nx * (r + 0.02);
+        ball.y = bestQ.qy + ny * (r + 0.02);
         hitInfo = { shape: hit, qx: bestQ.qx, qy: bestQ.qy };
       }
     }
 
     const out =
-      ball.x < -BALL_R - 8 || ball.x > W + BALL_R + 8 || ball.y < -BALL_R - 8 || ball.y > H + BALL_R + 8;
+      ball.x < -r - 8 || ball.x > W + r + 8 || ball.y < -r - 8 || ball.y > H + r + 8;
     return { warped, hitInfo, out };
   }
 
   /** Trace aim preview up to first bounce + short reflection stub (without mutating board). */
-  function tracePreview(sx, sy, angle, shapes, portals) {
+  function tracePreview(sx, sy, angle, shapes, portals, ph = PHYS) {
     const segs = [];
     let cur = [[sx, sy]];
-    const b = { x: sx, y: sy, vx: Math.cos(angle) * SPEED, vy: Math.sin(angle) * SPEED, pcd: 0 };
+    const b = { x: sx, y: sy, vx: Math.cos(angle) * ph.speed, vy: Math.sin(angle) * ph.speed, pcd: 0 };
     let bounced = false;
     let stubDist = 0;
     let impact = null;
-    const stepLen = SPEED * FIXED_DT;
+    const stepLen = ph.speed * FIXED_DT;
+    // the same distance at any ball speed (360 steps at the standard speed), plus room for a longer aim line
+    const steps = Math.max(360, Math.ceil((360 * SPEED) / ph.speed)) + Math.ceil(Math.max(0, ph.aim - AIM_STUB) / stepLen);
 
-    for (let step = 0; step < 360; step++) {
-      const ev = stepBall(b, shapes, portals);
+    for (let step = 0; step < steps; step++) {
+      const ev = stepBall(b, shapes, portals, ph.r);
       if (ev.warped) {
         cur.push([ev.warped.fx, ev.warped.fy]);
         segs.push(cur);
@@ -282,7 +301,7 @@
         }
       } else if (bounced) {
         stubDist += stepLen;
-        if (stubDist >= 76) {
+        if (stubDist >= ph.aim) {
           cur.push([b.x, b.y]);
           break;
         }
@@ -1041,8 +1060,12 @@
     cat: 'arcade',
     by: 'IAMichan',
     added: '2026-12-08',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [
+      { by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed and size, the aim line, the limits of a shot and the length of a course.', 'Zandbak: speel met de snelheid en grootte van de bal, de richtlijn, de grenzen van een schot en de lengte van een reeks.') },
+    ],
+    tune: TUNE,
     desc: T(
       'Clear every block in a single shot with clever angled bounces.',
       'Ruim alle blokken in één schot op met slimme schuine stuiters.'
@@ -1172,6 +1195,13 @@
       const stageOpt = isLevel ? Math.max(1, Math.min(LEVELS.length, +opt('stage', 1))) : 0;
       const diff = isLevel ? 'level' : opt('lvl', 'normal');
       const best = ctx.best('score');
+      // the physics values: the constants everywhere, other values only in the Sandbox; read every frame, so they apply at once
+      const phys = Object.assign({}, PHYS);
+      const readPhys = () => {
+        phys.speed = ctx.tune('speed'); phys.r = ctx.tune('ball'); phys.aim = ctx.tune('aim');
+        phys.bounces = ctx.tune('bounces'); phys.time = ctx.tune('time');
+      };
+      readPhys();
 
       /* ---------- course & resume state ---------- */
       const saved = ctx.load();
@@ -1190,6 +1220,10 @@
         }
       } else {
         course = buildCourse(diff, ctx.rng);
+        // a shorter or longer course (Sandbox): the extra puzzles come from all 40, with fresh random draws only then
+        const nStages = ctx.tune('stages');
+        if (nStages < course.length) course = course.slice(0, nStages);
+        while (course.length < nStages) course.push({ idx: ctx.rand(LEVELS.length), fx: ctx.rng.next() < 0.5, fy: ctx.rng.next() < 0.5 });
         if (
           saved &&
           saved.v === 1 &&
@@ -1409,13 +1443,13 @@
       }
 
       function findOpenCursor(x, y) {
-        if (canPlace(x, y, stage.shapes, stage.portals)) return { x, y };
+        if (canPlace(x, y, stage.shapes, stage.portals, phys.r)) return { x, y };
         for (let rad = 20; rad <= 180; rad += 20) {
           for (let i = 0; i < 12; i++) {
             const a = (i / 12) * Math.PI * 2;
             const nx = Math.round(x + Math.cos(a) * rad);
             const ny = Math.round(y + Math.sin(a) * rad);
-            if (canPlace(nx, ny, stage.shapes, stage.portals)) return { x: nx, y: ny };
+            if (canPlace(nx, ny, stage.shapes, stage.portals, phys.r)) return { x: nx, y: ny };
           }
         }
         return { x: stage.sol.x, y: stage.sol.y };
@@ -1438,7 +1472,7 @@
 
       function launch(sx, sy, angle) {
         if (state !== 'aim') return;
-        if (!canPlace(sx, sy, stage.shapes, stage.portals)) {
+        if (!canPlace(sx, sy, stage.shapes, stage.portals, phys.r)) {
           badPulse = { x: sx, y: sy, t: 0.35 };
           ctx.sfx.bad();
           return;
@@ -1451,9 +1485,9 @@
         comboNote = 0;
         acc = 0;
         trail = [{ x: sx, y: sy, a: 1 }];
-        const prev = tracePreview(sx, sy, angle, stage.shapes, stage.portals);
+        const prev = tracePreview(sx, sy, angle, stage.shapes, stage.portals, phys);
         ghost = { x: sx, y: sy, angle, segs: prev.segs };
-        ball = { x: sx, y: sy, vx: Math.cos(angle) * SPEED, vy: Math.sin(angle) * SPEED, pcd: 0 };
+        ball = { x: sx, y: sy, vx: Math.cos(angle) * phys.speed, vy: Math.sin(angle) * phys.speed, pcd: 0 };
         state = 'fly';
         wrap.classList.add('flying');
         ctx.tone(420, 0.045, 'triangle', 0.04);
@@ -1536,7 +1570,7 @@
               ? totalShots === 1
                 ? T('Bullseye!', 'Roos!')
                 : T('Level cleared', 'Level gehaald')
-              : totalShots <= STAGES
+              : totalShots <= course.length
                 ? T('Flawless course!', 'Foutloze reeks!')
                 : T('Course complete', 'Reeks voltooid');
             const text = isLevel
@@ -1582,7 +1616,7 @@
       function stepPhysics() {
         if (!ball || state !== 'fly') return;
         shotTime += FIXED_DT;
-        const ev = stepBall(ball, stage.shapes, stage.portals);
+        const ev = stepBall(ball, stage.shapes, stage.portals, phys.r);
 
         if (ev.warped) {
           shotPortal = true;
@@ -1641,7 +1675,7 @@
           }
         }
 
-        if (ev.out || shotTime >= MAX_TIME || shotBounces >= MAX_BOUNCES) {
+        if (ev.out || shotTime >= phys.time || shotBounces >= phys.bounces) {
           ctx.tone(220, 0.09, 'sine', 0.035);
           resetBlocksAfterMiss();
         }
@@ -1659,7 +1693,7 @@
         }
         if (pid !== null) return;
         const p = pt(e);
-        if (!canPlace(p.x, p.y, stage.shapes, stage.portals)) {
+        if (!canPlace(p.x, p.y, stage.shapes, stage.portals, phys.r)) {
           badPulse = { x: p.x, y: p.y, t: 0.35 };
           ctx.tone(180, 0.05, 'sine', 0.03);
           return;
@@ -1685,7 +1719,7 @@
         const dy = aimPt.y - aimOrigin.y;
         const dist = Math.hypot(dx, dy);
         if (dist >= CANCEL_DIST) {
-          aimPreview = tracePreview(aimOrigin.x, aimOrigin.y, Math.atan2(dy, dx), stage.shapes, stage.portals);
+          aimPreview = tracePreview(aimOrigin.x, aimOrigin.y, Math.atan2(dy, dx), stage.shapes, stage.portals, phys);
         } else {
           aimPreview = null;
         }
@@ -1930,12 +1964,12 @@
         g.globalAlpha = alpha == null ? 1 : alpha;
         g.fillStyle = P.shadow;
         g.beginPath();
-        g.arc(x, y + 2.5, BALL_R, 0, Math.PI * 2);
+        g.arc(x, y + 2.5, phys.r, 0, Math.PI * 2);
         g.fill();
 
         g.fillStyle = P.ball;
         g.beginPath();
-        g.arc(x, y, BALL_R, 0, Math.PI * 2);
+        g.arc(x, y, phys.r, 0, Math.PI * 2);
         g.fill();
 
         g.strokeStyle = P.ink;
@@ -2021,7 +2055,7 @@
           g.strokeStyle = P.ghost;
           g.lineWidth = 1.6;
           g.beginPath();
-          g.arc(ghost.x, ghost.y, BALL_R + 2, 0, Math.PI * 2);
+          g.arc(ghost.x, ghost.y, phys.r + 2, 0, Math.PI * 2);
           g.stroke();
         }
 
@@ -2152,8 +2186,8 @@
           } else if (kbMode) {
             sx = kbPos.x;
             sy = kbPos.y;
-            valid = canPlace(sx, sy, stage.shapes, stage.portals);
-            if (valid) preview = tracePreview(sx, sy, kbAngle, stage.shapes, stage.portals);
+            valid = canPlace(sx, sy, stage.shapes, stage.portals, phys.r);
+            if (valid) preview = tracePreview(sx, sy, kbAngle, stage.shapes, stage.portals, phys);
           }
 
           if (sx != null) {
@@ -2173,7 +2207,7 @@
             g.strokeStyle = !valid ? '#D6453D' : canceledZone ? P.text : P.aim;
             g.lineWidth = 2;
             g.beginPath();
-            g.arc(sx, sy, BALL_R + 6, 0, Math.PI * 2);
+            g.arc(sx, sy, phys.r + 6, 0, Math.PI * 2);
             g.stroke();
             drawBall(sx, sy, P, valid && !canceledZone ? 1 : 0.45);
           } else if (totalShots === 0 && stageIdx === 0) {
@@ -2199,6 +2233,7 @@
 
       ctx.loop((dt) => {
         animT += dt;
+        readPhys();
         if (state === 'fly' && ball) {
           acc += dt;
           let sub = 0;

@@ -102,6 +102,13 @@
   const VARS = [['std', T('Classic', 'Klassiek')], ['race', T('Time race', 'Tijdrace')], ['blind', T('No safety net', 'Zonder vangnet')]];
   const RACE = { 4: 30, 6: 90, 8: 240, 10: 480 };
   const BASE = { 4: 20, 6: 60, 8: 150, 10: 300 };
+  /* Sandbox values (docs/game-contract.md, "Tune"). Free squares are filled in from the solution after generating, like
+     in the levels, so the puzzle stays unique; the generator itself is untouched. */
+  const TUNE = [
+    { key: 'extra', name: T('Free squares', 'Gratis vakjes'), desc: T('Part of the empty squares filled in for you at the start.', 'Deel van de lege vakjes dat al voor je is ingevuld.'), min: 0, max: 0.8, step: 0.05, def: 0, restart: true, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'limit', name: T('Time limit', 'Tijdslimiet'), desc: T('0: as in the variant (only Time race has one).', '0: zoals in de variant (alleen Tijdrace heeft er een).'), min: 0, max: 900, step: 15, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('Variant', 'Variant')) },
+    { key: 'hints', name: T('Hints', 'Hints'), desc: T('How many hints you can use.', 'Hoeveel hints je mag gebruiken.'), min: 0, max: 11, step: 1, def: 11, fmt: (v) => (v >= 11 ? '∞' : String(v)) },
+  ];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
   const LEVELS = (() => {
@@ -298,7 +305,9 @@
     id: 'binairo', name: 'Binairo', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') }],
+    tune: TUNE,
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,
@@ -360,13 +369,14 @@
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 6) : ctx.option('size', 6);
-      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 240 : 0;
+      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit') || (v === 'race' ? RACE[n] || 240 : 0);
       const blind = custom || ctx.zen ? false : isLevel ? !!lvOpt(ctx, 'blind', 0) : v === 'blind';
-      const extra = isLevel ? lvOpt(ctx, 'extra', 0) : 0;
+      const extra = isLevel ? lvOpt(ctx, 'extra', 0) : custom ? 0 : ctx.tune('extra');
       const { puzzle, solution } = custom || generate(n, ctx.rng);
       if (extra > 0) { // levels: give back part of the removed cells for free
         const open = range(n * n).filter((i) => puzzle[i] < 0);
-        ctx.shuffle(open).slice(0, Math.round(open.length * extra)).forEach((i) => (puzzle[i] = solution[i]));
+        const k = Math.round(open.length * extra);
+        ctx.shuffle(open).slice(0, isLevel ? k : Math.min(k, open.length - 1)).forEach((i) => (puzzle[i] = solution[i])); // the Sandbox always leaves a square to fill
       }
       const g = puzzle.slice();
       let done = false, hints = 0;
@@ -427,6 +437,7 @@
       // the shell's Hint button (top bar, H key); not in the no-safety-net variant
       if (!blind) ctx.onHint(() => {
         if (done) return false;
+        if (ctx.tune('hints') < 11 && hints >= ctx.tune('hints')) { ctx.toast(T('No hints left', 'Geen hints meer')); return false; }
         const wrong = range(n * n).filter((i) => g[i] >= 0 && g[i] !== solution[i]);
         const i = wrong.length ? wrong[0] : ctx.pick(range(n * n).filter((k) => g[k] < 0));
         if (i == null) return false;

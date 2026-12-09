@@ -261,6 +261,7 @@
     const cached = seen.rows();
     if (!App.online.enabled() && !(App.online.configured() && cached && !sub)) return offline(root);
     if (sub === 'new') return newScreen(root, arg && App.byId[arg]);
+    S.turnsOpponent = null; // a challenge from a group that was not started
     if (sub === 'join') return joinScreen(root, arg);
     const list = h('div', { class: 'tn-list' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
     S.page(root, T('At your pace', 'Op je gemak'), T('Play whenever it suits you', 'Spelen wanneer het jou uitkomt'), [
@@ -305,7 +306,7 @@
     const open = () => (r.status === 'open' ? shareInvite(g, r) : S.go('#/turn/' + r.id));
     return h('button', { class: 'tn-row' + (r.my_turn ? ' mine' : '') + (r.status === 'done' ? ' done' : ''), onclick: open },
       g ? S.gameIcon(g, 'sm') : h('span'),
-      h('div', { class: 'tn-main' }, h('b', null, (g ? g.name : r.game) + (o ? ' · ' + (o.avatar || '') + ' ' + o.name : '')), h('small', null, status)),
+      h('div', { class: 'tn-main' }, h('b', null, (g ? g.name : r.game) + (o ? ' · ' + o.name : '')), h('small', null, status)),
       r.unseen && r.status !== 'open' ? h('span', { class: 'tn-dot', 'aria-label': T('New move', 'Nieuwe zet') }) : null,
       icon('arrowR', 'chev'));
   }
@@ -324,18 +325,23 @@
 
   /* ---------- new game ---------- */
   function newScreen(root, game) {
+    const opp = S.turnsOpponent; // chosen in a group (screens.js): pick a game, then play against them
     if (!game || !game.async) {
-      return S.page(root, T('New game', 'Nieuw potje'), T('Choose a game', 'Kies een spel'), [
+      return S.page(root, T('New game', 'Nieuw potje'), opp ? T('Against ', 'Tegen ') + opp.name : T('Choose a game', 'Kies een spel'), [
+        opp ? h('div', { class: 'tn-opp' }, h('span', { class: 'lb-av' }, App.profile.avatar(opp.avatar, 28)), h('span', null, T(`Choose a game to challenge ${opp.name}.`, `Kies een spel om ${opp.name} uit te dagen.`)),
+          h('button', { class: 'icon-btn', 'aria-label': T('Choose someone else', 'Kies iemand anders'), onclick: () => { S.turnsOpponent = null; newScreen(root, null); } }, icon('x'))) : null,
         h('div', { class: 'grid' }, asyncGames().map((g, i) => S.gameCard(g, g.desc, () => S.go('#/turns/new/' + g.id), i))),
       ], { back: () => S.go('#/turns') });
     }
     const friends = h('div', { class: 'tn-rows' }, h('p', { class: 'pg-note' }, T('Loading friends…', 'Vrienden laden…')));
+    const mates = h('section', { class: 'pg-sec', hidden: true });
     const input = h('input', { class: 'input', placeholder: T('Friend code, e.g. K7QX2M', 'Vriendcode, bijv. K7QX2M'), maxlength: 6, style: { textTransform: 'uppercase' } });
     async function start(code) {
       try {
         const options = S.hostOptions ? S.hostOptions(game) : S.gamePrefs ? S.gamePrefs(game) : {};
         const r = await App.online.async.create(game, options, code);
         firstTime();
+        S.turnsOpponent = null;
         if (r.status === 'open') { S.go('#/turns'); setTimeout(() => shareInvite(game, r), 60); }
         else S.go('#/turn/' + r.id);
       } catch (e) { err(e); }
@@ -343,7 +349,9 @@
     S.page(root, T('New game', 'Nieuw potje'), game.name, [
       h('div', { class: 'pn-game big' }, S.gameIcon(game), h('div', null, h('b', null, game.name), h('small', null, T('You go first. The other player gets a notification.', 'Jij begint. De ander krijgt een melding.')))),
       S.optionsPicker ? S.optionsPicker(game) : null,
+      opp ? h('button', { class: 'btn primary block lg', onclick: () => start(opp.code) }, h('span', { class: 'lb-av' }, App.profile.avatar(opp.avatar, 28)), T('Challenge ', 'Daag ') + opp.name + T('', ' uit')) : null,
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Against a friend', 'Tegen een vriend')), friends),
+      mates,
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('With a friend code', 'Met een vriendcode')),
         h('div', { class: 'g-row', style: { maxWidth: 'none' } }, input, h('button', { class: 'btn primary', onclick: () => input.value.trim().length >= 6 ? start(input.value) : App.toast(T('Enter a friend code', 'Vul een vriendcode in')) }, T('Challenge', 'Daag uit')))),
       h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Or send a link', 'Of stuur een link')),
@@ -353,9 +361,26 @@
       const me = App.online.friendCode();
       const fr = rows.filter((f) => f.friend_code !== me);
       friends.replaceChildren(...(fr.length ? fr.map((f) => h('button', { class: 'tn-row', onclick: () => start(f.friend_code) },
-        h('span', { class: 'lb-av' }, f.avatar), h('div', { class: 'tn-main' }, h('b', null, f.name), h('small', null, T('Level ', 'Niveau ') + f.level)), icon('arrowR', 'chev')))
+        h('span', { class: 'lb-av' }, App.profile.avatar(f.avatar, 28)), h('div', { class: 'tn-main' }, h('b', null, f.name), h('small', null, T('Level ', 'Niveau ') + f.level)), icon('arrowR', 'chev')))
         : [h('p', { class: 'pg-note' }, T('No friends yet. Use a friend code or send a link.', 'Nog geen vrienden. Gebruik een vriendcode of stuur een link.'))]));
+      groupMates(fr.map((f) => f.friend_code).concat(me));
     }).catch(() => friends.replaceChildren(h('p', { class: 'pg-note' }, T('Couldn\'t load friends.', 'Kon vrienden niet laden.'))));
+
+    /** Everyone in your groups who is not a friend yet, per group. */
+    function groupMates(skip) {
+      App.online.groups.list().catch(() => App.online.groups.cached()).then((groups) => Promise.all(groups.map((g) => App.online.groups.board(g.id).catch(() => null)))).then((boards) => {
+        const shown = new Set(skip);
+        const blocks = boards.filter(Boolean).map((b) => {
+          const rows = b.members.filter((x) => x.friend_code && !shown.has(x.friend_code));
+          rows.forEach((x) => shown.add(x.friend_code));
+          return rows.length ? [h('h3', { class: 'tn-gh' }, S.groupLabel(b)), h('div', { class: 'tn-rows' }, rows.map((x) => h('button', { class: 'tn-row', onclick: () => start(x.friend_code) },
+            h('span', { class: 'lb-av' }, App.profile.avatar(x.avatar, 28)), h('div', { class: 'tn-main' }, h('b', null, x.name), h('small', null, T('Level ', 'Niveau ') + x.level)), icon('arrowR', 'chev'))))] : [];
+        }).flat();
+        if (!blocks.length || !mates.isConnected) return;
+        mates.replaceChildren(h('h2', { class: 'pg-h' }, T('From your groups', 'Uit je groepen')), ...blocks);
+        mates.hidden = false;
+      }).catch(() => {});
+    }
   }
 
   /** First game: ask whether notifications may be turned on (must come from a click, hence a button). */

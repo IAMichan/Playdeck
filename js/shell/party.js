@@ -278,7 +278,7 @@
     });
     const best = order[0];
     const text = h('div', { class: 'party-res' }, order.map((pi) => h('div', null,
-      h('span', null, party.players[pi].avatar + ' ' + party.players[pi].name),
+      App.profile.who(party.players[pi], 22),
       h('b', null, results[pi].win ? PR.formatScore(g, results[pi].score) : T('not completed', 'niet gehaald')))));
     roundDone(root, g, plus, results[best].win ? party.players[best].name + T(' wins ', ' wint ') + g.name : null, text);
   }
@@ -319,7 +319,7 @@
       h('div', { class: 'party-recap' }, done.log.map((l) => {
         const g = App.byId[l.game];
         const w = l.plus.indexOf(Math.max(...l.plus));
-        return h('div', null, h('span', null, g ? g.name : l.game), h('b', null, Math.max(...l.plus) ? done.players[w].avatar + ' ' + done.players[w].name : T('nobody', 'niemand')));
+        return h('div', null, h('span', null, g ? g.name : l.game), h('b', null, Math.max(...l.plus) ? App.profile.who(done.players[w]) : T('nobody', 'niemand')));
       })),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Menu'),

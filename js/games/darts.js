@@ -14,6 +14,16 @@
   const COLORS = ['#D6453D', '#3A78C9', '#4E9F5E', '#EE8E33'];
   const MAX_DARTS = 99;
   const AI_SPREAD = { easy: 30, normal: 17, hard: 9 }; // mm, standard deviation of the computer's throws
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  /* Sandbox values (docs/game-contract.md): multipliers on the chosen Aim and computer level, read on every frame or throw.
+     Rounds on two devices always use the defaults (ctx.tune gives them outside the Sandbox), so both devices score alike. */
+  const TUNE = [
+    { key: 'wobble', name: T('Wobble', 'Wiebelen'), desc: T('How far the sight sways while you aim.', 'Hoe ver het vizier heen en weer gaat terwijl je mikt.'), min: 0, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'tire', name: T('Tiring arm', 'Moe wordende arm'), desc: T('How much more it wobbles when you hold on longer.', 'Hoeveel meer het wiebelt als je langer vasthoudt.'), min: 0, max: 3, step: 0.05, def: 0.9, fmt: pct(0.9) },
+    { key: 'scatter', name: T('Scatter', 'Spreiding'), desc: T('How far a dart may land from the sight.', 'Hoe ver een pijl naast het vizier mag landen.'), min: 0, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'aiAim', name: T("Computer's scatter", 'Spreiding van de computer'), desc: T('Lower: the computer throws more precisely.', 'Lager: de computer gooit preciezer.'), min: 0.1, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'darts', name: T('Darts in Practice', 'Pijlen bij Oefenen'), desc: T('After this many darts a practice game stops.', 'Na zoveel pijlen stopt een oefenpotje.'), min: 10, max: MAX_DARTS, step: 1, def: MAX_DARTS },
+  ];
 
   /** Where a dart lands: { n, mult, pts, label } (n 25 = bull). x, y in canvas units. */
   function hitAt(x, y) {
@@ -88,7 +98,9 @@
   App.register({
     id: 'darts',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') }],
+    tune: TUNE,
     name: T('Darts', 'Darts'),
     cat: 'arcade',
     desc: T('Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online.', 'Vaste hand, scherp mikken. Speel 301, 501 of de klok rond, tegen de computer, samen of online.'),
@@ -207,7 +219,7 @@
         const s = st[cur];
         if (N > 1) {
           chips.replaceChildren(...players.map((p, i) => h('div', { class: 'dt-p' + (i === cur && !over ? ' on' : '') },
-            h('span', null, h('i', { style: { background: p.color } }), (p.avatar ? p.avatar + ' ' : '') + p.name),
+            h('span', null, h('i', { style: { background: p.color } }), p.avatar ? App.profile.who(p) : p.name),
             h('b', null, clock ? targetText(st[i]) : st[i].left))));
         } else {
           bar.set('left', clock ? targetText(s) : s.left);
@@ -223,7 +235,7 @@
 
       /* ---------- aiming ---------- */
       const canThrow = () => !over && !busy && isMine(cur);
-      const amp = () => aim.amp * MM * (1 + Math.max(0, aimT - 1.4) * 0.9);
+      const amp = () => aim.amp * ctx.tune('wobble') * MM * (1 + Math.max(0, aimT - 1.4) * ctx.tune('tire'));
       const sight = () => ({
         x: base.x + amp() * Math.sin(aimT * 2.3 + ph[0]) + amp() * 0.4 * Math.sin(aimT * 5.1 + ph[1]),
         y: base.y + offY + amp() * Math.sin(aimT * 1.7 + ph[1]) + amp() * 0.4 * Math.cos(aimT * 4.3 + ph[0]),
@@ -261,7 +273,7 @@
         if (!canThrow()) return;
         const s = sight();
         // a little scatter on every throw (seeded, so daily and duels stay fair)
-        const sp = aim.spread * MM, a = ctx.rng.next() * Math.PI * 2, d = Math.sqrt(ctx.rng.next()) * sp;
+        const sp = aim.spread * ctx.tune('scatter') * MM, a = ctx.rng.next() * Math.PI * 2, d = Math.sqrt(ctx.rng.next()) * sp;
         ph = [ctx.rng.next() * 6.28, ctx.rng.next() * 6.28];
         launch({ x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d }, true);
       }
@@ -284,7 +296,7 @@
           if (over || busy || !players[cur].ai) return;
           const s = st[cur];
           const p = aimPoint(aiTarget(s.left, s.target, clock, dbl));
-          const sig = AI_SPREAD[aiLevel] * MM;
+          const sig = AI_SPREAD[aiLevel] * ctx.tune('aiAim') * MM;
           launch({ x: p.x + gauss() * sig, y: p.y + gauss() * sig }, false);
         }, turnThrows.length ? 650 : 1000);
       }
@@ -311,7 +323,7 @@
         popup = { x: to.x, y: to.y, text: note, t: 0 };
         renderUI();
         if (out) { over = true; return ctx.timeout(() => end(cur), 700); }
-        if (N === 1 && s.darts >= MAX_DARTS) { over = true; return ctx.timeout(() => end(-1), 700); }
+        if (N === 1 && s.darts >= ctx.tune('darts')) { over = true; return ctx.timeout(() => end(-1), 700); }
         if (bust || turnThrows.length >= 3) {
           // on two devices the thrower's device passes the turn ('turn'); the other one waits for it
           if (net && !isMine(cur)) { if (pendingTurn) { pendingTurn = false; nextTurn(); } return; }
@@ -346,7 +358,7 @@
           return ctx.finish({
             win, score: mine.darts, data,
             title: win ? T('Game shot!', 'Uitgegooid!') : T('Out of darts', 'Pijlen op'),
-            text: win ? T('Finished in ' + mine.darts + ' darts.', 'Uit in ' + mine.darts + ' pijlen.') : T('You used ' + MAX_DARTS + ' darts.', 'Je gebruikte ' + MAX_DARTS + ' pijlen.'),
+            text: win ? T('Finished in ' + mine.darts + ' darts.', 'Uit in ' + mine.darts + ' pijlen.') : T('You used ' + mine.darts + ' darts.', 'Je gebruikte ' + mine.darts + ' pijlen.'),
             stats: [[T('Darts', 'Pijlen'), mine.darts], [T('Best turn', 'Beste beurt'), clock ? '–' : maxTurn], [T('Bullseyes', 'Rozen'), bulls]],
           });
         }

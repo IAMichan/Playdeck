@@ -15,6 +15,18 @@
     normal: { react: 0.6, speed: 310, fire: 0.95, dodge: 0.75, err: 24 },
     hard: { react: 0.9, speed: 420, fire: 0.55, dodge: 0.95, err: 10 },
   };
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const secs = (v) => T(v + ' s', String(v).replace('.', ',') + ' s');
+  /* Sandbox values (docs/game-contract.md), for both players on this device (also the computer). Rounds on two devices always
+     use the defaults: ctx.tune gives them outside the Sandbox, so both screens play by the same rules. */
+  const TUNE = [
+    { key: 'lives', name: T('Lives', 'Levens'), min: 1, max: 10, step: 1, def: LIVES, restart: true },
+    { key: 'charges', name: T('Charges', 'Ladingen'), desc: T('How many shots you can fire in a row.', 'Hoeveel schoten je achter elkaar kunt lossen.'), min: 1, max: 8, step: 1, def: CHARGES },
+    { key: 'recharge', name: T('Recharge time', 'Oplaadtijd'), desc: T('How long one charge takes to refill.', 'Hoe lang het duurt voordat één lading weer vol is.'), min: 0.15, max: 3, step: 0.05, def: RECHARGE, fmt: secs },
+    { key: 'shotV', name: T('Shot speed', 'Snelheid van schoten'), min: 150, max: 900, step: 10, def: SHOT_V, fmt: pct(SHOT_V) },
+    { key: 'curve', name: T('Angled shots', 'Schuine schoten'), desc: T('How much moving while you shoot bends the shot.', 'Hoeveel bewegen tijdens het schieten het schot schuin laat gaan.'), min: 0, max: 400, step: 10, def: MAX_VX, fmt: pct(MAX_VX) },
+    { key: 'shipV', name: T('Cannon speed', 'Snelheid van het kanon'), desc: T('How fast your cannon moves (the computer keeps its own speed).', 'Hoe snel je kanon beweegt (de computer houdt zijn eigen snelheid).'), min: 150, max: 1000, step: 10, def: SHIP_V, fmt: pct(SHIP_V) },
+  ];
 
   const css = `
   .bd-wrap { max-width: 440px; border: 2px solid var(--ill-ink); border-radius: 12px; background: var(--p-navy); box-shadow: 0 5px 0 var(--ill-shadow); touch-action: none; }
@@ -43,7 +55,9 @@
   App.register({
     id: 'blaster-duel',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the lives, the charges, the recharge time, the shot speed and how fast your cannon moves.', 'Zandbak: speel met de levens, de ladingen, de oplaadtijd, de snelheid van schoten en van je kanon.') }],
+    tune: TUNE,
     name: T('Blaster Duel', 'Schietduel'),
     cat: 'arcade',
     desc: T('Two screens face to face: your shots fly off your screen and onto theirs.', 'Twee schermen tegenover elkaar: jouw schoten vliegen van je scherm naar dat van de ander.'),
@@ -84,9 +98,10 @@
         : net ? [T('You', 'Jij'), ctx.session.opponent || T('Opponent', 'Tegenstander')]
         : [T('You', 'Jij'), 'Computer'];
       const FH = local ? 300 : 470;
+      const LIVES_N = ctx.tune('lives'); // read once per mount (restart); the rest is read where it is used
       const CH = local ? FH * 2 : FH;
 
-      const bar = ctx.bar([{ key: 'a', label: names[0], value: '♥'.repeat(LIVES), hl: true }, { key: 'b', label: names[1], value: '♥'.repeat(LIVES) }]);
+      const bar = ctx.bar([{ key: 'a', label: names[0], value: '♥'.repeat(LIVES_N), hl: true }, { key: 'b', label: names[1], value: '♥'.repeat(LIVES_N) }]);
       root.appendChild(bar);
       if (solo) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('ai', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       if (local) root.classList.add('bd-local');
@@ -111,13 +126,13 @@
 
       /* ---------- state ---------- */
       // a field is one screen: y = 0 is the edge towards the opponent, the ship sits at the bottom
-      const mkField = () => ({ x: W / 2, px: W / 2, vx: 0, target: null, left: false, right: false, lives: LIVES, charge: CHARGES, rc: 0, shots: [], flash: 0, downed: 0, fired: 0, aiT: 0, aiGoal: W / 2 });
+      const mkField = () => ({ x: W / 2, px: W / 2, vx: 0, target: null, left: false, right: false, lives: LIVES_N, charge: ctx.tune('charges'), rc: 0, shots: [], flash: 0, downed: 0, fired: 0, aiT: 0, aiGoal: W / 2 });
       let fields, state, round = 0, count = 0, readyMe = false, readyThem = false, pending = null, lost = false;
       const oppLives = () => (net ? remoteLives : fields[1].lives);
-      let remoteLives = LIVES;
+      let remoteLives = LIVES_N;
       function reset() {
         fields = [mkField(), mkField()];
-        remoteLives = LIVES;
+        remoteLives = LIVES_N;
         state = 'ready'; count = 0; readyMe = false; readyThem = false; lost = false;
         updateBar();
       }
@@ -128,8 +143,8 @@
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), text ? h('p', null, text) : null)); if (!ov.parentNode) wrap.appendChild(ov); };
       function readyScreen() {
-        if (net) showOverlay(T('Tap when ready', 'Tik als je klaar bent'), T('Lay the phones head to head. First to lose ' + LIVES + ' lives loses.', 'Leg de telefoons kop aan kop. Wie als eerste ' + LIVES + ' levens kwijt is, verliest.'));
-        else showOverlay(T('Tap to start', 'Tik om te starten'), local ? T(names[0] + ' bottom, ' + names[1] + ' top', names[0] + ' onder, ' + names[1] + ' boven') : T('Hit the computer ' + LIVES + ' times', 'Raak de computer ' + LIVES + ' keer'));
+        if (net) showOverlay(T('Tap when ready', 'Tik als je klaar bent'), T('Lay the phones head to head. First to lose ' + LIVES_N + ' lives loses.', 'Leg de telefoons kop aan kop. Wie als eerste ' + LIVES_N + ' levens kwijt is, verliest.'));
+        else showOverlay(T('Tap to start', 'Tik om te starten'), local ? T(names[0] + ' bottom, ' + names[1] + ' top', names[0] + ' onder, ' + names[1] + ' boven') : T('Hit the computer ' + LIVES_N + ' times', 'Raak de computer ' + LIVES_N + ' keer'));
       }
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); begin(); });
       function begin() {
@@ -182,8 +197,8 @@
         const f = fields[i];
         if (state !== 'play' || f.charge < 1) return;
         f.charge--; f.fired++;
-        const vx = Math.max(-MAX_VX, Math.min(MAX_VX, f.vx * 0.4));
-        f.shots.push({ x: f.x, y: FH - SHIP_Y - SHIP_R, vx, vy: -SHOT_V, own: true, owner: i });
+        const mvx = ctx.tune('curve'), vx = Math.max(-mvx, Math.min(mvx, f.vx * 0.4));
+        f.shots.push({ x: f.x, y: FH - SHIP_Y - SHIP_R, vx, vy: -ctx.tune('shotV'), own: true, owner: i });
         if (!(solo && i === 1)) ctx.tone(i === 0 ? 880 : 740, 0.04, 'square', 0.03);
       }
       function hit(i) {
@@ -198,9 +213,10 @@
       }
       function moveShip(f, dt) {
         const before = f.x;
-        if (f.target != null) { const d = f.target - f.x, m = SHIP_V * 1.6 * dt; f.x += Math.max(-m, Math.min(m, d)); }
-        if (f.left) f.x -= SHIP_V * dt;
-        if (f.right) f.x += SHIP_V * dt;
+        const sv = ctx.tune('shipV');
+        if (f.target != null) { const d = f.target - f.x, m = sv * 1.6 * dt; f.x += Math.max(-m, Math.min(m, d)); }
+        if (f.left) f.x -= sv * dt;
+        if (f.right) f.x += sv * dt;
         f.x = Math.max(SHIP_R + 4, Math.min(W - SHIP_R - 4, f.x));
         const v = dt > 0 ? (f.x - before) / dt : 0;
         f.vx += (v - f.vx) * Math.min(1, dt * 14);
@@ -224,7 +240,7 @@
             }
           }
           if (f.charge >= 1 && ctx.rng.next() < dt * 8 / ai.fire && Math.abs(f.x - hunt) < 40) fire(1);
-          if (f.charge >= CHARGES && ctx.rng.next() < 0.25) fire(1);
+          if (f.charge >= ctx.tune('charges') && ctx.rng.next() < 0.25) fire(1);
         }
         const d = f.aiGoal - f.x, m = ai.speed * dt;
         const before = f.x;
@@ -234,8 +250,15 @@
       function stepField(i, dt) {
         const f = fields[i];
         if (solo && i === 1) aiThink(f, dt); else moveShip(f, dt);
-        if (f.charge < CHARGES) { f.rc += dt; if (f.rc >= RECHARGE) { f.rc = 0; f.charge++; } } else f.rc = 0;
+        const nch = ctx.tune('charges'), rct = ctx.tune('recharge');
+        if (f.charge > nch) f.charge = nch; // fewer charges set in the Sandbox
+        if (f.charge < nch) { f.rc += dt; if (f.rc >= rct) { f.rc = 0; f.charge++; } } else f.rc = 0;
         f.flash = Math.max(0, f.flash - dt);
+        // faster shots than standard move in smaller steps, so two shots can't pass through each other between frames
+        const sv = ctx.tune('shotV'), n = sv <= SHOT_V ? 1 : Math.ceil(sv / 210);
+        for (let k = 0; k < n && state === 'play'; k++) moveShots(f, i, dt / n, sv);
+      }
+      function moveShots(f, i, dt, sv) {
         const keep = [];
         for (const s of f.shots) {
           s.x += s.vx * dt; s.y += s.vy * dt;
@@ -244,8 +267,8 @@
           if (s.dead) continue;
           if (s.own && s.y < -SHOT_R) {
             // leaves my screen: over to the other screen
-            if (net) net.send({ t: 'shot', x: Math.round(s.x * 10) / 10, vx: Math.round(s.vx), v: SHOT_V, r: round });
-            else arrive(fields[1 - i], s.x, s.vx, SHOT_V, i);
+            if (net) net.send({ t: 'shot', x: Math.round(s.x * 10) / 10, vx: Math.round(s.vx), v: sv, r: round });
+            else arrive(fields[1 - i], s.x, s.vx, sv, i);
             continue;
           }
           if (!s.own) {
@@ -374,9 +397,10 @@
         g.beginPath(); g.moveTo(x - SHIP_R, y + 12); g.lineTo(x + SHIP_R, y + 12); g.lineTo(x + 9, y - 6); g.lineTo(x - 9, y - 6); g.closePath(); g.fill(); g.stroke();
         g.fillStyle = P.paper; g.beginPath(); g.rect(x - 4, y - SHIP_R - 2, 8, 14); g.fill(); g.stroke();
         // charges under the ship
-        for (let k = 0; k < CHARGES; k++) {
-          const full = k < f.charge, part = k === Math.floor(f.charge) ? f.rc / RECHARGE : 0;
-          const bx = x - 19 + k * 14, by = y + 18;
+        const nch = ctx.tune('charges');
+        for (let k = 0; k < nch; k++) {
+          const full = k < f.charge, part = k === Math.floor(f.charge) ? Math.min(1, f.rc / ctx.tune('recharge')) : 0;
+          const bx = x + 2 - 7 * nch + k * 14, by = y + 18; // centred: x - 19 for three
           g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(bx, by, 10, 5);
           g.fillStyle = pcol(i, P); g.fillRect(bx, by, 10 * (full ? 1 : part), 5);
         }

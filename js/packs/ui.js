@@ -93,7 +93,7 @@
   function download(url) {
     return new Promise((resolve, reject) => {
       const n = ++fetchN;
-      const frame = h('iframe', { src: 'pack-fetch.html', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', hidden: true, title: 'download', tabindex: '-1', 'aria-hidden': 'true' });
+      const frame = h('iframe', { src: 'pack-fetch', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', hidden: true, title: 'download', tabindex: '-1', 'aria-hidden': 'true' });
       const done = (fn, v) => { clearTimeout(timer); window.removeEventListener('message', onMsg); frame.remove(); fn(v); };
       const timer = setTimeout(() => done(reject, new Error('timeout')), 20000);
       const str = (v, max) => typeof v === 'string' && v.length <= max;
@@ -326,7 +326,7 @@
       if (frame) frame.remove();
       frame = null;
     }
-    frame = h('iframe', { class: 'pack-frame', src: 'pack.html', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', title: nameOf(m) });
+    frame = h('iframe', { class: 'pack-frame', src: 'pack', sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', title: nameOf(m) });
     // a second load means the pack navigated its frame away from pack.html: stop it
     frame.addEventListener('load', () => { if (++loads > 1) stop(T('This game tried to leave its sandbox and was stopped.', 'Dit spel probeerde uit zijn afgeschermde omgeving te komen en is gestopt.')); });
     window.addEventListener('message', onMsg);

@@ -3,9 +3,12 @@ import { readFileSync } from 'node:fs';
 import { watchErrors } from './helpers.mjs';
 
 /* Build with AI in the app (js/builder/): the function is mocked at /__ai (same origin, so the CSP allows it).
-   The games run in the real sandbox (sandbox.html). */
+   The games run in the real sandbox (sandbox.html, served at /sandbox like the host does). */
 
 test.use({ serviceWorkers: 'block' });
+
+/** The frame the game runs in (the app loads sandbox.html at /sandbox, its address on the host). */
+const sandboxFrame = (page) => page.frames().find((f) => new URL(f.url()).pathname === '/sandbox');
 
 const CONFIG = readFileSync(new URL('../js/config.js', import.meta.url), 'utf8') + "\nApp.config.builder = { url: '/__ai' };\n";
 const game = (label, extra = '') => `<!DOCTYPE html><html><head><title>${label}</title><style>button{font-size:24px}</style></head><body>
@@ -79,12 +82,12 @@ test.describe('Build with AI', () => {
     await expect(page.locator('.bd-title small')).toContainText('2');
 
     // the sandbox has no access to the app
-    const leaked = await page.frames().find((f) => f.url().includes('sandbox.html')).evaluate(() => {
+    const leaked = await sandboxFrame(page).evaluate(() => {
       try { return String(window.parent.document.title); } catch (e) { return 'blocked'; }
     });
     expect(leaked).toBe('blocked');
     // and no network, also after the game wrote itself into the page (the meta policy in sandbox.html)
-    const net = await page.frames().find((f) => f.url().includes('sandbox.html')).evaluate(() =>
+    const net = await sandboxFrame(page).evaluate(() =>
       fetch('/js/config.js').then(() => 'reached', () => 'blocked'));
     expect(net).toBe('blocked');
     for (let i = errors.length - 1; i >= 0; i--) if (/config\.js.*Content Security Policy|Content Security Policy.*config\.js|Refused to connect/.test(errors[i])) errors.splice(i, 1); // the blocks just caused

@@ -11,6 +11,17 @@
   .ts-hint { font-size: 13px; color: var(--muted); text-align: center; }
   `;
   const W = 360, H = 560, BH = 26, BASE = 200, FLOOR = 70, PERFECT = 5;
+  /* Sandbox values (docs/game-contract.md). The block moves at most 1300 px/s × 0.05 s per frame and the drop is a tap,
+     so there is nothing to tunnel through; the base stays narrower than the field. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'speed', name: T('Start speed', 'Beginsnelheid'), desc: T('How fast the first blocks slide.', 'Hoe snel de eerste blokken schuiven.'), min: 50, max: 400, step: 10, def: 150, fmt: pct(150) },
+    { key: 'ramp', name: T('Speed-up', 'Versnelling'), desc: T('How much faster every next block is.', 'Hoeveel sneller elk volgend blok is.'), min: 0, max: 20, step: 0.5, def: 6.5, fmt: pct(6.5) },
+    { key: 'top', name: T('Top speed', 'Topsnelheid'), min: 150, max: 1000, step: 10, def: 390, fmt: pct(390) },
+    { key: 'perfect', name: T('Perfect margin', 'Marge voor perfect'), desc: T('How close is close enough for a perfect.', 'Hoe dichtbij genoeg is voor een perfect.'), min: 0, max: 4, step: 0.1, def: 1, fmt: pct(1) },
+    { key: 'regrow', name: T('Growth after perfects', 'Groei na perfects'), desc: T('How much a block grows back after three perfects in a row.', 'Hoeveel een blok terug groeit na drie keer perfect op rij.'), min: 0, max: 60, step: 2, def: 12, fmt: (v) => v + ' px' },
+    { key: 'base', name: T('Base width', 'Breedte van de basis'), min: 60, max: 340, step: 10, def: BASE, restart: true, fmt: pct(BASE) },
+  ];
 
   App.register({
     id: 'tower-stack', name: T('Tower Stack', 'Torenbouwer'), cat: 'arcade',
@@ -40,6 +51,8 @@
       { id: 'perfect8', name: T('Steady hand', 'Vaste hand'), desc: T('Get 8 perfects in a row.', 'Haal 8 keer achter elkaar perfect.'), icon: 'flame', test: (e) => e.data && e.data.bestRun >= 8 },
     ],
     css,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') }],
     mount(root, ctx) {
       const { h } = ctx;
       // difficulty: speed of the blocks and how precise a perfect must be (daily/duel without it: normal)
@@ -57,7 +70,8 @@
       const hue0 = ctx.rand(360);
       const color = (i, l) => `hsl(${(hue0 + i * 8) % 360}, 62%, ${l || 60}%)`;
       // the stack: { x, w } from the bottom up; the first is the base
-      const stack = [{ x: (W - BASE) / 2, w: BASE }];
+      const base = ctx.tune('base'); // the widest a block can grow back to
+      const stack = [{ x: (W - base) / 2, w: base }];
       let cur = null, falling = [], sparks = [], state = 'ready', run = 0, bestRun = 0, perfects = 0, cam = 0, flash = 0;
       const clouds = Array.from({ length: 7 }, (_, i) => ({ x: ctx.rand(W), y: 140 + i * 210 + ctx.rand(80), s: 0.7 + ctx.rng.next() * 0.6, v: 6 + ctx.rand(10) }));
       const stars = Array.from({ length: 60 }, () => ({ x: ctx.rand(W), y: ctx.rand(H), r: 0.6 + ctx.rng.next() * 1.2 }));
@@ -65,8 +79,7 @@
       function spawn() {
         const top = stack[stack.length - 1], n = stack.length;
         const fromLeft = n % 2 === 0;
-        const speed = Math.min(390, 150 + n * 6.5) * DIFF.speed;
-        cur = { x: fromLeft ? -top.w : W, w: top.w, dir: fromLeft ? 1 : -1, speed };
+        cur = { x: fromLeft ? -top.w : W, w: top.w, dir: fromLeft ? 1 : -1, n };
       }
       const yOf = (i) => H - FLOOR - (i + 1) * BH; // world y of layer i (0 = base)
 
@@ -81,10 +94,10 @@
         const top = stack[stack.length - 1];
         const dx = cur.x - top.x;
         const layer = stack.length;
-        if (Math.abs(dx) <= DIFF.perfect) {
+        if (Math.abs(dx) <= DIFF.perfect * ctx.tune('perfect')) {
           run++; perfects++; bestRun = Math.max(bestRun, run);
           let w = top.w, x = top.x;
-          if (run >= 3 && w < BASE) { const grow = Math.min(12, BASE - w); w += grow; x -= grow / 2; }
+          if (run >= 3 && w < base) { const grow = Math.min(ctx.tune('regrow'), base - w); w += grow; x -= grow / 2; }
           stack.push({ x, w });
           flash = 1;
           for (let k = 0; k < 14; k++) sparks.push({ x: x + w / 2, y: yOf(layer) + BH / 2, vx: (Math.cos(k / 14 * Math.PI * 2)) * (90 + ctx.rand(60)), vy: Math.sin(k / 14 * Math.PI * 2) * (60 + ctx.rand(40)), life: 0.6 });
@@ -132,7 +145,8 @@
 
       ctx.loop((dt) => {
         if (state === 'play' && cur) {
-          cur.x += cur.dir * cur.speed * dt;
+          // the speed is read every frame, so the Sandbox sliders apply at once
+          cur.x += cur.dir * Math.min(ctx.tune('top'), ctx.tune('speed') + cur.n * ctx.tune('ramp')) * DIFF.speed * dt;
           const lim = W * 0.08;
           if (cur.x > W - cur.w + lim) { cur.x = W - cur.w + lim; cur.dir = -1; }
           if (cur.x < -lim) { cur.x = -lim; cur.dir = 1; }

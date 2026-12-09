@@ -74,6 +74,15 @@
     return m;
   }
   const RACE = { easy: 60, normal: 150, hard: 330 };
+  /* Sandbox values (docs/game-contract.md). They only shape the easy, normal and hard fields: levels and made fields keep
+     their own size and mines. Mines are capped so the first square can always open a 3×3 patch at the default zone. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'grow', name: T('Field size', 'Veldgrootte'), desc: T('Squares added to (or taken from) the width and height of the field.', 'Vakjes erbij (of eraf) in de breedte en hoogte van het veld.'), min: -4, max: 4, step: 1, def: 0, restart: true, fmt: (v) => (v > 0 ? '+' : '') + v },
+    { key: 'dens', name: T('Mines', 'Mijnen'), desc: T('How many mines, compared to the normal field.', 'Hoeveel mijnen, vergeleken met het gewone veld.'), min: 0.4, max: 2, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+    { key: 'zone', name: T('Safe start', 'Veilige start'), desc: T('How far around your first square there are no mines: 0 only the square itself, 2 a patch of 5 by 5.', 'Hoe ver rond je eerste vakje geen mijnen liggen: 0 alleen het vakje zelf, 2 een stuk van 5 bij 5.'), min: 0, max: 2, step: 1, def: 1, restart: true },
+    { key: 'race', name: T('Race time', 'Racetijd'), desc: T('The time for a time race.', 'De tijd voor een tijdrace.'), min: 0.3, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+  ];
 
   /* ---------- Make: a minefield of your own (js/core/creator.js) ----------
      data: { v: 1, w: 5..16, h: 5..16, mines: [cells], holes: [cells that don't exist], start: the cell that is open at the start }
@@ -344,7 +353,8 @@
     id: 'minesweeper', name: T('Minesweeper', 'Mijnenveger'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the field size, the number of mines, the safe start and the race time.', 'Zandbak: speel met de veldgrootte, het aantal mijnen, de veilige start en de racetijd.') }],
     tutorial: {
       options: { level: 'easy', mode: 'noguess', shape: 'rect' },
       seed: 909,
@@ -356,6 +366,7 @@
         { target: '.g-bar', text: T('The counter shows how many mines are left. Now clear the rest of the field!', 'De teller laat zien hoeveel mijnen er nog over zijn. Ruim nu de rest van het veld!') },
       ],
     },
+    tune: TUNE,
     desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,
@@ -409,15 +420,20 @@
       const level = custom ? 'custom' : LV[lvOpt] ? lvOpt : 'easy';
       const shape = made ? 'rect' : custom ? ctx.option('shape', 'rect') : variant(ctx, 'shape', 'rect', Object.keys(SHAPES));
       const mode = made ? 'noguess' : custom ? ctx.option('mode', 'noguess') : variant(ctx, 'mode', 'classic', ['classic', 'noguess', 'race']);
-      const W = made ? made.w : custom ? ctx.option('w', 9) : LV[level][0], H = made ? made.h : custom ? ctx.option('h', 9) : LV[level][1];
+      const grow = made || custom ? 0 : ctx.tune('grow'); // 5×5 up to 20×20: still fits a phone, the cells just get small
+      const W = made ? made.w : custom ? ctx.option('w', 9) : LV[level][0] + grow, H = made ? made.h : custom ? ctx.option('h', 9) : LV[level][1] + grow;
       const total = W * H;
       const hole = made ? made.hole : shapeMask(shape, W, H);
       const holes = hole.reduce((a, b) => a + b, 0);
-      const M = made ? made.mines.length : custom ? ctx.option('mines', 10) : Math.max(4, Math.round(LV[level][2] * (total - holes) / total));
+      // the level's density (times the Sandbox's), at most all squares but a 3×3 patch, so a safe first square always fits
+      const M = made ? made.mines.length : custom ? ctx.option('mines', 10)
+        : Math.min(Math.max(4, Math.round(LV[level][2] * ctx.tune('dens') * (total - holes) / (LV[level][0] * LV[level][1]))), Math.max(1, total - holes - 9));
       const label = made ? T('this field', 'dit veld') : custom ? 'level ' + ctx.session.level : LV[level][3];
       const safeTotal = total - holes - M;
       const fair = mode === 'noguess' || custom;
-      const limit = mode === 'race' ? (custom ? ctx.option('limit', 120) : RACE[level]) : 0;
+      const baseLimit = mode === 'race' ? (custom ? ctx.option('limit', 120) : RACE[level]) : 0;
+      const raceLimit = () => Math.max(5, Math.round(baseLimit * ctx.tune('race'))); // read every second: the slider works at once
+      const limit = baseLimit ? raceLimit() : 0;
       const mine = new Uint8Array(total), open = new Uint8Array(total), flag = new Uint8Array(total), num = new Uint8Array(total);
       let placed = false, over = false, flagMode = false, opened = 0, flags = 0, cur = -1;
 
@@ -435,16 +451,16 @@
       const raceEl = limit ? h('div', { class: 'ms-race' }, h('i', { style: { width: '100%' } })) : null;
       const timer = ctx.timer((s) => {
         if (!limit) return bar.set('t', ctx.fmtTime(s));
-        const left = Math.max(0, limit - s);
+        const lim = raceLimit(), left = Math.max(0, lim - s);
         bar.set('t', ctx.fmtTime(left));
-        raceEl.firstChild.style.width = (left / limit) * 100 + '%';
+        raceEl.firstChild.style.width = (left / lim) * 100 + '%';
         raceEl.classList.toggle('low', left <= 10);
         if (left <= 0 && !over) timeUp();
       });
       const seg = custom || made ? null : ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'easy');
       const modeSeg = variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['noguess', T('No guessing', 'Geen gok')], ['race', T('Time race', 'Tijdrace')]], 'classic');
       const shapeSeg = variantSeg(ctx, 'shape', Object.entries(SHAPES), 'rect');
-            const board = h('div', { class: 'ms board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
+            const board = h('div', { class: 'ms board', role: 'grid', 'aria-label': T('Minefield ' + W + ' by ' + H, 'Mijnenveld ' + W + ' bij ' + H), style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 16 ? 3.8 : W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
       const cells = ctx.range(total).map((i) => {
         const r = (i / W) | 0, c = i % W, ds = { i, k: (r + c) % 2 };
         if ((r * r * 5 + c * c * 3 + r * c * 7 + c) % 7 === 0) ds.g = 1;
@@ -466,7 +482,11 @@
 
       function placeOnce(safe) {
         mine.fill(0);
-        const avoid = new Set([safe, ...nb(safe)]);
+        const zone = ctx.tune('zone'), sr = (safe / W) | 0, sc = safe % W, avoid = new Set([safe]);
+        for (let dr = -zone; dr <= zone; dr++) for (let dc = -zone; dc <= zone; dc++) {
+          const rr = sr + dr, cc = sc + dc;
+          if (rr >= 0 && rr < H && cc >= 0 && cc < W) avoid.add(rr * W + cc);
+        }
         let pool = ctx.range(total).filter((i) => !avoid.has(i) && !hole[i]);
         if (pool.length < M) pool = ctx.range(total).filter((i) => i !== safe && !hole[i]);
         ctx.shuffle(pool).slice(0, M).forEach((i) => (mine[i] = 1));

@@ -8,7 +8,7 @@
   .sp::before { content: ""; position: absolute; inset: clamp(9px, 2.8vw, 14px); border-radius: 8px; border: 2px solid var(--ill-ink); background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); box-shadow: inset 0 4px 0 rgba(0, 0, 0, .3); }
   .sp-in { position: absolute; inset: clamp(14px, 4.2vw, 20px); }
   .sp-t { all: unset; box-sizing: border-box; position: absolute; left: 0; top: 0; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); height: calc((100% - (var(--n) - 1) * var(--g)) / var(--n));
-    transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform .14s var(--ease), background .3s, color .3s; cursor: pointer;
+    transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform var(--sp-glide, .14s) var(--ease), background .3s, color .3s; cursor: pointer;
     display: grid; place-items: center; border-radius: 7px; border: 2px solid var(--ill-ink); background: var(--sp-grain), var(--p-wood);
     box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--p-wood-d) 80%, transparent), inset 0 2px 0 rgba(255, 240, 210, .45);
     font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ill-ink); font-size: calc(36cqw / var(--n)); text-shadow: 0 1.5px 0 rgba(255, 240, 210, .55); }
@@ -53,6 +53,15 @@
   const VARS = [['std', T('Numbers', 'Getallen')], ['col', T('Colours', 'Kleuren')], ['pic', T('Picture', 'Plaatje')], ['lim', T('Move limit', 'Zettenlimiet')]];
   const LIMIT = { 3: 70, 4: 220, 5: 550 };
   const FAIR = { 3: 30, 4: 90, 5: 200 };
+  const SHUFFLE = { 3: 120, 4: 400, 5: 800 };
+  /* Sandbox values (docs/game-contract.md). The shuffle is still made of random legal moves from the solved puzzle, so
+     every shuffle stays solvable. glide is a feel setting: only how fast a tile slides on screen, not the moves. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'mix', name: T('Shuffle', 'Schudden'), desc: T('How many random moves shuffle the puzzle, compared to normal.', 'Met hoeveel willekeurige zetten de puzzel geschud wordt, vergeleken met normaal.'), min: 0.05, max: 3, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+    { key: 'lim', name: T('Move limit', 'Zettenlimiet'), desc: T('How many moves you get in the Move limit variant.', 'Hoeveel zetten je krijgt in de variant Zettenlimiet.'), min: 0.3, max: 3, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'glide', name: T('Slide speed', 'Schuiftijd'), desc: T('How long a tile takes to slide on screen.', 'Hoe lang een tegel over het scherm schuift.'), min: 0, max: 400, step: 10, def: 140, feel: true, fmt: (v) => v + ' ms' },
+  ];
   const vOpt = (ctx, k, d) => { const v = ctx.locked ? ((ctx.session.options || {})[k] ?? d) : ctx.setting(k, d); if (v !== d) ctx.option(k, v); return v; };
   const lvOpt = (ctx, k, d) => (ctx.locked && k in (ctx.session.options || {}) ? ctx.option(k, d) : d);
 
@@ -294,7 +303,9 @@
     id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how far the puzzle is shuffled and the move limit. The slide speed is under the gear.', 'Zandbak: speel met hoe ver de puzzel geschud is en de zettenlimiet. De schuiftijd staat onder het tandwiel.') }],
+    tune: TUNE,
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
     daily: true,
@@ -361,7 +372,10 @@
       let n = made ? made.n : isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
       if (![3, 4, 5].includes(n)) n = 4;
       const kind = made ? made.kind : isLevel ? lvOpt(ctx, 'kind', 'num') : v === 'col' ? 'col' : v === 'pic' ? 'pic' : 'num';
-      const limit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
+      const baseLimit = made || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'lim' ? LIMIT[n] : 0;
+      let limit = baseLimit; // read again before every move: the Sandbox slider works at once
+      const readLimit = () => { limit = baseLimit ? Math.max(1, Math.round(baseLimit * ctx.tune('lim'))) : 0; };
+      readLimit();
       const total = n * n;
       // pos[tile] = cell; tile 0 = the gap
       let grid = made ? made.start.slice() : ctx.range(total).map((i) => (i + 1) % total); // cell → tile
@@ -370,7 +384,7 @@
       // shuffle with random legal moves from the solved state
       let gap = grid.indexOf(0), prev = -1;
       const neighbours = (c) => { const r = (c / n) | 0, k = c % n, o = []; if (r > 0) o.push(c - n); if (r < n - 1) o.push(c + n); if (k > 0) o.push(c - 1); if (k < n - 1) o.push(c + 1); return o; };
-      const steps = made ? 0 : isLevel ? lvOpt(ctx, 'steps', 20) : { 3: 120, 4: 400, 5: 800 }[n];
+      const steps = made ? 0 : isLevel ? lvOpt(ctx, 'steps', 20) : Math.max(1, Math.round(SHUFFLE[n] * ctx.tune('mix')));
       for (let s = 0; !made && (s < steps || solvedNum()); s++) {
         const opts = neighbours(gap).filter((c) => c !== prev);
         const c = ctx.pick(opts);
@@ -407,6 +421,8 @@
       else if (kind === 'col') goalEl = h('div', { class: 'sp-goal' }, h('div', { class: 'mini', style: { gridTemplateColumns: `repeat(${n}, 1fr)` } }, ctx.range(total).map((c) => h('i', { style: { background: c === total - 1 ? 'transparent' : COLORS[colorOfCell(c)] } }))), h('span', null, T('Recreate this pattern, with the gap at the bottom right', 'Leg dit patroon, met het gat rechtsonder')));
 
       function render() {
+        readLimit();
+        board.style.setProperty('--sp-glide', ctx.tune('glide') / 1000 + 's');
         let ok = 0;
         grid.forEach((t, c) => {
           if (!t) return;

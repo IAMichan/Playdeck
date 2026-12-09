@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
 
 const stats = (page) => page.evaluate(() => App.progress.stats());
 const packFrame = (page) => page.frameLocator('iframe.pack-frame');
-const frameOf = (page) => page.frames().find((f) => f.url().endsWith('/pack.html'));
+const frameOf = (page) => page.frames().find((f) => new URL(f.url()).pathname === '/pack'); // pack.html, served at /pack like the host does
 
 async function installFromFile(page) {
   await page.goto('/#/packs');

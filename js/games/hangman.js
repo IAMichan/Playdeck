@@ -13,6 +13,14 @@
   };
   const variantSeg = (ctx, k, opts, d) => ctx.mode !== 'solo' ? null : ctx.choice(opts, (opts.find((o) => o[0] === ctx.setting(k, d)) || [d])[0], (nv) => { ctx.setSetting(k, nv); ctx.clearSave(); ctx.restart(); }, k);
   const RACE = 60;
+  /* Sandbox values (docs/game-contract.md). The word lengths cover both word lists (Dutch 6 to 12 letters, English 4 to
+     13), so the defaults pick from every word, as before. Levels, your own words and playing together keep their rules. */
+  const TUNE = [
+    { key: 'lives', name: T('Lives', 'Levens'), desc: T('Mistakes before the gallows is finished (Strict keeps six).', 'Fouten voordat de galg af is (Streng houdt er zes).'), min: 1, max: 20, step: 1, def: MAX, restart: true },
+    { key: 'race', name: T('Time race', 'Tijdrace'), desc: T('Seconds per word in the Time race variant.', 'Seconden per woord in de variant Tijdrace.'), min: 10, max: 180, step: 5, def: RACE, restart: true, fmt: (v) => v + ' s' },
+    { key: 'minLen', name: T('Shortest word', 'Kortste woord'), min: 4, max: 12, step: 1, def: 4, restart: true, fmt: (v) => T(v + ' letters', v + ' letters') },
+    { key: 'maxLen', name: T('Longest word', 'Langste woord'), min: 6, max: 13, step: 1, def: 13, restart: true, fmt: (v) => T(v + ' letters', v + ' letters') },
+  ];
 
   // Levels: longer words, fewer lives, no category hint and finally against the clock.
   const WORLDS = [[T('Practice', 'Oefenen'), 1], [T('Advanced', 'Gevorderd'), 13], [T('Long words', 'Lange woorden'), 25], [T('Blind', 'Blind'), 37], [T('Against the clock', 'Tegen de klok'), 49]];
@@ -201,7 +209,9 @@
     id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with lives, the time race and word lengths.', 'Zandbak: speel met levens, de tijdrace en woordlengtes.') }],
+    tune: TUNE,
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
     daily: true,
@@ -252,10 +262,12 @@
       let total = 0;
       const lvl = duo || isLevel ? 'all' : ctx.option('lvl', 'all');
       const mode = duo || isLevel ? 'classic' : variant(ctx, 'mode', 'classic', ['classic', 'blind', 'strict', 'race']);
-      const LIVES = custom ? custom.lives : isLevel ? ctx.option('lives', MAX) : mode === 'strict' ? 6 : MAX;
+      const LIVES = custom ? custom.lives : isLevel ? ctx.option('lives', MAX) : mode === 'strict' ? 6 : duo ? MAX : ctx.tune('lives');
       const BLIND = isLevel ? !!ctx.option('blind', 0) : mode === 'blind';
-      const TIME = isLevel ? ctx.option('time', 0) : mode === 'race' ? RACE : 0;
-      const minL = isLevel ? ctx.option('minLen', 6) : 0, maxL = isLevel ? ctx.option('maxLen', 12) : 99;
+      const TIME = isLevel ? ctx.option('time', 0) : mode === 'race' ? ctx.tune('race') : 0;
+      // the Sandbox's lengths, in either order; the defaults (4 to 13) let every word through
+      const tl = [ctx.tune('minLen'), ctx.tune('maxLen')].sort((a, b) => a - b);
+      const minL = isLevel ? ctx.option('minLen', 6) : tl[0], maxL = isLevel ? ctx.option('maxLen', 12) : tl[1];
       // The language is fixed in daily/duel, so everyone gets the same words.
       const CATS = ctx.option('lang', App.lang) === 'nl' ? CATS_NL : CATS_EN;
       const pool = [];
@@ -265,6 +277,8 @@
         if (w.length < minL || w.length > maxL) continue;
         pool.push([w, cat]);
       }
+      // Sandbox lengths that rule out every word of this variant (Short with long words only): then any length goes
+      if (!pool.length) for (const cat in CATS) for (const w of CATS[cat].split(' ')) if (lvl === 'all' || (lvl === 'short') === (w.length <= 8)) pool.push([w, cat]);
       const seg = duo || isLevel || custom ? null : ctx.optionSeg('lvl', [['all', T('All words', 'Alle woorden')], ['short', T('Short', 'Kort')], ['long', T('Long', 'Lang')]], 'all');
       const modeSeg = duo ? null : variantSeg(ctx, 'mode', [['classic', T('Classic', 'Klassiek')], ['blind', T('Blind', 'Blind')], ['strict', T('Strict', 'Streng')], ['race', T('Time race', 'Tijdrace')]], 'classic');
 
@@ -290,7 +304,7 @@
         ctx.on(word, 'keydown', (e) => { if (e.key === 'Enter') go(); });
         ctx.on(hint, 'keydown', (e) => { if (e.key === 'Enter') go(); });
         const setupEl = h('div', { class: 'hm-setup' },
-          h('h3', null, p1.avatar + ' ' + p1.name + T(', think of a word', ', bedenk een woord')),
+          h('h3', null, App.profile.who(p1, 26), T(', think of a word', ', bedenk een woord')),
           h('p', null, T(p2.name + ' looks away for a moment. Then ' + p2.name + ' guesses the word.', p2.name + ' kijkt even niet. Daarna raadt ' + p2.name + ' het woord.')),
           h('label', null, T('Secret word', 'Geheim woord'), word), h('label', null, T('Hint', 'Hint'), hint), err,
           h('button', { class: 'btn primary block', onclick: go }, T('Pass to ' + p2.name, 'Geef door aan ' + p2.name)));

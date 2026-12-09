@@ -60,6 +60,15 @@
 
   /* ---------- board ---------- */
   const N = 11, MID = 5, CENTER = MID * N + MID, RACK = 7, BINGO = 40, MAXW = 7, IDLE_END = 4;
+  /* Sandbox values (docs/game-contract.md). The rules are pure, so setup() copies them into the state (options.tune, see
+     js/core/turnbased.js); a state without them (an older saved match) plays with the defaults. */
+  const pct = (v) => v + '%';
+  const TUNE = [
+    { key: 'bingo', name: T('Full rack bonus', 'Bonus volle rek'), desc: T('Extra points for playing all seven letters in one turn.', 'Extra punten als je alle zeven letters in één beurt legt.'), min: 0, max: 100, step: 5, def: BINGO, restart: true },
+    { key: 'bag', name: T('Letters in the bag', 'Letters in de zak'), desc: T('Compared with the normal bag: a shorter or a longer game.', 'Vergeleken met de normale zak: een korter of langer potje.'), min: 50, max: 200, step: 10, def: 100, restart: true, fmt: pct },
+    { key: 'idle', name: T('Turns without a word', 'Beurten zonder woord'), desc: T('Passes or swaps in a row that end the game.', 'Keren passen of ruilen op rij waarna het spel stopt.'), min: 2, max: 10, step: 1, def: IDLE_END, restart: true },
+  ];
+  const bingoOf = (s) => s.bingo ?? BINGO;
   // Own layout, symmetric in every direction. d = 2L, t = 3L, D = 2W, T = 3W, * = start (2W).
   const LAYOUT = ['t..D.T.D..t', '.D..d.d..D.', '..t..d..t..', 'D..d...d..D', '.d..D.D..d.', 'T.d..*..d.T'];
   const BONUS = [];
@@ -82,7 +91,7 @@
 
   /** Check and score a play. tiles = [[r, c, ch]], code = content language.
       Returns { err } or { words: [{ w, p }], pts, bingo }. */
-  function evalPlay(b, tiles, first, code) {
+  function evalPlay(b, tiles, first, code, bonus = BINGO) {
     if (!tiles.length) return { err: T('Place a tile first', 'Leg eerst een letter') };
     const L = lang(code), DSET = L.set;
     const put = new Map();
@@ -132,12 +141,12 @@
       pts += sum * mul;
     }
     const bingo = tiles.length === RACK;
-    if (bingo) pts += BINGO;
+    if (bingo) pts += bonus;
     return { words: out, pts, bingo };
   }
 
   function clone(s) {
-    return { lang: s.lang, b: s.b.slice(), bag: s.bag.slice(), racks: s.racks.map((r) => r.slice()), sc: s.sc.slice(), turn: s.turn, idle: s.idle, over: s.over, rest: s.rest, log: s.log, top: s.top.slice(), bingos: s.bingos.slice(), plays: s.plays };
+    return { lang: s.lang, b: s.b.slice(), bag: s.bag.slice(), racks: s.racks.map((r) => r.slice()), sc: s.sc.slice(), turn: s.turn, idle: s.idle, over: s.over, rest: s.rest, log: s.log, top: s.top.slice(), bingos: s.bingos.slice(), plays: s.plays, bingo: s.bingo, idleEnd: s.idleEnd };
   }
   function refill(s, p) { while (s.racks[p].length < RACK && s.bag.length) s.racks[p].push(s.bag.pop()); }
   function finish(s) {
@@ -151,12 +160,14 @@
   const rules = {
     setup(rng, options) {
       const code = langOf(options && options.lang), BAG = LANGS[code].bag;
+      const tu = (options && options.tune) || {}, bagPct = tu.bag ?? 100; // at 100% every letter as often as in BAG
       const bag = [];
-      for (const ch of Object.keys(BAG)) for (let k = 0; k < BAG[ch]; k++) bag.push(ch);
+      for (const ch of Object.keys(BAG)) for (let k = 0, n = Math.max(1, Math.round((BAG[ch] * bagPct) / 100)); k < n; k++) bag.push(ch);
       rng.shuffle(bag);
       const racks = [[], []];
       for (let k = 0; k < RACK; k++) for (let p = 0; p < 2; p++) racks[p].push(bag.pop());
-      return { lang: code, b: Array(N * N).fill(null), bag, racks, sc: [0, 0], turn: 0, idle: 0, over: false, rest: null, log: null, top: [0, 0], bingos: [0, 0], plays: 0 };
+      return { lang: code, b: Array(N * N).fill(null), bag, racks, sc: [0, 0], turn: 0, idle: 0, over: false, rest: null, log: null, top: [0, 0], bingos: [0, 0], plays: 0,
+        bingo: tu.bingo ?? BINGO, idleEnd: tu.idle ?? IDLE_END };
     },
     moves: (s) => (s.over ? [] : [{ pass: true }]),
     /** Is this move allowed? For own moves and the opponent's moves (open move space). */
@@ -169,14 +180,14 @@
         if (!m.w.length || m.w.length > RACK || !m.w.every(okTile)) return false;
         const tiles = m.w.map((t) => [t[0], t[1], isBlank(t[2]) ? t[2].toUpperCase() : t[2]]);
         if (!takeFrom(rack, tiles.map(needOf))) return false;
-        return !evalPlay(s.b, tiles, isEmpty(s.b), s.lang).err;
+        return !evalPlay(s.b, tiles, isEmpty(s.b), s.lang, bingoOf(s)).err;
       }
       return false;
     },
     apply(s0, m) {
       const s = clone(s0), p = s.turn;
       if (m.w) {
-        const ev = evalPlay(s.b, m.w, isEmpty(s.b), s.lang);
+        const ev = evalPlay(s.b, m.w, isEmpty(s.b), s.lang, bingoOf(s));
         for (const [r, c, ch] of m.w) s.b[r * N + c] = ch;
         s.racks[p] = takeFrom(s.racks[p], m.w.map(needOf)) || s.racks[p];
         refill(s, p);
@@ -198,7 +209,7 @@
         s.idle++;
         s.log = { p, a: 'pass' };
       }
-      if (!s.over && s.idle >= IDLE_END) finish(s);
+      if (!s.over && s.idle >= (s.idleEnd || IDLE_END)) finish(s);
       s.turn = 1 - p;
       return s;
     },
@@ -339,7 +350,7 @@
             else tiles.push([r, c, ch]);
           }
           if (!ok) continue;
-          const ev = evalPlay(b, tiles, first, s.lang);
+          const ev = evalPlay(b, tiles, first, s.lang, bingoOf(s));
           if (ev.err) continue;
           out.push({ m: { w: tiles }, pts: ev.pts, blanks: bl, n: tiles.length });
         }
@@ -377,6 +388,8 @@
     undo: false,
     id: 'word-board', name: T('Word Board', 'Woordbord'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the full rack bonus, the number of letters, and when the game stops.', 'Zandbak: speel met de bonus voor een volle rek, het aantal letters en wanneer het spel stopt.') }],
+    tune: TUNE,
     desc: T('Place letters on the board and cross words with your opponent.', 'Leg letters op het bord en kruis woorden met je tegenstander.'),
     tags: T('words letters crossword board game tiles rack', 'woorden letters kruiswoord bordspel tegels rek'),
     badge: T('New', 'Nieuw'),
@@ -558,7 +571,7 @@
         function preview() {
           if (!pending.length) return null;
           const s = api.state;
-          return evalPlay(s.b, pending.map((p) => [Math.floor(p.i / N), p.i % N, p.ch]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), isEmpty(s.b), s.lang);
+          return evalPlay(s.b, pending.map((p) => [Math.floor(p.i / N), p.i % N, p.ch]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), isEmpty(s.b), s.lang, bingoOf(s));
         }
 
         function drawBoard(s) {
@@ -587,7 +600,7 @@
           const p = info.players[s.turn];
           rackEl.style.display = 'none';
           actions.replaceChildren(h('div', { class: 'wb-cover', style: { '--pc': p.color } },
-            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('div', { class: 'av' }, App.profile.art(p.avatar) || p.name.charAt(0)),
             h('h3', null, T('Pass the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, T('Only ' + p.name + ' may see the letters now.', 'Alleen ' + p.name + ' mag nu de letters zien.')),
             h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; draw(); } }, T('Show my letters', 'Toon mijn letters'))));
@@ -670,7 +683,7 @@
             const pv = preview();
             if (!pv) note.replaceChildren(h('b', null, T('Your turn.', 'Jij bent aan zet.')), sel != null ? T(' Tap a square.', ' Tik een vakje.') : T(' Pick a letter and tap a square.', ' Kies een letter en tik een vakje.'));
             else if (pv.err) note.replaceChildren(h('span', { class: 'bad' }, pv.err));
-            else note.replaceChildren(pv.words.map((w) => w.w.toUpperCase() + ' ' + w.p).join(' + ') + (pv.bingo ? T(' + full rack ', ' + volle rek ') + BINGO : '') + ' = ', h('b', null, pv.pts + T(pv.pts === 1 ? ' point' : ' points', ' punten')));
+            else note.replaceChildren(pv.words.map((w) => w.w.toUpperCase() + ' ' + w.p).join(' + ') + (pv.bingo ? T(' + full rack ', ' + volle rek ') + bingoOf(s) : '') + ' = ', h('b', null, pv.pts + T(pv.pts === 1 ? ' point' : ' points', ' punten')));
           } else {
             const p = info.players[s.turn];
             note.replaceChildren(h('b', null, p.name), p.ai ? T(' is thinking…', ' denkt na…') : T("'s turn.", ' is aan zet.'));

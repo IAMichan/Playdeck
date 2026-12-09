@@ -46,6 +46,14 @@
     [S(['#..', '###']), 1], [S(['..#', '###']), 1], [S(['###', '#..']), 1], [S(['###', '..#']), 1],
   ];
   const BAG = []; SHAPES.forEach(([, w], i) => { for (let k = 0; k < w; k++) BAG.push(i); });
+  /* Sandbox values (docs/game-contract.md). Made puzzles keep the 8×8 board and three blocks. From 5×5 up every block
+     (the longest is 5) fits on an empty board, so a game never starts stuck. */
+  const TUNE = [
+    { key: 'size', name: T('Board size', 'Bordgrootte'), min: 5, max: 12, step: 1, def: 8, restart: true, fmt: (v) => v + '×' + v },
+    { key: 'tray', name: T('Blocks per round', 'Blokken per ronde'), desc: T('How many blocks you get at a time.', 'Hoeveel blokken je tegelijk krijgt.'), min: 1, max: 4, step: 1, def: 3, restart: true },
+    { key: 'pts', name: T('Points per line', 'Punten per lijn'), desc: T('The base score for a cleared line; more lines at once and combos multiply it.', 'De basisscore voor een weggespeelde lijn; meer lijnen tegelijk en combo\'s vermenigvuldigen die.'), min: 0, max: 50, step: 5, def: 10 },
+    { key: 'wipe', name: T('Clean slate bonus', 'Bonus schone lei'), desc: T('Extra points for emptying the whole board.', 'Extra punten als je het hele bord leeg maakt.'), min: 0, max: 1000, step: 50, def: 300 },
+  ];
   const dims = (cells) => [Math.max(...cells.map((c) => c[0])) + 1, Math.max(...cells.map((c) => c[1])) + 1];
 
   /* ---------- Make: a puzzle of your own (js/core/creator.js) ----------
@@ -273,7 +281,8 @@
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the blocks per round and the points for lines and a clean slate.', 'Zandbak: speel met de bordgrootte, de blokken per ronde en de punten voor lijnen en een schone lei.') }],
     tutorial: {
       seed: 2026,
       steps: [
@@ -284,6 +293,7 @@
         { target: '.bf-tray', text: T('Blocks cannot be rotated. When none of your blocks fits anywhere, the game is over. Good luck!', 'Blokken kun je niet draaien. Past geen van je blokken nog ergens, dan is het spel voorbij. Succes!') },
       ],
     },
+    tune: TUNE,
     desc: T('Drop blocks on the board and clear full rows and columns.', 'Zet blokken op het bord en maak rijen en kolommen vol.'),
     tags: 'blokken puzzel rijen kolommen blocks grid lines combo',
     daily: true,
@@ -314,11 +324,13 @@
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
+      // the board size and the blocks per round of this game (shadows the module's N: made puzzles stay 8×8 with three blocks)
+      const N = ctx.custom ? 8 : ctx.tune('size'), K = ctx.custom ? 3 : ctx.tune('tray'), TRAY = ctx.range(K);
       // Make: a puzzle someone made (fixed board, fixed blocks and a goal) instead of an endless game
       const damaged = (d) => !d || !Array.isArray(d.grid) || d.grid.length !== N * N || !Array.isArray(d.pieces) || !d.pieces.length || d.pieces.some((p) => !SHAPES[p]);
       const custom = ctx.custom && !damaged(ctx.custom) ? ctx.custom : null;
       let st = custom ? null : ctx.load();
-      const fresh = !st || !Array.isArray(st.grid) || st.grid.length !== N * N;
+      const fresh = !st || !Array.isArray(st.grid) || st.grid.length !== N * N || !Array.isArray(st.tray) || (st.tray.length && st.tray.length !== K);
       if (fresh) st = { grid: custom ? custom.grid.map((v) => (v >= 1 && v <= COLORS.length ? v : 0)) : Array(N * N).fill(0), tray: [], score: 0, combo: 0, maxCombo: 0, maxLines: 0, lines: 0, wipes: 0, draws: 0 };
       // a fixed draw sequence, so the same seed always gives the same blocks
       const draws = [];
@@ -330,10 +342,10 @@
         ? ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Blocks left', 'Blokken over'), value: custom.pieces.length }])
         : ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
       const cells = ctx.range(N * N).map(() => h('div', { class: 'bf-c' }));
-      const grid = h('div', { class: 'bf-grid' }, cells);
+      const grid = h('div', { class: 'bf-grid', style: { gridTemplateColumns: `repeat(${N}, 1fr)` } }, cells);
       const board = h('div', { class: 'bf-board', role: 'grid', 'aria-label': T('Board', 'Speelbord') }, grid);
-      const slots = [0, 1, 2].map((i) => h('div', { class: 'bf-slot', role: 'button', tabindex: 0, 'aria-label': T('Block ' + (i + 1), 'Blok ' + (i + 1)) }));
-      const tray = h('div', { class: 'bf-tray' }, slots);
+      const slots = TRAY.map((i) => h('div', { class: 'bf-slot', role: 'button', tabindex: 0, 'aria-label': T('Block ' + (i + 1), 'Blok ' + (i + 1)) }));
+      const tray = h('div', { class: 'bf-tray', style: { gridTemplateColumns: `repeat(${K}, 1fr)` } }, slots);
       const newBtn = custom ? ctx.btn(T('Start over', 'Opnieuw'), () => { if (!over) ctx.restart(); }, 'ghost', 'restart')
         : ctx.btn(T('New game', 'Nieuw spel'), () => { if (st.score && !over) end(T('Stopped', 'Gestopt')); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
       const goalEl = custom ? h('div', { class: 'bf-goal' }, custom.goal === 'place' ? T('Goal: place every block', 'Doel: plaats elk blok') : T('Goal: clear the whole board', 'Doel: maak het hele bord leeg')) : null;
@@ -355,11 +367,11 @@
       function refill() {
         if (custom) {
           // a fixed list of blocks, three at a time
-          st.tray = [0, 1, 2].map((k) => { const i = st.draws + k; return i < custom.pieces.length ? { s: custom.pieces[i], col: pieceCol(i) } : null; });
+          st.tray = TRAY.map((k) => { const i = st.draws + k; return i < custom.pieces.length ? { s: custom.pieces[i], col: pieceCol(i) } : null; });
           st.draws = Math.min(custom.pieces.length, st.draws + 3);
           return;
         }
-        st.tray = [0, 1, 2].map(() => { const [s, col] = draw(st.draws++); return { s, col }; });
+        st.tray = TRAY.map(() => { const [s, col] = draw(st.draws++); return { s, col }; });
       }
       const piecesLeft = () => (custom ? custom.pieces.length - st.draws + st.tray.filter(Boolean).length : 0);
 
@@ -435,13 +447,14 @@
         sh.forEach(([y, x]) => cells[(r + y) * N + c + x].classList.add('new'));
         if (lines) {
           st.combo++;
-          const gain = 10 * lines * lines + (st.combo > 1 ? 10 * (st.combo - 1) * lines : 0);
+          const pts = ctx.tune('pts'), gain = pts * lines * lines + (st.combo > 1 ? pts * (st.combo - 1) * lines : 0);
           st.score += gain; st.lines += lines;
           st.maxCombo = Math.max(st.maxCombo, st.combo); st.maxLines = Math.max(st.maxLines, lines);
           full.forEach((k) => { st.grid[k] = 0; cells[k].classList.add('clr'); });
           const wipe = st.grid.every((v) => !v);
-          if (wipe) { st.wipes++; st.score += 300; }
-          const label = wipe ? T('Clean slate! +300', 'Schone lei! +300') : (lines >= 3 ? T('Amazing!', 'Geweldig!') : lines === 2 ? T('Great!', 'Super!') : T('Nice!', 'Mooi!')) + (st.combo > 1 ? '  ×' + st.combo : '');
+          const bonus = ctx.tune('wipe');
+          if (wipe) { st.wipes++; st.score += bonus; }
+          const label = wipe ? T('Clean slate! +' + bonus, 'Schone lei! +' + bonus) : (lines >= 3 ? T('Amazing!', 'Geweldig!') : lines === 2 ? T('Great!', 'Super!') : T('Nice!', 'Mooi!')) + (st.combo > 1 ? '  ×' + st.combo : '');
           const fx = h('div', { class: 'bf-combo' }, label + '  +' + gain);
           board.appendChild(fx);
           ctx.timeout(() => fx.remove(), 950);

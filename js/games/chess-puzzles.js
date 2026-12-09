@@ -658,6 +658,18 @@
   @media (prefers-reduced-motion: reduce) { .cp-frame.shake, .ch-sq.bad::before, .ch-sq.hint-f::before, .ch-sq.hint-t::after, .cp-mate-tag { animation: none !important; } }
   `;
 
+  /* The values players may change (App.tune, docs/game-contract.md). The reply speed is a feel setting: the defence plays
+     the same move, only sooner or later. The rest only changes in the Sandbox. */
+  const NO_LIMIT = 11; // tries at the top of the slider: as many as you like, as in the real game
+  const TUNE = [
+    { key: 'count', name: T('Puzzles per set', 'Puzzels per reeks'), min: 1, max: 10, step: 1, def: 5, restart: true },
+    { key: 'tries', name: T('Tries per puzzle', 'Pogingen per puzzel'), desc: T('Out of tries: the puzzle shows the answer and counts for 0 points.', 'Pogingen op: de puzzel toont het antwoord en telt voor 0 punten.'), min: 1, max: NO_LIMIT, step: 1, def: NO_LIMIT, fmt: (v) => (v >= NO_LIMIT ? '∞' : String(v)) },
+    { key: 'hints', name: T('Hints per puzzle', 'Hints per puzzel'), desc: T('1 shows the piece to move, 2 also the square.', '1 toont het stuk dat moet zetten, 2 ook het veld.'), min: 0, max: 2, step: 1, def: 2 },
+    { key: 'mistakePts', name: T('Points off per mistake', 'Punten eraf per fout'), min: 0, max: 100, step: 5, def: 25 },
+    { key: 'hintPts', name: T('Points off per hint', 'Punten eraf per hint'), min: 0, max: 100, step: 5, def: 35 },
+    { key: 'reply', name: T('Reply speed', 'Snelheid van het antwoord'), desc: T('How long the defence waits before it answers your move.', 'Hoe lang de verdediging wacht voordat hij je zet beantwoordt.'), min: 100, max: 1500, step: 20, def: 380, feel: true, fmt: (v) => v / 1000 + ' s' },
+  ];
+
   App.register({
     id: 'chess-puzzles',
     needs: ['chess'], // uses App.chess: the loader loads chess.js first
@@ -666,7 +678,8 @@
     by: 'IAMichan',
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the puzzles per set, tries, hints and the points off. Under the gear: how fast the defence answers.', 'Zandbak: speel met het aantal puzzels, pogingen, hints en de strafpunten. Onder het tandwiel: hoe snel de verdediging antwoordt.') }],
     tutorial: {
       options: { level: 'm1' },
       seed: 2026,
@@ -678,6 +691,7 @@
         { target: '.cp-dots', text: T('A set has five puzzles. Each is worth 100 points, minus a little for every mistake or hint. Good luck!', 'Een reeks heeft vijf puzzels. Elke puzzel is 100 punten waard, min een beetje voor elke fout of hint. Succes!') },
       ],
     },
+    tune: TUNE,
     desc: T('Find the winning checkmate in 1, 2 or 3 moves.', 'Vind het winnende schaakmat in 1, 2 of 3 zetten.'),
     tags: 'chess puzzles tactics mate checkmate schaak schaakpuzzels mat schaakmat tactiek',
     badge: T('New', 'Nieuw'),
@@ -747,6 +761,7 @@
       const entryOf = (it) => (it.idx < 0 && custom ? [custom.fen, custom.line.join(' ')] : BANK[it.tier] && BANK[it.tier][it.idx]);
       const opt = ctx.option('level', 'mix');
       const levelNo = isLevel ? (ctx.option('puzzle', ctx.session.level || 1) | 0) : 0;
+      const N = ctx.tune('count'); // puzzles per set (5 outside the Sandbox)
 
       /** Build the puzzle list for this session deterministically from ctx.rng. */
       function buildSet() {
@@ -762,17 +777,19 @@
           ctx.shuffle(indices);
           return indices.slice(0, count).map((idx) => ({ tier, idx }));
         };
-        if (opt === 'm1') return pickN(1, 5);
-        if (opt === 'm2') return pickN(2, 5);
-        if (opt === 'm3') return pickN(3, 5);
-        // 'mix' (also the locked default for Daily & Duel): 2 M1 + 2 M2 + 1 M3
-        return pickN(1, 2).concat(pickN(2, 2), pickN(3, 1));
+        if (opt === 'm1') return pickN(1, N);
+        if (opt === 'm2') return pickN(2, N);
+        if (opt === 'm3') return pickN(3, N);
+        // 'mix' (also the locked default for Daily & Duel): 2 M1 + 2 M2 + 1 M3, in the same proportion for other counts
+        // (every pickN shuffles its whole tier, so the draws from ctx.rng don't depend on N)
+        const a = Math.round(N * 0.4), b = Math.round(N * 0.4);
+        return pickN(1, a).concat(pickN(2, b), pickN(3, N - a - b));
       }
 
       /* ---------- session state (with save/resume) ---------- */
       const saved = ctx.load();
       let canResume = !!(!custom && saved && saved.v === 1 && saved.opt === opt && saved.levelNo === levelNo
-        && Array.isArray(saved.set) && saved.set.length > 0 && saved.idx >= 0 && saved.idx < saved.set.length
+        && Array.isArray(saved.set) && saved.set.length > 0 && (isLevel || saved.set.length === N) && saved.idx >= 0 && saved.idx < saved.set.length
         && typeof saved.fen === 'string');
       if (canResume) {
         const it = saved.set[saved.idx];
@@ -790,6 +807,7 @@
       const dotState = canResume && Array.isArray(saved.dotState) ? saved.dotState.slice() : set.map(() => 0); // 0 todo, 1 clean, 2 with err/hint
       let m3Clean = canResume ? !!saved.m3Clean : false;
       let promoMate = canResume ? !!saved.promoMate : false;
+      let failed = canResume ? saved.failed | 0 : 0; // puzzles that ran out of tries (Sandbox)
 
       let pos = null;
       let attacker = 0; // 0 white, 1 black
@@ -870,7 +888,7 @@
         if (done) return;
         ctx.save({
           v: 1, opt, levelNo, set, idx, score, totalMistakes, totalHints,
-          puzzleMistakes, puzzleHints, dotState, m3Clean, promoMate,
+          puzzleMistakes, puzzleHints, dotState, m3Clean, promoMate, failed,
           fen: toFen(pos), rem, ply, lastMove,
         });
       }
@@ -992,7 +1010,7 @@
             return h('span', { class: 'cp-dot' + cls });
           }));
         }
-        hintBtn.disabled = busy || done || solvedNow;
+        hintBtn.disabled = busy || done || solvedNow || !ctx.tune('hints');
       }
 
       /* ---------- promotion picker ---------- */
@@ -1059,6 +1077,8 @@
           frame.classList.add('shake');
           draw(true);
           saveState();
+          const tries = ctx.tune('tries');
+          if (tries < NO_LIMIT && puzzleMistakes >= tries) failPuzzle();
           ctx.timeout(() => {
             if (badSq === m.t) badSq = -1;
             if (flashMsg && flashMsg.cls === 'bad') flashMsg = null;
@@ -1100,7 +1120,21 @@
           ctx.sfx.tap();
           draw(false);
           saveState();
-        }, 380);
+        }, ctx.tune('reply'));
+      }
+
+      /** Out of tries (Sandbox): show the winning move, then on to the next puzzle with 0 points. */
+      function failPuzzle() {
+        busy = true;
+        failed++;
+        dotState[idx] = 2;
+        hintMove = findHint(pos, rem, mainLine[ply] || null);
+        hintLvl = hintMove ? 2 : 0;
+        sel = -1;
+        const ans = hintMove ? ': ' + CH.sqName(hintMove.f) + ' → ' + CH.sqName(hintMove.t) : '';
+        flashMsg = { text: T('Out of tries', 'Pogingen op') + ans, cls: 'bad out' }; // not 'bad': the mistake's timeout leaves it be
+        draw(true);
+        ctx.timeout(() => { if (!done) advance(1); }, 1800);
       }
 
       function onSolved(withPromo) {
@@ -1114,7 +1148,7 @@
 
         const pts = isLevel
           ? (clean ? 300 : puzzleMistakes + puzzleHints === 1 ? 200 : 100)
-          : Math.max(20, 100 - puzzleMistakes * 25 - puzzleHints * 35);
+          : Math.max(20, 100 - puzzleMistakes * ctx.tune('mistakePts') - puzzleHints * ctx.tune('hintPts'));
         score += pts;
         dotState[idx] = clean ? 1 : 2;
         ctx.setStat('solved', ctx.stat('solved', 0) + 1);
@@ -1124,17 +1158,22 @@
         ctx.timeout(() => ctx.tone(880, 0.22, 'triangle', 0.07), 110);
         ctx.vibrate(20);
         draw(false);
+        advance(1050);
+      }
 
+      /** To the next puzzle after `wait` ms, or the end of the set. */
+      function advance(wait) {
+        const item = set[idx];
         if (idx + 1 < set.length) {
           const next = set[idx + 1];
           ctx.save({
             v: 1, opt, levelNo, set, idx: idx + 1, score, totalMistakes, totalHints,
-            puzzleMistakes: 0, puzzleHints: 0, dotState, m3Clean, promoMate,
+            puzzleMistakes: 0, puzzleHints: 0, dotState, m3Clean, promoMate, failed,
             fen: entryOf(next)[0], rem: next.tier, ply: 0, lastMove: null,
           });
           ctx.timeout(() => {
             if (!done) loadPuzzle(idx + 1, null);
-          }, 1050);
+          }, wait);
           return;
         }
 
@@ -1144,11 +1183,11 @@
         const maxScore = isLevel ? 300 : set.length * 100;
         ctx.timeout(() => {
           ctx.finish({
-            win: true,
+            win: failed < set.length,
             score,
             hints: totalHints,
-            data: { count: set.length, solved: set.length, mistakes: totalMistakes, hints: totalHints, m3Clean, promoMate },
-            title: isLevel || custom ? T('Checkmate!', 'Schaakmat!') : T('Set Complete!', 'Reeks voltooid!'),
+            data: { count: set.length, solved: set.length - failed, mistakes: totalMistakes, hints: totalHints, m3Clean, promoMate },
+            title: failed >= set.length ? T('Out of tries', 'Pogingen op') : isLevel || custom ? T('Checkmate!', 'Schaakmat!') : T('Set Complete!', 'Reeks voltooid!'),
             text: totalMistakes === 0 && totalHints === 0
               ? T('Flawless tactics — not a single mistake!', 'Foutloze tactiek — geen enkele misser!')
               : T('Scored ' + score + ' of ' + maxScore + ' points.', score + ' van de ' + maxScore + ' punten behaald.'),
@@ -1169,12 +1208,13 @@
 
       /* ---------- hint ---------- */
       function useHint() {
-        if (busy || done || solvedNow || pos.side !== attacker) return;
+        const cap = ctx.tune('hints'); // how far a hint goes: 2 (piece, then square) in the real game
+        if (busy || done || solvedNow || pos.side !== attacker || !cap) return;
         const prefer = mainLine[ply] || null;
         if (!hintMove) hintMove = findHint(pos, rem, prefer);
         if (!hintMove) return;
 
-        if (hintLvl < 2) {
+        if (hintLvl < cap) {
           hintLvl++;
           puzzleHints++;
           totalHints++;

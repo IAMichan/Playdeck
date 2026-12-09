@@ -5,7 +5,15 @@
 (function (App) {
   'use strict';
   const T = App.T;
-  const SLIDE = 120; // ms, keep in step with the CSS transition
+  const SLIDE = 120; // ms, the default of the glide feel setting (the CSS reads it from --mt-slide)
+  /* Sandbox values (docs/game-contract.md); the board size stays an option. The spawn values are read with every move,
+     glide is a feel setting: only how fast the orbs slide on screen. */
+  const TUNE = [
+    { key: 'p4', name: T('Chance of a 4', 'Kans op een 4'), desc: T('How often a new orb is a 4 instead of a 2.', 'Hoe vaak een nieuwe bol een 4 is in plaats van een 2.'), min: 0, max: 1, step: 0.05, def: 0.1, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'spawn', name: T('New orbs', 'Nieuwe bollen'), desc: T('How many orbs appear after every move.', 'Hoeveel bollen er na elke zet verschijnen.'), min: 1, max: 3, step: 1, def: 1 },
+    { key: 'start', name: T('Starting orbs', 'Startbollen'), min: 1, max: 6, step: 1, def: 2, restart: true },
+    { key: 'glide', name: T('Slide speed', 'Schuiftijd'), desc: T('How long the orbs take to slide on screen.', 'Hoe lang de bollen over het scherm schuiven.'), min: 0, max: 300, step: 10, def: SLIDE, feel: true, fmt: (v) => v + ' ms' },
+  ];
 
   /** Slides one line (values, index 0 = the edge we slide towards). Returns { out, gained, moves: [[from, to, merged]] }. */
   function slideLine(line) {
@@ -68,16 +76,16 @@
   .merge-tiles-cells { display: grid; grid-template-columns: repeat(var(--n), 1fr); grid-template-rows: repeat(var(--n), 1fr); gap: var(--g); }
   .merge-tiles-cells i { border-radius: 50%; margin: 9%; background: color-mix(in srgb, var(--ink) 6%, transparent); box-shadow: inset 0 2px 0 color-mix(in srgb, var(--ink) 8%, transparent); }
   .merge-tiles-t { position: absolute; left: 0; top: 0; z-index: 1; width: calc((100% - (var(--n) - 1) * var(--g)) / var(--n)); aspect-ratio: 1;
-    transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform ${SLIDE}ms ease-out; will-change: transform; }
+    transform: translate(calc(var(--x) * (100% + var(--g))), calc(var(--y) * (100% + var(--g)))); transition: transform var(--mt-slide, ${SLIDE}ms) ease-out; will-change: transform; }
   .merge-tiles-t.gone { z-index: 0; }
   .merge-tiles-t b { position: absolute; inset: 3%; display: grid; place-items: center; border-radius: 50%; background: var(--c); color: var(--fg, var(--p-paper));
     border: 2px solid var(--ill-ink); box-shadow: inset 0 -6% 0 rgba(0, 0, 0, .18), inset 0 0 0 4px color-mix(in srgb, var(--c) 70%, var(--p-paper)), 0 3px 0 var(--ill-ink);
     font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.04em; font-size: calc(40cqw / var(--n)); line-height: 1; }
   .merge-tiles-t b::before { content: ""; position: absolute; left: 22%; top: 13%; width: 26%; height: 13%; border-radius: 50%; background: rgba(255, 255, 255, .5); transform: rotate(-25deg); }
   .merge-tiles-t.d3 b { font-size: calc(32cqw / var(--n)); } .merge-tiles-t.d4 b { font-size: calc(25cqw / var(--n)); } .merge-tiles-t.d5 b { font-size: calc(20cqw / var(--n)); }
-  .merge-tiles-t.new b { animation: merge-tiles-in .22s var(--ease) ${SLIDE - 20}ms both; }
+  .merge-tiles-t.new b { animation: merge-tiles-in .22s var(--ease) calc(var(--mt-slide, ${SLIDE}ms) - 20ms) both; }
   .merge-tiles-t.merged { z-index: 2; }
-  .merge-tiles-t.merged b { animation: merge-tiles-melt .26s var(--ease) ${SLIDE - 10}ms both; }
+  .merge-tiles-t.merged b { animation: merge-tiles-melt .26s var(--ease) calc(var(--mt-slide, ${SLIDE}ms) - 10ms) both; }
   .merge-tiles-t.halo b { box-shadow: inset 0 -6% 0 rgba(0, 0, 0, .18), inset 0 0 0 4px color-mix(in srgb, var(--c) 70%, var(--p-paper)), 0 3px 0 var(--ill-ink), 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent); }
   @keyframes merge-tiles-in { from { transform: scale(0); } to { transform: scale(1); } }
   @keyframes merge-tiles-melt { 0% { transform: scale(.6); opacity: 0; } 1% { opacity: 1; } 55% { transform: scale(1.16); } 100% { transform: scale(1); } }
@@ -122,6 +130,8 @@
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
+    tune: TUNE,
     tags: 'merge slide tiles numbers samenvoegen schuiven getallen bollen 2048',
     icon,
     art,
@@ -170,10 +180,12 @@
 
       /* ---------- state ---------- */
       const saved = ctx.load();
-      const fresh = !(saved && saved.v === 1 && saved.n === n && Array.isArray(saved.grid) && saved.grid.length === N2);
+      // a game saved with other starting orbs (the Sandbox) is not resumed: the slider starts a new one
+      const fresh = !(saved && saved.v === 1 && saved.n === n && Array.isArray(saved.grid) && saved.grid.length === N2 && (saved.start || 2) === ctx.tune('start'));
       const st = fresh
         ? { v: 1, n, seed: ctx.seed, grid: new Array(N2).fill(0), score: 0, moves: 0, k: 0, top: 0, undos: 0, combo: 0, prev: null }
         : saved;
+      if (ctx.tune('start') !== 2) st.start = ctx.tune('start');
       // spawn stream: two draws per spawn, cached so undo and resume replay the same spawns
       const stream = App.makeRng(st.seed), draws = [];
       const draw = (i) => { while (draws.length <= i) draws.push(stream.next()); return draws[i]; };
@@ -185,7 +197,7 @@
         const a = draw(st.k * 2), b = draw(st.k * 2 + 1);
         st.k++;
         const cell = empty[Math.floor(a * empty.length)];
-        grid[cell] = b < 0.9 ? 2 : 4;
+        grid[cell] = b < 1 - ctx.tune('p4') ? 2 : 4; // 1 - 0.1 is exactly 0.9
         return cell;
       }
 
@@ -232,7 +244,7 @@
 
       /* ---------- play ---------- */
       let over = false;
-      if (fresh) { spawn(st.grid); spawn(st.grid); }
+      if (fresh) for (let k = ctx.tune('start'); k > 0; k--) spawn(st.grid);
       st.top = Math.max(st.top, ...st.grid);
       rebuild();
       stats();
@@ -243,6 +255,8 @@
         const r = move(st.grid, n, dir);
         if (!r.moved) { board.animate && board.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + (dir === 'left' ? -4 : dir === 'right' ? 4 : 0) + 'px) translateY(' + (dir === 'up' ? -4 : dir === 'down' ? 4 : 0) + 'px)' }, { transform: 'none' }], { duration: 140 }); return; }
         flush();
+        const slide = ctx.tune('glide');
+        board.style.setProperty('--mt-slide', slide + 'ms');
         const snapshot = canUndo ? { grid: st.grid.slice(), score: st.score, moves: st.moves, k: st.k, top: st.top } : null;
         // animate: every tile slides to its new cell; merged pairs slide in and are replaced by one new orb
         const next = new Array(N2).fill(null);
@@ -261,13 +275,15 @@
           } else next[s.to] = el;
         });
         tiles = next;
-        if (doomed.length) { const gone = doomed.slice(); ctx.timeout(() => gone.forEach((el) => el.remove()), SLIDE + 40); }
+        if (doomed.length) { const gone = doomed.slice(); ctx.timeout(() => gone.forEach((el) => el.remove()), slide + 40); }
         st.grid = r.grid;
         st.score += r.gained;
         st.moves++;
         st.combo = Math.max(st.combo, merges);
-        const cell = spawn(st.grid);
-        if (cell >= 0) tiles[cell] = tileEl(st.grid[cell], cell, 'new');
+        for (let k = ctx.tune('spawn'); k > 0; k--) {
+          const cell = spawn(st.grid);
+          if (cell >= 0) tiles[cell] = tileEl(st.grid[cell], cell, 'new');
+        }
         const before = st.top;
         st.top = Math.max(st.top, ...st.grid);
         if (canUndo) st.prev = snapshot;
@@ -299,7 +315,7 @@
           board.append(h('div', { class: 'overlay' }, h('div', null, h('h3', null, reached ? T('Goal reached', 'Doel gehaald') : T('No moves left', 'Geen zetten meer')), h('p', null, T(App.fmtNum(st.score) + ' points', App.fmtNum(st.score) + ' punten')))));
           if (level) ctx.finish({ win: reached, score: st.score, data, stats: stats2, text: reached ? null : T('The board is full before the goal.', 'Het bord zat vol voor het doel.') });
           else ctx.finish({ score: st.score, data, title: T('No moves left', 'Geen zetten meer'), stats: stats2 });
-        }, SLIDE + 260);
+        }, ctx.tune('glide') + 260);
       }
 
       const DIRS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', A: 'left', D: 'right', W: 'up', S: 'down' };

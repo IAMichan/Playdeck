@@ -288,6 +288,13 @@
     icon: ICON,
     art: ART,
     players: { min: 2, max: MAXP },
+    // the fuse values only change the game in the Sandbox; how long the explosion stays on screen is just show
+    tune: [
+      { key: 'fuse', name: T('Fuse length', 'Lengte van de lont'), desc: T('Longer or shorter than the chosen fuse.', 'Langer of korter dan de gekozen lont.'), min: 0.3, max: 3, step: 0.1, def: 1, fmt: (v) => `${Math.round(v * 100)}%` },
+      { key: 'spread', name: T('Surprise', 'Verrassing'), desc: T('How far the hidden fuse may differ from round to round. 0%: always the same length.', 'Hoeveel de geheime lont per ronde mag verschillen. 0%: altijd even lang.'), min: 0, max: 2, step: 0.1, def: 1, fmt: (v) => `${Math.round(v * 100)}%` },
+      { key: 'guard', name: T('Pass cooldown', 'Wachttijd na doorgeven'), desc: T('A second tap within this time does not pass again.', 'Een tweede tik binnen deze tijd geeft niet nog eens door.'), min: 0, max: 1, step: 0.05, def: 0.3, fmt: (v) => `${v.toFixed(2)} s` },
+      { key: 'boom', name: T('Explosion time', 'Duur van de ontploffing'), desc: T('How long the explosion stays on screen.', 'Hoe lang de ontploffing in beeld blijft.'), min: 1, max: 5, step: 0.1, def: 2.2, feel: true, fmt: (v) => `${v.toFixed(1)} s` },
+    ],
     setup: true,
     online: false,
     async: false,
@@ -329,7 +336,7 @@
       const FUSE = valid(FUSES, ctx.option('fuse', 'normal'), 'normal');
       const livesMode = GOAL[0] === 'l';
       const LIVES = livesMode ? +GOAL.slice(1) : 0, ROUNDS = livesMode ? 0 : +GOAL.slice(1);
-      const nm = (p) => (p.avatar ? p.avatar + ' ' : '') + p.name;
+      const nm = (p) => p.name;
 
       /* ---------- cards: shuffled with ctx.rng, no repeats ---------- */
       const all = deckFor(LEVEL);
@@ -436,7 +443,7 @@
         const kids = [];
         ps.forEach((p, i) => {
           if (i) kids.push(h('span', { class: 'hotp-arrow', 'aria-hidden': 'true' }, '→'));
-          kids.push(h('div', { class: 'hotp-seat' }, p.avatar ? h('span', null, p.avatar) : null, h('span', null, p.name)));
+          kids.push(h('div', { class: 'hotp-seat' }, p.avatar ? App.profile.avatar(p.avatar, 22) : null, h('span', null, p.name)));
         });
         return h('div', { class: 'hotp-seats' }, kids);
       }
@@ -461,7 +468,7 @@
         }
         function board(hit, next) {
           return h('ol', { class: 'hotp-board' }, players.map((p, i) => h('li', { class: !alive(i) ? 'out' + (i === hit ? ' hit' : '') : i === hit ? 'hit' : i === next ? 'next' : '' },
-            h('span', { class: 'hotp-av' }, p.avatar), h('span', { class: 'n' }, p.name),
+            h('span', { class: 'hotp-av' }, App.profile.avatar(p.avatar, 26)), h('span', { class: 'n' }, p.name),
             livesMode
               ? (alive(i) ? hearts(i) : h('span', { class: 'hotp-tag' }, T('out', 'af')))
               : h('span', { class: 's' }, st.booms[i] ? '💥 ' + st.booms[i] : '–'))));
@@ -487,7 +494,7 @@
             card.append(h('button', { class: 'btn primary block lg', type: 'button', onclick: end }, ico('trophy'), T('See the winner', 'Bekijk de winnaar')));
           } else {
             if (res) card.append(h('p', null, livesMode ? goalText() : T('Round ', 'Ronde ') + (st.round + 1) + T(' of ', ' van ') + ROUNDS));
-            card.append(h('p', null, h('b', null, nm(s)), T(' starts: take the phone!', ' begint: pak de telefoon!')),
+            card.append(h('p', null, h('b', null, s.avatar ? App.profile.who(s, 24) : nm(s)), T(' starts: take the phone!', ' begint: pak de telefoon!')),
               h('button', { class: 'btn primary block lg', type: 'button', onclick: play }, ico('flame'), T('Light the fuse!', 'Steek de lont aan!')));
           }
           app.append(card);
@@ -499,7 +506,12 @@
         function play() {
           let card = nextCard();
           const range = FUSE_S[FUSE];
-          const fuse = (range[0] + ctx.rng.next() * (range[1] - range[0])) * 1000;
+          const r = ctx.rng.next(); // one draw, whatever the tune values
+          // the hidden fuse in ms, read live so the Sandbox sliders act at once; never under 2 s (at the defaults it is 10 s or more)
+          const fuseMs = () => {
+            const mid = (range[0] + range[1]) / 2, half = (range[1] - range[0]) / 2;
+            return Math.max(2000, (mid + (r * 2 - 1) * half * ctx.tune('spread')) * ctx.tune('fuse') * 1000);
+          };
           let holder = st.starter, passes = 0, phase = 'play', stage = -1, tickN = 0, timer = null, closeT = null;
           let start = performance.now(), heldSince = start, lastPass = -1e9, pausedAt = 0;
 
@@ -541,7 +553,7 @@
           }
           function showHolder(anim) {
             const p = players[holder], n = players[nextAlive(holder)];
-            holderEl.replaceChildren(h('span', null, p.avatar), h('span', { class: 'n' }, p.name));
+            holderEl.replaceChildren(App.profile.avatar(p.avatar, 30), h('span', { class: 'n' }, p.name));
             nextEl.textContent = T('then ', 'daarna ') + nm(n);
             passSub.textContent = T('…and hand it to ', '…en geef hem aan ') + n.name;
             if (anim) { holderEl.classList.remove('pop'); void holderEl.offsetWidth; holderEl.classList.add('pop'); }
@@ -556,7 +568,7 @@
           function tick() {
             timer = null;
             if (phase !== 'play' || pausedAt) return;
-            const el = elapsed();
+            const el = elapsed(), fuse = fuseMs();
             if (el >= fuse) return boom();
             const f = el / fuse;
             setStage(f < 0.35 ? 0 : f < 0.6 ? 1 : f < 0.8 ? 2 : f < 0.92 ? 3 : 4);
@@ -568,7 +580,7 @@
           function pass() {
             if (phase !== 'play') return;
             const now = performance.now();
-            if (now - lastPass < 300) return; // a double tap passes once, not past the next player
+            if (now - lastPass < ctx.tune('guard') * 1000) return; // a double tap passes once, not past the next player
             lastPass = now;
             st.hold[holder] += now - heldSince;
             heldSince = now;
@@ -636,7 +648,7 @@
               kill();
               wake(false);
               between({ who, out, passes, secs });
-            }, 2200);
+            }, ctx.tune('boom') * 1000);
           }
         }
 

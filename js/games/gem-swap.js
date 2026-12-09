@@ -5,10 +5,10 @@
   const css = `
   .gs-wrap { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; align-items: center; }
   .gs { --gs-sh: var(--ill-shadow); --g: clamp(5px, 1.6vw, 8px); position: relative; width: 100%; aspect-ratio: 1; box-sizing: border-box; border-radius: 16px; border: 2px solid var(--ill-ink); padding: var(--g); overflow: hidden;
-    background: repeating-conic-gradient(rgba(255, 255, 255, .05) 0 25%, transparent 0 50%) 0 0 / calc(200% / ${N}) calc(200% / ${N}), #33285A; box-shadow: 0 4px 0 var(--gs-sh), inset 0 -4px 0 rgba(0, 0, 0, .25); touch-action: none; user-select: none; -webkit-user-select: none; }
+    background: repeating-conic-gradient(rgba(255, 255, 255, .05) 0 25%, transparent 0 50%) 0 0 / calc(200% / var(--gs-n, ${N})) calc(200% / var(--gs-n, ${N})), #33285A; box-shadow: 0 4px 0 var(--gs-sh), inset 0 -4px 0 rgba(0, 0, 0, .25); touch-action: none; user-select: none; -webkit-user-select: none; }
   [data-theme="dark"] .gs { --gs-sh: rgba(0, 0, 0, .6); }
   .gs-in { position: absolute; inset: var(--g); }
-  .gs-t { position: absolute; left: 0; top: 0; width: calc(100% / ${N}); height: calc(100% / ${N}); transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); transition: transform .17s ease-in; cursor: pointer; }
+  .gs-t { position: absolute; left: 0; top: 0; width: calc(100% / var(--gs-n, ${N})); height: calc(100% / var(--gs-n, ${N})); transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); transition: transform .17s ease-in; cursor: pointer; }
   .gs-t.fall { transition-duration: var(--fd, .22s); transition-timing-function: cubic-bezier(.4, 0, .9, .6); }
   .gs-t.still { transition: none; }
   .gs-t svg { position: absolute; inset: 8%; width: 84%; height: 84%; overflow: visible; transition: transform .12s; }
@@ -49,12 +49,23 @@
       `<path d="M13 11.5l4-2" stroke="rgba(255,255,255,.75)" stroke-width="2.6" stroke-linecap="round"/>${extra}</svg>`;
   };
   const MODES = { moves: 25, blitz: 60 };
+  /* Sandbox values (docs/game-contract.md). Moves, time and the hint are read where they are used, so the sliders work
+     at once; the board and the gems are laid out at the start. */
+  const TUNE = [
+    { key: 'size', name: T('Board size', 'Bordgrootte'), min: 5, max: 10, step: 1, def: N, restart: true, fmt: (v) => v + '×' + v },
+    { key: 'cols', name: T('Kinds of gems', 'Soorten stenen'), desc: T('Fewer kinds make rows and chain reactions easier.', 'Met minder soorten maak je makkelijker rijen en kettingreacties.'), min: 3, max: COLS, step: 1, def: COLS, restart: true },
+    { key: 'moves', name: T('Moves', 'Zetten'), desc: T('The moves you get in the 25 moves mode.', 'De zetten die je krijgt in de stand 25 zetten.'), min: 5, max: 80, step: 1, def: MODES.moves },
+    { key: 'time', name: T('Blitz time', 'Blitztijd'), min: 10, max: 180, step: 5, def: MODES.blitz, fmt: (v) => v + ' s' },
+    { key: 'hint', name: T('Hint after', 'Hint na'), desc: T('Seconds without a move before a swap lights up.', 'Seconden zonder zet voordat een wissel oplicht.'), min: 2, max: 30, step: 1, def: 7, fmt: (v) => v + ' s' },
+  ];
 
   App.register({
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
+    tune: TUNE,
     tags: 'match 3 drie op een rij edelstenen wisselen gems swap combo cascade',
     daily: true,
     score: { unit: 'points', better: 'max' },
@@ -85,12 +96,14 @@
       const { h } = ctx;
       const mode = ctx.option('mode', 'moves');
       const best = ctx.best(mode) || 0;
-      let moves = MODES.moves, timeLeft = MODES.blitz, score = 0, busy = false, over = false, sel = null, nextId = 1;
+      // this game's board and gems (N and COLS shadow the module's 8 and 6)
+      const N = ctx.tune('size'), COLS = ctx.tune('cols');
+      let used = 0, moves = ctx.tune('moves'), timeLeft = ctx.tune('time'), score = 0, busy = false, over = false, sel = null, nextId = 1;
       let maxCascade = 0, bombs = 0, stripes = 0, started = false, idleT = 0, hinted = false;
 
       const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'm', label: mode === 'blitz' ? T('Time', 'Tijd') : T('Moves', 'Zetten'), value: mode === 'blitz' ? timeLeft + ' s' : moves }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
       const inner = h('div', { class: 'gs-in' });
-      const board = h('div', { class: 'gs board', role: 'grid', 'aria-label': T('Gems', 'Edelstenen') }, inner);
+      const board = h('div', { class: 'gs board', role: 'grid', 'aria-label': T('Gems', 'Edelstenen'), style: { '--gs-n': N } }, inner);
       const newBtn = ctx.btn(T('New game', 'Nieuw spel'), () => { if (score && !over) finish(T('Stopped', 'Gestopt')); else ctx.restart(); }, 'ghost', 'restart');
       root.append(bar, h('div', { class: 'g-row' }, ctx.optionSeg('mode', [['moves', T('25 moves', '25 zetten')], ['blitz', T('Blitz · 60 s', 'Blitz · 60 s')]], 'moves')),
         h('div', { class: 'gs-wrap' }, board, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'gs-hint' }, T('Swipe a gem, or tap two neighbours to swap them', 'Veeg een steen, of tik twee buren aan om ze te wisselen'))));
@@ -109,13 +122,17 @@
       }
       function setSpecial(gm, sp) { gm.sp = sp; gm.el.innerHTML = gemSvg(gm.c, sp); gm.el.classList.remove('born'); void gm.el.offsetWidth; gm.el.classList.add('born'); }
 
-      // start: random gems without ready-made rows
-      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-        let c;
-        do c = ctx.rand(COLS);
-        while ((x >= 2 && grid[y][x - 1].c === c && grid[y][x - 2].c === c) || (y >= 2 && grid[y - 1][x].c === c && grid[y - 2][x].c === c));
-        grid[y][x] = make(c, null, x, y);
+      // start: random gems without ready-made rows (again = recolour the gems on the board)
+      function fill(again) {
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          let c;
+          do c = ctx.rand(COLS);
+          while ((x >= 2 && grid[y][x - 1].c === c && grid[y][x - 2].c === c) || (y >= 2 && grid[y - 1][x].c === c && grid[y - 2][x].c === c));
+          if (!again) grid[y][x] = make(c, null, x, y);
+          else { const gm = grid[y][x]; gm.c = c; gm.sp = null; gm.el.innerHTML = gemSvg(c, null); }
+        }
       }
+      fill(false);
 
       /** All runs of 3+ in rows and columns. */
       function runs() {
@@ -268,7 +285,7 @@
           busy = false;
           return;
         }
-        if (mode === 'moves') moves--;
+        if (mode === 'moves') used++;
         update();
         const forced = bombsIn.map((g) => [g.x, g.y]);
         await resolve([a, b], forced.length ? forced : null);
@@ -288,11 +305,14 @@
           for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) grid[y][x] = order[y * N + x];
           if (!runs().length && findMove()) break;
         }
+        // a small board with many kinds can have no move in any order: then new gems, drawn like at the start
+        for (let tries = 0; tries < 400 && (runs().length || !findMove()); tries++) fill(true);
         for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) pos(grid[y][x], x, y);
         await wait(250);
       }
 
       function update() {
+        if (mode === 'moves') moves = Math.max(0, ctx.tune('moves') - used); // the Sandbox slider works at once
         bar.set('s', App.fmtNum(score));
         bar.set('m', mode === 'blitz' ? Math.max(0, Math.ceil(timeLeft)) + ' s' : moves);
         if (score > best && best) bar.set('b', App.fmtNum(score));
@@ -301,7 +321,7 @@
         const t0 = performance.now();
         const id = ctx.interval(() => {
           if (over) return clearInterval(id);
-          timeLeft = Math.max(0, MODES.blitz - (performance.now() - t0) / 1000);
+          timeLeft = Math.max(0, ctx.tune('time') - (performance.now() - t0) / 1000);
           update();
           if (timeLeft <= 5 && timeLeft > 0 && Math.abs(timeLeft - Math.round(timeLeft)) < 0.13) ctx.tone(900, 0.04, 'square', 0.02);
           if (timeLeft <= 0 && !busy) { clearInterval(id); finish(T("Time's up", 'Tijd op')); }
@@ -325,7 +345,7 @@
       ctx.interval(() => {
         if (busy || over) return;
         idleT += 1;
-        if (idleT >= 7 && !hinted) { const m = findMove(); if (m) { hinted = true; m.forEach(([x, y]) => grid[y][x].el.classList.add('hint')); ctx.timeout(clearHint, 1500); } idleT = 0; }
+        if (idleT >= ctx.tune('hint') && !hinted) { const m = findMove(); if (m) { hinted = true; m.forEach(([x, y]) => grid[y][x].el.classList.add('hint')); ctx.timeout(clearHint, 1500); } idleT = 0; }
       }, 1000);
 
       // input: swipe or two taps

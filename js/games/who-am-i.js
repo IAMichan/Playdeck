@@ -348,11 +348,22 @@
   };
   const h2 = (ed, label, el) => ed.h('div', { class: 'wai-mk-field' }, ed.h('span', null, label), el);
 
+  /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The time per turn stays an option. */
+  const secs = (v) => (v === 0 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v) + ' s');
+  const TUNE = [
+    { key: 'count', name: T('Countdown from', 'Aftellen vanaf'), desc: T('The number the countdown before a turn starts at.', 'Het getal waarmee het aftellen voor een beurt begint.'), min: 1, max: 5, step: 1, def: 3 },
+    { key: 'gap', name: T('Pause between words', 'Pauze tussen woorden'), desc: T('How long Correct or Pass stays on the screen.', 'Hoe lang Goed of Pas op het scherm blijft staan.'), min: 200, max: 2500, step: 50, def: 650, fmt: (v) => v / 1000 + ' s' },
+    { key: 'bonus', name: T('Time per correct word', 'Tijd per goed woord'), desc: T('Seconds added to the clock for every word guessed.', 'Seconden die erbij komen voor elk geraden woord.'), min: 0, max: 10, step: 1, def: 0, fmt: secs },
+    { key: 'penalty', name: T('Time per pass', 'Tijd per pas'), desc: T('Seconds taken off the clock for every word passed.', 'Seconden die eraf gaan voor elk overgeslagen woord.'), min: 0, max: 10, step: 1, def: 0, fmt: (v) => secs(-v) },
+  ];
+
   App.register({
     id: 'who-am-i',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the countdown, the pause between words and time won or lost per word.', 'Zandbak: speel met het aftellen, de pauze tussen woorden en tijd erbij of eraf per woord.') }],
+    tune: TUNE,
     name: T('Who am I?', 'Wie ben ik?'),
     cat: 'trivia',
     desc: T('Phone on your forehead, the others give hints: tilt down when you guess it.', 'Telefoon op je voorhoofd, de rest geeft hints: kantel omlaag als je het raadt.'),
@@ -455,7 +466,7 @@
       function round(p, done) {
         const list = [];
         let phase = 'count', word = null, waiting = false, minDone = true, deadline = 0, pausedAt = 0, lastSec = -1, tick = null;
-        const who = h('div', { class: 'who-am-i-who' }, (p.avatar ? p.avatar + ' ' : '') + p.name);
+        const who = h('div', { class: 'who-am-i-who' }, p.avatar ? App.profile.who(p, 28) : p.name);
         const time = h('div', { class: 'who-am-i-time' }, String(TIME));
         const fill = h('i');
         const wordEl = h('div', { class: 'who-am-i-word' });
@@ -509,7 +520,7 @@
 
         // countdown 3-2-1: meanwhile collect the neutral position
         tilt.onTilt = null; tilt.calibrating = true; tilt.samples = []; tilt.base = null; tilt.armed = true;
-        let n = 3;
+        let n = ctx.tune('count');
         const count = () => {
           if (phase !== 'count') return;
           if (n === 0) return begin();
@@ -552,7 +563,7 @@
           const sec = Math.ceil(ms / 1000);
           time.textContent = String(sec);
           time.classList.toggle('low', sec <= 5);
-          fill.style.width = (ms / (TIME * 1000)) * 100 + '%';
+          fill.style.width = Math.min(100, (ms / (TIME * 1000)) * 100) + '%'; // time won per word can take it past the start
           if (sec !== lastSec) { if (sec <= 5 && sec > 0 && lastSec !== -1) ctx.tone(880, 0.06, 'square', 0.03); lastSec = sec; }
           if (ms <= 0) finishRound(true);
         }
@@ -566,7 +577,10 @@
           else { ctx.sfx.bad(); ctx.vibrate([20, 40, 20]); show(T('Pass', 'Pas'), 'pass'); }
           sub.textContent = byTilt ? T('Back to the start position', 'Terug naar de beginstand') : '';
           word = null;
-          ctx.timeout(() => { minDone = true; maybeNext(); }, 650);
+          ctx.timeout(() => { minDone = true; maybeNext(); }, ctx.tune('gap'));
+          // Sandbox: time won or lost per word (none in the real game); a pass can end the turn at once
+          const extra = (kind === 'ok' ? ctx.tune('bonus') : -ctx.tune('penalty')) * 1000;
+          if (extra) { deadline += extra; update(); }
         }
         function finishRound(timeUp) {
           if (phase === 'over') return;
@@ -681,14 +695,14 @@
         const cur = () => turn % N;
         function renderScores() {
           scores.textContent = '';
-          players.forEach((p, i) => scores.appendChild(h('div', { class: 'who-am-i-sc' + (i === cur() && turn < total ? ' on' : '') }, h('span', null, (p.avatar ? p.avatar + ' ' : '') + p.name), h('b', null, pts[i]))));
+          players.forEach((p, i) => scores.appendChild(h('div', { class: 'who-am-i-sc' + (i === cur() && turn < total ? ' on' : '') }, (p.avatar ? App.profile.who(p) : h('span', null, p.name)), h('b', null, pts[i]))));
         }
         function handoff() {
           renderScores();
           const p = players[cur()];
           stage.replaceChildren(h('div', { class: 'who-am-i-card' },
             solo ? null : h('p', null, (R > 1 ? T('Turn ', 'Beurt ') + (Math.floor(turn / N) + 1) + T(' of ', ' van ') + R + ' · ' : '') + catName + ' · ' + TIME + ' s'),
-            solo ? null : h('div', { class: 'who-am-i-av' }, p.avatar || ''),
+            solo ? null : h('div', { class: 'who-am-i-av' }, p.avatar ? App.profile.avatar(p.avatar, 56) : ''),
             h('h3', null, solo ? T('Practice round', 'Oefenronde') : T('Pass the phone to ', 'Geef de telefoon aan ') + p.name),
             h('p', null, solo ? catName + ' · ' + TIME + ' s' : T('Hold it against your forehead with the screen facing the others. The others give hints.', 'Houd hem tegen je voorhoofd met het scherm naar de anderen. De rest geeft hints.')),
             howTo(),
@@ -705,7 +719,7 @@
           const last = turn >= total;
           const p = players[i];
           stage.replaceChildren(h('div', { class: 'who-am-i-card' },
-            h('p', null, solo ? T('Practice round', 'Oefenronde') : (p.avatar ? p.avatar + ' ' : '') + p.name),
+            h('p', null, solo ? T('Practice round', 'Oefenronde') : p.avatar ? App.profile.who(p, 24) : p.name),
             h('div', { class: 'who-am-i-big' }, String(s.ok)),
             h('h3', null, s.ok === 1 ? T('word guessed', 'woord geraden') : T('words guessed', 'woorden geraden')),
             list.length ? wordList(list) : h('p', null, T('No words this time.', 'Deze keer geen woorden.')),
@@ -731,7 +745,7 @@
             win: true, winner: tie ? -1 : w, ranking: order, points: pts.slice(), data,
             title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(players[w].name + ' wins', players[w].name + ' wint'),
             text: T(N + ' players · ' + catName + ' · ' + TIME + ' s', N + ' spelers · ' + catName + ' · ' + TIME + ' s'),
-            stats: order.map((i) => [(players[i].avatar ? players[i].avatar + ' ' : '') + players[i].name, pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
+            stats: order.map((i) => [players[i].name, pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
           });
         }
         handoff();
@@ -744,7 +758,7 @@
           h('h3', null, T('Who am I?', 'Wie ben ik?')),
           h('p', null, T(ps.length + ' players take turns. Pick a category and the time per turn.', ps.length + ' spelers zijn om de beurt. Kies een categorie en de tijd per beurt.')),
           optRow(true),
-          h('div', { class: 'who-am-i-scores' }, ps.map((p) => h('div', { class: 'who-am-i-sc' }, h('span', null, (p.avatar ? p.avatar + ' ' : '') + p.name)))),
+          h('div', { class: 'who-am-i-scores' }, ps.map((p) => h('div', { class: 'who-am-i-sc' }, (p.avatar ? App.profile.who(p) : h('span', null, p.name))))),
           h('button', { class: 'btn primary block lg', type: 'button', onclick: () => game(ps, false) }, ico('play'), T("Let's go", 'Beginnen'))),
         tester());
         return;
