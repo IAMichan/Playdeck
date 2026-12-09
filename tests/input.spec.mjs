@@ -138,6 +138,9 @@ test('a controller moves the focus, presses buttons and plays a grid game', asyn
 
   // a grid game: d-pad + A place a piece
   await page.goto('./#/tic-tac-toe');
+  // only the hash changes: the route loads the game file first and then mounts it itself. Wait for that mount,
+  // or it lands after ours and replaces the local game below (on a slow machine, under the d-pad presses)
+  await page.waitForFunction(() => { const c = App.shell.current(); return !!c && c.game.id === 'tic-tac-toe'; });
   await page.evaluate(() => {
     window.__pad.connect();
     App.shell.unmount();
