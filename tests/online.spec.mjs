@@ -250,7 +250,7 @@ test('groups: make a group on the profile and see its leaderboards', async ({ pa
   await expect(rows).toHaveCount(3);
   await expect(rows.nth(0)).toContainText('Daan');
   await expect(rows.nth(1)).toContainText('Player (you)');
-  await page.getByRole('button', { name: 'All time' }).click();
+  await page.getByRole('tab', { name: 'All time' }).click();
   await expect(rows.nth(0)).toContainText('Oma');
   await expect(rows.nth(0)).toContainText('5,000 XP');
   expect(sent).toContain('sk_group_create:dice'); // the icon chosen, stored by name
@@ -271,7 +271,7 @@ test('groups: join with an invite link, a wrong code says so', async ({ page, co
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/group/join/WRONG1');
-  await expect(page.locator('.empty')).toContainText('No group with this code');
+  await expect(page.locator('.placeholder')).toContainText('No group with this code');
   await page.getByRole('button', { name: 'Enter the code' }).click();
   await page.getByRole('dialog').getByLabel('Group code').fill('fam123');
   await page.getByRole('dialog').getByRole('button', { name: 'Join' }).click();

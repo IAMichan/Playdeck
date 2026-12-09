@@ -765,7 +765,7 @@
       // Make: a puzzle someone made themselves (checked again here: it may come from a link)
       const custom = ctx.custom ? (validatePuzzle(ctx.custom).length ? false : ctx.custom) : null;
       if (custom === false) {
-        root.append(h('div', { class: 'empty' }, h('p', null, T('This puzzle is damaged.', 'Deze puzzel is beschadigd.'))));
+        root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This puzzle is damaged.', 'Deze puzzel is beschadigd.') }));
         return;
       }
       const entryOf = (it) => (it.idx < 0 && custom ? [custom.fen, custom.line.join(' ')] : BANK[it.tier] && BANK[it.tier][it.idx]);

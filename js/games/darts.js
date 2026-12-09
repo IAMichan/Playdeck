@@ -203,7 +203,7 @@
       const incoming = [];
       let aiming = false, aimT = 0, base = { x: CX, y: CY - 40 }, offY = 0, kb = false;
       let ph = [ctx.rng.next() * 6.28, ctx.rng.next() * 6.28];
-      let flying = null, popup = null;
+      let flying = null, popup = null, launched = 0;
       function reset(starter) {
         st = players.map(() => ({ left: START, target: 1, darts: 0 }));
         cur = starter; turnStart = START; turnThrows = []; marks = []; over = false; busy = false;
@@ -282,6 +282,10 @@
         const nx = Math.round((to.x / W) * 1e4) / 1e4, ny = Math.round((to.y / H) * 1e4) / 1e4;
         busy = true;
         flying = { from: { x: nx * W + 30, y: H + 30 }, to: { x: nx * W, y: ny * H }, t: 0 };
+        // for the tests, right away instead of on the next frame: darts thrown on this board, and no throwing now
+        // (on a slow machine a dart can land within one frame, so "ready" would never be seen going down)
+        wrap.dataset.thrown = String(++launched);
+        wrap.dataset.ready = '0';
         if (mine && net) net.send({ t: 'throw', x: nx, y: ny, p: cur, r: round });
         ctx.sfx.tap();
       }

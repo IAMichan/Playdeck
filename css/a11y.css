@@ -110,10 +110,8 @@
   /* no room for one more: on a phone, Keep screen on sits in the game's Settings dialog (.gs-display) */
   .game-top .wake-btn { display: none; }
 }
-/* Keep screen on in the top bar: a filled, outlined button while it is on (not colour alone) */
-.wake-btn.on { background: var(--surface-2); border-color: var(--line-2); color: var(--ink); }
-/* a game's Settings dialog: Full screen and Keep screen on */
-.gs-display { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
-.gs-display .btn { flex: 1 1 auto; }
-.gs-display .btn svg { width: 18px; height: 18px; }
-.gs-display .btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+/* Keep screen on in the top bar: off is a plain button with a moon; on is a filled (inverted) button with a sun and
+   a small dot, so the state reads from the shape as well as the colour */
+.wake-btn { position: relative; }
+.wake-btn.on, .wake-btn.on:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.wake-btn.on::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #2FB463; box-shadow: 0 0 0 2px var(--accent); }

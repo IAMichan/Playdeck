@@ -179,7 +179,7 @@
           h('p', null, T('Community games are not made or checked by Playdeck. They run isolated: they cannot see your progress, profiles, account or other games, and cannot use the internet.',
             'Communityspellen zijn niet gemaakt of gecontroleerd door Playdeck. Ze draaien afgeschermd: ze zien je voortgang, profielen, account en andere spellen niet en kunnen niet op internet.'))),
         h('h2', { class: 'pg-h' }, T('Installed', 'Geïnstalleerd')),
-        rows.length ? h('div', { class: 'pack-list' }, rows) : h('p', { class: 'pg-note' }, T('No community games yet.', 'Nog geen communityspellen.')),
+        rows.length ? h('div', { class: 'pack-list' }, rows) : S.placeholder({ art: 'dice', text: T('No community games yet.', 'Nog geen communityspellen.') }),
         h('h2', { class: 'pg-h' }, T('Add a game', 'Spel toevoegen')),
         drop,
         h('p', { class: 'pg-note' }, T('Or get it from an address:', 'Of haal het op van een adres:')),
@@ -252,8 +252,8 @@
     const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => idb.set('data', id, store).catch(() => {}), 150); };
     const stop = (why) => {
       destroy();
-      stage.replaceChildren(h('div', { class: 'empty pack-stopped' }, S.art('x', 'pack-invite-art'), h('p', null, why),
-        h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
+      stage.replaceChildren(S.placeholder({ big: true, alert: true, cls: 'pack-stopped', art: 'x', text: why,
+        actions: h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu')) }));
     };
     const drop = () => {
       dropped++;

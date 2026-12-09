@@ -262,6 +262,6 @@ test('an invalid replay link shows a friendly error', async ({ page }) => {
   await page.goto('./#/replay/' + codes.illegal);
   await page.locator('.rp-error').getByRole('button', { name: 'Saved replays' }).click();
   await expect(page).toHaveURL(/#\/replay$/);
-  await expect(page.locator('.page-wrap .empty')).toContainText('watch it again here');
+  await expect(page.locator('.page-wrap .placeholder')).toContainText('watch it again here');
   expect(errors).toEqual([]);
 });

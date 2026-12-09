@@ -227,7 +227,7 @@
       gridEl.hidden = browsing;
       if (browsing) return;
       const list = filter === 'party' ? partyGames(games).filter((g) => matches(g, favs)) : games.filter((g) => matches(g, favs));
-      gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [h('div', { class: 'empty', style: { gridColumn: '1/-1' } }, T('No games found.', 'Geen spellen gevonden.'))]));
+      gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [S.placeholder({ big: true, art: 'search', color: '#3A78C9', title: T('No games found', 'Geen spellen gevonden'), text: T('Try another word, or look in another category.', 'Probeer een ander woord, of kijk in een andere categorie.') })]));
     };
     fill();
 

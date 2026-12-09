@@ -155,10 +155,11 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-fail p { margin: 0 0 8px; }
 .bd-fail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bd-note { align-self: center; font-size: 12.5px; color: var(--muted); text-align: center; padding: 2px 10px; }
-.bd-welcome, .bd-empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
-.bd-welcome b, .bd-empty b { font: 850 19px var(--round); color: var(--ink); }
-.bd-welcome p, .bd-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
-.bd-empty-art { width: 64px; height: 64px; margin-bottom: 6px; }
+.placeholder.bd-empty { margin: auto; max-width: 420px; }
+.bd-welcome { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
+.bd-welcome b { font: 850 19px var(--round); color: var(--ink); }
+.bd-welcome p { margin: 0; font-size: 14px; line-height: 1.5; }
+.bd-welcome-art { width: 64px; height: 64px; margin-bottom: 6px; }
 
 .bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
@@ -200,11 +201,34 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 @media (max-width: 420px) { .bd-err { flex-wrap: wrap; } .bd-err .btn { flex: 1; } }
 
 /* menus */
-.bd-menu { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.bd-menu-item { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 12px; border: 0; background: none; color: var(--ink); font: 650 15.5px var(--font); text-align: left; cursor: pointer; }
-.bd-menu-item:hover { background: var(--surface-2); }
-.bd-menu-item svg { width: 20px; height: 20px; color: var(--ink-2); }
-.bd-menu-item.danger, .bd-menu-item.danger svg { color: var(--bad); }
+/* the ⋯ menu: the game's tile and name on top, then grouped rows in outlined boxes, delete on its own */
+.bd-mhead { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: -4px 0 16px; }
+.bd-mhead > div { min-width: 0; }
+.modal .bd-mhead h2 { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.bd-mhead small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.bd-menu { display: flex; flex-direction: column; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy-sm); overflow: hidden; }
+.bd-menu + .bd-menu { margin-top: 12px; }
+.bd-menu-item { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 12px 8px 10px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer;
+  font: 800 15.5px var(--round); transition: background .12s; }
+.bd-menu-item + .bd-menu-item { border-top: 2px dashed var(--line); }
+.bd-menu-item:active { background: color-mix(in srgb, var(--hi) 24%, var(--surface)); }
+.bd-menu-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--hi) 80%, transparent); outline-offset: -5px; border-radius: 12px; }
+.bd-mi { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: 10px; background: var(--surface-2); color: var(--ink);
+  box-shadow: var(--toy-sm); transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.bd-mi svg { width: 18px; height: 18px; }
+.bd-menu-item:active .bd-mi { transform: translateY(2px); box-shadow: none; }
+.bd-ml { flex: 1; min-width: 0; }
+.bd-mv { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 600 13.5px var(--font); font-variant-numeric: tabular-nums; }
+.bd-mc { width: 18px; height: 18px; flex: none; margin-left: -4px; color: var(--muted); }
+.bd-menu-item.danger { color: var(--bad); }
+.bd-menu-item.danger .bd-mi { background: var(--bad-soft); color: var(--bad); }
+.bd-menu-item.danger:active { background: color-mix(in srgb, var(--p-red) 20%, var(--surface)); }
+@media (hover: hover) {
+  .bd-menu-item:hover { background: var(--surface-2); }
+  .bd-menu-item:hover .bd-mi { background: var(--hi); color: var(--hi-ink); }
+  .bd-menu-item.danger:hover { background: var(--bad-soft); }
+  .bd-menu-item.danger:hover .bd-mi { background: var(--p-red); color: #fff; }
+}
 .bd-versions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .bd-vrow { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; font: inherit; }
 .bd-vrow:hover { border-color: var(--edge); }

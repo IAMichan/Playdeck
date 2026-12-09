@@ -242,8 +242,8 @@
 
   /* ---------- screens ---------- */
   function problem(text) {
-    return h('div', { class: 'empty rp-error', role: 'alert' }, S.art('x', 'ico-art'), h('h2', null, T("Can't show this replay", 'Deze herhaling kan niet worden getoond')), h('p', null, text),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => S.go('#/replay') }, T('Saved replays', 'Bewaarde herhalingen')), h('button', { class: 'btn primary', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
+    return S.placeholder({ big: true, alert: true, cls: 'rp-error', art: 'x', title: T("Can't show this replay", 'Deze herhaling kan niet worden getoond'), text,
+      actions: [h('button', { class: 'btn', onclick: () => S.go('#/replay') }, T('Saved replays', 'Bewaarde herhalingen')), h('button', { class: 'btn primary', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))] });
   }
   function showError(root, text) {
     S.page(root, T('Replay', 'Herhaling'), null, [problem(text)], { back: () => S.go('#/replay') });
@@ -272,8 +272,8 @@
             S.gameIcon(g, 'sm'),
             h('button', { class: 'rp-open', onclick: () => S.go('#/replay/local/' + r.id) }, h('b', null, g.name), h('small', null, r.p.map((p) => p.a + ' ' + p.n).join(T(' vs ', ' tegen '))), h('small', null, [w, T(`${r.m.length} moves`, `${r.m.length} zetten`), when(r.t)].filter(Boolean).join(' · '))),
             h('button', { class: 'icon-btn', 'aria-label': T('Delete', 'Verwijder'), title: T('Delete', 'Verwijder'), onclick: () => { App.replays.remove(r.id); draw(); } }, icon('x')));
-        })) : h('div', { class: 'empty' }, S.art('play', 'ico-art'), h('p', null, T('Finish a board game, like Tic-Tac-Toe or Four in a Row, and you can watch it again here.', 'Speel een bordspel uit, zoals Boter, kaas en eieren of Vier op een rij, en je kunt het hier terugkijken.')),
-          h('button', { class: 'btn primary', onclick: () => S.go('#/tic-tac-toe') }, icon('play'), T('Play Tic-Tac-Toe', 'Speel Boter, kaas en eieren'))),
+        })) : S.placeholder({ big: true, art: 'play', color: '#EE8E33', title: T('No replays yet', 'Nog geen herhalingen'), text: T('Finish a board game, like Tic-Tac-Toe or Four in a Row, and you can watch it again here.', 'Speel een bordspel uit, zoals Boter, kaas en eieren of Vier op een rij, en je kunt het hier terugkijken.'),
+          actions: h('button', { class: 'btn primary', onclick: () => S.go('#/tic-tac-toe') }, icon('play'), T('Play Tic-Tac-Toe', 'Speel Boter, kaas en eieren')) }),
         h('p', { class: 'pg-note' }, T('The last 5 games per board game are kept, 20 in total.', 'De laatste 5 potjes per bordspel worden bewaard, 20 in totaal.')),
       ]);
     };

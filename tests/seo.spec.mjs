@@ -136,40 +136,43 @@ test('?lang=nl opens the app in Dutch and an unknown value is ignored', async ({
   expect(new URL(page.url()).search).toBe('?keep=1');
 });
 
-test('the service worker never shows the app instead of a static page @chromium-only', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'service worker control is only reliable to test in Chromium');
-  await page.goto('./');
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await page.goto('./games/sudoku/');
-  await expect(page.locator('h1')).toHaveText('Sudoku');
-  await expect(page.locator('#app')).toHaveCount(0);
-  await page.goto('./nl/spellen/');
-  await expect(page.locator('h1')).toContainText('Alle');
-  await expect(page.locator('#app')).toHaveCount(0);
-  // the app itself still comes from the service worker
-  await page.goto('./#/sudoku');
-  await expect(page.locator('.game-top')).toContainText('Sudoku');
-});
+test.describe('with the service worker', () => {
+  test.use({ serviceWorkers: 'allow' }); // blocked for every other test (playwright.config.mjs)
+  test('the service worker never shows the app instead of a static page @chromium-only', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'service worker control is only reliable to test in Chromium');
+    await page.goto('./');
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await page.goto('./games/sudoku/');
+    await expect(page.locator('h1')).toHaveText('Sudoku');
+    await expect(page.locator('#app')).toHaveCount(0);
+    await page.goto('./nl/spellen/');
+    await expect(page.locator('h1')).toContainText('Alle');
+    await expect(page.locator('#app')).toHaveCount(0);
+    // the app itself still comes from the service worker
+    await page.goto('./#/sudoku');
+    await expect(page.locator('.game-top')).toContainText('Sudoku');
+  });
 
-test('offline, a static page that is not on the device opens the game in the app @chromium-only', async ({ page, context, browserName }) => {
-  test.skip(browserName !== 'chromium', 'offline emulation with a service worker is only reliable in Chromium');
-  await page.goto('./');
-  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
-  await page.reload();
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-  await expect.poll(() => page.evaluate(() => App.offline.ask('status').then((r) => r && r.missing.length)), { timeout: 30_000 }).toBe(0);
-  // a page visited online is kept for offline
-  await page.goto('./games/chess/');
-  await context.setOffline(true);
-  await page.goto('./games/chess/');
-  await expect(page.locator('h1')).toHaveText('Chess');
-  await page.goto('./nl/spellen/sudoku/');
-  await expect(page).toHaveURL(/\/\?lang=nl#\/sudoku$|\/#\/sudoku$/);
-  await expect(page.locator('.game-top')).toContainText('Sudoku');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  await context.setOffline(false);
+  test('offline, a static page that is not on the device opens the game in the app @chromium-only', async ({ page, context, browserName }) => {
+    test.skip(browserName !== 'chromium', 'offline emulation with a service worker is only reliable in Chromium');
+    await page.goto('./');
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await expect.poll(() => page.evaluate(() => App.offline.ask('status').then((r) => r && r.missing.length)), { timeout: 30_000 }).toBe(0);
+    // a page visited online is kept for offline
+    await page.goto('./games/chess/');
+    await context.setOffline(true);
+    await page.goto('./games/chess/');
+    await expect(page.locator('h1')).toHaveText('Chess');
+    await page.goto('./nl/spellen/sudoku/');
+    await expect(page).toHaveURL(/\/\?lang=nl#\/sudoku$|\/#\/sudoku$/);
+    await expect(page.locator('.game-top')).toContainText('Sudoku');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
+    await context.setOffline(false);
+  });
 });
 
 test('unknown addresses get a real 404 page, not the app @local', async ({ request }) => {

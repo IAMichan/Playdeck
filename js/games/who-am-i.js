@@ -406,7 +406,7 @@
       const { h } = ctx;
       // Make: a deck someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
       const custom = ctx.custom ? (validateDeck(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This deck is damaged and cannot be played.', 'Dit stapeltje is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This deck is damaged and cannot be played.', 'Dit stapeltje is beschadigd en kan niet gespeeld worden.') })); return; }
       const app = h('div', { class: 'who-am-i' });
       root.appendChild(app);
       const clear = () => { app.textContent = ''; };

@@ -7,7 +7,7 @@ Version tags are optional snapshots on top of that, with release notes and a dow
 
 | Workflow | When | What |
 | --- | --- | --- |
-| [CI](../.github/workflows/ci.yml) | every push to `main` and every pull request | Job **Controle en lint**: `node tools/check.mjs`, Biome, and a test build of `dist/`. Jobs **Tests (chromium)** and **Tests (webkit-mobile)**: all Playwright tests on desktop Chrome and on an iPhone profile in WebKit |
+| [CI](../.github/workflows/ci.yml) | every push to `main` and every pull request | Job **Controle en lint**: `node tools/check.mjs`, Biome, and a test build of `dist/`. Jobs **Tests (chromium)** and **Tests (webkit-mobile)**: all Playwright tests on desktop Chrome and on an iPhone profile in WebKit, split over parallel runners (chromium 2, webkit-mobile 4; the shared steps are in [`.github/actions/e2e`](../.github/actions/e2e/action.yml)) |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and publishes `dist/` once the required checks have passed; every pull request gets a preview link |
 | [Preview build](../.github/workflows/preview.yml) | every pull request, also from forks | Job **Preview build**: `node tools/build.mjs`, uploads `dist/` with a `PREVIEW.md` as the artifact `playdeck-pr-<number>` (kept 7 days) and writes a job summary with how to try the pull request locally. Not a required check |
 | [Live](../.github/workflows/live.yml) | after CI succeeds on `main`, every 6 hours, by hand | Waits until the new version is live, then runs the `chromium-live` tests against https://playdeck.infaris.app |
@@ -21,9 +21,10 @@ weekly, each as one grouped pull request.
 ### Required check names
 
 Infaris Hosting only deploys to production once the checks it requires **by name** have passed: `Controle en lint`,
-`Tests (chromium)` and `Tests (webkit-mobile)`. Do not rename these jobs (or the matrix values `chromium` and
-`webkit-mobile`) without changing the Hosting configuration and the branch ruleset at the same time; a rename silently
-blocks every deploy.
+`Tests (chromium)` and `Tests (webkit-mobile)`. Do not rename these jobs without changing the Hosting configuration and
+the branch ruleset at the same time; a rename silently blocks every deploy. The tests themselves run in the shard jobs
+`Tests (chromium 1/2)`, `Tests (webkit-mobile 1/4)` and so on; `Tests (chromium)` and `Tests (webkit-mobile)` only
+pass when every shard of their browser passed, so adding or removing shards needs no Hosting change.
 
 ### Workflow security
 

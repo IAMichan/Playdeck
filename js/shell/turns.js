@@ -252,8 +252,8 @@
 
   /* ---------- overview ---------- */
   function offline(root) {
-    S.page(root, T('At your pace', 'Op je gemak'), null, [h('div', { class: 'empty' }, icon('clock'),
-      h('p', null, navigator.onLine ? T('Online play is not set up on this installation yet.', 'Online spelen is nog niet ingesteld op deze installatie.') : T('You\'re offline. Your games are stored on the server; you can carry on as soon as you\'re back online.', 'Je bent offline. Je potjes staan op de server; zodra je weer internet hebt, kun je verder.')))]);
+    S.page(root, T('At your pace', 'Op je gemak'), null, [S.placeholder({ big: true, art: navigator.onLine ? 'clock' : 'wifi',
+      text: navigator.onLine ? T('Online play is not set up on this installation yet.', 'Online spelen is nog niet ingesteld op deze installatie.') : T('You\'re offline. Your games are stored on the server; you can carry on as soon as you\'re back online.', 'Je bent offline. Je potjes staan op de server; zodra je weer internet hebt, kun je verder.') })]);
   }
 
   S.screens.turns = function (root, param) {
@@ -289,12 +289,12 @@
       list.replaceChildren(...[
         sec(T('Your move', 'Jij bent aan zet'), mine), sec(T('Waiting for the other player', 'Wachten op de ander'), wait), sec(T('Invitations', 'Uitnodigingen'), open), sec(T('Finished', 'Afgelopen'), done.slice(0, 10)),
       ].filter(Boolean));
-      if (!rows.length) list.replaceChildren(h('p', { class: 'pg-note' }, T('No games yet. Start one against a friend; you\'ll see here when it\'s your turn.', 'Nog geen potjes. Begin er een tegen een vriend; je ziet hier wanneer je aan zet bent.')));
+      if (!rows.length) list.replaceChildren(S.placeholder({ art: 'clock', title: T('No games yet', 'Nog geen potjes'), text: T('Start one against a friend; you\'ll see here when it\'s your turn.', 'Begin er een tegen een vriend; je ziet hier wanneer je aan zet bent.') }));
       if (stale) list.prepend(h('p', { class: 'pg-note tn-stale' }, T('No connection. These are your games as you last saw them; moves you make now are sent as soon as you\'re back online.', 'Geen verbinding. Dit zijn je potjes zoals je ze het laatst zag; zetten die je nu doet gaan zodra je weer verbinding hebt.')));
     };
     if (!App.online.enabled()) return show(cached, true);
     App.online.async.list().then((rows) => { seen.list(rows); show(rows, false); })
-      .catch(() => (cached ? show(cached, true) : list.replaceChildren(h('p', { class: 'pg-note' }, T('Couldn\'t load your games. Check your connection.', 'Kon je potjes niet laden. Controleer je verbinding.')))));
+      .catch(() => (cached ? show(cached, true) : list.replaceChildren(S.placeholder({ art: 'wifi', alert: true, text: T('Couldn\'t load your games. Check your connection.', 'Kon je potjes niet laden. Controleer je verbinding.') }))));
   };
 
   function row(r) {
@@ -362,9 +362,9 @@
       const fr = rows.filter((f) => f.friend_code !== me);
       friends.replaceChildren(...(fr.length ? fr.map((f) => h('button', { class: 'tn-row', onclick: () => start(f.friend_code) },
         h('span', { class: 'lb-av' }, App.profile.avatar(f.avatar, 28)), h('div', { class: 'tn-main' }, h('b', null, f.name), h('small', null, T('Level ', 'Niveau ') + f.level)), icon('arrowR', 'chev')))
-        : [h('p', { class: 'pg-note' }, T('No friends yet. Use a friend code or send a link.', 'Nog geen vrienden. Gebruik een vriendcode of stuur een link.'))]));
+        : [S.placeholder({ art: 'friends', text: T('No friends yet. Use a friend code or send a link.', 'Nog geen vrienden. Gebruik een vriendcode of stuur een link.') })]));
       groupMates(fr.map((f) => f.friend_code).concat(me));
-    }).catch(() => friends.replaceChildren(h('p', { class: 'pg-note' }, T('Couldn\'t load friends.', 'Kon vrienden niet laden.'))));
+    }).catch(() => friends.replaceChildren(S.placeholder({ art: 'x', alert: true, text: T('Couldn\'t load friends.', 'Kon vrienden niet laden.') })));
 
     /** Everyone in your groups who is not a friend yet, per group. */
     function groupMates(skip) {

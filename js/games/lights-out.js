@@ -291,7 +291,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const made = ctx.custom ? fromBoard(ctx.custom) : null; // Make: a board someone made themselves
-      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This board is damaged.', 'Dit bord is beschadigd.')))); return; }
+      if (ctx.custom && !made) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This board is damaged.', 'Dit bord is beschadigd.') })); return; }
       const lvl = made ? -1 : isLevel ? 1 : ctx.option('lvl', 1);
       const v = made ? made.kind : isLevel ? lvOpt(ctx, 'var', 'std') : vOpt(ctx, 'var', 'std');
       const kind = v === 'big' ? 'std' : v;

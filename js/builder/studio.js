@@ -21,6 +21,8 @@
     gamepad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
     layers: '<path d="M12 3.5l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/>',
+    chevR: '<path d="M9.5 6l6 6-6 6"/>',
+    trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 11v5M14 11v5"/>',
   });
 
   let cleanup = null;
@@ -196,9 +198,9 @@
       destroy() { clearTimeout(timer); window.removeEventListener('message', onMsg); if (frame) frame.remove(); frame = null; },
     };
   }
-  const failNote = () => h('div', { class: 'bd-empty' }, S.art('x', 'bd-empty-art'),
-    h('b', null, T("The game player didn't start", 'De speler voor het spel startte niet')),
-    h('p', null, navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.')));
+  const failNote = () => S.placeholder({ big: true, alert: true, cls: 'bd-empty', art: navigator.onLine ? 'x' : 'wifi',
+    title: T("The game player didn't start", 'De speler voor het spel startte niet'),
+    text: navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
 
   /* ---------- keep the layout inside the visible area (the keyboard on phones) ---------- */
   function fitViewport(el) {
@@ -394,9 +396,9 @@
       renderBar();
       if (!v) {
         shownVersion = null;
-        stage.replaceChildren(h('div', { class: 'bd-empty' }, S.art('gamepad', 'bd-empty-art', '#3A78C9'),
-          h('b', null, T('Your game appears here', 'Hier verschijnt je spel')),
-          h('p', null, B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.'))));
+        stage.replaceChildren(S.placeholder({ big: true, cls: 'bd-empty', art: 'gamepad', color: '#3A78C9',
+          title: T('Your game appears here', 'Hier verschijnt je spel'),
+          text: B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.') }));
         return;
       }
       if (!force && shownVersion === v.n) return;
@@ -514,7 +516,7 @@
       liveEl = null;
       const items = p.chat.map(bubble);
       if (!p.chat.length) {
-        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-empty-art', '#F2C641'),
+        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-welcome-art', '#F2C641'),
           h('b', null, T('What shall we build?', 'Wat gaan we bouwen?')),
           h('p', null, T('Describe your game: what you control, the goal, what makes it hard. Or add a photo of a drawing.', 'Beschrijf je spel: wat je bestuurt, het doel, wat het moeilijk maakt. Of voeg een foto van een tekening toe.'))));
       }
@@ -711,22 +713,32 @@
     }
     function menu() {
       fresh();
-      const has = !!B.version(p);
+      const cur = B.version(p);
+      const has = !!cur;
       const canShare = has && navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'x.html', { type: 'text/html' })] }); } catch (e) { return false; } })();
-      const item = (ic, label, run, cls) => h('button', { class: 'bd-menu-item ' + (cls || ''), onclick: run }, icon(ic), h('span', null, label));
+      /* a row: icon tile, label, an optional value on the right and a chevron when it opens a next step */
+      const item = (ic, label, run, o) => {
+        o = o || {};
+        return h('button', { class: 'bd-menu-item' + (o.danger ? ' danger' : ''), 'aria-label': o.value != null ? label + ': ' + o.value : null, onclick: run },
+          h('span', { class: 'bd-mi' }, icon(ic)), h('span', { class: 'bd-ml' }, label),
+          o.value != null ? h('span', { class: 'bd-mv' }, o.value) : null, o.next ? icon('chevR', 'bd-mc') : null);
+      };
+      const group = (...rows) => { rows = rows.filter(Boolean); return rows.length ? h('div', { class: 'bd-menu' }, rows) : null; };
+      const meta = has ? T('Version ', 'Versie ') + cur.n + ' · ' + ago(cur.at) : T('No version yet', 'Nog geen versie');
       App.modal((close) => [
-        h('h2', null, p.title),
-        h('div', { class: 'bd-menu' },
-          item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }),
-          (B.models() || []).length > 1 ? item('sparkle', T('AI model: ', 'AI-model: ') + modelName(B.model()), () => { close(); pickModel(); }) : null,
-          has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }) : null,
+        h('div', { class: 'bd-mhead' }, tile(p), h('div', null, h('h2', null, p.title), h('small', null, meta))),
+        group(
+          item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }, { next: true }),
+          (B.models() || []).length > 1 ? item('sparkle', T('AI model', 'AI-model'), () => { close(); pickModel(); }, { value: modelName(B.model()), next: true }) : null,
+          has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }, { value: String(p.versions.length), next: true }) : null),
+        group(
           has ? item('expand', T('Play full screen', 'Volledig scherm spelen'), () => { close(); full(); }) : null,
           has && !p.shelf ? item('plus', T('Add to My games', 'Toevoegen aan Mijn spellen'), () => { close(); shelve(); }) : null,
           p.shelf ? item('home', T('Remove from My games', 'Weghalen uit Mijn spellen'), () => { close(); unshelve(); }) : null,
           canShare ? item('share', T('Share game file', 'Spelbestand delen'), () => { close(); shareFile(); }) : null,
           has ? item('download', T('Download as HTML', 'Downloaden als HTML'), () => { close(); download(); }) : null,
-          item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); }),
-          item('x', T('Delete', 'Verwijderen'), () => { close(); confirmDelete(); }, 'danger')),
+          item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); })),
+        group(item('trash', T('Delete', 'Verwijderen'), () => { close(); confirmDelete(); }, { danger: true })),
       ]);
     }
     function modelName(id) {

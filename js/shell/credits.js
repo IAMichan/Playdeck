@@ -42,43 +42,65 @@
       h('p', null, allCredits()));
   };
 
-  /** Makers section in the settings of a game: who made it, everyone who changed it since,
-      and every change as a timeline, newest first. A long history folds open. */
-  const FOLD = 4;
+  /** Makers section in the settings of a game: who made it and everyone who changed it since (compact chips,
+      the makers first; a long list folds after PEOPLE), then every change as a timeline grouped by day, newest
+      first. A long history opens STEP changes at a time and folds back. */
+  const PEOPLE = 6, FOLD = 4, STEP = 10;
   S.gameCredits = function (game) {
     const people = App.contributors(game), changes = App.changes(game);
     const person = (c) => h('div', { class: 'gc-person' + (c.maker ? ' maker' : '') },
       h('span', { class: 'cr-avatar', 'aria-hidden': 'true' }, c.name[0].toUpperCase()),
-      h('div', { class: 'gc-who' },
-        h('b', null, authorLink(c.name)),
-        h('small', null, [c.maker ? T('Maker', 'Maker') : null, c.changes ? nChanges(c.changes) : null].filter(Boolean).join(' · '))));
-    const entry = (c) => h('li', { class: 'gc-change' },
-      h('div', { class: 'gc-meta' }, h('time', { datetime: c.date }, day(c.date)), ' · ', ...authorList(c.by)),
-      h('p', null, c.what));
-    const list = h('ol', { class: 'gc-timeline' });
-    const draw = (all) => {
-      const shown = all ? changes : changes.slice(0, FOLD);
-      list.replaceChildren(...shown.map(entry),
-        game.added ? h('li', { class: 'gc-change gc-birth' },
-          h('div', { class: 'gc-meta' }, h('time', { datetime: game.added }, day(game.added)), ' · ', ...authorList(App.authors(game))),
-          h('p', null, T('Added the game to Playdeck', 'Heeft het spel aan Playdeck toegevoegd'))) : null);
-      if (!all && changes.length > FOLD) list.insertBefore(h('li', { class: 'gc-more' },
-        h('button', { type: 'button', class: 'btn sm', onclick: () => draw(true) }, T(`Show all ${changes.length} changes`, `Toon alle ${changes.length} aanpassingen`))), list.children[FOLD] || null);
+      h('b', null, authorLink(c.name)),
+      c.maker ? h('span', { class: 'gc-tag' }, T('Maker', 'Maker')) : null,
+      c.changes ? h('span', { class: 'gc-n', title: nChanges(c.changes) }, h('span', { class: 'gc-sr' }, ' · '), String(c.changes), h('span', { class: 'gc-sr' }, ' ' + T(c.changes === 1 ? 'change' : 'changes', c.changes === 1 ? 'aanpassing' : 'aanpassingen'))) : null);
+    const crowd = h('div', { class: 'gc-people' });
+    const drawPeople = (all) => {
+      const fold = !all && people.length > PEOPLE + 1; // never fold away just one
+      crowd.replaceChildren();
+      App.append(crowd, [(fold ? people.slice(0, PEOPLE) : people).map(person),
+        fold ? h('button', { type: 'button', class: 'gc-person gc-all', 'aria-label': T(`Show all ${people.length} people`, `Toon alle ${people.length} mensen`), onclick: () => drawPeople(true) },
+          '+' + (people.length - PEOPLE)) : null]);
     };
-    draw(false);
+    drawPeople(false);
+
+    // the changes by day, and the day the game was added at the bottom
+    const entry = (c) => h('li', { class: 'gc-change' }, h('p', null, c.what), h('div', { class: 'gc-meta' }, ...authorList(c.by)));
+    const day1 = (date, kids, cls) => h('li', { class: 'gc-day' + (cls ? ' ' + cls : '') },
+      h('time', { class: 'gc-date', datetime: date }, day(date)), h('ol', { class: 'gc-changes' }, kids));
+    const list = h('ol', { class: 'gc-timeline' });
+    const foot = h('div', { class: 'gc-fold' });
+    let shown = Math.min(FOLD, changes.length);
+    const draw = () => {
+      const days = [];
+      changes.slice(0, shown).forEach((c) => { const last = days[days.length - 1]; if (last && last.date === c.date) last.items.push(c); else days.push({ date: c.date, items: [c] }); });
+      const left = changes.length - shown;
+      list.replaceChildren();
+      App.append(list, [days.map((d) => day1(d.date, d.items.map(entry))),
+        left > 0 ? h('li', { class: 'gc-gap', 'aria-hidden': 'true' }) : null,
+        game.added ? day1(game.added, h('li', { class: 'gc-change' }, h('p', null, T('Added the game to Playdeck', 'Heeft het spel aan Playdeck toegevoegd')),
+          h('div', { class: 'gc-meta' }, ...authorList(App.authors(game)))), 'gc-birth') : null]);
+      foot.replaceChildren();
+      App.append(foot, [
+        left > 0 ? h('button', { type: 'button', class: 'btn sm', onclick: () => { shown = Math.min(changes.length, shown + STEP); draw(); } },
+          App.icon('chevD'), left > STEP ? T(`Show ${STEP} more · ${left} left`, `Toon er ${STEP} meer · nog ${left}`) : T(`Show the other ${left}`, `Toon de andere ${left}`)) : null,
+        shown > FOLD ? h('button', { type: 'button', class: 'btn sm ghost', onclick: () => { shown = FOLD; draw(); list.scrollIntoView({ block: 'nearest' }); } },
+          T('Show fewer', 'Minder tonen')) : null]);
+      foot.hidden = !foot.childNodes.length;
+    };
+    draw();
     return h('section', { class: 'gc', 'aria-label': T('Makers', 'Makers') },
       h('div', { class: 'gc-head' },
         h('span', { class: 'opt-label' }, T('Makers', 'Makers')),
         changes.length ? h('span', { class: 'gc-count' }, nChanges(changes.length)) : null),
-      people.length ? h('div', { class: 'gc-people' }, people.map(person)) : null,
-      changes.length || game.added ? list : null,
+      people.length ? crowd : null,
+      changes.length || game.added ? [list, foot] : null,
       game.credits ? h('p', { class: 'gc-thanks' }, h('b', null, T('With thanks to ', 'Met dank aan ')), game.credits) : null,
       h('p', { class: 'gc-foot' },
         T('Improved this game? Add yourself to ', 'Dit spel verbeterd? Zet jezelf in '), h('code', null, 'changes'),
         T(' in your pull request. ', ' in je pull request. '), allCredits()));
   };
 
-  const tabs = (tab) => { const el = S.seg([['changelog', T('New games', 'Nieuwe spellen')], ['credits', 'Credits']], tab, (v) => S.go('#/' + v)); el.classList.add('cr-tabs'); return el; };
+  const tabs = (tab) => S.tabs([['changelog', T('New games', 'Nieuwe spellen')], ['credits', 'Credits']], tab, (v) => S.go('#/' + v));
   /** Back to the home screen with Settings open again, where these screens are opened from. */
   const back = () => { S.go('#/'); setTimeout(() => { if (!location.hash.replace(/^#\/?/, '')) S.openSettings(); }, 60); };
 
@@ -108,7 +130,7 @@
     });
     S.page(root, T('Changelog', 'Wijzigingen'), T('Who added or changed which game', 'Wie welk spel heeft toegevoegd of aangepast'), [
       tabs('changelog'),
-      groups.length ? groups : h('p', { class: 'pg-note' }, T('No games with a date yet.', 'Nog geen spellen met een datum.')),
+      groups.length ? groups : S.placeholder({ art: 'calendar', text: T('No games with a date yet.', 'Nog geen spellen met een datum.') }),
       h('p', { class: 'pg-note' }, T('Every change to the app is in the ', 'Alle wijzigingen aan de app staan in de '), ext(REPO + '/commits/main', T('history on GitHub', 'geschiedenis op GitHub')), '.'),
     ], { back });
   };
