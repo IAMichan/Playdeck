@@ -37,6 +37,9 @@ npm run test:live                                       # the live site, see bel
 Playwright starts `node tools/serve.mjs 4173` itself and reuses a server that is already running there outside CI. The
 dev server on port 3000 (`npm start`) is separate, so you can keep it open while testing.
 
+Tests are silent: `App.tone` (`js/core/feedback.js`) plays nothing while `navigator.webdriver` is set, which Playwright
+does in every browser, also in headed mode and with `--ui`.
+
 ## Projects and tags
 
 Defined in [`playwright.config.mjs`](../playwright.config.mjs):
