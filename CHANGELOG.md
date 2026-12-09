@@ -48,7 +48,6 @@ places to see what changed:
   `replay: false`.
 - New files, loaded on demand (precached in `sw.js`, not in `index.html`): `js/shell/tournament.js`,
   `js/shell/replay.js`, `css/tournament.css`, `css/replay.css`.
-
 - Weekly event (`#/event`, a card on home): five games around a theme with one goal each, seeded by ISO week (offline,
   the same for everyone), +40 XP per goal, +150 XP and a theme badge for all five, with a countdown to Monday. Seasons of
   8 weeks with a tier track on the profile (titles and badges only). New: `js/core/events.js`, `js/shell/event.js`.
@@ -108,7 +107,6 @@ places to see what changed:
   precaches them. Settings lists a language from 60 % translated (`?lang=<code>` or the `playdeck.devLangs` flag shows
   the others). New: `App.baseLang`, `App.i18n`. A first German catalog (`locales/de.json`) translates the shell. See
   [docs/translating.md](docs/translating.md).
-
 - Static pages for search engines, generated from the games by `tools/pages.mjs` (no JavaScript, own title, canonical,
   `hreflang` and JSON-LD): `/games/` and `/games/<id>/` in English, `/nl/spellen/` and `/nl/spellen/<id>/` in Dutch, a
   noindex `/404.html` and `/llms.txt`. `sitemap.xml` now lists all of them with their language alternates. Styles in
