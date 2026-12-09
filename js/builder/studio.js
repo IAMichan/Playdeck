@@ -89,7 +89,7 @@
     const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (f) attach(f); } });
     const preview = h('div', { class: 'bd-attach', hidden: true });
     const go = h('button', { class: 'btn primary lg bd-go', onclick: () => start() }, icon('sparkle'), T('Build it', 'Bouw het'));
-    const photoBtn = h('button', { class: 'btn bd-photo', type: 'button', onclick: () => file.click(), title: T('Add a drawing or photo', 'Voeg een tekening of foto toe') }, icon('camera'), h('span', null, T('Drawing', 'Tekening')));
+    const photoBtn = h('button', { class: 'btn lg bd-photo', type: 'button', onclick: () => file.click(), title: T('Add a drawing or photo', 'Voeg een tekening of foto toe') }, icon('camera'), h('span', null, T('Drawing', 'Tekening')));
     async function attach(f) {
       try {
         photo = await B.readImage(f);
