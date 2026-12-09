@@ -318,6 +318,14 @@
     line('M16 17.2l1.7-4.6 1.7 4.6M16.7 15.6h2', C.navy, 1.4) +
     line('M32 31.8l-1.7 4.6-1.7-4.6M31.3 33.4h-2', C.navy, 1.4);
 
+  /* Toepen: a fan of four cards with the ten of diamonds on top and a knock on the table. */
+  A.toepen = tile('cards') + shadow(22, 41.5, 15) +
+    rot(-22, 22, 40, cardBack(15, 11, 14, 21, C.navy)) +
+    rot(-8, 22, 40, cardBack(15, 10.5, 14, 21, C.red)) +
+    rot(8, 22, 40, card(15, 10, 14, 21, C.cream) + line('M17.6 13.4v4.2M20.6 13.4c-1.6 0-1.6 4.2 0 4.2s1.6-4.2 0-4.2z', C.red, 1.4) +
+      `<path d="${diamond(22, 22.5)}" fill="${C.red}" ${T}/>`) +
+    line('M35.5 9.5l2-2.6M38.8 13.2l3-1.1M39.3 17.6h3', C.yellow, 2);
+
   /* Block Fit: a board with a block dropping into the last gap. */
   const sq = (x, y, col) => `<rect x="${x}" y="${y}" width="7" height="7" rx="1.6" fill="${col}" ${T}/><path d="M${x + 1.6} ${y + 1.8}h2.2" stroke="${HL}" stroke-width="1.1" stroke-linecap="round"/>`;
   A['block-fit'] = tile('puzzle') + shadow(24, 41, 15) +

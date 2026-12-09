@@ -31,6 +31,8 @@ places to see what changed:
   and `css/votes.css` (loaded while idle after the start). **Server migration:** apply
   `server/migrations/2026-12-ratings.sql` (sk_creation_rate, sk_game_vote, sk_game_votes, sk_level_week and the
   rating columns in sk_gallery and sk_creation_get).
+- Toepen (`js/games/toepen.js`, cards): the Dutch pub card game for 2 to 6 players with knocking, folding and white
+  and dirty laundry, computer opponents, 30 levels, Nearby, Online and At your pace through `App.registerBoardGame`.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
