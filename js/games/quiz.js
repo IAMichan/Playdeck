@@ -1482,6 +1482,10 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     players: { min: 1, max: 8 },
     icon: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V16h-.5A1.5 1.5 0 0 1 4 14.5z"/><path d="M10 8.3a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.4M12 13.4h.01"/>',
     bestLabel: (s) => { const v = s.get('best:pts', null); return v != null ? T(`${v} points`, v + ' punten') : null; },
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose an answer', 'Kies een antwoord') },
+      { keys: 'Enter', pad: 'A', do: T('Answer, or go on', 'Antwoorden, of verder') },
+    ],
     help: T(`<p>Answer ten multiple-choice questions from all kinds of categories. You have <b>15 seconds</b> per question.</p>
       <ul><li>Correct answer: 100 points plus a speed bonus of up to 100.</li><li>Several correct in a row: extra streak bonus.</li>
       <li>Choose with a tap or with the keys 1 to 4.</li>

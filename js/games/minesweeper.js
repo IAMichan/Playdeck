@@ -350,6 +350,11 @@
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
     bestLabel: (rec) => { const v = rec.get('rec:level=normal', null) ?? rec.get('rec:level=easy', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Open it', 'Openen') },
+      { keys: 'F', pad: 'X', do: T('Place or remove a flag', 'Vlag zetten of weghalen') },
+    ],
     help: T(`<p>Open every square without a mine. A number tells you how many mines are in the eight squares around it. Your first square is always safe.</p>
       <h3>Controls</h3><ul>
       <li><b>Tap</b> or click to open a square.</li>

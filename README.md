@@ -52,7 +52,7 @@ friends.**
   changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
-- **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
+- **English and Dutch**, light and dark mode, mouse, touch, keyboard and game controller (every game lists its controls in its help), playable on a 360 px phone.
 - **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
 
 ## Games

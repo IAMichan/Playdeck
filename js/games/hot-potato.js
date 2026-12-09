@@ -291,6 +291,10 @@
     online: false,
     async: false,
     surprise: false, // needs a group: not for 'Surprise me'
+    controls: [
+      { keys: ['Space', 'Enter', 'Right'], pad: 'A', do: T('Pass the potato', 'Aardappel doorgeven') },
+      { keys: 'Esc', do: T('Stop the round', 'Ronde stoppen') },
+    ],
     help: T(`<p>A loud party game for 2 to 12 players and one phone. Sit in a circle in the order the players are listed.</p>
       <ul><li>Every round shows a <b>card</b>: a category (<i>something yellow</i>), a first letter or a letter combination (<i>…ER…</i>).</li>
       <li>Holding the phone? Say a word that fits, out loud, tap <b>Pass!</b> and hand the phone to the next player. No repeating words that were already said this round.</li>

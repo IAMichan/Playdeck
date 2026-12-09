@@ -304,6 +304,10 @@
     score: { unit: 'time', better: 'min' },
     icon: '<circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3" fill="currentColor"/><circle cx="7.5" cy="16.5" r="3" fill="currentColor"/><circle cx="16.5" cy="16.5" r="3"/>',
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Change the square', 'Vak wisselen') },
+    ],
     help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
       <li>Never more than two identical circles next to or below each other.</li>
       <li>Every row and column has as many open as filled circles.</li>
@@ -427,6 +431,7 @@
             g[i] = solution[i]; cells[i].classList.add('shake'); render(); timer.start(); check();
           }, '', 'bulb'));
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, tools);
+      ctx.input.grid(board, 'button', { cols: n });
       render();
       if (limit) timer.start();
     },

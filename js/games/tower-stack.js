@@ -21,6 +21,9 @@
     score: { unit: 'points', better: 'max' },
     icon: '<rect x="5" y="16" width="14" height="4" rx="1"/><rect x="6.5" y="11.5" width="11" height="4" rx="1"/><rect x="8" y="7" width="8" height="4" rx="1"/><path d="M12 3v2"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
+    controls: [
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Drop the block', 'Blok laten vallen') },
+    ],
     help: T(`<p>A block slides back and forth above your tower. Tap (or press space) to drop it. Whatever sticks out over the edge falls off, so your next block gets smaller.</p>
       <p>Drop a block exactly on top for a <b>perfect</b>: nothing gets cut off. Three perfects in a row and your block grows a little again.</p>
       <p>The blocks keep getting faster. The game is over when you miss the tower completely.</p>

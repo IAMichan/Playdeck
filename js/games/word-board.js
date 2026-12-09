@@ -824,7 +824,7 @@
           window.addEventListener('pointercancel', stop);
         }
         ctx.keys((e) => {
-          if (e.key === 'Escape' && pending.length && !wrap.querySelector('.wb-pick')) { recall(); }
+          if (e.key === 'Escape' && pending.length && !wrap.querySelector('.wb-pick')) { e.preventDefault(); recall(); }
         });
 
         function popPoints(s) {

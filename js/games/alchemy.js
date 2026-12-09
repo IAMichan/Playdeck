@@ -916,6 +916,12 @@
       const w = rec.get('stat:wins', 0);
       return w ? T(`${w} crafted`, `${w} gemaakt`) : null;
     },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move between your elements', 'Tussen je elementen bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick an element', 'Element kiezen') },
+      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Esc', do: T('Clear your choice', 'Keuze wissen') },
+    ],
     help: T(`<p>Start with the four classic elements — <b>Water</b>, <b>Fire</b>, <b>Earth</b> and <b>Air</b> — and combine any two to discover new creations. You can also combine an element with itself!</p>
       <ul><li><b>Tap or click</b> an element to place it in the workbench, then tap a second element to mix them. Tap the result card to keep chaining!</li>
       <li>On desktop you can also <b>drag &amp; drop</b> elements onto the workbench or directly onto another element.</li>
@@ -1634,8 +1640,11 @@
           const chips = Array.from(tray.querySelectorAll('.al-chip'));
           if (!chips.length) return;
           const idx = chips.indexOf(document.activeElement);
-          if (idx < 0) return;
           e.preventDefault();
+          if (idx < 0) {
+            chips[0].focus();
+            return;
+          }
           const r0 = chips[0].getBoundingClientRect();
           const cols = Math.max(1, Math.round(tray.clientWidth / (r0.width + 6)));
           let next = idx;

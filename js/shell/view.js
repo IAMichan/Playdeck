@@ -241,6 +241,7 @@
       S.gameIcon(game, 'ico-game'),
       h('h2', null, game.name),
       h('div', { class: 'help', html: game.help || '<p>' + game.desc + '</p>' }),
+      S.controlsHelp ? S.controlsHelp(game) : null,
       S.madeBy ? S.madeBy(game) : null,
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Got it', 'Begrepen'))),
     ], { wide: true });

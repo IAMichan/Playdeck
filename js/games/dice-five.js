@@ -139,6 +139,12 @@
     tags: 'dice dobbelstenen yacht poker dice kniffel full house straat reeks',
     icon,
     art,
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between the dice and the score rows', 'Tussen de stenen en de scorerijen bewegen') },
+      { keys: 'Enter', pad: 'A', do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
+      { keys: '1-5', do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
+      { keys: ['R', 'Space'], pad: 'X', do: T('Roll', 'Gooien') },
+    ],
     help: T(
       `<p>Each turn you roll five dice up to <b>three times</b>. Tap a die (or press 1–5) to <b>hold</b> it; held dice stay put on the next roll. Then pick one open row on the score sheet. Every row is used exactly once, so after 13 turns the game is over.</p>
       <p><b>Numbers</b>: Ones to Sixes score the total of that number. Reach <b>63</b> or more in this column for a <b>bonus of 35</b>.</p>

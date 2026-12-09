@@ -232,6 +232,13 @@
     players: { min: 1, max: 6 },
     icon: '<rect x="3" y="9" width="5" height="6" rx="1.2"/><rect x="9.5" y="9" width="5" height="6" rx="1.2"/><rect x="16" y="9" width="5" height="6" rx="1.2"/><path d="M12 3.5v2.5M12 18v2.5M8.5 4.5l1 1.6M15.5 4.5l-1 1.6"/>',
     bestLabel: (s) => { const v = s.get('best:pts', null); return v != null ? T(v + ' points', v + ' punten') : null; },
+    controls: [
+      { keys: 'A-Z', do: T('Type a letter', 'Letter typen') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a letter on the screen', 'Kies een letter op het scherm') },
+      { keys: 'Enter', pad: 'Y', do: T('Submit the word', 'Woord insturen') },
+      { keys: 'Backspace', pad: 'X', do: T('Delete a letter', 'Letter wissen') },
+      { keys: 'Space', do: T('Shuffle the letters', 'Letters schudden') },
+    ],
     help: T(`<p>You get seven letters and <b>90 seconds</b>. Make as many English words of at least three letters as you can. Each letter can be used once per word.</p>
       <ul><li>Points: 3 letters = 1, 4 = 2, 5 = 4, 6 = 7, 7 = 12 plus a 10-point bonus.</li>
       <li>Tap the letters or type them. Enter checks, Backspace deletes, Space shuffles.</li>
@@ -389,7 +396,7 @@
           if (e.key === 'Enter') { e.preventDefault(); submit(); }
           else if (e.key === 'Backspace') back();
           else if (e.key === ' ') { e.preventDefault(); shuffle(); }
-          else if (e.key === 'Escape') { cur = []; renderInput(); }
+          else if (e.key === 'Escape' && cur.length) { e.preventDefault(); cur = []; renderInput(); }
           else if (/^[a-zA-Z]$/.test(e.key)) typeKey(e.key.toLowerCase());
         });
         function showMissed(got) {

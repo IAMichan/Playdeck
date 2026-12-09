@@ -403,6 +403,11 @@
         dot(13, 12.5, '#D6453D') + dot(24.3, 35, '#D6453D') + dot(24.3, 23.8, '#F2C641') + dot(35.6, 35, '#F2C641');
     })(),
     bestLabel: (rec) => { const v = rec.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Move, or draw the line', 'Bewegen, of de lijn trekken') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Start or finish a line', 'Lijn beginnen of afmaken') },
+      { keys: 'Esc', do: T('Stop drawing', 'Stoppen met tekenen') },
+    ],
     help: T(`<p>Every coloured dot has a twin with the same number. Drag from a dot to draw a line through neighbouring cells (up, down, left or right) to its twin.</p>
       <ul><li>Lines can't cross. Draw over another line and you cut it; back off and it comes back.</li>
       <li>Drag back along your own line to undo part of it. Tap a dot to clear its line.</li>
@@ -675,6 +680,7 @@
         }
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
           if (e.target && e.target.closest && e.target.closest('button, a, .choice, input, select') && e.key !== 'Escape') return;
+          if (e.key === 'Escape' && active < 0) return; // nothing to cancel: Escape opens the game menu
           e.preventDefault();
           board.classList.add('kb');
           if (active >= 0) end();

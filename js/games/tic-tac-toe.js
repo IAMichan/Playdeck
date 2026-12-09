@@ -169,6 +169,10 @@
         + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
         + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
         + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>'),
+    controls: [
+      { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
+      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your piece', 'Zet je stuk') },
+    ],
     players: { min: 2, max: 2 },
     options: [
       { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
@@ -229,6 +233,7 @@
         const sub = { classic: n > 3 ? T('Four in a row wins.', 'Vier op een rij wint.') : '', reverse: T('Reversed: whoever makes ' + (n > 3 ? 'four' : 'three') + ' in a row loses.', 'Omgekeerd: wie ' + (n > 3 ? 'vier' : 'drie') + ' op een rij maakt, verliest.'), vanish: T('Vanishing: when you place your ' + ((s0.k || 3) + 1) + 'th piece, your oldest one disappears.', 'Verdwijnen: bij je ' + ((s0.k || 3) + 1) + 'e stuk verdwijnt je oudste.') + (n > 3 ? T(' Four in a row wins.', ' Vier op een rij wint.') : '') }[s0.rule || 'classic'];
         if (sub) el.appendChild(h('p', { class: 'ttt-rule' }, sub));
         el.appendChild(board);
+        if (api.ctx.input) api.ctx.input.grid(board, 'button', { cols: n });
         return {
           render(s, info) {
             const line = info.result && info.result.line;

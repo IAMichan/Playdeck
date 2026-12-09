@@ -5,6 +5,7 @@
    - make:      ctx.custom: a creation from the editor or the gallery to play (see js/core/creator.js)
    - options:   ctx.option()/ctx.optionSeg() (locked in daily/duel)
    - end:       ctx.finish({ win, score }) handles XP, records, duel and the end screen
+   - input:     ctx.input: keyboard and game controller as actions, grid focus, arcade buttons (js/core/input.js)
    See docs/game-contract.md for the full contract. */
 (function (App) {
   'use strict';
@@ -211,7 +212,8 @@
         return h('label', { class: 'toggle' }, input, h('i'), label);
       },
       btn(label, onClick, cls, iconName) {
-        return h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick }, iconName ? App.icon(iconName) : null, label);
+        // data-icon lets the controller's LB/RB find Undo and Hint (js/shell/controls.js)
+        return h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick, dataset: iconName ? { icon: iconName } : null }, iconName ? App.icon(iconName) : null, label);
       },
       timer(onTick) {
         let start = 0, acc = 0, running = false, id = null;
@@ -285,6 +287,8 @@
       if (document.hidden && !live.hidden) { live.acc += (performance.now() - live.t0) / 1000; live.hidden = true; }
       else if (!document.hidden && live.hidden) { live.t0 = performance.now(); live.hidden = false; }
     });
+    /** Keyboard and game controller as actions, a focus grid and arcade buttons (js/core/input.js). */
+    ctx.input = App.input ? App.input.attach(ctx) : null;
     ctx._cleanup = () => { while (cleanups.length) { try { cleanups.pop()(); } catch (e) { console.error(e); } } };
     return ctx;
   };

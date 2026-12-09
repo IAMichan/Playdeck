@@ -75,6 +75,9 @@
     score: { unit: 'points', better: 'min' },
     icon: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     bestLabel: (s) => { const v = s.get('best:avg', null); return v ? v + ' ms' : null; },
+    controls: [
+      { keys: ['Space', 'Enter'], pad: 'A', do: T('Tap', 'Tikken') },
+    ],
     help: T(`<p>After a random wait, the panel turns green. Tap it as fast as you can. After ${ROUNDS} rounds you'll see your average reaction time in milliseconds: the lower, the better.</p>
       <ul><li>Tapped too early? Then you redo that round and ${PENALTY} ms is added to your total.</li><li>Space or Enter works too.</li></ul>
       <p><b>Variants</b></p>
