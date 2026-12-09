@@ -148,7 +148,11 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
-- The startup budget in `tools/check.mjs` is now 920 kB (was 900 kB).
+- The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the
+  keyboard and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators
+  (`js/core/social.js`) and the QR library (`js/vendor/qrcode.js`) no longer load at startup but while idle or on first
+  use; `App.qr.svg()` returns a placeholder until then and `App.qr.ready()` waits for the library. New
+  `App.loadScript(src)`. See [docs/architecture.md](docs/architecture.md#lazy-loading).
 - The board game template of `tools/new-game.mjs --board` follows the contract of `App.registerBoardGame` (`result`,
   `view.mount`); before, the generated game did not show its board.
 - **Self-hosting:** unknown paths now get a real 404 with `404.html` instead of the app. `tools/serve.mjs` no longer falls

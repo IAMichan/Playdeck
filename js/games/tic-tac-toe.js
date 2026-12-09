@@ -173,7 +173,7 @@
   const game = App.registerBoardGame({
     id: 'tic-tac-toe', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
     desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
     tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
@@ -199,7 +199,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'rock', name: T('Rock solid', 'Muurvast'), desc: T('Draw against the hard computer on 3×3.', 'Speel gelijk tegen de moeilijke computer op 3×3.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.draw && e.data.size === 3 && String(e.options && e.options.ai) === '2') },
       { id: 'big', name: T('Big thinker', 'Groot denker'), desc: T('Beat the computer on 4×4.', 'Win op 4×4 van de computer.'), icon: 'trophy', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 4) },

@@ -126,11 +126,10 @@
   App.register({
     id: 'merge-tiles',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
     tune: TUNE,
     tags: 'merge slide tiles numbers samenvoegen schuiven getallen bollen 2048',
     icon,

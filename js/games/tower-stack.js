@@ -26,7 +26,7 @@
   App.register({
     id: 'tower-stack', name: T('Tower Stack', 'Torenbouwer'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') }],
     desc: T('Tap at the right moment and stack your tower to the clouds.', 'Tik op het goede moment en bouw je toren tot in de wolken.'),
     tags: 'toren stapelen timing tik tower stack tap timing blocks',
     daily: true,
@@ -52,7 +52,6 @@
     ],
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') }],
     mount(root, ctx) {
       const { h } = ctx;
       // difficulty: speed of the blocks and how precise a perfect must be (daily/duel without it: normal)

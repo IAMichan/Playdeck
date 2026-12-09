@@ -280,7 +280,7 @@
     undo: false,
     id: 'sea-battle', name: T('Sea Battle', 'Zeeslag'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without an extra shot after a hit, with more or less land, and with the computer\'s mistakes.', 'Zandbak: speel zonder extra schot na raak, met meer of minder land en met de fouten van de computer.') }],
     desc: T('Hide your fleet and sink your opponent\'s.', 'Verstop je vloot en breng die van de ander tot zinken.'),
     tags: 'battleship ships schepen zeeslagje sea battle',
     icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',
@@ -308,7 +308,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without an extra shot after a hit, with more or less land, and with the computer\'s mistakes.', 'Zandbak: speel zonder extra schot na raak, met meer of minder land en met de fouten van de computer.') }],
     achievements: [
       { id: 'sharpshooter', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Win with a hit rate of at least 55%.', 'Win met een trefkans van minstens 55%.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.acc >= 0.55) },
       { id: 'unscathed', name: T('Unscathed', 'Ongeschonden'), desc: T('Beat the computer without losing a ship.', 'Win van de computer zonder een schip te verliezen.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.left === e.data.ships) },

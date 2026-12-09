@@ -142,7 +142,7 @@
   App.register({
     id: 'dice-five',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
     name: T('Dice Five', 'Vijf Dobbel'),
     cat: 'board',
     desc: T('Roll five dice up to three times a turn and fill all thirteen rows for the highest score.', 'Gooi vijf dobbelstenen tot drie keer per beurt en vul alle dertien rijen voor de hoogste score.'),
@@ -178,7 +178,6 @@
     ],
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
 
     mount(root, ctx) {
       const { h } = ctx;

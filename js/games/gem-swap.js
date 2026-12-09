@@ -62,9 +62,8 @@
   App.register({
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
     tune: TUNE,
     tags: 'match 3 drie op een rij edelstenen wisselen gems swap combo cascade',
     daily: true,

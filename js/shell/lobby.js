@@ -712,7 +712,7 @@
     s.onload = () => done(true);
     s.onerror = () => { tvLoading = null; s.remove(); done(false); };
     document.head.appendChild(s);
-  }));
+  }).then((ok) => (ok ? App.loadScript('js/core/social.js') : false))); // tv.js uses App.social (js/core/social.js) directly
   const later = (name) => (...args) => {
     const own = S[name];
     loadTv().then((ok) => (ok && S[name] !== own ? S[name](...args) : App.toast(T("This part of the app couldn't be loaded.", 'Dit deel van de app kon niet geladen worden.'))));

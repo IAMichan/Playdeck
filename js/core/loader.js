@@ -52,6 +52,14 @@
     return loading[id];
   };
 
+  /** A script that is not needed for the first screen, once (a failed load can be retried). Resolves to true when
+      loaded. The service worker precaches these too, so they work offline. */
+  const scripts = {};
+  App.loadScript = (src) => scripts[src] || (scripts[src] = load(src).then((ok) => { if (!ok) delete scripts[src]; return ok; }));
+  /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
+     tools/check.mjs): reactions and spectators for rooms. Everything that uses App.social checks that it is there. */
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => App.loadScript('js/core/social.js'), { timeout: 4000 });
+
   /** Load some games ahead, one by one while the browser is idle (recently played, featured). */
   App.preloadGames = function (ids) {
     const todo = ids.filter((id) => App.byId[id] && !App.loaded(App.byId[id]));

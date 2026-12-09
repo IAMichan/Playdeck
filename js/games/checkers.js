@@ -376,7 +376,7 @@
   const game = App.registerBoardGame({
     id: 'checkers', name: T('Checkers', 'Dammen'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     desc: T('Jump diagonally over your opponent\'s pieces and crown your own.', 'Spring schuin over de stukken van de ander en haal een dam.'),
     tags: 'checkers draughts dammen damspel dam king schijven',
     icon: '<ellipse cx="12" cy="15.5" rx="8" ry="3.2"/><path d="M4 15.5v2.3c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-2.3"/><path d="M8 12.6L7 5.5l3 2.5 2-3.5 2 3.5 3-2.5-1 7.1"/>',
@@ -405,7 +405,6 @@
     players: { min: 2, max: 2 },
     options: [{ key: 'variant', label: T('Rules', 'Regels'), choices: [['intl', T('International 10×10', 'Internationaal 10×10')], ['eng', T('English 8×8', 'Engels 8×8')]], def: 'intl' }],
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'multi', name: T('Chain reaction', 'Kettingreactie'), desc: T('Capture at least four pieces in one move and win.', 'Sla minstens vier stukken in één zet en win.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.chain >= 4) },
       { id: 'kings', name: T('Royal court', 'Hofhouding'), desc: T('Win a game in which you crowned three kings.', 'Win een potje waarin je drie dammen haalde.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.kings >= 3) },

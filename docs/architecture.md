@@ -205,6 +205,18 @@ the real game replaces the stub.
 `meta.js` is not committed: `tools/build.mjs` writes it into `dist/` and `tools/serve.mjs` serves it. Without it (any
 plain static server) every game loads at startup, which is slower but works the same.
 
+Parts of the shell that the first screen does not need load later too, so they stay out of the startup budget in
+`tools/check.mjs`:
+
+- `js/shell/stats.js`, `js/shell/tournament.js` and `js/shell/tv.js` (big screen and watching) load on first use and
+  while the browser is idle.
+- `js/core/social.js` (reactions and spectators) loads while idle, and at the latest when a room opens
+  (`App.loadScript`, `js/core/loader.js`). Code that uses `App.social` checks that it is there.
+- `js/vendor/qrcode.js` loads on the first QR code or while idle. Until then `App.qr.svg()` returns a placeholder of the
+  same size that becomes the code once the library is there; `await App.qr.ready()` waits for it.
+
+The service worker precaches all of these, so they also load offline.
+
 ## Offline and the service worker
 
 [`sw.js`](../sw.js) precaches the shell (`SHELL`), every shared data file, every game file from

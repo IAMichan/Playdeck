@@ -54,7 +54,7 @@
   App.register({
     id: 'hoops',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') }],
     name: T('Hoops', 'Basketbal'),
     cat: 'arcade',
     desc: T('Flick the ball into the basket. As many points as you can in 60 seconds.', 'Flick de bal in de basket. Zoveel mogelijk punten in 60 seconden.'),
@@ -85,7 +85,6 @@
     computer: true,
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') }],
     achievements: [
       { id: 'swish5', name: T('Nothing but Net', 'Alleen net'), desc: T('Make 5 swishes in one round.', 'Maak 5 swishes in één ronde.'), icon: 'starFill', test: (e) => e.data && e.data.swishes >= 5 },
       { id: 'streak10', name: T('On Fire', 'In vuur en vlam'), desc: T('Score 10 baskets in a row.', 'Scoor 10 baskets op rij.'), icon: 'flame', test: (e) => e.data && e.data.bestStreak >= 10 },

@@ -154,7 +154,7 @@
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }],
     tutorial: {
       options: { kind: 'klondike', draw: 1 },
       seed: 2026,
@@ -220,7 +220,6 @@
       { id: 'spider2', name: T('Two-tone spider', 'Tweekleurige spin'), desc: T('Solve Spider with 2 suits.', 'Los Spin met 2 kleuren op.'), icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spider2' && e.data.runs >= 8) },
     ],
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }],
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.mode === 'level';

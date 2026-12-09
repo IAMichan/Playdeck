@@ -252,7 +252,7 @@
   App.registerBoardGame({
     id: 'pool', name: T('Pool', 'Pool'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }],
     desc: T('Eight-ball on a felt table. Pocket your group, then the black.', 'Eight-ball op een groen laken. Pot je groep, daarna de zwarte.'),
     tags: 'pool billiards biljart eight ball 8-ball snooker keu cue',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M11 10.6h2l-1 3"/>',
@@ -278,7 +278,6 @@
     undo: true,
     rules,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }],
     art: (function () {
       const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
       const ball = (cx, cy, c, stripe) => `<circle cx="${cx}" cy="${cy}" r="5" fill="${stripe ? '#FBF6EA' : c}" ${O}/>`

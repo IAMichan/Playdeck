@@ -167,6 +167,7 @@
 
   /* ---------- core star-topology room builder ---------- */
   function createHostRoom(via, game, cfg) {
+    if (App.loadScript) App.loadScript('js/core/social.js'); // reactions and spectators (loaded while idle; now at the latest)
     const me = App.profile.active();
     const min = Math.max(2, (cfg && cfg.min) || 2);
     const max = Math.max(min, Math.min(8, (cfg && cfg.max) || 6));
@@ -187,7 +188,7 @@
     const tv = !!(cfg && cfg.tv);
     const base = tv ? 0 : 1; // seat of the first guest
     const specs = []; // [{ id, n, a, send, close }]
-    let specAllowed = cfg && cfg.spectators != null ? cfg.spectators !== false : !(App.social && App.social.noSpectators());
+    let specAllowed = cfg && cfg.spectators != null ? cfg.spectators !== false : !App.store.get('social:nospec', false); // the setting of js/core/social.js, which may still be loading
     let snapshotFn = null;
     let startData = null;
     let onlineRoomId = null;
@@ -608,6 +609,7 @@
   }
 
   function createGuestRoom(via, info) {
+    if (App.loadScript) App.loadScript('js/core/social.js'); // reactions and spectators (loaded while idle; now at the latest)
     const me = App.profile.active();
     let spectator = !!info.spectator; // watches only: no seat, cannot act
     let tv = !!info.tv; // the host is a big screen without a seat

@@ -219,7 +219,7 @@
   const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
     tags: 'othello flip discs',
     controls: [
@@ -241,7 +241,6 @@
     ],
     levels,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'corners', name: T('Four corners', 'Vier hoeken'), desc: T('Beat the computer while holding all four corners.', 'Win van de computer met alle vier de hoeken.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.corners === 4) },
       { id: 'wipeout', name: T('Clean sweep', 'Schoon schip'), desc: T('Win with the computer left without a single disc.', 'Win zo dat de computer geen enkele schijf meer heeft.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.theirs === 0) },

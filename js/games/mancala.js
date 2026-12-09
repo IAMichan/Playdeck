@@ -196,7 +196,7 @@
   const game = App.registerBoardGame({
     id: 'mancala', name: T('Mancala', 'Mancala'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without the extra turn or without capturing, and with the computer\'s mistakes and thinking time. Under the gear: the sowing speed.', 'Zandbak: speel zonder extra beurt of zonder slaan, en met de fouten en bedenktijd van de computer. Onder het tandwiel: de zaaisnelheid.') }],
     desc: T('Sow seeds around the board and fill your store.', 'Zaai zaadjes rond het bord en vul je eigen schuur.'),
     tags: 'mancala kalah kalaha oware awari seeds zaadjes bao',
     icon: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6.2 10v4"/><path d="M17.8 10v4"/><circle cx="10" cy="10" r="1.6"/><circle cx="14" cy="10" r="1.6"/><circle cx="10" cy="14" r="1.6"/><circle cx="14" cy="14" r="1.6"/>',
@@ -218,7 +218,6 @@
     players: { min: 2, max: 2 },
     options: [{ key: 'seeds', label: T('Seeds per pit', 'Zaadjes per kuiltje'), choices: [[3, '3'], [4, '4'], [5, '5'], [6, '6']], def: 4 }],
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without the extra turn or without capturing, and with the computer\'s mistakes and thinking time. Under the gear: the sowing speed.', 'Zandbak: speel zonder extra beurt of zonder slaan, en met de fouten en bedenktijd van de computer. Onder het tandwiel: de zaaisnelheid.') }],
     achievements: [
       { id: 'haul', name: T('Big haul', 'Grote vangst'), desc: T('Capture at least 10 seeds in one move.', 'Sla minstens 10 zaadjes in één zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.capture >= 10) },
       { id: 'chain', name: T('On a roll', 'Op dreef'), desc: T('Make four moves in a row thanks to extra turns.', 'Doe vier zetten achter elkaar dankzij extra beurten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 4) },

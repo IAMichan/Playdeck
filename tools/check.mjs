@@ -128,9 +128,10 @@ try {
    - per game: its file (loaded when the game opens) and its share of js/games/meta.js (loaded at every start)
    Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler, and load
    screens that are not needed at start on demand (like js/shell/stats.js and js/shell/tournament.js).
-   Startup went from 920 to 1120 kB (about 290 kB gzipped) for accessibility and display settings before the first
-   paint, the keyboard and controller layer, reactions and spectators, tutorials, backup, events, Zen, Undo and Hint. */
-const BUDGET = { startup: 1120 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   Startup went from 920 to about 1020 kB for accessibility and display settings before the first paint, the keyboard
+   and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators (js/core/social.js) and
+   the QR library load later: see "Lazy loading" in docs/architecture.md. */
+const BUDGET = { startup: 1040 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

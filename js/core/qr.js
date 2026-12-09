@@ -13,12 +13,36 @@
     });
   }
 
-  App.qr = {
-    /** SVG string of a QR code; null if the vendor library is missing.
-        Text made only of QR alphanumeric characters (such as Nearby codes) uses the denser alphanumeric mode.
-        Error correction M while the code stays small, otherwise L: fewer, larger cells scan faster. */
-    svg(text, cell) {
-      if (typeof window.qrcode !== 'function') return null;
+  /* vendor/qrcode.js is not loaded at startup (the startup budget in tools/check.mjs): it loads the first time a QR code
+     is drawn, or while the browser is idle. Until then App.qr.svg() returns a placeholder that is filled in once the
+     library is there, so callers can keep using it synchronously. App.qr.ready() resolves when it can draw. */
+  const LIB = 'js/vendor/qrcode.js';
+  let lib = null;
+  const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  function fill() {
+    document.querySelectorAll('.qr-pending').forEach((el) => {
+      let svg = null;
+      try { svg = draw(el.dataset.qr, +el.dataset.cell || 4); } catch (_e) { /* too long for a QR code */ }
+      if (svg) el.outerHTML = svg; else el.remove();
+    });
+  }
+  function ready() {
+    if (typeof window.qrcode === 'function') return Promise.resolve(true);
+    if (!lib) {
+      lib = new Promise((res) => {
+        const s = document.createElement('script');
+        s.src = LIB;
+        s.onload = () => { fill(); res(true); };
+        s.onerror = () => { s.remove(); lib = null; res(false); };
+        document.head.appendChild(s);
+      });
+    }
+    return lib;
+  }
+  (self.requestIdleCallback || ((fn) => setTimeout(fn, 1500)))(() => ready(), { timeout: 5000 });
+
+  function draw(text, cell) {
+    if (typeof window.qrcode !== 'function') return null;
       const mode = /^[0-9A-Z $%*+\-./:]+$/.test(text) ? 'Alphanumeric' : 'Byte';
       const make = (lvl) => { const q = window.qrcode(0, lvl); q.addData(text, mode); q.make(); return q; };
       let q = make('M');
@@ -27,7 +51,19 @@
       let d = '';
       for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) d += `M${k + m} ${r + m}h1v1h-1z`;
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" width="${(n + 2 * m) * c}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  }
+
+  App.qr = {
+    /** SVG string of a QR code. Text made only of QR alphanumeric characters (such as Nearby codes) uses the denser
+        alphanumeric mode. Error correction M while the code stays small, otherwise L: fewer, larger cells scan faster.
+        Before the library has loaded: a placeholder that becomes the code (see above). */
+    svg(text, cell) {
+      const svg = draw(text, cell);
+      if (svg) return svg;
+      ready();
+      return `<span class="qr-pending" role="img" aria-label="QR" data-qr="${esc(text)}" data-cell="${cell || 4}"></span>`;
     },
+    ready,
 
     /** Opens the camera and returns the first QR text read (or null when cancelled). */
     scan(opts) {
