@@ -34,8 +34,10 @@
      { t: 'done', stop }                       finished
      { t: 'error', code }                      stopped: limit, busy, refused, too_long, upstream, ...
 
-   Before an AI game goes into the gallery the app asks { review: true, html, title, lang } (review.js): one credit,
+   Before an AI game goes into the gallery the app asks { review: true, html, title, lang, art? } (review.js): one credit,
    an AI reads the code and texts, and only a game that passes gets a ticket for sk_ai_publish. Plain JSON, no stream.
+
+   The icon of a game (icon.js): { icon: true, title, html?, hint?, lang } → one credit, { svg, left, limit }.
 
    Variables:   DATA_URL, DATA_KEY (public, in infaris.toml), ALLOWED_ORIGINS, MODELS (see models.js),
                 CLOUDFLARE_ACCOUNT_ID, MODEL (the Claude model, default claude-opus-5-5), EFFORT (default high),
@@ -47,6 +49,7 @@ import { coolDown, coolFor, configured, order, publicList } from './models.js';
 import { SYSTEM, SYSTEM_TEXT, TOOLS } from './prompt.js';
 import { collapseKit, expandKit, hasKitTag } from './kit.js';
 import { makeTicket, review, userOf } from './review.js';
+import { cleanSvg, drawIcon, ICON_LIMITS } from './icon.js';
 
 export const LIMITS = {
   messages: 30,        // chat messages sent along (the app sends the most recent ones)
@@ -592,6 +595,7 @@ export async function handle(req, env, opts = {}) {
   }
 
   if (body && body.review === true) return reviewRequest(body, env, token, req, reply, fetcher);
+  if (body && body.icon === true) return iconRequest(body, env, token, req, reply, fetcher);
 
   const p = parse(body);
   if (!p.ok) return reply(400, { error: p.error });
@@ -635,7 +639,24 @@ export function parseReview(body) {
   if (html.length > LIMITS.html) return { ok: false, error: 'game_too_large' };
   const title = typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() : '';
   if (title.length < 2 || title.length > 40) return { ok: false, error: 'title' };
-  return { ok: true, req: { html, title, lang: body.lang === 'nl' ? 'nl' : 'en' } };
+  let art = null;
+  if (body.art != null) {
+    art = galleryArt(body.art);
+    if (!art) return { ok: false, error: 'art' };
+  }
+  return { ok: true, req: { html, title, lang: body.lang === 'nl' ? 'nl' : 'en', art } };
+}
+
+/** The icon as it may go into the gallery: an SVG exactly as icon.js rebuilds it, or one emoji; else null. A photo
+    never goes (review.js). sk_ai_publish checks the same shape. */
+export function galleryArt(art) {
+  if (!art || typeof art !== 'object' || typeof art.data !== 'string') return null;
+  if (art.type === 'svg') return cleanSvg(art.data) === art.data ? { type: 'svg', data: art.data } : null;
+  if (art.type === 'emoji') {
+    const v = art.data.trim();
+    return v && [...v].length <= 4 && v.length <= 16 && !/^[\w\s]+$/.test(v) && !/[<>"'&\\]/.test(v) ? { type: 'emoji', data: v } : null;
+  }
+  return null;
 }
 
 /** { review: true }: the content check before publishing. A file that could not run in the sandbox fails before any
@@ -660,7 +681,34 @@ async function reviewRequest(body, env, token, req, reply, fetcher) {
   try { v = await review(env, game, fetcher, req.signal); } catch (e) { console.error('game-builder review', String((e && e.stack) || e).slice(0, 300)); }
   if (!v) return reply(503, { error: 'busy', ...quota });
   if (!v.ok) return reply(200, { ok: false, problems: v.problems, ...quota });
-  return reply(200, { ok: true, ticket: await makeTicket(env.PUBLISH_SECRET, p.req.html, uid), ...quota });
+  return reply(200, { ok: true, ticket: await makeTicket(env.PUBLISH_SECRET, p.req.html, uid, Date.now(), p.req.art), ...quota });
+}
+
+/** Check the app's icon request. Returns { ok: true, req } or { ok: false, error }. The game is optional: only its
+    start goes to the model (with the kit folded back), enough to see what the game is about. */
+export function parseIcon(body) {
+  const title = typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() : '';
+  if (!title || title.length > 60) return { ok: false, error: 'title' };
+  const hint = typeof body.hint === 'string' ? body.hint.replace(/\s+/g, ' ').trim() : '';
+  if (hint.length > ICON_LIMITS.hint) return { ok: false, error: 'message_too_long' };
+  const html = typeof body.html === 'string' ? body.html : '';
+  if (html.length > LIMITS.html) return { ok: false, error: 'game_too_large' };
+  return { ok: true, req: { title, hint, code: collapseKit(html).slice(0, ICON_LIMITS.code), lang: body.lang === 'nl' ? 'nl' : 'en' } };
+}
+
+/** { icon: true }: draw the game's icon. One credit; { svg } or busy when no model could. */
+async function iconRequest(body, env, token, req, reply, fetcher) {
+  const p = parseIcon(body);
+  if (!p.ok) return reply(400, { error: p.error });
+  const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+  if (!allow(ip)) return reply(429, { error: 'rate_limited' });
+  const credit = await takeCredit(env, token, fetcher).catch(() => ({ ok: false, status: 502, error: 'quota_failed' }));
+  if (!credit.ok) return reply(credit.status, { error: credit.error });
+  const quota = { left: credit.left, limit: credit.limit };
+  let v = null;
+  try { v = await drawIcon(env, p.req, fetcher, req.signal); } catch (e) { console.error('game-builder icon', String((e && e.stack) || e).slice(0, 300)); }
+  if (!v) return reply(503, { error: 'busy', ...quota });
+  return reply(200, { svg: v.svg, ...quota });
 }
 
 export default {

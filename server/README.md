@@ -109,7 +109,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
 | Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_rate`, `sk_creation_report`, `sk_creations_mine` | authenticated |
 | Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_ai_game`, `sk_level_week`, `sk_level_week_pick` (a read-only helper the level of the week's insert policy calls, exposed like `sk_me`) | anon, authenticated |
-| AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` | authenticated |
+| AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` (both: five arguments, and six with the icon `p_art`) | authenticated |
 | Thumbs up or down per game | `sk_game_vote` | authenticated |
 | Votes per game for everyone | `sk_game_votes` | anon, authenticated |
 | Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
@@ -140,6 +140,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
 | `2026-12-ai-gallery.sql` | Games made with Build with AI in the gallery: check kind `tested`, `sk_creation_html`, `sk_ai_keys`, `sk_ai_publish` (needs a ticket from the content check), `sk_ai_game`; AI game titles stay as checked | Yes | No |
+| `2026-12-ai-gallery-icon.sql` | The icon of an AI game goes into the gallery with it: `sk_ai_publish` with a sixth argument `p_art` (an SVG drawn by the AI or an emoji, never a photo), covered by the ticket and kept in `data.art`; the version with five arguments stays for older apps. Run after `2026-12-ai-gallery.sql`, together with a new deploy of `game-builder` | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
 | `2026-12-ratings.sql` | Stars and quick tags for gallery creations (`sk_creation_ratings`, `sk_creation_rate`, a "Best rated" sort and rating columns in `sk_gallery`, which is dropped and created again), the level of the week (`sk_level_weeks`, `sk_level_week`, `sk_level_week_pick`) and thumbs up or down per game (`sk_game_votes`, `sk_game_vote`, `sk_game_votes()`). Run after `2026-12-creations.sql` | Yes | No |
 
@@ -277,7 +278,15 @@ sandboxed frame without network access (see `tools/headers.mjs`), and stays on t
      | infaris-guard hosting functions secrets set game-builder PUBLISH_SECRET --value-stdin
    ```
 
-   Run `migrations/2026-12-ai-gallery.sql` first and expose `sk_ai_publish` and `sk_ai_game`. Without the secret the
+   An icon for a game: `{ icon: true, title, html?, hint?, lang }` costs one credit and returns `{ svg }`, a small tile
+   drawn by a model in the style of the built-in game tiles and rebuilt from an allowlist of shapes in
+   [`icon.js`](functions/game-builder/icon.js); the app shows it only as an image.
+   With the game's icon (`art`: an SVG drawn by the AI, see [`icon.js`](functions/game-builder/icon.js), or an emoji)
+   the model checks the icon too and the ticket covers it as well, so `sk_ai_publish` takes it only unchanged. A photo
+   as icon stays on the player's device.
+
+   Run `migrations/2026-12-ai-gallery.sql` and `migrations/2026-12-ai-gallery-icon.sql` first and expose both
+   `sk_ai_publish` functions and `sk_ai_game`. Without the secret the
    app says that publishing is not set up. Rotating it only invalidates tickets of the last 15 minutes.
 
 The function needs streaming responses of a few minutes (a large game takes one to three minutes to write); it sends

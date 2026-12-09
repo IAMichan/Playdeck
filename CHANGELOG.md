@@ -16,6 +16,12 @@ places to see what changed:
 
 ### Added
 
+- Icons for games made with AI: in the studio (a suggestion, the menu, or the My games dialog) the AI draws a tile in
+  the style of the built-in game tiles (one credit, `{ icon: true }` to `game-builder`, new
+  `server/functions/game-builder/icon.js`, which rebuilds the SVG from an allowlist), or the player picks an emoji or a
+  photo. It shows in My games and goes into the gallery with the game: the content check reads it and the ticket covers
+  it. A photo stays on the device. **Self-hosting:** run `server/migrations/2026-12-ai-gallery-icon.sql`, expose the new
+  `sk_ai_publish` with six arguments, and deploy `game-builder` again.
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to

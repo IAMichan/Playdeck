@@ -24,6 +24,7 @@ ${extra}
 </script></body></html>`;
 const stream = (events) => events.map((e) => 'data: ' + JSON.stringify(e) + '\n\n').join('');
 
+const ICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="11" fill="#3A78C9" stroke="#231F2A" stroke-width="2"/><circle cx="24" cy="26" r="10" fill="#4E9F5E"/></svg>';
 /** The mocked function: answers the credits question and every build with the next of these replies. */
 async function mockBuilder(page, replies, reviews) {
   const seen = [];
@@ -32,6 +33,7 @@ async function mockBuilder(page, replies, reviews) {
   await page.route('**/__ai', async (route) => {
     const body = route.request().postDataJSON();
     if (body.quota) return route.fulfill({ json: { left, limit: 8, models: [{ id: 'gemini-flash', label: 'Gemini Flash', free: true }, { id: 'groq', label: 'Groq', free: true }, { id: 'claude', label: 'Claude', free: false }] } });
+    if (body.icon) { seen.push({ body }); left--; return route.fulfill({ json: { left, limit: 8, svg: ICON_SVG } }); }
     if (body.review) { seen.push({ body, auth: route.request().headers().authorization }); left--; return route.fulfill({ json: { left, limit: 8, ...((reviews && reviews.shift()) || { ok: true, ticket: '1999999999.' + 'a'.repeat(64) }) } }); }
     seen.push({ body, auth: route.request().headers().authorization });
     left--;
@@ -295,6 +297,53 @@ test.describe('Build with AI', () => {
     expect(errors).toEqual([]);
   });
 
+  test('an icon for the game: drawn by the AI, or an emoji, and shown in My games', async ({ page, isMobile }) => {
+    const errors = watchErrors(page);
+    const seen = await mockBuilder(page, [
+      [{ t: 'tool', name: 'write_game' }, { t: 'game', html: KIT_GAME, title: 'Tapper', kind: 'write', edits: 0 }, { t: 'text', d: 'Tap away.' }, { t: 'done' }],
+    ]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A tapping game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('heading', { name: 'Tapper' })).toBeVisible();
+    if (isMobile) await page.getByRole('tab', { name: /^Chat/ }).click();
+
+    // a suggestion while the game has no icon; the AI draws one from a wish
+    await page.getByRole('button', { name: 'Make an icon' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.getByRole('textbox', { name: 'What should the icon show?' }).fill('a hand with a star');
+    await dlg.getByRole('button', { name: 'Let AI draw it' }).click();
+    await expect(dlg.locator('.bd-icon-prev img')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+    expect(seen.at(-1).body).toMatchObject({ icon: true, title: 'Tapper', hint: 'a hand with a star' });
+    expect(seen.at(-1).body.html).toContain('Kit.game');
+    await dlg.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('button', { name: 'Make an icon' })).toHaveCount(0);
+    const id = await page.evaluate(() => location.hash.split('/')[2]);
+    expect(await page.evaluate((pid) => App.store.get('build:index', []).find((r) => r.id === pid).art.type, id)).toBe('svg');
+
+    // in My games on the home screen, as an image
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click();
+    await page.locator('.bd-shelf').click();
+    await expect(page.locator('.bd-shelf')).toHaveAttribute('aria-label', 'In My games on the home screen');
+    await page.goto('/#/');
+    const section = page.getByRole('region', { name: 'My games' });
+    await expect(section.locator('.my-art')).toHaveAttribute('src', /^data:image\/svg\+xml/);
+
+    // a photo stays on the device: it never goes to the gallery
+    expect(await page.evaluate(() => App.builder.galleryArt({ type: 'img', data: 'data:image/jpeg;base64,AAAA' }))).toBeNull();
+
+    // an emoji instead, through the menu
+    await page.goto('/#/build/' + id);
+    await page.getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Icon', exact: true }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Emoji' }).fill('🐸');
+    await expect(page.getByRole('dialog').locator('.bd-icon-prev .my-glyph')).toHaveText('🐸');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await page.goto('/#/');
+    await expect(page.getByRole('region', { name: 'My games' }).locator('.my-glyph')).toHaveText('🐸');
+    expect(errors).toEqual([]);
+  });
+
   test('a game whose script does not parse: the AI and the banner hear what is missing and where, in every browser', async ({ page, isMobile }) => {
     const broken = game('Frog').replace('let n = 0;', 'let n = 0;\nfunction hop() {\n  if (n) {\n    n++;\n}');
     const reply = [{ t: 'tool', name: 'write_game' }, { t: 'game', html: broken, title: 'Frog', kind: 'write', edits: 0 }, { t: 'done' }];
@@ -426,8 +475,15 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
     await expect(page.frameLocator('.bd-frame').locator('#t')).toHaveText('Hop 0');
     await stubServer(page);
+    // an icon drawn by the AI: it goes along to the check and the gallery
+    await page.getByRole('button', { name: /^(More|Meer)$/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Icon', exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Let AI draw it' }).click();
+    await expect(page.getByRole('dialog').locator('.bd-icon-prev img')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 
     await openPublish(page);
+    await expect(page.locator('.bd-pub-icon')).toContainText('This icon goes along');
     const tests = page.locator('.bd-test');
     await expect(tests).toHaveCount(3);
     // 1. the test run: starts, shows something, changes on input, no errors
@@ -449,7 +505,7 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     await expect(tests.nth(2)).toHaveClass(/fail/);
     await expect(tests.nth(2)).toContainText('Remove the link.');
     expect(await page.locator('.bd-pub').innerText()).not.toMatch(/\bnull\b/);
-    expect(seen.at(-1).body).toMatchObject({ review: true, title: 'Hop', html: PUB_GAME });
+    expect(seen.at(-1).body).toMatchObject({ review: true, title: 'Hop', html: PUB_GAME, art: { type: 'svg', data: ICON_SVG } });
     expect(seen.at(-1).auth).toBe('Bearer player-token');
     expect(await page.evaluate(() => window.__calls.filter((c) => c.fn === 'sk_ai_publish').length)).toBe(0);
 
@@ -457,7 +513,7 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     await publishBtn.click();
     await expect(page.locator('.bd-pub-done')).toContainText(/in the gallery|in de galerij/);
     const pub = await page.evaluate(() => window.__calls.find((c) => c.fn === 'sk_ai_publish').args);
-    expect(pub).toMatchObject({ p_title: 'Hop', p_html: PUB_GAME, p_ticket: '1999999999.' + 'a'.repeat(64), p_test: { v: 1, works: true, played: true, seen: true, changed: true, errors: 0 } });
+    expect(pub).toMatchObject({ p_title: 'Hop', p_html: PUB_GAME, p_ticket: '1999999999.' + 'a'.repeat(64), p_test: { v: 1, works: true, played: true, seen: true, changed: true, errors: 0 }, p_art: { type: 'svg', data: ICON_SVG } });
     await page.getByRole('button', { name: /^(View|Bekijken)$/ }).click();
     await expect(page).toHaveURL(/#\/c\/hop1234$/);
     // back in the studio the menu points to the gallery
@@ -498,7 +554,7 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
   test('an AI game in the gallery: a card, the tests it passed, play it and your own copy', async ({ page }) => {
     await mockBuilder(page, []);
     await open(page, '#/');
-    const row = { code: 'hop1234', game: 'ai', title: 'Hop', data: { v: 1, kb: 1 }, check: 'tested', proof: { v: 1, works: true, played: true }, created_at: new Date().toISOString(), author: 'Anna', avatar: '🦊', author_code: 'A1', plays: 5, finishes: 2, likes: 1, trend: 1 };
+    const row = { code: 'hop1234', game: 'ai', title: 'Hop', data: { v: 1, kb: 1, art: { type: 'svg', data: ICON_SVG } }, check: 'tested', proof: { v: 1, works: true, played: true }, created_at: new Date().toISOString(), author: 'Anna', avatar: '🦊', author_code: 'A1', plays: 5, finishes: 2, likes: 1, trend: 1 };
     await page.evaluate(({ row, html }) => {
       window.__calls = [];
       App.online.enabled = () => true;
@@ -516,7 +572,7 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     const card = page.locator('.mk-card');
     await expect(card).toHaveCount(1);
     await expect(card).toContainText(/Made with AI|Gemaakt met AI/);
-    await expect(card.locator('.mk-thumb.ai')).toBeVisible();
+    await expect(card.locator('.mk-thumb.ai img.mk-ai-art')).toHaveAttribute('src', /^data:image\/svg\+xml/);
     expect(await page.evaluate(() => window.__calls.find((c) => c.fn === 'sk_gallery').args.p_game)).toBe('ai');
 
     await card.click();
@@ -542,6 +598,8 @@ function loop() { v += 0.2; y = Math.min(y + v, c.height - 10); x.fillStyle = '#
     await expect(page).toHaveURL(/#\/build\/[a-z0-9]+$/);
     await expect(page.locator('.bd-title b')).toHaveText('Hop');
     await expect(page.frameLocator('.bd-frame').locator('#t')).toHaveText('Hop 0');
+    // the copy keeps the game's icon
+    expect(await page.evaluate(() => App.builder.get(location.hash.split('/')[2]).art)).toEqual({ type: 'svg', data: ICON_SVG });
   });
 });
 

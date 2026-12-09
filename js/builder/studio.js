@@ -37,12 +37,14 @@
     return new Date(t).toLocaleDateString(App.locale, { day: 'numeric', month: 'long' });
   };
   const slug = (s) => (s || 'game').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'game';
-  /** A coloured tile with the game's first letter, so every project is recognisable in a list. */
+  /** A coloured tile with the game's icon (B.setArt) or first letter, so every project is recognisable in a list. */
   const COLORS = ['var(--p-yellow)', 'var(--p-red)', 'var(--p-blue)', 'var(--p-green)', 'var(--p-purple)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-pink)'];
   const tile = (p, cls) => {
     let n = 0;
     for (const c of p.id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
-    const letter = (p.title || '?').trim().charAt(0).toUpperCase() || '?';
+    const src = B.artUrl(p.art);
+    if (src) return h('span', { class: 'bd-tile has-art ' + (p.art.type === 'svg' ? 'svg ' : '') + (cls || ''), 'aria-hidden': 'true' }, h('img', { src, alt: '', draggable: 'false' }));
+    const letter = (p.art && p.art.type === 'emoji' && p.art.data) || (p.title || '?').trim().charAt(0).toUpperCase() || '?';
     return h('span', { class: 'bd-tile ' + (cls || ''), style: { '--t': COLORS[n % COLORS.length] }, 'aria-hidden': 'true' }, letter);
   };
 
@@ -143,6 +145,7 @@
       C.online.aiGame(c.code).then(async (g) => {
         if (!g || !g.html) throw new Error('not found');
         const p = B.create(c.title);
+        p.art = B.galleryArt(c.data && c.data.art);
         await B.addVersion(p, { html: g.html, title: c.title, kind: 'copy', note: T('From the gallery: ', 'Uit de galerij: ') + c.title + (c.author ? T(' by ', ' van ') + c.author : '') });
         p.chat.push({ id: B.uid(), role: 'note', text: T('Your own version of “' + c.title + '” from the gallery. Ask for changes to make it yours.', 'Je eigen versie van “' + c.title + '” uit de galerij. Vraag om wijzigingen en maak hem van jou.'), at: Date.now() });
         B.save(p);
@@ -566,7 +569,8 @@
       if (!v) return;
       if (!p.shelf || p.shelf.n !== v.n) { shelve(); return; }
       App.modal((close) => [
-        h('div', { class: 'bd-shelf-head' }, S.myGames ? S.myGames.icon({ id: p.id, title: p.title, shelf: p.shelf }, 'lg') : null,
+        h('div', { class: 'bd-shelf-head' }, S.myGames ? h('button', { class: 'bd-icon-edit', 'aria-label': T('Change icon', 'Icoon wijzigen'), title: T('Change icon', 'Icoon wijzigen'), onclick: () => { close(); iconPicker(); } },
+          S.myGames.icon({ id: p.id, title: p.title, shelf: p.shelf, art: p.art }, 'lg'), h('span', { class: 'bd-icon-pen' }, icon('pencil'))) : null,
           h('div', null, h('h2', null, p.title), h('p', { class: 'sub' }, T('In My games on the home screen. Changes you make here only go there when you update it.', 'Staat in Mijn spellen op het startscherm. Wat je hier verandert komt daar pas als je bijwerkt.')))),
         h('div', { class: 'actions' },
           h('button', { class: 'btn', onclick: () => { close(); unshelve(); } }, T('Remove', 'Weghalen')),
@@ -638,7 +642,9 @@
       const list = has ? TWEAKS().map((t) => [t, t]) : IDEAS().slice(0, 5);
       // a game that works can go on the home screen: offered first, until it is there
       const shelfChip = has && !p.shelf ? h('button', { class: 'chip bd-chip-shelf', type: 'button', onclick: () => shelve() }, icon('plus'), T('Add to My games', 'Zet in Mijn spellen')) : null;
-      suggest.replaceChildren(...[shelfChip].filter(Boolean), ...list.map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = text; grow(); syncSend(); input.focus(); } }, label)));
+      // and an icon of its own, so it is easy to find there
+      const iconChip = has && !p.art ? h('button', { class: 'chip bd-chip-icon', type: 'button', onclick: () => iconPicker() }, icon('image'), T('Make an icon', 'Maak een icoon')) : null;
+      suggest.replaceChildren(...[shelfChip, iconChip].filter(Boolean), ...list.map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = text; grow(); syncSend(); input.focus(); } }, label)));
     }
     function statusText(s) {
       const secs = Math.round((Date.now() - s.started) / 1000);
@@ -798,6 +804,64 @@
           h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan')))];
       });
     }
+    /* ---------- the game's icon: drawn by the AI (one credit), an emoji, or a photo or drawing ---------- */
+    function iconPicker() {
+      fresh();
+      let art = p.art || null, busy = false, note = '';
+      const prev = h('div', { class: 'bd-icon-prev', 'aria-live': 'polite' });
+      const wish = h('input', { class: 'input', maxlength: 200, placeholder: T('What should it show? (optional)', 'Wat moet erop staan? (mag leeg)'), 'aria-label': T('What should the icon show?', 'Wat moet er op het icoon staan?') });
+      const drawBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => draw() });
+      const emoji = h('input', { class: 'input bd-emoji-in', maxlength: 8, placeholder: '🐸', 'aria-label': T('Emoji', 'Emoji'), value: art && art.type === 'emoji' ? art.data : '' });
+      const pic = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+        const f = pic.files[0]; pic.value = '';
+        if (!f) return;
+        try { art = await B.readIcon(f); note = ''; } catch (e) { note = T("That picture couldn't be read. Try another one.", 'Die foto kon niet gelezen worden. Probeer een andere.'); }
+        render();
+      } });
+      const msg = h('p', { class: 'bd-icon-note', role: 'status' });
+      const render = () => {
+        prev.replaceChildren(S.myGames.icon({ id: p.id, title: p.title, shelf: p.shelf, art }, 'xl'));
+        prev.classList.toggle('busy', busy);
+        drawBtn.disabled = busy || !B.available();
+        drawBtn.replaceChildren(icon('sparkle'), busy ? T('The AI is drawing…', 'De AI tekent…') : art && art.type === 'svg' ? T('Draw another', 'Teken een andere') : T('Let AI draw it', 'Laat AI tekenen'));
+        msg.textContent = note;
+        msg.hidden = !note;
+      };
+      async function draw() {
+        if (busy) return;
+        busy = true; note = ''; render();
+        try { art = await B.drawIcon(fresh(), wish.value); App.sfx.good(); }
+        catch (e) { note = B.errorInfo(e.code, signedIn()).text; }
+        busy = false; render();
+      }
+      const useEmoji = () => {
+        const v = emoji.value.trim();
+        if (!v) return;
+        if (B.isEmoji(v)) { art = { type: 'emoji', data: v }; note = ''; } else note = T('Type one emoji, like 🐸 or 🚀.', 'Typ één emoji, zoals 🐸 of 🚀.');
+        render();
+      };
+      emoji.addEventListener('input', useEmoji);
+      wish.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); draw(); } });
+      render();
+      App.modal((close) => {
+        const ok = () => { if (busy) return; const q = B.setArt(p.id, art); if (q) p = q; renderBar(); renderSuggest(); close(); App.toast(T('Icon saved', 'Icoon opgeslagen'), 1800); };
+        return [
+          h('h2', null, T('Icon for your game', 'Icoon voor je spel')),
+          prev,
+          h('div', { class: 'bd-icon-way' },
+            h('b', null, T('Drawn by AI', 'Getekend door AI')),
+            h('small', null, T('Costs 1 AI credit. The AI looks at your game; say what you want to see, or leave it empty.', 'Kost 1 AI-tegoed. De AI kijkt naar je spel; zeg wat je wilt zien, of laat het leeg.')),
+            h('div', { class: 'bd-icon-row' }, wish, drawBtn)),
+          h('div', { class: 'bd-icon-way' },
+            h('b', null, T('Or pick your own', 'Of kies zelf')),
+            h('div', { class: 'bd-icon-row' }, emoji,
+              h('button', { class: 'btn', type: 'button', onclick: () => pic.click() }, icon('camera'), T('Photo or drawing', 'Foto of tekening')),
+              h('button', { class: 'btn', type: 'button', onclick: () => { art = null; emoji.value = ''; note = ''; render(); } }, T('Default', 'Standaard')))),
+          msg, pic,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan'))),
+        ];
+      });
+    }
     async function fileFor() {
       const v = B.version(p);
       const text = v && (await B.html.get(p.id, v.n));
@@ -835,6 +899,7 @@
         h('div', { class: 'bd-mhead' }, tile(p), h('div', null, h('h2', null, p.title), h('small', null, meta))),
         group(
           item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }, { next: true }),
+          item('image', T('Icon', 'Icoon'), () => { close(); iconPicker(); }, { next: true }),
           (B.models() || []).length > 1 ? item('sparkle', T('AI model', 'AI-model'), () => { close(); pickModel(); }, { value: modelName(B.model()), next: true }) : null,
           has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }, { value: String(p.versions.length), next: true }) : null),
         has ? group(published(cur) ? item('star', T('In the gallery', 'In de galerij'), () => { close(); S.go('#/c/' + published(cur).code); }, { next: true })
@@ -915,6 +980,11 @@
               st.review === 'fail' ? h('ul', { class: 'bd-problems' }, st.problems.map((x) => h('li', null, h('b', null, KIND[x.kind] || KIND.other), x.text ? ' ' + x.text : ''))) : null,
               st.review === 'fail' ? h('button', { class: 'btn sm primary', disabled: !!B.job(p.id), onclick: () => fix(T('Change the game so it can go into the gallery for everyone: ', 'Pas het spel aan zodat het in de galerij voor iedereen kan: ') + st.problems.map((x) => (KIND[x.kind] || KIND.other) + (x.text ? ': ' + x.text : '')).join(' · ')) }, icon('wrench'), T('Let AI change this', 'Laat AI dit aanpassen')) : null)),
           h('p', { class: 'bd-pub-name' }, T('Name in the gallery: ', 'Naam in de galerij: '), h('b', null, p.title), ' ', h('button', { class: 'linkish', onclick: () => { close(); rename(); } }, T('Change', 'Wijzigen'))),
+          h('div', { class: 'bd-pub-icon' }, S.myGames.icon({ id: p.id, title: p.title, art: B.galleryArt(p.art) }),
+            h('p', null, B.galleryArt(p.art) ? T('This icon goes along. The AI checks it with the game.', 'Dit icoon gaat mee. De AI controleert het samen met het spel.')
+              : p.art && p.art.type === 'img' ? T('A photo stays on your device: the gallery shows the standard icon. Let the AI draw one or pick an emoji to take one along.', 'Een foto blijft op je toestel: de galerij toont het standaardicoon. Laat de AI er een tekenen of kies een emoji om er een mee te nemen.')
+                : T('No icon yet: the gallery shows the standard icon.', 'Nog geen icoon: de galerij toont het standaardicoon.'),
+              ' ', h('button', { class: 'linkish', onclick: () => { close(); iconPicker(); } }, p.art ? T('Change', 'Wijzigen') : T('Make one', 'Maak er een')))),
           st.note ? h('p', { class: 'pg-note bd-warn', role: 'alert' }, st.note) : null,
           h('div', { class: 'actions' },
             h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
@@ -967,13 +1037,14 @@
         st.busy = true; st.note = ''; st.review = 'run'; render();
         const text = await B.html.get(p.id, v.n);
         let r = null;
-        try { r = await B.review(text, p.title.trim()); }
+        const art = B.galleryArt(p.art);
+        try { r = await B.review(text, p.title.trim(), art); }
         catch (e) { st.busy = false; st.review = 'todo'; st.note = B.errorInfo(e.code, signedIn()).text; render(); return; }
         if (!r.ok) { st.busy = false; st.review = 'fail'; st.problems = r.problems || []; render(); return; }
         st.review = 'ok'; render();
         const test = { v: v.n, works: true, played: true, seen: true, changed: true, errors: 0, at: new Date().toISOString().slice(0, 10) };
         try {
-          const res = await C.online.aiPublish(p.title, text, test, r.ticket);
+          const res = await C.online.aiPublish(p.title, text, test, r.ticket, art);
           B.markPublished(p, v.n, res.code);
           st.done = res.code;
           App.sfx.win(); App.confetti();
