@@ -10,21 +10,26 @@ async function fakePad(page) {
     const IDX = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Select: 8, Start: 9, Up: 12, Down: 13, Left: 14, Right: 15 };
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
     const pad = { id: 'Test controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 };
-    let on = false;
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [on ? pad : null, null, null, null], configurable: true });
+    let on = false, waiting = [];
+    // Every poll of the app (js/core/input.js, once per frame) reads the pads. A tap is tied to those reads instead
+    // of to a time: on a busy test machine a timer can come after the next poll, and a direction still down then
+    // counts as held and repeats. The waiters run as a microtask, right after the poll that read the pad.
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => { const w = waiting; waiting = []; w.forEach((f) => queueMicrotask(f)); return [on ? pad : null, null, null, null]; },
+      configurable: true,
+    });
     const set = (name, v) => { buttons[IDX[name]] = { pressed: v, touched: v, value: v ? 1 : 0 }; pad.timestamp++; };
+    const nextPoll = () => new Promise((r, fail) => { waiting.push(r); setTimeout(() => fail(new Error('the app did not poll the controller')), 10000); });
     window.__pad = {
       connect() { on = true; window.dispatchEvent(new Event('gamepadconnected')); },
       press: (n) => set(n, true),
       release: (n) => set(n, false),
-      // held for two animation frames (the app polls once per frame; a busy test machine can be slow between frames),
-      // but under 380 ms, after which a held direction repeats
+      // down for exactly one poll and up for the next, so the app sees one press and never a held direction
       async tap(n) {
-        const frames = (k, max) => new Promise((r) => { const t = setTimeout(r, max); const f = () => (--k > 0 ? requestAnimationFrame(f) : (clearTimeout(t), r())); requestAnimationFrame(f); });
         set(n, true);
-        await frames(2, 300);
+        await nextPoll();
         set(n, false);
-        await frames(2, 1500);
+        await nextPoll();
       },
     };
   });
