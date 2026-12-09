@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-56-E5382B)](#games)
+[![Games](https://img.shields.io/badge/games-60-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 56 puzzle, word, arcade, board and card games in one
+**Free, open-source browser games that work offline: 60 puzzle, word, party, arcade, board and card games in one
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,7 +37,7 @@ friends.**
 
 ## Features
 
-- **56 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+- **60 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
@@ -61,7 +61,7 @@ current list). Only the games badge is checked: `tools/new-game.mjs` sets it and
 match the number of games. "Also" shows what a game supports besides
 solo play; games with a score also get duels, leaderboards and 2–6 player races.
 
-### Logic (11)
+### Logic (12)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -76,6 +76,7 @@ solo play; games with a score also get duels, leaderboards and 2–6 player race
 | [Lights Out](js/games/lights-out.js) | Each tap toggles a light and its neighbours. Turn them all off. | daily · 60 levels · Make |
 | [Transit](js/games/transit.js) | Draw metro lines and get every passenger home on time. | daily · Make |
 | [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
+| [Werewolves](js/games/werewolves.js) | 5 to 16 players, one phone. The phone deals the roles and narrates the night. | 5–16 players |
 
 ### Puzzle (8)
 
@@ -90,7 +91,7 @@ solo play; games with a score also get duels, leaderboards and 2–6 player race
 | [Little Bot](js/games/little-bot.js) | Guide a little robot across 3D dioramas with stairs, switches and sliding lifts. | daily · 30 levels · Make |
 | [Memory](js/games/memory.js) | Turn over cards and find all the pairs. | daily · 60 levels · 1–4 players · Make |
 
-### Words (8)
+### Words (11)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -102,6 +103,9 @@ solo play; games with a score also get duels, leaderboards and 2–6 player race
 | [Word Board](js/games/word-board.js) | Place letters on the board and cross words with your opponent. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Draw & Guess](js/games/draw-guess.js) | One draws, the others guess. Around one device or on two. | 2–8 players · Make |
 | [Word Spies](js/games/word-spies.js) | Two teams, one hint word at a time. Find your agents, avoid the traitor. | 2–8 players · Make |
+| [Imposter](js/games/imposter.js) | Everyone gets the same secret word except the imposter. Say one word each and find the bluffer. | 3–12 players |
+| [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato explodes. | 2–12 players |
+| [Explain It](js/games/explain-it.js) | Teams explain five words against the clock without saying them. | 4–16 players |
 
 ### Trivia (2)
 
