@@ -16,6 +16,7 @@ places to see what changed:
 
 ### Added
 
+<<<<<<< HEAD
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
@@ -39,6 +40,13 @@ places to see what changed:
   partner against two computers (three strengths); Nearby, Online and At your pace seat two to four people and the
   computer fills the empty seats inside the pure rules, so every device and replay sees the same game. 30 levels,
   a tutorial, tune values and achievements. The settings dialog knows the option names `trump`, `match` and `bots`.
+=======
+- Game: How well do you know each other? (`know-each-other`), a party game for 2 to 8 players: one player answers a
+  question about themselves in secret, the others guess. 171 questions in English and Dutch in theme packs (family,
+  friends, couples, colleagues, kids) in the new shared data file `js/data/know-each-other.js`. The first game that
+  offers all three ways to play together from one file: `players` (pass the phone), `multiplayer` without
+  `devicesOnly` (`ctx.multiplayer`, Nearby and Online) and a `tv` contract for the big screen.
+>>>>>>> add-know-each-other-game
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side

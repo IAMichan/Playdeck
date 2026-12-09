@@ -9,14 +9,22 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
+<<<<<<< HEAD
+[![Games](https://img.shields.io/badge/games-63-E5382B)](#games)
+=======
+[![Games](https://img.shields.io/badge/games-61-E5382B)](#games)
+>>>>>>> add-know-each-other-game
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
+<<<<<<< HEAD
+**Free, open-source browser games that work offline: 63 puzzle, word, party, arcade, board and card games in one
+=======
+**Free, open-source browser games that work offline: 61 puzzle, word, party, arcade, board and card games in one
+>>>>>>> add-know-each-other-game
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,7 +45,11 @@ friends.**
 
 ## Features
 
-- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+<<<<<<< HEAD
+- **63 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+=======
+- **61 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+>>>>>>> add-know-each-other-game
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
@@ -171,12 +183,13 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Toepen](js/games/toepen.js) | The Dutch pub card game: only the last trick counts, so knock, bluff or fold. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Klaverjas](js/games/klaverjassen.js) | The Dutch partnership card game: win tricks and roem with your partner. | 30 levels · vs computer · Nearby & Online · At your pace |
 
-### Trivia (2)
+### Trivia (3)
 
 | Game | What it is | Also |
 |---|---|---|
 | [Quiz](js/games/quiz.js) | Ten questions, fifteen seconds each. Fast and right = lots of points. | daily · 60 levels · 1–8 players · Make |
 | [Who am I?](js/games/who-am-i.js) | Phone on your forehead, the others give hints: tilt down when you guess it. | 2–8 players · Make |
+| [How well do you know each other?](js/games/know-each-other.js) | One player answers a question about themselves in secret, the others guess. Who knows who best? | 2–8 players |
 
 <!-- games:end -->
 
