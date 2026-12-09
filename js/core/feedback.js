@@ -23,7 +23,8 @@
   };
   let actx = null;
   App.tone = function (freq, dur, type, vol) {
-    if (!App.store.get('sound', true)) return;
+    // Silent under automation (Playwright and other WebDriver tools), so a test run makes no noise in any browser.
+    if (!App.store.get('sound', true) || navigator.webdriver) return;
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
