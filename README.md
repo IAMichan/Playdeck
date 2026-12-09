@@ -9,46 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 [![Games](https://img.shields.io/badge/games-69-E5382B)](#games)
-=======
-[![Games](https://img.shields.io/badge/games-61-E5382B)](#games)
->>>>>>> add-know-each-other-game
-=======
-[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
->>>>>>> add-backgammon-ludo
-=======
-[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
->>>>>>> add-go-dominoes-games
-=======
-[![Games](https://img.shields.io/badge/games-62-E5382B)](#games)
->>>>>>> add-tile-match-rummy-games
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 **Free, open-source browser games that work offline: 69 puzzle, word, party, arcade, board and card games in one
-=======
-**Free, open-source browser games that work offline: 61 puzzle, word, party, arcade, board and card games in one
->>>>>>> add-know-each-other-game
-=======
-**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
->>>>>>> add-backgammon-ludo
-=======
-**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
->>>>>>> add-go-dominoes-games
-=======
-**Free, open-source browser games that work offline: 62 puzzle, word, party, arcade, board and card games in one
->>>>>>> add-tile-match-rummy-games
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -69,41 +37,13 @@ friends.**
 
 ## Features
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 - **69 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
-=======
-- **61 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
->>>>>>> add-know-each-other-game
-=======
-- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
->>>>>>> add-backgammon-ludo
-=======
-- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
->>>>>>> add-go-dominoes-games
-=======
-- **62 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
->>>>>>> add-tile-match-rummy-games
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
 - **Daily challenge**: the same puzzle for everyone each day (37 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 - **Levels**: over 2,200 fixed levels with stars and unlocking, in 48 games.
-=======
-- **Levels**: over 2,000 fixed levels with stars and unlocking, in 42 games.
->>>>>>> add-backgammon-ludo
-=======
-- **Levels**: over 2,100 fixed levels with stars and unlocking, in 42 games.
->>>>>>> add-go-dominoes-games
-=======
-- **Levels**: over 2,100 fixed levels with stars and unlocking, in 42 games.
->>>>>>> add-tile-match-rummy-games
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.

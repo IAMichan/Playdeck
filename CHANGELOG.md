@@ -16,10 +16,6 @@ places to see what changed:
 
 ### Added
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
@@ -43,22 +39,17 @@ places to see what changed:
   partner against two computers (three strengths); Nearby, Online and At your pace seat two to four people and the
   computer fills the empty seats inside the pure rules, so every device and replay sees the same game. 30 levels,
   a tutorial, tune values and achievements. The settings dialog knows the option names `trump`, `match` and `bots`.
-=======
 - Game: How well do you know each other? (`know-each-other`), a party game for 2 to 8 players: one player answers a
   question about themselves in secret, the others guess. 171 questions in English and Dutch in theme packs (family,
   friends, couples, colleagues, kids) in the new shared data file `js/data/know-each-other.js`. The first game that
   offers all three ways to play together from one file: `players` (pass the phone), `multiplayer` without
   `devicesOnly` (`ctx.multiplayer`, Nearby and Online) and a `tv` contract for the big screen.
->>>>>>> add-know-each-other-game
-=======
 - Two traditional board games: Backgammon (hitting, the bar, bearing off, gammons and backgammons, an optional
   doubling cube with the Crawford rule, matches to 1, 3, 5 or 7) and Ludo (2 to 4 players, a 6 to leave the yard,
   captures, optional safe squares and three-sixes rule, computers in any empty seat). Both have a computer opponent
   at three levels, 24 levels, achievements, tune values and Nearby, Online and At your pace through
   `App.registerBoardGame`; their dice come from the seed and a roll counter, so replays and At your pace replay
   exactly. Tests in `tests/backgammon-ludo.spec.mjs`.
->>>>>>> add-backgammon-ludo
-=======
 - Go and Dominoes. Go: 9×9, 13×13 or 19×19, captures, ko (or superko), no suicide, passing, marking dead stones,
   area scoring with komi, handicap stones, a Monte-Carlo computer opponent and twelve puzzle levels. Dominoes: a
   double-six set, the draw or block game for 2 to 4 players, computer players and scoring to a target. Both play on
@@ -66,8 +57,6 @@ places to see what changed:
 - Board games: `rules.ai(state, level, rng, ctl)` may return a Promise, so a computer can think in small time slices
   without freezing the page; the engine ignores the answer once the round was left or restarted (`ctl.cancelled`).
   Synchronous AIs work as before (see the top of `js/core/turnbased.js`).
->>>>>>> add-go-dominoes-games
-=======
 - Two tile games. **Tile Match** (`js/games/tile-match.js`, puzzle): matching solitaire on seven stacked layouts
   (56 to 144 tiles), with deals that can always be cleared (built in reverse from an empty board), Shuffle, Hint and
   Undo, Zen, a daily puzzle, 36 levels and a tutorial. **Tile Rummy** (`js/games/tile-rummy.js`, board): rummy with
@@ -75,7 +64,6 @@ places to see what changed:
   table, for 2 to 4 players against up to three computers (three strengths, the hardest rebuilds the whole table),
   together on one device with a cover between turns, Nearby, Online and At your pace, and 30 levels. Both expose their
   rules (`App.tileMatchRules`, `App.tileRummyRules`) for `tests/tile-games.spec.mjs`.
->>>>>>> add-tile-match-rummy-games
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
