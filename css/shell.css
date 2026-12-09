@@ -619,7 +619,6 @@ button.wk-q:hover { border-color: var(--line-2); }
 .ghost-hud[data-state="behind"] .gh-line { color: var(--bad); }
 
 /* changelog and credits (js/shell/credits.js) */
-.made-by { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 /* ---------- unified multiplayer room (js/core/room.js & lobby.js) ---------- */
 .rm { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; width: 100%; }
@@ -659,8 +658,7 @@ button.wk-q:hover { border-color: var(--line-2); }
 .rm-race-rank { font-weight: 750; color: var(--muted); min-width: 24px; font-variant-numeric: tabular-nums; }
 .rm-race-val { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 
-.made-by p { margin: 0 0 4px; }
-.made-by a, .cl-main a, .cr-main a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.cl-main a, .cr-main a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cl-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .cl-row:last-child { border-bottom: 0; }
