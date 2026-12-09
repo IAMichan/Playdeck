@@ -310,6 +310,15 @@
     rot(0, 24, 40, card(17, 8.5, 14, 21, C.cream) + `<path d="${spade(24, 18.5)}" fill="${C.navy}" ${T}/>` + mini(spade(20, 12.6), 20, 12.6, C.navy)) +
     rot(24, 24, 40, card(17, 9, 14, 21, C.cream) + `<path d="${heart(24, 18.8)}" fill="${C.red}" ${T}/>` + mini(heart(20, 12.6), 20, 12.6, C.red));
 
+  /* Klaverjas: a fan of three cards, a big club on top and the trump marker. */
+  const club = (x, y, col) => `<g fill="${col}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"><path d="M${x} ${y + 1}l-1.8 5.6h3.6z"/>` +
+    `<circle cx="${x}" cy="${y - 3.4}" r="2.9"/><circle cx="${x - 3.1}" cy="${y + .6}" r="2.9"/><circle cx="${x + 3.1}" cy="${y + .6}" r="2.9"/></g>`;
+  A.klaverjassen = tile('cards') + shadow(24, 41, 15) +
+    rot(-22, 24, 40, cardBack(15, 9, 16, 23, C.navy)) +
+    rot(18, 24, 40, card(17, 9, 16, 23, C.cream) + `<path d="${heart(25, 19.5)}" fill="${C.red}" ${T}/>`) +
+    card(16, 11, 16, 24, C.cream) + club(24, 22, C.navy) +
+    `<circle cx="32" cy="11.5" r="3.4" fill="${C.yellow}" ${O}/>`;
+
   A.solitaire = tile('cards') + shadow(24, 41.5, 15) +
     rot(9, 24, 24, cardBack(14, 9, 21, 29, C.red)) +
     rot(-5, 24, 24, cardBack(13, 9.5, 21, 29, C.navy)) +
@@ -317,6 +326,14 @@
     `<path d="${spade(0, 0)}" transform="translate(24 24.5) scale(1.45)" fill="${C.navy}" stroke="${K}" stroke-width="1.1" stroke-linejoin="round"/>` +
     line('M16 17.2l1.7-4.6 1.7 4.6M16.7 15.6h2', C.navy, 1.4) +
     line('M32 31.8l-1.7 4.6-1.7-4.6M31.3 33.4h-2', C.navy, 1.4);
+
+  /* Toepen: a fan of four cards with the ten of diamonds on top and a knock on the table. */
+  A.toepen = tile('cards') + shadow(22, 41.5, 15) +
+    rot(-22, 22, 40, cardBack(15, 11, 14, 21, C.navy)) +
+    rot(-8, 22, 40, cardBack(15, 10.5, 14, 21, C.red)) +
+    rot(8, 22, 40, card(15, 10, 14, 21, C.cream) + line('M17.6 13.4v4.2M20.6 13.4c-1.6 0-1.6 4.2 0 4.2s1.6-4.2 0-4.2z', C.red, 1.4) +
+      `<path d="${diamond(22, 22.5)}" fill="${C.red}" ${T}/>`) +
+    line('M35.5 9.5l2-2.6M38.8 13.2l3-1.1M39.3 17.6h3', C.yellow, 2);
 
   /* Block Fit: a board with a block dropping into the last gap. */
   const sq = (x, y, col) => `<rect x="${x}" y="${y}" width="7" height="7" rx="1.6" fill="${col}" ${T}/><path d="M${x + 1.6} ${y + 1.8}h2.2" stroke="${HL}" stroke-width="1.1" stroke-linecap="round"/>`;
@@ -374,6 +391,22 @@
     `<rect x="15.5" y="11.2" width="11" height="8.6" rx="3" fill="${C.teal}" ${O}/>` +
     `<rect x="17.6" y="13.2" width="6.8" height="3.8" rx="1.3" fill="${C.navy}" ${N}/>` +
     `<rect x="19" y="14.2" width="1.3" height="1.8" fill="#7FE08F" ${N}/><rect x="21.8" y="14.2" width="1.3" height="1.8" fill="#7FE08F" ${N}/>`;
+
+  /* Go: a corner of the wooden board with a black and a white stone. */
+  const gs = (x, y, dark) => `<circle cx="${x}" cy="${y + 1.4}" r="5" fill="${dark ? '#100D16' : '#CFC3A8'}" ${N}/><circle cx="${x}" cy="${y}" r="5" fill="${dark ? '#24202B' : C.paper}" ${O}/><circle cx="${x - 1.7}" cy="${y - 1.7}" r="1.2" fill="${dark ? 'rgba(255,255,255,.35)' : '#fff'}" ${N}/>`;
+  A.go = tile('board') + shadow(24, 41, 16) +
+    `<rect x="7" y="7" width="34" height="32" rx="4" fill="${C.woodL}" ${O}/>` +
+    line('M15 11v24M24 11v24M33 11v24M11 15h26M11 24h26M11 33h26', C.woodD, 1.4) +
+    `<circle cx="24" cy="24" r="1.3" fill="${C.woodD}" ${N}/>` +
+    gs(15, 24, true) + gs(24, 15, true) + gs(24, 24, false) + gs(33, 24, false) + gs(24, 33, true);
+
+  /* Dominoes: two tiles leaning on each other, a double six and a three-five. */
+  const dpip = (pts) => pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="${K}" ${N}/>`).join('');
+  A.dominoes = tile('board') + shadow(24, 41.5, 15) +
+    rot(-16, 18, 25, `<rect x="11" y="9" width="14" height="28" rx="3" fill="${C.paper}" ${O}/>` + line('M13.5 23h9', K, 1.6) +
+      dpip([[14.8, 12.8], [21.2, 12.8], [14.8, 16], [21.2, 16], [14.8, 19.2], [21.2, 19.2], [14.8, 26.8], [21.2, 26.8], [14.8, 30], [21.2, 30], [14.8, 33.2], [21.2, 33.2]])) +
+    rot(14, 30, 25, `<rect x="23" y="10" width="14" height="28" rx="3" fill="${C.cream}" ${O}/>` + line('M25.5 24h9', K, 1.6) +
+      dpip([[26.6, 13.6], [30, 17], [33.4, 20.4], [26.6, 27.6], [33.4, 27.6], [30, 31], [26.6, 34.4], [33.4, 34.4]]));
 
   App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);

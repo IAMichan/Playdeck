@@ -1,0 +1,83 @@
+/* What players think (js/shell/votes.js, loaded with it after the start): thumbs per game, stars and quick tags for
+   gallery creations, and the level of the week. In the toy look: 2px ink outlines, hard ink ledges. */
+.gv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
+.gv-q { flex: 1 1 140px; font: 800 14px var(--round); }
+.gv-btns { display: inline-flex; gap: 8px; }
+.gv-btn { width: 46px; height: 40px; display: grid; place-items: center; border-radius: var(--r-sm); border: 2px solid var(--edge); background: var(--surface); color: var(--ink);
+  box-shadow: var(--toy-sm); cursor: pointer; transition: transform .12s var(--ease), box-shadow .12s var(--ease), background .12s; }
+.gv-btn svg { width: 20px; height: 20px; }
+.gv-btn:hover { transform: translateY(-1px); }
+.gv-btn:active { transform: translateY(2px); box-shadow: none; }
+.gv-btn.up[aria-pressed="true"] { background: color-mix(in srgb, var(--ok) 32%, var(--surface)); }
+.gv-btn.down[aria-pressed="true"] { background: color-mix(in srgb, var(--bad) 26%, var(--surface)); }
+.gv-btn[aria-pressed="true"] svg path { fill: color-mix(in srgb, currentColor 18%, transparent); }
+.gv-sum { flex-basis: 100%; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.gv-sum:empty { display: none; }
+.gv.compact { margin: 10px 0 2px; }
+.gv-mini { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.gv-mini svg { width: 13px; height: 13px; }
+.chip .chip-ic { width: 14px; height: 14px; }
+
+.stars { display: inline-flex; gap: 2px; }
+.stars .star { width: 42px; height: 42px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--surface); cursor: pointer; }
+.stars .star svg { width: 30px; height: 30px; transition: transform .12s var(--ease); }
+.stars .star svg path { stroke: var(--edge); stroke-width: 1.7; }
+.stars .star.on { color: var(--hi); }
+.stars .star.on svg { filter: drop-shadow(0 2px 0 var(--edge)); }
+.stars .star:hover svg { transform: scale(1.1); }
+.rt-box { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 12px 14px; border-radius: var(--r-md); border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy-sm); text-align: left; }
+.rt-h { font: 850 15px var(--round); }
+.rt-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.rt-tag { height: 32px; padding: 0 12px; border-radius: 99px; border: 2px solid var(--edge); background: var(--surface); color: var(--ink); font: 750 13px var(--round); box-shadow: var(--toy-sm); cursor: pointer; }
+.rt-tag:active { transform: translateY(2px); box-shadow: none; }
+.rt-tag[aria-pressed="true"] { background: color-mix(in srgb, var(--c-puzzle) 26%, var(--surface)); }
+.rt-tag[aria-pressed="true"]::before { content: "✓ "; }
+.rt-tag:disabled { opacity: .5; cursor: default; box-shadow: none; border-style: dashed; }
+.rt-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 20px; }
+.rt-note { flex: 1; color: var(--ink-2); font-size: 12.5px; }
+.rt-line { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rt-line svg { width: 14px; height: 14px; color: var(--hi); filter: drop-shadow(0 1px 0 var(--edge)); }
+.rt-line svg path { stroke: var(--edge); stroke-width: 1.5; }
+.rt-line b { font: 850 13px var(--round); color: var(--ink); }
+.rt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.rt-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 99px; background: var(--surface-2); font: 750 12.5px var(--round); }
+.rt-chip b { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+
+.lotw-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px 10px 10px; border-radius: var(--r-md); border: 2px solid var(--edge);
+  background: color-mix(in srgb, var(--c-puzzle) 14%, var(--surface)); box-shadow: var(--toy); color: var(--ink); text-align: left; cursor: pointer; font: inherit;
+  transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+.lotw-card:hover { transform: translateY(-1px); box-shadow: var(--toy-up, 0 5px 0 var(--edge)); }
+.lotw-card:active { transform: translateY(3px); box-shadow: none; }
+.lotw-card .gi { width: 44px; height: 44px; flex: none; }
+.lotw-txt { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.lotw-txt b { font: 850 15.5px var(--round); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lotw-txt small { color: var(--ink-2); font-size: 12.5px; }
+.lotw-txt .lotw-kick { font: 800 11.5px var(--round); text-transform: uppercase; letter-spacing: .04em; color: var(--ink); }
+.lotw-card .chev, .lotw-main .chev { width: 18px; height: 18px; flex: none; color: var(--ink-2); }
+.lotw-card.done .lotw-txt b::after { content: " ✓"; color: var(--ok); }
+.lotw { margin: 0 0 16px; padding: 12px; border-radius: var(--r); border: 2px solid var(--edge); box-shadow: var(--toy); background: color-mix(in srgb, var(--c-puzzle) 13%, var(--surface)); }
+.lotw-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.lotw-top small { color: var(--ink-2); font-size: 12.5px; }
+.lotw-h { display: inline-flex; align-items: center; gap: 6px; margin: 0; font: 850 17px var(--round); }
+.lotw-h svg { width: 18px; height: 18px; }
+.lotw-main { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border-radius: var(--r-md); border: 2px solid var(--edge); background: var(--surface);
+  box-shadow: var(--toy-sm); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+.lotw-main:hover { transform: translateY(-1px); box-shadow: var(--toy); }
+.lotw-main:active { transform: translateY(2px); box-shadow: none; }
+.lotw-main .mk-thumb { width: 72px; height: 72px; border-radius: 12px; }
+.lotw-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lotw-body b { font: 850 16px var(--round); overflow-wrap: anywhere; }
+.lotw-body small { color: var(--ink-2); font-size: 12.5px; }
+.lotw-xp { align-self: flex-start; margin-top: 2px; padding: 2px 9px; border-radius: 99px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--hi) 30%, var(--surface)); font: 800 12px var(--round); }
+.lotw-xp.done { background: color-mix(in srgb, var(--ok) 26%, var(--surface)); }
+.lotw-past { margin-top: 10px; }
+.lotw-past summary { cursor: pointer; font: 800 14px var(--round); padding: 4px 0; }
+.lotw-past ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lotw-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.lotw-row:hover { background: var(--surface-2); }
+.lotw-row .gi { width: 32px; height: 32px; flex: none; }
+.lotw-row span { display: flex; flex-direction: column; min-width: 0; }
+.lotw-row b { font: 800 14px var(--round); }
+.lotw-row small { color: var(--ink-2); font-size: 12px; }
+.lotw-badge { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; padding: 3px 10px; border-radius: 99px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--c-puzzle) 18%, var(--surface)); font: 800 12.5px var(--round); }
+.lotw-badge svg, .lotw-note svg { width: 15px; height: 15px; vertical-align: -2px; }

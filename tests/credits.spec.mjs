@@ -30,7 +30,7 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await expect(page.getByText('jsQR')).toBeVisible();
 
   // back goes home with Settings open again
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.locator('.modal h2', { hasText: 'Settings' })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
 

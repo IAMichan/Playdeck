@@ -80,6 +80,7 @@ App.register({
   zen: { hide: ['t'] },         // offers Zen mode (true, or the bar keys to hide; default ['time']), see Zen mode below
   undo: true,                   // the shell shows Undo in the top bar (Ctrl/Cmd+Z); register it with ctx.onUndo
   hints: { max: 3, cost: T('Costs a star', 'Kost een ster') }, // or true: Hint in the top bar (H), via ctx.onHint
+                                //   explain: true → explained hints with App.hintCoach, see "Zen mode, Undo and Hint"
   tv: { min, max, options, screen(stage, room, info, api), phone(stage, room, info, api) }, // big screen layout, see multiplayer.md
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
@@ -300,7 +301,8 @@ App.registerBoardGame({
     apply(state, move) → state                    // pure: return a new state
     result(state) → null | { winner: index | -1 } // -1 = draw
     evaluate?(state, player) → number             // for the default AI (minimax)
-    ai?(state, level, rng) → move                 // custom AI (overrides minimax)
+    ai?(state, level, rng, ctl) → move | Promise  // custom AI (overrides minimax); an AI that thinks in time
+                                                  // slices returns a Promise and stops once ctl.cancelled (Go)
     autoPass?: true                               // with no moves the turn passes automatically (Reversi)
     pass?(state) → state                          // how a turn is passed
     valid?(state, move) → bool                    // for games with too many moves to enumerate
@@ -387,6 +389,32 @@ Publishing to the gallery needs the online server; see [server/README.md](../ser
   and `App.view.state()`. `hints.max` caps the hints per round (the button shows how many are left); `hints.cost` is
   shown in its tooltip. In: Sudoku and Kakuro (both), Solitaire (Undo), Binairo (Hint). Still with their own buttons:
   Merge tiles, Little bot, Alchemy, Chess puzzles, Draw & guess, Word board and the editors in Make.
+- **Explained hints** (`hints: { explain: true }` and `App.hintCoach` in [`js/shell/assist.js`](../js/shell/assist.js)):
+  a hint that teaches instead of just giving the answer. The first tap marks where to look with a short nudge ("Look at
+  box 5: where can the 7 go?"), the second explains the deduction and marks the cells that prove it, the third applies
+  it. Only the first tap counts as a hint, so hint counting, stars and XP stay as they were; with `hints.max` the
+  follow-up taps still work after the last hint. The text goes to an `aria-live` region; marked cells get
+  `data-hx="zone" | "why" | "goal"` (stripes, a dashed ring and a thick ring, so they read without colour, with stronger
+  lines in high contrast and no pulse with reduced motion). Players can switch it off per game behind the gear
+  ("Explain hints", on by default); a hint then applies the step at once.
+
+  ```js
+  const coach = App.hintCoach(ctx, {
+    cell: (i) => cells[i],                 // the element of cell i on the .board
+    key: () => grid.join(),                // changes whenever the board changes: an open hint closes
+    find: () => myStepFinder(grid),        // the easiest logical step, or null: { name, nudge, text, zone, why, goal, apply }
+    reveal: () => ({ goal: [i], apply }),  // the plain reveal when find() has nothing (the hint says so honestly)
+    counted: () => { myHints++; },         // optional: once per counted hint, before anything is applied
+    allow: () => true,                     // optional: false refuses a new hint (say why yourself)
+  });
+  ctx.onHint(coach.hint);                  // put coach.el under the board and call coach.check() from render()
+  ```
+
+  A step finder works on what is on the board, never on the solution, and must never claim a wrong deduction: a wrong
+  entry on the board comes first as its own hint ("A mistake"). In: Sudoku (singles, pointing pair, box-line reduction,
+  naked pair and triple, hidden pair, X-wing), Binairo (no three in a row, equal numbers, no twin lines, trying the
+  options of one line) and Kakuro (last square, unique sum, required digit, crossing sums, narrowing down).
+  `tests/hint-steps.spec.mjs` walks whole generated puzzles through each finder.
 
 ## Statistics
 

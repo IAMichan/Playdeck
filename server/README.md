@@ -37,8 +37,8 @@ The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/fe
   which group is readable (ids only); a group's name and code only to its members, or to whoever just typed the code
   (`sk_group_join` puts it in the setting `sk.group` for the RLS policy, like `sk_claim` does with `sk.claim`).
 - **Authorization lives in the database.** Almost all `sk_*` functions are `SECURITY INVOKER`: they run with the
-  caller's rights, and RLS policies on the tables decide what the caller may do. Only leaderboards, counts and the
-  gallery can also be read without a token (role `anon`).
+  caller's rights, and RLS policies on the tables decide what the caller may do. Only leaderboards, counts, the
+  gallery, the level of the week and the votes per game can also be read without a token (role `anon`).
 - **A few `SECURITY DEFINER` functions** check a secret themselves instead of a token: `sk_async_inbox` and
   `sk_async_move_secret` (player id + secret, used by the service worker, which has no token) and `sk_push_take`,
   `sk_push_forget`, `sk_push_remind` (the `turn-push` function's own token). The trigger function `sk_push_enqueue`
@@ -107,9 +107,11 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Cloud sync | `sk_cloud_info`, `sk_cloud_pull`, `sk_cloud_push`, `sk_cloud_reset` | authenticated |
 | Push and streak reminder | `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_reminder_set` | authenticated |
 | Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
-| Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_report`, `sk_creations_mine` | authenticated |
-| Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_ai_game` | anon, authenticated |
+| Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_rate`, `sk_creation_report`, `sk_creations_mine` | authenticated |
+| Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_ai_game`, `sk_level_week`, `sk_level_week_pick` (a read-only helper the level of the week's insert policy calls, exposed like `sk_me`) | anon, authenticated |
 | AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` | authenticated |
+| Thumbs up or down per game | `sk_game_vote` | authenticated |
+| Votes per game for everyone | `sk_game_votes` | anon, authenticated |
 | Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
 
 The grants in `schema.sql` already match this table; exposing is the Data API's own allow-list on top of them.
@@ -139,6 +141,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
 | `2026-12-ai-gallery.sql` | Games made with Build with AI in the gallery: check kind `tested`, `sk_creation_html`, `sk_ai_keys`, `sk_ai_publish` (needs a ticket from the content check), `sk_ai_game`; AI game titles stay as checked | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
+| `2026-12-ratings.sql` | Stars and quick tags for gallery creations (`sk_creation_ratings`, `sk_creation_rate`, a "Best rated" sort and rating columns in `sk_gallery`, which is dropped and created again), the level of the week (`sk_level_weeks`, `sk_level_week`, `sk_level_week_pick`) and thumbs up or down per game (`sk_game_votes`, `sk_game_vote`, `sk_game_votes()`). Run after `2026-12-creations.sql` | Yes | No |
 
 A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
 `drop … if exists`), put a copy in `migrations/YYYY-MM-<topic>.sql` with a header that says what it does and when to
@@ -302,10 +305,29 @@ infaris-guard hosting db realtime lint <databaseId>                     # check 
 
 ## Make and gallery
 
-Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes` and `sk_creation_reports`. Publishing needs a
-signed-in player (at most 20 a day). A creation goes live at once; reports from 3 different signed-in players hide it
-from the gallery. To keep a reported creation up after a look, set `reviewed = true`; to take it down, set
-`status = 'deleted'`.
+Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_ratings`, `sk_creation_reports` and
+`sk_level_weeks`. Publishing needs a signed-in player (at most 20 a day). A creation goes live at once; reports from
+3 different signed-in players hide it from the gallery. To keep a reported creation up after a look, set
+`reviewed = true`; to take it down, set `status = 'deleted'`.
+
+- **Ratings.** A player who started a creation (a row in `sk_creation_plays`; the insert policy checks it) can give it
+  1 to 5 stars and up to 3 quick tags from a fixed list (`fun`, `clever`, `hard`, `easy`, `creative`, `relaxing`: no
+  free text, so nothing to moderate), change them and remove them (`sk_creation_rate`, at most 60 an hour per
+  player). Likes stay next to the ratings as they were. "Best rated" (`sk_gallery` with `p_sort = 'rated'`) sorts on
+  a weighted average that counts 5 extra votes of 3.5 stars, so a single 5-star vote does not top the list; creations
+  without ratings come last.
+- **Level of the week.** One creation per ISO week (Monday to Sunday, Europe/Amsterdam), picked by
+  `sk_level_week_pick` from the data as it was when the week started: public, not reported by a signed-in player
+  (unless reviewed), published or played in the 28 days before, at least 5 players and 3 ratings, never picked
+  before, never by the author of the previous pick and preferably for another game. The best weighted rating wins.
+  The first `sk_level_week` call of the week (also without a token) stores the pick in `sk_level_weeks`; its insert
+  policy allows only the current week with exactly that pick, so nobody can choose it by hand. To replace a pick
+  after a look, update or delete its row as the owner (a pick that is deleted or hidden later shows as no level).
+  The app gives bonus XP the first time a player finishes it in its week, and an achievement after 5.
+- **Votes per game.** Thumbs up or down for each of the app's games (`sk_game_votes`, one row per player per game,
+  changeable and removable through `sk_game_vote`, at most 60 an hour and 400 games per player). Anyone can read the
+  totals (`sk_game_votes()`); the app shows them from 10 votes on. Game ids are only checked for their form: the app
+  ignores ids it does not know.
 
 Games made with Build with AI are creations with `game = 'ai'` and `check_kind = 'tested'`; their HTML is in
 `sk_creation_html` (no direct access, read through `sk_ai_game`), `proof` holds what the app's tests found. Players

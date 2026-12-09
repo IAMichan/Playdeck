@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
-import { watchErrors } from './helpers.mjs';
+import { stubVotes, watchErrors } from './helpers.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const SKIP = new Set(['node_modules', '.git', 'dist', 'test-results', 'playwright-report', '.infaris']);
@@ -57,6 +57,7 @@ test.describe('new-game templates @local @chromium-only', () => {
   /** Opens a generated game without its first-play introduction. */
   async function open(page, route) {
     await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {});
+    await stubVotes(page);
     await page.addInitScript((ids) => ids.forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), GAMES.map((g) => g.id));
     await page.goto(base); // like a returning player: the app first, then the game
     await page.goto(base + route);

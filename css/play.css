@@ -45,6 +45,30 @@
   border: 2px solid var(--edge); background: var(--surface); font: 850 11px var(--round); color: var(--ink-2); }
 .se-stop.on { background: var(--hi, #F2C641); color: #231F2A; }
 
+/* ---------- Explained hints (App.hintCoach in js/shell/assist.js) ----------
+   Marked cells carry data-hx: "zone" (where to look: stripes), "why" (the cells that prove it: a dashed ring) and
+   "goal" (the cell it decides: a thick ring). Pattern and line style carry the meaning, so it reads without colour. */
+.hx { width: min(100%, 470px); }
+.hx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; margin: 0; }
+.hx-panel { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 10px 12px 12px; border-radius: var(--r-md); border: 2px solid var(--edge);
+  background: color-mix(in srgb, var(--hi, #F2C641) 16%, var(--surface)); box-shadow: var(--toy-sm); color: var(--ink); }
+.hx-panel[hidden] { display: none; }
+.hx-head { display: flex; align-items: center; gap: 7px; }
+.hx-head svg { width: 18px; height: 18px; flex: none; }
+.hx-name { font: 850 14.5px var(--round); }
+.hx-text { margin: 0; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.hx-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.hx-panel[data-stage="1"] .hx-next::after { content: " ›"; }
+.board [data-hx] { outline-color: var(--ill-ink, var(--ink)); }
+.board [data-hx="zone"] { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hi, #F2C641) 45%, transparent) 0 4px, transparent 4px 9px) !important; }
+.board [data-hx="why"] { outline: 2px dashed; outline-offset: -4px; background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--hi, #F2C641) 30%, transparent) 0 4px, transparent 4px 9px) !important; }
+.board [data-hx="goal"] { outline: 3px solid; outline-offset: -3px; background-color: color-mix(in srgb, var(--hi, #F2C641) 60%, var(--surface)) !important; animation: hx-pulse 1.1s ease-in-out 2; z-index: 1; }
+@keyframes hx-pulse { 50% { outline-offset: -6px; } }
+@media (prefers-reduced-motion: reduce) { .board [data-hx="goal"] { animation: none; } }
+:root[data-contrast="more"] .board [data-hx="why"] { outline-width: 3px; }
+:root[data-contrast="more"] .board [data-hx="goal"] { outline-width: 4px; outline-offset: -4px; }
+:root[data-contrast="more"] .hx-panel { border-width: 3px; }
+
 /* ---------- Undo and Hint in the top bar ---------- */
 .tb-assist { display: contents; }
 .tb-assist .icon-btn[hidden] { display: none; }

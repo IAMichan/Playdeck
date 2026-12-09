@@ -158,6 +158,7 @@
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
         S.weekNote(prog),
         S.eventNote ? S.eventNote(prog) : null,
+        S.gameVote ? S.gameVote(game, { compact: true }) : null, // thumbs up or down (js/shell/votes.js)
         zen ? h('p', { class: 'sub zen-note' }, T('Zen round: XP counts, your records stay as they were.', 'Zen-potje: XP telt, je records blijven zoals ze waren.')) : null,
         mode === 'daily' && dailyFirst ? (friendsEl = h('button', { type: 'button', class: 'streak-note friends-note', hidden: true, onclick: () => { App.store.set('dailyScope', 'friends'); close(); S.go('#/daily'); } })) : null,
         mode === 'daily' && dailyFirst ? groupNotes(close) : null,

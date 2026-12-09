@@ -44,10 +44,13 @@
       g.badge ? h('span', { class: 'badge' }, g.badge) : null,
       S.gameIcon(g),
       h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
-      h('div', { class: 'meta' }, metaLine));
+      h('div', { class: 'meta' }, metaLine, S.gameVoteMini ? S.gameVoteMini(g) : null)); // what players think (js/shell/votes.js)
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
-  const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : c === 'party' ? T('Party', 'Feest') : App.catLabel(c));
+  const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : c === 'party' ? T('Party', 'Feest') : c === 'liked' ? T('Most liked', 'Meest geliefd') : App.catLabel(c));
+  /** Games enough players voted on (js/shell/votes.js), the most liked first: the 'Most liked' chip. */
+  const voted = (g) => (App.votes ? App.votes.totals(g.id) : null);
+  const likedGames = (games) => games.filter(voted).sort((a, b) => voted(b).pct - voted(a).pct || voted(b).n - voted(a).n);
   /** Party games: for a group of three or more, on one device or on everyone's phone. Games made only for a group
       (surprise: false) first, newest first, so a crowd finds them straight away. From the metadata alone: no game
       file has to load. */
@@ -62,6 +65,7 @@
     const q = query.trim().toLowerCase();
     if (filter === 'favs' && !favs.includes(g.id)) return false;
     if (filter === 'party' && !isParty(g)) return false;
+    if (filter === 'liked' && !voted(g)) return false;
     if (App.CATS[filter] && g.cat !== filter) return false;
     return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + App.catLabel(g.cat) + ' ' + (g.tags || '')).toLowerCase().includes(q);
   }
@@ -214,7 +218,8 @@
     const counts = { all: games.length, favs: favs.length };
     games.forEach((g) => (counts[g.cat] = (counts[g.cat] || 0) + 1));
     counts.party = games.filter(isParty).length;
-    const cats = ['all', ...(favs.length ? ['favs'] : []), ...(counts.party ? ['party'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
+    counts.liked = likedGames(games).length;
+    const cats = ['all', ...(favs.length ? ['favs'] : []), ...(counts.party ? ['party'] : []), ...(counts.liked >= 3 ? ['liked'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
     if (!cats.includes(filter)) filter = 'all';
     const setFilter = (c) => { filter = c; store.set('filter', c); S.render(); const s = document.querySelector('.home .search'); if (s && c !== 'all') s.scrollIntoView({ block: 'start' }); };
 
@@ -226,14 +231,14 @@
       shelfEl.hidden = !browsing;
       gridEl.hidden = browsing;
       if (browsing) return;
-      const list = filter === 'party' ? partyGames(games).filter((g) => matches(g, favs)) : games.filter((g) => matches(g, favs));
+      const list = filter === 'party' ? partyGames(games).filter((g) => matches(g, favs)) : filter === 'liked' ? likedGames(games).filter((g) => matches(g, favs)) : games.filter((g) => matches(g, favs));
       gridEl.replaceChildren(...(list.length ? list.map((g, i) => card(g, i, meta)) : [S.placeholder({ big: true, art: 'search', color: '#3A78C9', title: T('No games found', 'Geen spellen gevonden'), text: T('Try another word, or look in another category.', 'Probeer een ander woord, of kijk in een andere categorie.') })]));
     };
     fill();
 
     const chips = h('div', { class: 'chips' }, cats.map((c) =>
       h('button', { class: 'chip' + (filter === c ? ' active' : ''), style: App.CATS[c] ? { '--c': App.CATS[c].color } : null, onclick: () => setFilter(c) },
-        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : c === 'party' ? h('span', { class: 'sw', style: { background: PARTY_COLOR } }) : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
+        App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : c === 'party' ? h('span', { class: 'sw', style: { background: PARTY_COLOR } }) : c === 'liked' ? icon('thumbUp', 'chip-ic') : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 10);
     const featured = games.find((g) => g.featured);
@@ -265,6 +270,7 @@
         todayCard(),
         h('div', { class: 'home-side' },
           S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
+          S.lotwCard ? S.lotwCard() : null, // level of the week from the gallery (js/shell/votes.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           S.tournamentAlert ? S.tournamentAlert() : null,

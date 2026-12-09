@@ -16,6 +16,54 @@ places to see what changed:
 
 ### Added
 
+- Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
+  three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
+  game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
+  X-wings, no three in a row to trying a line's options, the last square of a sum to crossing sums), tested on whole
+  generated puzzles in `tests/hint-steps.spec.mjs`. `App.validateGame` accepts `hints.explain`. See
+  [docs/game-contract.md](docs/game-contract.md#zen-mode-undo-and-hint).
+- What players think: a thumbs up or down per game after a round and in the game's settings, with the totals for
+  everyone from 10 votes on ("87% like it") and a "Most liked" chip on the home screen; 1 to 5 stars and up to 3
+  quick tags for gallery creations (only after playing them), shown as average and count and sortable as "Best rated";
+  and a level of the week picked by the server from the gallery, featured on the home screen and in Make and the
+  gallery, with a +50 XP bonus the first time you finish it that week and a "Weekly regular" achievement. Votes cast
+  offline wait in a queue; without a server, or on an older one, everything stays hidden. New: `js/shell/votes.js`
+  and `css/votes.css` (loaded while idle after the start). **Server migration:** apply
+  `server/migrations/2026-12-ratings.sql` (sk_creation_rate, sk_game_vote, sk_game_votes, sk_level_week and the
+  rating columns in sk_gallery and sk_creation_get).
+- Toepen (`js/games/toepen.js`, cards): the Dutch pub card game for 2 to 6 players with knocking, folding and white
+  and dirty laundry, computer opponents, 30 levels, Nearby, Online and At your pace through `App.registerBoardGame`.
+- Klaverjas (`js/games/klaverjassen.js`, cards): the Dutch partnership trick-taking game for four seats in two
+  teams. Amsterdam and Rotterdam rules, forced or free trump, the trump order J 9 A 10 K Q 8 7, roem (runs, stuk,
+  four of a kind), pit and going nat, and a score sheet over 4, 8 or 16 rounds or to 1500. Solo is you and a computer
+  partner against two computers (three strengths); Nearby, Online and At your pace seat two to four people and the
+  computer fills the empty seats inside the pure rules, so every device and replay sees the same game. 30 levels,
+  a tutorial, tune values and achievements. The settings dialog knows the option names `trump`, `match` and `bots`.
+- Game: How well do you know each other? (`know-each-other`), a party game for 2 to 8 players: one player answers a
+  question about themselves in secret, the others guess. 171 questions in English and Dutch in theme packs (family,
+  friends, couples, colleagues, kids) in the new shared data file `js/data/know-each-other.js`. The first game that
+  offers all three ways to play together from one file: `players` (pass the phone), `multiplayer` without
+  `devicesOnly` (`ctx.multiplayer`, Nearby and Online) and a `tv` contract for the big screen.
+- Two traditional board games: Backgammon (hitting, the bar, bearing off, gammons and backgammons, an optional
+  doubling cube with the Crawford rule, matches to 1, 3, 5 or 7) and Ludo (2 to 4 players, a 6 to leave the yard,
+  captures, optional safe squares and three-sixes rule, computers in any empty seat). Both have a computer opponent
+  at three levels, 24 levels, achievements, tune values and Nearby, Online and At your pace through
+  `App.registerBoardGame`; their dice come from the seed and a roll counter, so replays and At your pace replay
+  exactly. Tests in `tests/backgammon-ludo.spec.mjs`.
+- Go and Dominoes. Go: 9×9, 13×13 or 19×19, captures, ko (or superko), no suicide, passing, marking dead stones,
+  area scoring with komi, handicap stones, a Monte-Carlo computer opponent and twelve puzzle levels. Dominoes: a
+  double-six set, the draw or block game for 2 to 4 players, computer players and scoring to a target. Both play on
+  one device, Nearby, Online and At your pace. Tests in `tests/go-dominoes.spec.mjs`.
+- Board games: `rules.ai(state, level, rng, ctl)` may return a Promise, so a computer can think in small time slices
+  without freezing the page; the engine ignores the answer once the round was left or restarted (`ctl.cancelled`).
+  Synchronous AIs work as before (see the top of `js/core/turnbased.js`).
+- Two tile games. **Tile Match** (`js/games/tile-match.js`, puzzle): matching solitaire on seven stacked layouts
+  (56 to 144 tiles), with deals that can always be cleared (built in reverse from an empty board), Shuffle, Hint and
+  Undo, Zen, a daily puzzle, 36 levels and a tutorial. **Tile Rummy** (`js/games/tile-rummy.js`, board): rummy with
+  number tiles 1 to 13 in four colours plus jokers, runs and groups, a first play of 30 and free rearranging of the
+  table, for 2 to 4 players against up to three computers (three strengths, the hardest rebuilds the whole table),
+  together on one device with a cover between turns, Nearby, Online and At your pace, and 30 levels. Both expose their
+  rules (`App.tileMatchRules`, `App.tileRummyRules`) for `tests/tile-games.spec.mjs`.
 - Build with AI: games are built on a game kit (`server/functions/game-builder/kit.js`) that does the screen, loop,
   controls (keys, touch buttons, gamepad), sound, start, pause and game over screens, best score and effects; the
   model writes only the game. The prompt has the kit's API, game design rules and notes per genre. The function now
@@ -176,6 +224,8 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
+- The startup budget in `tools/check.mjs` is now 1068 kB (was 1048 kB): explained hints and the loader for game votes
+  and gallery ratings start with the app.
 - The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the
   keyboard and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators
   (`js/core/social.js`) and the QR library (`js/vendor/qrcode.js`) no longer load at startup but while idle or on first

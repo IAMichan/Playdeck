@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
-import { gameIds, watchErrors } from './helpers.mjs';
+import { gameIds, stubVotes, watchErrors } from './helpers.mjs';
+
+// the vote totals and level of the week load a moment after every start: keep them off the real server
+test.beforeEach(async ({ page }) => { await stubVotes(page); });
 
 /* The static pages for search engines (tools/pages.mjs): a page per game in English and Dutch, two hubs, the sitemap,
    and the links between them and the app. */

@@ -193,6 +193,8 @@
       play: (code) => App.online.call('sk_creation_play', { p_code: code }),
       finish: (code, game, score) => App.online.call('sk_creation_finish', { p_code: code, p_score: score == null ? null : Math.round(score), p_better: (game.score && game.score.better) || null }),
       like: (code, on) => App.online.call('sk_creation_like', { p_code: code, p_on: !!on }),
+      /** Stars (1 to 5, null removes your rating) and up to 3 quick tags; only after playing it. Needs sk_creation_rate. */
+      rate: (code, stars, tags) => App.online.call('sk_creation_rate', { p_code: code, p_stars: stars == null ? null : Math.round(stars), p_tags: tags || [] }),
       report: (code, reason) => App.online.call('sk_creation_report', { p_code: code, p_reason: reason }),
       mine: () => App.online.call('sk_creations_mine', {}),
       rename: (code, title) => App.online.call('sk_creation_update', { p_code: code, p_title: title, p_delete: false }),

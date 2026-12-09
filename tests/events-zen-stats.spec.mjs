@@ -92,7 +92,8 @@ test('Zen in Sudoku hides the clock and leaves the records alone', async ({ page
   await expect(page.locator('.stat[data-key="time"]')).toBeHidden();
   await expect(page.locator('.stat[data-key="mis"]')).toBeHidden();
   // solve it with hints (the shell's Hint button API)
-  await page.evaluate(() => { for (let i = 0; i < 90 && App.view.canHint(); i++) App.view.hint(); });
+  // an explained hint takes three taps (where to look, why, fill it in): js/shell/assist.js
+  await page.evaluate(() => { for (let i = 0; i < 300 && App.view.canHint(); i++) App.view.hint(); });
   await expect(page.locator('.zen-note')).toBeVisible({ timeout: 8000 });
   expect(await recs()).toBe(recs0);
   const after = await page.evaluate(() => ({ xp: App.progress.stats().xp, last: App.history.list('sudoku').slice(-1)[0] }));
@@ -152,6 +153,10 @@ test('Undo and Hint in the top bar: Sudoku with keys, Binairo and Solitaire with
   await expect(undo).toBeDisabled();
   const board = () => page.evaluate(() => App.shell.current().root.querySelector('.sd.board').textContent);
   const b0 = await board();
+  // an explained hint: where to look, why, then fill it in; only the first tap counts
+  await page.locator('body').press('h');
+  await page.locator('body').press('h');
+  expect(await board()).toBe(b0);
   await page.locator('body').press('h');
   await expect(undo).toBeEnabled();
   expect(await board()).not.toBe(b0);

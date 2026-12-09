@@ -281,6 +281,85 @@
     });
     return out;
   }
+  /* ---------- Explained hints: the easiest logical step (App.hintCoach in js/shell/assist.js) ----------
+     From the circles on the board alone, easiest first: two alike side by side, one square between two alike, a line that
+     already has half of one kind, a line that would copy a full line, and last trying every way to fill one line. Every
+     step is sound, so on a board without mistakes it is always right. Returns { name, nudge, text, zone, why, goal, vals }. */
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const vPl = (v) => (v ? T('filled circles', 'dichte rondjes') : T('open circles', 'open rondjes'));
+  const vAdj = (v) => (v ? T('filled', 'dicht') : T('open', 'open'));
+  const vOne = (v) => (v ? T('a filled circle', 'een dicht rondje') : T('an open circle', 'een open rondje'));
+  const vCount = (k, v) => (k === 1 ? vOne(v) : v ? T(`${k} filled circles`, `${k} dichte rondjes`) : T(`${k} open circles`, `${k} open rondjes`));
+  function bnSteps(g, n) {
+    const lines = [];
+    for (let k = 0; k < n; k++) lines.push({ kind: 'row', k, cells: range(n).map((j) => k * n + j), name: T(`row ${k + 1}`, `rij ${k + 1}`) });
+    for (let k = 0; k < n; k++) lines.push({ kind: 'col', k, cells: range(n).map((j) => j * n + k), name: T(`column ${k + 1}`, `kolom ${k + 1}`) });
+    const half = n / 2;
+    for (const L of lines) for (let j = 0; j + 1 < n; j++) { // two alike next to each other
+      const a = L.cells[j], b = L.cells[j + 1], v = g[a];
+      if (v < 0 || g[b] !== v) continue;
+      const goal = [L.cells[j - 1], L.cells[j + 2]].filter((i) => i != null && g[i] < 0);
+      if (!goal.length) continue;
+      return { name: T('No three in a row', 'Geen drie op een rij'), zone: L.cells, why: [a, b], goal, vals: goal.map(() => 1 - v),
+        nudge: L.kind === 'row' ? T(`Look at ${L.name}: two ${vPl(v)} sit side by side.`, `Kijk naar ${L.name}: daar liggen twee ${vPl(v)} naast elkaar.`) : T(`Look at ${L.name}: two ${vPl(v)} sit one above the other.`, `Kijk naar ${L.name}: daar liggen twee ${vPl(v)} onder elkaar.`),
+        text: goal.length === 2
+          ? T(`Two ${vPl(v)} together: the squares on both sides must be ${vAdj(1 - v)}, or there would be three in a row.`, `Twee ${vPl(v)} bij elkaar: de vakjes aan beide kanten moeten ${vAdj(1 - v)} zijn, anders staan er drie op een rij.`)
+          : T(`Two ${vPl(v)} together: the square next to them must be ${vAdj(1 - v)}, or there would be three in a row.`, `Twee ${vPl(v)} bij elkaar: het vakje ernaast moet ${vAdj(1 - v)} zijn, anders staan er drie op een rij.`) };
+    }
+    for (const L of lines) for (let j = 1; j + 1 < n; j++) { // one square between two alike
+      const a = L.cells[j - 1], m = L.cells[j], b = L.cells[j + 1], v = g[a];
+      if (v < 0 || g[b] !== v || g[m] >= 0) continue;
+      return { name: T('No three in a row', 'Geen drie op een rij'), zone: L.cells, why: [a, b], goal: [m], vals: [1 - v],
+        nudge: T(`Look at ${L.name}: one square sits between two ${vPl(v)}.`, `Kijk naar ${L.name}: één vakje zit tussen twee ${vPl(v)}.`),
+        text: T(`This square sits between two ${vPl(v)}. If it were ${vAdj(v)} too, there would be three in a row, so it must be ${vAdj(1 - v)}.`, `Dit vakje zit tussen twee ${vPl(v)}. Als het ook ${vAdj(v)} was, stonden er drie op een rij, dus het moet ${vAdj(1 - v)} zijn.`) };
+    }
+    for (const L of lines) for (const v of [0, 1]) { // half of the line is already one kind
+      const have = L.cells.filter((i) => g[i] === v), goal = L.cells.filter((i) => g[i] < 0);
+      if (have.length !== half || !goal.length) continue;
+      return { name: T('Equal numbers', 'Evenveel'), zone: L.cells, why: have, goal, vals: goal.map(() => 1 - v),
+        nudge: T(`Count the ${vPl(v)} in ${L.name}.`, `Tel de ${vPl(v)} in ${L.name}.`),
+        text: T(`${cap(L.name)} already has ${half} ${vPl(v)}, half of its squares, so the rest must be ${vAdj(1 - v)}.`, `${cap(L.name)} heeft al ${half} ${vPl(v)}, de helft van de vakjes, dus de rest moet ${vAdj(1 - v)} zijn.`) };
+    }
+    for (const L of lines) { // would copy a full line
+      const open = L.cells.filter((i) => g[i] < 0);
+      if (open.length !== 2 || L.cells.filter((i) => g[i] === 0).length !== half - 1) continue;
+      for (const M of lines) {
+        if (M === L || M.kind !== L.kind || M.cells.some((i) => g[i] < 0)) continue;
+        if (!L.cells.every((i, j) => g[i] < 0 || g[i] === g[M.cells[j]])) continue;
+        const pos = open.map((i) => L.cells.indexOf(i));
+        return { name: T('No twin lines', 'Geen gelijke lijnen'), zone: [...L.cells, ...M.cells], why: M.cells, goal: open, vals: pos.map((j) => 1 - g[M.cells[j]]),
+          nudge: T(`Compare ${L.name} with ${M.name}.`, `Vergelijk ${L.name} met ${M.name}.`),
+          text: T(`${cap(L.name)} still needs one open and one filled circle. Placed the way ${M.name} has them, it would be a copy of ${M.name}, and no two lines may be the same, so they go the other way round.`,
+            `${cap(L.name)} heeft nog één open en één dicht rondje nodig. Zoals ${M.name} ze heeft, zou het een kopie van ${M.name} worden, en geen twee lijnen mogen gelijk zijn, dus ze gaan andersom.`) };
+      }
+    }
+    for (const L of lines) { // try every way to fill one line
+      const vals = L.cells.map((i) => g[i]), open = range(n).filter((j) => vals[j] < 0);
+      if (!open.length) continue;
+      const need = [half - vals.filter((x) => x === 0).length, half - vals.filter((x) => x === 1).length];
+      if (need[0] < 1 || need[1] < 1) continue;
+      const seen = open.map(() => 0); // bit 1: can be open, bit 2: can be filled
+      let ways = 0;
+      (function rec(k, n0, n1) {
+        if (k === open.length) { if (lineOk(vals, n)) { ways++; open.forEach((j, x) => { seen[x] |= 1 << vals[j]; }); } return; }
+        for (const v of [0, 1]) {
+          if ((v ? n1 : n0) === 0) continue;
+          vals[open[k]] = v;
+          if (lineOk(vals, n)) rec(k + 1, n0 - (v ? 0 : 1), n1 - (v ? 1 : 0));
+          vals[open[k]] = -1;
+        }
+      })(0, need[0], need[1]);
+      const x = seen.findIndex((m) => m === 1 || m === 2);
+      if (!ways || x < 0) continue;
+      const i = L.cells[open[x]], v = seen[x] === 1 ? 0 : 1;
+      return { name: T('Try the options', 'Mogelijkheden proberen'), zone: L.cells, why: L.cells.filter((k) => g[k] >= 0), goal: [i], vals: [v],
+        nudge: T(`Look at ${L.name}: in how many ways can it still be filled?`, `Kijk naar ${L.name}: op hoeveel manieren kan die nog gevuld worden?`),
+        text: T(`${cap(L.name)} still needs ${vCount(need[0], 0)} and ${vCount(need[1], 1)}. Try the ways to place them: every way that avoids three in a row makes this square ${vAdj(v)}.`,
+          `${cap(L.name)} heeft nog ${vCount(need[0], 0)} en ${vCount(need[1], 1)} nodig. Probeer de manieren om ze te zetten: elke manier zonder drie op een rij maakt dit vakje ${vAdj(v)}.`) };
+    }
+    return null;
+  }
+
   const CREATE = {
     check: 'unique',
     sizes: SIZES.map((n) => [n, n + '×' + n]),
@@ -310,13 +389,14 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') }],
     tune: TUNE,
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
     daily: true,
     score: { unit: 'time', better: 'min' },
-    zen: true, hints: true,
+    zen: true, hints: { explain: true },
     icon: '<circle cx="7.5" cy="7.5" r="3"/><circle cx="16.5" cy="7.5" r="3" fill="currentColor"/><circle cx="7.5" cy="16.5" r="3" fill="currentColor"/><circle cx="16.5" cy="16.5" r="3"/>',
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
@@ -326,13 +406,13 @@
     help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
       <li>Never more than two identical circles next to or below each other.</li>
       <li>Every row and column has as many open as filled circles.</li>
-      <li>No two rows or two columns are the same.</li></ul><p>Tap to cycle: empty, open, filled.</p>
+      <li>No two rows or two columns are the same.</li></ul><p>Tap to cycle: empty, open, filled. <b>Hint</b> first shows where to look, then which rule decides it, then fills it in.</p>
       <h3>Variants</h3><ul><li><b>Time race</b>: solve it before time runs out (30 seconds on 4×4 up to 8 minutes on 10×10).</li>
       <li><b>No safety net</b>: mistakes aren’t marked and there are no hints.</li></ul>
       <p>In the <b>levels</b> you get extra squares filled in for free at first; later you have to make do with the minimum.</p>`, `<p>Vul elk vakje met een open of dichte rondje.</p><h3>Regels</h3><ul>
       <li>Nooit meer dan twee gelijke rondjes naast of onder elkaar.</li>
       <li>Elke rij en kolom bevat evenveel open als dichte rondjes.</li>
-      <li>Geen twee rijen of twee kolommen zijn gelijk.</li></ul><p>Tik om te wisselen: leeg, open, dicht.</p>
+      <li>Geen twee rijen of twee kolommen zijn gelijk.</li></ul><p>Tik om te wisselen: leeg, open, dicht. <b>Hint</b> wijst eerst aan waar je moet kijken, dan welke regel het beslist, en vult het daarna in.</p>
       <h3>Varianten</h3><ul><li><b>Tijdrace</b>: los op voor de tijd om is (30 seconden bij 4×4 tot 8 minuten bij 10×10).</li>
       <li><b>Zonder vangnet</b>: fouten worden niet gemarkeerd en er zijn geen hints.</li></ul>
       <p>In de <b>levels</b> krijg je eerst extra cijfers cadeau; later moet je het met het minimum doen.</p>`),
@@ -411,6 +491,7 @@
           if (b._v !== g[i]) { b.replaceChildren(g[i] >= 0 ? h('i') : ''); b._v = g[i]; }
         });
         bar.set('left', g.filter((x) => x < 0).length);
+        if (coach) coach.check();
       }
       function tap(i) {
         if (done || puzzle[i] >= 0) return;
@@ -438,20 +519,35 @@
       }
       const tools = blind ? h('div', { class: 'bn-note' }, T('No safety net: no mistake marking and no hints.', 'Zonder vangnet: geen foutmarkering en geen hints.'))
         : h('div', { class: 'g-row' }, ctx.toggle(T('Show mistakes', 'Fouten tonen'), showErr, (x) => { showErr = x; ctx.setSetting('err', x); render(); }));
-      // the shell's Hint button (top bar, H key); not in the no-safety-net variant
-      if (!blind) ctx.onHint(() => {
-        if (done) return false;
-        if (ctx.tune('hints') < 11 && hints >= ctx.tune('hints')) { ctx.toast(T('No hints left', 'Geen hints meer')); return false; }
-        const wrong = range(n * n).filter((i) => g[i] >= 0 && g[i] !== solution[i]);
-        const i = wrong.length ? wrong[0] : ctx.pick(range(n * n).filter((k) => g[k] < 0));
-        if (i == null) return false;
-        hints++;
-        g[i] = solution[i]; cells[i].classList.add('shake'); render(); timer.start(); check();
+      // the shell's Hint button (top bar, H key), explained step by step (js/shell/assist.js); not in the no-safety-net variant
+      const put = (goal, vals) => { if (done) return; goal.forEach((i, k) => { g[i] = vals[k]; }); timer.start(); ctx.sfx.tap(); render(); check(); };
+      const coach = blind ? null : App.hintCoach(ctx, {
+        cell: (i) => cells[i],
+        key: () => g.join(),
+        allow: () => { if (ctx.tune('hints') < 11 && hints >= ctx.tune('hints')) { ctx.toast(T('No hints left', 'Geen hints meer')); return false; } return true; },
+        counted: () => { hints++; },
+        find() {
+          if (done) return null;
+          const bad = range(n * n).find((i) => g[i] >= 0 && g[i] !== solution[i]);
+          if (bad != null) {
+            const r = (bad / n) | 0;
+            return { name: T('A mistake', 'Een fout'), zone: range(n).map((c) => r * n + c), why: [], goal: [bad], apply: () => put([bad], [solution[bad]]),
+              nudge: T(`Something in row ${r + 1} isn’t right yet.`, `Er klopt iets nog niet in rij ${r + 1}.`),
+              text: T(`This circle should be ${vAdj(solution[bad])}. Hints only reason from correct circles, so this comes first.`, `Dit rondje hoort ${vAdj(solution[bad])} te zijn. Hints redeneren alleen vanuit goede rondjes, dus dit gaat voor.`) };
+          }
+          const s = bnSteps(g, n);
+          if (s) s.apply = () => put(s.goal, s.vals);
+          return s;
+        },
+        reveal: () => { const i = range(n * n).find((k) => g[k] < 0); return done || i == null ? null : { goal: [i], apply: () => put([i], [solution[i]]) }; },
       });
-      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, tools);
+      if (coach) ctx.onHint(() => (done ? false : coach.hint()));
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, coach ? coach.el : '', tools);
       ctx.input.grid(board, 'button', { cols: n });
       render();
       if (limit) timer.start();
     },
   });
+  // for the tests (tests/hint-steps.spec.mjs)
+  if (App.byId && App.byId.binairo) App.byId.binairo._steps = { next: bnSteps, generate: (n, seed) => generate(n, App.makeRng(seed)) };
 })();

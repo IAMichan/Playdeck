@@ -64,7 +64,7 @@
       ctx.cleanup(sx.destroy);
     }
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
-    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
+    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { if (session.mode !== 'level') stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); } // level mode has its bar above
     if (session.mode === 'solo' && !session.sandbox && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
@@ -247,6 +247,7 @@
           make ? S.gsRow({ icon: 'pencil', label: T('Make your own', 'Maak je eigen'), sub: T('Build your own version and share it', 'Bouw je eigen versie en deel die'), onclick: go('#/make/' + game.id) }) : null,
           make ? S.gsRow({ icon: 'globe', label: T('Gallery', 'Galerij'), sub: T('Play what others made', 'Speel wat anderen maakten'), onclick: go('#/gallery/' + game.id) }) : null,
         ]),
+        S.gameVote ? S.gameVote(game) : null, // what you and other players think of it (js/shell/votes.js)
         S.gameDisplay ? S.gameDisplay() : null,
         S.gameCredits ? S.gameCredits(game) : null,
         h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
