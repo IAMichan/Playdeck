@@ -68,3 +68,36 @@ test('Scrap Climb: push the robot up and carry on after a reload', async ({ page
   await expect(page.locator('.overlay h3')).toHaveText('Tap to start');
   expect(errors).toEqual([]);
 });
+
+test('Scrap Climb: a tap never makes the plunger jump, a drag moves it along', async ({ page }) => {
+  const errors = watchErrors(page);
+  const { at } = await open(page, 'scrap-climb');
+  // the saved climb (written every second) holds the arm: ox, oy relative to the robot
+  const arm = () => page.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.includes('scrap-climb') && localStorage.getItem(x).includes('"ox"'));
+    const s = k && JSON.parse(localStorage.getItem(k));
+    return s && s.ox !== undefined ? s : null;
+  });
+  const touch = (type, p, buttons) => page.evaluate(([type, x, y, buttons]) => {
+    document.querySelector('canvas').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'touch', pointerId: 7, clientX: x, clientY: y, buttons }));
+  }, [type, p.x, p.y, buttons]);
+  // waits for a save made well after the moment t (game time), so it shows what happened since
+  const savedAfter = async (t) => { await expect.poll(async () => ((await arm()) || { time: -1 }).time, { timeout: 15_000 }).toBeGreaterThan(t + 0.5); return arm(); };
+  const before = await savedAfter(0);
+  // a tap on the far side of the robot (it stands at x 110, the plunger points up and right)
+  const far = at(20, 540);
+  await touch('pointerdown', far, 1);
+  await touch('pointerup', far, 0);
+  const after = await savedAfter(before.time);
+  expect(Math.hypot(after.ox - before.ox, after.oy - before.oy)).toBeLessThan(3);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(3);
+  // dragging a finger to the left swings the plunger to the left, by about as far as the finger went
+  const a = at(300, 100), b = at(240, 100), c = at(180, 100);
+  await touch('pointerdown', a, 1);
+  await touch('pointermove', b, 1);
+  await touch('pointermove', c, 1);
+  await touch('pointerup', c, 0);
+  const swung = await savedAfter(after.time);
+  expect(swung.ox).toBeLessThan(before.ox - 60);
+  expect(errors).toEqual([]);
+});
