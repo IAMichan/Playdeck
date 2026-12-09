@@ -79,6 +79,71 @@
       if (sub === 'play') return player(root, p);
       return studio(root, p);
     },
+    /** A game from the gallery (#/play/<code>, js/shell/make.js), full screen like #/build/<id>/play. Its storage
+        lives only while the app is open. A round's end goes to the gallery, with a dialog to play again or like. */
+    playShared(root, c, text, code) {
+      S.buildCleanup();
+      document.title = c.title + ' · Playdeck';
+      const C = App.creator;
+      const leave = () => S.go('#/c/' + code);
+      C.online.play(code).catch(() => {});
+      let open = false;
+      const stage = h('div', { class: 'bd-stage' });
+      const pl = makePlayer(stage, { id: 'c:' + c.code, title: c.title }, {
+        ready: () => pl.focus(),
+        over: (d) => {
+          if (open) return;
+          const hasScore = typeof d.score === 'number' && isFinite(d.score);
+          const win = d.win !== false;
+          if (C.online.enabled()) C.online.finish(code, C.AI, hasScore ? d.score : null).catch(() => {});
+          if (win) { App.sfx.win(); App.confetti(); } else App.sfx.lose();
+          open = true;
+          App.modal((close) => [
+            S.art(win ? 'trophy' : 'x', 'ico-art'),
+            h('h2', null, win ? T('Well played!', 'Goed gespeeld!') : T('Game over', 'Afgelopen')),
+            h('p', { class: 'sub' }, '"' + c.title + '"' + (c.author ? T(' by ', ' van ') + c.author : '')),
+            hasScore ? h('div', { class: 'stats' }, h('div', null, h('span', null, T('Score', 'Score')), h('b', null, String(d.score)))) : null,
+            h('div', { class: 'actions' },
+              h('button', { class: 'btn', onclick: () => { close(); pl.restart(); } }, icon('restart'), T('Again', 'Opnieuw')),
+              h('button', { class: 'btn primary', onclick: () => { close(); leave(); } }, T('Like or share', 'Liken of delen'))),
+          ], { dismiss: false, onClose: () => { open = false; } });
+        },
+        fail: () => stage.replaceChildren(failNote()),
+      });
+      const wrap = h('div', { class: 'bd-full' },
+        stage,
+        h('div', { class: 'bd-full-bar' },
+          h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
+          h('b', { class: 'bd-full-title' }, c.title),
+          h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => pl.restart() }, icon('restart'))));
+      root.replaceChildren(wrap);
+      const unfit = fitViewport(wrap);
+      const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement && !document.querySelector('.modal-bg')) leave(); };
+      document.addEventListener('keydown', onKey);
+      pl.run(text);
+      cleanup = () => { pl.destroy(); unfit(); document.removeEventListener('keydown', onKey); };
+    },
+    /** The tests an AI game passed before it was published (its proof), as badges on its gallery page. */
+    tested(proof) {
+      const pr = proof || {};
+      const chip = (ok, text) => ok ? h('li', null, icon('check'), text) : null;
+      return h('ul', { class: 'mk-tested', 'aria-label': T('Tested before publishing', 'Getest voor publicatie') },
+        chip(pr.works, T('Works', 'Werkt')), chip(pr.played, T('Played to the end', 'Uitgespeeld')), h('li', null, icon('check'), T('Checked by AI', 'Gecontroleerd door AI')));
+    },
+    /** Your own copy of a game from the gallery, as a new project (version 1 is the game as it was published). */
+    remixShared(c) {
+      const C = App.creator;
+      if (!C.online.enabled()) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      App.toast(T('Copying…', 'Kopiëren…'), 1500);
+      C.online.aiGame(c.code).then(async (g) => {
+        if (!g || !g.html) throw new Error('not found');
+        const p = B.create(c.title);
+        await B.addVersion(p, { html: g.html, title: c.title, kind: 'copy', note: T('From the gallery: ', 'Uit de galerij: ') + c.title + (c.author ? T(' by ', ' van ') + c.author : '') });
+        p.chat.push({ id: B.uid(), role: 'note', text: T('Your own version of “' + c.title + '” from the gallery. Ask for changes to make it yours.', 'Je eigen versie van “' + c.title + '” uit de galerij. Vraag om wijzigingen en maak hem van jou.'), at: Date.now() });
+        B.save(p);
+        S.go('#/build/' + p.id);
+      }).catch((e) => App.toast(S.makeError(e)));
+    },
   };
 
   /* ---------- #/build ---------- */
@@ -226,7 +291,7 @@
     const best = h('span', { class: 'bd-best', hidden: p.best == null }, T('Best ', 'Record ') + (p.best ?? ''));
     const pl = makePlayer(stage, p, {
       ready: () => pl.focus(),
-      over: (d) => { if (B.recordScore(p, d.score)) { best.hidden = false; best.textContent = T('Best ', 'Record ') + d.score; App.toast(T('New best: ', 'Nieuw record: ') + d.score); App.sfx.win(); } },
+      over: (d) => { B.markPlayed(p, v.n); if (B.recordScore(p, d.score)) { best.hidden = false; best.textContent = T('Best ', 'Record ') + d.score; App.toast(T('New best: ', 'Nieuw record: ') + d.score); App.sfx.win(); } },
       fail: () => stage.replaceChildren(failNote()),
     });
     const leave = () => S.go('#/build/' + p.id);
@@ -304,6 +369,7 @@
       error: (e) => showError(e),
       score: (n) => { score.hidden = false; score.textContent = T('Score ', 'Score ') + n; },
       over: (d) => {
+        if (shownVersion != null) B.markPlayed(p, shownVersion);
         if (B.recordScore(p, d.score)) { App.toast(T('New best: ', 'Nieuw record: ') + d.score); App.sfx.win(); }
         renderBar();
       },
@@ -612,6 +678,8 @@
           item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }, { next: true }),
           (B.models() || []).length > 1 ? item('sparkle', T('AI model', 'AI-model'), () => { close(); pickModel(); }, { value: modelName(B.model()), next: true }) : null,
           has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }, { value: String(p.versions.length), next: true }) : null),
+        has ? group(published(cur) ? item('star', T('In the gallery', 'In de galerij'), () => { close(); S.go('#/c/' + published(cur).code); }, { next: true })
+          : item('globe', T('Publish in the gallery', 'Publiceren in de galerij'), () => { close(); publish(); }, { next: true })) : null,
         group(
           has ? item('expand', T('Play full screen', 'Volledig scherm spelen'), () => { close(); full(); }) : null,
           canShare ? item('share', T('Share game file', 'Spelbestand delen'), () => { close(); shareFile(); }) : null,
@@ -619,6 +687,150 @@
           item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); })),
         group(item('trash', T('Delete', 'Verwijderen'), () => { close(); confirmDelete(); }, { danger: true })),
       ]);
+    }
+    /* ---------- publish in the gallery, after three tests ----------
+       1. works: the game runs once in a visible test frame (sandbox.html in probe mode): it starts, shows something,
+          changes when it is tapped, clicked and played with keys, and reports no errors;
+       2. played: the maker played this version to the end (window.playdeck.gameOver, B.markPlayed);
+       3. review: the game-builder function lets an AI read it (one credit) and gives a ticket only when it passes;
+          sk_ai_publish checks that ticket (server/migrations/2026-12-ai-gallery.sql). */
+    const published = (v) => v && (p.published || []).find((x) => x.v === v.n) || null;
+    function publish() {
+      fresh();
+      const v = B.version(p);
+      if (!v) return;
+      const C = App.creator;
+      const st = { works: 'todo', works2: '', played: v.played ? 'ok' : 'todo', review: 'todo', problems: [], note: '', busy: false, result: null, done: null };
+      let stopProbe = () => {};
+      const body = h('div', { class: 'bd-pub' });
+      const close = App.modal(() => [
+        h('div', { class: 'bd-mhead' }, S.art('globe', 'bd-pub-art'), h('div', null, h('h2', null, T('Publish in the gallery', 'Publiceren in de galerij')),
+          h('small', null, T('Version ', 'Versie ') + v.n + ' · ' + p.title))),
+        body,
+      ], { wide: true, onClose: () => stopProbe() });
+      const fix = (text) => { close(); send(text); show('chat'); };
+      const KIND = { unsuitable: T('Not for everyone', 'Niet voor iedereen'), personal_data: T('Personal details', 'Persoonlijke gegevens'), network: T('Internet or links', 'Internet of links'),
+        deceptive: T('Misleading', 'Misleidend'), technical: T('Does not run in Playdeck', 'Werkt niet in Playdeck'), other: T('Something else', 'Iets anders') };
+      function row(state, ic, title, text, ...actions) {
+        return h('li', { class: 'bd-test ' + state },
+          h('span', { class: 'bd-test-ic', role: 'img', 'aria-label': state === 'ok' ? T('Passed', 'Geslaagd') : state === 'fail' ? T('Not passed', 'Niet geslaagd') : state === 'run' ? T('Busy', 'Bezig') : T('To do', 'Nog te doen') }, icon(state === 'ok' ? 'check' : state === 'fail' ? 'x' : ic)),
+          h('div', { class: 'bd-test-main' },
+            h('b', null, title),
+            text ? h('p', null, text) : null,
+            actions.filter(Boolean).length ? h('div', { class: 'bd-test-act' }, actions.filter(Boolean)) : null));
+      }
+      const stage = h('li', { class: 'bd-probe', hidden: true, 'aria-hidden': 'true' });
+      function render() {
+        if (st.done) {
+          const url = location.origin + location.pathname + '#/c/' + st.done;
+          body.replaceChildren(h('div', { class: 'bd-pub-done' }, S.art('trophy', 'ico-art'),
+            h('b', null, T('Your game is in the gallery!', 'Je spel staat in de galerij!')),
+            h('p', null, T('Everyone can play it now. You can see how often it is played and liked.', 'Iedereen kan het nu spelen. Je ziet hoe vaak het gespeeld en geliket wordt.'))),
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn', onclick: () => App.share({ title: p.title, text: T(`Play "${p.title}", a game I made in Playdeck`, `Speel "${p.title}", een spel dat ik maakte in Playdeck`), url }) }, icon('share'), T('Share', 'Delen')),
+            h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/c/' + st.done); } }, T('View', 'Bekijken'))));
+          return;
+        }
+        const online = C && C.online.enabled(), canPub = C && C.online.canPublish();
+        const ready = st.works === 'ok' && st.played === 'ok' && !st.busy;
+        const worksText = { todo: T('Playdeck plays your game for a moment: it must start, show something, respond to taps and keys, and run without errors.', 'Playdeck speelt je spel even zelf: het moet starten, iets laten zien, reageren op tikken en toetsen, en zonder fouten draaien.'),
+          run: T('Playing it now…', 'Nu aan het spelen…'), ok: T('It starts, shows something, responds and runs without errors.', 'Het start, laat iets zien, reageert en draait zonder fouten.'), fail: st.works2 }[st.works];
+        const reviewText = { todo: T('When you publish, the AI reads your game: suitable for everyone, no personal details, no links to other sites, nothing hidden. This costs 1 AI credit.', 'Bij publiceren leest de AI je spel na: geschikt voor iedereen, geen persoonlijke gegevens, geen links naar andere sites, niets verborgen. Dit kost 1 AI-tegoed.'),
+          run: T('The AI is reading your game…', 'De AI leest je spel na…'), ok: T('Approved.', 'Goedgekeurd.'), fail: T('The AI found something to change first:', 'De AI vond iets dat eerst anders moet:') }[st.review];
+        body.replaceChildren(...[
+          h('p', { class: 'sub' }, T('Before everyone can play your game, Playdeck tests it. All three must pass.', 'Voordat iedereen je spel kan spelen, test Playdeck het. Alle drie moeten slagen.')),
+          h('ol', { class: 'bd-tests' },
+            row(st.works, 'gamepad', T('The game works', 'Het spel werkt'), worksText,
+              st.works === 'fail' ? h('button', { class: 'btn sm', onclick: () => runWorks() }, icon('restart'), T('Test again', 'Opnieuw testen')) : null,
+              st.works === 'fail' && st.fixText ? h('button', { class: 'btn sm primary', disabled: !!B.job(p.id), onclick: () => fix(st.fixText) }, icon('wrench'), T('Fix with AI', 'Laat AI het oplossen')) : null),
+            stage,
+            row(st.played, 'flag', T('You played it to the end', 'Je hebt het zelf uitgespeeld'),
+              st.played === 'ok' ? T('You played version ' + v.n + ' until the round was over.', 'Je speelde versie ' + v.n + ' tot het potje voorbij was.')
+                : T('Play this version until a round is over (you win or lose). Then you know it can be finished.', 'Speel deze versie tot een potje voorbij is (winnen of verliezen). Dan weet je dat het af te spelen is.'),
+              st.played === 'ok' ? null : h('button', { class: 'btn sm primary', onclick: () => { close(); show('play'); pl.restart(); } }, icon('play'), T('Play now', 'Nu spelen')),
+              st.played === 'ok' ? null : h('button', { class: 'btn sm', disabled: !!B.job(p.id), onclick: () => fix(T('The game never tells Playdeck that a round is over. Call window.playdeck.gameOver({ score, win }) when the player wins or loses, so a round can end.', 'Het spel laat Playdeck nooit weten dat een potje voorbij is. Roep window.playdeck.gameOver({ score, win }) aan als de speler wint of verliest, zodat een potje kan eindigen.')) }, icon('wrench'), T('No end? Let AI add one', 'Geen einde? Laat AI er een maken'))),
+            row(st.review, 'sparkle', T('The AI checked the content', 'De AI heeft de inhoud gecontroleerd'), reviewText,
+              st.review === 'fail' ? h('ul', { class: 'bd-problems' }, st.problems.map((x) => h('li', null, h('b', null, KIND[x.kind] || KIND.other), x.text ? ' ' + x.text : ''))) : null,
+              st.review === 'fail' ? h('button', { class: 'btn sm primary', disabled: !!B.job(p.id), onclick: () => fix(T('Change the game so it can go into the gallery for everyone: ', 'Pas het spel aan zodat het in de galerij voor iedereen kan: ') + st.problems.map((x) => (KIND[x.kind] || KIND.other) + (x.text ? ': ' + x.text : '')).join(' · ')) }, icon('wrench'), T('Let AI change this', 'Laat AI dit aanpassen')) : null)),
+          h('p', { class: 'bd-pub-name' }, T('Name in the gallery: ', 'Naam in de galerij: '), h('b', null, p.title), ' ', h('button', { class: 'linkish', onclick: () => { close(); rename(); } }, T('Change', 'Wijzigen'))),
+          st.note ? h('p', { class: 'pg-note bd-warn', role: 'alert' }, st.note) : null,
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+            !online ? h('button', { class: 'btn primary', disabled: true }, T('Needs a connection', 'Verbinding nodig'))
+              : !canPub ? h('button', { class: 'btn primary', onclick: () => { close(); App.cloud.signIn(); } }, icon('user'), T('Sign in to publish', 'Log in om te publiceren'))
+                : h('button', { class: 'btn primary', disabled: !ready, onclick: () => go() }, icon('globe'), st.busy ? T('Publishing…', 'Publiceren…') : T('Publish', 'Publiceren'))),
+        ].filter(Boolean));
+      }
+      /* test 1: one run in a visible frame (a hidden one would get no animation frames) */
+      async function runWorks() {
+        st.works = 'run'; stage.hidden = false; render();
+        const text = await B.html.get(p.id, v.n);
+        const r = text ? await new Promise((resolve) => {
+          const res = { started: false, errors: [], seen: false, changed: false };
+          const frame = h('iframe', { class: 'bd-probe-frame', src: 'sandbox', title: T('Test run of your game', 'Testrun van je spel'), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', tabindex: '-1' });
+          let over = false;
+          const end = () => { if (over) return; over = true; clearTimeout(timer); window.removeEventListener('message', onMsg); frame.remove(); resolve(res); };
+          const onMsg = (e) => {
+            if (e.source !== frame.contentWindow || !e.data || e.data.pd !== 1) return;
+            const d = e.data;
+            if (d.t === 'boot') frame.contentWindow.postMessage({ pd: 'run', html: text, store: {}, probe: true }, '*');
+            else if (d.t === 'ready') res.started = true;
+            else if (d.t === 'error') res.errors.push({ msg: String(d.msg || ''), line: d.line | 0 });
+            else if (d.t === 'probe') { res.started = true; res.seen = !!d.seen; res.changed = !!d.changed; setTimeout(end, 250); }
+          };
+          window.addEventListener('message', onMsg);
+          const timer = setTimeout(end, 14000);
+          stopProbe = end;
+          stage.replaceChildren(frame);
+        }) : null;
+        stage.hidden = true;
+        stopProbe = () => {};
+        if (!body.isConnected) return;
+        st.fixText = '';
+        if (!r || !r.started) { st.works = 'fail'; st.works2 = T("The game didn't start.", 'Het spel startte niet.'); st.fixText = T("The game doesn't start: nothing happens when the page loads. Find the cause and fix it.", 'Het spel start niet: er gebeurt niets als de pagina laadt. Zoek de oorzaak en los het op.'); }
+        else if (r.errors.length) { const e = r.errors[0]; st.works = 'fail'; st.works2 = T('It hit an error: ', 'Het liep vast op een fout: ') + e.msg + (e.line ? ' (' + T('line ', 'regel ') + e.line + ')' : ''); st.fixText = T('The game hit an error: "' + e.msg + '"' + (e.line ? ' at line ' + e.line : '') + '. Please find the cause and fix it.', 'Het spel liep vast op een fout: "' + e.msg + '"' + (e.line ? ' op regel ' + e.line : '') + '. Zoek de oorzaak en los het op.'); }
+        else if (!r.seen) { st.works = 'fail'; st.works2 = T('There was nothing to see.', 'Er was niets te zien.'); st.fixText = T('When the game starts the screen stays empty. Make sure it shows the game (or a start screen) right away.', 'Als het spel start blijft het scherm leeg. Zorg dat het meteen het spel (of een startscherm) laat zien.'); }
+        else if (!r.changed) { st.works = 'fail'; st.works2 = T("Nothing changed when it was tapped, clicked or played with the keys.", 'Er veranderde niets bij tikken, klikken of de pijltjestoetsen.'); st.fixText = T('The game does not respond to taps, clicks or the arrow keys and space. Make it react to the player, also on a phone.', 'Het spel reageert niet op tikken, klikken of de pijltjes en spatie. Laat het op de speler reageren, ook op een telefoon.'); }
+        else { st.works = 'ok'; st.proof = { seen: r.seen, changed: r.changed }; }
+        render();
+      }
+      /* test 3 and the publish itself */
+      async function go() {
+        if (st.busy) return;
+        if ((p.title || '').trim().length < 2) { st.note = T('Give your game a name of at least 2 letters first.', 'Geef je spel eerst een naam van minstens 2 letters.'); render(); return; }
+        st.busy = true; st.note = ''; st.review = 'run'; render();
+        const text = await B.html.get(p.id, v.n);
+        let r = null;
+        try { r = await B.review(text, p.title.trim()); }
+        catch (e) { st.busy = false; st.review = 'todo'; st.note = B.errorInfo(e.code, signedIn()).text; render(); return; }
+        if (!r.ok) { st.busy = false; st.review = 'fail'; st.problems = r.problems || []; render(); return; }
+        st.review = 'ok'; render();
+        const test = { v: v.n, works: true, played: true, seen: true, changed: true, errors: 0, at: new Date().toISOString().slice(0, 10) };
+        try {
+          const res = await C.online.aiPublish(p.title, text, test, r.ticket);
+          B.markPublished(p, v.n, res.code);
+          st.done = res.code;
+          App.sfx.win(); App.confetti();
+        } catch (e) {
+          const m = /already published (\w+)/.exec(String(e && e.message));
+          if (m) { B.markPublished(p, v.n, m[1]); st.done = m[1]; }
+          else st.note = publishError(e);
+        }
+        st.busy = false;
+        if (body.isConnected) render();
+      }
+      render();
+      runWorks();
+    }
+    function publishError(e) {
+      const m = String((e && e.message) || '');
+      if (/sign in required/.test(m)) return T('Sign in to publish.', 'Log in om te publiceren.');
+      if (/too many/.test(m)) return T('You published 5 games today. Try again tomorrow.', 'Je hebt vandaag al 5 spellen gepubliceerd. Probeer het morgen weer.');
+      if (/copy of a gallery game/.test(m)) return T('This game is already in the gallery, made by someone else. Change it first to make it your own.', 'Dit spel staat al in de galerij, gemaakt door iemand anders. Verander het eerst zodat het van jou is.');
+      if (/review expired/.test(m)) return T('That took too long. Publish again.', 'Dat duurde te lang. Publiceer opnieuw.');
+      if (/not configured/.test(m)) return T('Publishing is not set up on this server yet.', 'Publiceren is nog niet ingesteld op deze server.');
+      if (/offline|timeout|Failed to fetch|NetworkError/.test(m)) return T('No connection to the server.', 'Geen verbinding met de server.');
+      return T('Something went wrong. Please try again.', 'Er ging iets mis. Probeer het opnieuw.');
     }
     function modelName(id) {
       const m = id !== 'auto' && (B.models() || []).find((x) => x.id === id);

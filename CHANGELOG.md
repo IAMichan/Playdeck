@@ -16,6 +16,15 @@ places to see what changed:
 
 ### Added
 
+- Build with AI: publish a game in the gallery after three tests: a test run in the sandbox (`sandbox.html` probe
+  mode: it starts, shows something, responds to input, no errors), the maker played that version to the end, and an
+  AI content check in the `game-builder` function (`{ review: true }`, one credit) that returns a signed ticket.
+  The gallery shows AI games with the tests they passed, plays them in the builder's sandbox and lets players make
+  their own copy. Needs migration `server/migrations/2026-12-ai-gallery.sql`, the exposed functions `sk_ai_publish`
+  (authenticated) and `sk_ai_game` (anon, authenticated), and the same secret as `PUBLISH_SECRET` on the function and
+  in `sk_ai_keys` (see [server/README.md](server/README.md#game-builder-setup)). The startup budget in
+  `tools/check.mjs` is now 1044 kB (was 1040 kB) for the gallery's AI filter, cards and detail page; playing and
+  remixing load with the builder.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
