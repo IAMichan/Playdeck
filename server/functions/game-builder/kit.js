@@ -915,7 +915,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;-web
 export const KIT_SOURCE = '(' + kit.toString() + ')(window);';
 
 const TAG_RE = /<script\b[^>]*\bsrc\s*=\s*["']?(?:\.\/|\/)?(?:playdeck-)?kit\.js["']?[^>]*>\s*<\/script>/gi;
-const INLINE_RE = /<script\b[^>]*\bdata-playdeck-kit\b[^>]*>[\s\S]*?<\/script>/gi;
+const INLINE_OPEN = /<script\b[^>]*\bdata-playdeck-kit\b[^>]*>/gi;
 const inline = () => `<script data-playdeck-kit="${KIT_VERSION}">new Function(${JSON.stringify(KIT_SOURCE).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')})();</script>`;
 
 /** Put the kit into a game: its <script src="kit.js"> tag becomes the kit itself, on one line (so the game's own
@@ -925,15 +925,20 @@ export function expandKit(html) {
   let once = false;
   return html.replace(TAG_RE, () => { if (once) return ''; once = true; return inline(); });
 }
-/** The other way round, before a game goes to a model: the kit becomes the short tag again. Repeated until nothing
-    changes, so no kit can be left over from pieces around one that was taken out. */
+/** The other way round, before a game goes to a model: the kit becomes the short tag again. Walks the file once:
+    each <script data-playdeck-kit …> up to its </script> becomes the tag, and nothing of it is left over. */
 export function collapseKit(html) {
   if (typeof html !== 'string') return html;
-  for (let before = null; before !== html;) {
-    before = html;
-    html = html.replace(INLINE_RE, KIT_TAG);
+  const lower = html.toLowerCase();
+  let out = '', from = 0, m;
+  INLINE_OPEN.lastIndex = 0;
+  while ((m = INLINE_OPEN.exec(html))) {
+    const end = lower.indexOf('</script>', m.index + m[0].length);
+    if (end < 0) break;
+    out += html.slice(from, m.index) + KIT_TAG;
+    from = INLINE_OPEN.lastIndex = end + '</script>'.length;
   }
-  return html;
+  return out + html.slice(from);
 }
 /** True when a game has the kit tag (folded). */
 export const hasKitTag = (html) => new RegExp(TAG_RE.source, 'i').test(html);
