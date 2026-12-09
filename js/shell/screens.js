@@ -139,10 +139,22 @@
     const groupOf = (sc) => groups.find((x) => 'g:' + x.id === sc);
     const note = (text) => h('p', { class: 'pg-note' }, text);
     const unavailable = () => S.placeholder({ art: navigator.onLine ? 'x' : 'wifi', text: T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.') });
+    let busyTimer = 0;
+    const show = (...nodes) => {
+      clearTimeout(busyTimer);
+      body.classList.remove('busy');
+      body.removeAttribute('aria-busy');
+      body.replaceChildren(...nodes);
+    };
     const load = () => {
       const g = game, want = scope;
       if (!g) return;
-      body.replaceChildren(note(T('Loading…', 'Laden…')));
+      // keep the previous board up while the next one loads: no flash of "Loading…" between two tabs.
+      // Only an empty board says it is loading; a slow answer dims the old one.
+      clearTimeout(busyTimer);
+      if (!body.childElementCount) body.replaceChildren(note(T('Loading…', 'Laden…')));
+      else busyTimer = setTimeout(() => body.classList.add('busy'), 250);
+      body.setAttribute('aria-busy', 'true');
       const stale = () => g !== game || want !== scope;
       // friends and groups: the same ranking (only won rounds, best score, fewest hints) among their members
       const circle = scope === 'friends' ? App.online.friendsDaily(g) : groupOf(scope) ? App.online.groups.daily(groupOf(scope).id, g) : null;
@@ -151,7 +163,7 @@
         circle.then((f) => {
           if (stale()) return;
           if (!grp && (!f || f.total <= 1)) {
-            body.replaceChildren(S.placeholder({ art: 'friends', text: T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.'),
+            show(S.placeholder({ art: 'friends', text: T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.'),
               actions: h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')) }));
             return;
           }
@@ -162,17 +174,17 @@
           const names = left.map((r) => r.name + (r.me ? T(' (you)', ' (jij)') : ''));
           const waiting = left.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + (names.length > 8 ? names.slice(0, 8).join(', ') + T(` and ${names.length - 8} more`, ` en nog ${names.length - 8}`) : names.join(', '))) : null;
           const none = grp ? T(`Nobody in ${grp.name} has solved this one yet today.`, `Nog niemand uit ${grp.name} heeft deze vandaag opgelost.`) : T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.');
-          body.replaceChildren(...(rows.length ? rows : [S.placeholder({ art: 'trophy', text: none })]), waiting,
+          show(...(rows.length ? rows : [S.placeholder({ art: 'trophy', text: none })]), waiting,
             grp ? h('button', { class: 'lb-note lb-link', onclick: () => S.openGroup(grp.id) }, h('span', null, T('All leaderboards of ', 'Alle ranglijsten van ') + grp.name), icon('arrowR')) : null,
             ...rankNote());
-        }).catch(() => { if (!stale()) body.replaceChildren(unavailable()); });
+        }).catch(() => { if (!stale()) show(unavailable()); });
         return;
       }
       App.online.dailyBoard(g).then((rows) => {
         if (stale()) return;
         const list = lbRows(rows || [], (x) => PR.formatScore(g, x.score), localMine(g), 50);
-        body.replaceChildren(...(list.length ? list : [S.placeholder({ art: 'trophy', text: T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!') })]), ...rankNote());
-      }).catch(() => { if (!stale()) body.replaceChildren(unavailable()); });
+        show(...(list.length ? list : [S.placeholder({ art: 'trophy', text: T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!') })]), ...rankNote());
+      }).catch(() => { if (!stale()) show(unavailable()); });
     };
     const scopes = () => S.tabs([['friends', T('Friends', 'Vrienden')], ...groups.map((x) => ['g:' + x.id, S.groupLabel(x)]), ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); }, T('Whose results', 'Wiens uitslagen'));
     if (hasPlayer) {
