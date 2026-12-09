@@ -34,7 +34,9 @@
   /** After an import or undo the app starts again, so every screen reads the new progress. */
   S.backupRestart = function (what) {
     try { sessionStorage.setItem(DONE, what); } catch {}
-    location.hash = '#/';
+    // replaceState, not location.hash: a hashchange would render the home screen (and start loading its games)
+    // just before the reload cuts those loads off
+    history.replaceState(history.state, '', '#/');
     location.reload();
   };
   let done = null;
