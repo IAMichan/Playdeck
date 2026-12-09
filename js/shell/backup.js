@@ -26,10 +26,10 @@
   }));
   S.openBackup = () => S.loadBackup().then((ok) => ok && S.backupUI.open());
 
-  /** Row for the settings dialog. */
+  /** Row for the Settings page (closeSettings: optional, for a caller that shows it in a dialog). */
   S.backupRow = (closeSettings) => h('div', { class: 'settings-row' },
     h('div', null, h('b', null, T('Backup and transfer', 'Back-up en overzetten')), h('small', null, T('Save your progress to a file or move it to another device, no account needed', 'Bewaar je voortgang in een bestand of zet hem over naar een ander toestel, zonder account'))),
-    h('button', { class: 'btn sm bk-open', onclick: () => { closeSettings(); S.openBackup(); } }, T('Open', 'Openen')));
+    h('button', { class: 'btn sm bk-open', onclick: () => { if (closeSettings) closeSettings(); S.openBackup(); } }, T('Open', 'Openen')));
 
   /** After an import or undo the app starts again, so every screen reads the new progress. */
   S.backupRestart = function (what) {

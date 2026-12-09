@@ -32,7 +32,7 @@ async function open(page, hash, scheme = 'light') {
   await page.waitForTimeout(400); // screens draw in a frame or two after the route
 }
 
-const SCREENS = ['', 'profile', 'daily', 'achievements', 'party', 'together', 'changelog', 'credits', 'make'];
+const SCREENS = ['', 'profile', 'daily', 'achievements', 'party', 'together', 'settings', 'changelog', 'credits', 'make'];
 
 test.describe('accessibility @local @chromium-only', () => {
   for (const scheme of ['light', 'dark']) {
@@ -42,14 +42,6 @@ test.describe('accessibility @local @chromium-only', () => {
         await check(page, 'screen:' + (s || 'home'));
       });
     }
-
-    test(`settings (${scheme})`, async ({ page }) => {
-      await open(page, '#/', scheme);
-      await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
-      await expect(page.locator('.modal-bg')).toBeVisible();
-      await page.waitForTimeout(300);
-      await check(page, 'screen:settings');
-    });
 
     test(`welcome page (${scheme})`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });

@@ -29,10 +29,12 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText(`${gameIds.length} games`);
   await expect(page.getByText('jsQR')).toBeVisible();
 
-  // back goes home with Settings open again
+  // back returns to Settings, and from there to where Settings was opened
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(page.locator('.modal h2', { hasText: 'Settings' })).toBeVisible();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.locator('.game-title b', { hasText: 'Settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/#\/$/);
 
   await page.goto('./#/sudoku');
   await page.getByRole('button', { name: 'How to play' }).click();

@@ -460,6 +460,10 @@ button.gr-member:hover { background: var(--surface-2); }
 .ach-row > svg { width: 16px; height: 16px; color: var(--muted); }
 .ach-row.done .progress i { background: var(--ok); }
 
+/* Settings page (js/shell/settings.js): titled groups of rows */
+.set-list { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 0 16px; }
+.set-sec + .set-sec { margin-top: 14px; }
+
 /* Account and cloud (settings and profile) */
 .cloud-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
 .cc-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--muted); }

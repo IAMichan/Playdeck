@@ -89,11 +89,10 @@ test('the picker hides languages below the threshold unless the developer flag i
   await expect(row.getByRole('button', { name: 'Nederlands' })).toBeVisible();
   await expect(row.getByRole('button', { name: /Deutsch/ })).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem('playdeck.devLangs', 'true'));
-  await page.reload();
-  await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
+  await page.reload(); // still on the Settings page
   await page.locator('.settings-row', { hasText: 'Language' }).getByRole('combobox', { name: 'Language' }).selectOption('de');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect(page.locator('.topbar .icon-btn[aria-label="Einstellungen"]')).toBeVisible();
+  await expect(page.locator('.game-title b', { hasText: 'Einstellungen' })).toBeVisible();
 });
 
 test('an unknown ?lang= is ignored and removed', async ({ page }) => {

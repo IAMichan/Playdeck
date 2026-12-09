@@ -270,8 +270,8 @@ test('the top bar always shows whether you are connected to the cloud', async ({
   // tapping "connected" opens Settings with your account
   await page.goto('./#/');
   await chip.click();
+  await expect(page).toHaveURL(/#\/settings$/);
   await expect(page.locator('.cloud-card')).toContainText('speler@example.nl');
-  await page.keyboard.press('Escape');
 
   // a sync that fails says so instead of claiming to be connected
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type', 'access-control-allow-methods': 'POST, GET, OPTIONS' };

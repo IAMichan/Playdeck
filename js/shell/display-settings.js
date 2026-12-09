@@ -129,11 +129,10 @@
     return box;
   };
 
-  /** Heading and rows for Settings. */
+  /** Rows for the Accessibility and display group in Settings. */
   S.displayRows = function () {
     const sizes = [T('Default', 'Standaard'), T('Large', 'Groot'), T('Larger', 'Groter'), T('Largest', 'Grootst')];
     return [
-      h('h3', { class: 'set-group-h' }, T('Accessibility and display', 'Toegankelijkheid en weergave')),
       row(T('Colour-blind friendly', 'Kleurenblindvriendelijk'),
         T('Symbols on coloured pieces and orange/blue letter hints', 'Symbolen op gekleurde stukken en oranje/blauwe letterhints'),
         toggle('cb', T('Colour-blind friendly', 'Kleurenblindvriendelijk')), 'cb'),

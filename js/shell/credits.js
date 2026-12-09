@@ -101,8 +101,8 @@
   };
 
   const tabs = (tab) => S.tabs([['changelog', T('New games', 'Nieuwe spellen')], ['credits', 'Credits']], tab, (v) => S.go('#/' + v));
-  /** Back to the home screen with Settings open again, where these screens are opened from. */
-  const back = () => { S.go('#/'); setTimeout(() => { if (!location.hash.replace(/^#\/?/, '')) S.openSettings(); }, 60); };
+  /** Back to Settings, where these screens are opened from. */
+  const back = () => S.go('#/settings');
 
   /** Changelog: new games and changes to games by date, newest first, with who made them. */
   S.screens.changelog = function (root) {

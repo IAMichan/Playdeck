@@ -13,7 +13,8 @@ test('language can be switched to Dutch in Settings and back', async ({ page }) 
   await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
   await page.locator('.settings-row', { hasText: 'Language' }).getByRole('button', { name: 'Nederlands' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl');
-  await page.locator('.topbar .icon-btn[aria-label="Instellingen"]').click();
+  // the page reloads in Dutch and stays on Settings
+  await expect(page).toHaveURL(/#\/settings$/);
   await page.locator('.settings-row', { hasText: 'Taal' }).getByRole('button', { name: 'English' }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
