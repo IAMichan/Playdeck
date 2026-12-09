@@ -242,13 +242,13 @@ test('the top bar always shows whether you are connected to the cloud', async ({
   await expect(chip).toHaveAccessibleName('Cloud: connected');
   await expect(chip).toHaveAttribute('title', /Connected to the cloud · speler@example\.nl · last synced/);
 
-  // also on other screens and inside a game (there as an icon with its status dot)
+  // also on other screens and inside a game (there as an icon; connected shows the check, no status dot)
   await page.goto('./#/profile');
   await expect(chip).toHaveAttribute('data-state', 'on');
   await page.goto('./#/memory');
   const inGame = page.locator('.game-top .sync-chip.compact');
   await expect(inGame).toHaveAttribute('data-state', 'on');
-  await expect(inGame.locator('.sc-dot')).toBeVisible();
+  await expect(inGame.locator('.sc-dot')).toHaveCount(0);
 
   // the sync that runs every minute leaves an unchanged chip alone: keyboard focus stays on it
   await page.goto('./#/');
