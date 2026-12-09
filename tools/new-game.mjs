@@ -1,38 +1,125 @@
 #!/usr/bin/env node
-/* New game:  node tools/new-game.mjs <id> "<English name>" <Category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>]
-   Creates js/games/<id>.js with a working starting point and adds the id to js/games/registry.js.
+/* Make a new game. The easy way: run it without arguments and answer a few questions.
+
+     npm run new-game
+
+   Or in one go:
+
+     node tools/new-game.mjs <id> "<English name>" <category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>]
+
+   It creates js/games/<id>.js from a working template, adds the id to js/games/registry.js and brings README.md up to
+   date (tools/readme.mjs: the games badge, the counts and the Games table). Your GitHub username goes into `by` for the
+   credits: from --by, `git config github.user`, the GitHub CLI or the owner of your fork, in that order.
    Flags:
      --multiplayer   2–6 player Online + Offline (Nearby) game using ctx.multiplayer({...})
      --board         2–4 player turn-based game using App.registerBoardGame({...})
-     --by <user>     GitHub username for credits (defaults to `git config github.user`)
+     --by <user>     GitHub username for the credits
+     --start         start the app afterwards and open the new game in the browser (the wizard asks)
    Categories: logic, puzzle, words, arcade, board, cards, trivia.
-   All texts in the template are T('English', 'Nederlands') (see js/core/i18n.js). */
+   All texts in the templates are T('English', 'Nederlands') (see js/core/i18n.js). */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const USAGE = 'Usage: npm run new-game   (asks a few questions)\n'
+  + '   or: node tools/new-game.mjs <id> "<English name>" <category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>] [--start]';
+const CATS = {
+  logic: 'logic puzzles (Sudoku, Minesweeper)', puzzle: 'puzzles (2048, sliding puzzle)', words: 'word games', arcade: 'action and reflexes',
+  board: 'board games (chess, four in a row)', cards: 'card games', trivia: 'quizzes and party games',
+};
+const KINDS = { solo: 'solo: one player, with score, daily challenge and duels', multiplayer: '2–6 players, each on their own phone (online or offline)', board: '2–4 players taking turns, with a computer opponent' };
+const USER_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+const fail = (msg) => { console.error(msg); process.exit(1); };
+const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^[^a-z]+/, '');
+const run = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000 }).trim(); } catch { return ''; } };
+
+/** The contributor's GitHub username, or '' when there is no good guess. */
+function guessUser() {
+  const configured = run('git', ['config', '--get', 'github.user']);
+  if (USER_RE.test(configured)) return configured;
+  const gh = run('gh', ['api', 'user', '--jq', '.login']);
+  if (USER_RE.test(gh)) return gh;
+  // a fork: git@github.com:<you>/playdeck.git or https://github.com/<you>/playdeck(.git). The main repository's owner
+  // is no guess: anyone can clone that.
+  const owner = (/github\.com[:/]([^/]+)\//.exec(run('git', ['remote', 'get-url', 'origin'])) || [])[1];
+  const upstream = (/github\.com[:/]([^/]+)\//.exec(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).repository?.url || '') || [])[1];
+  return owner && USER_RE.test(owner) && owner.toLowerCase() !== (upstream || '').toLowerCase() ? owner : '';
+}
+
 const argv = process.argv.slice(2);
 const takeFlag = (flag) => { const i = argv.indexOf(flag); if (i < 0) return false; argv.splice(i, 1); return true; };
-const isMultiplayer = takeFlag('--multiplayer');
-const isBoard = takeFlag('--board');
+if (takeFlag('--help') || takeFlag('-h')) { console.log(USAGE); process.exit(0); }
+const multiplayerFlag = takeFlag('--multiplayer');
+const boardFlag = takeFlag('--board');
+let start = takeFlag('--start');
 const byAt = argv.indexOf('--by');
 const byArg = byAt >= 0 ? argv.splice(byAt, 2)[1] : null;
-const [id, name, cat = isBoard ? 'board' : 'puzzle', nlName = name] = argv;
-let by = byArg;
-if (!by) { try { by = execFileSync('git', ['config', '--get', 'github.user'], { encoding: 'utf8' }).trim(); } catch { by = ''; } }
-if (by && !/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(by)) { console.error(`"${by}" is not a GitHub username`); process.exit(1); }
-const added = new Date().toISOString().slice(0, 10);
-const CATS = ['logic', 'puzzle', 'words', 'arcade', 'board', 'cards', 'trivia'];
-if (!id || !/^[a-z][a-z0-9-]*$/.test(id) || !name) { console.error('Usage: node tools/new-game.mjs <id> "<English name>" <Category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>]'); process.exit(1); }
-if (!CATS.includes(cat)) { console.error('Category must be one of: ' + CATS.join(', ')); process.exit(1); }
-if (isMultiplayer && isBoard) { console.error('Choose either --multiplayer or --board, not both.'); process.exit(1); }
-const file = join(root, 'js/games', id + '.js');
-if (existsSync(file)) { console.error(file + ' already exists'); process.exit(1); }
+if (multiplayerFlag && boardFlag) fail('Choose either --multiplayer or --board, not both.');
 
+let id, name, cat, nlName, kind, by, desc = '', nlDesc = '';
+const exists = (i) => existsSync(join(root, 'js/games', i + '.js'));
+
+if (argv.length) {
+  kind = multiplayerFlag ? 'multiplayer' : boardFlag ? 'board' : 'solo';
+  [id, name, cat = kind === 'board' ? 'board' : 'puzzle', nlName = name] = argv;
+  if (!id || !/^[a-z][a-z0-9-]*$/.test(id) || !name) fail(USAGE);
+  by = byArg || guessUser();
+} else {
+  if (!process.stdin.isTTY) fail(USAGE);
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  rl.on('SIGINT', () => { console.log('\nStopped, nothing was created.'); process.exit(130); });
+  const ask = async (question, def = '') => (await rl.question(def ? `${question} [${def}] ` : `${question} `)).trim() || def;
+  const choose = async (question, options, def) => {
+    const keys = Object.keys(options);
+    console.log(`\n${question}`);
+    keys.forEach((k, i) => console.log(`  ${i + 1}. ${k.padEnd(12)} ${options[k]}`));
+    for (;;) {
+      const a = (await ask('Number or name:', String(keys.indexOf(def) + 1))).toLowerCase();
+      const k = keys[Number(a) - 1] || keys.find((x) => x === a);
+      if (k) return k;
+      console.log(`  Pick 1 to ${keys.length}.`);
+    }
+  };
+  console.log('A new Playdeck game. Press Enter to take the suggestion in [brackets].\n');
+  while (!name) name = await ask('Name of the game (English):');
+  nlName = await ask('Dutch name:', name);
+  for (let suggestion = slug(name); ;) {
+    id = (await ask('Id (lowercase letters, digits and -, also the file name):', suggestion)).toLowerCase();
+    if (!/^[a-z][a-z0-9-]*$/.test(id)) { console.log('  Use lowercase letters, digits and -, starting with a letter.'); suggestion = slug(id); continue; }
+    if (exists(id)) { console.log(`  js/games/${id}.js already exists. Pick another id.`); suggestion = ''; continue; }
+    break;
+  }
+  kind = multiplayerFlag ? 'multiplayer' : boardFlag ? 'board' : await choose('What kind of game?', KINDS, 'solo');
+  cat = await choose('Which category?', CATS, kind === 'board' ? 'board' : 'puzzle');
+  desc = await ask('\nWhat is it, in one sentence (English)? Enter to fill it in later:');
+  nlDesc = desc ? await ask('And in Dutch? Enter to fill it in later:') : '';
+  by = byArg || guessUser();
+  if (!by) {
+    const answer = await ask('\nYour GitHub username, for the credits (Enter to fill it in later):');
+    if (answer && !USER_RE.test(answer)) console.log(`  "${answer}" is not a GitHub username; fill in "by" in the file later.`);
+    else if (answer) {
+      by = answer;
+      try { execFileSync('git', ['config', 'github.user', by], { cwd: root, stdio: 'ignore' }); console.log('  Saved for next time (git config github.user).'); } catch { /* not a git checkout */ }
+    }
+  } else console.log(`\nCredits go to GitHub user ${by}.`);
+  if (!start) start = !/^n/i.test(await ask('Start the app and open your game now? (Y/n)', 'Y'));
+  rl.close();
+}
+
+if (!Object.hasOwn(CATS, cat)) fail('Category must be one of: ' + Object.keys(CATS).join(', '));
+if (exists(id)) fail(`js/games/${id}.js already exists`);
+if (by && !USER_RE.test(by)) fail(`"${by}" is not a GitHub username`);
+nlName = nlName || name;
+desc = desc || { solo: 'Short one-sentence description.', multiplayer: 'Play together with 2–6 players, online or offline.', board: 'Turn-based game for 2–4 players.' }[kind];
+nlDesc = nlDesc || { solo: 'Korte omschrijving van één zin.', multiplayer: 'Speel samen met 2–6 spelers, online of offline.', board: 'Beurtspel voor 2–4 spelers.' }[kind];
+const file = join(root, 'js/games', id + '.js');
+const added = new Date().toISOString().slice(0, 10);
 const q = (s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-const byVal = by || 'your-github-name';
+const byCode = `'${by || 'your-github-name'}'`;
+
 
 const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contract and all ctx functions. */
 (function (App) {
@@ -42,10 +129,10 @@ const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contra
     id: '${id}',
     name: T('${q(name)}', '${q(nlName)}'),
     cat: '${cat}',
-    by: '${byVal}', // your GitHub username (or a list): shown in the credits and the changelog
+    by: ${byCode}, // your GitHub username (or a list): shown in the credits and the changelog
     added: '${added}', // the day the game was added
     // changes: [{ by: 'github-name', date: 'YYYY-MM-DD', what: T('What changed', 'Wat er veranderde') }], // later changes, oldest first
-    desc: T('Short one-sentence description.', 'Korte omschrijving van één zin.'),
+    desc: T('${q(desc)}', '${q(nlDesc)}'),
     icon: '<rect x="4" y="4" width="16" height="16" rx="3"/>',
     help: T('<p>Explain in a few sentences how the game works.</p>', '<p>Leg hier in een paar zinnen uit hoe het spel werkt.</p>'),
     score: { unit: 'points', better: 'max' }, // omit if there is no score
@@ -69,7 +156,7 @@ const soloTemplate = () => `/* ${name}. See docs/game-contract.md for the contra
 })(window.App);
 `;
 
-const multiplayerTemplate = () => `/* ${name} — 2–6 player Online + Offline (Nearby) multiplayer game using ctx.multiplayer(). */
+const multiplayerTemplate = () => `/* ${name}: a 2–6 player Online + Offline (Nearby) multiplayer game using ctx.multiplayer(). */
 (function (App) {
   'use strict';
   const T = App.T;
@@ -77,9 +164,9 @@ const multiplayerTemplate = () => `/* ${name} — 2–6 player Online + Offline 
     id: '${id}',
     name: T('${q(name)}', '${q(nlName)}'),
     cat: '${cat}',
-    by: '${byVal}',
+    by: ${byCode},
     added: '${added}',
-    desc: T('Play together with 2–6 players, online or offline.', 'Speel samen met 2–6 spelers, online of offline.'),
+    desc: T('${q(desc)}', '${q(nlDesc)}'),
     icon: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M4 19c0-2.5 2-4 4-4s4 1.5 4 4M12 19c0-2.5 2-4 4-4s4 1.5 4 4"/>',
     help: T('<p>Everyone plays on their own device. Host a room online or offline (Nearby) and invite up to 6 players.</p>', '<p>Iedereen speelt op een eigen toestel. Maak een kamer online of offline (Dichtbij) en nodig tot 6 spelers uit.</p>'),
     online: true,
@@ -160,75 +247,92 @@ const multiplayerTemplate = () => `/* ${name} — 2–6 player Online + Offline 
 })(window.App);
 `;
 
-const boardTemplate = () => `/* ${name} — 2–4 player turn-based game (AI, local, Nearby, Online & At your pace). */
+const boardTemplate = () => `/* ${name}: a turn-based game for 2–4 players. App.registerBoardGame gives it a computer opponent,
+   playing together on one device, Nearby, Online and At your pace. See "Board games" in docs/game-contract.md;
+   js/games/tic-tac-toe.js is a complete example. */
 (function (App) {
   'use strict';
-  const T = App.T;
+  const T = App.T; // T('English', 'Nederlands'): every visible text in both languages
   App.registerBoardGame({
     id: '${id}',
     name: T('${q(name)}', '${q(nlName)}'),
     cat: '${cat}',
-    by: '${byVal}',
-    added: '${added}',
-    desc: T('Turn-based game for 2–4 players.', 'Beurtspel voor 2–4 spelers.'),
+    by: ${byCode}, // your GitHub username (or a list): shown in the credits and the changelog
+    added: '${added}', // the day the game was added
+    desc: T('${q(desc)}', '${q(nlDesc)}'),
     icon: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/>',
-    help: T('<p>Take turns claiming squares. Highest score wins.</p>', '<p>Claim om beurten vakjes. De hoogste score wint.</p>'),
+    help: T('<p>Take turns claiming squares. Whoever has the most squares when the board is full wins.</p>', '<p>Claim om beurten vakjes. Wie de meeste vakjes heeft als het bord vol is, wint.</p>'),
     players: { min: 2, max: 4 },
     css: \`.${id}-grid { display: grid; grid-template-columns: repeat(3, 72px); gap: 8px; justify-content: center; }
 .${id}-cell { height: 72px; font-size: 24px; font-weight: 800; }\`,
 
     rules: {
-      setup(n) { return { board: Array(9).fill(-1), turn: 0, n }; },
+      // the state is plain JSON; state.turn is the player to move
+      setup(rng, options, n) { return { board: Array(9).fill(-1), turn: 0, n }; },
       moves(s) { return s.board.map((v, i) => (v < 0 ? i : -1)).filter((i) => i >= 0); },
       apply(s, m) {
         const board = s.board.slice();
         board[m] = s.turn;
         return { board, turn: (s.turn + 1) % s.n, n: s.n };
       },
-      status(s) {
+      result(s) { // null while the game is on, otherwise { winner: index } or { winner: -1 } for a draw
         if (s.board.includes(-1)) return null;
         const counts = Array(s.n).fill(0);
         s.board.forEach((v) => { if (v >= 0) counts[v]++; });
         const best = Math.max(...counts);
         const winners = counts.map((c, i) => (c === best ? i : -1)).filter((i) => i >= 0);
-        return { winner: winners.length === 1 ? winners[0] : -1, scores: counts };
+        return { winner: winners.length === 1 ? winners[0] : -1 };
       },
-      evaluate(s, me) {
-        return s.board.reduce((acc, v) => acc + (v === me ? 1 : v >= 0 ? -1 : 0), 0);
-      },
+      score(s, player) { return s.board.filter((v) => v === player).length; }, // shown next to each player
+      evaluate(s, me) { return s.board.reduce((acc, v) => acc + (v === me ? 1 : v >= 0 ? -1 : 0), 0); }, // for the computer
     },
 
-    view(root, ctx, api) {
-      const { h, put } = ctx;
-      const grid = h('div', { class: '${id}-grid' });
-      root.append(grid);
-      return {
-        render(s, canPlay) {
-          put(grid, s.board.map((owner, i) =>
-            h('button', {
-              class: 'btn ${id}-cell',
-              disabled: !canPlay || owner >= 0,
-              onclick: () => api.move(i),
-            }, owner >= 0 ? String(owner + 1) : '')));
-        },
-      };
+    view: {
+      mount(el, api) {
+        const { h, put } = api.ctx;
+        const grid = h('div', { class: '${id}-grid' });
+        el.append(grid);
+        return {
+          render(s, info) {
+            put(grid, s.board.map((owner, i) =>
+              h('button', {
+                class: 'btn ${id}-cell',
+                disabled: info.over || !info.myTurn || owner >= 0,
+                onclick: () => api.move(i),
+              }, owner >= 0 ? String(owner + 1) : '')));
+          },
+        };
+      },
     },
   });
 })(window.App);
 `;
-
-writeFileSync(file, isMultiplayer ? multiplayerTemplate() : isBoard ? boardTemplate() : soloTemplate());
+writeFileSync(file, { solo: soloTemplate, multiplayer: multiplayerTemplate, board: boardTemplate }[kind]());
 
 const regFile = join(root, 'js/games/registry.js');
-const reg = readFileSync(regFile, 'utf8');
-const newReg = reg.replace(/\n\];/, `\n  '${id}',\n];`);
-writeFileSync(regFile, newReg);
-// the games badge at the top of README.md shows the number of games (tools/check.mjs fails when it doesn't)
-const games = (/PLAYDECK_GAMES\s*=\s*\[([^\]]*)\]/.exec(newReg) || ['', ''])[1].match(/'[^']+'/g) || [];
-const readmeFile = join(root, 'README.md');
-const readme = readFileSync(readmeFile, 'utf8');
-const bumped = readme.replace(/(img\.shields\.io\/badge\/games-)\d+(-)/, `$1${games.length}$2`);
-if (bumped !== readme) writeFileSync(readmeFile, bumped);
-console.log(`Created js/games/${id}.js (${isMultiplayer ? '2-6p multiplayer' : isBoard ? '2-4p board' : 'solo'}), added it to registry.js and set the games badge in README.md to ${games.length}.\nOpen the app, your game is at the bottom. Add a row for it to the Games table in README.md. Then run: node tools/check.mjs`);
-if (!by) console.log(`Set "by" in js/games/${id}.js to your GitHub username, so you get the credits (or pass --by <username>).`);
+writeFileSync(regFile, readFileSync(regFile, 'utf8').replace(/\n\];/, `\n  '${id}',\n];`));
 
+// README.md: games badge, counts and the Games table, generated from the games (tools/check.mjs fails when stale)
+let readmeNote = 'brought README.md up to date';
+try { const { updateReadme } = await import('./readme.mjs'); updateReadme(); }
+catch (e) { readmeNote = `could not update README.md (${e.message}); run node tools/readme.mjs`; }
+
+const url = `http://localhost:3000/#/${id}`;
+console.log(`
+Done! Created js/games/${id}.js (${kind}), added it to js/games/registry.js and ${readmeNote}.
+
+Next:
+  1. Build your game in mount() in js/games/${id}.js${kind === 'board' ? ' (rules and view)' : ''}. Every field and ctx function: docs/game-contract.md
+  2. ${start ? 'Your game is open at' : 'npm start, then open'} ${url}
+  3. npm run check  (tells you exactly what is missing), then open a pull request`);
+if (!by) console.log(`\nFill in "by" in js/games/${id}.js with your GitHub username, so you get the credits.`);
+
+if (start) {
+  console.log('\nStarting the app (Ctrl+C to stop)…');
+  const server = spawn(process.execPath, [join(root, 'tools/serve.mjs')], { stdio: 'inherit' });
+  server.on('exit', (code) => process.exit(code ?? 0));
+  setTimeout(() => {
+    const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
+    spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => console.log(`Open ${url} in your browser.`)).unref();
+  }, 700);
+}

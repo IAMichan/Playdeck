@@ -28,9 +28,15 @@ places to see what changed:
 - Community files: [SUPPORT.md](SUPPORT.md), [GOVERNANCE.md](GOVERNANCE.md), [CITATION.cff](CITATION.cff),
   `.github/CODEOWNERS`, and issue forms for new games, documentation and questions.
 - Release notes get "New games" and "Documentation" sections; dependency updates are left out.
+- `npm run new-game`: a short wizard that creates a working game (name, Dutch name, kind, category, one sentence), finds
+  your GitHub username for the credits and opens the app on the new game. The arguments of `tools/new-game.mjs` still work.
+- `tools/readme.mjs` (`npm run readme`) generates the games badge, the counts and the Games table in `README.md`;
+  `tools/check.mjs` fails when they are out of date. Nobody has to edit them by hand any more.
 
 ### Changed
 
+- The board game template of `tools/new-game.mjs --board` follows the contract of `App.registerBoardGame` (`result`,
+  `view.mount`); before, the generated game did not show its board.
 - **Self-hosting:** unknown paths now get a real 404 with `404.html` instead of the app. `tools/serve.mjs` no longer falls
   back to `index.html`, and a host must serve `404.html` for unknown paths and the generated folders as
   `<folder>/index.html` (see [docs/self-hosting.md](docs/self-hosting.md)).

@@ -32,7 +32,7 @@ and `App.online.room()` (Online). Games never know which one they use.
 
 ### Custom real-time and hidden-role games
 
-Scaffold with `node tools/new-game.mjs my-game "My Game" logic --multiplayer`, declare
+Scaffold with `npm run new-game` (pick the 2–6 players kind) or `node tools/new-game.mjs my-game "My Game" logic --multiplayer`, declare
 `multiplayer: { min: 2, max: 6, devicesOnly: true }`, and drop `ctx.multiplayer({...})` into `mount(root, ctx)`:
 
 ```js
