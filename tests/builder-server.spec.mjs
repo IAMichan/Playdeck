@@ -376,6 +376,8 @@ test.describe('game-builder function', () => {
     expect(full).not.toContain(KIT_TAG);
     expect(full.split('\n').length).toBe(KIT_GAME.split('\n').length);
     expect(collapseKit(full)).toBe(KIT_GAME);
+    // nothing of the kit is left over, also from a kit hidden around another one
+    expect(collapseKit('<script data-playdeck-<script data-playdeck-kit="1">a</script>kit="1">b</script>' + full)).not.toContain('data-playdeck-kit');
     expect(expandKit(GAME)).toBe(GAME);
     expect(KIT_SOURCE).not.toContain('</script');
     expect(() => new Function(KIT_SOURCE)).not.toThrow();

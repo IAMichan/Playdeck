@@ -925,9 +925,15 @@ export function expandKit(html) {
   let once = false;
   return html.replace(TAG_RE, () => { if (once) return ''; once = true; return inline(); });
 }
-/** The other way round, before a game goes to a model: the kit becomes the short tag again. */
+/** The other way round, before a game goes to a model: the kit becomes the short tag again. Repeated until nothing
+    changes, so no kit can be left over from pieces around one that was taken out. */
 export function collapseKit(html) {
-  return typeof html === 'string' ? html.replace(INLINE_RE, KIT_TAG) : html;
+  if (typeof html !== 'string') return html;
+  for (let before = null; before !== html;) {
+    before = html;
+    html = html.replace(INLINE_RE, KIT_TAG);
+  }
+  return html;
 }
 /** True when a game has the kit tag (folded). */
 export const hasKitTag = (html) => new RegExp(TAG_RE.source, 'i').test(html);
