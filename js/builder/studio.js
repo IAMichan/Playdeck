@@ -201,7 +201,47 @@
         h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/build/' + r.id) },
           h('b', null, r.title),
           h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null, r.shelf ? T('in My games', 'in Mijn spellen') : null].filter(Boolean).join(' · '))),
-        r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null);
+        r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null,
+        h('button', { class: 'icon-btn bd-row-more', 'aria-label': T('More for ', 'Meer voor ') + r.title, title: T('More', 'Meer'), 'aria-haspopup': 'dialog', onclick: () => rowMenu(r) }, icon('more')));
+    }
+    /* the menu behind a row's more button: rename, copy or delete without opening the game */
+    function rowMenu(r) {
+      const p = B.get(r.id);
+      if (!p) return;
+      const item = (ic, label, run, o) => h('button', { class: 'bd-menu-item' + (o && o.danger ? ' danger' : ''), onclick: run },
+        h('span', { class: 'bd-mi' }, icon(ic)), h('span', { class: 'bd-ml' }, label), o && o.next ? icon('chevR', 'bd-mc') : null);
+      App.modal((close) => [
+        h('div', { class: 'bd-mhead' }, tile(r), h('div', null, h('h2', null, p.title),
+          h('small', null, r.v ? T('Version ', 'Versie ') + r.v + ' · ' + ago(r.updated) : T('No game yet', 'Nog geen spel')))),
+        h('div', { class: 'bd-menu' },
+          item('chat', T('Open', 'Openen'), () => { close(); S.go('#/build/' + p.id); }, { next: true }),
+          item('pencil', T('Rename', 'Hernoemen'), () => { close(); renameRow(p.id); }, { next: true }),
+          r.v ? item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); await B.duplicate(p.id); }) : null),
+        h('div', { class: 'bd-menu' }, item('trash', T('Delete', 'Verwijderen'), () => { close(); deleteRow(p.id); }, { danger: true })),
+      ]);
+    }
+    function renameRow(id) {
+      const p = B.get(id);
+      if (!p) return;
+      const field = h('input', { class: 'input', value: p.title, maxlength: 40, 'aria-label': T('Name', 'Naam') });
+      App.modal((close) => {
+        const ok = () => { const v = field.value.trim(); const q = B.get(id); if (v && q) { q.title = v.slice(0, 40); B.save(q, false); } close(); };
+        field.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+        setTimeout(() => { field.focus(); field.select(); }, 60);
+        return [h('h2', null, T('Name of your game', 'Naam van je spel')), field,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan')))];
+      });
+    }
+    function deleteRow(id) {
+      const p = B.get(id);
+      if (!p) return;
+      App.modal((close) => [
+        h('h2', null, T('Delete “' + p.title + '”?', '“' + p.title + '” verwijderen?')),
+        h('p', { class: 'sub' }, p.shelf ? T('The game, its versions and the chat are removed from this device, and it leaves My games.', 'Het spel, de versies en de chat verdwijnen van dit toestel, en het gaat uit Mijn spellen.')
+          : T('The game, its versions and the chat are removed from this device.', 'Het spel, de versies en de chat verdwijnen van dit toestel.')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn danger', onclick: async () => { close(); await B.remove(id); } }, T('Delete', 'Verwijderen'))),
+      ]);
     }
     /** one card under "Good to know": an icon tile, a short title and the explanation */
     const fact = (ic, title, text) => h('li', null, h('span', { class: 'bd-fact-ic', 'aria-hidden': 'true' }, icon(ic)), h('div', null, h('b', null, title), h('p', null, text)));
