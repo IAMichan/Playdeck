@@ -12,7 +12,7 @@ test('every game names its maker and the day it was added', async ({ page }) => 
   expect(errors.join(' ')).toContain('"added"');
 });
 
-test('Settings open the changelog and the credits; the help dialog shows the maker', async ({ page }) => {
+test('Settings open the changelog and the credits; the help dialog leaves the credits out', async ({ page }) => {
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/');
@@ -38,11 +38,9 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
 
   await page.goto('./#/sudoku');
   await page.getByRole('button', { name: 'How to play' }).click();
-  await expect(page.locator('.made-by')).toContainText('Made by @IAMichan');
-  await expect(page.locator('.made-by')).toContainText('added 7 December 2026');
-  await page.locator('.made-by').getByRole('button', { name: 'All credits' }).click();
-  await expect(page).toHaveURL(/#\/credits$/);
-  await expect(page.locator('.modal-bg')).toHaveCount(0);
+  await expect(page.locator('.modal h2', { hasText: 'Sudoku' })).toBeVisible();
+  await expect(page.locator('.modal')).not.toContainText('Made by');
+  await expect(page.locator('.modal').getByRole('button', { name: 'All credits' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -82,12 +80,10 @@ test('the gear in a game shows its settings, its makers and every change', async
   await expect(dlg.locator('.gc-change')).toHaveCount(5);
   await expect(dlg.locator('.gc-birth')).toContainText('Added the game to Playdeck');
   await expect(dlg.locator('.gc-change a', { hasText: '@helper-one' }).first()).toHaveAttribute('href', 'https://github.com/helper-one');
-  await dlg.getByRole('button', { name: 'Done' }).click();
-
-  // the help dialog names the others too, and the changelog and credits count the changes
-  await page.getByRole('button', { name: 'How to play' }).click();
-  await expect(page.locator('.made-by')).toContainText('improved by @helper-one and @helper-two');
-  await page.locator('.made-by').getByRole('button', { name: 'All credits' }).click();
+  // the changelog and credits count the changes
+  await dlg.locator('.gc-foot').getByRole('button', { name: 'All credits' }).click();
+  await expect(page).toHaveURL(/#\/credits$/);
+  await expect(page.locator('.modal-bg')).toHaveCount(0);
   await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText('3 changes');
   await expect(page.locator('.pg-sec', { hasText: 'Improved by' }).locator('.cr-maker')).toHaveCount(2);
   await page.getByRole('tab', { name: 'New games' }).click();

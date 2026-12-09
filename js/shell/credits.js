@@ -1,7 +1,7 @@
 /* Changelog and credits: who added which game and when, who changed it later, and who else Playdeck builds on.
    All of it comes from the games themselves (by, added and changes in App.register), so no extra file is needed.
    #/changelog · #/credits, opened from Settings; the settings of every game show its makers and its changes
-   (S.gameCredits), and the help dialog a short line (S.madeBy). */
+   (S.gameCredits). */
 (function (App) {
   'use strict';
   const { h, icon, T } = App;
@@ -26,21 +26,6 @@
 
   const allCredits = () => h('button', { class: 'link-btn', onclick: () => { document.querySelectorAll('.modal-bg').forEach((m) => m.remove()); S.go('#/credits'); } }, T('All credits', 'Alle credits'));
   const nChanges = (n) => T(n === 1 ? '1 change' : n + ' changes', n === 1 ? '1 aanpassing' : n + ' aanpassingen');
-
-  /** "Made by @name · added 7 December 2026 · improved by @b", for the help dialog of a game. */
-  S.madeBy = function (game) {
-    const names = App.authors(game);
-    const helpers = App.contributors(game).filter((c) => !c.maker).map((c) => c.name);
-    if (!names.length && !game.added && !game.credits) return null;
-    return h('div', { class: 'made-by' },
-      names.length || game.added ? h('p', null,
-        names.length ? [T('Made by ', 'Gemaakt door '), ...authorList(names)] : null,
-        names.length && game.added ? ' · ' : null,
-        game.added ? (names.length ? T('added ', 'toegevoegd op ') : T('Added ', 'Toegevoegd op ')) + day(game.added) : null,
-        helpers.length ? [T(' · improved by ', ' · verbeterd door '), ...authorList(helpers)] : null) : null,
-      game.credits ? h('p', null, game.credits) : null,
-      h('p', null, allCredits()));
-  };
 
   /** Makers section in the settings of a game: who made it and everyone who changed it since (compact chips,
       the makers first; a long list folds after PEOPLE), then every change as a timeline grouped by day, newest
