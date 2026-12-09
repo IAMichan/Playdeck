@@ -115,11 +115,14 @@
   /* SVG for the charts. Only these attributes (no event handlers or links), and values as text: the scores and dates
      in them come from stored data. */
   const SV_ATTRS = new Set(['viewBox', 'class', 'role', 'aria-label', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'width', 'height', 'd', 'style', 'text-anchor']);
+  const SV_TAGS = ['svg', 'g', 'line', 'path', 'circle', 'rect', 'text', 'title'];
   const sv = (tag, attrs, ...kids) => {
-    const el = document.createElementNS(NS, tag);
+    const name = SV_TAGS.find((t) => t === tag); // never a script element
+    if (!name) throw new Error('stats: unknown SVG tag ' + tag);
+    const el = document.createElementNS(NS, name);
     for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k]));
     for (const c of kids) {
-      if (typeof c === 'string') el.appendChild(document.createTextNode(c)); // text stays text
+      if (typeof c === 'string') { if (name === 'text' || name === 'title') el.append(c); } // text stays text
       else if (c instanceof Node) el.appendChild(c);
     }
     return el;
