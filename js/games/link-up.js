@@ -237,7 +237,7 @@
     }, 'size');
     const board = h('div', { class: 'lu-board lu-mk-board', tabindex: '0', 'aria-label': T('Board editor', 'Bord-editor') });
     const chips = h('div', { class: 'lu-mk-chips' });
-    const note = h('p', { class: 'pg-note lu-mk-note' }, T('Tap two squares to place a pair of dots. Drag a dot to move it; tap a dot of the chosen pair to remove it. Every square must end up in a line.', 'Tik op twee vakjes om een paar stippen te zetten. Sleep een stip om hem te verplaatsen; tik op een stip van het gekozen paar om hem weg te halen. Elk vakje moet in een lijntje komen.'));
+    const status = h('p', { class: 'lu-mk-status', 'aria-live': 'polite' });
     const dotAt = () => { const m = new Map(); d.pairs.forEach(([a, b], c) => { m.set(a, [c, 0]); if (b >= 0) m.set(b, [c, 1]); }); return m; };
     const changed = () => { sol = null; at = []; ed.change(); render(); };
     function place(cell) {
@@ -299,7 +299,8 @@
         else { sel = hit[0]; render(); }
       }
     });
-    const solBtn = ed.btn(T('Show solution', 'Toon oplossing'), () => { showSol = !showSol; solBtn.classList.toggle('on', showSol); render(); }, 'ghost', 'bulb');
+    const solBtn = ed.toggle(T('Show solution', 'Toon oplossing'), showSol, (x) => { showSol = x; render(); });
+    solBtn.classList.add('lu-mk-soltg');
     function render() {
       const ctr = (i) => [(i % n) + 0.5, ((i / n) | 0) + 0.5];
       let s = '';
@@ -318,7 +319,9 @@
       chips.replaceChildren(...d.pairs.map((p, c) => h('button', { type: 'button', class: 'lu-mk-chip' + (c === sel ? ' on' : ''), 'aria-pressed': String(c === sel), 'aria-label': T('Pair ', 'Paar ') + (c + 1), onclick: () => { sel = c; render(); } },
         h('i', { style: { background: COLORS[c] } }, String(c + 1)), h('span', null, p[1] < 0 ? '1/2' : '2/2'))),
       d.pairs.length < COLORS.length ? h('button', { type: 'button', class: 'lu-mk-chip new' + (sel >= d.pairs.length ? ' on' : ''), 'aria-pressed': String(sel >= d.pairs.length), onclick: () => { sel = d.pairs.length; render(); } }, App.icon('plus'), h('span', null, T('New pair', 'Nieuw paar'))) : '');
-      solBtn.disabled = !sol;
+      solBtn.classList.toggle('off', !sol);
+      const k = d.pairs.length, open = d.pairs.some((p) => p[1] < 0);
+      status.textContent = T(`${k} ${k === 1 ? 'pair' : 'pairs'}`, `${k} ${k === 1 ? 'paar' : 'paren'}`) + (open ? T(' · one dot still to place', ' · nog één stip te zetten') : '');
     }
     ed.onCheck((res) => {
       sol = res.solve && res.solve.count >= 1 ? res.solve.solution : null;
@@ -331,11 +334,18 @@
       d.pairs = pairs; ed.data.pairs = pairs; sel = pairs.length; changed();
     };
     root.append(h('div', { class: 'lu-mk' },
-      h('div', { class: 'g-row' }, sizeCh), note, board, chips,
-      h('div', { class: 'g-row' },
-        ed.btn(T('Clear', 'Wissen'), () => { d.pairs = []; ed.data.pairs = d.pairs; sel = 0; changed(); }, 'ghost', 'erase'),
-        ed.btn(T('Make one for me', 'Maak er een'), gen, 'ghost', 'restart'),
-        solBtn)));
+      h('div', { class: 'lu-mk-main' }, board),
+      h('div', { class: 'lu-mk-side' },
+        ed.panel(T('Pairs', 'Paren'),
+          status,
+          ed.hint(T('Tap two squares to place a pair of dots. Drag a dot to move it; tap a dot of the chosen pair to remove it. Every square must end up in a line.', 'Tik op twee vakjes om een paar stippen te zetten. Sleep een stip om hem te verplaatsen; tik op een stip van het gekozen paar om hem weg te halen. Elk vakje moet in een lijntje komen.')),
+          chips,
+          solBtn),
+        ed.panel(T('Board', 'Bord'),
+          sizeCh,
+          ed.tools(
+            ed.btn(T('Make one for me', 'Maak er een'), gen, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => { d.pairs = []; ed.data.pairs = d.pairs; sel = 0; changed(); }, 'ghost', 'erase'))))));
     render();
   }
   function fromLinks(d) { return validateLinks(d).length ? null : { n: d.n, pairs: d.pairs.map((p) => p.slice()) }; }
@@ -360,12 +370,20 @@
     summary: (d) => T(`${d.n}×${d.n} · ${d.pairs.length} pairs`, `${d.n}×${d.n} · ${d.pairs.length} paren`),
     thumb: thumbLinks,
     css: `
-    .lu-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
-    .lu-mk-note { margin: 0; max-width: 460px; text-align: center; }
+    .lu-mk { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .lu-mk-main { display: flex; justify-content: center; width: 100%; max-width: 460px; }
+    .lu-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 460px; }
+    .lu-mk-side .choice { align-self: flex-start; }
+    .lu-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .lu-mk-soltg { align-self: flex-start; }
+    .lu-mk-soltg.off { opacity: .45; pointer-events: none; }
+    @container mk-stage (min-width: 740px) {
+      .lu-mk { display: grid; grid-template-columns: minmax(0, 460px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     .lu-mk-board .lu-mk-ring { fill: none; stroke: var(--ill-ink); stroke-width: .06; stroke-dasharray: .12 .08; }
     .lu-mk-board .lu-mk-at { fill: color-mix(in srgb, var(--p-orange) 45%, transparent); }
     .lu-mk-board .lu-mk-sol { opacity: .55; }
-    .lu-mk-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 460px; }
+    .lu-mk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .lu-mk-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px 0 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); cursor: pointer; font-size: 12.5px; font-weight: 650; }
     .lu-mk-chip.new { padding-left: 10px; }
     .lu-mk-chip.new svg { width: 16px; height: 16px; }

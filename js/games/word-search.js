@@ -191,7 +191,7 @@
     if (!Number.isInteger(d.seed) || d.seed < 0) d.seed = 1;
     const clean = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '').slice(0, 12);
     const chips = h('div', { class: 'ws-list ws-mk-chips' });
-    const count = h('span', { class: 'ws-mk-count' });
+    const count = h('p', { class: 'ws-mk-count', 'aria-live': 'polite' });
     const err = h('p', { class: 'ws-mk-err', 'aria-live': 'polite' });
     const preview = h('div', { class: 'ws-mk-preview' });
     const add = h('input', { class: 'input ws-mk-add', maxlength: 12, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: T('Type a word, then Enter', 'Typ een woord, dan Enter'), 'aria-label': T('New word', 'Nieuw woord'),
@@ -213,7 +213,7 @@
       chips.replaceChildren(...d.words.map((w, i) => h('span', { class: 'ws-mk-chip' }, h('b', null, w),
         h('button', { class: 'ws-mk-x', 'aria-label': T('Remove ' + w, w + ' weg'), onclick: () => { d.words.splice(i, 1); ed.change(); render(); } }, App.icon('x')))));
       if (!d.words.length) chips.appendChild(h('p', { class: 'pg-note' }, T('No words yet.', 'Nog geen woorden.')));
-      count.textContent = d.words.length + ' / ' + MK_MAXW[d.size];
+      count.textContent = T(`${d.words.length} of ${MK_MAXW[d.size]} words`, `${d.words.length} van ${MK_MAXW[d.size]} woorden`);
       const we = d.words.length ? wordErrors(d) : [];
       const res = !we.length && d.words.length >= 3 && d.words.length <= MK_MAXW[d.size] ? buildCustom(d) : null;
       err.textContent = we[0] || (d.words.length >= 3 && d.words.length <= MK_MAXW[d.size] && !res ? T('These words don\'t fit together. Try Shuffle, a bigger grid or more directions.', 'Deze woorden passen niet samen. Probeer Schudden, een groter raster of meer richtingen.') : '');
@@ -234,20 +234,22 @@
     }
     const size = ed.seg(MK_SIZES.map((n) => [n, n + ' × ' + n]), d.size, (v) => { d.size = v; ed.change(); render(); });
     const dirs = ed.seg(MK_DIRS.map((k) => [k, DIR_LABEL()[k]]), d.dirs, (v) => { d.dirs = v; ed.change(); render(); });
-    dirs.classList.add('scroll');
+    dirs.classList.add('ws-mk-dirs');
     const lang = ed.seg([['en', T('English', 'Engels')], ['nl', T('Dutch', 'Nederlands')]], d.lang, (v) => { d.lang = v; ed.change(); render(); });
-    const shuffle = ed.btn(T('Shuffle grid', 'Raster schudden'), () => { d.seed = (d.seed % 999983) + 1; ed.change(); render(); }, 'ghost', 'restart');
-    root.append(h('div', { class: 'ws-mk' },
+    const shuffle = ed.btn(T('Shuffle grid', 'Raster schudden'), () => { d.seed = (d.seed % 999983) + 1; ed.change(); render(); }, '', 'restart');
+    // ws-make, not ws-mk: word-spies uses the ws-mk prefix for its own editor, so these styles stay scoped
+    root.append(h('div', { class: 'ws-make' },
+      h('div', { class: 'ws-mk-main' }, preview),
       h('div', { class: 'ws-mk-side' },
-        h('p', { class: 'pg-note' }, T('Make a word search about anything: your class, a holiday, a birthday. Type 3 or more words; Playdeck hides them in the grid.', 'Maak een woordzoeker over wat je maar wilt: je klas, een vakantie, een verjaardag. Typ 3 of meer woorden; Playdeck verstopt ze in het raster.')),
-        h('div', { class: 'ws-mk-label' }, T('Theme (optional)', 'Thema (optioneel)')), theme,
-        h('div', { class: 'ws-mk-label' }, h('span', null, T('Words', 'Woorden')), count),
-        h('div', { class: 'ws-mk-addrow' }, add, ed.btn(T('Add', 'Toevoegen'), addWord, '', 'plus')),
-        chips, err,
-        h('div', { class: 'ws-mk-label' }, T('Grid', 'Raster')), h('div', { class: 'g-row' }, size),
-        h('div', { class: 'ws-mk-label' }, T('Directions', 'Richtingen')), h('div', { class: 'g-row' }, dirs),
-        h('div', { class: 'ws-mk-label' }, T('Filler letters', 'Opvulletters')), h('div', { class: 'g-row' }, lang)),
-      h('div', { class: 'ws-mk-main' }, preview, h('div', { class: 'g-row' }, shuffle))));
+        ed.panel(T('Words', 'Woorden'),
+          count,
+          ed.hint(T('Make a word search about anything: your class, a holiday, a birthday. Type 3 or more words; Playdeck hides them in the grid.', 'Maak een woordzoeker over wat je maar wilt: je klas, een vakantie, een verjaardag. Typ 3 of meer woorden; Playdeck verstopt ze in het raster.')),
+          h('div', { class: 'ws-mk-addrow' }, add, ed.btn(T('Add', 'Toevoegen'), addWord, '', 'plus')),
+          chips, err),
+        ed.panel(T('Theme (optional)', 'Thema (optioneel)'), theme),
+        ed.panel(T('Grid', 'Raster'), size, ed.tools(shuffle)),
+        ed.panel(T('Directions', 'Richtingen'), dirs),
+        ed.panel(T('Filler letters', 'Opvulletters'), lang))));
     render();
   }
   const CREATE = {
@@ -275,22 +277,32 @@
       return out;
     },
     css: `
-    .ws-mk { display: flex; flex-direction: column; gap: 16px; width: min(100%, 560px); }
-    .ws-mk-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-    .ws-mk-side .pg-note { margin: 0; }
-    .ws-mk-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; margin-top: 6px; }
-    .ws-mk-count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
-    .ws-mk-addrow { display: flex; gap: 8px; align-items: center; }
-    .ws-mk-add { flex: 1; min-width: 0; }
-    .ws-mk-chips { justify-content: flex-start; width: 100%; }
-    .ws-mk-chip { padding-right: 4px !important; }
-    .ws-mk-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6B6372; cursor: pointer; }
-    .ws-mk-x svg { width: 14px; height: 14px; }
-    .ws-mk-err { margin: 0; min-height: 18px; font-size: 13px; color: var(--bad); }
-    .ws-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
-    .ws-mk-preview { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; }
-    .ws-mk-grid { width: min(100%, 420px); touch-action: auto; }
-    .ws-mk-empty { position: absolute; top: 45%; left: 10%; right: 10%; text-align: center; }
+    .ws-make { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .ws-make .ws-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 470px; min-width: 0; }
+    .ws-make .ws-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; min-width: 0; }
+    .ws-make .ws-mk-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .ws-make .ws-mk-addrow { display: flex; gap: 8px; align-items: center; }
+    .ws-make .ws-mk-add { flex: 1; min-width: 0; }
+    .ws-make .ws-mk-addrow .btn { flex: none; }
+    @container (max-width: 340px) {
+      .ws-make .ws-mk-addrow { flex-wrap: wrap; }
+      .ws-make .ws-mk-add { flex-basis: 100%; }
+      .ws-make .ws-mk-addrow .btn { flex: 1; justify-content: center; }
+    }
+    .ws-make .ws-mk-chips { justify-content: flex-start; width: 100%; }
+    .ws-make .ws-mk-chips .pg-note { margin: 0; color: var(--muted); font-size: 13px; }
+    .ws-make .ws-mk-chip { padding-right: 4px !important; }
+    .ws-make .ws-mk-x { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #6B6372; cursor: pointer; }
+    .ws-make .ws-mk-x svg { width: 14px; height: 14px; }
+    .ws-make .ws-mk-err { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bad); }
+    .ws-make .ws-mk-err:empty { display: none; }
+    .ws-make .ws-mk-dirs button { white-space: normal; height: auto; min-height: 34px; padding-block: 5px; line-height: 1.2; }
+    .ws-make .ws-mk-preview { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .ws-make .ws-mk-grid { width: 100%; touch-action: auto; }
+    .ws-make .ws-mk-empty { position: absolute; top: 45%; left: 10%; right: 10%; margin: 0; text-align: center; }
+    @container mk-stage (min-width: 740px) {
+      .ws-make { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 

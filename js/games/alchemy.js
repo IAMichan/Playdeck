@@ -811,7 +811,8 @@
     const search = h('input', { type: 'search', placeholder: T('Search elements…', 'Zoek elementen…'), 'aria-label': T('Search elements', 'Zoek elementen'), oninput: () => { query = search.value.trim().toLowerCase(); renderGrid(); } });
     const cats = h('div', { class: 'al-cats' }, CATS.map(([id, en, nl, col]) => h('button', { type: 'button', class: 'al-cat' + (id === cat ? ' on' : ''), onclick: (ev) => { cat = id; cats.querySelectorAll('.al-cat').forEach((b) => b.classList.toggle('on', b === ev.currentTarget)); renderGrid(); } }, id === 'all' ? null : h('i', { style: { '--cc': col } }), T(en, nl))));
     const tabs = ed.seg([['target', T('Target', 'Doel')], ['start', T('Start with', 'Begin met')], ['ban', T('Forbidden', 'Verboden')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); renderGrid(); renderHelp(); });
-    const help = h('p', { class: 'mk-al-help' });
+    const help = ed.hint('');
+    help.classList.add('mk-al-help');
     function renderHelp() {
       help.textContent = tab === 'target' ? T('Tap the element players must craft.', 'Tik op het element dat spelers moeten maken.')
         : tab === 'start' ? T(`Tap the elements players start with (2 to ${MAX_START}).`, `Tik op de elementen waarmee spelers beginnen (2 tot ${MAX_START}).`)
@@ -845,8 +846,8 @@
         h('div', { class: 'mk-al-row' }, h('b', null, T('Start', 'Start')), d.start.length ? d.start.map((id) => chipOf(id)) : h('span', { class: 'mk-al-none' }, T('none yet', 'nog niets'))),
         h('div', { class: 'mk-al-row' }, h('b', null, T('Craft', 'Maak')), d.target ? chipOf(d.target, 'tg') : h('span', { class: 'mk-al-none' }, T('choose a target', 'kies een doel'))),
         d.ban.length ? h('div', { class: 'mk-al-row' }, h('b', null, T('Forbidden', 'Verboden')), d.ban.map((id) => chipOf(id, 'ban'))) : null,
-        plan ? h('div', { class: 'mk-al-plan' }, h('b', null, T(`Solvable in ${plan.length} ${plan.length === 1 ? 'move' : 'moves'}: `, `Oplosbaar in ${plan.length} ${plan.length === 1 ? 'zet' : 'zetten'}: `)),
-          plan.map(([a, b, r]) => `${elName(a)} + ${elName(b)} = ${elName(r)}`).join(' · ')) : null].filter(Boolean));
+        plan ? h('div', { class: 'mk-al-plan' }, h('b', null, T(`Solvable in ${plan.length} ${plan.length === 1 ? 'move' : 'moves'}`, `Oplosbaar in ${plan.length} ${plan.length === 1 ? 'zet' : 'zetten'}`)),
+          h('span', null, plan.map(([a, b, r]) => `${elName(a)} + ${elName(b)} = ${elName(r)}`).join(' · '))) : null].filter(Boolean));
     }
     function renderGrid() {
       const list = ELEMENTS.filter(([id, en, nl, , c]) => (cat === 'all' || c === cat) && (!query || en.toLowerCase().includes(query) || nl.toLowerCase().includes(query)));
@@ -858,8 +859,10 @@
           h('span', { class: 'al-ico', style: { '--al-c': CAT_COL[e.cat] } }, e.icon), h('span', { class: 'al-nm' }, elName(id)));
       }));
     }
-    root.append(h('div', { class: 'al-wrap mk-al' }, summary, h('div', { class: 'g-row' }, tabs), help,
-      h('div', { class: 'al-tools' }, h('div', { class: 'al-search' }, App.icon('search'), search), cats), grid));
+    root.append(h('div', { class: 'al-wrap mk-al' },
+      ed.panel(T('Your challenge', 'Jouw uitdaging'), summary),
+      ed.panel(T('Pick elements', 'Kies elementen'), tabs, help,
+        h('div', { class: 'al-tools' }, h('div', { class: 'al-search' }, App.icon('search'), search), cats), grid)));
     renderHelp(); renderSummary(); renderGrid();
   }
   const CREATE = {
@@ -870,18 +873,23 @@
     summary: (d) => { const p = EL_MAP[d.target] ? planOf(d) : null; return T('Craft ', 'Maak ') + elName(d.target) + (p ? ' · ' + T(`par ${p.length}`, `par ${p.length}`) : ''); },
     thumb: thumbChallenge,
     css: `
-    .mk-al { max-width: 760px; }
-    .mk-al-sum { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--ill-ink); background: color-mix(in srgb, var(--p-yellow) 16%, var(--surface)); }
+    .mk-al { max-width: none; gap: 16px; }
+    @container mk-stage (min-width: 740px) {
+      .mk-al { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); align-items: start; gap: 22px; }
+      .mk-al > .mk-tool:first-child { grid-column: 2; grid-row: 1; }
+      .mk-al > .mk-tool:last-child { grid-column: 1; grid-row: 1; }
+      .mk-al-grid { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+    }
+    .mk-al-sum { display: flex; flex-direction: column; gap: 12px; }
     .mk-al-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 13px; }
-    .mk-al-row > b { min-width: 72px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-    .mk-al-el { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 99px; background: var(--surface); border: 1.5px solid var(--line-2); font-weight: 650; }
+    .mk-al-row > b { flex-basis: 100%; font: 750 12px var(--round); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .mk-al-el { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 2px; border-radius: 99px; background: var(--surface-2); border: 2px solid var(--line-2); font: 750 13px var(--round); }
     .mk-al-el .al-ico { width: 22px; height: 22px; font-size: 13px; border-radius: 50%; }
-    .mk-al-el.tg { border-color: var(--ill-ink); background: color-mix(in srgb, var(--p-yellow) 40%, var(--surface)); }
+    .mk-al-el.tg { border-color: var(--edge); background: var(--hi); color: var(--hi-ink); }
     .mk-al-el.ban { text-decoration: line-through; color: var(--bad); border-color: var(--bad); }
     .mk-al-none { color: var(--muted); font-style: italic; }
-    .mk-al-plan { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
-    .mk-al-plan b { color: var(--ok); }
-    .mk-al-help { margin: 0; font-size: 13px; color: var(--muted); text-align: center; }
+    .mk-al-plan { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; border-top: 2px dashed var(--line-2); font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
+    .mk-al-plan b { font: 850 15px var(--round); color: var(--ok); }
     .mk-al-grid { max-height: 52vh; overflow-y: auto; padding: 4px 2px; }
     .mk-al-grid .al-chip.st::after, .mk-al-grid .al-chip.tg::after, .mk-al-grid .al-chip.ban::after { position: absolute; top: -6px; right: -4px; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 99px; border: 1.5px solid var(--ill-ink); color: #231F2A; }
     .mk-al-grid .al-chip.st::after { content: "${T('START', 'START')}"; background: var(--p-teal); color: #fff; }

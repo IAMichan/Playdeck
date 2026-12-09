@@ -215,18 +215,25 @@
       rows = fullRows(PICS[+v]); store();
       designs.choose('');
     }, T('Design', 'Ontwerp'));
-    root.append(h('div', { class: 'g-row' }, tools));
-    const { wrap, cv, g, pt } = ed.canvas(W, H);
+    const { wrap, cv, g, pt } = ed.canvas(W, H, h('div'));
     wrap.classList.add('bb-wrap', 'bb-ed');
-    root.append(
-      h('div', { class: 'g-row' }, designs,
-        ed.btn(T('Mirror', 'Spiegel'), () => { rows = rows.map((r) => r.slice(0, 5) + r.slice(0, 5).split('').reverse().join('')); store(); }, '', 'copy'),
-        ed.btn(T('Empty', 'Leeg'), () => { rows = fullRows([]); store(); }, 'ghost', 'erase')),
-      h('div', { class: 'g-row bb-ed-opts' },
-        h('span', null, h('label', null, T('Lives', 'Levens')), ed.seg([[1, '1'], [2, '2'], [3, '3'], [5, '5']], d.lives, (v) => { d.lives = v; ed.change(); })),
-        h('span', null, h('label', null, T('Ball', 'Bal')), ed.seg([[0, T('Normal', 'Normaal')], [1, T('Fast', 'Snel')]], d.fast, (v) => { d.fast = v; ed.change(); })),
-        h('span', null, h('label', null, T('Capsules', 'Capsules')), ed.seg([[0, T('None', 'Geen')], [0.12, T('Some', 'Wat')], [0.25, T('Many', 'Veel')]], d.caps, (v) => { d.caps = v; ed.change(); }))),
-      h('div', { class: 'bb-hint' }, T('Tap or drag over the field to paint bricks; tap a brick of the same kind to remove it. Mirror copies the left half to the right.', 'Tik of sleep over het veld om stenen te tekenen; tik op een steen van dezelfde soort om hem weg te halen. Spiegel kopieert de linkerhelft naar rechts.')));
+    const count = h('p', { class: 'bb-ed-count' });
+    const opt = (label, control) => h('div', { class: 'bb-ed-opt' }, h('span', null, label), control);
+    root.append(h('div', { class: 'bb-ed-bench' },
+      h('div', { class: 'bb-ed-main' }, wrap),
+      h('div', { class: 'bb-ed-side' },
+        ed.panel(T('Bricks', 'Stenen'),
+          count,
+          tools,
+          ed.hint(T('Tap or drag over the field to paint bricks; tap a brick of the same kind to remove it. Mirror copies the left half to the right.', 'Tik of sleep over het veld om stenen te tekenen; tik op een steen van dezelfde soort om hem weg te halen. Spiegel kopieert de linkerhelft naar rechts.')),
+          ed.tools(
+            ed.btn(T('Mirror', 'Spiegel'), () => { rows = rows.map((r) => r.slice(0, 5) + r.slice(0, 5).split('').reverse().join('')); store(); }, '', 'copy'),
+            ed.btn(T('Empty', 'Leeg'), () => { rows = fullRows([]); store(); }, 'ghost', 'erase'))),
+        ed.panel(T('Start from a design', 'Begin met een ontwerp'), designs),
+        ed.panel(T('Rules', 'Regels'),
+          opt(T('Lives', 'Levens'), ed.seg([[1, '1'], [2, '2'], [3, '3'], [5, '5']], d.lives, (v) => { d.lives = v; ed.change(); })),
+          opt(T('Ball', 'Bal'), ed.seg([[0, T('Normal', 'Normaal')], [1, T('Fast', 'Snel')]], d.fast, (v) => { d.fast = v; ed.change(); })),
+          opt(T('Capsules', 'Capsules'), ed.seg([[0, T('None', 'Geen')], [0.12, T('Some', 'Wat')], [0.25, T('Many', 'Veel')]], d.caps, (v) => { d.caps = v; ed.change(); }))))));
     const cellAt = (e) => {
       const p = pt(e), c = Math.floor((p.x - SIDE + GAP / 2) / (BW + GAP)), r = Math.floor((p.y - TOP + GAP / 2) / (BH + GAP));
       return r >= 0 && r < MAX_ROWS && c >= 0 && c < COLS ? [r, c] : null;
@@ -245,6 +252,8 @@
     ed.on(cv, 'pointerup', up);
     ed.on(cv, 'pointercancel', up);
     function draw() {
+      const n = rows.join('').replace(/[^12]/g, '').length;
+      count.textContent = T(`${n} ${n === 1 ? 'brick' : 'bricks'}`, `${n} ${n === 1 ? 'steen' : 'stenen'}`);
       if (!P) P = palette(ed.css);
       drawBack(g, P);
       // the grid you can paint on
@@ -272,9 +281,17 @@
     thumb: thumbField,
     css: `
     .bb-ed { cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
-    .bb-ed-opts { gap: 8px 12px; }
-    .bb-ed-opts > span { display: inline-flex; align-items: center; gap: 6px; }
-    .bb-ed-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 4px; }
+    .bb-ed-bench { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .bb-ed-main { width: 100%; max-width: 440px; }
+    .bb-ed-main .bb-wrap { width: 100%; }
+    .bb-ed-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; }
+    @container mk-stage (min-width: 720px) {
+      .bb-ed-bench { display: grid; grid-template-columns: minmax(0, 420px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .bb-ed-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .bb-ed-side .choice, .bb-ed-side .choice-btn { width: 100%; }
+    .bb-ed-side .choice-btn { justify-content: space-between; }
+    .bb-ed-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); }
     `,
   };
 

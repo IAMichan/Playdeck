@@ -147,18 +147,20 @@
     }
     const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
     const tries = ed.seg(MK_TRIES.map((n) => [n, String(n)]), d.tries, (v) => { d.tries = v; ed.change(); });
+    tries.classList.add('wh-mk-tries');
     const random = ed.btn(T('Surprise me', 'Verras me'), () => {
       const len = /^[a-z]{4,7}$/.test(d.word) ? d.word.length : 5;
       d.word = ed.pick(answersFor(len, d.lang)); input.value = d.word; ed.change(); paint();
-    }, 'ghost', 'restart');
+    }, '', 'restart');
     root.append(h('div', { class: 'wh-mk' },
-      h('p', { class: 'pg-note' }, T('Pick a secret word of 4 to 7 letters from the word list. Players only see how many letters it has.', 'Kies een geheim woord van 4 tot 7 letters uit de woordenlijst. Spelers zien alleen hoeveel letters het heeft.')),
-      h('div', { class: 'wh-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
-      h('div', { class: 'wh-mk-label' }, T('Secret word', 'Geheim woord')),
-      board,
-      h('div', { class: 'wh-mk-word' }, input, random),
-      status,
-      h('div', { class: 'wh-mk-label' }, T('Tries', 'Pogingen')), h('div', { class: 'g-row' }, tries)));
+      h('div', { class: 'wh-mk-main' }, board, input),
+      h('div', { class: 'wh-mk-side' },
+        ed.panel(T('Secret word', 'Geheim woord'),
+          status,
+          ed.hint(T('Pick a secret word of 4 to 7 letters from the word list. Players only see how many letters it has.', 'Kies een geheim woord van 4 tot 7 letters uit de woordenlijst. Spelers zien alleen hoeveel letters het heeft.')),
+          ed.tools(random)),
+        ed.panel(T('Language', 'Taal'), lang),
+        ed.panel(T('Tries', 'Pogingen'), tries))));
     paint();
   }
   const CREATE = {
@@ -183,16 +185,20 @@
       return out;
     },
     css: `
-    .wh-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 460px); }
-    .wh-mk .pg-note { margin: 0; }
-    .wh-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
-    .wh-mk-board { margin: 2px auto; }
-    .wh-mk-word { display: flex; gap: 8px; align-items: center; }
-    .wh-mk-input { flex: 1; min-width: 0; font-size: 19px; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; text-align: center; }
+    .wh-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .wh-mk-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 470px; }
+    .wh-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .wh-mk-board { margin: 0 auto; }
+    .wh-mk-input { width: min(100%, 360px); font-size: 19px; font-weight: 800; letter-spacing: .25em; text-transform: uppercase; text-align: center; }
     .wh-mk-input::placeholder { letter-spacing: 0; text-transform: none; font-size: 15px; font-weight: 450; }
-    .wh-mk-status { margin: 0; min-height: 20px; font-size: 13.5px; color: var(--muted); }
+    .wh-mk-status { margin: 0; min-height: 20px; font: 850 15px/1.3 var(--round); color: var(--ink); }
     .wh-mk-status.ok { color: var(--ok); }
     .wh-mk-status.bad { color: var(--bad); }
+    .wh-mk .mk-tool > .seg.wh-mk-tries { grid-auto-flow: column; grid-template-columns: none; }
+    @container mk-stage (min-width: 740px) {
+      .wh-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+      .wh-mk-main { padding-top: 8px; }
+    }
     `,
   };
 

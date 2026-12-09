@@ -1399,7 +1399,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     }
     function render() {
       list.replaceChildren(...d.qs.map(card));
-      if (!d.qs.length) list.appendChild(h('p', { class: 'pg-note' }, T('No questions yet. Add one, or paste a list.', 'Nog geen vragen. Voeg er een toe, of plak een lijst.')));
+      if (!d.qs.length) list.appendChild(h('p', { class: 'mk-hint qzm-empty' }, T('No questions yet. Add one, or paste a list.', 'Nog geen vragen. Voeg er een toe, of plak een lijst.')));
     }
     function add() {
       if (d.qs.length >= MK.MAX) { App.toast(T('That is the maximum', 'Dat is het maximum')); return; }
@@ -1424,13 +1424,19 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
             } }, T('Add', 'Toevoegen')))];
       }, { wide: true });
     }
+    topic.id = 'qzm-topic';
     root.append(h('div', { class: 'qzm' },
-      h('div', { class: 'qzm-set' },
-        h('label', { class: 'qzm-field' }, h('span', null, T('Topic (optional)', 'Onderwerp (optioneel)')), topic),
-        h('div', { class: 'qzm-field' }, h('span', null, T('Time per question', 'Tijd per vraag')), secs),
+      ed.panel(T('Settings', 'Instellingen'),
+        h('label', { class: 'qzm-lbl', for: 'qzm-topic' }, T('Topic (optional)', 'Onderwerp (optioneel)')),
+        topic,
+        h('p', { class: 'qzm-lbl' }, T('Time per question', 'Tijd per vraag')),
+        secs,
         mix),
-      count, list,
-      h('div', { class: 'g-row' }, ed.btn(T('Add question', 'Vraag toevoegen'), add, 'primary', 'plus'), ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'))));
+      ed.panel(T('Questions', 'Vragen'),
+        count,
+        ed.hint(T('Tap the circle in front of an answer to make it the right one.', 'Tik op het rondje voor een antwoord om dat het goede te maken.')),
+        ed.tools(ed.btn(T('Add question', 'Vraag toevoegen'), add, '', 'plus'), ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'))),
+      list));
     render();
     changed();
   }
@@ -1449,31 +1455,30 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       return s;
     },
     css: `
-    .qzm { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 640px; margin: 0 auto; }
-    .qzm-set { display: grid; grid-template-columns: 1fr; gap: 10px; align-items: end; }
-    @media (min-width: 620px) { .qzm-set { grid-template-columns: 1fr auto; } .qzm-set .toggle { grid-column: 1 / -1; } }
-    .qzm-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; min-width: 0; }
-    .qzm-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .qzm { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; margin: 0 auto; }
+    .qzm-lbl { margin: 0 0 -4px; font: 750 13px var(--round); color: var(--ink-2); }
+    .qzm-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .qzm-count.bad { color: var(--bad); }
-    .qzm-list { display: flex; flex-direction: column; gap: 10px; }
-    .qzm-card { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r-md, 14px); background: var(--surface); border: 1px solid var(--line); }
-    .qzm-card.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+    .qzm-list { display: flex; flex-direction: column; gap: 12px; }
+    .qzm-empty { text-align: center; }
+    .qzm-card { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 14px; border-radius: var(--r); background: var(--surface); border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
+    .qzm-card.bad { border-color: var(--bad); }
     .qzm-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .qzm-head b { font-size: 14px; }
-    .qzm-cat { flex: 1 1 120px; min-width: 0; max-width: 200px; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: inherit; font-size: 13px; padding: 0 6px; }
+    .qzm-head b { font: 850 15px var(--round); }
+    .qzm-cat { flex: 1 1 120px; min-width: 0; max-width: 200px; height: 34px; border-radius: 10px; border: 2px solid var(--line-2, var(--line)); background: var(--surface-2); color: var(--ink); font: 700 13px var(--round); padding: 0 6px; }
     .qzm-tools { display: flex; gap: 2px; margin-left: auto; }
     .qzm-tools .icon-btn { width: 34px; height: 34px; }
     .qzm-tools .icon-btn:disabled { opacity: .3; }
     .qzm-up svg { transform: rotate(180deg); }
     .qzm-q { height: auto; min-height: 60px; padding: 10px 12px; resize: vertical; line-height: 1.35; }
     .qzm-ans { display: grid; grid-template-columns: 1fr; gap: 6px; }
-    @media (min-width: 620px) { .qzm-ans { grid-template-columns: 1fr 1fr; } }
+    @container mk-stage (min-width: 560px) { .qzm-ans { grid-template-columns: 1fr 1fr; } }
     .qzm-a { display: flex; align-items: center; gap: 6px; }
     .qzm-a .input { height: 40px; min-width: 0; }
     .qzm-a .icon-btn { width: 32px; height: 32px; flex: none; }
-    .qzm-ok { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); background: var(--surface-2); color: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
+    .qzm-ok { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line-2, var(--line)); background: var(--surface-2); color: transparent; display: grid; place-items: center; cursor: pointer; padding: 0; }
     .qzm-ok svg { width: 18px; height: 18px; }
-    .qzm-a.ok .qzm-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+    .qzm-a.ok .qzm-ok { background: var(--ok); border-color: var(--edge); color: #fff; }
     .qzm-a.ok .input { border-color: color-mix(in srgb, var(--ok) 60%, var(--line)); }
     .qzm-add-a { align-self: flex-start; }
     .qzm-errs { margin: 0; padding-left: 18px; color: var(--bad); font-size: 12.5px; }

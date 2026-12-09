@@ -452,17 +452,21 @@
             } }, T('Add', 'Toevoegen')))];
       }, { wide: true });
     }
-    const empty = h('p', { class: 'pg-note' }, T('No pairs yet. Tap an emoji below, or type your own.', 'Nog geen paren. Tik hieronder op een emoji, of typ je eigen.'));
+    const empty = ed.hint(T('No pairs yet. Tap an emoji above, or type your own.', 'Nog geen paren. Tik hierboven op een emoji, of typ je eigen.'));
     const pal = h('div', { class: 'mm-mk-pal', role: 'group', 'aria-label': T('Emoji', 'Emoji') },
       EMOJI.map((em) => h('button', { type: 'button', class: 'mm-mk-em', 'aria-label': em, onpointerdown: (e) => e.preventDefault(), onclick: () => pick(em) }, em)));
+    const acts = (...btns) => { const el = ed.tools(...btns); el.classList.add('mm-mk-acts'); return el; };
     root.append(h('div', { class: 'mm-mk' },
-      h('p', { class: 'pg-note' }, T('Tap an emoji to add it as a pair, or tap a card box first to put it there. Type words too: "🐶 = dog" or "hello = hallo" makes a pair of two different cards.', 'Tik op een emoji om hem als paar toe te voegen, of tik eerst in een kaartvak om hem daar te zetten. Woorden typen kan ook: "🐶 = hond" of "hello = hallo" geeft een paar van twee verschillende kaarten.')),
-      pal,
-      h('div', { class: 'g-row mm-mk-acts' },
-        ed.btn(T('Add pair', 'Paar toevoegen'), () => { if (addPair('', '')) { const i = list.lastElementChild.querySelector('input'); i.focus(); } }, 'primary', 'plus'),
-        ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'),
-        ed.btn(T('Random emoji', 'Willekeurige emoji'), surprise, 'ghost', 'bolt')),
-      count, empty, list));
+      ed.panel(T('Emoji', 'Emoji'),
+        ed.hint(T('Tap an emoji to add it as a pair, or tap a card box first to put it there. Type words too: "🐶 = dog" or "hello = hallo" makes a pair of two different cards.', 'Tik op een emoji om hem als paar toe te voegen, of tik eerst in een kaartvak om hem daar te zetten. Woorden typen kan ook: "🐶 = hond" of "hello = hallo" geeft een paar van twee verschillende kaarten.')),
+        pal),
+      ed.panel(T('Pairs', 'Paren'),
+        count,
+        acts(
+          ed.btn(T('Add pair', 'Paar toevoegen'), () => { if (addPair('', '')) { const i = list.lastElementChild.querySelector('input'); i.focus(); } }, '', 'plus'),
+          ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'),
+          ed.btn(T('Random emoji', 'Willekeurige emoji'), surprise, '', 'bolt')),
+        empty, list)));
     render();
     changed();
   }
@@ -487,19 +491,19 @@
       return s;
     },
     css: `
-    .mm-mk { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 600px; margin: 0 auto; }
+    .mm-mk { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; margin: 0 auto; }
     .mm-mk-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 4px; max-height: 188px; overflow-y: auto; padding: 6px; border-radius: 12px; background: var(--surface-2); overscroll-behavior: contain; }
     .mm-mk-em { height: 42px; border: 0; border-radius: 9px; background: var(--surface); font-size: 24px; line-height: 1; cursor: pointer; padding: 0; }
     .mm-mk-em:hover { background: var(--accent-soft); }
     .mm-mk-em:active { transform: scale(.92); }
-    .mm-mk-acts { justify-content: flex-start; }
-    .mm-mk-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .mm-mk-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .mm-mk-count.bad { color: var(--bad); }
     .mm-mk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .mm-mk-list:empty { display: none; }
     .mm-mk-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 14px minmax(0, 1fr) auto; align-items: center; gap: 6px; }
     .mm-mk-row .input { height: 44px; font-size: 18px; text-align: center; padding: 0 8px; }
     .mm-mk-row.bad .input { border-color: var(--bad); }
-    .mm-mk-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .mm-mk-n { font: 800 13px var(--round); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
     .mm-mk-eq { color: var(--muted); text-align: center; font-weight: 700; }
     .mm-mk-tools { display: flex; gap: 0; }
     .mm-mk-tools .icon-btn { width: 32px; height: 32px; }
@@ -507,7 +511,11 @@
     .mm-mk-up svg { transform: rotate(180deg); }
     .mm-mk-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
     .mm-mk-err:empty { display: none; }
-    @media (max-width: 420px) { .mm-mk-row { grid-template-columns: 18px minmax(0, 1fr) 10px minmax(0, 1fr); } .mm-mk-tools { grid-column: 2 / -1; justify-content: flex-end; margin-top: -2px; } }
+    @container mk-stage (max-width: 440px) {
+      .mm-mk-acts > .btn:last-child { grid-column: 1 / -1; }
+      .mm-mk-row { grid-template-columns: 16px minmax(0, 1fr) 8px minmax(0, 1fr) auto; gap: 4px; }
+      .mm-mk-tools .icon-btn { width: 30px; height: 30px; }
+    }
     .mm-mk-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 15px; margin: 10px 0; }
     `,
   };

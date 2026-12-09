@@ -80,7 +80,7 @@
     const uniqT = ed.toggle(T('No repeated colours', 'Geen dubbele kleuren'), d.uniq, (v) => { d.uniq = v; changed(); });
     const slots = h('div', { class: 'ck-pegs ck-mk-code' });
     const palette = h('div', { class: 'ck-palette' });
-    const info = h('div', { class: 'ck-info' });
+    const info = h('p', { class: 'ck-mk-info', 'aria-live': 'polite' });
     function changed() { ed.change(); render(); }
     function pick(c) {
       if (d.uniq && d.code.includes(c) && d.code[at] !== c) { ed.toast(T('Repeats are off: this colour is already in the code', 'Herhalen staat uit: deze kleur zit al in de code')); return; }
@@ -102,13 +102,19 @@
       ed.data.code = d.code; changed();
     };
     root.append(h('div', { class: 'ck-mk' },
-      h('div', { class: 'g-row' }, lenCh, ncCh, triesCh), uniqT,
-      h('p', { class: 'pg-note' }, T('Pick the secret code: tap a peg, then a colour. Tap a filled peg twice to empty it.', 'Kies de geheime code: tik op een pin en dan op een kleur. Tik twee keer op een gevulde pin om hem leeg te maken.')),
-      h('div', { class: 'ck-secret open ck-mk-secret' }, slots),
-      palette, info,
-      h('div', { class: 'g-row' },
-        ed.btn(T('Random code', 'Willekeurige code'), random, 'ghost', 'restart'),
-        ed.btn(T('Clear', 'Wissen'), () => { d.code.fill(-1); at = 0; changed(); }, 'ghost', 'erase'))));
+      h('div', { class: 'ck-mk-main' },
+        h('div', { class: 'ck-secret open ck-mk-secret' }, slots),
+        palette),
+      h('div', { class: 'ck-mk-side' },
+        ed.panel(T('Secret code', 'Geheime code'),
+          ed.hint(T('Tap a peg, then a colour. Tap a filled peg twice to empty it.', 'Tik op een pin en dan op een kleur. Tik twee keer op een gevulde pin om hem leeg te maken.')),
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), random, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => { d.code.fill(-1); at = 0; changed(); }, 'ghost', 'erase'))),
+        ed.panel(T('Rules of the game', 'Spelregels'),
+          info,
+          h('div', { class: 'ck-mk-rules' }, lenCh, ncCh, triesCh),
+          uniqT))));
     render();
   }
   function fromCode(d) { return validateCode(d).length ? null : { len: d.len, nc: d.nc, tries: d.tries, uniq: d.uniq, code: d.code.slice() }; }
@@ -130,13 +136,29 @@
     summary: (d) => T(d.len + ' pegs · ' + d.nc + ' colours · ' + d.tries + ' guesses' + (d.uniq ? ' · no repeats' : ''), d.len + ' pinnen · ' + d.nc + ' kleuren · ' + d.tries + ' pogingen' + (d.uniq ? ' · geen dubbele' : '')),
     thumb: thumbCode,
     css: `
-    .ck-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
-    .ck-mk .pg-note { margin: 0; max-width: 400px; text-align: center; }
-    .ck-mk-secret { width: min(100%, 400px); box-sizing: border-box; padding: 10px; }
-    .ck-mk-code { gap: 10px; justify-content: center; flex-wrap: wrap; }
-    .ck-mk-code .ck-peg { width: 40px; height: 40px; transform: none; cursor: pointer; }
+    .ck-mk { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .ck-mk-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 470px; }
+    .ck-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .ck-mk-secret { width: 100%; box-sizing: border-box; margin: 0; padding: 18px 12px; }
+    .ck-mk-code { gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .ck-mk-code .ck-peg { width: 48px; height: 48px; transform: none; cursor: pointer; }
+    .ck-mk .ck-palette { gap: 12px; padding: 12px 16px 14px; }
+    .ck-mk .ck-palette button { width: 46px; height: 46px; }
     .ck-mk-code .ck-peg:not(.f) { background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); }
     .ck-mk-code .ck-peg.on { outline: 3px solid var(--p-yellow); outline-offset: 3px; }
+    .ck-mk-info { margin: 0; font: 850 15px/1.35 var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .ck-mk-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+    .ck-mk-rules .choice, .ck-mk-rules .choice-btn { width: 100%; }
+    .ck-mk-rules .choice-btn { justify-content: space-between; }
+    .ck-mk-side .toggle { align-self: flex-start; }
+    @container mk-stage (max-width: 420px) {
+      .ck-mk .ck-palette { gap: 8px; padding: 10px 12px 12px; }
+      .ck-mk .ck-palette button { width: 38px; height: 38px; }
+      .ck-mk-code .ck-peg { width: 42px; height: 42px; }
+    }
+    @container mk-stage (min-width: 740px) {
+      .ck-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
   const LEVELS = (() => {

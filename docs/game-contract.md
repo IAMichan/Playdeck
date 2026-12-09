@@ -347,7 +347,9 @@ create: {
   blank(size) { return { ... } },    // a new creation: plain JSON, at most 16 kB
   editor(el, ed) { ... },            // build the editor; ed is a ctx (seg, btn, on, canvas, ...) plus
                                      //   ed.data (mutate it), ed.change() after every change,
-                                     //   ed.reset(data) to replace it, ed.onCheck(fn) for every check result
+                                     //   ed.reset(data) to replace it, ed.onCheck(fn) for every check result;
+                                     //   lay the tools out with ed.panel(heading, ...kids) (a card),
+                                     //   ed.tools(...buttons) (an even grid) and ed.hint(text), see below
   validate(data) { return [] },      // rule errors in words for the maker (also guards against damaged data)
   solve(data) { return { count } },  // 'unique' only: count up to 2; optional msg and at (cells) for the editor
   texts(data) { return [...] },      // optional: every text the maker typed, checked for bad language
@@ -361,6 +363,14 @@ In `mount`, play `ctx.custom` (the creation's data) instead of a generated round
 `'custom'` and nothing is saved. [`js/games/murderdoku.js`](../js/games/murderdoku.js) is the full example. The generic
 check (`App.creator.check` in [`js/core/creator.js`](../js/core/creator.js)) runs size, name, texts, `validate` and then
 the proof of its kind; `tests/make.spec.mjs` opens the editor of every game that has one.
+
+The editor screen is a workbench: your editor fills `.mk-stage` on the left, and the shell puts the name, the checklist
+and Publish, Test and Share in a card beside it (under it on a phone). Keep the board or canvas prominent and group
+every other control in `ed.panel(heading, ...kids)` cards: a bold status line, an `ed.hint(text)`, buttons in
+`ed.tools(...)` (a `ghost` button there gets a dashed outline, for Clear and the like) and segmented controls and
+toggles. `.mk-stage` is a container named `mk-stage`, so put the board and the panels side by side with
+`@container mk-stage (min-width: 740px)` rather than a media query; [`js/games/sudoku.js`](../js/games/sudoku.js) shows
+the pattern.
 
 Publishing to the gallery needs the online server; see [server/README.md](../server/README.md#make-and-gallery).
 

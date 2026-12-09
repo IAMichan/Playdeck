@@ -789,15 +789,17 @@
       if (changed) { ed.change(); render(); }
     }
     // floors
-    const floors = h('div', { class: 'mk-lb-floors' });
+    const floors = h('div', { class: 'mk-lb-floors', role: 'group', 'aria-label': T('Floor', 'Verdieping') });
+    const addFloor = ed.btn(T('Add', 'Toevoegen'), () => { d.layers.push(Array.from({ length: d.D }, () => '.'.repeat(d.W))); d.H++; z = d.H - 1; ed.change(); renderFloors(); render(); }, '', 'plus');
+    addFloor.setAttribute('aria-label', T('Add a floor', 'Verdieping toevoegen'));
+    const removeFloor = ed.btn(T('Remove', 'Weghalen'), () => {
+      d.layers.pop(); d.H--; d.sliders = d.sliders.filter((s) => s.z < d.H); if (d.start[2] > d.H) d.start[2] = d.H; z = Math.min(z, d.H - 1); selLift = -1; ed.change(); renderFloors(); renderLift(); render();
+    }, 'ghost', 'x');
+    removeFloor.setAttribute('aria-label', T('Remove the top floor', 'Bovenste verdieping weghalen'));
     function renderFloors() {
-      floors.replaceChildren(
-        h('span', { class: 'mk-lb-lbl' }, T('Floor', 'Verdieping')),
-        ...d.layers.map((_, k) => h('button', { class: 'btn sm' + (k === z ? ' primary' : ''), 'aria-pressed': String(k === z), onclick: () => { z = k; ed.setSetting('mk-z', z); renderFloors(); render(); } }, String(k + 1))),
-        h('button', { class: 'btn sm ghost', disabled: d.H >= 5, 'aria-label': T('Add a floor', 'Verdieping toevoegen'), onclick: () => { d.layers.push(Array.from({ length: d.D }, () => '.'.repeat(d.W))); d.H++; z = d.H - 1; ed.change(); renderFloors(); render(); } }, '+'),
-        h('button', { class: 'btn sm ghost', disabled: d.H <= 1, 'aria-label': T('Remove the top floor', 'Bovenste verdieping weghalen'), onclick: () => {
-          d.layers.pop(); d.H--; d.sliders = d.sliders.filter((s) => s.z < d.H); if (d.start[2] > d.H) d.start[2] = d.H; z = Math.min(z, d.H - 1); selLift = -1; ed.change(); renderFloors(); renderLift(); render();
-        } }, '−'));
+      floors.replaceChildren(...d.layers.map((_, k) => h('button', { class: 'btn sm' + (k === z ? ' primary' : ''), 'aria-pressed': String(k === z), onclick: () => { z = k; ed.setSetting('mk-z', z); renderFloors(); render(); } }, String(k + 1))));
+      addFloor.disabled = d.H >= 5;
+      removeFloor.disabled = d.H <= 1;
     }
     // tools
     const pal = h('div', { class: 'mk-lb-pal' });
@@ -807,7 +809,8 @@
         h('i', null, k === 'stair' ? ARROW[stairDir] : TOOL_GLYPH[k]), h('small', null, label))));
     }
     // the selected lift
-    const liftBox = h('div', { class: 'mk-lb-lift' });
+    const liftBox = ed.panel(null);
+    liftBox.classList.add('mk-lb-lift');
     function renderLift() {
       const s = d.sliders[selLift];
       if (!s) { liftBox.replaceChildren(); liftBox.hidden = true; return; }
@@ -815,17 +818,18 @@
       const dimOf = (a) => (a === 'x' ? d.W : a === 'y' ? d.D : d.H);
       const room = (a) => dimOf(a) - 1 - (a === 'x' ? s.x : a === 'y' ? s.y : s.z);
       liftBox.replaceChildren(
-        h('b', null, T('Lift ', 'Lift ') + (selLift + 1)),
+        h('h3', { class: 'mk-tool-h' }, T('Lift ', 'Lift ') + (selLift + 1)),
         ed.seg([['x', T('East–west', 'Oost–west')], ['y', T('North–south', 'Noord–zuid')], ['z', T('Up–down', 'Op–neer')]], s.axis, (v) => { s.axis = v; s.max = Math.max(1, Math.min(s.max, room(v))); s.init = Math.min(s.init, s.max); ed.change(); render(); renderLift(); }),
-        h('label', null, T('Track length ', 'Lengte rails '), ed.choice([1, 2, 3, 4].map((v) => [v, String(v)]), s.max, (v) => { s.max = v; s.init = Math.min(s.init, v); ed.change(); render(); }, T('Track', 'Rails'))),
-        ed.btn(T('Remove lift', 'Lift weghalen'), () => { d.sliders.splice(selLift, 1); selLift = -1; ed.change(); renderLift(); render(); }, 'ghost', 'x'));
+        h('div', { class: 'mk-lb-track' }, h('span', null, T('Track length ', 'Lengte rails ')), ed.choice([1, 2, 3, 4].map((v) => [v, String(v)]), s.max, (v) => { s.max = v; s.init = Math.min(s.init, v); ed.change(); render(); }, T('Track', 'Rails'))),
+        ed.tools(ed.btn(T('Remove lift', 'Lift weghalen'), () => { d.sliders.splice(selLift, 1); selLift = -1; ed.change(); renderLift(); render(); }, 'ghost', 'x')));
     }
     const status = h('p', { class: 'mk-lb-status', 'aria-live': 'polite' });
     ed.onCheck((res) => {
       const rules = res.items.find((i) => i.id === 'rules');
-      if (!rules || rules.state !== 'ok') { status.textContent = ''; return; }
+      if (!rules || rules.state !== 'ok') { status.textContent = ''; status.hidden = true; return; }
       const r = solveBotCached(d);
       status.textContent = r.moves > 0 ? T(`Solvable in ${r.moves} moves: that is the par.`, `Oplosbaar in ${r.moves} zetten: dat is de par.`) : '';
+      status.hidden = !status.textContent;
     });
     const rotBtn = ed.btn('↻', () => { cam = (cam + 1) & 3; d.cam = cam; ed.change(); render(); }, '', null);
     rotBtn.setAttribute('aria-label', T('Rotate the view', 'Draai het beeld'));
@@ -843,9 +847,16 @@
       }
     }
     root.append(h('div', { class: 'mk-lb' },
-      h('div', { class: 'mk-lb-left' }, h('div', { class: 'mk-lb-prevwrap' }, preview, rotBtn), floors, grid,
-        h('p', { class: 'lb-keys mk-lb-tip' }, T('Paint each floor from above. Tap stairs again to turn them; the arrow points up the stairs.', 'Teken elke verdieping van bovenaf. Tik nog eens op een trap om hem te draaien; de pijl wijst de trap op.'))),
-      h('div', { class: 'mk-lb-right' }, pal, liftBox, status)));
+      h('div', { class: 'mk-lb-left' }, h('div', { class: 'mk-lb-prevwrap' }, preview, rotBtn), grid),
+      h('div', { class: 'mk-lb-right' },
+        ed.panel(T('Floors', 'Verdiepingen'),
+          status,
+          floors,
+          ed.tools(addFloor, removeFloor)),
+        ed.panel(T('Paint', 'Tekenen'),
+          ed.hint(T('Paint each floor from above. Tap stairs again to turn them; the arrow points up the stairs.', 'Teken elke verdieping van bovenaf. Tik nog eens op een trap om hem te draaien; de pijl wijst de trap op.')),
+          pal),
+        liftBox)));
     renderFloors(); renderPal(); renderLift(); render();
   }
   const CREATE = {
@@ -857,15 +868,19 @@
     summary: (d) => { const r = botDamaged(d) ? null : solveBotCached(d); return `${d.W}×${d.D}×${d.H}` + (r && r.moves > 0 ? ' · par ' + r.moves : '') + (d.sliders && d.sliders.length ? T(` · ${d.sliders.length} lifts`, ` · ${d.sliders.length} liften`) : ''); },
     thumb: thumbBot,
     css: `
-    .mk-lb { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .mk-lb-left { display: flex; flex-direction: column; gap: 10px; align-items: center; width: min(100%, 420px); justify-self: center; }
+    .mk-lb { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .mk-lb-left { display: flex; flex-direction: column; gap: 14px; align-items: center; width: min(100%, 420px); }
+    @container mk-stage (min-width: 740px) {
+      .mk-lb { display: grid; grid-template-columns: minmax(0, 420px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+      .mk-lb-left { width: 100%; }
+    }
     .mk-lb-prevwrap { position: relative; width: min(100%, 260px); }
     .mk-lb-prevwrap .btn { position: absolute; right: 4px; top: 4px; }
     .mk-lb-prev { aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 14px; background: #E8F3FA; }
     [data-theme="dark"] .mk-lb-prev { background: #182238; }
     .mk-lb-prev svg { width: 100%; height: 100%; display: block; }
-    .mk-lb-floors { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; justify-content: center; }
-    .mk-lb-lbl { font-size: 13px; color: var(--muted); margin-right: 4px; }
+    .mk-lb-floors { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+    .mk-lb-floors .btn { justify-content: center; margin: 0; font-family: var(--round); font-weight: 850; }
     .mk-lb-grid { display: grid; gap: 3px; width: 100%; padding: 6px; box-sizing: border-box; border-radius: 12px; border: 2px solid var(--ill-ink); background: var(--surface-2); touch-action: none; user-select: none; -webkit-user-select: none; }
     .mk-lb-c { aspect-ratio: 1; border-radius: 6px; display: grid; place-items: center; font-size: clamp(13px, 4vw, 20px); font-weight: 800; color: #fff; cursor: pointer; border: 1.5px solid rgba(35, 31, 42, .35); box-sizing: border-box; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
     .mk-lb-c.t-air { background: var(--surface); border-style: dashed; }
@@ -877,7 +892,7 @@
     .mk-lb-tool { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 3px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
     .mk-lb-tool i { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fff; border: 1.5px solid #231F2A; text-shadow: 0 1px 0 rgba(0, 0, 0, .35); }
     .mk-lb-tool small { font-size: 10.5px; line-height: 1.15; text-align: center; }
-    .mk-lb-tool.on { border-color: var(--ink); }
+    .mk-lb-tool.on { border-color: var(--edge); background: var(--hi); color: var(--ill-ink); }
     .mk-lb-tool.t-air i { background: var(--surface); color: var(--ink); text-shadow: none; }
     .mk-lb-c.t-G, .mk-lb-tool.t-G i { background: #4E9F5E; }
     .mk-lb-c.t-S, .mk-lb-c.t-F, .mk-lb-tool.t-S i, .mk-lb-tool.t-F i { background: #8E97A6; }
@@ -889,10 +904,9 @@
     .mk-lb-c.t-2, .mk-lb-c.t-b, .mk-lb-c.t-B, .mk-lb-tool.t-2 i, .mk-lb-tool.t-b i, .mk-lb-tool.t-B i { background: #7B5CC8; }
     .mk-lb-c.t-a, .mk-lb-c.t-b, .mk-lb-tool.t-a i, .mk-lb-tool.t-b i { opacity: .55; border-style: dashed; }
     .mk-lb-tool.t-bot i { background: #F2C641; } .mk-lb-tool.t-lift i { background: #EE8E33; }
-    .mk-lb-right { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 420px; }
-    .mk-lb-lift { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 2px solid #EE8E33; background: var(--surface); }
-    .mk-lb-lift label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-    .mk-lb-status { margin: 0; font-size: 13px; font-weight: 650; color: var(--ok); min-height: 1em; }
+    .mk-lb-right { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 420px; }
+    .mk-lb-track { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 650; }
+    .mk-lb-status { margin: 0; font: 850 15px var(--round); color: var(--ink); }
     `,
   };
 

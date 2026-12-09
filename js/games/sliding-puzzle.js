@@ -145,15 +145,18 @@
       ed.reset(nd);
     }, 'kind');
     const tabs = d.kind === 'num' ? null : ed.seg([['goal', d.kind === 'pic' ? T('Picture', 'Plaatje') : T('Pattern', 'Patroon')], ['start', T('Start', 'Begin')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); show(); });
-    const status = h('div', { class: 'sp-mk-status', 'aria-live': 'polite' });
+    const status = h('p', { class: 'sp-mk-status', 'aria-live': 'polite' });
 
-    /* the goal: a picture to pick, or a colour pattern to paint */
+    /* the goal: a picture to pick, or a colour pattern to paint (the big view on the left, the tools in a panel beside it) */
     const goal = h('div', { class: 'sp-mk-goal' });
+    const goalTools = [];
     let pcells = [];
     if (d.kind === 'pic') {
-      goal.append(h('p', { class: 'pg-note' }, T('Pick the picture to put back together.', 'Kies het plaatje dat weer heel moet.')),
-        h('div', { class: 'sp-mk-pics' }, PICS.map((p, k) => h('button', { type: 'button', class: 'sp-mk-pic' + (k === d.pic ? ' on' : ''), 'aria-pressed': String(k === d.pic), 'aria-label': p[0], title: p[0], style: { backgroundImage: picUrl(k) },
-          onclick: (e) => { d.pic = k; goal.querySelectorAll('.sp-mk-pic').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); ed.change(); render(); } }))));
+      const preview = h('div', { class: 'sp-mk-preview', 'aria-hidden': 'true', style: { backgroundImage: picUrl(d.pic) } });
+      const pics = h('div', { class: 'sp-mk-pics' }, PICS.map((p, k) => h('button', { type: 'button', class: 'sp-mk-pic' + (k === d.pic ? ' on' : ''), 'aria-pressed': String(k === d.pic), 'aria-label': p[0], title: p[0], style: { backgroundImage: picUrl(k) },
+        onclick: (e) => { d.pic = k; pics.querySelectorAll('.sp-mk-pic').forEach((b) => { b.classList.toggle('on', b === e.currentTarget); b.setAttribute('aria-pressed', String(b === e.currentTarget)); }); preview.style.backgroundImage = picUrl(k); ed.change(); render(); } })));
+      goal.append(preview);
+      goalTools.push(ed.hint(T('Pick the picture to put back together.', 'Kies het plaatje dat weer heel moet.')), pics);
     } else if (d.kind === 'col') {
       const pal = h('div', { class: 'sp-mk-pal' }, COLORS.map((c, k) => h('button', { type: 'button', class: k === paint ? 'on' : '', style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (k + 1),
         onclick: (e) => { paint = k; pal.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } })));
@@ -172,17 +175,18 @@
         const el = document.elementFromPoint(e.clientX, e.clientY), c = pcells.indexOf(el && el.closest('button'));
         if (c >= 0 && c < N - 1) setCol(c);
       });
-      goal.append(h('p', { class: 'pg-note' }, T('Paint the pattern to recreate. Tiles of the same colour are interchangeable; the gap stays at the bottom right.', 'Schilder het patroon dat gelegd moet worden. Tegels met dezelfde kleur zijn uitwisselbaar; het gat blijft rechtsonder.')),
-        grid, pal,
-        h('div', { class: 'g-row' }, [['rows', T('Rows', 'Rijen')], ['cols', T('Columns', 'Kolommen')], ['rings', T('Rings', 'Ringen')], ['diag', T('Diagonal', 'Schuin')], ['halves', T('Quarters', 'Kwarten')]].map(([p, label]) =>
-          ed.btn(label, () => { d.cols = patCols(n, p); ed.data.cols = d.cols; ed.change(); render(); }, 'ghost'))));
+      goal.append(grid);
+      goalTools.push(ed.hint(T('Paint the pattern to recreate. Tiles of the same colour are interchangeable; the gap stays at the bottom right.', 'Schilder het patroon dat gelegd moet worden. Tegels met dezelfde kleur zijn uitwisselbaar; het gat blijft rechtsonder.')),
+        pal,
+        ed.tools(...[['rows', T('Rows', 'Rijen')], ['cols', T('Columns', 'Kolommen')], ['rings', T('Rings', 'Ringen')], ['diag', T('Diagonal', 'Schuin')], ['halves', T('Quarters', 'Kwarten')]].map(([p, label]) =>
+          ed.btn(label, () => { d.cols = patCols(n, p); ed.data.cols = d.cols; ed.change(); render(); }, ''))));
     }
     function setCol(c) { if (d.cols[c] === paint) return; d.cols[c] = paint; ed.change(); render(); }
     ed.on(window, 'pointerup', () => { painting = null; });
 
     /* the start: slide like in the game, or swap any two squares */
     const toolSeg = ed.seg([['slide', T('Slide', 'Schuiven')], ['swap', T('Swap', 'Wisselen')]], tool, (v) => { tool = v; sel = -1; ed.setSetting('mk-tool', v); show(); render(); });
-    const toolNote = h('p', { class: 'pg-note sp-mk-note' });
+    const toolNote = ed.hint('');
     const inner = h('div', { class: 'sp-in' });
     const board = h('div', { class: 'sp board sp-mk-board', style: { '--n': n } }, inner);
     const tiles = [];
@@ -220,20 +224,32 @@
       const off = g.filter((t, c) => t && !(d.kind === 'col' ? d.cols[t - 1] === d.cols[c] && c < N - 1 : t === c + 1)).length;
       status.textContent = errs.length ? errs[0] : T(`Solvable · ${off} of ${N - 1} tiles out of place`, `Op te lossen · ${off} van ${N - 1} tegels niet op hun plek`);
     }
-    const startBox = h('div', { class: 'sp-mk-start' },
-      h('div', { class: 'g-row' }, toolSeg),
-      toolNote, board,
-      h('div', { class: 'g-row' },
-        ed.btn(T('Shuffle', 'Schudden'), () => { shuffleStart(d, App.makeRng(App.randomSeed())); ed.data.start = d.start; sel = -1; ed.change(); render(); }, 'ghost', 'restart'),
-        ed.btn(T('Solved', 'Opgelost'), () => { d.start = solvedStart(n); ed.data.start = d.start; sel = -1; ed.change(); render(); }, 'ghost', 'undo')));
+    const startBox = h('div', { class: 'sp-mk-start' }, board);
+    const startPanel = ed.panel(T('Start position', 'Beginstand'),
+      toolSeg,
+      toolNote,
+      ed.tools(
+        ed.btn(T('Shuffle', 'Schudden'), () => { shuffleStart(d, App.makeRng(App.randomSeed())); ed.data.start = d.start; sel = -1; ed.change(); render(); }, '', 'restart'),
+        ed.btn(T('Solved', 'Opgelost'), () => { d.start = solvedStart(n); ed.data.start = d.start; sel = -1; ed.change(); render(); }, '', 'undo')));
+    const goalPanel = d.kind === 'num' ? null : ed.panel(d.kind === 'pic' ? T('Picture', 'Plaatje') : T('Pattern', 'Patroon'), ...goalTools);
     function show() {
       goal.hidden = tab !== 'goal' || d.kind === 'num';
       startBox.hidden = !goal.hidden;
+      startPanel.hidden = startBox.hidden;
+      if (goalPanel) goalPanel.hidden = goal.hidden;
       board.classList.toggle('swap', tool === 'swap');
       toolNote.textContent = tool === 'swap' ? T('Tap two squares to swap them, the gap too. Half of all swaps make a puzzle that can never be solved; the check below tells you.', 'Tik op twee vakjes om ze te wisselen, ook het gat. De helft van alle wissels maakt een puzzel die nooit op te lossen is; de controle hieronder zegt het je.')
         : T('Tap a tile in the row or column of the gap to slide it, like in the game. A start made this way can always be solved.', 'Tik op een tegel in de rij of kolom van het gat om te schuiven, zoals in het spel. Een begin dat je zo maakt is altijd op te lossen.');
     }
-    root.append(h('div', { class: 'sp-mk' }, h('div', { class: 'g-row' }, sizeCh, kindCh, tabs), goal, startBox, status));
+    root.append(h('div', { class: 'sp-mk' },
+      h('div', { class: 'sp-mk-main' }, goal, startBox),
+      h('div', { class: 'sp-mk-side' },
+        ed.panel(T('Puzzle', 'Puzzel'),
+          status,
+          h('div', { class: 'sp-mk-opts' }, sizeCh, kindCh),
+          tabs),
+        goalPanel,
+        startPanel)));
     show(); render();
   }
   function fromSlide(d) {
@@ -264,22 +280,28 @@
     summary: (d) => `${d.n}×${d.n} · ` + (d.kind === 'pic' && PICS[d.pic] ? PICS[d.pic][0] : (MK_KINDS.find(([k]) => k === d.kind) || MK_KINDS[0])[1]),
     thumb: thumbSlide,
     css: `
-    .sp-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
-    .sp-mk-goal, .sp-mk-start { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
-    .sp-mk-goal .pg-note, .sp-mk-note { margin: 0; max-width: 440px; text-align: center; }
-    .sp-mk-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)); gap: 8px; justify-content: center; }
+    .sp-mk { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .sp-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 440px; }
+    .sp-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 440px; }
+    @container mk-stage (min-width: 740px) {
+      .sp-mk { display: grid; grid-template-columns: minmax(0, 440px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .sp-mk-goal, .sp-mk-start { display: flex; flex-direction: column; align-items: center; width: 100%; }
+    .sp-mk-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sp-mk-preview { width: min(100%, 440px); aspect-ratio: 1; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 14px; background-size: cover; box-shadow: 0 4px 0 var(--ill-shadow); }
+    .sp-mk-pics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .sp-mk-pic { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--ill-ink); background-size: cover; cursor: pointer; padding: 0; }
     .sp-mk-pic.on { outline: 3px solid var(--accent); outline-offset: 2px; }
-    .sp-mk-pat { display: grid; gap: 4px; width: min(100%, 260px); aspect-ratio: 1; padding: 6px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 10px; background: var(--p-wood-d); touch-action: none; }
+    .sp-mk-pat { display: grid; gap: 5px; width: min(100%, 440px); aspect-ratio: 1; padding: 6px; box-sizing: border-box; border: 2px solid var(--ill-ink); border-radius: 10px; background: var(--p-wood-d); touch-action: none; }
     .sp-mk-pat button { border: 2px solid var(--ill-ink); border-radius: 6px; padding: 0; cursor: pointer; }
     .sp-mk-pat button.gap { background: color-mix(in srgb, var(--ill-ink) 55%, var(--p-wood-d)); border-style: dashed; cursor: default; }
-    .sp-mk-pal { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .sp-mk-pal { display: flex; flex-wrap: wrap; gap: 8px; }
     .sp-mk-pal button { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ill-ink); cursor: pointer; padding: 0; }
     .sp-mk-pal button.on { outline: 3px solid var(--accent); outline-offset: 2px; }
     .sp-mk-board .sp-t.mk-sel { outline: 3px solid var(--p-yellow); outline-offset: 1px; z-index: 2; }
     .sp-mk-board .sp-t.sp-mk-gap { visibility: hidden; background: none; box-shadow: none; border: 2px dashed color-mix(in srgb, var(--p-cream) 60%, transparent); }
     .sp-mk-board.swap .sp-t.sp-mk-gap { visibility: visible; }
-    .sp-mk-status { font-size: 14px; font-weight: 650; text-align: center; max-width: 440px; }
+    .sp-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .sp-mk-status.bad { color: var(--bad); }
     `,
   };

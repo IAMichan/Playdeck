@@ -975,31 +975,36 @@
       tools.replaceChildren(...TOOLS().map(([k, label]) => h('button', { class: 'mk-rc-tool t-' + k + (tool === k ? ' on' : ''), 'aria-pressed': String(tool === k), onclick: () => { tool = k; ed.setSetting('mk-tool', k); renderTools(); } },
         h('i', { style: { '--c': k === 'target' || k === 'hard' ? COLORS[colour] : '' } }), h('small', null, label))));
     }
-    // the selected piece
-    const selBox = h('div', { class: 'mk-rc-sel' });
+    // the selected piece: its own card with the name, the steppers, the colour and Copy/Remove
+    const selBox = ed.panel(null);
+    selBox.classList.add('mk-rc-sel');
+    const keysHint = h('p', { class: 'mk-hint mk-rc-keys' }, T('Arrows move the selected piece · [ ] turn it · Delete removes it', 'Pijltjes verplaatsen het gekozen stuk · [ ] draaien · Delete haalt het weg'));
     const change = (fn) => () => { if (!sel) return; fn(); ed.change(); render(); renderSel(); };
     const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     function renderSel() {
       const b = sel && sel.b;
+      const head = h('h3', { class: 'mk-tool-h' }, T('Selected piece', 'Gekozen stuk'));
       const swatches = h('div', { class: 'mk-rc-cols' }, COLORS.map((c, i) => h('button', { class: 'mk-rc-col' + ((b ? b.c : colour) === i ? ' on' : ''), style: { background: c }, 'aria-label': T('Colour ', 'Kleur ') + (i + 1),
         onclick: () => { colour = i; if (b && b.k !== 'steel') { b.c = i; ed.change(); render(); } renderSel(); renderTools(); } })));
-      if (!sel) { selBox.replaceChildren(h('p', { class: 'mk-rc-tip' }, T('Tap a piece to select it, drag to move it.', 'Tik op een stuk om het te kiezen, sleep om het te verplaatsen.')), swatches); return; }
+      if (!sel) { selBox.replaceChildren(head, ed.hint(T('Tap a piece to select it, drag to move it.', 'Tik op een stuk om het te kiezen, sleep om het te verplaatsen.')), swatches, keysHint); return; }
       if (!b) {
-        selBox.replaceChildren(h('b', null, T('Portal', 'Portaal')), h('p', { class: 'mk-rc-tip' }, T('Drag both ends. The ball comes out of the other end in the same direction.', 'Sleep beide kanten. De bal komt in dezelfde richting uit de andere kant.')),
-          h('div', { class: 'g-row' }, ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x')));
+        selBox.replaceChildren(head, h('p', { class: 'mk-rc-name' }, T('Portal', 'Portaal')), ed.hint(T('Drag both ends. The ball comes out of the other end in the same direction.', 'Sleep beide kanten. De bal komt in dezelfde richting uit de andere kant.')),
+          ed.tools(ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x')), keysHint);
         return;
       }
-      const row = (label, minus, plus) => h('div', { class: 'mk-rc-row' }, h('span', null, label), ed.btn('−', change(minus)), ed.btn('+', change(plus)));
+      const row = (label, value, minus, plus) => h('div', { class: 'mk-rc-row' }, h('span', null, label), h('b', null, value), ed.btn('−', change(minus)), ed.btn('+', change(plus)));
       selBox.replaceChildren(...[
-        h('b', null, b.t === 'w' ? T('Wedge', 'Wig') : b.k === 'steel' ? T('Steel', 'Staal') : b.k === 'hard' ? T('Tough block (2 hits)', 'Stevig blok (2 treffers)') : T('Block', 'Blok')),
-        row(T('Turn', 'Draai'), () => { b.a = ((b.a || 0) - 15 + 540) % 360 - 180; }, () => { b.a = ((b.a || 0) + 15 + 540) % 360 - 180; }),
-        b.t === 'w' ? row(T('Size', 'Grootte'), () => { b.s = lim(b.s - 10, 20, 120); }, () => { b.s = lim(b.s + 10, 20, 120); })
-          : row(T('Length', 'Lengte'), () => { b.w = lim(b.w - 10, 10, 320); }, () => { b.w = lim(b.w + 10, 10, 320); }),
-        b.t === 'w' ? null : row(T('Thickness', 'Dikte'), () => { b.h = lim(b.h - 4, 8, 320); }, () => { b.h = lim(b.h + 4, 8, 320); }),
+        head,
+        h('p', { class: 'mk-rc-name' }, b.t === 'w' ? T('Wedge', 'Wig') : b.k === 'steel' ? T('Steel', 'Staal') : b.k === 'hard' ? T('Tough block (2 hits)', 'Stevig blok (2 treffers)') : T('Block', 'Blok')),
+        row(T('Turn', 'Draai'), `${b.a || 0}°`, () => { b.a = ((b.a || 0) - 15 + 540) % 360 - 180; }, () => { b.a = ((b.a || 0) + 15 + 540) % 360 - 180; }),
+        b.t === 'w' ? row(T('Size', 'Grootte'), b.s, () => { b.s = lim(b.s - 10, 20, 120); }, () => { b.s = lim(b.s + 10, 20, 120); })
+          : row(T('Length', 'Lengte'), b.w, () => { b.w = lim(b.w - 10, 10, 320); }, () => { b.w = lim(b.w + 10, 10, 320); }),
+        b.t === 'w' ? null : row(T('Thickness', 'Dikte'), b.h, () => { b.h = lim(b.h - 4, 8, 320); }, () => { b.h = lim(b.h + 4, 8, 320); }),
         b.k === 'steel' ? null : swatches,
-        h('div', { class: 'g-row' },
-          ed.btn(T('Copy', 'Kopie'), change(() => { if (d.b.length >= MAX_ITEMS) return; const c = Object.assign({}, b, { x: clampX(b.x + 20), y: clampY(b.y + 20) }); d.b.push(c); sel = { b: c }; }), 'ghost', 'copy'),
-          ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x'))].filter(Boolean));
+        ed.tools(
+          ed.btn(T('Copy', 'Kopie'), change(() => { if (d.b.length >= MAX_ITEMS) return; const c = Object.assign({}, b, { x: clampX(b.x + 20), y: clampY(b.y + 20) }); d.b.push(c); sel = { b: c }; }), '', 'copy'),
+          ed.btn(T('Remove', 'Weghalen'), change(() => remove(sel)), 'ghost', 'x')),
+        keysHint].filter(Boolean));
     }
     ed.keys((e) => {
       if (!sel) return;
@@ -1015,8 +1020,9 @@
     });
     root.append(h('div', { class: 'mk-rc' },
       h('div', { class: 'mk-rc-left' }, wrap),
-      h('div', { class: 'mk-rc-right' }, tools, selBox,
-        h('p', { class: 'rc-keys' }, T('Arrows move the selected piece · [ ] turn it · Delete removes it', 'Pijltjes verplaatsen het gekozen stuk · [ ] draaien · Delete haalt het weg')))));
+      h('div', { class: 'mk-rc-right' },
+        ed.panel(T('Pieces', 'Stukken'), tools, ed.hint(T('Pick a piece, then tap the board to put it down.', 'Kies een stuk en tik dan op het bord om het neer te zetten.'))),
+        selBox)));
     renderTools(); renderSel(); render();
   }
   const CREATE = {
@@ -1027,29 +1033,34 @@
     summary: (d) => { const n = d.b.filter((b) => b.k !== 'steel').length; return T(`${n} ${n === 1 ? 'block' : 'blocks'}`, `${n} ${n === 1 ? 'blok' : 'blokken'}`) + (d.p.length ? T(` · ${d.p.length} ${d.p.length === 1 ? 'portal' : 'portals'}`, ` · ${d.p.length} ${d.p.length === 1 ? 'portaal' : 'portalen'}`) : ''); },
     thumb: thumbLevel,
     css: `
-    .mk-rc { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .mk-rc-left { width: min(100%, 400px); justify-self: center; }
+    .mk-rc { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .mk-rc-left { width: 100%; max-width: 400px; }
     .mk-rc-wrap { cursor: pointer; }
     .mk-rc-wrap canvas { width: 100%; display: block; touch-action: none; }
-    .mk-rc-right { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 400px; }
-    .mk-rc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .mk-rc-tool { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; border: 2px solid transparent; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; }
-    .mk-rc-tool.on { border-color: var(--ink); }
+    .mk-rc-right { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 400px; }
+    @container mk-stage (min-width: 680px) {
+      .mk-rc { display: grid; grid-template-columns: minmax(0, 400px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .mk-rc-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .mk-rc-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 62px; padding: 8px 4px; border-radius: var(--r-sm); border: 2px solid var(--edge); background: var(--surface-2); color: var(--ink); box-shadow: var(--toy-sm); font: inherit; cursor: pointer; transition: transform .08s, box-shadow .08s; }
+    .mk-rc-tool:active { transform: translateY(2px); box-shadow: none; }
+    .mk-rc-tool.on { background: var(--hi); color: var(--hi-ink); }
     .mk-rc-tool i { width: 34px; height: 12px; border-radius: 3px; border: 2px solid #231F2A; background: var(--c); }
     .mk-rc-tool.t-hard i { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .7); }
     .mk-rc-tool.t-steel i { background: #5E6B82; height: 8px; }
     .mk-rc-tool.t-wedge i { width: 0; height: 0; border-radius: 0; border: 0; border-left: 14px solid #5E6B82; border-top: 14px solid transparent; background: none; }
     .mk-rc-tool.t-portal i { width: 16px; height: 16px; border-radius: 50%; background: #2E9C9A; }
-    .mk-rc-tool.t-erase i { width: 16px; height: 16px; border-radius: 4px; background: var(--surface); border-style: dashed; }
-    .mk-rc-tool small { font-size: 11px; }
-    .mk-rc-sel { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; border: 2px solid var(--line-2); background: var(--surface); }
+    .mk-rc-tool.t-erase i { width: 16px; height: 16px; border-radius: 4px; background: var(--surface); border-style: dashed; border-color: var(--ink-2); }
+    .mk-rc-tool small { font: 750 12px/1.1 var(--round); }
+    .mk-rc-name { margin: 0; font: 850 15px var(--round); color: var(--ink); }
     .mk-rc-row { display: flex; align-items: center; gap: 6px; font-size: 14px; }
-    .mk-rc-row span { flex: 1; }
+    .mk-rc-row span { flex: 1; color: var(--ink-2); }
+    .mk-rc-row b { min-width: 44px; text-align: right; font: 800 14px var(--round); font-variant-numeric: tabular-nums; }
     .mk-rc-row .btn { min-width: 44px; font-size: 18px; }
-    .mk-rc-cols { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mk-rc-col { width: 32px; height: 32px; border-radius: 8px; border: 2px solid #231F2A; cursor: pointer; padding: 0; }
+    .mk-rc-cols { display: grid; grid-template-columns: repeat(8, minmax(0, 34px)); gap: 6px; padding: 3px 0; }
+    .mk-rc-col { width: 100%; aspect-ratio: 1; border-radius: 8px; border: 2px solid #231F2A; cursor: pointer; padding: 0; }
     .mk-rc-col.on { outline: 3px solid var(--accent); outline-offset: 2px; }
-    .mk-rc-tip { margin: 0; font-size: 13px; color: var(--muted); }
+    @media (pointer: coarse) { .mk-rc-keys { display: none; } }
     `,
   };
 

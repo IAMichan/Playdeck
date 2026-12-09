@@ -139,20 +139,20 @@ test('word-spies: an own word list is checked, edited and dealt on the grid', as
   expect((await check(page, 'word-spies', { v: 1 })).ok).toBe(false); // damaged
 
   await openEditor(page, 'word-spies', list);
-  await expect(page.locator('.ws-mk-row')).toHaveCount(30);
+  await expect(page.locator('.wsp-mk-row')).toHaveCount(30);
   await expect(rules(page)).toHaveClass(/ok/);
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await page.locator('.ws-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
-  await expect(page.locator('.ws-mk-count')).toContainText('24 words');
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await page.locator('.wsp-mk-row').first().getByRole('button', { name: /^Remove/ }).click();
+  await expect(page.locator('.wsp-mk-count')).toContainText('24 words');
   await expect(rules(page)).toHaveClass(/fail/);
   // reorder: the second word moves up
-  const second = await page.locator('.ws-mk-row input').nth(1).inputValue();
-  await page.locator('.ws-mk-row').nth(1).getByRole('button', { name: 'Move up' }).click();
-  await expect(page.locator('.ws-mk-row input').first()).toHaveValue(second);
+  const second = await page.locator('.wsp-mk-row input').nth(1).inputValue();
+  await page.locator('.wsp-mk-row').nth(1).getByRole('button', { name: 'Move up' }).click();
+  await expect(page.locator('.wsp-mk-row input').first()).toHaveValue(second);
 
   await playLink(page, 'word-spies', list, 'Spy words');
   await expect(page.locator('.ws-grid .ws-card')).toHaveCount(25);

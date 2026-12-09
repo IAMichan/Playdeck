@@ -350,21 +350,29 @@
     const pal = h('div', { class: 'sc-ed-pal' }, KIND_IDS.map((k) => h('button', { class: 'sc-ed-kind', type: 'button', onclick: () => addPiece(k) },
       h('span', { class: 'sc-ed-sw sc-ed-sw-' + k, style: { background: KINDS[k].c } }), h('span', null, KINDS[k].name))));
     const view = h('div', { class: 'sc-ed-view' });
-    const selName = h('span', { class: 'sc-ed-selname' });
-    const bRotL = ed.btn('', () => turn(-15), 'ghost', 'undo'), bRotR = ed.btn('', () => turn(15), 'ghost', 'restart');
+    const selName = h('p', { class: 'sc-ed-selname' });
+    const bRotL = ed.btn(T('Left', 'Linksom'), () => turn(-15), '', 'undo'), bRotR = ed.btn(T('Right', 'Rechtsom'), () => turn(15), '', 'restart');
     bRotL.setAttribute('aria-label', T('Rotate left', 'Draai linksom')); bRotR.setAttribute('aria-label', T('Rotate right', 'Draai rechtsom'));
-    const bCopy = ed.btn(T('Copy', 'Kopie'), () => copy(), 'ghost', 'copy');
+    const bCopy = ed.btn(T('Copy', 'Kopie'), () => copy(), '', 'copy');
     const bDel = ed.btn(T('Delete', 'Weg'), () => del(), 'ghost', 'x');
-    const selRow = h('div', { class: 'g-row sc-ed-sel' }, selName, bRotL, bRotR, bCopy, bDel);
-    const info = h('div', { class: 'sc-ed-info' });
-    root.append(pal, selRow, view, info,
-      h('div', { class: 'g-row' },
-        ed.toggle(T('Snap', 'Uitlijnen'), snap, (v) => { snap = v; ed.setSetting('snap', v); }),
-        ed.btn(T('Flag', 'Vlag'), () => addFlag(), '', 'flag'),
-        ed.btn(T('Original course', 'Originele baan'), () => replace(ORIGINAL(), T('Start from the original course?', 'Beginnen met de originele baan?')), '', 'restart'),
-        ed.btn(T('Empty', 'Leeg'), () => replace(Object.assign({}, d, { flags: [], p: [] }), T('Remove all scrap?', 'Al het schroot weghalen?')), 'ghost', 'erase')),
-      h('div', { class: 'sc-hint' }, T('Drag scrap to move it, the round handles to turn or resize it, and empty sky to scroll. Drag the golden top to set the height. Then climb it yourself with Test.',
-        'Sleep schroot om het te verplaatsen, de ronde knoppen om het te draaien of te vergroten, en lege lucht om te scrollen. Sleep de gouden top om de hoogte te kiezen. Beklim hem daarna zelf met Testen.')));
+    const selTools = ed.tools(bRotL, bRotR, bCopy, bDel);
+    const selRow = ed.panel(T('Selected', 'Gekozen'), selName, selTools);
+    selRow.classList.add('sc-ed-sel');
+    const info = h('p', { class: 'sc-ed-info' });
+    root.append(h('div', { class: 'sc-ed' },
+      h('div', { class: 'sc-ed-left' }, view),
+      h('div', { class: 'sc-ed-side' },
+        selRow,
+        ed.panel(T('Add scrap', 'Schroot toevoegen'), pal),
+        ed.panel(T('Course', 'Baan'),
+          info,
+          ed.hint(T('Drag scrap to move it, the round handles to turn or resize it, and empty sky to scroll. Drag the golden top to set the height. Then climb it yourself with Test.',
+            'Sleep schroot om het te verplaatsen, de ronde knoppen om het te draaien of te vergroten, en lege lucht om te scrollen. Sleep de gouden top om de hoogte te kiezen. Beklim hem daarna zelf met Testen.')),
+          ed.tools(
+            ed.btn(T('Flag', 'Vlag'), () => addFlag(), '', 'flag'),
+            ed.btn(T('Empty', 'Leeg'), () => replace(Object.assign({}, d, { flags: [], p: [] }), T('Remove all scrap?', 'Al het schroot weghalen?')), 'ghost', 'erase')),
+          ed.tools(ed.btn(T('Original course', 'Originele baan'), () => replace(ORIGINAL(), T('Start from the original course?', 'Beginnen met de originele baan?')), '', 'restart')),
+          ed.toggle(T('Snap', 'Uitlijnen'), snap, (v) => { snap = v; ed.setSetting('snap', v); })))));
     const main = ed.canvas(W, H, view);
     main.wrap.classList.add('sc-ed-main');
     const mini = ed.canvas(36, H, view);
@@ -438,6 +446,7 @@
       bRotL.hidden = bRotR.hidden = !piece || d.p[sel.i][0] === 'tire';
       bCopy.hidden = !piece;
       bDel.hidden = !(piece || (sel && sel.t === 'flag'));
+      selTools.hidden = bDel.hidden;
       info.textContent = T(`Top at ${Math.round(d.top / 10)} m · ${d.p.length} pieces · ${d.flags.length} flags`, `Top op ${Math.round(d.top / 10)} m · ${d.p.length} stukken · ${d.flags.length} vlaggen`);
     }
 
@@ -604,24 +613,30 @@
     thumb: thumbCourse,
     options: (d) => ({ mode: d.flags && d.flags.length ? 'flags' : 'hard' }),
     css: `
-    .sc-ed-pal { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; width: 100%; max-width: 560px; }
-    .sc-ed-kind { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
-    .sc-ed-kind:active { transform: translateY(1px); }
-    .sc-ed-sw { display: inline-block; width: 16px; height: 12px; border: 1.5px solid ${INK}; border-radius: 3px; }
+    .sc-ed { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .sc-ed-left { display: flex; justify-content: center; width: 100%; max-width: 470px; }
+    .sc-ed-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    @container mk-stage (min-width: 700px) {
+      .sc-ed { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .sc-ed-pal { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+    .sc-ed-kind { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: var(--r-sm); border: 2px solid var(--edge); background: var(--surface-2); color: var(--ink); box-shadow: var(--toy-sm); font: 750 13px var(--round); cursor: pointer; white-space: nowrap; transition: transform .08s, box-shadow .08s; }
+    .sc-ed-kind:active { transform: translateY(2px); box-shadow: none; }
+    .sc-ed-sw { display: inline-block; flex: none; width: 16px; height: 12px; border: 1.5px solid ${INK}; border-radius: 3px; }
     .sc-ed-sw-plank, .sc-ed-sw-blue, .sc-ed-sw-purple { width: 20px; height: 6px; }
     .sc-ed-sw-pipe { width: 6px; height: 18px; }
     .sc-ed-sw-tire { width: 15px; height: 15px; border-radius: 50%; }
     .sc-ed-sw-barrel, .sc-ed-sw-fridge { width: 11px; height: 16px; }
-    .sc-ed-sel { height: 36px; flex-wrap: nowrap; gap: 4px; }
-    .sc-ed-sel .btn { flex: none; padding: 0 9px; }
-    .sc-ed-sel.none .sc-ed-selname { color: var(--muted); font-weight: 500; }
-    .sc-ed-selname { font-size: 13.5px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sc-ed-sel .mk-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sc-ed-side .mk-tools .btn svg { flex: none; }
+    .sc-ed-selname { margin: 0; font: 850 15px var(--round); color: var(--ink); }
+    .sc-ed-sel.none .sc-ed-selname { font: 400 13px/1.45 var(--font); color: var(--muted); }
     .sc-ed-view { display: flex; gap: 8px; width: 100%; max-width: min(470px, calc((100vh - 170px) * 360 / 560 + 52px)); min-width: min(100%, 260px); }
     .sc-ed-view .canvas-wrap { max-width: none; border: 2px solid var(--ill-ink); border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; }
     .sc-ed-main { flex: 1 1 auto; min-width: 0; cursor: grab; }
     .sc-ed-mini { flex: 0 0 40px; width: 40px; cursor: pointer; }
     .sc-ed-mini canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-    .sc-ed-info { font-size: 12.5px; color: var(--muted); }
+    .sc-ed-info { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     `,
   };
 

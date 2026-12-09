@@ -270,42 +270,45 @@
         h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
           h('button', { class: 'btn danger', onclick: () => { d.words.length = 0; changed(); render(); close(); } }, T('Remove all', 'Alles weghalen')))]);
     }
-    const empty = h('p', { class: 'pg-note' }, T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
+    const empty = ed.hint(T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
     const wrap = h('div', { class: P });
     if (cfg.top) cfg.top(wrap);
-    wrap.append(
-      h('p', { class: 'pg-note' }, cfg.note),
-      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, 'primary', 'plus')),
-      h('div', { class: 'g-row ' + P + '-acts' }, ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'), ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, 'ghost'), ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
-      count, empty, list);
+    wrap.append(ed.panel(T('Words', 'Woorden'),
+      count,
+      ed.hint(cfg.note),
+      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, '', 'plus')),
+      ed.tools(
+        ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'),
+        ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, ''),
+        ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
+      empty, list));
     root.append(wrap);
     render();
     changed();
   }
   const wordsCss = (P) => `
-    .${P} { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .${P} { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; margin: 0 auto; }
     .${P}-add { display: flex; gap: 8px; }
     .${P}-add .input { min-width: 0; }
-    .${P}-add .btn { flex: none; }
-    .${P}-acts { justify-content: flex-start; }
-    .${P}-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .${P}-add .btn { flex: none; height: auto; }
+    .${P}-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .${P}-count.bad { color: var(--bad); }
-    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .${P}-list:empty { display: none; }
     .${P}-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 34px 34px 34px; align-items: center; gap: 4px; }
     .${P}-row .input { height: 40px; }
     .${P}-row.bad .input { border-color: var(--bad); }
     .${P}-row .icon-btn { width: 34px; height: 34px; }
     .${P}-row .icon-btn:disabled { opacity: .3; }
     .${P}-up svg { transform: rotate(180deg); }
-    .${P}-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .${P}-n { font: 800 13px var(--round); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
     .${P}-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
     .${P}-err:empty { display: none; }
     .${P}-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; margin: 10px 0; }
-    .${P}-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
   `;
 
   /* Word Spies: data { v: 1, words: [25 to 400 words] }; every game deals 25 of them, the key follows from the seed. */
-  const WSM = { min: 25, max: 400, len: 14, cls: 'ws-mk',
+  const WSM = { min: 25, max: 400, len: 14, cls: 'wsp-mk',
     re: /^[\p{L}][\p{L}\p{M}'’ -]*$/u,
     reMsg: () => T('Only letters, spaces, hyphens and apostrophes.', 'Alleen letters, spaties, streepjes en apostrofs.'),
     placeholder: T('A word, e.g. Lighthouse', 'Een woord, bijv. Vuurtoren'),
@@ -325,7 +328,7 @@
       for (let i = 0; i < 25; i++) s += `<rect x="${5 + (i % 5) * 7.8}" y="${5 + ((i / 5) | 0) * 7.8}" width="6.4" height="6.4" rx="1.4" fill="${i === 7 ? '#D6453D' : i === 16 ? '#3A78C9' : '#FBF6EA'}" stroke="#231F2A" stroke-width="1"/>`;
       return s;
     },
-    css: wordsCss('ws-mk'),
+    css: wordsCss(WSM.cls),
   };
 
   App.register({

@@ -16,6 +16,10 @@ places to see what changed:
 
 ### Added
 
+- Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
+  Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
+  `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
+  layouts (see "Make your own" in docs/game-contract.md). Every built-in editor uses them.
 - Tutorials: a game can declare an optional `tutorial` (steps with bilingual text, an optional `target` with a coach
   mark and an optional `waitFor`, plus fixed `options` and `seed` for the practice round). The first open offers
   "Show me" or "Skip"; the help dialog replays it; completion is remembered per profile. New `ctx.tutorialStep(name)`,

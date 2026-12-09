@@ -662,8 +662,8 @@
         box.append(
           h('div', { class: 'mk-er-field' }, h('span', null, T('The order on the console (3 to 10)', 'De volgorde op de console (3 tot 10)')), chips),
           h('div', { class: 'mk-er-glyphs' }, GL.map((g, k) => h('button', { type: 'button', class: 'er-gb', 'aria-label': g[1], onclick: () => { if (c.seq.length >= 10) return App.toast(T('At most 10 symbols', 'Hoogstens 10 symbolen')); c.seq.push(k); App.sfx.tap(); ed.change(); drawSeq(); } }, glyphEl(k), h('small', null, g[1])))),
-          h('div', { class: 'g-row' },
-            ed.btn(T('Undo', 'Terug'), () => { c.seq.pop(); ed.change(); drawSeq(); }, 'ghost', 'undo'),
+          ed.tools(
+            ed.btn(T('Undo', 'Terug'), () => { c.seq.pop(); ed.change(); drawSeq(); }, '', 'undo'),
             ed.btn(T('Clear', 'Wissen'), () => { c.seq.length = 0; ed.change(); drawSeq(); }, 'ghost', 'erase')),
           roomSelect(c, i, T('The screen with the order hangs in', 'Het scherm met de volgorde hangt in')));
       } else if (c.t === 'fuse') {
@@ -693,11 +693,10 @@
         return h('div', { class: 'mk-er-note' }, h('div', { class: 'mk-er-nh' }, icon('note'), title,
           h('button', { type: 'button', class: 'icon-btn', 'aria-label': T('Remove note', 'Briefje weg'), onclick: () => { r.notes.splice(k, 1); ed.change(); renderMap(); renderPanel(); } }, App.icon('x'))), text);
       }));
-      return h('div', { class: 'mk-er-sec' },
-        h('h3', null, T('Notes in this room', 'Briefjes in deze kamer')),
-        h('p', { class: 'pg-note' }, T('Clues, hints or a red herring. Players read them by searching the room.', 'Aanwijzingen, hints of een dwaalspoor. Spelers lezen ze door de kamer te doorzoeken.')),
-        list,
-        r.notes.length < 4 ? ed.btn(T('Add note', 'Briefje erbij'), () => { r.notes.push({ title: '', text: '' }); ed.change(); renderMap(); renderPanel(); const t = panel.querySelectorAll('.mk-er-note textarea'); if (t.length) t[t.length - 1].focus(); }, '', 'plus') : null);
+      return ed.panel(T('Notes in this room', 'Briefjes in deze kamer'),
+        ed.hint(T('Clues, hints or a red herring. Players read them by searching the room.', 'Aanwijzingen, hints of een dwaalspoor. Spelers lezen ze door de kamer te doorzoeken.')),
+        r.notes.length ? list : null,
+        r.notes.length < 4 ? ed.tools(ed.btn(T('Add note', 'Briefje erbij'), () => { r.notes.push({ title: '', text: '' }); ed.change(); renderMap(); renderPanel(); const t = panel.querySelectorAll('.mk-er-note textarea'); if (t.length) t[t.length - 1].focus(); }, '', 'plus')) : null);
     }
     function renderPanel() {
       const i = cur, r = d.rooms[i];
@@ -706,22 +705,20 @@
       const types = h('div', { class: 'mk-er-types', role: 'group', 'aria-label': T('Kind of lock', 'Soort slot') }, CUSTOM_T.map((t) => h('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(t === r.lock.t),
         onclick: () => { if (t === r.lock.t) return; r.lock = newLock(t, i); App.sfx.tap(); ed.change(); renderMap(); renderPanel(); } }, icon(TYPE_ICON[t]), TYPE_LABEL[t])));
       panel.replaceChildren(
-        h('div', { class: 'mk-er-sec' },
-          h('h3', null, T(`Room ${i + 1}`, `Kamer ${i + 1}`)),
+        ed.panel(T(`Room ${i + 1}`, `Kamer ${i + 1}`),
           field(T('Kind of room', 'Soort kamer'), kind)),
-        h('div', { class: 'mk-er-sec' },
-          h('h3', null, i === n - 1 ? T('The lock on the exit door', 'Het slot op de uitgang') : T(`The lock on the door to room ${i + 2}`, `Het slot op de deur naar kamer ${i + 2}`)),
+        ed.panel(i === n - 1 ? T('The lock on the exit door', 'Het slot op de uitgang') : T(`The lock on the door to room ${i + 2}`, `Het slot op de deur naar kamer ${i + 2}`),
           types, lockBody(i)),
         notesBody(i));
     }
     const mins = [5, 8, 10, 12, 15, 20, 25, 30];
     if (!mins.includes(d.min)) mins.push(d.min), mins.sort((a, b) => a - b);
     const story = h('textarea', { class: 'input mk-er-text', rows: 2, maxlength: 300, placeholder: T('The door slams shut behind you…', 'De deur slaat achter je dicht…'), 'aria-label': T('Story', 'Verhaal'), oninput: () => { d.story = story.value; ed.change(); } }, d.story || '');
-    const house = h('div', { class: 'mk-er-sec' },
-      h('div', { class: 'g-row' }, ed.choice(mins.map((m) => [m, T(m + ' minutes', m + ' minuten')]), d.min, (v) => { d.min = +v; ed.change(); }, T('Time', 'Tijd'))),
-      field(T('Story (optional)', 'Verhaal (optioneel)'), story),
-      h('p', { class: 'pg-note' }, T('Players walk from room 1 to the exit. Every room has a lock that opens the next door. Custom rooms are played alone, on one device. Play it out with Test to share it.', 'Spelers lopen van kamer 1 naar de uitgang. Elke kamer heeft een slot dat de volgende deur opent. Eigen kamers speel je alleen, op één toestel. Speel hem uit met Testen om hem te delen.')));
-    root.append(h('div', { class: 'mk-er' }, h('div', { class: 'mk-er-side' }, house, map), panel));
+    const house = ed.panel(T('Story and time', 'Verhaal en tijd'),
+      ed.hint(T('Players walk from room 1 to the exit. Every room has a lock that opens the next door. Custom rooms are played alone, on one device. Play it out with Test to share it.', 'Spelers lopen van kamer 1 naar de uitgang. Elke kamer heeft een slot dat de volgende deur opent. Eigen kamers speel je alleen, op één toestel. Speel hem uit met Testen om hem te delen.')),
+      h('div', { class: 'mk-er-field' }, h('span', null, T('Time', 'Tijd')), ed.choice(mins.map((m) => [m, T(m + ' minutes', m + ' minuten')]), d.min, (v) => { d.min = +v; ed.change(); }, T('Time', 'Tijd'))),
+      field(T('Story (optional)', 'Verhaal (optioneel)'), story));
+    root.append(h('div', { class: 'mk-er' }, h('div', { class: 'mk-er-side' }, map, house), panel));
     renderMap(); renderPanel();
   }
 
@@ -737,16 +734,17 @@
     summary: (d) => { const n = Array.isArray(d.rooms) ? d.rooms.length : 0; return T(`${n} rooms · ${n} locks · ${d.min} min`, `${n} kamers · ${n} sloten · ${d.min} min`); },
     thumb: thumbRoom,
     css: `
-    .mk-er { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px; margin: 0 auto; }
-    .mk-er-side, .mk-er-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .mk-er { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .mk-er-side, .mk-er-panel { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    @container mk-stage (min-width: 740px) {
+      .mk-er { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); align-items: start; gap: 22px; max-width: none; }
+    }
     .mk-er-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-    @media (max-width: 420px) { .mk-er-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @container (max-width: 440px) { .mk-er-types { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .mk-er-types .btn { justify-content: center; margin: 0; padding-left: 8px; padding-right: 8px; }
-    .mk-er-types .btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+    .mk-er-types .btn[aria-pressed="true"] { background: var(--hi); color: var(--ill-ink); border-color: var(--edge); }
     .mk-er-two { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-    .mk-er-sec { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-    .mk-er-sec h3 { margin: 0; font-size: 15px; }
-    .mk-er-map { display: grid; gap: 6px; padding: 6px; border-radius: var(--r); background: var(--p-navy); }
+    .mk-er-map { display: grid; gap: 6px; padding: 6px; border-radius: var(--r); border: 2px solid var(--edge); background: var(--p-navy); box-shadow: var(--toy-sm); }
     .mk-er-room { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 92px; padding: 10px 10px 8px; border-radius: 8px; border: 3px solid var(--ill-ink); color: var(--ill-ink); font: inherit; text-align: left; cursor: pointer; min-width: 0; }
     .mk-er-room.fl-wood { background: color-mix(in srgb, var(--p-wood) 55%, var(--p-paper)); }
     .mk-er-room.fl-tile { background: var(--p-paper); }
@@ -758,6 +756,7 @@
     .mk-er-no { position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--ill-ink); color: var(--p-paper); font-size: 12px; font-weight: 800; }
     .mk-er-field { display: flex; flex-direction: column; gap: 4px; }
     .mk-er-field > span { font-size: 13px; font-weight: 650; }
+    .mk-er-field > .choice { align-self: flex-start; }
     .mk-er-field > small { color: var(--muted); font-size: 12px; line-height: 1.4; }
     .mk-er-field .input { margin: 0; }
     .mk-er-text { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.4; }

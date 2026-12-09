@@ -154,16 +154,19 @@
     }
     const lang = ed.seg([['en', LANG_NAME().en], ['nl', LANG_NAME().nl]], d.lang, (v) => { d.lang = v; ed.change(); paint(); });
     const mode = ed.seg([['std', T('Classic', 'Klassiek')], ['strict', T('Strict', 'Streng')]], d.mode, (v) => { d.mode = v; ed.change(); });
-    const random = ed.btn(T('Surprise me', 'Verras me'), () => { d.word = ed.pick(lists(d.lang).answers); input.value = d.word; ed.change(); paint(); }, 'ghost', 'restart');
+    const random = ed.btn(T('Surprise me', 'Verras me'), () => { d.word = ed.pick(lists(d.lang).answers); input.value = d.word; ed.change(); paint(); }, '', 'restart');
     root.append(h('div', { class: 'll-mk' },
-      h('p', { class: 'pg-note' }, T('Pick the five-letter combination. It must be a real word from the word list, because players can only try real words.', 'Kies de combinatie van vijf letters. Het moet een echt woord uit de woordenlijst zijn, want spelers kunnen alleen echte woorden proberen.')),
-      h('div', { class: 'll-mk-label' }, T('Language', 'Taal')), h('div', { class: 'g-row' }, lang),
-      h('div', { class: 'll-mk-label' }, T('Secret word', 'Geheim woord')),
-      h('div', { class: 'letter-lock ll-mk-lock' }, h('div', { class: 'letter-lock-plate' }, h('div', { class: 'letter-lock-row ll-mk-row' }, dials))),
-      h('div', { class: 'll-mk-word' }, input, random),
-      status,
-      h('div', { class: 'll-mk-label' }, T('Mode', 'Modus')), h('div', { class: 'g-row' }, mode),
-      h('p', { class: 'pg-note' }, T('Strict: pins must stay put and ring letters must be used again.', 'Streng: pinnen blijven staan en ringletters moet je opnieuw gebruiken.'))));
+      h('div', { class: 'll-mk-main' },
+        h('div', { class: 'letter-lock ll-mk-lock' }, h('div', { class: 'letter-lock-plate' }, h('div', { class: 'letter-lock-row ll-mk-row' }, dials))),
+        input),
+      h('div', { class: 'll-mk-side' },
+        ed.panel(T('Secret word', 'Geheim woord'),
+          status,
+          ed.hint(T('Pick the five-letter combination. It must be a real word from the word list, because players can only try real words.', 'Kies de combinatie van vijf letters. Het moet een echt woord uit de woordenlijst zijn, want spelers kunnen alleen echte woorden proberen.')),
+          ed.tools(random)),
+        ed.panel(T('Language', 'Taal'), lang),
+        ed.panel(T('Mode', 'Modus'), mode,
+          ed.hint(T('Strict: pins must stay put and ring letters must be used again.', 'Streng: pinnen blijven staan en ringletters moet je opnieuw gebruiken.'))))));
     paint();
   }
   const CREATE = {
@@ -180,17 +183,20 @@
       '<rect x="5" y="19" width="38" height="21" rx="5" fill="#F2C641" stroke="#231F2A" stroke-width="2"/>' +
       [0, 1, 2, 3, 4].map((i) => `<rect x="${8 + i * 6.6}" y="24" width="5.4" height="11" rx="1.4" fill="${d && d.mode === 'strict' && i === 2 ? '#2E9C9A' : '#FBF6EA'}" stroke="#231F2A" stroke-width="1.2"/>`).join(''),
     css: `
-    .ll-mk { display: flex; flex-direction: column; gap: 8px; width: min(100%, 440px); }
-    .ll-mk .pg-note { margin: 0; }
-    .ll-mk-label { font-size: 13px; font-weight: 700; margin-top: 6px; }
-    .ll-mk-lock { margin: 2px auto 0; max-width: 340px; }
+    .ll-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .ll-mk-main { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; max-width: 470px; }
+    .ll-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .ll-mk-lock { margin: 0 auto; max-width: 340px; }
     .ll-mk-row { grid-template-columns: repeat(5, minmax(0, var(--ll-dial))); }
-    .ll-mk-word { display: flex; gap: 8px; align-items: center; }
-    .ll-mk-input { flex: 1; min-width: 0; font: 700 20px/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
+    .ll-mk-input { width: min(100%, 340px); font: 700 20px/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; text-align: center; }
     .ll-mk-input::placeholder { letter-spacing: 0; text-transform: none; font: 450 15px/1 inherit; }
-    .ll-mk-status { margin: 0; min-height: 20px; font-size: 13.5px; color: var(--muted); }
+    .ll-mk-status { margin: 0; min-height: 20px; font: 850 15px/1.3 var(--round); color: var(--ink); }
     .ll-mk-status.ok { color: var(--ok); }
     .ll-mk-status.bad { color: var(--bad); }
+    @container mk-stage (min-width: 740px) {
+      .ll-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+      .ll-mk-main { padding-top: 8px; }
+    }
     `,
   };
 

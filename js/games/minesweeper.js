@@ -218,7 +218,7 @@
       ed.reset(nd);
     }, 'size');
     const toolSeg = ed.seg([['mine', T('Mines', 'Mijnen')], ['start', T('Start', 'Begin')], ['hole', T('Holes', 'Gaten')]], tool, (v) => { tool = v; ed.setSetting('mk-tool', v); renderNote(); });
-    const note = h('p', { class: 'pg-note ms-mk-note' });
+    const note = ed.hint('');
     const board = h('div', { class: 'ms board', style: { gridTemplateColumns: `repeat(${W}, 1fr)`, gridTemplateRows: `repeat(${H}, 1fr)`, '--ms-ar': W + ' / ' + H, '--ms-fs': (W > 12 ? 4.4 : W > 9 ? 5.6 : 7) + 'cqw' } });
     const cells = App.range(N).map((i) => {
       const b = h('button', { type: 'button', dataset: { i, k: (((i / W) | 0) + (i % W)) % 2 } });
@@ -251,7 +251,7 @@
       ed.tone(tool === 'mine' ? 300 : 600, 0.04, 'triangle', 0.03);
       ed.change(); render();
     }
-    const status = h('div', { class: 'ms-mk-status' });
+    const status = h('p', { class: 'ms-mk-status', 'aria-live': 'polite' });
     function render() {
       const F = fieldOf(d);
       cells.forEach((b, i) => {
@@ -276,13 +276,20 @@
       guess = new Set(res.solve && res.solve.count === 2 && res.solve.at ? res.solve.at : []);
       render();
     });
-    root.append(h('div', { class: 'ms-mk' },
-      h('div', { class: 'g-row' }, sizeCh, toolSeg), note,
-      h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } }, h('div', { class: 'ms-frame' }, board)),
-      status,
-      h('div', { class: 'g-row' },
-        ed.btn(T('Random mines', 'Willekeurige mijnen'), () => { d.mines = randomMines(d, App.makeRng(App.randomSeed())); ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, 'ghost', 'restart'),
-        ed.btn(T('Clear mines', 'Mijnen wissen'), () => { d.mines = []; ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, 'ghost', 'erase'))));
+    const max = W > 12 ? 600 : W > 9 ? 520 : 440;
+    root.append(h('div', { class: 'ms-mk' + (W > 12 ? ' big' : ''), style: { '--ms-max': max + 'px' } },
+      h('div', { class: 'ms-mk-main' },
+        h('div', { class: 'ms-wrap', style: { '--ms-pad': (W > 12 ? 7 : 10) + 'px' } }, h('div', { class: 'ms-frame' }, board))),
+      h('div', { class: 'ms-mk-side' },
+        ed.panel(T('Draw', 'Tekenen'),
+          status,
+          toolSeg,
+          note),
+        ed.panel(T('Field and mines', 'Veld en mijnen'),
+          sizeCh,
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), () => { d.mines = randomMines(d, App.makeRng(App.randomSeed())); ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => { d.mines = []; ed.data.mines = d.mines; guess = new Set(); ed.change(); render(); }, 'ghost', 'erase'))))));
     renderNote(); render();
   }
   function fromField(d) {
@@ -313,15 +320,23 @@
     summary: (d) => T(`${d.w}×${d.h} · ${d.mines.length} mines`, `${d.w}×${d.h} · ${d.mines.length} mijnen`),
     thumb: thumbField,
     css: `
-    .ms-mk { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
-    .ms-mk-note { margin: 0; max-width: 460px; text-align: center; }
+    .ms-mk { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; }
+    .ms-mk-main { display: flex; justify-content: center; width: 100%; max-width: var(--ms-max); }
+    .ms-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .ms-mk-side .choice { align-self: flex-start; }
+    @container mk-stage (min-width: 740px) {
+      .ms-mk:not(.big) { display: grid; grid-template-columns: minmax(0, var(--ms-max)) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    @container mk-stage (min-width: 940px) {
+      .ms-mk.big { display: grid; grid-template-columns: minmax(0, var(--ms-max)) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     .ms-mk .ms { touch-action: none; }
     .ms-mk .ms > button, .ms-mk .ms > button.open { animation: none; cursor: pointer; }
     .ms-mk .ms > button.void.mk { pointer-events: auto; cursor: pointer; }
     .ms-mk .ms > button.mine { background: #6DB255; }
     .ms-mk .ms > button.mine[data-k="1"] { background-color: #5FA34B; }
     .ms-mk .ms > button.mk-guess::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--p-orange) 55%, transparent); box-shadow: inset 0 0 0 2px var(--p-red); }
-    .ms-mk-status { font-size: 14px; font-weight: 650; text-align: center; }
+    .ms-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     `,
   };
 
