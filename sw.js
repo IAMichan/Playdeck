@@ -33,6 +33,7 @@ const SHELL = [
   'js/builder/api.js', 'js/builder/studio.js', // Build with AI: loaded on demand, cached for offline playing
   'js/shell/packs.js', 'js/packs/rules.js', 'js/packs/ui.js', 'css/packs.css', 'pack', 'pack-fetch', // community games (pack.html and pack-fetch.html, served without .html like 'sandbox'), the rest on demand (docs/game-packs.md)
   'js/shell/tournament.js', 'js/shell/replay.js', 'js/shell/relay.js', 'css/tournament.css', 'css/replay.css', 'css/relay.css', // loaded on demand (party.js)
+  'js/core/wizard.js', 'css/wizard.css', // ctx.wizard and ctx.cards: loaded while idle or on first use (App.loadWizard)
   'js/shell/votes.js', 'css/votes.css', // votes, ratings and the level of the week: loaded while idle after the start (js/core/loader.js)
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');

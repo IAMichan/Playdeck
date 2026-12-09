@@ -212,6 +212,9 @@ Parts of the shell that the first screen does not need load later too, so they s
   while the browser is idle.
 - `js/core/social.js` (reactions and spectators) loads while idle, and at the latest when a room opens
   (`App.loadScript`, `js/core/loader.js`). Code that uses `App.social` checks that it is there.
+- `js/core/wizard.js` with `css/wizard.css` (`ctx.wizard` and `ctx.cards`, the setup of party games) loads while idle
+  and at the latest when a game asks for it (`App.loadWizard`, `js/core/context.js`). Until then both return a
+  placeholder that becomes the real element once the file is there.
 - `js/vendor/qrcode.js` loads on the first QR code or while idle. Until then `App.qr.svg()` returns a placeholder of the
   same size that becomes the code once the library is there; `await App.qr.ready()` waits for it.
 
