@@ -9,6 +9,7 @@
         "vision": true, "maxTokens": 32000 }, ...]
    vision: the model can look at a photo of a sketch (models with a photo go first when the player did not pick one).
    maxTokens: the longest reply; leave it out to use the provider's own limit.
+   options: extra fields for the request body, such as { "reasoning_effort": "low" }.
    A model only counts when its provider's key is set (secrets, names only):
      gemini      GEMINI_API_KEY        Google AI Studio, OpenAI-compatible endpoint
      openrouter  OPENROUTER_API_KEY    openrouter/free picks a free model per request
@@ -30,7 +31,8 @@ export const PROVIDERS = {
 
 /** Free models first; Claude last, as the paid reserve when its key is set. */
 export const DEFAULT_MODELS = [
-  { id: 'gemini-flash', label: 'Gemini Flash', provider: 'gemini', model: 'gemini-flash-latest', free: true, vision: true, maxTokens: 32000 },
+  { id: 'gemini-flash', label: 'Gemini Flash', provider: 'gemini', model: 'gemini-flash-latest', free: true, vision: true, maxTokens: 32000,
+    options: { reasoning_effort: 'low' } }, // it streams nothing while it thinks: long thinking looks like a dead model
   { id: 'openrouter-free', label: 'OpenRouter', provider: 'openrouter', model: 'openrouter/free', free: true, vision: true },
   { id: 'cloudflare', label: 'Cloudflare AI', provider: 'cloudflare', model: '@cf/qwen/qwen2.5-coder-32b-instruct', free: true, maxTokens: 8000 },
   { id: 'groq', label: 'Groq', provider: 'groq', model: 'openai/gpt-oss-120b', free: true, maxTokens: 32000 },

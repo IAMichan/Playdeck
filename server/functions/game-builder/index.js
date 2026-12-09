@@ -47,7 +47,7 @@ export const LIMITS = {
 };
 const MAX_STEPS = 4;              // tool calls per request (a write, then at most three fixes)
 const MAX_TOKENS = 64000;
-const FIRST_BYTE_MS = 45 * 1000;  // a model that does not answer within this is skipped
+const FIRST_BYTE_MS = 75 * 1000;  // a model that does not answer within this is skipped
 const IDLE_MS = 90 * 1000;        // nor one whose stream stays silent this long
 const DEADLINE_MS = 3 * 60 * 1000; // stop starting new steps after this (Hosting stops a request after 300 s)
 const WINDOW_MS = 10 * 60 * 1000, PER_WINDOW = 30;
@@ -424,7 +424,7 @@ async function buildText(env, m, req, emit, fetcher, signal, state, started, now
   const messages = [{ role: 'system', content: SYSTEM_TEXT }, ...textMessages(req, !!m.vision)];
   const headers = { 'content-type': 'application/json', authorization: 'Bearer ' + m.apiKey, ...m.headers };
   for (let step = 0; step < MAX_STEPS; step++) {
-    const body = { model: m.model, stream: true, messages };
+    const body = { ...(m.options || {}), model: m.model, stream: true, messages };
     if (m.maxTokens) body.max_tokens = m.maxTokens;
     const reader = replyReader(emit);
     let stop = null, thinking = false;

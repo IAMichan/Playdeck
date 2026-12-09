@@ -194,7 +194,7 @@ events: which model answers, progress, the text, and every new version of the ga
 Models ([`models.js`](functions/game-builder/models.js)), in this order unless the player picks one under AI model in
 the menu: Gemini Flash, OpenRouter (`openrouter/free`, a free model chosen per request), Cloudflare Workers AI, Groq,
 and Claude. Only models whose key is set take part. When a model answers with a rate limit, an empty quota, an outage
-or no answer within 45 seconds, before anything was applied, the next one takes over in the same request and the
+or no answer within 75 seconds, before anything was applied, the next one takes over in the same request and the
 failed one is skipped for a while (an hour after a daily limit). Free tiers have daily limits per key that all players
 share, so more keys means more games per day; set `MODELS` to change the list or the model names (they change over
 time: when the logs keep naming a model as failing, check its name in the provider's model list). The game itself runs in `sandbox.html`, a
