@@ -294,6 +294,25 @@ test.describe('Build with AI', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a game whose script does not parse: the AI and the banner hear what is missing and where, in every browser', async ({ page, isMobile }) => {
+    const broken = game('Frog').replace('let n = 0;', 'let n = 0;\nfunction hop() {\n  if (n) {\n    n++;\n}');
+    const reply = [{ t: 'tool', name: 'write_game' }, { t: 'game', html: broken, title: 'Frog', kind: 'write', edits: 0 }, { t: 'done' }];
+    // the first error of a new game goes back to the AI by itself; its "fix" here is the same game, so the banner shows
+    const seen = await mockBuilder(page, [reply, reply]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A frog');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    const banner = page.locator('.bd-err');
+    await expect(banner).toContainText('SyntaxError: Unexpected end of input (missing })');
+    await expect(banner).toContainText(/(line|regel) 3(?!\d)/);
+    expect(seen).toHaveLength(2);
+    const asked = seen[1].body.messages.at(-1).text;
+    expect(asked).toContain('Unexpected end of input (missing })');
+    expect(asked).toMatch(/line 3(?!\d)/);
+    if (isMobile) await page.getByRole('tab', { name: /^(Game|Spel)/ }).click(); // the chat tab shows the AI's answer
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Frog', exact: true })).toBeVisible();
+  });
+
   test('out of credits: the chat explains it and offers to sign in', async ({ page }) => {
     await mockBuilder(page, [{ status: 429, error: 'limit' }]);
     await open(page, '#/build');

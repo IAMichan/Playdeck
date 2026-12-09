@@ -165,20 +165,25 @@ export function checkHtml(html) {
     first line) }. Modules, JSON and templates are left out. */
 export function inlineScripts(html) {
   const out = [];
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script[\s/>]/gi;
   let m;
   while ((m = re.exec(html))) {
     const attrs = m[1], code = m[2];
     if (/\bsrc\s*=/i.test(attrs) || !code.trim()) continue;
-    const type = (/\btype\s*=\s*["']?([^"'\s>]+)/i.exec(attrs) || [])[1];
-    if (type && !/^(?:text|application)\/(?:java|ecma)script$/i.test(type)) continue;
+    const type = (/\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs) || [])[1];
+    if (type && !CLASSIC_JS.test(type)) continue;
     const start = m.index + m[0].indexOf('>') + 1;
     out.push({ code, start, line: html.slice(0, start).split('\n').length });
   }
   return out;
 }
 
+const CLASSIC_JS = /^(?:text|application)\/(?:x-)?(?:javascript|ecmascript)$/i;
 const compile = (code) => { try { new Function(code); return null; } catch (e) { return e; } }; // compiles, never runs
+const ENDS = ['}', '}}', '}}}', ')', ']', '})', '});', '}})'];
+/** What is missing at the end, when a closing bracket makes the code compile (Function wraps the code in a function,
+    so V8 says "Unexpected token ')'" for a { that is never closed); null when that is not it. The same in sandbox.html. */
+const missingEnd = (code) => ENDS.find((end) => !compile(code + '\n' + end)) || null;
 
 /** JavaScript that doesn't compile, in words for the model with the line in the file. Free models often send a file
     with a missing bracket or a variable declared twice: that never runs, so it goes back to them instead of to the
@@ -189,8 +194,11 @@ export function scriptErrors(html, scripts = inlineScripts(html)) {
     const err = compile(s.code);
     if (!err) continue;
     if (!(err instanceof SyntaxError)) return [];
-    if (/end of input|unterminated|missing \} /i.test(err.message)) {
-      out.push(`JavaScript syntax error in the <script> that starts on line ${s.line}: ${err.message}. A bracket, brace or string is never closed: check that every { ( [ and quote is closed. Nothing of the game can run like this.`);
+    if (out.length >= 3) break;
+    const end = missingEnd(s.code);
+    if (end || /end of input|end of script|unterminated|missing \} /i.test(err.message)) {
+      const msg = end ? `Unexpected end of input (missing ${end})` : err.message;
+      out.push(`JavaScript syntax error in the <script> that starts on line ${s.line}: ${msg}. A bracket, brace or string is never closed: check that every { ( [ and quote is closed. Nothing of the game can run like this.`);
       continue;
     }
     // the first line at which the code fails the same way: the line with the mistake

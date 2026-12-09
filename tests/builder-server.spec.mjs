@@ -227,6 +227,18 @@ test.describe('game-builder function', () => {
     expect(call.body.messages.at(-1).content).toContain('<app_language>nl</app_language>');
   });
 
+  test('a game whose script does not parse goes back to the model, and the fix is used', async () => {
+    const free = { ...env, ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: 'or-test' };
+    const broken = GAME.replace('playdeck.score(++n);', '{ playdeck.score(++n);');
+    const m = mock([() => chat('Hier is je spel.\n```html\n' + broken + '\n```'), () => chat('Opgelost.\n```html\n' + GAME + '\n```')]);
+    const ev = await events(await handle(post(ask('Een kikkerspel')), free, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'retry')).toHaveLength(1);
+    expect(ev.filter((e) => e.t === 'game')).toEqual([expect.objectContaining({ html: GAME })]);
+    const sent = m.calls.claude[1].body.messages.at(-1).content;
+    expect(sent).toContain('syntax error');
+    expect(sent).toContain('missing })');
+  });
+
   test('FIND/REPLACE blocks change the game; a block that does not match goes back to the model', async () => {
     const free = { ...env, ANTHROPIC_API_KEY: '', GROQ_API_KEY: 'q-test' };
     const m = mock([
@@ -345,6 +357,14 @@ test.describe('game-builder function', () => {
     expect(checkHtml('<html><body>no script here, but long enough to check</body></html>').join(' ')).toContain('<script>');
     expect(checkHtml(GAME.replace('</body></html>', '')).join(' ')).toContain('cut off');
     expect(checkHtml(GAME.replace('<script>', '<script src="https://cdn.example/x.js"></script><script>')).join(' ')).toContain('internet');
+    // scripts that would not even start: what is missing, and where the script starts
+    const lines = '<!DOCTYPE html>\n<html><body>\n<p>x</p>\n<script>\nfunction tick() {\n  if (go) {\n    step();\n}\n</script>\n</body></html>';
+    expect(scriptErrors(lines)).toEqual([expect.stringMatching(/starts on line 4\b.*Unexpected end of input \(missing \}\)/)]);
+    expect(checkHtml(GAME.replace('let n = 0;', 'let n = ;')).join(' ')).toContain('syntax error');
+    expect(checkHtml(GAME.replace('playdeck.score(++n);', 'playdeck.score(`${n};')).join(' ')).toContain('syntax error');
+    // modules, data blocks, external scripts and a </script> in a string are not false alarms
+    expect(scriptErrors(GAME.replace('</body>', '<script type="module">import x from "./x.js"; export default 1;</script><script type="application/json">{"a":</script></body>'))).toEqual([]);
+    expect(scriptErrors(GAME.replace('</body>', '<script>const t = "<\\/script>"; // ok\n</script></body>'))).toEqual([]);
     expect(runTool({ name: 'write_game', input: null, rawInput: '{"html": "<ht' }, {}).result).toContain('INVALID_JSON');
     expect(runTool({ name: 'edit_game', input: { edits: [] } }, { html: '' }).error).toBe(true);
   });
