@@ -16,6 +16,8 @@ places to see what changed:
 
 ### Added
 
+- Toepen (`js/games/toepen.js`, cards): the Dutch pub card game for 2 to 6 players with knocking, folding and white
+  and dirty laundry, computer opponents, 30 levels, Nearby, Online and At your pace through `App.registerBoardGame`.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
