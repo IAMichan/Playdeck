@@ -24,7 +24,7 @@ test('Settings open the changelog and the credits; the help dialog shows the mak
   await expect(page.locator('.cl-row:not(.cl-change)', { hasText: 'Sudoku' })).toContainText('Added by @IAMichan');
   await expect(page.locator('.cl-row a').first()).toHaveAttribute('href', 'https://github.com/IAMichan');
 
-  await page.getByRole('button', { name: 'Credits' }).click();
+  await page.getByRole('tab', { name: 'Credits' }).click();
   await expect(page).toHaveURL(/#\/credits$/);
   await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText(`${gameIds.length} games`);
   await expect(page.getByText('jsQR')).toBeVisible();
@@ -86,7 +86,7 @@ test('the gear in a game shows its settings, its makers and every change', async
   await page.locator('.made-by').getByRole('button', { name: 'All credits' }).click();
   await expect(page.locator('.cr-maker', { hasText: '@IAMichan' })).toContainText('3 changes');
   await expect(page.locator('.pg-sec', { hasText: 'Improved by' }).locator('.cr-maker')).toHaveCount(2);
-  await page.getByRole('button', { name: 'New games' }).click();
+  await page.getByRole('tab', { name: 'New games' }).click();
   await expect(page.locator('.cl-row.cl-change')).toHaveCount(6);
   await expect(page.locator('.cl-row.cl-change').first()).toContainText('Changed by @helper-one');
   expect(errors).toEqual([]);

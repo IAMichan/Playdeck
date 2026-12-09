@@ -28,6 +28,33 @@
     } }, label)));
     return el;
   };
+  /** Tabs that switch what the screen below shows: a segmented control over the full width, each tab
+      an equal share (it scrolls when they no longer fit), with tab semantics and arrow keys.
+      Options inside a form or settings row stay a compact S.seg. */
+  S.tabs = function (options, value, onChange, label) {
+    const el = S.seg(options, value, onChange);
+    el.classList.add('tabs');
+    el.setAttribute('role', 'tablist');
+    if (label) el.setAttribute('aria-label', label);
+    const btns = [...el.children];
+    const sync = () => btns.forEach((b) => { const on = b.classList.contains('active'); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    btns.forEach((b) => b.setAttribute('role', 'tab'));
+    sync();
+    if (!btns.some((b) => b.classList.contains('active')) && btns[0]) btns[0].tabIndex = 0;
+    el.addEventListener('click', sync);
+    el.addEventListener('keydown', (e) => {
+      const i = btns.indexOf(document.activeElement);
+      if (i < 0) return;
+      const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: btns.length - 1 }[e.key];
+      if (n == null) return;
+      e.preventDefault();
+      const b = btns[(n + btns.length) % btns.length];
+      b.focus();
+      b.click();
+      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    return el;
+  };
   const section = (title, ...kids) => h('section', { class: 'pg-sec' }, title ? h('h2', { class: 'pg-h' }, title) : null, ...kids);
 
   /* ---------- daily challenge ---------- */
@@ -145,7 +172,7 @@
         body.replaceChildren(...(list.length ? list : [note(T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
       }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
     };
-    const scopes = () => S.seg([['friends', T('Friends', 'Vrienden')], ...groups.map((x) => ['g:' + x.id, S.groupLabel(x)]), ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); });
+    const scopes = () => S.tabs([['friends', T('Friends', 'Vrienden')], ...groups.map((x) => ['g:' + x.id, S.groupLabel(x)]), ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); }, T('Whose results', 'Wiens uitslagen'));
     if (hasPlayer) {
       let seg = scopes();
       wrap.append(seg);
@@ -160,7 +187,9 @@
         }).catch(() => {});
       }
     }
-    wrap.append(S.seg(games.map((g) => [g.id, g.name]), game && game.id, (id) => { game = App.byId[id]; load(); }), body);
+    const gameSeg = S.tabs(games.map((g) => [g.id, [S.gameIcon(g, 'xs'), h('span', null, g.name)]]), game && game.id, (id) => { game = App.byId[id]; load(); }, T('Game', 'Spel'));
+    gameSeg.classList.add('board-games');
+    wrap.append(gameSeg, body);
     load();
     return wrap;
   }
@@ -229,15 +258,12 @@
     const again = () => S.screens.profile(root);
     const body = h('div', { class: 'pf-body' });
     const TABS = [['overview', T('Overview', 'Overzicht')], ['groups', T('Groups', 'Groepen')], ['achievements', T('Achievements', 'Prestaties')]];
-    const tabs = S.seg(TABS, pfTab, (v) => { pfTab = v; draw(); });
-    tabs.classList.add('pf-tabs');
-    tabs.setAttribute('role', 'tablist');
+    const tabs = S.tabs(TABS, pfTab, (v) => { pfTab = v; draw(); });
     body.id = 'pf-panel';
     body.setAttribute('role', 'tabpanel');
     const btns = [...tabs.querySelectorAll('button')];
-    btns.forEach((b, i) => { b.id = 'pf-tab-' + TABS[i][0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'pf-panel'); });
+    btns.forEach((b, i) => { b.id = 'pf-tab-' + TABS[i][0]; b.setAttribute('aria-controls', 'pf-panel'); });
     const draw = () => {
-      btns.forEach((b, i) => b.setAttribute('aria-selected', String(TABS[i][0] === pfTab)));
       body.setAttribute('aria-labelledby', 'pf-tab-' + pfTab);
       body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()));
     };
@@ -504,8 +530,7 @@
           h('span', { class: 'lb-sc' }, k.label(x)));
       }), h('p', { class: 'lb-note' }, h('span', null, notes[grBoard])));
     };
-    const seg = S.seg([['week', T('This week', 'Deze week')], ['all', T('All time', 'Totaal')], ['today', T('Today', 'Vandaag')]], grBoard, (v) => { grBoard = v; drawBoard(); });
-    seg.classList.add('gr-seg');
+    const seg = S.tabs([['week', T('This week', 'Deze week')], ['all', T('All time', 'Totaal')], ['today', T('Today', 'Vandaag')]], grBoard, (v) => { grBoard = v; drawBoard(); }, T('Period', 'Periode'));
     const render = () => S.page(root, S.groupLabel(known, 'gr-title'), data ? membersText(data.members.length) : null, [invite, seg, board, foot], { back });
     const load = () => App.online.groups.board(id).then((g) => {
       data = g;
@@ -562,7 +587,7 @@
   S.screens.achievements = function (root, param) {
     const got = PR.unlocked(), all = PR.allAchievements();
     const game = param && App.byId[param];
-    const filterSeg = (render) => S.seg([['all', T('All', 'Alles')], ['got', T('Earned', 'Behaald')], ['open', T('To earn', 'Nog te halen')]], achFilter, (v) => { achFilter = v; render(); });
+    const filterSeg = (render) => S.tabs([['all', T('All', 'Alles')], ['got', T('Earned', 'Behaald')], ['open', T('To earn', 'Nog te halen')]], achFilter, (v) => { achFilter = v; render(); }, T('Show', 'Toon'));
     const filtered = (list) => (achFilter === 'got' ? list.filter((a) => got[a.id]) : achFilter === 'open' ? list.filter((a) => !got[a.id]) : list);
     const listBox = (list) => {
       const box = h('div');
@@ -620,7 +645,7 @@
     }
     S.page(root, T('Achievements', 'Prestaties'), n + ' / ' + all.length, [
       head(n, all.length, T('earned', 'behaald')),
-      S.seg([['general', T('General', 'Algemeen')], ['games', T('Per game', 'Per spel')]], tab, (v) => S.go(v === 'games' ? '#/achievements/games' : '#/achievements')),
+      S.tabs([['general', T('General', 'Algemeen')], ['games', T('Per game', 'Per spel')]], tab, (v) => S.go(v === 'games' ? '#/achievements/games' : '#/achievements'), T('Achievements', 'Prestaties')),
       ...body,
     ], { back: () => S.go('#/profile') });
   };
