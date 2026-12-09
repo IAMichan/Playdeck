@@ -312,6 +312,11 @@ svg { display: block; }
 .choice-menu button:hover, .choice-menu button:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
 .choice-menu button.on { color: var(--ink); }
 .choice-menu button svg { width: 16px; height: 16px; flex: none; }
+.set-card { display: flex; flex-direction: column; width: 100%; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; padding: 8px 10px 8px 16px; }
+.set-row + .set-row { border-top: 1px solid var(--line); }
+.set-label { min-width: 0; font-size: 15px; font-weight: 620; color: var(--ink); }
+.set-row > :last-child:not(.set-label) { flex: none; max-width: 70%; }
 
 .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; user-select: none; }
 .toggle input { display: none; }

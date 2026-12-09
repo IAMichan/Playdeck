@@ -128,6 +128,8 @@
         el.label = (k, v) => { if (els[k]) els[k].previousSibling.textContent = v; };
         return el;
       },
+      /** Settings card (App.settingsCard): one row per setting, name left, control right. */
+      settings(rows) { return App.settingsCard(rows); },
       seg(options, value, onChange) {
         const el = h('div', { class: 'seg', role: 'tablist' });
         const btns = options.map((o) => {

@@ -1104,7 +1104,7 @@
         const note = cfg.lobbyNote ? cfg.lobbyNote(readOptions(), players) : null;
         optSec = h('div', { class: 'rm-sec' },
           h('h3', null, cfg.optionsTitle || T('Settings', 'Instellingen')),
-          h('div', { class: 'g-row' }, controls),
+          App.settingsCard(controls),
           note ? h('p', { class: 'rm-note' }, note) : null);
       }
 

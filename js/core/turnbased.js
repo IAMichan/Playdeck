@@ -85,8 +85,6 @@
   .tb-mode b { display: block; font-size: 15px; font-weight: 620; }
   .tb-mode small { color: var(--muted); font-size: 13px; }
   .tb-mode .chev { margin-left: auto; color: var(--muted); width: 18px; height: 18px; flex: none; }
-  .tb-opts { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 6px 0 4px; }
-  .tb-opts label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
   `;
 
   const boardGames = new Set();
@@ -134,7 +132,7 @@
     };
 
     function optionControls(ctx) {
-      return (def.options || []).map((o) => h('div', { class: 'tb-opts' }, h('label', null, o.label), ctx.optionSeg(o.key, o.choices, o.def)));
+      return (def.options || []).map((o) => [o.label, ctx.optionSeg(o.key, o.choices, o.def)]);
     }
     function readOptions(ctx) {
       const out = {};
@@ -157,8 +155,7 @@
         ? T(`Play with up to ${maxP} friends from afar`, `Speel met tot ${maxP} vrienden op afstand`)
         : T('Play a friend from afar', 'Speel tegen een vriend op afstand');
       root.append(h('div', { class: 'tb-setup' },
-        ...optionControls(ctx),
-        h('div', { class: 'tb-opts' }, h('label', null, T('Computer', 'Computer')), ctx.optionSeg('ai', AI_LEVELS, '1')),
+        App.settingsCard([...optionControls(ctx), [T('Computer', 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')]]),
         modeBtn('bolt', T('Against the computer', 'Tegen de computer'), T('Difficulty: ', 'Niveau ') + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
           root.replaceChildren();
           const lv = +level;
