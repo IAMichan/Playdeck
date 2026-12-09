@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { watchErrors } from './helpers.mjs';
+import { stubVotes, watchErrors } from './helpers.mjs';
 
 /* Build with AI in the app (js/builder/): the function is mocked at /__ai (same origin, so the CSP allows it).
    The games run in the real sandbox (sandbox.html, served at /sandbox like the host does). */
@@ -49,7 +49,7 @@ const write = (label, text) => [{ t: 'status', s: 'thinking' }, { t: 'text', d: 
 
 test.describe('Build with AI', () => {
   // not skipIntros: its init script would also run inside the sandbox, where localStorage throws. Only the Realtime stub.
-  test.beforeEach(async ({ page }) => { await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {}); });
+  test.beforeEach(async ({ page }) => { await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {}); await stubVotes(page); });
 
   test('from an idea to a playable game, a change, versions and back after a reload', async ({ page, isMobile }) => {
     const errors = watchErrors(page);

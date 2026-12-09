@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { gameIds, watchErrors } from './helpers.mjs';
+import { gameIds, stubVotes, watchErrors } from './helpers.mjs';
 
 /* Interactive first-round tutorials (js/core/tutorial.js, js/shell/tutorial.js). Sudoku's tutorial plays a fixed mini
    sudoku (seed and options in its `tutorial` field) and waits for the player to select a cell and place a number. */
 
 async function fresh(page, except) {
   await page.context().routeWebSocket(/\/realtime\/v1\/websocket/, () => {});
+  await stubVotes(page);
   // every game's first-open dialog is already seen, except the one under test
   await page.addInitScript(([ids, except]) => ids.filter((id) => id !== except).forEach((id) => localStorage.setItem('playdeck:seen:' + id, 'true')), [gameIds, except]);
 }
