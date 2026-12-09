@@ -251,6 +251,7 @@
         row(T('Changelog', 'Wijzigingen'), T('Which games were added, when and by whom', 'Welke spellen erbij kwamen, wanneer en door wie'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/changelog'); } }, T('View', 'Bekijk'))),
         row('Credits', T('The makers of the games and the code we build on', 'De makers van de spellen en de code waarop we bouwen'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/credits'); } }, T('View', 'Bekijk'))),
         row(T('About Playdeck', 'Over Playdeck'), T('Open source: play along or build along', 'Open source: speel mee of bouw mee'), h('button', { class: 'btn sm', onclick: () => { close(); S.go('#/welcome'); } }, T('View', 'Bekijk'))),
+        S.backupRow ? S.backupRow(close) : null,
         row(T('Clear progress', 'Voortgang wissen'), synced() ? T('Scores, statistics and saved games, in the cloud too', 'Scores, statistieken en opgeslagen spellen, ook in de cloud') : T('Scores, statistics and saved games', 'Scores, statistieken en opgeslagen spellen'), h('button', { class: 'btn sm', style: { color: 'var(--bad)' }, onclick: () => {
           if (!confirm(synced() ? T('Are you sure you want to clear all progress, on all your devices?', 'Weet je zeker dat je alle voortgang wilt wissen, op al je apparaten?') : T('Are you sure you want to clear all progress?', 'Weet je zeker dat je alle voortgang wilt wissen?'))) return;
           const t = store.get('theme', 'auto');

@@ -66,9 +66,10 @@
       stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T("This game couldn't start.", 'Dit spel kon niet starten.')), h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
     }
     window.scrollTo(0, 0);
-    if (game.help && !store.get('seen:' + game.id)) {
+    if ((game.help || game.tutorial) && !store.get('seen:' + game.id) && !session.tutorial) {
       store.set('seen:' + game.id, true);
-      setTimeout(() => S.openHelp(game), 250);
+      // a game with a tutorial offers it (js/shell/tutorial.js); otherwise the rules
+      setTimeout(() => (S.offersTutorial && S.offersTutorial(game, session) ? S.offerTutorial(game) : S.openHelp(game)), 250);
     }
   };
 
@@ -242,7 +243,7 @@
       h('h2', null, game.name),
       h('div', { class: 'help', html: game.help || '<p>' + game.desc + '</p>' }),
       S.madeBy ? S.madeBy(game) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Got it', 'Begrepen'))),
+      h('div', { class: 'actions' }, S.tutorialButton ? S.tutorialButton(game, close) : null, h('button', { class: 'btn primary', onclick: close }, T('Got it', 'Begrepen'))),
     ], { wide: true });
   };
 })(window.App);

@@ -21,7 +21,7 @@
     const rng = App.makeRng(seed);
     const locked = session.options || null; // daily/duel: options are fixed
     const usedOptions = {};
-    const saveKey = session.probe ? null : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
+    const saveKey = session.probe || session.tutorial ? null : session.mode === 'solo' || !session.mode ? 'save' : session.mode === 'daily' ? 'save:daily:' + session.date : session.mode === 'level' ? 'save:level:' + session.level : null;
     let finished = false;
     let timeFloor = session.timeFloor || 0; // daily: clock of the attempt you are resuming
     // Live score for ghost duels: the clock starts at the first tap or key (or the first score), pauses while the app
@@ -38,6 +38,8 @@
       multiplayer(cfg, container) { return App.room.mount(container || root, ctx, cfg); },
       /** Make: the data of a player's own creation to play instead of a generated round (js/core/creator.js). */
       custom: session.custom || null,
+      /** Tutorials (js/core/tutorial.js): report that the player did a step, e.g. ctx.tutorialStep('placed'). No-op otherwise. */
+      tutorialStep(name) { if (session.tutorial && App.coach) App.coach.signal(name); },
       rand: rng.int, pick: rng.pick, range: App.range, shuffle: rng.shuffle,
       fmtTime: App.fmtTime, toast: App.toast, sfx: App.sfx, vibrate: App.vibrate, tone: App.tone,
       css: App.cssVar,

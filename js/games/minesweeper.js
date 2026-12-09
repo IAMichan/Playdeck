@@ -343,7 +343,19 @@
   App.register({
     id: 'minesweeper', name: T('Minesweeper', 'Mijnenveger'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      options: { level: 'easy', mode: 'noguess', shape: 'rect' },
+      seed: 909,
+      steps: [
+        { target: '.ms-frame', text: T('This is the minefield. Open every square that has no mine under it. Your first square is always safe.', 'Dit is het mijnenveld. Open elk vakje zonder mijn eronder. Je eerste vakje is altijd veilig.') },
+        { target: '.ms.board', waitFor: 'open', text: T('Tap any square to open it.', 'Tik op een vakje om het te openen.') },
+        { target: '.ms.board', text: T('Each number tells how many mines lie in the eight squares around it. An empty square opens its neighbours by itself.', 'Elk cijfer zegt hoeveel mijnen er in de acht vakjes eromheen liggen. Een leeg vakje opent zijn buren vanzelf.') },
+        { target: '.ms-flag', waitFor: 'flag', text: T('Sure a square hides a mine? Turn on Flag and tap it, or long press or right-click the square.', 'Zeker dat er een mijn ligt? Zet Vlag aan en tik erop, of druk lang of klik rechts op het vakje.') },
+        { target: '.g-bar', text: T('The counter shows how many mines are left. Now clear the rest of the field!', 'De teller laat zien hoeveel mijnen er nog over zijn. Ruim nu de rest van het veld!') },
+      ],
+    },
     desc: T('Avoid the mines, using the numbers as clues.', 'Ontwijk de mijnen met de cijfers als aanwijzing.'),
     tags: 'minesweeper mijnen',
     daily: true,
@@ -438,6 +450,7 @@
       });
       const flagBtn = ctx.btn(T('Flag', 'Vlag'), () => setFlagMode(!flagMode), '', 'flag');
       flagBtn.setAttribute('aria-pressed', 'false');
+      flagBtn.classList.add('ms-flag');
       const wrap = h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } },
         raceEl,
         h('div', { class: 'ms-frame' }, board),
@@ -538,6 +551,7 @@
           if (!num[k]) for (const j of nb(k)) if (!open[j] && !mine[j]) stack.push(j);
         }
         ctx.tone(n > 1 ? 520 : 680, 0.04, 'sine', 0.03);
+        ctx.tutorialStep('open');
         checkWin();
       }
 
@@ -554,7 +568,7 @@
 
       function toggleFlag(i) {
         if (over || open[i] || hole[i]) return;
-        flag[i] ^= 1; flags += flag[i] ? 1 : -1; if (flag[i]) flagsUsed++;
+        flag[i] ^= 1; flags += flag[i] ? 1 : -1; if (flag[i]) { flagsUsed++; ctx.tutorialStep('flag'); }
         paint(i);
         bar.set('m', M - flags);
         ctx.vibrate(12); ctx.tone(flag[i] ? 900 : 600, 0.04, 'triangle', 0.03);

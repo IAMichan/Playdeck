@@ -81,12 +81,14 @@ js/core/                   building blocks, no screens
   duel.js                  duel codes (version + base64url(JSON) + checksum) and ghost samples
   sharecard.js             a result as a share image (canvas → PNG)
   context.js               ctx: the only API a game uses
+  tutorial.js              coach marks for a game's guided first round (loaded on demand)
   turnbased.js             board game engine (AI, together, 2–6p Nearby and Online, At your pace)
   qr.js                    QR codes: generating (vendor/qrcode.js) and scanning (BarcodeDetector or vendor/jsqr.js)
   net.js                   transports: loopback and Nearby (WebRTC paired by QR)
   online.js                the Playdeck server: players, friends, rooms, party rooms, leaderboards
   room.js                  unified 2–8 player room engine + the drop-in ctx.multiplayer() component
   creator.js               Make: checks for players' own creations and the gallery
+  backup.js                backup file format, checking, merge rules, snapshot/undo, transfer (loaded on demand)
   loader.js                loads games lazily from js/games/registry.js and js/games/meta.js
   cloud.js                 optional sign-in (Infaris Auth, PKCE without an SDK) and progress sync
   realtime.js              one WebSocket to Realtime, used only as a "something changed" signal
@@ -101,6 +103,7 @@ js/shell/                  screens
   chrome.js                brand mark, game icon and the top bar
   home.js                  home screen: featured game, continue playing, filters, search, game grid
   view.js                  mounting, unmounting and restarting a game; the help dialog
+  tutorial.js              offering, starting and remembering a game's tutorial (practice round)
   results.js               handles ctx.finish(): records, daily, duel, rivals, XP, achievements, end screen
   screens.js               daily challenge, receiving a duel, profile, achievements, friends, leaderboards
   levels.js                level map, level bar and level end screen
@@ -108,6 +111,8 @@ js/shell/                  screens
   lobby.js                 Nearby and Online lobbies for 2 to 6 devices
   turns.js                 At your pace: games, invitations, outbox and turn notifications
   settings.js              language, theme, sound, account and cloud, ideas and bugs form, clearing progress
+  backup.js                the Settings row "Backup and transfer"; loads backup-ui.js on demand
+  backup-ui.js             backup sheet: save, share, restore with preview, undo, device-to-device transfer
   credits.js               changelog (#/changelog) and credits (#/credits), built from the games' by/added/changes
   make.js                  Make and the gallery: editor, test, publish, play; loads Build with AI on demand
   login.js                 sign-in with an emailed code
@@ -206,6 +211,31 @@ headers and Content-Security-Policy as the live site. See [releasing.md](releasi
 - Progress belongs to the active profile (`js/core/profile.js`); several people can share one device.
 - With an optional account, `js/core/cloud.js` syncs every key except language, theme, sound, vibration, active player
   and the home screen filter. Per key the latest change wins.
+
+### Backup and transfer
+
+Settings → Backup and transfer works without an account (`js/core/backup.js`, `js/shell/backup-ui.js`, both loaded
+when the sheet opens).
+
+- **Format**: one JSON file, `{ app: 'playdeck', kind: 'backup', schema: 1, created, sum, data }`. `data` holds every
+  `playdeck:` key, from localStorage and the IndexedDB spill alike, without the prefix; `sum` is a checksum of `data`.
+  Left out: device settings (language, theme, sound, vibration, home filter) and secrets (`p:<id>:online`, the Online
+  player key). A file from a newer schema is refused instead of half read; older keys go through `App.legacy`.
+- **Import** checks the file (Playdeck backup, schema, checksum, at least one valid profile, at most 64 MB) and shows
+  a preview of the players in the file and on this device. *Replace* makes this device an exact copy of the backup
+  (device settings stay). *Merge* keeps both and combines per key: favourites as a union, play counts and records as
+  the best of both (record direction per game), achievements as a union with the earliest date, level stars per
+  level the best, daily and weekly results the better one, a finished tutorial beats a skipped one, and for anything
+  else this device wins. A player on both sides takes the newest name and avatar, except that a player without any
+  games on this device takes the backup's. Both the merge rules and the format are documented in `js/core/backup.js`.
+- **Undo**: before an import the whole current state is saved as a snapshot in IndexedDB; "Undo import" (and the
+  toast after the restart) puts it back.
+- **Transfer** between two devices uses the Nearby WebRTC pairing from `js/core/net.js`: the old device shows a QR
+  code, the new one scans it and shows an answer code back. The data then goes peer to peer over the data channel in
+  checked chunks (with a hash over the whole), and the receiver sees the same preview as for a file. A data channel
+  was chosen over an animated QR code because a backup is easily hundreds of kB (too many frames to scan reliably) and
+  over the server because it must work without an account or a network connection; the file and Web Share remain the
+  way between devices that cannot scan each other.
 
 ## Online stack
 

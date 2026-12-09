@@ -381,7 +381,19 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-08',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      options: { size: 5 },
+      seed: 2026,
+      steps: [
+        { target: '.lu-dot', text: T('Every coloured dot has a twin with the same number. Your job: link each pair with a line.', 'Elke gekleurde stip heeft een tweeling met hetzelfde nummer. Jouw taak: verbind elk paar met een lijn.') },
+        { target: '.lu-board', waitFor: 'linked', text: T('Drag from a dot through the cells (up, down, left or right) to its twin. Try one pair now.', 'Sleep van een stip door de vakjes (omhoog, omlaag, links of rechts) naar zijn tweeling. Probeer nu één paar.') },
+        { target: '.lu-board', text: T('Lines cannot cross. Drawing over another line cuts it, and dragging from the end of a line changes its route.', 'Lijnen mogen niet kruisen. Over een andere lijn tekenen knipt die door, en slepen vanaf het eind van een lijn verandert de route.') },
+        { target: '.g-bar', text: T('You win when every pair is linked and every cell is filled. Perfect is one stroke per pair.', 'Je wint als elk paar verbonden is en elk vakje gevuld. Perfect is één streek per paar.') },
+        { target: '.lu-clear', text: T('Made a mess? Clear removes every line. Now finish the puzzle!', 'Er een rommeltje van gemaakt? Wissen haalt alle lijnen weg. Maak de puzzel nu af!') },
+      ],
+    },
     desc: T('Join every pair of dots and fill the whole board with lines.', 'Verbind elk paar stippen en vul het hele bord met lijntjes.'),
     tags: 'numberlink lines paths pipes connect dots lijnen paden verbinden stippen',
     badge: T('New', 'Nieuw'),
@@ -527,6 +539,7 @@
         if (!quiet) {
           conn.forEach((c) => {
             if (prevConn.has(c)) return;
+            ctx.tutorialStep('linked');
             ctx.tone(NOTES[Math.min(NOTES.length - 1, conn.size - 1)], 0.16, 'triangle', 0.06);
             ctx.vibrate(12);
             pairs[c].forEach((x) => ring(x, c));
@@ -689,6 +702,7 @@
         paths = pairs.map(() => []); last = -1; active = -1;
         update(true); ctx.save({ v: 1, n, pairs, paths, moves, last });
       }, 'ghost', 'erase');
+      clearBtn.classList.add('lu-clear');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const sizeSeg = isLevel || made ? null : ctx.optionSeg('size', SIZES, 6);
       root.append(bar, h('div', { class: 'g-row' }, sizeSeg, clearBtn, newBtn), board,

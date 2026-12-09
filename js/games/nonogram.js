@@ -405,7 +405,19 @@
   App.register({
     id: 'nonogram', name: 'Nonogram', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      options: { size: 5, var: 'std' },
+      seed: 515,
+      steps: [
+        { target: '.ng.board', text: T('Each number is a run of filled squares in that row or column, in that order. Between two runs there is at least one empty square.', 'Elk getal is een reeks gekleurde vakjes in die rij of kolom, in die volgorde. Tussen twee reeksen zit minstens één leeg vakje.') },
+        { target: '.ng.board', waitFor: 'fill', text: T('Tap a square to fill it. You can also drag across a row or column.', 'Tik op een vakje om het te kleuren. Je kunt ook over een rij of kolom slepen.') },
+        { target: '.ng-mode', waitFor: 'cross', text: T('Sure a square stays empty? Choose Cross and tap that square to mark it.', 'Weet je zeker dat een vakje leeg blijft? Kies Kruisje en tik op dat vakje.') },
+        { target: '.ng.board', text: T('A clue turns green as soon as its row or column matches it.', 'Een getal wordt groen zodra de rij of kolom ermee klopt.') },
+        { target: '.ng-check', text: T('Check shows your mistakes, but a checked round does not set a record. Now colour in the rest!', 'Controleer laat je fouten zien, maar een gecontroleerd potje zet geen record. Kleur nu de rest in!') },
+      ],
+    },
     desc: T('Fill in squares based on the numbers along the edges.', 'Kleur vakjes op basis van de getallen langs de randen.'),
     tags: 'picross griddler hanjie',
     daily: true,
@@ -478,6 +490,7 @@
       const seg = fixed ? null : ctx.optionSeg('size', v === 'pic' ? [[5, '5×5'], [10, '10×10'], [15, '15×15']] : [[5, '5×5'], [10, '10×10'], [15, '15×15'], [20, '20×20']], 10);
       const vseg = fixed || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const modeSeg = ctx.seg([['fill', T('Fill', 'Kleuren')], ['cross', T('Cross', 'Kruisje')]], mode, (v) => (mode = v));
+      modeSeg.classList.add('ng-mode');
       const maxR = Math.max(...pz.rows.map((r) => r.length)), maxC = Math.max(...pz.cols.map((c) => c.length));
       const fs = n >= 20 ? 9 : n >= 15 ? 10 : n >= 10 ? 12 : 15;
       const board = h('div', { class: 'ng board', style: { gridTemplateColumns: `minmax(${maxR * fs}px, auto) repeat(${n}, 1fr)`, fontSize: fs + 'px' } });
@@ -525,6 +538,7 @@
         const target = mode === 'fill' ? 1 : 2;
         drag = { value: g[i] === target ? 0 : target, done: new Set(), axis: null, start: i };
         apply(i); highlight(i); ctx.sfx.tap();
+        if (drag.value) ctx.tutorialStep(drag.value === 1 ? 'fill' : 'cross');
       });
       ctx.on(window, 'pointermove', (e) => {
         if (!drag) return;
@@ -568,7 +582,7 @@
           let wrong = 0;
           cells.forEach((el, i) => { if ((g[i] === 1 && !pz.sol[i]) || (g[i] === 2 && pz.sol[i])) { wrong++; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); el.style.outline = '2px solid var(--bad)'; setTimeout(() => (el.style.outline = ''), 1400); } });
           ctx.toast(wrong ? T(wrong + (wrong === 1 ? ' mistake found' : ' mistakes found'), wrong + (wrong === 1 ? ' fout gevonden' : ' fouten gevonden')) : T('No mistakes so far', 'Nog geen fouten'));
-        }, '', 'check')));
+        }, 'ng-check', 'check')));
       render();
       if (limit) timer.start();
     },

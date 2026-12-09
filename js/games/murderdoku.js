@@ -873,7 +873,20 @@
   App.register({
     id: 'murderdoku',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }],
+    tutorial: {
+      options: { level: 'easy', var: 'std' },
+      seed: 1313,
+      steps: [
+        { target: '.md-boardwrap', text: T('A murder in the house! This is the floor plan: thick walls separate the rooms. Put every person on the right square.', 'Een moord in huis! Dit is de plattegrond: dikke muren scheiden de kamers. Zet iedere persoon op het juiste vakje.') },
+        { target: '.md-clues', text: T('The clues tell you where everyone stood. Every row and every column holds exactly one person.', 'De aanwijzingen vertellen waar iedereen stond. In elke rij en elke kolom staat precies één persoon.') },
+        { target: '.md-roster', waitFor: 'pick', text: T('Choose a person here.', 'Kies hier een persoon.') },
+        { target: '.md-board', waitFor: 'place', text: T('Now tap a square to put them there. Tap them again to take them off. Nobody can stand on a table, plant or bookcase.', 'Tik nu op een vakje om die persoon daar te zetten. Tik nog eens om weg te halen. Op een tafel, plant of kast kan niemand staan.') },
+        { target: '.md-clues .md-clue', waitFor: 'clue', text: T('Tap a clue to tick it off once you have used it.', 'Tik op een aanwijzing om hem af te strepen als je hem gebruikt hebt.') },
+        { target: '.md-rule', text: T('The murderer is the only suspect in the same room as the victim. Now solve the case!', 'De dader is de enige verdachte in dezelfde kamer als het slachtoffer. Los nu de zaak op!') },
+      ],
+    },
     name: T('Murderdoku', 'Moorddoku'),
     cat: 'logic',
     badge: T('New', 'Nieuw'),
@@ -987,6 +1000,7 @@
         hints = 0;
         if (custom) caseNo = '★';
         else if (isLevel) caseNo = ctx.session.level;
+        else if (ctx.session.tutorial) caseNo = 1; // a practice round does not count as a case of its own
         else { caseNo = ctx.stat('case', 0) + 1; ctx.setStat('case', caseNo); }
       }
       const persist = () => ctx.save({ pz, place, marks, done, hints, caseNo, time: timer.get(), finished, v });
@@ -1079,7 +1093,7 @@
         roster.replaceChildren(...range(pz.P).map((p) => h('button', {
           class: 'md-p' + (p === sel ? ' sel' : '') + (place[p] >= 0 ? ' placed' : '') + (isVictim(p) ? ' victim' : ''),
           'aria-pressed': p === sel ? 'true' : 'false',
-          onclick: () => { sel = p; mode = 'place'; modeSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 0)); renderRoster(); },
+          onclick: () => { sel = p; mode = 'place'; modeSeg.querySelectorAll('button').forEach((b, i) => b.classList.toggle('active', i === 0)); renderRoster(); ctx.tutorialStep('pick'); },
         }, mini(p), h('span', { class: 'nm' }, nm(pz.names[p]) + (isVictim(p) ? ' †' : '')))));
         // keep the chosen person in view in the horizontal strip, without moving the page
         const b = roster.children[sel];
@@ -1091,7 +1105,7 @@
         renderClues();
       }
 
-      const toggleDone = (idx) => { const j = done.indexOf(idx); if (j >= 0) done.splice(j, 1); else done.push(idx); ctx.sfx.tap(); renderClues(); persist(); };
+      const toggleDone = (idx) => { const j = done.indexOf(idx); if (j >= 0) done.splice(j, 1); else done.push(idx); ctx.sfx.tap(); renderClues(); persist(); ctx.tutorialStep('clue'); };
       const about = (cl, p) => cl.p === p || cl.q === p;
       function renderClues() {
         const who = (p) => { const i = h('i'); i.appendChild(svg(portrait(look(pz.names[p], isVictim(p))), null, '0 0 40 40')); return h('span', { class: 'md-who' + (isVictim(p) ? ' victim' : '') }, i, nm(pz.names[p])); };
@@ -1130,6 +1144,7 @@
           ctx.sfx.soft();
         } else {
           place[sel] = i;
+          ctx.tutorialStep('place');
           const m = marks.indexOf(i);
           if (m >= 0) marks.splice(m, 1);
           ctx.sfx.tap(); ctx.vibrate(6);

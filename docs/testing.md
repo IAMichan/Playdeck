@@ -71,6 +71,10 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
 - **Offline**: `tests/offline.spec.mjs` reloads the app offline through the service worker.
 - **Nearby and rooms**: `tests/multiplayer.spec.mjs`, `tests/room-multiplayer.spec.mjs` and
   `tests/escape-room.spec.mjs` connect several browser contexts over real WebRTC.
+- **Tutorials**: `tests/tutorial.spec.mjs` plays the Sudoku tutorial to the end, skips and replays it, and checks
+  every game's tutorial spec and first target.
+- **Backup and transfer**: `tests/backup.spec.mjs` does export, clear, import and undo, the merge rules, rejected
+  files, and a transfer between two browser contexts over real WebRTC (`@local @chromium-only`).
 - **Make**: `tests/make.spec.mjs` opens the editor of every game that has a `create` block.
 - **Server code**: `tests/webpush.spec.mjs` and `tests/feedback.spec.mjs` import the edge functions in `server/functions/`
   and test them with mocked network calls.

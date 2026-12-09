@@ -298,7 +298,19 @@
   App.register({
     id: 'sudoku', name: 'Sudoku', cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round on a mini sudoku.', 'Een begeleid eerste potje op een mini-sudoku.') }],
+    tutorial: {
+      options: { level: 'easy', var: 'mini' },
+      seed: 2026,
+      steps: [
+        { target: '.sd.board', text: T('This is a mini sudoku. Fill the grid so every row, every column and every box of six holds the numbers 1 to 6 exactly once.', 'Dit is een mini-sudoku. Vul het rooster zo dat elke rij, elke kolom en elk vak van zes de cijfers 1 tot en met 6 precies één keer bevat.') },
+        { target: '.sd.board > div:not(.given)', waitFor: 'select', text: T('Tap an empty cell to select it. Its row, column and box light up.', 'Tik op een leeg vakje om het te kiezen. De rij, kolom en het vak lichten op.') },
+        { target: '.sd-pad', waitFor: 'place', text: T('Now tap a number to fill it in. A wrong number turns red and counts as a mistake.', 'Tik nu op een cijfer om het in te vullen. Een fout cijfer wordt rood en telt als fout.') },
+        { target: '.sd-notes', text: T('Not sure yet? Turn on Notes to pencil in small candidates first.', 'Twijfel je nog? Zet Notities aan om eerst kleine kandidaten te noteren.') },
+        { target: '.sd-hint', text: T('Stuck? Hint fills in one correct cell, but a round with hints does not set a record. Now solve the rest!', 'Vast? Hint vult één goed vakje in, maar een potje met hints zet geen record. Los nu de rest op!') },
+      ],
+    },
     desc: T('The classic, with notes, hints and four levels.', 'De klassieker, met notities, hints en vier niveaus.'),
     daily: true,
     score: { unit: 'time', better: 'min' },
@@ -389,13 +401,14 @@
         if (r === N - 1) out.push('lr'); else if ((r + 1) % G.BR === 0) out.push('bb');
         return out.join(' ');
       });
-      const cells = range(NN).map((i) => { const d = h('div', { onclick: () => { sel = i; render(); } }); board.appendChild(d); return d; });
+      const cells = range(NN).map((i) => { const d = h('div', { onclick: () => { sel = i; render(); if (!st.puzzle[i]) ctx.tutorialStep('select'); } }); board.appendChild(d); return d; });
 
-      const pad = h('div', { class: 'pad', style: { gridTemplateColumns: `repeat(${N}, 1fr)` } });
+      const pad = h('div', { class: 'pad sd-pad', style: { gridTemplateColumns: `repeat(${N}, 1fr)` } });
       const padBtns = range(N).map((k) => { const b = h('button', { onclick: () => input(k + 1) }, String(k + 1), h('small')); pad.appendChild(b); return b; });
       const notesBtn = ctx.btn(T('Notes', 'Notities'), () => { notesMode = !notesMode; notesBtn.classList.toggle('on', notesMode); }, '', 'pencil');
+      notesBtn.classList.add('sd-notes');
       const tools = h('div', { class: 'g-row' },
-        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, ctx.btn('Hint', hint, '', 'bulb'));
+        ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'), ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, ctx.btn('Hint', hint, 'sd-hint', 'bulb'));
 
       function render() {
         const sv = st.grid[sel], sr = (sel / N) | 0, sc = sel % N, sb = box(sel);
@@ -428,6 +441,7 @@
           if (st.grid[sel] === x) { st.grid[sel] = 0; }
           else {
             st.grid[sel] = x; st.notes[sel] = 0;
+            ctx.tutorialStep('place');
             if (x !== st.solution[sel]) { st.mistakes++; ctx.sfx.bad(); ctx.vibrate(25); }
             else {
               ctx.sfx.tap();
