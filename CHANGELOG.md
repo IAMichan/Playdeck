@@ -16,6 +16,13 @@ places to see what changed:
 
 ### Added
 
+- Two tile games. **Tile Match** (`js/games/tile-match.js`, puzzle): matching solitaire on seven stacked layouts
+  (56 to 144 tiles), with deals that can always be cleared (built in reverse from an empty board), Shuffle, Hint and
+  Undo, Zen, a daily puzzle, 36 levels and a tutorial. **Tile Rummy** (`js/games/tile-rummy.js`, board): rummy with
+  number tiles 1 to 13 in four colours plus jokers, runs and groups, a first play of 30 and free rearranging of the
+  table, for 2 to 4 players against up to three computers (three strengths, the hardest rebuilds the whole table),
+  together on one device with a cover between turns, Nearby, Online and At your pace, and 30 levels. Both expose their
+  rules (`App.tileMatchRules`, `App.tileRummyRules`) for `tests/tile-games.spec.mjs`.
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
