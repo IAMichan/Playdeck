@@ -79,7 +79,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Lights Out](js/games/lights-out.js) | Each tap toggles a light and its neighbours. Turn them all off. | daily · 60 levels · Make |
 | [Transit](js/games/transit.js) | Draw metro lines and get every passenger home on time. | daily · Make |
 | [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
-| [Werewolves](js/games/werewolves.js) | 5 to 16 players, one phone. The phone deals the roles and narrates the night. | 5–16 players |
+| [Werewolves](js/games/werewolves.js) | The phone narrates, the werewolves hunt at night. Unmask them before the village is gone. | 5–16 players |
 
 ### Puzzle (8)
 
@@ -106,9 +106,9 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Word Board](js/games/word-board.js) | Place letters on the board and cross words with your opponent. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Draw & Guess](js/games/draw-guess.js) | One draws, the others guess. Around one device or on two. | 2–8 players · Make |
 | [Word Spies](js/games/word-spies.js) | Two teams, one hint word at a time. Find your agents, avoid the traitor. | 2–8 players · Make |
-| [Imposter](js/games/imposter.js) | Everyone gets the same secret word except the imposter. Say one word each and find the bluffer. | 3–12 players |
-| [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato explodes. | 2–12 players |
-| [Explain It](js/games/explain-it.js) | Teams explain five words against the clock without saying them. | 4–16 players |
+| [Imposter](js/games/imposter.js) | Everyone knows the secret word, except the imposter. Say one word each, then point at the faker. | 3–12 players |
+| [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato blows! | 2–12 players |
+| [Explain It](js/games/explain-it.js) | Teams race the clock: explain five words without saying them, your team shouts the answers. | 4–16 players |
 
 ### Arcade (14)
 
