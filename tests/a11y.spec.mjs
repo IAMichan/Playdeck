@@ -21,7 +21,8 @@ async function check(page, where) {
   expect(report, `accessibility violations on ${where} (fix them, or add a reasoned entry to tests/a11y-allowlist.mjs)`).toEqual([]);
 }
 
-/** A returning player on the home screen, without the real backend: requests that leave localhost fail. */
+/** A returning player on the home screen, without the real backend: requests that leave localhost fail (so @local:
+    against the live site this would block the site itself). */
 async function open(page, hash, scheme = 'light') {
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
   await page.route((url) => !/^(localhost|127\.0\.0\.1)$/.test(url.hostname), (route) => route.abort());
@@ -33,7 +34,7 @@ async function open(page, hash, scheme = 'light') {
 
 const SCREENS = ['', 'profile', 'daily', 'achievements', 'party', 'together', 'changelog', 'credits', 'make'];
 
-test.describe('accessibility @chromium-only', () => {
+test.describe('accessibility @local @chromium-only', () => {
   for (const scheme of ['light', 'dark']) {
     for (const s of SCREENS) {
       test(`screen ${s || 'home'} (${scheme})`, async ({ page }) => {
