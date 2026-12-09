@@ -1,0 +1,218 @@
+import { test, expect } from '@playwright/test';
+import { applyEdits, buildMessages, checkHtml, handle, parse, runTool } from '../server/functions/game-builder/index.js';
+import { TOOLS } from '../server/functions/game-builder/prompt.js';
+
+/* The Build with AI function (server/functions/game-builder) without Hosting or Anthropic: both are mocked. */
+
+const ORIGIN = 'https://playdeck.infaris.app';
+const env = { ANTHROPIC_API_KEY: 'sk-test', DATA_URL: 'https://data.test/rest/v1', DATA_KEY: 'pk_test', ALLOWED_ORIGINS: ORIGIN };
+const GAME = '<!DOCTYPE html><html><head><title>Tap</title></head><body><button id="b">Tap</button><script>let n = 0; b.onclick = () => playdeck.score(++n);</script></body></html>';
+let ip = 0;
+
+/** A Messages API stream: the events of one response, in the SSE format. */
+function sse(events) {
+  const text = events.map(([type, data]) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`).join('');
+  return new Response(text, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+/** A response with optional text and one tool call whose input arrives in pieces, as with eager input streaming. */
+function reply({ text, tool, input, stop }) {
+  const ev = [['message_start', { message: { id: 'msg_1', role: 'assistant', content: [] } }]];
+  let i = 0;
+  ev.push(['content_block_start', { index: i, content_block: { type: 'thinking', thinking: '' } }], ['content_block_delta', { index: i, delta: { type: 'thinking_delta', thinking: 'Plan.' } }],
+    ['content_block_delta', { index: i, delta: { type: 'signature_delta', signature: 'sig' } }], ['content_block_stop', { index: i }]);
+  i++;
+  if (text) { ev.push(['content_block_start', { index: i, content_block: { type: 'text', text: '' } }], ['content_block_delta', { index: i, delta: { type: 'text_delta', text } }], ['content_block_stop', { index: i }]); i++; }
+  if (tool) {
+    const json = JSON.stringify(input);
+    ev.push(['content_block_start', { index: i, content_block: { type: 'tool_use', id: 'toolu_' + i, name: tool, input: {} } }]);
+    for (let k = 0; k < json.length; k += 40) ev.push(['content_block_delta', { index: i, delta: { type: 'input_json_delta', partial_json: json.slice(k, k + 40) } }]);
+    ev.push(['content_block_stop', { index: i }]);
+  }
+  ev.push(['message_delta', { delta: { stop_reason: stop || (tool ? 'tool_use' : 'end_turn') }, usage: { output_tokens: 10 } }], ['message_stop', {}]);
+  return sse(ev);
+}
+/** fetch for the function: the Data API answers the credits, Anthropic answers from the list of replies in order. */
+function mock(replies, credit = { status: 200, body: { left: 7, limit: 8 } }) {
+  const calls = { claude: [], data: [] };
+  return {
+    calls,
+    fetch: async (url, init) => {
+      if (url.startsWith('https://data.test/')) { calls.data.push({ url, init }); return new Response(JSON.stringify(credit.body), { status: credit.status }); }
+      calls.claude.push({ url, init, body: JSON.parse(init.body) });
+      const r = replies.shift();
+      if (!r) throw new Error('no reply left');
+      return r();
+    },
+  };
+}
+const post = (body, headers = {}) => new Request('https://fn.test/', {
+  method: 'POST',
+  headers: { origin: ORIGIN, 'content-type': 'application/json', authorization: 'Bearer user-token', 'cf-connecting-ip': '10.1.0.' + ++ip, ...headers },
+  body: JSON.stringify(body),
+});
+async function events(res) {
+  const text = await res.text();
+  return text.split('\n\n').filter((c) => c.startsWith('data:')).map((c) => JSON.parse(c.slice(5)));
+}
+const ask = (text, extra = {}) => ({ lang: 'nl', title: 'Mijn spel', html: '', messages: [{ role: 'user', text }], ...extra });
+
+test.describe('game-builder function', () => {
+  test('a first message: Claude writes the game, the app gets progress and the game, one credit is spent', async () => {
+    const m = mock([
+      () => reply({ text: 'Ik maak een tikspel.', tool: 'write_game', input: { title: 'Tik!', html: GAME } }),
+      () => reply({ text: 'Klaar! Tik zo snel als je kunt.' }),
+    ]);
+    const res = await handle(post(ask('Een spel waarin je zo snel mogelijk tikt')), env, { fetch: m.fetch });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+    const ev = await events(res);
+    expect(ev[0]).toEqual({ t: 'quota', left: 7, limit: 8 });
+    expect(ev.map((e) => e.t)).toEqual(expect.arrayContaining(['status', 'text', 'tool', 'game', 'done']));
+    const game = ev.find((e) => e.t === 'game');
+    expect(game).toMatchObject({ title: 'Tik!', kind: 'write', html: GAME });
+    expect(ev.at(-1)).toMatchObject({ t: 'done' });
+
+    // the credit: sk_ai_take with the player's own token
+    expect(m.calls.data).toHaveLength(1);
+    expect(m.calls.data[0].url).toBe('https://data.test/rest/v1/rpc/sk_ai_take');
+    expect(m.calls.data[0].init.headers.Authorization).toBe('Bearer user-token');
+    expect(m.calls.data[0].init.headers.apikey).toBe('pk_test');
+
+    // the request to Anthropic
+    const first = m.calls.claude[0];
+    expect(first.url).toBe('https://api.anthropic.com/v1/messages');
+    expect(first.init.headers['x-api-key']).toBe('sk-test');
+    expect(first.body).toMatchObject({ model: 'claude-opus-5-5', stream: true, thinking: { type: 'adaptive' }, output_config: { effort: 'high' }, tool_choice: { type: 'auto', disable_parallel_tool_use: true } });
+    expect(first.body.budget_tokens).toBeUndefined();
+    expect(first.body.system[0].cache_control).toEqual({ type: 'ephemeral' });
+    const last = first.body.messages.at(-1);
+    expect(last.role).toBe('user');
+    expect(last.content.at(-1).text).toContain('<app_language>nl</app_language>');
+    expect(last.content.at(-1).text).toContain('<current_game>none yet</current_game>');
+
+    // the second step gets the thinking block back with its signature, and the tool result
+    const second = m.calls.claude[1].body.messages;
+    expect(second.at(-2).content[0]).toEqual({ type: 'thinking', thinking: 'Plan.', signature: 'sig' });
+    expect(second.at(-2).content.at(-1)).toMatchObject({ type: 'tool_use', name: 'write_game', input: { title: 'Tik!' } });
+    expect(second.at(-1).content[0]).toMatchObject({ type: 'tool_result', tool_use_id: second.at(-2).content.at(-1).id });
+    expect(second.at(-1).content[0].is_error).toBeUndefined();
+  });
+
+  test('a change: edits are applied on the server to the current game', async () => {
+    const m = mock([
+      () => reply({ tool: 'edit_game', input: { edits: [{ find: '<button id="b">Tap</button>', replace: '<button id="b">Tik hier</button>' }] } }),
+      () => reply({ text: 'De knop heet nu Tik hier.' }),
+    ]);
+    const res = await handle(post(ask('Noem de knop Tik hier', { html: GAME, title: 'Tik!' })), env, { fetch: m.fetch });
+    const ev = await events(res);
+    const game = ev.find((e) => e.t === 'game');
+    expect(game.kind).toBe('edit');
+    expect(game.html).toContain('<button id="b">Tik hier</button>');
+    expect(game.title).toBe('Tik!');
+    expect(m.calls.claude[0].body.messages.at(-1).content.at(-1).text).toContain('<current_game title="Tik!">');
+  });
+
+  test('a broken tool call goes back to Claude as an error, and the fix is used', async () => {
+    const m = mock([
+      () => reply({ tool: 'edit_game', input: { edits: [{ find: 'does not exist', replace: 'x' }] } }),
+      () => reply({ tool: 'edit_game', input: { edits: [{ find: 'let n = 0;', replace: 'let n = 10;' }] } }),
+      () => reply({ text: 'Opgelost.' }),
+    ]);
+    const ev = await events(await handle(post(ask('Begin bij 10', { html: GAME })), env, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'retry')).toHaveLength(1);
+    expect(ev.filter((e) => e.t === 'game')).toHaveLength(1);
+    expect(ev.find((e) => e.t === 'game').html).toContain('let n = 10;');
+    const result = m.calls.claude[1].body.messages.at(-1).content[0];
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain('does not occur');
+  });
+
+  test('a refusal and a cut-off game end with a code the app can explain', async () => {
+    let m = mock([() => reply({ text: '', stop: 'refusal' })]);
+    let ev = await events(await handle(post(ask('iets')), env, { fetch: m.fetch }));
+    expect(ev.at(-1)).toEqual({ t: 'error', code: 'refused' });
+
+    const cut = () => reply({ tool: 'write_game', input: { title: 'Groot', html: GAME }, stop: 'max_tokens' });
+    m = mock([cut, cut, cut, cut]);
+    ev = await events(await handle(post(ask('een enorm spel')), env, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'retry').length).toBeGreaterThan(0);
+    expect(ev.at(-1)).toEqual({ t: 'error', code: 'too_long' });
+    expect(ev.some((e) => e.t === 'game')).toBe(false);
+  });
+
+  test('overloaded upstream becomes busy', async () => {
+    const m = mock([() => new Response('{"type":"error","error":{"type":"overloaded_error"}}', { status: 529 })]);
+    const ev = await events(await handle(post(ask('een spel')), env, { fetch: m.fetch }));
+    expect(ev.at(-1)).toEqual({ t: 'error', code: 'busy' });
+  });
+
+  test('credits: the daily limit, the quota question and a missing token', async () => {
+    let m = mock([], { status: 400, body: { message: 'ai limit reached' } });
+    let res = await handle(post(ask('een spel')), env, { fetch: m.fetch });
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: 'limit' });
+    expect(m.calls.claude).toHaveLength(0);
+
+    m = mock([], { status: 200, body: { used: 3, limit: 40, left: 37, signed_in: true } });
+    res = await handle(post({ quota: true }), env, { fetch: m.fetch });
+    expect(await res.json()).toEqual({ left: 37, limit: 40 });
+    expect(m.calls.data[0].url).toContain('/rpc/sk_ai_quota');
+
+    res = await handle(post(ask('x'), { authorization: '' }), env, { fetch: m.fetch });
+    expect(res.status).toBe(401);
+  });
+
+  test('requests from other sites, other methods and without a key are refused', async () => {
+    const m = mock([]);
+    expect((await handle(post(ask('x'), { origin: 'https://evil.example' }), env, { fetch: m.fetch })).status).toBe(403);
+    expect((await handle(new Request('https://fn.test/', { method: 'GET' }), env, { fetch: m.fetch })).status).toBe(405);
+    expect((await handle(post(ask('x')), { ...env, ANTHROPIC_API_KEY: '' }, { fetch: m.fetch })).status).toBe(500);
+    const pre = await handle(new Request('https://fn.test/', { method: 'OPTIONS', headers: { origin: ORIGIN } }), env, { fetch: m.fetch });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('access-control-allow-headers')).toContain('authorization');
+  });
+
+  test('parse checks what the app sends', () => {
+    expect(parse(null).ok).toBe(false);
+    expect(parse({ messages: [] }).ok).toBe(false);
+    expect(parse({ messages: [{ role: 'assistant', text: 'hi' }] }).ok).toBe(false); // must end with the player
+    expect(parse({ messages: [{ role: 'user', text: 'x'.repeat(5000) }] })).toEqual({ ok: false, error: 'message_too_long' });
+    expect(parse({ messages: [{ role: 'user', text: 'x', image: { type: 'image/svg+xml', data: 'AAAA' } }] })).toEqual({ ok: false, error: 'image' });
+    expect(parse({ html: 'x'.repeat(500 * 1024), messages: [{ role: 'user', text: 'x' }] })).toEqual({ ok: false, error: 'game_too_large' });
+    const ok = parse({ lang: 'fr', messages: [{ role: 'assistant', text: 'earlier' }, { role: 'user', text: ' Make it red ' }] });
+    expect(ok.ok).toBe(true);
+    expect(ok.req.lang).toBe('en');
+    expect(ok.req.messages).toEqual([{ role: 'user', text: 'Make it red', image: null }]); // starts with the player
+  });
+
+  test('only the newest picture is sent', () => {
+    const img = { type: 'image/jpeg', data: 'AAAA' };
+    const msgs = buildMessages({ lang: 'en', html: '', title: '', messages: [{ role: 'user', text: 'one', image: img }, { role: 'assistant', text: 'ok' }, { role: 'user', text: 'two', image: img }] });
+    expect(msgs[0].content.some((c) => c.type === 'image')).toBe(false);
+    expect(msgs[0].content[0].text).toBe('[picture] one');
+    expect(msgs[2].content[0].type).toBe('image');
+  });
+
+  test('applyEdits is all or nothing and needs a unique match', () => {
+    expect(applyEdits('a b c', [{ find: 'b', replace: 'B' }])).toEqual({ ok: true, html: 'a B c' });
+    expect(applyEdits('a b b', [{ find: 'b', replace: 'B' }]).ok).toBe(false);
+    expect(applyEdits('a b c', [{ find: 'b', replace: 'B' }, { find: 'zz', replace: '' }]).ok).toBe(false);
+    expect(applyEdits('a\r\nb', [{ find: 'a\nb', replace: 'x' }])).toEqual({ ok: true, html: 'x' });
+    expect(applyEdits('abc', []).ok).toBe(false);
+  });
+
+  test('checkHtml catches what would not run in the sandbox', () => {
+    expect(checkHtml(GAME)).toEqual([]);
+    expect(checkHtml('<html><body>no script here, but long enough to check</body></html>').join(' ')).toContain('<script>');
+    expect(checkHtml(GAME.replace('</body></html>', '')).join(' ')).toContain('cut off');
+    expect(checkHtml(GAME.replace('<script>', '<script src="https://cdn.example/x.js"></script><script>')).join(' ')).toContain('internet');
+    expect(runTool({ name: 'write_game', input: null, rawInput: '{"html": "<ht' }, {}).result).toContain('INVALID_JSON');
+    expect(runTool({ name: 'edit_game', input: { edits: [] } }, { html: '' }).error).toBe(true);
+  });
+
+  test('the tools stream their input eagerly', () => {
+    expect(TOOLS.map((t) => t.name)).toEqual(['write_game', 'edit_game']);
+    TOOLS.forEach((t) => expect(t.eager_input_streaming).toBe(true));
+  });
+});

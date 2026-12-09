@@ -17,6 +17,7 @@
     { id: 'online', art: 'online', color: 'var(--c-logic)', title: () => 'Online', sub: () => (App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden')), hash: '#/online', group: 'together' },
     { id: 'turns', art: 'clock', color: 'var(--c-board)', title: () => T('At your pace', 'Op je gemak'), sub: () => T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), hash: '#/turns', group: 'together', count: () => (S.turns ? S.turns.count() : 0) },
     { id: 'friends', art: 'friends', color: 'var(--c-arcade)', title: () => T('Friends', 'Vrienden'), sub: () => T('Rivals and leaderboards', 'Rivalen en ranglijsten'), hash: '#/friends', group: 'together' },
+    { id: 'build', art: 'sparkle', color: 'var(--p-yellow)', title: () => T('Build with AI', 'Bouwen met AI'), sub: () => T('Describe a game, play it right away', 'Beschrijf een spel, speel het meteen'), hash: '#/build', group: 'more' },
     { id: 'gallery', art: 'star', color: 'var(--c-puzzle)', title: () => T('Gallery', 'Galerij'), sub: () => T('Puzzles and maps made by players', 'Puzzels en kaarten van spelers'), hash: '#/gallery', group: 'more' },
   ];
 

@@ -1,0 +1,659 @@
+/* Build with AI, the screens. Loaded lazily (S.loadBuilder in js/shell/make.js) with js/builder/api.js and
+   css/builder.css, the first time someone opens one of these routes:
+     #/build              start: describe a game (or photograph a drawing), ideas, your games
+     #/build/<id>         the studio: chat on the left (a tab on phones), the game on the right, versions
+     #/build/<id>/play    the game on the whole screen
+   Games run in sandbox.html inside <iframe sandbox="allow-scripts …"> (no same origin, no network); the page talks to
+   it with postMessage only (see the comment in sandbox.html). */
+(function (App) {
+  'use strict';
+  const { h, icon, T } = App;
+  const S = App.shell;
+  const B = App.builder;
+
+  Object.assign(App.ICONS, {
+    send: '<path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/>',
+    stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    more: '<circle cx="5.5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18.5" cy="12" r="1.4"/>',
+    chat: '<path d="M4.5 5.5h15a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17.5h-1A1.5 1.5 0 0 1 3 16V7a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    gamepad: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
+    layers: '<path d="M12 3.5l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    wrench: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 1-2-2z"/>',
+  });
+
+  let cleanup = null;
+  S.buildCleanup = () => { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { console.error(e); } } };
+  const coarse = () => matchMedia('(pointer: coarse)').matches;
+  const wide = () => matchMedia('(min-width: 900px)').matches;
+  const ago = (t) => {
+    const s = Math.max(0, (Date.now() - t) / 1000);
+    if (s < 45) return T('just now', 'zojuist');
+    if (s < 3600) return T(Math.max(1, Math.round(s / 60)) + ' min ago', Math.max(1, Math.round(s / 60)) + ' min geleden');
+    if (s < 86400) return T(Math.round(s / 3600) + ' h ago', Math.round(s / 3600) + ' uur geleden');
+    return new Date(t).toLocaleDateString(App.locale, { day: 'numeric', month: 'long' });
+  };
+  const slug = (s) => (s || 'game').toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'game';
+  /** A coloured tile with the game's first letter, so every project is recognisable in a list. */
+  const COLORS = ['var(--p-yellow)', 'var(--p-red)', 'var(--p-blue)', 'var(--p-green)', 'var(--p-purple)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-pink)'];
+  const tile = (p, cls) => {
+    let n = 0;
+    for (const c of p.id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+    const letter = (p.title || '?').trim().charAt(0).toUpperCase() || '?';
+    return h('span', { class: 'bd-tile ' + (cls || ''), style: { '--t': COLORS[n % COLORS.length] }, 'aria-hidden': 'true' }, letter);
+  };
+
+  const IDEAS = () => [
+    [T('Space dodger', 'Ruimteontwijker'), T('A space game where I steer a little rocket between asteroids, collect stars and it gets faster and faster.', 'Een ruimtespel waarin ik een raketje tussen planetoïden door stuur, sterren verzamel en het steeds sneller gaat.')],
+    [T('Paper plane', 'Papieren vliegtuig'), T('A one-button game: tap to keep a paper plane in the air and fly through gaps between clouds.', 'Een spel met één knop: tik om een papieren vliegtuigje in de lucht te houden en door gaten tussen wolken te vliegen.')],
+    [T('Snack snake', 'Snoepslang'), T('A snake that eats fruit and grows, with power-ups that slow time and walls that move.', 'Een slang die fruit eet en langer wordt, met power-ups die de tijd vertragen en muren die bewegen.')],
+    [T('Emoji memory', 'Emoji-memory'), T('A memory game with emoji cards, three levels and a timer, for two players on one phone.', 'Een memoryspel met emoji-kaarten, drie niveaus en een timer, voor twee spelers op één telefoon.')],
+    [T('Tower builder', 'Torenbouwer'), T('Stack swinging blocks as high as possible; a perfect drop makes the block bigger again.', 'Stapel slingerende blokken zo hoog mogelijk; een perfecte landing maakt het blok weer groter.')],
+    [T('Platformer', 'Platformspel'), T('A short platformer with a cat that jumps over gaps and collects fish, with three levels.', 'Een korte platformgame met een kat die over gaten springt en vissen verzamelt, met drie levels.')],
+    [T('Quiz night', 'Quizavond'), T('A quiz about animals with 15 questions, multiple choice, a timer per question and a final score.', 'Een quiz over dieren met 15 vragen, meerkeuze, een timer per vraag en een eindscore.')],
+    [T('Duel', 'Duel'), T('A two-player game on one screen: each player has a button and whoever taps fastest when the light turns green wins.', 'Een spel voor twee op één scherm: iedereen heeft een knop en wie het snelst tikt als het licht groen wordt, wint.')],
+  ];
+  const TWEAKS = () => [
+    T('Make it a bit harder', 'Maak het iets moeilijker'),
+    T('Add sound effects', 'Voeg geluidseffecten toe'),
+    T('Add power-ups', 'Voeg power-ups toe'),
+    T('Bigger buttons on my phone', 'Grotere knoppen op mijn telefoon'),
+    T('Add levels that get harder', 'Voeg levels toe die moeilijker worden'),
+    T('Make it look more colourful', 'Maak het kleurrijker'),
+    T('Add a two-player mode', 'Voeg een modus voor twee spelers toe'),
+  ];
+
+  /** Something to send right after opening the studio (from the start screen). */
+  let pendingStart = null;
+
+  /* ---------- router entry ---------- */
+  S.builder = {
+    screen(root, param) {
+      S.buildCleanup();
+      const [id, sub] = (param || '').split('/');
+      if (!id || id === 'new') return home(root, id === 'new');
+      const p = B.get(id);
+      if (!p) { App.toast(T('This game no longer exists', 'Dit spel bestaat niet meer')); S.go('#/build'); return; }
+      if (sub === 'play') return player(root, p);
+      return studio(root, p);
+    },
+  };
+
+  /* ---------- #/build ---------- */
+  function home(root, focus) {
+    document.title = T('Build with AI', 'Bouwen met AI') + ' · Playdeck';
+    let photo = null;
+    const idea = h('textarea', { class: 'input bd-idea', rows: 3, maxlength: 2000, enterkeyhint: 'go', 'aria-label': T('Describe your game', 'Beschrijf je spel'),
+      placeholder: T('For example: a game where a frog jumps from lily pad to lily pad and must not fall in the water…', 'Bijvoorbeeld: een spel waarin een kikker van blad naar blad springt en niet in het water mag vallen…'),
+      oninput: () => sync(), onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !coarse()) { e.preventDefault(); start(); } } });
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = file.files[0]; file.value = ''; if (f) attach(f); } });
+    const preview = h('div', { class: 'bd-attach', hidden: true });
+    const go = h('button', { class: 'btn primary lg bd-go', onclick: () => start() }, icon('sparkle'), T('Build it', 'Bouw het'));
+    const photoBtn = h('button', { class: 'btn bd-photo', type: 'button', onclick: () => file.click(), title: T('Add a drawing or photo', 'Voeg een tekening of foto toe') }, icon('camera'), h('span', null, T('Drawing', 'Tekening')));
+    async function attach(f) {
+      try {
+        photo = await B.readImage(f);
+        preview.hidden = false;
+        preview.replaceChildren(h('img', { src: photo.thumb, alt: '' }), h('span', null, T('Your picture goes along', 'Je foto gaat mee')),
+          h('button', { class: 'icon-btn', 'aria-label': T('Remove picture', 'Foto weghalen'), onclick: () => { photo = null; preview.hidden = true; sync(); } }, icon('x')));
+        sync();
+      } catch (e) { App.toast(T("Couldn't read that picture", 'Kon die foto niet lezen')); }
+    }
+    const sync = () => { go.disabled = !idea.value.trim() && !photo; };
+    function start() {
+      const text = idea.value.trim();
+      if (!text && !photo) { idea.focus(); return; }
+      if (!B.available()) { App.toast(B.errorInfo('not_configured').text, 3500); return; }
+      const title = text ? text.replace(/\s+/g, ' ').slice(0, 32).replace(/\s\S*$/, '') || text.slice(0, 32) : T('My drawing', 'Mijn tekening');
+      const p = B.create(title.charAt(0).toUpperCase() + title.slice(1));
+      pendingStart = { id: p.id, text: text || T('Make a game from this drawing.', 'Maak een spel van deze tekening.'), image: photo && photo.image, thumb: photo && photo.thumb };
+      S.go('#/build/' + p.id);
+    }
+    const ideas = h('div', { class: 'chips bd-ideas' }, IDEAS().map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { idea.value = text; sync(); idea.focus(); } }, label)));
+    const list = h('div', { class: 'mk-list' });
+    const renderList = () => {
+      const rows = B.list();
+      list.replaceChildren(...(rows.length ? rows.map((r) => projectRow(r)) : [h('p', { class: 'pg-note' }, T('Your games show up here. They stay on this device.', 'Je spellen verschijnen hier. Ze blijven op dit toestel.'))]));
+    };
+    function projectRow(r) {
+      const busy = !!B.job(r.id);
+      return h('div', { class: 'mk-row bd-row' },
+        tile(r),
+        h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/build/' + r.id) },
+          h('b', null, r.title),
+          h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null].filter(Boolean).join(' · '))),
+        r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null);
+    }
+    renderList();
+    const off = B.onList(renderList);
+    cleanup = () => off();
+
+    const unavailable = !B.available();
+    S.page(root, T('Build with AI', 'Bouwen met AI'), T('Describe it, play it, change it', 'Beschrijf het, speel het, verander het'), [
+      h('section', { class: 'bd-hero' },
+        h('div', { class: 'bd-hero-head' }, S.art('sparkle', 'bd-hero-art', '#F2C641'),
+          h('div', null, h('h2', null, T('What do you want to play?', 'Wat wil je spelen?')),
+            h('p', null, T('Describe a game in your own words, or photograph a drawing. The AI builds it, you play it right away, and you keep asking for changes until it is just right.', 'Beschrijf een spel in je eigen woorden, of maak een foto van een tekening. De AI bouwt het, je speelt het meteen en je vraagt om wijzigingen tot het precies goed is.')))),
+        idea, preview,
+        h('div', { class: 'bd-hero-actions' }, photoBtn, file, h('div', { class: 'spacer' }), go),
+        unavailable ? h('p', { class: 'pg-note bd-warn' }, B.errorInfo('not_configured').text) : null,
+        h('p', { class: 'bd-ideas-h' }, T('Need an idea?', 'Een idee nodig?')), ideas),
+      h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Your games', 'Je spellen')), list),
+      h('section', { class: 'pg-sec bd-how' }, h('h2', { class: 'pg-h' }, T('Good to know', 'Goed om te weten')),
+        h('ul', null,
+          h('li', null, h('b', null, T('Safe to play. ', 'Veilig om te spelen. ')), T('Every game runs in a closed box: it has no internet and cannot see your account or your other games.', 'Elk spel draait in een afgesloten doos: zonder internet, en zonder toegang tot je account of je andere spellen.')),
+          h('li', null, h('b', null, T('Daily credits. ', 'Dagelijks tegoed. ')), T('Every message to the AI uses one credit. Signed-in players get more credits per day.', 'Elk bericht aan de AI kost één tegoed. Ingelogde spelers krijgen meer tegoed per dag.')),
+          h('li', null, h('b', null, T('Your words go to the AI. ', 'Je tekst gaat naar de AI. ')), T('What you type (and a picture you add) is sent to Claude by Anthropic to build the game. Don\'t share names, addresses or other personal details.', 'Wat je typt (en een foto die je toevoegt) gaat naar Claude van Anthropic om het spel te bouwen. Deel geen namen, adressen of andere persoonlijke gegevens.')),
+          h('li', null, h('b', null, T('On this device. ', 'Op dit toestel. ')), T('Your games and their versions stay here. Download a game as an HTML file to keep or share it.', 'Je spellen en hun versies blijven hier. Download een spel als HTML-bestand om het te bewaren of te delen.')))),
+    ], { back: () => S.go('#/make') });
+    sync();
+    if (focus && !coarse()) setTimeout(() => idea.focus(), 50);
+  }
+
+  /* ---------- the game in a sandboxed frame ---------- */
+  /** hooks: { ready(), error({ msg, line }), score(n), over({ score, win }), fail() } */
+  function makePlayer(stage, p, hooks) {
+    let frame = null, booted = false, timer = null, htmlText = '';
+    const mine = new WeakSet(); // every frame this player made: a replaced frame still sends its last storage
+    const onMsg = (e) => {
+      if (!e.data || e.data.pd !== 1 || !e.source || !mine.has(e.source)) return;
+      const d = e.data;
+      if (d.t === 'store') { if (d.data && typeof d.data === 'object') B.saveGameStore(p, d.data); return; }
+      if (!frame || e.source !== frame.contentWindow) return;
+      switch (d.t) {
+        case 'boot': booted = true; clearTimeout(timer); frame.contentWindow.postMessage({ pd: 'run', html: htmlText, store: B.gameStore(p.id) }, '*'); break;
+        case 'ready': hooks.ready && hooks.ready(); break;
+        case 'error': hooks.error && hooks.error({ msg: String(d.msg || ''), line: d.line | 0 }); break;
+        case 'score': hooks.score && hooks.score(d.score); break;
+        case 'over': hooks.over && hooks.over(d); break;
+        case 'alert': if (d.msg) App.toast(d.msg, 2600); break;
+      }
+    };
+    window.addEventListener('message', onMsg);
+    return {
+      run(text) {
+        htmlText = text;
+        booted = false;
+        clearTimeout(timer);
+        frame = h('iframe', { class: 'bd-frame', src: 'sandbox.html', title: p.title, sandbox: 'allow-scripts allow-pointer-lock', allow: 'fullscreen; gamepad; autoplay; accelerometer; gyroscope', referrerpolicy: 'no-referrer' });
+        stage.replaceChildren(frame);
+        if (frame.contentWindow) mine.add(frame.contentWindow);
+        timer = setTimeout(() => { if (!booted) hooks.fail && hooks.fail(); }, 9000);
+      },
+      restart() { if (htmlText) this.run(htmlText); },
+      focus() { if (frame) try { frame.focus(); } catch (e) { /* ignore */ } },
+      get frame() { return frame; },
+      destroy() { clearTimeout(timer); window.removeEventListener('message', onMsg); if (frame) frame.remove(); frame = null; },
+    };
+  }
+  const failNote = () => h('div', { class: 'bd-empty' }, S.art('x', 'bd-empty-art'),
+    h('b', null, T("The game player didn't start", 'De speler voor het spel startte niet')),
+    h('p', null, navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.')));
+
+  /* ---------- keep the layout inside the visible area (the keyboard on phones) ---------- */
+  function fitViewport(el) {
+    const vv = window.visualViewport;
+    const fit = () => {
+      const hgt = vv ? vv.height : window.innerHeight;
+      el.style.setProperty('--bd-vh', hgt + 'px');
+      el.style.setProperty('--bd-top', (vv ? vv.offsetTop : 0) + 'px');
+      if (window.scrollY) window.scrollTo(0, 0);
+    };
+    fit();
+    if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+    window.addEventListener('resize', fit);
+    document.body.classList.add('bd-lock');
+    return () => {
+      if (vv) { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); }
+      window.removeEventListener('resize', fit);
+      document.body.classList.remove('bd-lock');
+    };
+  }
+
+  /* ---------- #/build/<id>/play ---------- */
+  function player(root, p) {
+    document.title = p.title + ' · Playdeck';
+    const v = B.version(p);
+    if (!v) { S.go('#/build/' + p.id); return; }
+    const stage = h('div', { class: 'bd-stage' });
+    const best = h('span', { class: 'bd-best', hidden: p.best == null }, T('Best ', 'Record ') + (p.best ?? ''));
+    const pl = makePlayer(stage, p, {
+      ready: () => pl.focus(),
+      over: (d) => { if (B.recordScore(p, d.score)) { best.hidden = false; best.textContent = T('Best ', 'Record ') + d.score; App.toast(T('New best: ', 'Nieuw record: ') + d.score); App.sfx.win(); } },
+      fail: () => stage.replaceChildren(failNote()),
+    });
+    const leave = () => S.go('#/build/' + p.id);
+    const wrap = h('div', { class: 'bd-full' },
+      stage,
+      h('div', { class: 'bd-full-bar' },
+        h('button', { class: 'icon-btn bordered', 'aria-label': T('Back to the chat', 'Terug naar de chat'), title: T('Back', 'Terug'), onclick: leave }, icon('back')),
+        h('b', { class: 'bd-full-title' }, p.title), best,
+        h('button', { class: 'icon-btn bordered', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => pl.restart() }, icon('restart'))));
+    root.replaceChildren(wrap);
+    const unfit = fitViewport(wrap);
+    const onKey = (e) => { if (e.key === 'Escape' && !document.fullscreenElement) leave(); };
+    document.addEventListener('keydown', onKey);
+    B.html.get(p.id, v.n).then((text) => { if (text) pl.run(text); else stage.replaceChildren(failNote()); });
+    cleanup = () => {
+      pl.destroy(); unfit();
+      document.removeEventListener('keydown', onKey);
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    };
+  }
+
+  /* ---------- #/build/<id>: the studio ---------- */
+  function studio(root, p) {
+    document.title = p.title + ' · Playdeck';
+    let view = 'chat', photo = null, liveEl = null, offJob = null, tick = null, wake = null;
+    const signedIn = () => !!(App.cloud && App.cloud.signedIn && App.cloud.signedIn());
+    const fresh = () => { const q = B.get(p.id); if (q) p = q; return p; };
+
+    /* top bar */
+    const titleBtn = h('button', { class: 'bd-title', onclick: () => rename(), title: T('Rename', 'Hernoemen') }, h('b', null, p.title), h('small', null));
+    const credits = h('button', { class: 'bd-credits', hidden: true, onclick: () => creditsInfo() }, icon('sparkle'), h('span'));
+    const top = h('header', { class: 'topbar game-top bd-top' }, h('div', { class: 'wrap' },
+      h('button', { class: 'icon-btn bordered', 'aria-label': T('Back', 'Terug'), onclick: () => S.go('#/build') }, icon('back')),
+      titleBtn, h('div', { class: 'spacer' }), credits,
+      h('button', { class: 'icon-btn', 'aria-label': T('More', 'Meer'), title: T('More', 'Meer'), 'aria-haspopup': 'dialog', onclick: () => menu() }, icon('more'))));
+
+    /* tabs (phones) */
+    const tabChat = h('button', { role: 'tab', class: 'on', onclick: () => show('chat') }, icon('chat'), T('Chat', 'Chat'));
+    const tabPlay = h('button', { role: 'tab', onclick: () => show('play') }, icon('gamepad'), T('Game', 'Spel'), h('i', { class: 'bd-dot', hidden: true }));
+    const tabs = h('nav', { class: 'bd-tabs', role: 'tablist', 'aria-label': T('Chat or game', 'Chat of spel') }, tabChat, tabPlay);
+
+    /* chat */
+    const log = h('div', { class: 'bd-log', role: 'log', 'aria-live': 'polite', 'aria-label': T('Chat with the AI', 'Chat met de AI') });
+    const suggest = h('div', { class: 'chips bd-suggest' });
+    const input = h('textarea', { class: 'bd-input', rows: 1, maxlength: 3800, enterkeyhint: 'send', 'aria-label': T('Message to the AI', 'Bericht aan de AI'),
+      oninput: () => { grow(); syncSend(); },
+      onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !coarse()) { e.preventDefault(); submit(); } },
+      onfocus: () => setTimeout(() => scrollLog(true), 250),
+      onpaste: (e) => { const it = [...((e.clipboardData && e.clipboardData.items) || [])].find((i) => i.type.startsWith('image/')); if (it) { e.preventDefault(); attach(it.getAsFile()); } } });
+    const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: () => { const f = file.files[0]; file.value = ''; if (f) attach(f); } });
+    const attachBox = h('div', { class: 'bd-attach', hidden: true });
+    const sendBtn = h('button', { class: 'bd-send', type: 'submit', 'aria-label': T('Send', 'Versturen') }, icon('send'));
+    const photoBtn = h('button', { class: 'icon-btn bd-clip', type: 'button', 'aria-label': T('Add a drawing or photo', 'Tekening of foto toevoegen'), title: T('Add a drawing or photo', 'Tekening of foto toevoegen'), onclick: () => file.click() }, icon('camera'));
+    const form = h('form', { class: 'bd-compose', onsubmit: (e) => { e.preventDefault(); if (B.job(p.id)) B.job(p.id).stop(); else submit(); } },
+      attachBox, h('div', { class: 'bd-compose-row' }, photoBtn, file, input, sendBtn));
+    const chat = h('section', { class: 'bd-chat', role: 'tabpanel' }, log, suggest, form);
+
+    /* game */
+    const stage = h('div', { class: 'bd-stage' });
+    const verBtn = h('button', { class: 'btn sm bd-ver', onclick: () => versions() }, icon('layers'), h('span'));
+    const score = h('span', { class: 'bd-score', hidden: true });
+    const undoBtn = h('button', { class: 'icon-btn', 'aria-label': T('Previous version', 'Vorige versie'), title: T('Previous version', 'Vorige versie'), onclick: () => undo() }, icon('undo'));
+    const restartBtn = h('button', { class: 'icon-btn', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); pl.restart(); } }, icon('restart'));
+    const fullBtn = h('button', { class: 'icon-btn', 'aria-label': T('Full screen', 'Volledig scherm'), title: T('Full screen', 'Volledig scherm'), onclick: () => full() }, icon('expand'));
+    const errBox = h('div', { class: 'bd-err', role: 'alert', hidden: true });
+    const play = h('section', { class: 'bd-play', role: 'tabpanel' },
+      h('div', { class: 'bd-bar' }, verBtn, score, h('div', { class: 'spacer' }), undoBtn, restartBtn, fullBtn),
+      h('div', { class: 'bd-stage-wrap' }, stage, errBox));
+
+    const app = h('div', { class: 'bd-app', 'data-view': 'chat' }, top, tabs, h('main', { class: 'bd-studio' }, chat, play));
+    root.replaceChildren(app);
+    const unfit = fitViewport(app);
+
+    const pl = makePlayer(stage, p, {
+      ready: () => { if (document.activeElement !== input && (wide() ? false : view === 'play')) pl.focus(); },
+      error: (e) => showError(e),
+      score: (n) => { score.hidden = false; score.textContent = T('Score ', 'Score ') + n; },
+      over: (d) => {
+        if (B.recordScore(p, d.score)) { App.toast(T('New best: ', 'Nieuw record: ') + d.score); App.sfx.win(); }
+        renderBar();
+      },
+      fail: () => stage.replaceChildren(failNote()),
+    });
+
+    function show(v) {
+      view = v;
+      app.dataset.view = wide() ? 'both' : v;
+      tabChat.classList.toggle('on', v === 'chat'); tabChat.setAttribute('aria-selected', String(v === 'chat'));
+      tabPlay.classList.toggle('on', v === 'play'); tabPlay.setAttribute('aria-selected', String(v === 'play'));
+      if (v === 'play') { tabPlay.querySelector('.bd-dot').hidden = true; setTimeout(() => pl.focus(), 50); }
+      else scrollLog(true);
+    }
+
+    /* the game: load the current version */
+    let shownVersion = null;
+    async function loadGame(force) {
+      fresh();
+      const v = B.version(p);
+      renderBar();
+      if (!v) {
+        shownVersion = null;
+        stage.replaceChildren(h('div', { class: 'bd-empty' }, S.art('gamepad', 'bd-empty-art', '#3A78C9'),
+          h('b', null, T('Your game appears here', 'Hier verschijnt je spel')),
+          h('p', null, B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.'))));
+        return;
+      }
+      if (!force && shownVersion === v.n) return;
+      shownVersion = v.n;
+      hideError();
+      score.hidden = true;
+      const text = await B.html.get(p.id, v.n);
+      if (shownVersion !== v.n) return;
+      if (text) pl.run(text); else stage.replaceChildren(failNote());
+    }
+    function renderBar() {
+      const v = B.version(p);
+      verBtn.hidden = !v;
+      verBtn.querySelector('span').textContent = v ? T('Version ', 'Versie ') + v.n : '';
+      undoBtn.disabled = !v || p.versions.indexOf(v) <= 0 || !!B.job(p.id);
+      restartBtn.disabled = fullBtn.disabled = !v;
+      titleBtn.firstChild.textContent = p.title;
+      titleBtn.lastChild.textContent = v ? T('Version ', 'Versie ') + v.n + (p.best != null ? T(' · best ', ' · record ') + p.best : '') : T('New game', 'Nieuw spel');
+      document.title = p.title + ' · Playdeck';
+    }
+
+    /* errors from the running game */
+    function showError(e) {
+      const busy = !!B.job(p.id);
+      errBox.hidden = false;
+      errBox.replaceChildren(
+        h('div', { class: 'bd-err-text' }, h('b', null, T('The game hit an error', 'Het spel liep vast op een fout')), h('code', null, e.msg + (e.line ? ' · ' + T('line ', 'regel ') + e.line : ''))),
+        h('button', { class: 'btn sm primary', disabled: busy || !B.available(), onclick: () => { hideError(); send(T('The game hit an error: "' + e.msg + '"' + (e.line ? ' at line ' + e.line : '') + '. Please find the cause and fix it.', 'Het spel liep vast op een fout: "' + e.msg + '"' + (e.line ? ' op regel ' + e.line : '') + '. Zoek de oorzaak en los het op.')); } }, icon('wrench'), T('Fix with AI', 'Laat AI het oplossen')),
+        h('button', { class: 'icon-btn', 'aria-label': T('Hide', 'Verbergen'), onclick: () => hideError() }, icon('x')));
+    }
+    const hideError = () => { errBox.hidden = true; };
+
+    /* chat */
+    const atBottom = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    function scrollLog(force) { if (force || atBottom()) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; }); }
+    function bubble(m) {
+      if (m.role === 'note') return h('div', { class: 'bd-note' }, m.text);
+      if (m.role === 'user') {
+        return h('div', { class: 'bd-msg me' },
+          m.thumb ? h('img', { class: 'bd-thumb', src: m.thumb, alt: T('Your picture', 'Je foto') }) : null,
+          m.text ? h('p', null, m.text) : null);
+      }
+      const job = B.job(p.id);
+      const live = job && m.state === 'busy';
+      const el = h('div', { class: 'bd-msg ai' + (live ? ' live' : '') },
+        h('span', { class: 'bd-ai-mark', 'aria-hidden': 'true' }, icon('sparkle')),
+        h('div', { class: 'bd-msg-body' },
+          h('p', { class: 'bd-text' }, m.text || ''),
+          live ? h('div', { class: 'bd-status' }) : null,
+          m.v && p.versions.some((v) => v.n === m.v) ? h('button', { class: 'bd-vchip' + (B.version(p) && B.version(p).n === m.v ? ' cur' : ''), onclick: () => playVersion(m.v) }, icon('play'), T('Version ', 'Versie ') + m.v) : null,
+          !live && m.error ? errorCard(m) : null));
+      if (live) liveEl = el;
+      return el;
+    }
+    function errorCard(m) {
+      const info = B.errorInfo(m.error, signedIn());
+      return h('div', { class: 'bd-fail' }, h('p', null, info.text),
+        h('div', { class: 'bd-fail-actions' },
+          info.retry ? h('button', { class: 'btn sm', onclick: () => retry(m) }, icon('restart'), T('Try again', 'Opnieuw proberen')) : null,
+          info.login ? h('button', { class: 'btn sm primary', onclick: () => App.cloud.signIn() }, icon('user'), T('Sign in', 'Inloggen')) : null));
+    }
+    function renderLog() {
+      fresh();
+      liveEl = null;
+      const items = p.chat.map(bubble);
+      if (!p.chat.length) {
+        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-empty-art', '#F2C641'),
+          h('b', null, T('What shall we build?', 'Wat gaan we bouwen?')),
+          h('p', null, T('Describe your game: what you control, the goal, what makes it hard. Or add a photo of a drawing.', 'Beschrijf je spel: wat je bestuurt, het doel, wat het moeilijk maakt. Of voeg een foto van een tekening toe.'))));
+      }
+      log.replaceChildren(...items);
+      renderSuggest();
+      updateLive();
+      scrollLog(true);
+    }
+    function renderSuggest() {
+      const busy = !!B.job(p.id);
+      const has = !!B.version(p);
+      suggest.hidden = busy || !B.available();
+      const list = has ? TWEAKS().map((t) => [t, t]) : IDEAS().slice(0, 5);
+      suggest.replaceChildren(...list.map(([label, text]) => h('button', { class: 'chip', type: 'button', onclick: () => { input.value = text; grow(); syncSend(); input.focus(); } }, label)));
+    }
+    function statusText(s) {
+      const secs = Math.round((Date.now() - s.started) / 1000);
+      const t = secs >= 5 ? ' · ' + secs + ' s' : '';
+      if (s.phase === 'connecting') return T('Sending…', 'Versturen…');
+      if (s.phase === 'thinking') return (s.versions.length ? T('Checking the game…', 'Spel nakijken…') : T('Thinking about your game…', 'Nadenken over je spel…')) + t;
+      if (s.phase === 'fixing') return T('Fixing a small mistake…', 'Een foutje herstellen…') + t;
+      if (s.phase === 'writing') {
+        const lines = s.lines ? ' · ' + s.lines + T(' lines', ' regels') : '';
+        return (s.tool === 'edit_game' ? T('Changing the game', 'Spel aanpassen') : T('Writing the game', 'Spel schrijven')) + lines + t;
+      }
+      return '';
+    }
+    function updateLive() {
+      const job = B.job(p.id);
+      if (!job || !liveEl) return;
+      const s = job.state;
+      liveEl.querySelector('.bd-text').textContent = s.text;
+      const st = liveEl.querySelector('.bd-status');
+      if (st) {
+        st.replaceChildren(h('span', { class: 'bd-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', null, statusText(s)));
+        st.dataset.phase = s.phase;
+      }
+      scrollLog();
+    }
+
+    /* the job: follow a running one (also one started before this screen opened) */
+    function follow(job) {
+      if (offJob) offJob();
+      let seen = job.state.versions.length;
+      offJob = job.on((s) => {
+        if (s.versions.length > seen) {
+          seen = s.versions.length;
+          fresh();
+          loadGame();
+          renderLog();
+          if (!wide() && view !== 'play') {
+            if (p.versions.length === 1) show('play');
+            else tabPlay.querySelector('.bd-dot').hidden = false;
+          }
+          App.vibrate([10, 40, 10]);
+        }
+        if (s.phase === 'done' || s.phase === 'error') finished(s);
+        else updateLive();
+      });
+      clearInterval(tick);
+      tick = setInterval(updateLive, 1000);
+      busyUi(true);
+      keepAwake(true);
+    }
+    function finished(s) {
+      if (offJob) { offJob(); offJob = null; }
+      clearInterval(tick);
+      busyUi(false);
+      keepAwake(false);
+      setTimeout(() => {
+        renderLog(); loadGame(); renderBar();
+        if (s.phase === 'done' && s.versions.length) { App.sfx.good(); if (document.hidden) App.toast(T('Your game is ready', 'Je spel is klaar')); }
+      }, 0);
+    }
+    function busyUi(busy) {
+      sendBtn.classList.toggle('stop', busy);
+      sendBtn.replaceChildren(icon(busy ? 'stop' : 'send'));
+      sendBtn.setAttribute('aria-label', busy ? T('Stop', 'Stoppen') : T('Send', 'Versturen'));
+      photoBtn.disabled = busy;
+      input.placeholder = busy ? T('The AI is working…', 'De AI is bezig…') : B.version(p) ? T('What should change?', 'Wat moet er anders?') : T('Describe your game…', 'Beschrijf je spel…');
+      suggest.hidden = busy || !B.available();
+      renderBar();
+      syncSend();
+    }
+    async function keepAwake(on) {
+      try {
+        if (on && !wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
+        else if (!on && wake) { await wake.release(); wake = null; }
+      } catch (e) { wake = null; }
+    }
+    const syncSend = () => { sendBtn.disabled = !B.job(p.id) && ((!input.value.trim() && !photo) || !B.available()); };
+    function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.3)) + 'px'; }
+    async function attach(f) {
+      if (!f) return;
+      try {
+        photo = await B.readImage(f);
+        attachBox.hidden = false;
+        attachBox.replaceChildren(h('img', { src: photo.thumb, alt: '' }), h('span', null, T('Picture added', 'Foto toegevoegd')),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': T('Remove picture', 'Foto weghalen'), onclick: () => { photo = null; attachBox.hidden = true; syncSend(); } }, icon('x')));
+        syncSend();
+      } catch (e) { App.toast(T("Couldn't read that picture", 'Kon die foto niet lezen')); }
+    }
+    function submit() {
+      const text = input.value.trim();
+      if (!text && !photo) return;
+      send(text || T('Make a game from this drawing.', 'Maak een spel van deze tekening.'), photo);
+      input.value = ''; photo = null; attachBox.hidden = true; grow();
+    }
+    function send(text, pic) {
+      if (B.job(p.id)) return;
+      if (!B.available()) { App.toast(B.errorInfo('not_configured').text, 3500); return; }
+      fresh();
+      const job = B.send(p, { text, image: pic && pic.image, thumb: pic && pic.thumb });
+      renderLog();
+      follow(job);
+      if (!wide()) show('chat');
+      if (coarse()) input.blur();
+    }
+    /** Try a failed message again: the failed answer and its question go, the same question is sent again. */
+    function retry(m) {
+      fresh();
+      const i = p.chat.findIndex((x) => x.id === m.id);
+      if (i < 0) return;
+      let q = null;
+      for (let j = i - 1; j >= 0; j--) if (p.chat[j].role === 'user') { q = p.chat[j]; break; }
+      p.chat = p.chat.filter((x) => x !== m && x !== q);
+      B.save(p);
+      send(q ? q.text : T('Please try again.', 'Probeer het opnieuw.'), null);
+    }
+    function playVersion(n) {
+      fresh();
+      if (!B.version(p) || B.version(p).n !== n) { if (B.job(p.id)) { App.toast(T('Wait until the AI is done', 'Wacht tot de AI klaar is')); return; } B.restore(p, n); fresh(); renderLog(); }
+      loadGame();
+      if (!wide()) show('play');
+    }
+    function undo() {
+      fresh();
+      const v = B.version(p);
+      const i = p.versions.indexOf(v);
+      if (i > 0) { playVersion(p.versions[i - 1].n); App.toast(T('Back to version ', 'Terug naar versie ') + p.versions[i - 1].n); }
+    }
+    function full() {
+      const el = document.documentElement;
+      if (el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      S.go('#/build/' + p.id + '/play');
+    }
+
+    /* menus */
+    function versions() {
+      fresh();
+      const cur = B.version(p);
+      App.modal((close) => [
+        h('h2', null, T('Versions', 'Versies')),
+        h('p', { class: 'sub' }, T('Every change by the AI is a new version. Go back to any of them; the next change builds on the one you pick.', 'Elke wijziging van de AI is een nieuwe versie. Ga terug naar welke je wilt; de volgende wijziging bouwt verder op die versie.')),
+        h('div', { class: 'bd-versions' }, p.versions.slice().reverse().map((v) => h('button', { class: 'bd-vrow' + (v === cur ? ' cur' : ''), onclick: () => { close(); playVersion(v.n); } },
+          h('b', null, T('Version ', 'Versie ') + v.n), h('small', null, [ago(v.at), Math.round(v.size / 1024) + ' kB', v === cur ? T('playing', 'speelt nu') : null].filter(Boolean).join(' · ')),
+          v.note ? h('span', null, v.note) : null))),
+      ]);
+    }
+    function rename() {
+      const field = h('input', { class: 'input', value: p.title, maxlength: 40, 'aria-label': T('Name', 'Naam') });
+      App.modal((close) => {
+        const ok = () => { const v = field.value.trim(); if (v) { fresh(); p.title = v.slice(0, 40); B.save(p); renderBar(); } close(); };
+        field.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+        setTimeout(() => { field.focus(); field.select(); }, 60);
+        return [h('h2', null, T('Name of your game', 'Naam van je spel')), field,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan')))];
+      });
+    }
+    async function fileFor() {
+      const v = B.version(p);
+      const text = v && (await B.html.get(p.id, v.n));
+      return text ? new File([text], slug(p.title) + '.html', { type: 'text/html' }) : null;
+    }
+    async function download() {
+      const f = await fileFor();
+      if (!f) return;
+      const url = URL.createObjectURL(f);
+      const a = h('a', { href: url, download: f.name, hidden: true });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }
+    async function shareFile() {
+      const f = await fileFor();
+      if (!f) return;
+      try { await navigator.share({ files: [f], title: p.title, text: T('A game I made with Playdeck', 'Een spel dat ik maakte met Playdeck') }); }
+      catch (e) { if (e && e.name !== 'AbortError') download(); }
+    }
+    function menu() {
+      fresh();
+      const has = !!B.version(p);
+      const canShare = has && navigator.canShare && (() => { try { return navigator.canShare({ files: [new File(['x'], 'x.html', { type: 'text/html' })] }); } catch (e) { return false; } })();
+      const item = (ic, label, run, cls) => h('button', { class: 'bd-menu-item ' + (cls || ''), onclick: run }, icon(ic), h('span', null, label));
+      App.modal((close) => [
+        h('h2', null, p.title),
+        h('div', { class: 'bd-menu' },
+          item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }),
+          has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }) : null,
+          has ? item('expand', T('Play full screen', 'Volledig scherm spelen'), () => { close(); full(); }) : null,
+          canShare ? item('share', T('Share game file', 'Spelbestand delen'), () => { close(); shareFile(); }) : null,
+          has ? item('download', T('Download as HTML', 'Downloaden als HTML'), () => { close(); download(); }) : null,
+          item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); }),
+          item('x', T('Delete', 'Verwijderen'), () => { close(); confirmDelete(); }, 'danger')),
+      ]);
+    }
+    function confirmDelete() {
+      App.modal((close) => [
+        h('h2', null, T('Delete this game?', 'Dit spel verwijderen?')),
+        h('p', { class: 'sub' }, T('The game, its versions and the chat are removed from this device.', 'Het spel, de versies en de chat verdwijnen van dit toestel.')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn danger', onclick: async () => { close(); await B.remove(p.id); S.go('#/build'); } }, T('Delete', 'Verwijderen'))),
+      ]);
+    }
+    function creditsInfo() {
+      const q = B.quota();
+      if (!q) return;
+      App.modal((close) => [
+        S.art('sparkle', 'ico-art', '#F2C641'),
+        h('h2', null, T(q.left + ' AI credits left today', 'Nog ' + q.left + ' AI-tegoed vandaag')),
+        h('p', { class: 'sub' }, T('Every message to the AI uses one credit, out of ' + q.limit + ' a day.', 'Elk bericht aan de AI kost één tegoed, van de ' + q.limit + ' per dag.') + ' ' +
+          (signedIn() ? T('New credits come at midnight (UTC).', 'Om middernacht (UTC) komt er nieuw tegoed.') : T('Sign in to get more credits every day.', 'Log in voor meer tegoed per dag.'))),
+        h('div', { class: 'actions' }, signedIn() ? h('button', { class: 'btn primary', onclick: close }, T('OK', 'Oké'))
+          : [h('button', { class: 'btn', onclick: close }, T('Not now', 'Niet nu')), h('button', { class: 'btn primary', onclick: () => { close(); App.cloud.signIn(); } }, icon('user'), T('Sign in', 'Inloggen'))]),
+      ]);
+    }
+    const showQuota = (q) => {
+      if (!q || q.left == null) { credits.hidden = true; return; }
+      credits.hidden = false;
+      credits.classList.toggle('low', q.left <= 2);
+      credits.querySelector('span').textContent = q.left;
+      credits.setAttribute('aria-label', T(q.left + ' AI credits left today', 'Nog ' + q.left + ' AI-tegoed vandaag'));
+      credits.title = credits.getAttribute('aria-label');
+    };
+    const offQuota = B.onQuota(showQuota);
+    showQuota(B.quota());
+    if (B.available() && navigator.onLine) B.fetchQuota().catch(() => {});
+
+    /* start */
+    renderLog();
+    loadGame(true);
+    busyUi(!!B.job(p.id));
+    if (B.job(p.id)) follow(B.job(p.id));
+    if (!B.available()) form.classList.add('off');
+    if (wide() && !pendingStart && !coarse()) setTimeout(() => input.focus(), 60);
+    if (pendingStart && pendingStart.id === p.id) {
+      const s = pendingStart;
+      pendingStart = null;
+      send(s.text, s.image ? { image: s.image, thumb: s.thumb } : null);
+    }
+    // side by side ('both') on wide screens, one tab at a time on phones
+    const onWide = () => { app.dataset.view = wide() ? 'both' : view; };
+    const mq = matchMedia('(min-width: 900px)');
+    onWide();
+    mq.addEventListener ? mq.addEventListener('change', onWide) : mq.addListener(onWide);
+
+    cleanup = () => {
+      if (offJob) offJob();
+      clearInterval(tick);
+      keepAwake(false);
+      offQuota();
+      pl.destroy();
+      unfit();
+      mq.removeEventListener ? mq.removeEventListener('change', onWide) : mq.removeListener(onWide);
+    };
+  }
+})(window.App);

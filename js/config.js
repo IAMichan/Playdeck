@@ -14,4 +14,8 @@ App.config = {
   // "Share an idea" and "Report a bug" post here: the public function server/functions/feedback mails them
   // to the team in the Playdeck look. Public address, no secret. Empty = those tiles link to GitHub issues instead.
   feedback: { form: 'https://fn-feedback-9e2d01.infaris.app/' },
+  // Build with AI: the public function server/functions/game-builder (it holds the Anthropic key, the app never does).
+  // Empty = the screens show that building with AI isn't available. After deploying, put its address here and in
+  // connect-src of the Content-Security-Policy in index.html.
+  builder: { url: '' },
 };

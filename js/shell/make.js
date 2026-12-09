@@ -1,7 +1,7 @@
 /* Make & Gallery: build your own puzzles, levels and maps, test them, publish them, and play what others made.
    Routes: #/make (start, your drafts and published creations) · #/make/<game> (new draft) · #/edit/<draft>
            #/test/<draft> (play your draft) · #/gallery[/<game>] · #/c/<code> (one creation; ~... = carried in the link)
-           #/play/<code> (play it)
+           #/play/<code> (play it) · #/build[/<project>[/play]] (Build with AI, loaded on demand from js/builder/)
    The editor and the check come from the game (game.create, see js/core/creator.js). */
 (function (App) {
   'use strict';
@@ -13,6 +13,46 @@
 
   let cleanup = null;
   S.makeCleanup = () => { if (cleanup) { const c = cleanup; cleanup = null; try { c(); } catch (e) { console.error(e); } } };
+
+  /* ---------- #/build: Build with AI ----------
+     The chat, the studio and their styles (js/builder/*.js, css/builder.css) load the first time one of these
+     routes opens, so they cost nothing at startup. */
+  let builder = null;
+  S.loadBuilder = function () {
+    if (builder) return builder;
+    const css = new Promise((resolve) => {
+      if (document.querySelector('link[data-builder]')) return resolve(true);
+      const l = h('link', { rel: 'stylesheet', href: 'css/builder.css', 'data-builder': '' });
+      l.onload = () => resolve(true);
+      l.onerror = () => resolve(false);
+      document.head.appendChild(l);
+    });
+    const js = (src) => new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false; // api.js before studio.js
+      s.onload = () => resolve(true);
+      s.onerror = () => { s.remove(); resolve(false); };
+      document.head.appendChild(s);
+    });
+    builder = Promise.all([css, js('js/builder/api.js'), js('js/builder/studio.js')]).then((ok) => {
+      if (ok.every(Boolean) && S.builder) return true;
+      builder = null; // try again next time
+      return false;
+    });
+    return builder;
+  };
+  S.screens.build = function (root, param) {
+    if (S.builder) return S.builder.screen(root, param);
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    S.loadBuilder().then((ok) => {
+      if (location.hash !== at) return;
+      if (ok) return S.builder.screen(root, param);
+      App.toast(navigator.onLine ? T("Build with AI couldn't be loaded.", 'Bouwen met AI kon niet geladen worden.') : T('Connect to the internet once to use Build with AI.', 'Maak één keer verbinding met internet om Bouwen met AI te gebruiken.'));
+      S.go('#/make');
+    });
+  };
 
   const KIND = {
     unique: () => T('Puzzle with exactly one solution', 'Puzzel met precies één oplossing'),
@@ -71,6 +111,30 @@
     });
     return true;
   }
+  /** The two ways to make something: a brand-new game with AI (#/build), or your own puzzle, level or map for one of
+      the games (the list further down). */
+  function paths(games) {
+    const ai = (App.store.get('build:index', []) || []).length;
+    const bubble = (cls, text) => h('span', { class: 'mk-bubble ' + cls }, text);
+    return h('div', { class: 'mk-paths' },
+      h('button', { class: 'mk-path ai', onclick: () => S.go('#/build') },
+        h('span', { class: 'mk-path-top' }, S.art('sparkle', 'mk-path-art', '#231F2A'), h('span', { class: 'mk-path-tag' }, T('New', 'Nieuw'))),
+        h('small', { class: 'mk-path-kicker' }, T('A brand-new game', 'Een heel nieuw spel')),
+        h('b', { class: 'mk-path-title' }, T('Build it with AI', 'Bouw het met AI')),
+        h('span', { class: 'mk-path-text' }, T('Describe your idea in a chat, or photograph a drawing. The AI makes a game that didn\'t exist yet, and you change it until it\'s just right.', 'Beschrijf je idee in een chat, of maak een foto van een tekening. De AI maakt een spel dat nog niet bestond, en jij past het aan tot het precies goed is.')),
+        h('span', { class: 'mk-chat', 'aria-hidden': 'true' },
+          bubble('me', T('A frog that jumps from leaf to leaf', 'Een kikker die van blad naar blad springt')),
+          bubble('ai', T('Done! Play version 1', 'Klaar! Speel versie 1'))),
+        h('span', { class: 'mk-path-foot' },
+          h('span', { class: 'mk-path-cta' }, T('Start with AI', 'Start met AI'), icon('play')),
+          ai ? h('small', null, ai === 1 ? T('1 game made', '1 spel gemaakt') : T(ai + ' games made', ai + ' spellen gemaakt')) : null)),
+      h('button', { class: 'mk-path remix', onclick: () => { const el = document.getElementById('mk-pick'); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } },
+        h('span', { class: 'mk-path-top' }, h('span', { class: 'mk-path-icons', 'aria-hidden': 'true' }, games.slice(0, 3).map((g) => S.gameIcon(g)))),
+        h('small', { class: 'mk-path-kicker' }, T('Your own version of a game', 'Je eigen versie van een spel')),
+        h('b', { class: 'mk-path-title' }, T('Puzzles, levels and maps', 'Puzzels, levels en kaarten')),
+        h('span', { class: 'mk-path-text' }, T(`Pick one of ${games.length} games and design your own puzzle or level. Test it, share it with a link or publish it in the gallery.`, `Kies een van de ${games.length} spellen en ontwerp je eigen puzzel of level. Test hem, deel hem met een link of publiceer hem in de galerij.`)),
+        h('span', { class: 'mk-path-foot' }, h('span', { class: 'mk-path-cta' }, T('Pick a game', 'Kies een spel'), icon('back', 'down')))));
+  }
   /** Load these games quietly, then call done (for lists that fill in later, like the gallery). */
   const ensure = (ids) => Promise.all([...new Set(ids)].filter((id) => App.byId[id] && App.loaded && !App.loaded(App.byId[id])).map(App.loadGame));
 
@@ -86,14 +150,16 @@
     const drafts = C.drafts();
     const mine = h('div', { class: 'mk-list' });
     const body = [
-      h('div', { class: 'mk-hero' },
-        h('div', null, h('b', null, T('Make your own', 'Maak je eigen')), h('p', null, T('Build a puzzle, a level or a map, test it, and share it with friends or the whole gallery. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Bouw een puzzel, level of kaart, test hem en deel hem met vrienden of de hele galerij. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.')))),
+      paths(games),
       drafts.length ? section(T('Your drafts', 'Je concepten'), h('div', { class: 'mk-list' }, drafts.map((d) => draftRow(d)))) : null,
-      section(T('Published', 'Gepubliceerd'), mine),
-      section(T('New', 'Nieuw'), h('div', { class: 'mk-games' }, games.map((g) => h('button', { class: 'mk-game', onclick: () => S.go('#/make/' + g.id) },
-        S.gameIcon(g), h('div', null, h('b', null, g.name), h('small', null, KIND[g.create.check]())), icon('plus', 'chev'))))),
+      section(T('Published in the gallery', 'Gepubliceerd in de galerij'), mine),
+      h('section', { class: 'pg-sec', id: 'mk-pick' },
+        h('h2', { class: 'pg-h' }, T('Your own version of a game', 'Je eigen versie van een spel')),
+        h('p', { class: 'pg-note mk-pick-note' }, T('Pick a game and design your own puzzle, level or map for it. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Kies een spel en ontwerp er je eigen puzzel, level of kaart voor. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.')),
+        h('div', { class: 'mk-games' }, games.map((g) => h('button', { class: 'mk-game', onclick: () => S.go('#/make/' + g.id) },
+          S.gameIcon(g), h('div', null, h('b', null, g.name), h('small', null, KIND[g.create.check]())), icon('plus', 'chev'))))),
     ];
-    S.page(root, T('Make', 'Maken'), T('Your own puzzles and maps', 'Je eigen puzzels en kaarten'), body);
+    S.page(root, T('Make', 'Maken'), T('A new game, or your own version of one', 'Een nieuw spel, of je eigen versie van een spel'), body);
     // published creations come from the server
     if (!C.online.enabled()) mine.appendChild(h('p', { class: 'pg-note' }, T('Offline: your published creations show up here when you are connected.', 'Offline: je gepubliceerde creaties verschijnen hier zodra je verbonden bent.')));
     else if (!C.online.canPublish()) mine.appendChild(h('p', { class: 'pg-note' }, T('Sign in to publish in the gallery. You can already make, test and share creations with a link.', 'Log in om in de galerij te publiceren. Maken, testen en delen met een link kan al.'), ' ', h('button', { class: 'linkish', onclick: () => App.cloud.login() }, T('Sign in', 'Inloggen'))));

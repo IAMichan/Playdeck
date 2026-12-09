@@ -15,7 +15,7 @@ import { META_FILE, metaSource } from './meta.mjs';
 import { fileHashes } from './hashes.mjs';
 
 const dist = join(root, 'dist');
-export const SITE = ['index.html', 'over', 'sw.js', 'manifest.webmanifest', 'css', 'fonts', 'js', 'icons', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
+export const SITE = ['index.html', 'sandbox.html', 'over', 'sw.js', 'manifest.webmanifest', 'css', 'fonts', 'js', 'icons', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
 
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);

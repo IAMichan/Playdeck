@@ -48,6 +48,8 @@ friends.**
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
+- **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
+  changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
 - **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
@@ -237,6 +239,15 @@ A game can let players build their own puzzles, levels or maps by adding a `crea
 live checklist that proves a creation works (a unique solution, beaten in Test, or valid by the rules), a share link,
 the gallery, likes, reports and a leaderboard per creation. `js/games/murderdoku.js` is the full example; see
 [docs/game-contract.md](docs/game-contract.md#make-your-own-editor-and-gallery).
+
+### Build with AI
+
+`#/build` (from the Make tab) is a chat with Claude that writes a complete game as one HTML file and changes it on
+request. The app streams the answer from the public edge function
+[`server/functions/game-builder`](server/functions/game-builder/), which holds the Anthropic API key and spends one
+daily credit per message; the app itself has no key. Every change is a version to go back to. The game runs in
+[`sandbox.html`](sandbox.html), a sandboxed frame without network access, and reports its score and errors back
+(one tap sends an error to the AI to fix). Setup: [server/README.md](server/README.md#game-builder-setup).
 
 ## Languages
 
