@@ -402,7 +402,7 @@
       liveEl = null;
       const items = p.chat.map(bubble);
       if (!p.chat.length) {
-        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-empty-art', '#F2C641'),
+        items.push(h('div', { class: 'bd-welcome' }, S.art('sparkle', 'bd-welcome-art', '#F2C641'),
           h('b', null, T('What shall we build?', 'Wat gaan we bouwen?')),
           h('p', null, T('Describe your game: what you control, the goal, what makes it hard. Or add a photo of a drawing.', 'Beschrijf je spel: wat je bestuurt, het doel, wat het moeilijk maakt. Of voeg een foto van een tekening toe.'))));
       }

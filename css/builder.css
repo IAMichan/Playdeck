@@ -159,6 +159,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-welcome { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
 .bd-welcome b { font: 850 19px var(--round); color: var(--ink); }
 .bd-welcome p { margin: 0; font-size: 14px; line-height: 1.5; }
+.bd-welcome-art { width: 64px; height: 64px; margin-bottom: 6px; }
 
 .bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
