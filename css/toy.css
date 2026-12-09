@@ -89,6 +89,8 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .sync-chip { border: 2px solid var(--edge); box-shadow: var(--toy-sm); transition: transform .1s, box-shadow .1s; }
 .sync-chip:active { transform: translateY(2px); box-shadow: none; }
 .sync-chip svg { stroke-width: 2.2; }
+/* the light theme's --warn is too light for small text on paper (WCAG 1.4.3); the dot keeps it */
+[data-theme="light"] .sync-chip.off, [data-theme="light"] .sync-chip.error { color: #A4500F; }
 .sync-chip.compact { border-color: var(--edge); background: var(--surface); border-radius: 12px; }
 .sync-chip.compact:hover { background: var(--surface); }
 .sync-chip.compact .sc-dot { box-shadow: 0 0 0 2px var(--surface); }
@@ -492,6 +494,7 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .mode > span:last-child { display: flex; flex-direction: column; min-width: 0; }
 .mode b { font: 800 15px/1.2 var(--round); }
 .mode small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+[data-theme="dark"] .mode small { color: var(--ink-2); } /* --muted is just under 4.5:1 on the tinted cards */
 .mode .mt-badge { top: -7px; right: -5px; border: 2px solid var(--edge); }
 .btn.surprise { gap: 6px; padding-left: 5px; }
 .btn.surprise .ui-art { width: 24px; height: 24px; }

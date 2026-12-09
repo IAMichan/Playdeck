@@ -14,7 +14,7 @@
   /* ---------- language: English in the HTML, Dutch from this table (same setting as the app) ---------- */
   const NL = {
     skip: 'Naar de inhoud', nav: 'Hoofdmenu', 'nav.games': 'Spellen', 'nav.play': 'Zo speel je',
-    lang: 'English', source: 'Broncode op GitHub', theme: 'Thema', 'theme.toggle': 'Thema wisselen', play: 'Speel nu',
+    lang: 'English', 'lang.label': 'EN, English', source: 'Broncode op GitHub', theme: 'Thema', 'theme.toggle': 'Thema wisselen', play: 'Speel nu',
     'hero.pill': 'Open source. Voeg je eigen spel toe',
     'hero.title': '<span class="lp-n"><span data-count>28</span> gratis spellen.</span><br>Eén app.<br><span>Ook zonder internet.</span>',
     'hero.text': 'Puzzels, woordspellen, arcade, bord- en kaartspellen. Speel alleen, samen op één toestel, met iemand naast je zonder internet of online tegen vrienden. Direct in je browser, zonder downloaden.',

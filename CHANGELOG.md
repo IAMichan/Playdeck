@@ -55,6 +55,13 @@ places to see what changed:
   your GitHub username for the credits and opens the app on the new game. The arguments of `tools/new-game.mjs` still work.
 - `tools/readme.mjs` (`npm run readme`) generates the games badge, the counts and the Games table in `README.md`;
   `tools/check.mjs` fails when they are out of date. Nobody has to edit them by hand any more.
+- Contributor tooling: a dev container for GitHub Codespaces and VS Code (`.devcontainer/`), `npm run doctor`
+  (`tools/doctor.mjs`) to check Node, the dev tools, the Playwright browsers and the ports, starter tasks in
+  [docs/good-first-issues.md](docs/good-first-issues.md) with `tools/issues.mjs` to turn them into GitHub issues
+  (dry run by default), and a **Preview build** workflow that attaches the built `dist/` to every pull request.
+- Automated accessibility checks: `tests/a11y.spec.mjs` runs axe-core (WCAG 2.1 A/AA) on the shell screens in both
+  themes and on every game, with known problems in `tests/a11y-allowlist.mjs` (new dev dependency
+  `@axe-core/playwright`; `npm run test:a11y`). See [docs/testing.md](docs/testing.md#accessibility).
 
 ### Changed
 
@@ -68,6 +75,10 @@ places to see what changed:
   showed as the app at such an address are reloaded once when the new one takes over.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) now contains the full Contributor Covenant 2.1.
 - [SECURITY.md](SECURITY.md) has a scope, response targets, a disclosure policy and a safe harbour statement.
+- Accessibility fixes in the shell: `ctx.seg()` is a group of toggle buttons with `aria-pressed` instead of a tablist
+  without tabs; the profile chip, the daily steps on the home screen and the language button of the welcome page are
+  named by their visible text; better contrast for the offline sync status (light theme) and the play mode cards (dark
+  theme).
 
 ### Server
 
