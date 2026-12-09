@@ -115,18 +115,19 @@
   /* SVG for the charts. Only these attributes (no event handlers or links), and values as text: the scores and dates
      in them come from stored data. */
   const SV_ATTRS = new Set(['viewBox', 'class', 'role', 'aria-label', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'width', 'height', 'd', 'style', 'text-anchor']);
-  const SV_TAGS = ['svg', 'g', 'line', 'path', 'circle', 'rect', 'text', 'title'];
+  const SV_TAGS = ['svg', 'g', 'line', 'path', 'circle', 'rect'];
+  const svAttrs = (el, attrs) => { for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k])); return el; };
+  /** Shapes and groups: element children only, never text. */
   const sv = (tag, attrs, ...kids) => {
-    const name = SV_TAGS.find((t) => t === tag); // never a script element
+    const name = SV_TAGS.find((t) => t === tag);
     if (!name) throw new Error('stats: unknown SVG tag ' + tag);
-    const el = document.createElementNS(NS, name);
-    for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k]));
-    for (const c of kids) {
-      if (typeof c === 'string') { if (name === 'text' || name === 'title') el.append(c); } // text stays text
-      else if (c instanceof Node) el.appendChild(c);
-    }
+    const el = svAttrs(document.createElementNS(NS, name), attrs);
+    for (const c of kids) if (c instanceof Node) el.appendChild(c);
     return el;
   };
+  /** Text in a chart (a label, or a tooltip title) is always plain text. */
+  const svText = (attrs, text) => { const el = svAttrs(document.createElementNS(NS, 'text'), attrs); el.textContent = String(text); return el; };
+  const svTitle = (text) => { const el = document.createElementNS(NS, 'title'); el.textContent = String(text); return el; };
   const tile = (label, value, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label), h('b', null, value));
   const pct = (x) => Math.round(x * 100) + '%';
   const when = (t) => new Date(t * 1000).toLocaleDateString(App.locale, { day: 'numeric', month: 'short' });
@@ -149,16 +150,16 @@
         sv('line', { x1: padL, x2: W - padR, y1: H - padB + 4, y2: H - padB + 4, class: 'st-base' }),
         sv('path', { d: line, class: 'st-line', style: '--c:' + App.CATS[game.cat].color }),
         ...pts.map((e, i) => sv('g', { class: 'st-pt' + (best != null && e.s === best ? ' best' : '') },
-          sv('circle', { cx: x(i), cy: y(e.s), r: 12, class: 'st-hit' }, sv('title', null, when(e.t) + ': ' + fmt(game, e.s))),
+          sv('circle', { cx: x(i), cy: y(e.s), r: 12, class: 'st-hit' }, svTitle(when(e.t) + ': ' + fmt(game, e.s))),
           sv('circle', { cx: x(i), cy: y(e.s), r: 4.5, class: 'st-dot', style: '--c:' + App.CATS[game.cat].color }))),
-        sv('text', { x: padL, y: H - 2, class: 'st-ax' }, when(pts[0].t)),
-        sv('text', { x: W - padR, y: H - 2, class: 'st-ax', 'text-anchor': 'end' }, when(pts[pts.length - 1].t)));
+        svText({ x: padL, y: H - 2, class: 'st-ax' }, when(pts[0].t)),
+        svText({ x: W - padR, y: H - 2, class: 'st-ax', 'text-anchor': 'end' }, when(pts[pts.length - 1].t)));
       return h('figure', { class: 'st-fig' }, svg, h('figcaption', null, T('Your recent winning scores · higher is better', 'Je recente winnende scores · hoger is beter')));
     }
     if (!st.recent.length) return null;
     const n = st.recent.length, bw = Math.min(16, (W - padL - padR) / n - 2);
     const svg = sv('svg', { viewBox: `0 0 ${W} 40`, class: 'st-chart st-strip', role: 'img', 'aria-label': T(`Last ${n} rounds: ${st.recent.filter((e) => e.w).length} won.`, `Laatste ${n} potjes: ${st.recent.filter((e) => e.w).length} gewonnen.`) },
-      ...st.recent.map((e, i) => sv('rect', { x: padL + i * (bw + 2), y: e.w ? 6 : 18, width: bw, height: e.w ? 28 : 16, rx: 3, class: e.w ? 'st-win' : 'st-loss' }, sv('title', null, when(e.t) + ': ' + result(game, e)))));
+      ...st.recent.map((e, i) => sv('rect', { x: padL + i * (bw + 2), y: e.w ? 6 : 18, width: bw, height: e.w ? 28 : 16, rx: 3, class: e.w ? 'st-win' : 'st-loss' }, svTitle(when(e.t) + ': ' + result(game, e)))));
     return h('figure', { class: 'st-fig' }, svg, h('figcaption', null, T('Your recent rounds · tall = won', 'Je recente potjes · hoog = gewonnen')));
   }
 
