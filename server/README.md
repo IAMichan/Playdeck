@@ -196,7 +196,7 @@ sandboxed frame without network access (see `tools/headers.mjs`), and stays on t
    together. Change them in `sk_ai_config`, for example:
 
    ```sql
-   update sk_ai_config set signed_in = 40, anonymous = 8, total = 3000 where id = 1;
+   update sk_ai_config set v = 80 where k = 'signed_in';   -- keys: signed_in, anonymous, total
    ```
 
 2. Create an API key in the [Claude Console](https://platform.claude.com/) for this function only, with a spend limit,
