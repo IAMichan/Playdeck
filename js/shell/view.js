@@ -59,7 +59,7 @@
     if (session.mode === 'solo' && !session.sandbox && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
-    S.meta.touch(game.id);
+    if (!session.sandbox) S.meta.touch(game.id); // the Sandbox leaves no trace, also not under Recently played
     try {
       game.mount(stage, ctx);
     } catch (e) {
