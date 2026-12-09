@@ -181,7 +181,7 @@ test.describe('Reactions, spectators and the big screen @chromium-only', () => {
     await tv.goto('./#/together');
     await tv.getByRole('button', { name: /Big screen/ }).click();
     await expect(tv).toHaveURL(/#\/tv$/);
-    await tv.locator('.card', { hasText: 'Quiz' }).first().click();
+    await tv.getByRole('button', { name: 'Quiz', exact: true }).click({ timeout: 15_000 });
     await tv.getByRole('button', { name: /Online room/ }).click();
     await expect(tv.locator('.tv-code')).toHaveText(/^\d{4}$/, { timeout: 10_000 });
     await expect(tv.locator('.tv-join svg')).toBeVisible();
