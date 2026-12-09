@@ -78,6 +78,14 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 
 /* leaderboards */
 .board-wrap { display: flex; flex-direction: column; gap: 10px; }
+/* scope and game tabs: fill the row, each tab an equal share (they scroll when they no longer fit) */
+.board-wrap > .seg { display: flex; }
+.board-wrap > .seg button { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.board-games button { height: 40px; padding: 0 12px 0 6px; }
+.board-games .gi.xs { width: 26px; height: 26px; flex: none; border-radius: 8px; }
+.board-games .gi.xs svg { width: 100%; height: 100%; }
+.board-games .gi.xs:not(.art) svg { width: 15px; height: 15px; }
+.board-wrap > .seg + .lb { margin-top: 2px; }
 .lb { display: flex; flex-direction: column; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .lb:empty { display: none; }
 .lb > .pg-note { padding: 14px; }

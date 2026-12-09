@@ -160,7 +160,9 @@
         }).catch(() => {});
       }
     }
-    wrap.append(S.seg(games.map((g) => [g.id, g.name]), game && game.id, (id) => { game = App.byId[id]; load(); }), body);
+    const gameSeg = S.seg(games.map((g) => [g.id, [S.gameIcon(g, 'xs'), h('span', null, g.name)]]), game && game.id, (id) => { game = App.byId[id]; load(); });
+    gameSeg.classList.add('board-games');
+    wrap.append(gameSeg, body);
     load();
     return wrap;
   }
