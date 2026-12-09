@@ -679,34 +679,77 @@ button.wk-q:hover { border-color: var(--line-2); }
 .cr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Game settings: header and makers (S.gameCredits) ---------- */
-.gs-head { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
-.gs-head h2 { margin: 0; }
-.gs-head small { color: var(--muted); font-size: 13px; }
-.gs-head .gi { width: 46px; height: 46px; }
-.gc { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+/* a game's Settings dialog (S.openGameOptions in js/shell/view.js): the game's tile and name on top, the game's own
+   options as pills, then labelled groups of rows in outlined boxes, as in the Studio's ⋯ menu (css/builder.css) */
+.gs-head { display: flex; gap: 12px; align-items: center; min-height: 46px; margin: -4px 0 18px; }
+.gs-head > div { min-width: 0; }
+.modal .gs-head h2 { margin: 0; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.gs-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.gs-head .gi { width: 46px; height: 46px; flex: none; }
+.gs-opts .opt-list { margin-top: 0; }
+.modal .gs-note { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+.gs-note svg { width: 14px; height: 14px; flex: none; }
+.gs-sec { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.gs-menu { display: flex; flex-direction: column; border: 2px solid var(--edge); border-radius: var(--r, 16px); background: var(--surface); box-shadow: var(--toy-sm); overflow: hidden; }
+.gs-row { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 9px 14px 9px 10px; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; font: inherit; transition: background .12s; }
+.gs-row + .gs-row { border-top: 2px dashed var(--line); }
+.gs-row:active { background: color-mix(in srgb, var(--hi) 24%, var(--surface)); }
+.gs-row:focus-visible { outline: 3px solid color-mix(in srgb, var(--hi) 80%, transparent); outline-offset: -5px; border-radius: 12px; }
+.gs-ri { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: 10px; background: var(--surface-2); color: var(--ink);
+  box-shadow: var(--toy-sm); transition: transform .12s var(--ease), box-shadow .12s var(--ease), background .12s; }
+.gs-ri svg { width: 18px; height: 18px; }
+.gs-row:active .gs-ri { transform: translateY(2px); box-shadow: none; }
+.gs-rl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.gs-rl b { font: 800 15.5px/1.25 var(--round); }
+.gs-rl small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.gs-rc { width: 18px; height: 18px; flex: none; color: var(--muted); }
+/* the switch of a toggle row: drawn like .toggle (css/toy.css), its state from aria-pressed */
+.gs-sw { position: relative; width: 40px; height: 24px; flex: none; border-radius: 99px; border: 2px solid var(--edge); background: var(--surface-3); transition: background .2s; }
+.gs-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px var(--edge); transition: transform .2s var(--ease); }
+.gs-row[aria-pressed="true"] .gs-sw { background: var(--p-green); }
+.gs-row[aria-pressed="true"] .gs-sw::after { transform: translateX(16px); }
+@media (hover: hover) {
+  .gs-row:hover { background: var(--surface-2); }
+  .gs-row:hover .gs-ri { background: var(--hi); color: var(--hi-ink); }
+}
+.gc { margin-top: 22px; padding-top: 18px; border-top: 2px dashed var(--line); }
 .gc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.gc-count { color: var(--muted); font-size: 12.5px; }
-.gc-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.gc-person { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); min-width: 0; }
-.gc-person.maker { background: color-mix(in srgb, var(--c-puzzle) 12%, var(--surface)); }
-.gc-person .cr-avatar { width: 32px; height: 32px; font-size: 14px; flex: none; }
+.gc-count { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.gc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* who: compact chips that wrap, the makers first; a long crowd folds into a +N chip */
+.gc-people { display: flex; flex-wrap: wrap; gap: 6px; }
+.gc-person { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-width: 0; height: 36px; padding: 0 10px 0 4px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); }
+.gc-person.maker { background: color-mix(in srgb, var(--c-puzzle) 16%, var(--surface)); }
+.gc-person .cr-avatar { width: 26px; height: 26px; font-size: 12.5px; flex: none; }
 .gc-person.maker .cr-avatar { background: var(--c-puzzle); color: #fff; }
-.gc-who { display: flex; flex-direction: column; min-width: 0; }
-.gc-who b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gc-who a { color: inherit; text-decoration: none; }
-.gc-who a:hover { text-decoration: underline; }
-.gc-who small { color: var(--muted); font-size: 12px; }
-.gc-timeline { list-style: none; margin: 14px 0 0; padding: 0 0 0 18px; position: relative; }
-.gc-timeline::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--line); }
-.gc-change { position: relative; padding: 0 0 12px; }
-.gc-change::before { content: ''; position: absolute; left: -18px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--muted); }
-.gc-change:first-child::before { box-shadow: inset 0 0 0 2px var(--ink); background: var(--ink); }
+.gc-person b { min-width: 0; font-size: 13.5px; font-weight: 750; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-person a { color: inherit; text-decoration: none; }
+.gc-person a:hover { text-decoration: underline; }
+.gc-tag { flex: none; font-size: 11px; font-weight: 800; color: var(--ink); }
+.gc-n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink-2); font-size: 11.5px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.gc-all { padding: 0 12px; font: 800 13.5px var(--round); cursor: pointer; }
+/* when: one dot per day on the line, that day's changes under its date */
+.gc-timeline { list-style: none; margin: 16px 0 0; padding: 0 0 0 20px; position: relative; }
+.gc-timeline::before { content: ''; position: absolute; left: 5px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--line); }
+.gc-day { position: relative; padding: 0 0 14px; }
+.gc-day:last-child { padding-bottom: 0; }
+.gc-day::before { content: ''; position: absolute; left: -20px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--muted); }
+.gc-day:first-child::before { box-shadow: inset 0 0 0 2px var(--ink); background: var(--ink); }
 .gc-birth::before { background: var(--c-puzzle) !important; box-shadow: none !important; }
+.gc-date { display: block; color: var(--muted); font-size: 12px; font-weight: 650; }
+.gc-changes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.modal .gc-change p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; }
 .gc-meta { color: var(--muted); font-size: 12px; }
 .gc-meta a { color: inherit; font-weight: 600; text-decoration: none; }
 .gc-meta a:hover { text-decoration: underline; }
-.modal .gc-change p { margin: 2px 0 0; font-size: 14px; color: var(--ink); }
-.gc-more { padding: 0 0 12px; }
+/* the folded part of a long history: a dotted stretch of the line */
+.gc-gap { position: relative; height: 20px; margin: -6px 0 8px; }
+.gc-gap::before { content: ''; position: absolute; left: -16px; top: 0; bottom: 0; width: 4px; background: var(--surface); }
+.gc-gap::after { content: ''; position: absolute; left: -15px; top: 2px; bottom: 2px; border-left: 2px dotted var(--muted); }
+.gc-fold { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.gc-fold[hidden] { display: none; }
+.gc-fold .btn svg { width: 16px; height: 16px; }
 .modal .gc-thanks { margin-top: 6px; font-size: 13px; color: var(--ink-2); }
 .modal .gc-foot { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 .gc-foot code { font: 12px var(--mono); padding: 1px 5px; border-radius: 5px; background: var(--surface-2); }
@@ -881,26 +924,41 @@ button.mk-row { cursor: pointer; }
   .mk-thumb.lg { width: 84px; height: 84px; }
   .mk-h1 { font-size: 20px; }
 }
-.gs-make { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
-.gs-make .btn { flex: 1 1 auto; }
 
 /* ---------- Tune: feel settings and the Sandbox (S.tuneSlider in js/shell/view.js) ---------- */
-.gs-feel { margin-top: 16px; }
-.gs-sandbox { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 14px 0 4px; }
-.gs-sandbox small { font-size: 12.5px; color: var(--muted); }
 .tune-list { display: flex; flex-direction: column; gap: 12px; }
 .tune-row { display: flex; flex-direction: column; gap: 4px; }
-.tune-row label { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink); }
-.tune-row output { font-variant-numeric: tabular-nums; color: var(--ink-2); font-weight: 650; }
-.tune-row small { font-size: 12px; color: var(--muted); }
-.tune-ctl { display: flex; align-items: center; gap: 8px; }
-.tune-ctl input[type=range] { flex: 1; min-width: 0; height: 28px; accent-color: var(--ink); }
-.tune-reset { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); cursor: pointer; }
+.tune-row + .tune-row { padding-top: 12px; border-top: 2px dashed var(--line); }
+.tune-row label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 800 14.5px var(--round); color: var(--ink); }
+.tune-row output { flex: none; min-width: 44px; padding: 2px 9px; border-radius: 99px; text-align: center; background: color-mix(in srgb, var(--hi) 30%, var(--surface));
+  color: var(--ink); font: 800 13px var(--round); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--edge) 35%, transparent); }
+.tune-row small { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.tune-ctl { display: flex; align-items: center; gap: 10px; }
+.tune-reset { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; border: 2px solid var(--edge); background: var(--surface); color: var(--ink);
+  box-shadow: var(--toy-sm); cursor: pointer; transition: transform .08s, box-shadow .08s, background .12s; }
+.tune-reset:active { transform: translateY(2px); box-shadow: none; }
+@media (hover: hover) { .tune-reset:hover { background: var(--hi); color: var(--hi-ink); } }
 .tune-reset[hidden] { display: inline-grid; visibility: hidden; }
 .tune-reset svg { width: 16px; height: 16px; }
-.mode-banner.sandbox svg { color: var(--c-puzzle); }
-.sandbox-panel { width: 100%; max-width: 520px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
-.sandbox-panel summary { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+/* the toy slider: an outlined track filled with game-yellow up to the thumb (--p from 0 to 1, set by S.tuneSlider),
+   and a round card-paper thumb on a hard ledge that sinks while you hold it */
+.tune-ctl input[type=range] { --p: .5; --th: 24px; flex: 1; min-width: 0; height: 32px; margin: 0; background: none; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.tune-ctl input[type=range]::-webkit-slider-runnable-track { height: 10px; border: 2px solid var(--edge); border-radius: 99px;
+  background: linear-gradient(to right, var(--hi) 0 calc(var(--th) / 2 + (100% - var(--th)) * var(--p)), var(--surface-3) 0); }
+.tune-ctl input[type=range]::-moz-range-track { height: 10px; border: 2px solid var(--edge); border-radius: 99px; background: var(--surface-3); }
+.tune-ctl input[type=range]::-moz-range-progress { height: 10px; border: 2px solid var(--edge); border-radius: 99px; background: var(--hi); }
+.tune-ctl input[type=range]::-webkit-slider-thumb { width: var(--th); height: var(--th); margin-top: -7px; border: 2px solid var(--edge); border-radius: 50%; background: #fff;
+  box-shadow: 0 2px 0 var(--edge); -webkit-appearance: none; appearance: none; transition: transform .08s, box-shadow .08s; }
+.tune-ctl input[type=range]::-moz-range-thumb { box-sizing: border-box; width: var(--th); height: var(--th); border: 2px solid var(--edge); border-radius: 50%; background: #fff; box-shadow: 0 2px 0 var(--edge); }
+.tune-ctl input[type=range]:active::-webkit-slider-thumb { transform: translateY(2px); box-shadow: none; background: var(--hi); }
+.tune-ctl input[type=range]:active::-moz-range-thumb { transform: translateY(2px); box-shadow: none; background: var(--hi); }
+.tune-ctl input[type=range]:focus { outline: none; }
+.tune-ctl input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hi) 55%, transparent), 0 2px 0 var(--edge); }
+.tune-ctl input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hi) 55%, transparent), 0 2px 0 var(--edge); }
+/* the feel sliders in a game's Settings dialog sit in an outlined box like the rows below them */
+.gs-box { padding: 12px 14px 14px; border: 2px solid var(--edge); border-radius: var(--r, 16px); background: var(--surface); box-shadow: var(--toy-sm); }
+.sandbox-panel { width: 100%; max-width: 520px; padding: 12px 14px; border-radius: var(--r, 16px); background: var(--surface); border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
+.sandbox-panel summary { display: flex; align-items: center; gap: 8px; font: 800 15px var(--round); cursor: pointer; }
 .sandbox-panel summary svg { width: 16px; height: 16px; color: var(--muted); }
 .sandbox-panel[open] summary { margin-bottom: 12px; }
 .sandbox-panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

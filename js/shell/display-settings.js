@@ -89,11 +89,12 @@
   S.gameDisplay = function () {
     const fs = FS.supported(), wk = App.wake.supported();
     if (!fs && !wk) return null;
-    const fsBtn = fs ? h('button', { type: 'button', class: 'btn gd-fs', 'aria-pressed': String(FS.active()), onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } },
-      App.svg(ICON_ENTER), FS.active() ? T('Exit full screen', 'Volledig scherm sluiten') : T('Full screen', 'Volledig scherm')) : null;
-    const wkBtn = wk ? h('button', { type: 'button', class: 'btn gd-wake', 'aria-pressed': String(D.get().wake), onclick: () => { D.set({ wake: !D.get().wake }); wkBtn.setAttribute('aria-pressed', String(D.get().wake)); } },
-      App.svg(ICON_WAKE), T('Keep screen on', 'Scherm aan houden')) : null;
-    return h('div', { class: 'gs-display', role: 'group', 'aria-label': T('Screen', 'Scherm') }, fsBtn, wkBtn);
+    const fsBtn = fs ? S.gsRow({ icon: ICON_ENTER, cls: 'gd-fs', label: T('Full screen', 'Volledig scherm'), pressed: FS.active(),
+      onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } }) : null;
+    const wkBtn = wk ? S.gsRow({ icon: ICON_WAKE, cls: 'gd-wake', label: T('Keep screen on', 'Scherm aan houden'), pressed: D.get().wake,
+      sub: T('During games the screen does not dim or lock', 'Tijdens spellen dimt of vergrendelt het scherm niet'),
+      onclick: () => { D.set({ wake: !D.get().wake }); wkBtn.setAttribute('aria-pressed', String(D.get().wake)); } }) : null;
+    return S.gsGroup(T('Screen', 'Scherm'), [fsBtn, wkBtn], 'gs-display');
   };
 
   /* ---------- the group in Settings (js/shell/settings.js) ---------- */

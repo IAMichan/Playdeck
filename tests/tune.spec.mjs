@@ -39,7 +39,7 @@ async function poke(page) {
   for (let i = 0; i < 14; i++) {
     await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
     const targets = await stage.locator('button:not([disabled]), canvas, [role=button], .cell, td').evaluateAll((els) => els
-      .filter((e) => !e.closest('.sandbox-panel, .mode-banner, .gs-make') && e.getClientRects().length)
+      .filter((e) => !e.closest('.sandbox-panel, .mode-banner') && e.getClientRects().length)
       .map((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width * (0.2 + Math.random() * 0.6), y: r.top + r.height * (0.2 + Math.random() * 0.6) }; }));
     if (targets.length) {
       const p = targets[Math.floor(Math.random() * targets.length)];

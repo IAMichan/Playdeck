@@ -74,8 +74,10 @@ test('the gear in a game shows its settings, its makers and every change', async
   // timeline: newest first, folded after four, the day the game was added at the bottom
   await expect(dlg.locator('.gc-change').first()).toContainText('Change 6');
   await expect(dlg.locator('.gc-change')).toHaveCount(5);
-  await dlg.getByRole('button', { name: 'Show all 6 changes' }).click();
+  await dlg.getByRole('button', { name: 'Show the other 2' }).click();
   await expect(dlg.locator('.gc-change')).toHaveCount(7);
+  await dlg.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(dlg.locator('.gc-change')).toHaveCount(5);
   await expect(dlg.locator('.gc-birth')).toContainText('Added the game to Playdeck');
   await expect(dlg.locator('.gc-change a', { hasText: '@helper-one' }).first()).toHaveAttribute('href', 'https://github.com/helper-one');
   await dlg.getByRole('button', { name: 'Done' }).click();
@@ -89,6 +91,39 @@ test('the gear in a game shows its settings, its makers and every change', async
   await page.getByRole('button', { name: 'New games' }).click();
   await expect(page.locator('.cl-row.cl-change')).toHaveCount(6);
   await expect(page.locator('.cl-row.cl-change').first()).toContainText('Changed by @helper-one');
+  expect(errors).toEqual([]);
+});
+
+test('a long history stays short: people fold into +N, changes by day, ten more at a time', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/sudoku');
+  await page.evaluate(() => {
+    const names = Array.from({ length: 14 }, (_, i) => 'helper-' + i);
+    // 40 changes on 20 days, two a day
+    App.byId.sudoku.changes = Array.from({ length: 40 }, (_, i) => ({ by: names[i % 14], date: '2026-11-' + String(1 + Math.floor(i / 2)).padStart(2, '0'), what: 'Change ' + (i + 1) }));
+  });
+  await page.getByRole('button', { name: 'Game settings' }).click();
+  const dlg = page.locator('.modal');
+  await expect(dlg.locator('.gc-count')).toHaveText('40 changes');
+  // the maker and five helpers, then a +N chip that shows the rest
+  await expect(dlg.locator('.gc-person:not(.gc-all)')).toHaveCount(6);
+  await dlg.getByRole('button', { name: 'Show all 15 people' }).click();
+  await expect(dlg.locator('.gc-person')).toHaveCount(15);
+  // four changes on two days, each date once
+  await expect(dlg.locator('.gc-change:not(.gc-birth .gc-change)')).toHaveCount(4);
+  await expect(dlg.locator('.gc-day:not(.gc-birth)')).toHaveCount(2);
+  await expect(dlg.locator('.gc-gap')).toHaveCount(1);
+  await dlg.getByRole('button', { name: 'Show 10 more · 36 left' }).click();
+  await expect(dlg.locator('.gc-change:not(.gc-birth .gc-change)')).toHaveCount(14);
+  await dlg.getByRole('button', { name: 'Show 10 more · 26 left' }).click();
+  await dlg.getByRole('button', { name: 'Show 10 more · 16 left' }).click();
+  await dlg.getByRole('button', { name: 'Show the other 6' }).click();
+  await expect(dlg.locator('.gc-change:not(.gc-birth .gc-change)')).toHaveCount(40);
+  await expect(dlg.locator('.gc-day:not(.gc-birth)')).toHaveCount(20);
+  await expect(dlg.locator('.gc-gap')).toHaveCount(0);
+  await dlg.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(dlg.locator('.gc-change:not(.gc-birth .gc-change)')).toHaveCount(4);
   expect(errors).toEqual([]);
 });
 
