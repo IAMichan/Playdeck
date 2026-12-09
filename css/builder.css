@@ -101,7 +101,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-welcome p, .bd-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
 .bd-empty-art { width: 64px; height: 64px; margin-bottom: 6px; }
 
-.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
+.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
 .bd-suggest[hidden] { display: none; }
 .bd-suggest .chip { flex: none; white-space: nowrap; }
@@ -125,7 +125,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 
 /* the game */
 .bd-bar { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 8px; min-height: 44px; }
-.bd-app[data-view="both"] .bd-bar { padding: 0 0 8px; }
+.bd-top .bd-bar { padding: 0; min-height: 0; margin-right: 4px; }
 .bd-bar .btn[hidden] { display: none; }
 .bd-score { font: 850 14px var(--round); padding: 0 8px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .bd-score[hidden] { display: none; }
