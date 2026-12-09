@@ -222,6 +222,162 @@
     return out;
   }
 
+  /* ---------- Explained hints: the easiest logical step (App.hintCoach in js/shell/assist.js) ----------
+     From the digits on the board alone, easiest first: the last open square of a sum (what is left over), a sum that can
+     be made in only one way crossing another, a digit every way to make a sum needs that fits in only one square, and
+     the one digit two crossing sums both allow. Every step is sound, so on a board without mistakes it is always right.
+     Returns { i, d, name, nudge, text, zone, why, goal }. */
+  const kkCap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  const kkDigits = (m) => { const d = []; for (let v = 1; v <= 9; v++) if (m & (1 << v)) d.push(v); return d; };
+  const kkList = (a) => (a.length < 2 ? String(a[0]) : a.slice(0, -1).join(', ') + T(' and ', ' en ') + a[a.length - 1]);
+  function kkSteps(B, W, runs, grid) {
+    const NN = B * B, ALL = 1022, ra = Array(NN).fill(-1), rd = Array(NN).fill(-1);
+    runs.forEach((r, k) => r.cells.forEach((i) => { (r.dir ? rd : ra)[i] = k; }));
+    const info = runs.map((r) => {
+      const open = r.cells.filter((i) => !grid[i]), used = r.cells.reduce((m, i) => m | (grid[i] ? 1 << grid[i] : 0), 0);
+      const have = r.cells.reduce((t, i) => t + (grid[i] || 0), 0), rem = r.sum - have;
+      const list = ((COMBOS[open.length] || [])[rem] || []).filter((m) => !(m & used));
+      return { open, used, have, rem, list, allowed: list.reduce((m, x) => m | x, 0), required: list.length ? list.reduce((m, x) => m & x, ALL) : 0 };
+    });
+    const allowed = (k) => (k < 0 ? ALL : info[k].allowed);
+    const cand = (i) => allowed(ra[i]) & allowed(rd[i]);
+    const rName = (k) => (runs[k].dir ? T(`the down sum ${runs[k].sum}`, `de verticale som ${runs[k].sum}`) : T(`the across sum ${runs[k].sum}`, `de horizontale som ${runs[k].sum}`));
+    const opts = (k) => {
+      const L = info[k].list;
+      return L.length <= 3 ? L.map((m) => kkDigits(m).join(' + ')).join(T(' or ', ' of ')) : T(`the digits ${kkList(kkDigits(info[k].allowed))}`, `de cijfers ${kkList(kkDigits(info[k].allowed))}`);
+    };
+    const phrase = (k) => {
+      const x = info[k], r = runs[k];
+      if (x.open.length === r.cells.length) return x.list.length === 1
+        ? T(`${kkCap(rName(k))} in ${r.cells.length} squares can only be ${opts(k)}.`, `${kkCap(rName(k))} in ${r.cells.length} vakjes kan alleen ${opts(k)} zijn.`)
+        : T(`${kkCap(rName(k))} in ${r.cells.length} squares can be ${opts(k)}.`, `${kkCap(rName(k))} in ${r.cells.length} vakjes kan ${opts(k)} zijn.`);
+      return T(`${kkCap(rName(k))} still needs ${x.rem} in ${x.open.length} open squares: ${opts(k)}.`, `${kkCap(rName(k))} heeft nog ${x.rem} nodig in ${x.open.length} lege vakjes: ${opts(k)}.`);
+    };
+    const opens = runs.flatMap((r, k) => info[k].open).filter((i, j, a) => a.indexOf(i) === j);
+    for (let k = 0; k < runs.length; k++) { // the last open square of a sum
+      const x = info[k];
+      if (x.open.length !== 1 || x.rem < 1 || x.rem > 9) continue;
+      const i = x.open[0], d = x.rem;
+      if (!(cand(i) & (1 << d))) continue;
+      return { i, d, name: T('Last square', 'Laatste vakje'), zone: runs[k].cells, why: [runs[k].clue, ...runs[k].cells.filter((j) => grid[j])], goal: [i],
+        nudge: T(`Look at ${rName(k)}: only one square is still open.`, `Kijk naar ${rName(k)}: er is nog maar één vakje open.`),
+        text: T(`${kkCap(rName(k))}: the other squares already add up to ${x.have}, so the last one is ${runs[k].sum} − ${x.have} = ${d}.`, `${kkCap(rName(k))}: de andere vakjes zijn samen al ${x.have}, dus het laatste is ${runs[k].sum} − ${x.have} = ${d}.`) };
+    }
+    const cross = (i, name, nudge) => {
+      const a = ra[i], dn = rd[i], d = kkDigits(cand(i))[0];
+      return { i, d, name, nudge, zone: [...(a >= 0 ? runs[a].cells : []), ...(dn >= 0 ? runs[dn].cells : [])], why: [a, dn].filter((k) => k >= 0).map((k) => runs[k].clue), goal: [i],
+        text: [a, dn].filter((k) => k >= 0).map(phrase).concat(T(`The only digit both allow here is ${d}.`, `Het enige cijfer dat ze hier allebei toelaten is de ${d}.`)).join(' ') };
+    };
+    for (const i of opens) { // a sum with only one way to make it, crossing another
+      if (pc(cand(i)) !== 1) continue;
+      const k = [ra[i], rd[i]].find((x) => x >= 0 && info[x].list.length === 1);
+      if (k == null) continue;
+      return cross(i, T('Unique sum', 'Unieke som'), T(`Look at ${rName(k)}: in how many ways can you make it?`, `Kijk naar ${rName(k)}: op hoeveel manieren kun je die maken?`));
+    }
+    for (let k = 0; k < runs.length; k++) { // a digit every way needs, that fits in only one square
+      const x = info[k];
+      if (x.open.length < 2 || !x.list.length) continue;
+      for (const d of kkDigits(x.required & ~x.used)) {
+        const at = x.open.filter((i) => cand(i) & (1 << d));
+        if (at.length !== 1) continue;
+        const i = at[0], others = x.open.filter((j) => j !== i);
+        const crossing = others.map((j) => (runs[k].dir ? ra[j] : rd[j])).filter((c) => c >= 0);
+        return { i, d, name: T('Required digit', 'Verplicht cijfer'), zone: runs[k].cells, why: [runs[k].clue, ...crossing.map((c) => runs[c].clue)], goal: [i],
+          nudge: T(`Look at ${rName(k)}: which digit must it contain, and where can that go?`, `Kijk naar ${rName(k)}: welk cijfer moet erin, en waar kan dat heen?`),
+          text: T(`Every way to make ${x.rem} in ${x.open.length} squares uses a ${d} (${opts(k)}). The other open squares of ${rName(k)} can’t take a ${d} because of the sums that cross them, so it goes here.`,
+            `Elke manier om ${x.rem} te maken in ${x.open.length} vakjes gebruikt een ${d} (${opts(k)}). De andere lege vakjes van ${rName(k)} kunnen geen ${d} hebben door de sommen die ze kruisen, dus hij komt hier.`) };
+      }
+    }
+    for (const i of opens) { // two crossing sums that allow one digit only
+      if (pc(cand(i)) !== 1 || ra[i] < 0 || rd[i] < 0) continue;
+      return cross(i, T('Crossing sums', 'Kruisende sommen'), T(`Look where ${rName(ra[i])} and ${rName(rd[i])} cross.`, `Kijk waar ${rName(ra[i])} en ${rName(rd[i])} elkaar kruisen.`));
+    }
+
+    /* Nothing direct: narrow down what each open square can still take, one explained elimination at a time (at most
+       eight), until a square has one digit left or a needed digit fits in one square only. */
+    const C = new Map(opens.map((i) => [i, cand(i)]));
+    const fits = (cells, m) => { // can the digits of m go in these cells, one each?
+      const ds = kkDigits(m);
+      if (ds.length !== cells.length) return false;
+      const usedD = new Set();
+      return (function rec(x) {
+        if (x === cells.length) return true;
+        for (const d of ds) if (!usedD.has(d) && C.get(cells[x]) & (1 << d)) { usedD.add(d); if (rec(x + 1)) return true; usedD.delete(d); }
+        return false;
+      })(0);
+    };
+    const feasible = (k) => info[k].list.filter((m) => fits(info[k].open, m));
+    const optsOf = (L) => L.map((m) => kkDigits(m).join(' + ')).join(T(' or ', ' of '));
+    function single() {
+      for (const i of opens) if (pc(C.get(i)) === 1) return { i, d: kkDigits(C.get(i))[0], runs: [ra[i], rd[i]].filter((k) => k >= 0),
+        text: T(`Now ${kkDigits(C.get(i))[0]} is the only digit this square can still take.`, `Nu is de ${kkDigits(C.get(i))[0]} het enige cijfer dat dit vakje nog kan hebben.`) };
+      for (let k = 0; k < runs.length; k++) {
+        const x = info[k];
+        if (x.open.length < 2) continue;
+        const F = feasible(k);
+        if (!F.length) continue;
+        for (const d of kkDigits(F.reduce((m, y) => m & y, ALL) & ~x.used)) {
+          const at = x.open.filter((i) => C.get(i) & (1 << d));
+          if (at.length === 1) return { i: at[0], d, runs: [k],
+            text: T(`Now every way left for ${rName(k)} uses a ${d}, and only this square can still take it.`, `Nu gebruikt elke manier die nog over is voor ${rName(k)} een ${d}, en alleen dit vakje kan die nog hebben.`) };
+        }
+      }
+      return null;
+    }
+    function* eliminations() {
+      for (let k = 0; k < runs.length; k++) { // ways to make a sum that no longer fit its squares
+        const x = info[k];
+        if (x.open.length < 2) continue;
+        const F = feasible(k);
+        if (!F.length || F.length === x.list.length) continue;
+        const keep = F.reduce((m, y) => m | y, 0), el = x.open.filter((i) => C.get(i) & ~keep).map((i) => [i, C.get(i) & ~keep]);
+        if (el.length) yield { k, elims: el, why: [runs[k].clue, ...x.open],
+          nudge: T(`Look at ${rName(k)}: which ways to make it still fit its squares?`, `Kijk naar ${rName(k)}: welke manieren om die te maken passen nog in de vakjes?`),
+          text: T(`${kkCap(rName(k))} can’t be ${optsOf(x.list.filter((m) => !F.includes(m)))}: those digits don’t fit in its open squares. That leaves ${optsOf(F)}.`,
+            `${kkCap(rName(k))} kan geen ${optsOf(x.list.filter((m) => !F.includes(m)))} zijn: die cijfers passen niet in de lege vakjes. Dan blijft ${optsOf(F)} over.`) };
+      }
+      for (let k = 0; k < runs.length; k++) { // a digit that would leave the rest of a sum unfillable
+        const x = info[k];
+        if (x.open.length < 2) continue;
+        const F = feasible(k);
+        for (const i of x.open) {
+          const rest = x.open.filter((j) => j !== i);
+          const bad = kkDigits(C.get(i)).filter((d) => !F.some((m) => m & (1 << d) && fits(rest, m & ~(1 << d))));
+          if (!bad.length) continue;
+          const m = bad.reduce((a, d) => a | (1 << d), 0);
+          yield { k, elims: [[i, m]], why: [runs[k].clue, ...rest], i,
+            nudge: T(`Look at ${rName(k)}: what can this square still be?`, `Kijk naar ${rName(k)}: wat kan dit vakje nog zijn?`),
+            text: T(`If this square in ${rName(k)} held ${bad.join(T(' or ', ' of '))}, the other open squares couldn’t make up the rest with what they can still take, so it can’t.`,
+              `Als dit vakje in ${rName(k)} een ${bad.join(T(' or ', ' of '))} had, konden de andere lege vakjes de rest niet maken met wat ze nog kunnen hebben, dus dat kan niet.`) };
+        }
+      }
+    }
+    const take = (e, sign) => e.elims.forEach(([i, m]) => C.set(i, sign > 0 ? C.get(i) & ~m : C.get(i) | m));
+    const chain = [];
+    let s = null;
+    for (let depth = 0; depth < 8 && !s; depth++) {
+      let first = null;
+      for (const e of eliminations()) { // prefer an elimination that gives a single straight away
+        if (!first) first = e;
+        take(e, 1);
+        s = single();
+        if (s) { chain.push(e); break; }
+        take(e, -1);
+      }
+      if (!first) return null;
+      if (!s) { take(first, 1); chain.push(first); }
+    }
+    if (!s) return null;
+    const why = new Set();
+    chain.forEach((e) => e.why.forEach((i) => why.add(i)));
+    s.runs.forEach((k) => why.add(runs[k].clue));
+    why.delete(s.i);
+    const zone = new Set();
+    s.runs.concat(chain[0].k).forEach((k) => runs[k].cells.forEach((i) => zone.add(i)));
+    return { i: s.i, d: s.d, name: T('Narrowing down', 'Wegstrepen'), zone: [...zone], why: [...why], goal: [s.i], chain: chain.map((e) => e.elims),
+      nudge: chain[0].nudge, text: chain.map((e) => e.text).concat(s.text).join(' ') };
+  }
+
   const css = `
   .pad button.pen { outline: 3px solid var(--hi, #F2C641); outline-offset: -4px; }
   .kakuro { --kk-line: color-mix(in srgb, var(--ill-ink) 25%, var(--p-paper)); --kk-sh: var(--ill-shadow); display: grid; grid-template-columns: repeat(var(--b), 1fr); width: min(100%, 470px); aspect-ratio: 1; border: 2px solid var(--ill-ink); border-radius: 6px; overflow: hidden; background: var(--ill-ink); gap: 1px; color: var(--ill-ink);
@@ -232,6 +388,7 @@
   .kakuro .kakuro-clue { background: linear-gradient(to top right, transparent calc(50% - .6px), color-mix(in srgb, var(--p-paper) 45%, transparent) 50%, transparent calc(50% + .6px)), color-mix(in srgb, var(--ill-ink) 88%, var(--p-navy)); }
   .kakuro .kakuro-clue b { position: absolute; font-size: calc(var(--cs) * .3); font-weight: 700; line-height: 1; color: var(--p-paper); font-variant-numeric: tabular-nums; padding: 1px 2px; border-radius: 3px; }
   .kakuro .kakuro-clue .kakuro-a { top: 9%; right: 7%; }
+  .kakuro .kakuro-clue[data-hx] { outline-color: var(--hi, #F2C641); }
   .kakuro .kakuro-clue .kakuro-d { bottom: 9%; left: 7%; }
   .kakuro .kakuro-clue b.on { background: var(--p-yellow); color: var(--ill-ink); }
   .kakuro .kakuro-clue b.ok { color: var(--p-green); }
@@ -489,7 +646,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail. Undo in the top bar.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen. Ongedaan maken in de bovenbalk.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the grid size, a head start, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de roostergrootte, een voorsprong, toegestane fouten, een tijdslimiet en rode markeringen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the grid size, a head start, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de roostergrootte, een voorsprong, toegestane fouten, een tijdslimiet en rode markeringen.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then why (from the last square of a sum to crossing sums), then the digit.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan waarom (van het laatste vakje van een som tot kruisende sommen), dan het cijfer.') }],
     tune: TUNE,
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
@@ -498,7 +656,7 @@
     daily: true,
     score: { unit: 'time', better: 'min' },
     zen: { hide: ['time', 'mis'] }, // Zen: no clock and no mistake count (Kakuro has no fail state)
-    undo: true, hints: true, // the shell's Undo and Hint buttons
+    undo: true, hints: { explain: true }, // the shell's Undo and Hint buttons; hints explain the step
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 9.2h17M3.5 14.8h17M9.2 3.5v17M14.8 3.5v17"/><path d="M3.5 3.5l5.7 5.7"/><path d="M15.5 7h3"/>',
     art: '<rect x="1" y="1" width="46" height="46" rx="11" fill="#7B5CC8" stroke="#231F2A" stroke-width="2"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>' +
       '<ellipse cx="24" cy="41.5" rx="15" ry="2.6" fill="rgba(35,31,42,.24)"/>' +
@@ -530,7 +688,7 @@
       <h3>How to play</h3><ul>
       <li>Tap a cell, then a digit on the number pad. The runs through that cell and their clues light up.</li>
       <li><b>Combos</b> lists the digit sets that fit those runs. A run of 2 with sum 3 can only be 1 and 2!</li>
-      <li>Use <b>Notes</b> to pencil in candidates; <b>Hint</b> fills in one cell.</li>
+      <li>Use <b>Notes</b> to pencil in candidates. <b>Hint</b> first shows where to look, then explains why, then fills in the cell.</li>
       <li>On a keyboard: digits, arrow keys, Backspace, N for notes and C for combos.</li></ul>
       <p>Your time counts. In the <b>levels</b> the grids grow from 5×5 to 9×9: fast and without hints earns three stars.</p>`,
     `<p>Vul elk wit vakje met een cijfer van 1 tot en met 9. Het getal in een donker vakje is een som: de cijfers in de reeks <b>rechts</b> ervan (bovenste getal) of <b>eronder</b> (onderste getal) moeten daar samen op uitkomen.</p>
@@ -538,7 +696,7 @@
       <h3>Zo speel je</h3><ul>
       <li>Tik op een vakje en dan op een cijfer. De reeksen door dat vakje en hun sommen lichten op.</li>
       <li><b>Combi’s</b> toont welke cijfersets in die reeksen passen. Een reeks van 2 met som 3 kan alleen 1 en 2 zijn!</li>
-      <li>Met <b>Notities</b> zet je kandidaten neer; <b>Hint</b> vult één vakje in.</li>
+      <li>Met <b>Notities</b> zet je kandidaten neer. <b>Hint</b> wijst eerst aan waar je moet kijken, legt dan uit waarom en vult daarna het vakje in.</li>
       <li>Op een toetsenbord: cijfers, pijltjes, Backspace, N voor notities en C voor combi’s.</li></ul>
       <p>Je tijd telt. In de <b>levels</b> groeien de roosters van 5×5 naar 9×9: snel en zonder hints levert drie sterren op.</p>`),
     css,
@@ -628,6 +786,26 @@
       const comboBtn = ctx.btn(T('Combos', 'Combi’s'), () => { showCombos = !showCombos; ctx.setSetting('combos', showCombos); if (showCombos) st.combos = true; render(); persist(); }, '', 'chart');
       const tools = h('div', { class: 'g-row kakuro-tools' }, ctx.btn(T('Erase', 'Wis'), () => input(0), '', 'erase'), notesBtn, comboBtn);
       ctx.onUndo(doUndo);
+      // explained hints (js/shell/assist.js): where to look, then why, then fill it in; a mistake on the board comes first
+      const coach = App.hintCoach(ctx, {
+        cell: (i) => cells[i],
+        key: () => st.grid.join(),
+        counted: () => { st.hints++; persist(); },
+        find() {
+          if (st.done) return null;
+          const bad = whites.find((i) => st.grid[i] && st.grid[i] !== st.solution[i]);
+          if (bad != null) {
+            const k = ra[bad] >= 0 ? ra[bad] : rd[bad];
+            return { name: T('A mistake', 'Een fout'), zone: runs[k].cells, why: [], goal: [bad], apply: () => place(bad),
+              nudge: T('Something in the marked sum isn’t right yet.', 'Er klopt iets nog niet in de gemarkeerde som.'),
+              text: T(`The ${st.grid[bad]} in this square isn’t right, so it has to go: the ${st.solution[bad]} belongs here. Hints only reason from correct digits, so this comes first.`, `De ${st.grid[bad]} in dit vakje klopt niet en moet weg: hier hoort de ${st.solution[bad]}. Hints redeneren alleen vanuit goede cijfers, dus dit gaat voor.`) };
+          }
+          const s = kkSteps(B, W, runs, st.grid);
+          if (s) s.apply = () => place(s.i);
+          return s;
+        },
+        reveal: () => { const i = whites.find((k) => st.grid[k] !== st.solution[k]); return st.done || i == null ? null : { goal: [i], apply: () => place(i) }; },
+      });
       ctx.onHint(hint);
       if (showCombos) st.combos = true;
 
@@ -657,6 +835,7 @@
         const mis = free ? ctx.tune('mis') : 11;
         bar.set('mis', mis < 11 ? st.mistakes + '/' + mis : st.mistakes);
         ctx.canUndo(undo.length > 0 && !st.done);
+        coach.check();
       }
 
       function input(x) {
@@ -688,11 +867,12 @@
         ctx.finish({ win: false, score: limit || timer.get(), hints: st.hints, data: { n, level, mistakes: st.mistakes, combos: !!st.combos }, title, text, stats: [[T('Time', 'Tijd'), ctx.fmtTime(timer.get())], [T('Mistakes', 'Fouten'), st.mistakes]] });
       }
       function doUndo() { const u = undo.pop(); if (!u || st.done) return; st.grid[u.i] = u.v; st.notes[u.i] = u.n; sel = u.i; render(); persist(); }
-      function hint() {
-        if (st.done) return false;
-        const i = st.grid[sel] !== st.solution[sel] ? sel : whites.find((k) => st.grid[k] !== st.solution[k]);
-        if (i == null) return false;
-        sel = i; st.hints++;
+      function hint() { return st.done ? false : coach.hint(); }
+      /** Puts the right digit in square i (a hint's last step). */
+      function place(i) {
+        if (st.done) return;
+        sel = i;
+        if (st.grid[i] === st.solution[i]) { render(); return; }
         const keep = notesMode; notesMode = false; input(st.solution[i]); notesMode = keep;
       }
       function checkWin() {
@@ -737,7 +917,7 @@
         return false;
       });
 
-      root.append(bar, seg ? h('div', { class: 'g-row' }, seg) : '', board, comboEl, tools, pad);
+      root.append(bar, seg ? h('div', { class: 'g-row' }, seg) : '', board, coach.el, comboEl, tools, pad);
       fit();
       render();
       ready = true;
@@ -746,5 +926,5 @@
     },
   });
   // for the tests
-  if (App.byId && App.byId['kakuro']) App.byId['kakuro']._kk = { generate, make, solve, runsOf, combos };
+  if (App.byId && App.byId['kakuro']) App.byId['kakuro']._kk = { generate, make, solve, runsOf, combos, steps: kkSteps };
 })(window.App);

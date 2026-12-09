@@ -16,6 +16,12 @@ places to see what changed:
 
 ### Added
 
+- Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
+  three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
+  game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
+  X-wings, no three in a row to trying a line's options, the last square of a sum to crossing sums), tested on whole
+  generated puzzles in `tests/hint-steps.spec.mjs`. `App.validateGame` accepts `hints.explain`. See
+  [docs/game-contract.md](docs/game-contract.md#zen-mode-undo-and-hint).
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side

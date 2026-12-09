@@ -28,7 +28,8 @@
   const left = (x) => { const max = hintCfg(x.game).max; return max ? Math.max(0, max - x.a.hints) : Infinity; };
   const can = {
     undo: (x) => !!(x && x.game.undo && x.a.undo && x.a.canUndo && !x.ctx.finished),
-    hint: (x) => !!(x && x.game.hints && x.a.hint && x.a.canHint && !x.ctx.finished && left(x) > 0),
+    // an explained hint that is still open (App.hintCoach) can always be taken further: its next steps are free
+    hint: (x) => !!(x && x.game.hints && x.a.hint && x.a.canHint && !x.ctx.finished && (left(x) > 0 || x.a.hintOpen)),
   };
 
   App.view = {
@@ -57,6 +58,119 @@
       const x = live();
       return x ? { undo: can.undo(x), hint: can.hint(x), hints: x.a.hints, left: left(x) } : { undo: false, hint: false, hints: 0, left: 0 };
     },
+  };
+
+  /* ---------- Explained hints (contract `hints: { explain: true }`) ----------
+     A hint in three taps: the first marks where to look with a short nudge, the second explains the deduction with the
+     cells that prove it, the third applies it. Only the first tap counts as a hint (the handler returns false for the
+     others), so hint counting, stars and XP stay as they were. The player can switch it off behind the gear ("Explain
+     hints"); then a hint applies the step at once, as before. See docs/game-contract.md, "Zen mode, Undo and Hint". */
+  const explainKey = (id) => 'hintx:' + id;
+  S.hintExplain = {
+    available: (game) => !!(game && game.hints && typeof game.hints === 'object' && game.hints.explain),
+    on: (game) => App.profile.get(explainKey(game.id), true) !== false,
+    set: (game, on) => App.profile.set(explainKey(game.id), !!on),
+  };
+  const RANK = { zone: 1, why: 2, goal: 3 };
+  /**
+   * App.hintCoach(ctx, { cell, find, reveal, key, allow? }) → { el, hint, check, close }
+   *  cell(i)  the board element of cell i (it gets data-hx="zone" | "why" | "goal" while the hint is open)
+   *  find()   the easiest logical step for the board as it is, or null when there is none:
+   *           { name, nudge, text, zone: [i], why: [i], goal: [i], apply() }
+   *  reveal() the plain reveal for when find() has nothing: { goal: [i], apply() }, or null
+   *  key()    a string that changes whenever the board changes (an open hint closes when it does)
+   *  allow()  optional: false refuses a new hint (the game says why), e.g. when its own hint allowance is used up
+   *  counted() optional: called once per counted hint, before anything is applied (for the game's own hint count)
+   * Register `hint` with ctx.onHint, put `el` under the board, and call `check()` from the game's render.
+   */
+  App.hintCoach = function (ctx, o) {
+    const game = ctx.game;
+    let open = null; // { step, stage, key, marked: Map }
+    const sr = h('p', { class: 'hx-sr', role: 'status', 'aria-live': 'polite' });
+    const name = h('b', { class: 'hx-name' });
+    const text = h('p', { class: 'hx-text' });
+    const next = h('button', { class: 'btn sm primary hx-next', onclick: () => step() });
+    const shut = h('button', { class: 'btn sm ghost hx-close', onclick: () => close(true) }, T('Close', 'Sluiten'));
+    const panel = h('div', { class: 'hx-panel', hidden: true }, h('div', { class: 'hx-head' }, icon('bulb'), name), text, h('div', { class: 'hx-acts' }, next, shut));
+    const el = h('div', { class: 'hx' }, sr, panel);
+    const explainOn = () => S.hintExplain.on(game);
+    function unmark() {
+      if (!open) return;
+      open.marked.forEach((_, i) => { const c = o.cell(i); if (c) c.removeAttribute('data-hx'); });
+      open.marked.clear();
+    }
+    function mark(list, kind) {
+      for (const i of list || []) {
+        if ((RANK[open.marked.get(i)] || 0) >= RANK[kind]) continue;
+        open.marked.set(i, kind);
+        const c = o.cell(i);
+        if (c) c.setAttribute('data-hx', kind);
+      }
+    }
+    function sync() { ctx.assist.hintOpen = !!open; S.assistSync(); }
+    function show() {
+      const s = open.step, two = open.stage === 2 || s.none;
+      unmark();
+      mark(s.zone, 'zone');
+      if (two) { mark(s.why, 'why'); if (!s.none) mark(s.goal, 'goal'); }
+      name.textContent = s.name;
+      text.textContent = two ? s.text : s.nudge;
+      next.textContent = s.none ? T('Reveal a square', 'Toon een vakje') : two ? T('Fill it in', 'Vul het in') : T('Why?', 'Waarom?');
+      panel.hidden = false;
+      panel.dataset.stage = s.none ? 'none' : open.stage;
+      sr.textContent = '';
+      sr.textContent = s.name + '. ' + text.textContent;
+      sync();
+    }
+    function close(user) {
+      if (!open) return;
+      const inside = el.contains(document.activeElement);
+      unmark();
+      open = null;
+      panel.hidden = true;
+      sr.textContent = '';
+      sync();
+      if (inside) { const b = document.querySelector('.game-top .tb-hint'); if (b && !b.hidden) b.focus(); }
+      if (user) ctx.sfx.tap();
+    }
+    /** The second and third tap: explain, then apply. */
+    function step() {
+      if (!open) return;
+      if (open.stage === 1 && !open.step.none) { open.stage = 2; show(); return; }
+      const s = open.step;
+      close();
+      s.apply();
+    }
+    function none() {
+      const r = o.reveal();
+      if (!r) return null;
+      return Object.assign({ none: true, name: T('No step found', 'Geen stap gevonden'), zone: [], why: [],
+        nudge: '', text: T('I can’t find a step that follows from the rules alone right now. You can reveal a square instead.', 'Ik vind nu geen stap die alleen uit de regels volgt. Je kunt in plaats daarvan een vakje laten zien.') }, r);
+    }
+    /** For ctx.onHint: true when a new hint was given (counted), false for the free follow-up taps. */
+    function hint() {
+      check();
+      if (open) { step(); return false; }
+      if (o.allow && o.allow() === false) return false;
+      const found = o.find();
+      if (!explainOn()) {
+        const s = found || o.reveal();
+        if (!s) return false;
+        if (o.counted) o.counted();
+        s.apply();
+        return true;
+      }
+      const s = found || none();
+      if (!s) return false;
+      if (o.counted) o.counted();
+      open = { step: s, stage: 1, key: o.key(), marked: new Map() };
+      show();
+      return true;
+    }
+    /** Call from the game's render: closes an open hint once the board has changed under it. */
+    function check() { if (open && o.key() !== open.key) close(); }
+    ctx.cleanup(() => { open = null; ctx.assist.hintOpen = false; });
+    return { el, hint, check, close: () => close() };
   };
 
   /** Buttons for the top bar of a game (hidden until the game registers its handler). */
@@ -143,6 +257,7 @@
     return h('div', { class: 'gs-extra' },
       zenHere ? toggle(T('Zen mode', 'Zen-modus'), T('No clock, no losing, no records: just play. Starts a new round.', 'Geen klok, niet verliezen, geen records: gewoon spelen. Start een nieuw potje.'), S.zen.on(game), (on) => { close(); S.zen.set(game, on); }) : null,
       zenHere && S.zen.on(game) ? toggle(T('Sounds in Zen', 'Geluid in Zen'), null, !!App.store.get('zenSound', false), (on) => App.store.set('zenSound', on)) : null,
+      S.hintExplain.available(game) ? toggle(T('Explain hints', 'Hints uitleggen'), T('A hint first shows where to look, then why, and only then fills it in.', 'Een hint wijst eerst aan waar je moet kijken, legt dan uit waarom en vult het pas daarna in.'), S.hintExplain.on(game), (on) => S.hintExplain.set(game, on)) : null,
       h('button', { class: 'btn gs-stats', onclick: () => { close(); S.go('#/stats/' + game.id); } }, icon('chart'), T('Statistics', 'Statistieken')));
   };
 })(window.App);

@@ -51,7 +51,7 @@
     tutorial: 'object', // { steps: [{ text, target?, waitFor? }], options?, seed? }: guided first round, see js/core/tutorial.js
     zen: 'any', // true or { hide?: [bar keys] }: offers Zen (no timer shown, no fail state, no records), the game reads ctx.zen
     undo: 'boolean', // true = the shell shows an Undo button (Ctrl/Cmd+Z) once the game calls ctx.onUndo(fn)
-    hints: 'any', // true or { max?, cost? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
+    hints: 'any', // true or { max?, cost?, explain? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
     tv: 'object', // big screen layout: { min, max, options?, screen(stage, room, info, api), phone(...) }, see js/shell/tv.js
     controls: 'object', // keys and controller buttons: [{ keys: 'F', pad: 'X', do: 'Flag' }], shown in the help (js/core/input.js)
   };
@@ -182,11 +182,12 @@
       else for (const k of Object.keys(g.zen)) if (k !== 'hide') errors.push(`"zen" has an unknown field "${k}"`);
     }
     if (g.hints != null && g.hints !== true && g.hints !== false) {
-      if (typeof g.hints !== 'object') errors.push('"hints" must be true or { max?, cost? }');
+      if (typeof g.hints !== 'object') errors.push('"hints" must be true or { max?, cost?, explain? }');
       else {
         if (g.hints.max != null && !(Number.isInteger(g.hints.max) && g.hints.max > 0)) errors.push('"hints".max must be a whole number above 0');
         if (g.hints.cost != null && typeof g.hints.cost !== 'string') errors.push('"hints".cost must be a short text, e.g. T(\'+30 s\', \'+30 s\')');
-        for (const k of Object.keys(g.hints)) if (k !== 'max' && k !== 'cost') errors.push(`"hints" has an unknown field "${k}"`);
+        if (g.hints.explain != null && typeof g.hints.explain !== 'boolean') errors.push('"hints".explain must be true or false');
+        for (const k of Object.keys(g.hints)) if (k !== 'max' && k !== 'cost' && k !== 'explain') errors.push(`"hints" has an unknown field "${k}"`);
       }
     }
     return errors;
