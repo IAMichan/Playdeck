@@ -58,6 +58,9 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
 
 - **Every game**: `tests/games.spec.mjs` reads the game list from `js/games/registry.js` and, for each game, opens it,
   its level map and a few levels, and fails on any page or console error. A new game is covered without writing a test.
+- **New game templates**: `tests/new-game.spec.mjs` runs `tools/new-game.mjs` for a solo, a 2–6 player and a board game
+  in a temporary copy of the repository, runs `tools/check.mjs` there and plays each generated game (the board game a
+  whole game against the computer), so the templates keep working.
 - **The welcome page**: `tests/landing.spec.mjs` checks that every game is listed for new visitors.
 - **Pages for search engines**: `tests/seo.spec.mjs` checks the static page of every game in both languages (title,
   canonical, `hreflang`, JSON-LD, Play link), the hubs, the sitemap, real 404s for unknown addresses, `?lang=` and how
