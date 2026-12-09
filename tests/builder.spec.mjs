@@ -374,6 +374,25 @@ test.describe('Build with AI', () => {
     await expect(fail.getByRole('button', { name: /Try again|Opnieuw proberen/ })).toHaveCount(0);
   });
 
+  test('the more button on a row in Your games renames and deletes a game without opening it', async ({ page }) => {
+    await mockBuilder(page, []);
+    await open(page, '#/build');
+    await page.evaluate(() => { App.builder.create('Paper Wings'); App.builder.create('Jumping Frog'); });
+    await expect(page.locator('.bd-row')).toHaveCount(2);
+    await page.getByRole('button', { name: /^(More for|Meer voor) Paper Wings$/ }).click();
+    await page.getByRole('button', { name: /^(Rename|Hernoemen)$/ }).click();
+    await page.getByRole('textbox', { name: /^(Name|Naam)$/ }).fill('Paper Planes');
+    await page.getByRole('button', { name: /^(Save|Opslaan)$/ }).click();
+    await expect(page.locator('.bd-row').filter({ hasText: 'Paper Planes' })).toHaveCount(1);
+    expect(await page.evaluate(() => location.hash)).toBe('#/build');
+    await page.getByRole('button', { name: /^(More for|Meer voor) Jumping Frog$/ }).click();
+    await page.getByRole('button', { name: /^(Delete|Verwijderen)$/ }).click();
+    await page.getByRole('button', { name: /^(Delete|Verwijderen)$/ }).click();
+    await expect(page.locator('.bd-row')).toHaveCount(1);
+    await expect(page.locator('.bd-row')).toContainText('Paper Planes');
+    expect(await page.evaluate(() => App.store.get('build:index', []).map((r) => r.title))).toEqual(['Paper Planes']);
+  });
+
   test('without a configured function the screen says so instead of failing', async ({ page }) => {
     await page.route('**/js/config.js', (route) => route.fulfill({ body: CONFIG.replace("url: '/__ai'", "url: ''"), contentType: 'text/javascript' }));
     await open(page, '#/build');
