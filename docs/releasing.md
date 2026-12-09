@@ -26,6 +26,10 @@ the branch ruleset at the same time; a rename silently blocks every deploy. The 
 `Tests (chromium 1/2)`, `Tests (webkit-mobile 1/4)` and so on; `Tests (chromium)` and `Tests (webkit-mobile)` only
 pass when every shard of their browser passed, so adding or removing shards needs no Hosting change.
 
+The shared steps of a shard live in `.github/actions/e2e`. It caches the browser itself (`~/.cache/ms-playwright`) and
+the browser's system packages as `.deb` files (`~/.cache/playwright-debs`), so a slow apt mirror no longer costs
+minutes. The first shard of each browser saves the packages cache after a new runner image or Playwright version.
+
 ### Workflow security
 
 - Every action is pinned to a full commit SHA with the version in a comment; Dependabot keeps them current.

@@ -26,6 +26,34 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ inputs.project }}
+    # The browser's system packages (~180 MB of .deb files for WebKit) come from the runner's apt mirror, which is
+    # sometimes slow: downloading them once took almost five minutes instead of twenty seconds. Keep the .deb files
+    # in the cache so apt installs them from disk. The key holds the runner image version, so a new image starts from
+    # the previous cache (restore-keys) and only downloads the packages that changed.
+    - name: System packages cache key
+      id: debs
+      shell: bash
+      env:
+        BROWSER: ${{ inputs.project == 'chromium' && 'chromium' || 'webkit' }}
+        PW: ${{ steps.pw.outputs.version }}
+      run: |
+        echo "prefix=playwright-debs-$ImageOS-$BROWSER-" >> "$GITHUB_OUTPUT"
+        echo "key=playwright-debs-$ImageOS-$BROWSER-$ImageVersion-$PW" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: debs-cache
+      with:
+        path: ~/.cache/playwright-debs
+        key: ${{ steps.debs.outputs.key }}
+        restore-keys: ${{ steps.debs.outputs.prefix }}
+    - name: Use cached system packages
+      shell: bash
+      run: |
+        # apt-get keeps what it downloads by default; make sure no image setting throws the files away.
+        echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-debs > /dev/null
+        if compgen -G ~/.cache/playwright-debs/'*.deb' > /dev/null; then
+          sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/
+          echo "$(ls ~/.cache/playwright-debs/*.deb | wc -l) cached packages"
+        fi
     - name: Install browser
       shell: bash
       env:
@@ -40,6 +68,27 @@ runs:
           sudo apt-get update || true
         done
         exit 1
+    # Only the first shard saves, so the shards don't race to write the same key. Old versions that apt can no
+    # longer download (from an earlier image) are dropped first, so the cache does not keep growing.
+    - name: Collect system packages
+      id: collect
+      if: ${{ steps.debs-cache.outputs.cache-hit != 'true' && startsWith(inputs.shard, '1/') }}
+      shell: bash
+      run: |
+        sudo apt-get autoclean -qq
+        rm -rf ~/.cache/playwright-debs && mkdir -p ~/.cache/playwright-debs
+        if ! compgen -G '/var/cache/apt/archives/*.deb' > /dev/null; then
+          echo "::warning::apt kept no .deb files, so there is nothing to cache"
+          exit 0
+        fi
+        cp /var/cache/apt/archives/*.deb ~/.cache/playwright-debs/
+        echo "$(ls ~/.cache/playwright-debs | wc -l) packages, $(du -sh ~/.cache/playwright-debs | cut -f1)"
+        echo "save=true" >> "$GITHUB_OUTPUT"
+    - if: ${{ steps.collect.outputs.save == 'true' }}
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/playwright-debs
+        key: ${{ steps.debs.outputs.key }}
     - name: Tests
       shell: bash
       env:
