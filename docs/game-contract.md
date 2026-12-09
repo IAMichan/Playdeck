@@ -21,16 +21,17 @@ For 2 to 6 devices playing together, see [multiplayer.md](multiplayer.md).
 ## Adding a game
 
 ```bash
-node tools/new-game.mjs <id> "<English name>" <category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>]
+npm run new-game                                                    # asks a few questions
 
+node tools/new-game.mjs <id> "<English name>" <category> ["<Dutch name>"] [--multiplayer | --board] [--by <github-username>] [--start]
 node tools/new-game.mjs spaceship "Spaceship" arcade                # solo game
 node tools/new-game.mjs heist "Heist" logic --multiplayer           # 2–6 player Online + Offline room game
 node tools/new-game.mjs hex "Hex" board --board                     # 2–4 player turn-based board game
 ```
 
 1. `tools/new-game.mjs` creates `js/games/<id>.js` from a working template, adds the id to the end of
-   `js/games/registry.js` and sets the games badge in `README.md`. Your GitHub username goes into `by` (from `--by`,
-   or `git config github.user`) and today's date into `added`.
+   `js/games/registry.js` and brings `README.md` up to date (`tools/readme.mjs`). Your GitHub username goes into `by`
+   (from `--by`, `git config github.user`, the GitHub CLI or the owner of your fork) and today's date into `added`.
 2. Build the game in `mount(root, ctx)`.
 3. Run `node tools/check.mjs`. The game shows up on the home screen, works offline and automatically gets XP,
    records, achievements and (with `score`) duels and leaderboards. `tests/games.spec.mjs` smoke-tests it in
@@ -130,6 +131,7 @@ the loader simply loads every game at startup.
 | `ctx.option(key, def)` / `ctx.optionSeg(key, [[v, label]], def)` | Settings (difficulty, size) as a compact choice button. Fixed in daily/duel/level; changing one restarts the game. |
 | `ctx.finish({ win, score, hints?, title?, text?, stats?, shareGrid?, data? })` | Always call at the end. The shell handles sound, confetti, XP, records, duel, daily, weekly tasks and the end screen. `shareGrid` (an array of emoji rows) goes into the share text and the share image. |
 | `ctx.bar([...])`, `ctx.choice()`, `ctx.seg()`, `ctx.btn()`, `ctx.toggle()`, `ctx.timer()` | UI building blocks in the house style. `choice` for settings (drop-down menu; put them together in one `g-row`), `seg` for buttons used during play (e.g. Fill/Cross) |
+| `ctx.settings(rows)` / `App.settingsCard(rows)` | Settings card for a start or lobby screen: one row per setting, name left, control right. `rows` holds `[label, control]` pairs or `ctx.choice`/`ctx.optionSeg` controls (name from their label). Not for the in-game `g-row`: those move behind the gear in levels. |
 | `ctx.canvas(w, h)`, `ctx.loop(fn)`, `ctx.swipe(el, fn)`, `ctx.keys(fn)` | For arcade games |
 | `ctx.on()`, `ctx.interval()`, `ctx.timeout()`, `ctx.cleanup()` | Cleaned up automatically on leaving or restarting |
 | `ctx.save(state)`, `ctx.load()`, `ctx.clearSave()` | Resume a game (separate per mode) |

@@ -378,7 +378,8 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .tb-mode .tb-art { width: 46px; height: 46px; }
 .tb-mode b { font-family: var(--round); font-weight: 800; }
 .tb-mode .chev { color: var(--ink); stroke-width: 2.4; }
-.tb-opts label { color: var(--ink); font-weight: 800; font-family: var(--round); }
+.set-card { border-radius: var(--r); box-shadow: var(--toy); }
+.set-label { font-weight: 800; font-family: var(--round); }
 .tb-player { border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
 .tb-player.turn { background: color-mix(in srgb, var(--hi) 26%, var(--surface)); box-shadow: var(--toy); border-color: var(--edge); }
 .tb-player .sw { box-shadow: 0 0 0 2px var(--edge); }

@@ -4,7 +4,7 @@ Playdeck has three layers of checks. All of them run in CI on every pull request
 
 | Check | Command | What it covers |
 |---|---|---|
-| Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games badge in `README.md` |
+| Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games list and counts in `README.md` (`tools/readme.mjs`) |
 | Lint | `npx biome ci .` (CI) or `npm run lint` | [Biome](https://biomejs.dev) with the rules in `biome.json`; the formatter is off, so only real problems are reported |
 | End-to-end | `npm test` | [Playwright](https://playwright.dev) tests in `tests/`, against `tools/serve.mjs` on port 4173 |
 
@@ -37,6 +37,9 @@ npm run test:live                                       # the live site, see bel
 Playwright starts `node tools/serve.mjs 4173` itself and reuses a server that is already running there outside CI. The
 dev server on port 3000 (`npm start`) is separate, so you can keep it open while testing.
 
+Tests are silent: `App.tone` (`js/core/feedback.js`) plays nothing while `navigator.webdriver` is set, which Playwright
+does in every browser, also in headed mode and with `--ui`.
+
 ## Projects and tags
 
 Defined in [`playwright.config.mjs`](../playwright.config.mjs):
@@ -58,6 +61,9 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
 
 - **Every game**: `tests/games.spec.mjs` reads the game list from `js/games/registry.js` and, for each game, opens it,
   its level map and a few levels, and fails on any page or console error. A new game is covered without writing a test.
+- **New game templates**: `tests/new-game.spec.mjs` runs `tools/new-game.mjs` for a solo, a 2–6 player and a board game
+  in a temporary copy of the repository, runs `tools/check.mjs` there and plays each generated game (the board game a
+  whole game against the computer), so the templates keep working.
 - **The welcome page**: `tests/landing.spec.mjs` checks that every game is listed for new visitors.
 - **Pages for search engines**: `tests/seo.spec.mjs` checks the static page of every game in both languages (title,
   canonical, `hreflang`, JSON-LD, Play link), the hubs, the sitemap, real 404s for unknown addresses, `?lang=` and how

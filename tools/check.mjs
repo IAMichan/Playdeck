@@ -8,7 +8,7 @@
    - every game registers in the sandbox of tools/meta.mjs (lazy loading), and its needs and data exist
    - the pages for search engines (tools/pages.mjs): one in English and one in Dutch per game, each with its own title;
      every category has a label and a colour (App.CATS); help only uses the HTML the static pages allow
-   - the games badge in README.md shows the number of games
+   - README.md is up to date: the games badge, the counts and the Games table (tools/readme.mjs)
    - the performance budget: startup size, size per game file and per game in js/games/meta.js
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -21,6 +21,7 @@ import { games, renderIndex } from './seo.mjs';
 import { ROUTES, cleanHelp, staticFiles } from './pages.mjs';
 import { catalog } from './catalog.mjs';
 import { META_FILE, gamesMeta } from './meta.mjs';
+import { readmeIsCurrent } from './readme.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
@@ -95,11 +96,10 @@ try {
   }
 } catch (e) { errors.push('pages (tools/pages.mjs): ' + e.message); }
 
-// the games badge in README.md: https://img.shields.io/badge/games-<n>-...
+// README.md: the games badge, the counts and the Games table are generated from the games (tools/readme.mjs)
 try {
-  const badge = /img\.shields\.io\/badge\/games-(\d+)-/.exec(readFileSync(join(root, 'README.md'), 'utf8'));
-  if (badge && Number(badge[1]) !== ids.length) errors.push(`README.md: the games badge says ${badge[1]}, but there are ${ids.length} games. Change "games-${badge[1]}" into "games-${ids.length}" in README.md.`);
-} catch { /* no README.md: nothing to check */ }
+  if (!readmeIsCurrent()) errors.push('README.md: the games list or a count in it is out of date. Run: node tools/readme.mjs');
+} catch (e) { errors.push('README.md (tools/readme.mjs): ' + e.message); }
 
 /* Performance budget: Playdeck stays fast however many games it gets.
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)

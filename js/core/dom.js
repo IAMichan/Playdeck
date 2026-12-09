@@ -100,4 +100,14 @@
   };
   App.icon = (name, cls) => App.svg(App.ICONS[name] || name, cls);
 
+  /** Settings card: one row per setting, name on the left and its control on the right.
+      rows: [label, control] pairs, or controls from ctx.choice/ctx.optionSeg (their name comes from
+      data-label). Empty entries are skipped, so `cond ? [...] : null` works. */
+  App.settingsCard = function (rows, cls) {
+    return h('div', { class: 'set-card' + (cls ? ' ' + cls : '') }, rows.filter(Boolean).map((r) => {
+      const [label, control] = Array.isArray(r) ? r : [r.dataset && r.dataset.label, r];
+      return h('div', { class: 'set-row' }, label ? h('span', { class: 'set-label' }, label) : null, control);
+    }));
+  };
+
 })(window.App);
