@@ -49,7 +49,7 @@
     'faq.4q': 'Wat gebeurt er met mijn gegevens?', 'faq.4a': 'Zonder account staan je voortgang en profielen alleen op je eigen toestel. Log je in met een Infaris-account, dan wordt je voortgang ook in de cloud bewaard en tussen je apparaten gesynchroniseerd. Die cloudgegevens verwijder je zelf onder Instellingen. Er zijn geen trackers. Speel je Online zonder in te loggen, dan wordt een anoniem account aangemaakt, zonder e-mail of wachtwoord.',
     'faq.5q': 'Mag ik de code gebruiken voor mijn eigen project?', 'faq.5a': 'Ja. Playdeck valt onder de MIT-licentie: je mag de code gebruiken, aanpassen en verspreiden, zolang de licentietekst erbij blijft.',
     'final.aria': 'Begin met spelen', 'final.title': 'Klaar voor een potje?', 'final.text': '<span data-count>28</span> spellen, direct in je browser',
-    foot: 'Playdeck · open source onder de <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT-licentie</a>',
+    foot: 'Open source onder de <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT-licentie</a>',
     'foot.contrib': 'Bijdragen', 'foot.sec': 'Beveiliging', 'foot.app': 'Naar de app',
     'foot.games': 'Alle spellen', 'foot.other': 'All games in English', 'foot.otherHref': 'games/', 'foot.otherLang': 'en',
   };

@@ -249,22 +249,25 @@ node tools/check.mjs
           </div>
         </section>
 
-        <section class="ps-daily lp-final" aria-label="Start playing" data-i18n-attr="aria-label:final.aria">
-          <span class="ui-art mt-art"><img src="icons/icon.svg" alt="" width="44" height="44"></span>
-          <div><b data-i18n="final.title">Ready for a game?</b><small data-i18n="final.text"><span data-count>28</span> games, right in your browser</small></div>
+        <section class="lp-final" aria-label="Start playing" data-i18n-attr="aria-label:final.aria">
+          <img class="lp-final-icon" src="icons/icon.svg" alt="" width="64" height="64">
+          <div class="lp-final-text"><h2 data-i18n="final.title">Ready for a game?</h2><p data-i18n="final.text"><span data-count>28</span> games, right in your browser</p></div>
           <a class="btn primary" href="#/" data-play data-i18n="play">Play now</a>
         </section>
 
-        <footer class="foot">
-          <span data-i18n="foot">Playdeck · open source under the <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT license</a></span>
-          <span class="lp-foot-links">
+        <footer class="foot lp-foot">
+          <div class="lp-foot-brand">
+            <img src="icons/icon.svg" alt="" width="32" height="32">
+            <div><b>Playdeck</b><small data-i18n="foot">Open source under the <a href="https://github.com/IAMichan/playdeck/blob/main/LICENSE" rel="noopener">MIT license</a></small></div>
+          </div>
+          <nav class="lp-foot-links" aria-label="Links">
             <a href="games/" data-i18n="foot.games" data-i18n-attr="href:games.href;hreflang:games.lang">All games</a>
             <a href="nl/spellen/" hreflang="nl" lang="nl" data-i18n="foot.other" data-i18n-attr="href:foot.otherHref;hreflang:foot.otherLang;lang:foot.otherLang">Alle spellen in het Nederlands</a>
             <a href="https://github.com/IAMichan/playdeck" rel="noopener">GitHub</a>
             <a href="https://github.com/IAMichan/playdeck/blob/main/CONTRIBUTING.md" rel="noopener" data-i18n="foot.contrib">Contributing</a>
             <a href="https://github.com/IAMichan/playdeck/blob/main/SECURITY.md" rel="noopener" data-i18n="foot.sec">Security</a>
             <a href="#/" data-play data-i18n="foot.app">Go to the app</a>
-          </span>
+          </nav>
         </footer>
       </div>
     </main>
