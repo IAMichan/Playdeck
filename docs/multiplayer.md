@@ -1,11 +1,12 @@
 # Playing together
 
-Playdeck has six ways to play with other people. Most of them need no code in the game at all.
+Playdeck has seven ways to play with other people. Most of them need no code in the game at all.
 
 | Way | Where | How it works | Server? |
 |---|---|---|---|
 | **Together on one device** | `players: { min, max }` in the contract | Taking turns or split screen; the players are in `ctx.players` | No |
 | **Game night** | `js/shell/party.js`, `#/party` | 2 to 8 players play a series of rounds on one device: games with players are played together, games with a score in turn with the same seed. 3/2/1 points per round and a podium | No |
+| **Tournaments** | `js/shell/tournament.js`, `#/tournament` | 3 to 16 players on one device: knockout with byes, round robin, or mixed (a different game each round). Matches are played in the app (the result comes from `ctx.finish`: `winner`, `ranking` or `points`; score games as a race with the same seed) or in real life and entered by hand. Saved on the device; a podium and share image at the end. Across devices is future work | No |
 | **Duels** | `js/core/duel.js`, `#/duel/<code>` | Play a round, share a link or QR code; the other person gets exactly the same puzzle (same seed and options) and sees who wins. Arcade games carry a "ghost" (the challenger's score over time) | No |
 | **Nearby** | `js/core/net.js`, `js/shell/lobby.js`, `#/nearby` | 2 to 6 devices connect directly over WebRTC, paired by scanning QR codes. Works over Wi-Fi or a phone's hotspot without internet | No |
 | **Online** | `js/core/online.js`, `js/core/room.js`, `#/online`, `#/join/<code>` | Rooms on the Playdeck server with a room code, a share link and a Join QR code; friends and leaderboards | Yes |

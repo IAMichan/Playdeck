@@ -115,7 +115,8 @@
   function backTarget() {
     const hs = location.hash;
     if (hs.startsWith('#/daily/')) return '#/daily';
-    if (hs === '#/party') return '#/party';
+    if (hs === '#/party' || hs === '#/tournament') return hs;
+    if (hs.startsWith('#/replay/')) return '#/replay';
     const lv = /^#\/([a-z0-9-]+)\/level\//.exec(hs);
     if (lv) return '#/' + lv[1] + '/levels';
     if (hs.startsWith('#/turn')) return '#/turns';
@@ -125,5 +126,5 @@
     return m ? '#/' + (m[1] === 'join' ? 'online' : m[1]) : '#/';
   }
   // ranked (first daily attempt, a duel): restarting would give a second try at a counted result
-  const noRestart = (s) => !!(s && (s.ranked || /^(nearby|online|race|party|async)$/.test(s.mode)));
+  const noRestart = (s) => !!(s && (s.ranked || /^(nearby|online|race|party|async|replay)$/.test(s.mode)));
 })(window.App);

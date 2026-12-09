@@ -13,11 +13,13 @@
       group 'together' = play with other people; 'more' = other places to find games. */
   S.modes = [
     { id: 'party', art: 'trophy', color: 'var(--c-cards)', title: () => T('Game night', 'Spelavond'), sub: () => T('2 to 8 players, one device', '2 tot 8 spelers, één toestel'), hash: '#/party', group: 'together' },
+    { id: 'tournament', art: 'flag', color: 'var(--c-board)', title: () => T('Tournament', 'Toernooi'), sub: () => T('3 to 16 players, knockout or league', '3 tot 16 spelers, knock-out of competitie'), hash: '#/tournament', group: 'together' },
     { id: 'nearby', art: 'nearby', color: 'var(--c-words)', title: () => T('Nearby', 'Dichtbij'), sub: () => T('Phones side by side, no internet', 'Telefoons naast elkaar, zonder internet'), hash: '#/nearby', group: 'together' },
     { id: 'online', art: 'online', color: 'var(--c-logic)', title: () => 'Online', sub: () => (App.online.enabled() ? T('Play remotely', 'Speel op afstand') : T('Not connected', 'Niet verbonden')), hash: '#/online', group: 'together' },
     { id: 'turns', art: 'clock', color: 'var(--c-board)', title: () => T('At your pace', 'Op je gemak'), sub: () => T('Take turns, whenever it suits you', 'Om de beurt, wanneer het uitkomt'), hash: '#/turns', group: 'together', count: () => (S.turns ? S.turns.count() : 0) },
     { id: 'friends', art: 'friends', color: 'var(--c-arcade)', title: () => T('Friends', 'Vrienden'), sub: () => T('Rivals and leaderboards', 'Rivalen en ranglijsten'), hash: '#/friends', group: 'together' },
     { id: 'build', art: 'sparkle', color: 'var(--p-yellow)', title: () => T('Build with AI', 'Bouwen met AI'), sub: () => T('Describe a game, play it right away', 'Beschrijf een spel, speel het meteen'), hash: '#/build', group: 'more' },
+    { id: 'replays', art: 'play', color: 'var(--c-cards)', title: () => T('Replays', 'Herhalingen'), sub: () => T('Watch your board games again', 'Kijk je bordspellen terug'), hash: '#/replay', group: 'more' },
     { id: 'gallery', art: 'star', color: 'var(--c-puzzle)', title: () => T('Gallery', 'Galerij'), sub: () => T('Puzzles and maps made by players', 'Puzzels en kaarten van spelers'), hash: '#/gallery', group: 'more' },
   ];
 

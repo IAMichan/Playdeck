@@ -22,10 +22,11 @@
      #/together (every way to play with others, see nav.js)
      #/make[/<id>] · #/edit/<draft> · #/test/<draft> · #/gallery[/<id>] · #/c/<code> · #/play/<code> (Make & Gallery, see make.js)
      #/build[/<project>[/play]] (Build with AI: chat with an AI that makes a game, see js/builder/studio.js)
-     #/welcome (welcome page, see welcome.js) */
+     #/welcome (welcome page, see welcome.js)
+     #/tournament · #/replay[/<code>|/local/<id>] (tournaments and replays, loaded on demand, see party.js) */
   const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
     together: T('Together', 'Samen'), make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie'),
-    build: T('Build with AI', 'Bouwen met AI') };
+    build: T('Build with AI', 'Bouwen met AI'), tournament: T('Tournament', 'Toernooi'), replay: T('Replay', 'Herhaling') };
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {
     routeTo();

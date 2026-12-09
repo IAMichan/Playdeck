@@ -1,7 +1,10 @@
 /* Game night: 2 to 8 players play a series of rounds on one device.
    - Games with players (board games etc.) are played together (session.mode 'local').
    - Puzzles and arcade games with a score are played by all players in turn with the same seed.
-   Points after every round (3/2/1), a podium at the end. S.pickPlayers also lives here. */
+   Points after every round (3/2/1), a podium at the end. S.pickPlayers also lives here.
+   Tournaments (#/tournament) and replays (#/replay) are loaded on demand from js/shell/tournament.js and
+   js/shell/replay.js (with css/<name>.css), so they cost nothing at startup; their routes and the home screen
+   reminder of a tournament in progress live here. */
 (function (App) {
   'use strict';
   const { h, icon } = App;
@@ -74,6 +77,42 @@
   function partyGames(n) {
     return App.games.filter((g) => togetherOk(g, n) || turnsOk(g));
   }
+  S.party = { playerPicker, togetherOk, turnsOk, partyGames };
+
+  /* ---------- loaded on demand: tournaments and replays ---------- */
+  const lazy = {};
+  S.lazy = function (name) {
+    if (lazy[name]) return lazy[name];
+    if (!document.querySelector('link[data-lazy="' + name + '"]')) document.head.appendChild(h('link', { rel: 'stylesheet', href: 'css/' + name + '.css', 'data-lazy': name }));
+    lazy[name] = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'js/shell/' + name + '.js';
+      s.onload = () => resolve(!!S[name]);
+      s.onerror = () => { s.remove(); resolve(false); };
+      document.head.appendChild(s);
+    }).then((ok) => ok || (lazy[name] = null));
+    return lazy[name];
+  };
+  const lazyScreen = (name) => function (root, param) {
+    if (S[name]) return S[name].screen(root, param);
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    S.lazy(name).then((ok) => {
+      if (location.hash !== at) return;
+      if (ok) return S[name].screen(root, param);
+      App.toast(T("This screen couldn't be loaded.", 'Dit scherm kon niet geladen worden.'));
+      S.go('#/');
+    });
+  };
+  S.screens.tournament = lazyScreen('tournament');
+  S.screens.replay = lazyScreen('replay');
+  /** A tournament in progress on this device, as a reminder on the home screen (or null). */
+  S.tournamentAlert = function () {
+    const t = App.store.get('tournament', null);
+    if (!t || t.done || !t.players) return null;
+    return h('button', { class: 'turn-alert', onclick: () => S.go('#/tournament') }, S.art('trophy', 'mt-art'),
+      h('div', null, h('b', null, t.name || T('Tournament', 'Toernooi')), h('small', null, T('Tournament in progress · continue', 'Toernooi bezig · ga verder'))), icon('arrowR', 'chev'));
+  };
 
   /* ---------- the game night screen ---------- */
   let party = null; // { players, rounds: [gameId], round, points: [], log: [] }
