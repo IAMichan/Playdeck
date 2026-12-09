@@ -325,7 +325,7 @@
       const lvl = ctx.mode === 'level';
       // Make: a field someone built themselves (checked again here: it can come from a link)
       const custom = ctx.custom ? (validateField(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This field is damaged and cannot be played.', 'Dit veld is beschadigd en kan niet gespeeld worden.') })); return; }
       const fixed = lvl || !!custom; // one field to clear
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       const variant = fixed ? 'level' : opt('var', 'classic');

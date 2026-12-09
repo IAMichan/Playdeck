@@ -186,9 +186,9 @@
       destroy() { clearTimeout(timer); window.removeEventListener('message', onMsg); if (frame) frame.remove(); frame = null; },
     };
   }
-  const failNote = () => h('div', { class: 'bd-empty' }, S.art('x', 'bd-empty-art'),
-    h('b', null, T("The game player didn't start", 'De speler voor het spel startte niet')),
-    h('p', null, navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.')));
+  const failNote = () => S.placeholder({ big: true, alert: true, cls: 'bd-empty', art: navigator.onLine ? 'x' : 'wifi',
+    title: T("The game player didn't start", 'De speler voor het spel startte niet'),
+    text: navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
 
   /* ---------- keep the layout inside the visible area (the keyboard on phones) ---------- */
   function fitViewport(el) {
@@ -321,9 +321,9 @@
       renderBar();
       if (!v) {
         shownVersion = null;
-        stage.replaceChildren(h('div', { class: 'bd-empty' }, S.art('gamepad', 'bd-empty-art', '#3A78C9'),
-          h('b', null, T('Your game appears here', 'Hier verschijnt je spel')),
-          h('p', null, B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.'))));
+        stage.replaceChildren(S.placeholder({ big: true, cls: 'bd-empty', art: 'gamepad', color: '#3A78C9',
+          title: T('Your game appears here', 'Hier verschijnt je spel'),
+          text: B.job(p.id) ? T('The AI is building it. This takes about a minute.', 'De AI bouwt het. Dat duurt ongeveer een minuut.') : T('Tell the AI what to build in the chat.', 'Vertel de AI in de chat wat hij moet bouwen.') }));
         return;
       }
       if (!force && shownVersion === v.n) return;

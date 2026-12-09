@@ -69,7 +69,7 @@ test.describe('accessibility @chromium-only', () => {
   for (const id of gameIds) {
     test(`game ${id}`, async ({ page }) => {
       await open(page, '#/' + id);
-      await expect(page.locator('.empty', { hasText: "couldn't start" })).toHaveCount(0);
+      await expect(page.locator('.placeholder', { hasText: "couldn't start" })).toHaveCount(0);
       // a game's first-play introduction or options dialog would hide the game itself
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
       await check(page, 'game:' + id);

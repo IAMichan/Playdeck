@@ -339,7 +339,7 @@
       const { h } = ctx;
       // Make: a course someone built themselves (checked again here: it can come from a link)
       const custom = ctx.custom ? (validateCourse(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This course is damaged and cannot be played.', 'Deze baan is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This course is damaged and cannot be played.', 'Deze baan is beschadigd en kan niet gespeeld worden.') })); return; }
       // difficulty: width of the gaps and speed of the wind (daily/duel without it: normal)
       const lv = custom ? 'normal' : ctx.option('level', 'normal');
       const DIFF = { easy: { gap: 26, speed: 0.85 }, normal: { gap: 0, speed: 1 }, hard: { gap: -18, speed: 1.15 } }[lv] || { gap: 0, speed: 1 };

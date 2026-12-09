@@ -96,10 +96,10 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-fail p { margin: 0 0 8px; }
 .bd-fail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bd-note { align-self: center; font-size: 12.5px; color: var(--muted); text-align: center; padding: 2px 10px; }
-.bd-welcome, .bd-empty { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
-.bd-welcome b, .bd-empty b { font: 850 19px var(--round); color: var(--ink); }
-.bd-welcome p, .bd-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
-.bd-empty-art { width: 64px; height: 64px; margin-bottom: 6px; }
+.placeholder.bd-empty { margin: auto; max-width: 420px; }
+.bd-welcome { margin: auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 18px; max-width: 34ch; color: var(--ink-2); }
+.bd-welcome b { font: 850 19px var(--round); color: var(--ink); }
+.bd-welcome p { margin: 0; font-size: 14px; line-height: 1.5; }
 
 .bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }

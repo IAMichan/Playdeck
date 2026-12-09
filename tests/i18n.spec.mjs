@@ -26,7 +26,7 @@ test('every game starts without errors in Dutch', async ({ page }) => {
   for (const id of gameIds) {
     await page.goto('./#/' + id);
     await page.waitForTimeout(150);
-    await expect(page.locator('.empty', { hasText: 'kon niet starten' }), id).toHaveCount(0);
+    await expect(page.locator('.placeholder', { hasText: 'kon niet starten' }), id).toHaveCount(0);
     await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
   }
   expect(errors).toEqual([]);

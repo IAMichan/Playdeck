@@ -62,7 +62,7 @@
       done ? h('div', { class: 'actions daily-share' },
         h('button', { class: 'btn', onclick: () => App.share({ text: dailySummary(), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your day', 'Deel je dag')),
         h('button', { class: 'btn', onclick: () => App.shareCard.share(dailyCard()) }, icon('image'), T('As image', 'Als plaatje'))) : null,
-      App.online.enabled() ? section(T("Today's leaderboards", 'Ranglijsten van vandaag'), boardTabs(games)) : h('p', { class: 'pg-note' }, T("Go online to see today's world leaderboard.", 'Ga online om de wereldranglijst van vandaag te zien.')),
+      App.online.enabled() ? section(T("Today's leaderboards", 'Ranglijsten van vandaag'), boardTabs(games)) : S.placeholder({ art: 'wifi', text: T("Go online to see today's world leaderboard.", 'Ga online om de wereldranglijst van vandaag te zien.') }),
     ]);
   };
   function levelText(o) { return Object.values(App.withoutLang(o)).map((v) => ({ easy: T('Easy', 'Makkelijk'), normal: T('Normal', 'Normaal'), medium: T('Normal', 'Normaal'), hard: T('Hard', 'Moeilijk'), expert: 'Expert' }[v] || (typeof v === 'number' && v > 4 ? v + '×' + v : v))).join(' · ') || STD; }
@@ -111,6 +111,7 @@
     if (/^g:/.test(scope) && !groups.some((x) => 'g:' + x.id === scope)) scope = 'friends'; // left that group
     const groupOf = (sc) => groups.find((x) => 'g:' + x.id === sc);
     const note = (text) => h('p', { class: 'pg-note' }, text);
+    const unavailable = () => S.placeholder({ art: navigator.onLine ? 'x' : 'wifi', text: T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.') });
     const load = () => {
       const g = game, want = scope;
       if (!g) return;
@@ -123,7 +124,8 @@
         circle.then((f) => {
           if (stale()) return;
           if (!grp && (!f || f.total <= 1)) {
-            body.replaceChildren(note(T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.')), h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')));
+            body.replaceChildren(S.placeholder({ art: 'friends', text: T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.'),
+              actions: h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')) }));
             return;
           }
           // not signed in: your result is not on the server, so the others do not see it; you see your own place
@@ -133,17 +135,17 @@
           const names = left.map((r) => r.name + (r.me ? T(' (you)', ' (jij)') : ''));
           const waiting = left.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + (names.length > 8 ? names.slice(0, 8).join(', ') + T(` and ${names.length - 8} more`, ` en nog ${names.length - 8}`) : names.join(', '))) : null;
           const none = grp ? T(`Nobody in ${grp.name} has solved this one yet today.`, `Nog niemand uit ${grp.name} heeft deze vandaag opgelost.`) : T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.');
-          body.replaceChildren(...(rows.length ? rows : [note(none)]), waiting,
+          body.replaceChildren(...(rows.length ? rows : [S.placeholder({ art: 'trophy', text: none })]), waiting,
             grp ? h('button', { class: 'lb-note lb-link', onclick: () => S.openGroup(grp.id) }, h('span', null, T('All leaderboards of ', 'Alle ranglijsten van ') + grp.name), icon('arrowR')) : null,
             ...rankNote());
-        }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
+        }).catch(() => { if (!stale()) body.replaceChildren(unavailable()); });
         return;
       }
       App.online.dailyBoard(g).then((rows) => {
         if (stale()) return;
         const list = lbRows(rows || [], (x) => PR.formatScore(g, x.score), localMine(g), 50);
-        body.replaceChildren(...(list.length ? list : [note(T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
-      }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
+        body.replaceChildren(...(list.length ? list : [S.placeholder({ art: 'trophy', text: T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!') })]), ...rankNote());
+      }).catch(() => { if (!stale()) body.replaceChildren(unavailable()); });
     };
     const scopes = () => S.seg([['friends', T('Friends', 'Vrienden')], ...groups.map((x) => ['g:' + x.id, S.groupLabel(x)]), ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); });
     if (hasPlayer) {
@@ -197,7 +199,7 @@
   S.screens.duel = function (root, code) {
     const d = App.duel.decode(decodeURIComponent(code || ''));
     if (!d) {
-      return S.page(root, 'Duel', null, [h('div', { class: 'empty' }, h('p', null, T('This duel code is invalid or damaged.', 'Deze duelcode klopt niet of is beschadigd.')), h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Naar het menu')))]);
+      return S.page(root, 'Duel', null, [S.placeholder({ big: true, alert: true, art: 'swords', text: T('This duel code is invalid or damaged.', 'Deze duelcode klopt niet of is beschadigd.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Naar het menu')) })]);
     }
     const game = App.byId[d.game];
     const played = App.store.get('duel:played:' + d.code.slice(-12), null);
@@ -329,7 +331,7 @@
   function onlineGroups() {
     const box = h('div', { class: 'gr-box' });
     if (!App.online.configured()) {
-      box.append(h('p', { class: 'pg-note' }, T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.')));
+      box.append(S.placeholder({ art: 'groups', text: T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.') }));
       return box;
     }
     const list = h('div', { class: 'gr-list' });
@@ -339,13 +341,13 @@
     const show = (rows) => {
       list.replaceChildren(...rows.map(groupRow));
       if (!rows.length) {
-        list.append(h('div', { class: 'gr-empty' },
-          h('b', null, T('Your own leaderboard with family or friends', 'Je eigen ranglijst met familie of vrienden')),
-          h('p', null, T('Make a group and share the code. Everyone joins on their own phone or tablet, and you see who earned the most XP this week.', 'Maak een groep en deel de code. Iedereen doet mee op zijn eigen telefoon of tablet, en jullie zien wie deze week de meeste XP heeft verdiend.'))));
+        list.append(S.placeholder({ cls: 'gr-empty', art: 'groups',
+          title: T('Your own leaderboard with family or friends', 'Je eigen ranglijst met familie of vrienden'),
+          text: T('Make a group and share the code. Everyone joins on their own phone or tablet, and you see who earned the most XP this week.', 'Maak een groep en deel de code. Iedereen doet mee op zijn eigen telefoon of tablet, en jullie zien wie deze week de meeste XP heeft verdiend.') }));
       }
     };
     show(App.online.groups.cached());
-    if (!navigator.onLine) box.append(h('p', { class: 'pg-note' }, T("You're offline. Groups update once you're back online.", 'Je bent offline. Groepen worden bijgewerkt zodra je weer online bent.')));
+    if (!navigator.onLine) box.append(S.placeholder({ art: 'wifi', text: T("You're offline. Groups update once you're back online.", 'Je bent offline. Groepen worden bijgewerkt zodra je weer online bent.') }));
     else if (App.profile.get('online', null)) App.online.groups.list().then((rows) => { if (list.isConnected) show(rows); }).catch(() => {});
     box.append(list, actions);
     return box;
@@ -457,19 +459,20 @@
     if (m) {
       const code = m[1].toUpperCase();
       if (!App.online.enabled()) {
-        return S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, icon('users'),
-          h('p', null, App.online.configured() ? T("You're offline. Open this link again once you're online to join the group.", 'Je bent offline. Open deze link opnieuw zodra je online bent om mee te doen met de groep.') : T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.')))], { back });
+        return S.page(root, T('Group', 'Groep'), null, [S.placeholder({ big: true, art: App.online.configured() ? 'wifi' : 'groups',
+          text: App.online.configured() ? T("You're offline. Open this link again once you're online to join the group.", 'Je bent offline. Open deze link opnieuw zodra je online bent om mee te doen met de groep.') : T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.') })], { back });
       }
       S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, h('p', null, T('Joining the group…', 'Meedoen met de groep…')))], { back });
       App.online.groups.join(code)
         .then((g) => { App.toast(T('You joined ', 'Je doet mee met ') + g.name); history.replaceState(null, '', location.pathname + location.search + '#/group/' + g.id); S.screens.group(root, g.id); })
-        .catch((e) => S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, icon('users'), h('p', null, groupError(e)),
-          h('button', { class: 'btn', onclick: () => joinGroup(code) }, T('Enter the code', 'Code invoeren')))], { back }));
+        .catch((e) => S.page(root, T('Group', 'Groep'), null, [S.placeholder({ big: true, alert: true, art: 'groups', text: groupError(e),
+          actions: h('button', { class: 'btn', onclick: () => joinGroup(code) }, T('Enter the code', 'Code invoeren')) })], { back }));
       return;
     }
     const id = param;
     const known = App.online.groups.cached().find((g) => g.id === id) || { name: T('Group', 'Groep'), icon: 'groups' };
     const board = h('div', { class: 'lb gr-board' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+    const offlineBoard = () => S.placeholder({ art: 'wifi', text: T("You're offline. The leaderboard appears once you're back online.", 'Je bent offline. De ranglijst verschijnt zodra je weer online bent.') });
     const invite = h('div', { class: 'gr-invite' });
     const foot = h('div', { class: 'gr-foot' });
     let data = null;
@@ -522,12 +525,12 @@
       } }, icon('logout'), T('Leave group', 'Groep verlaten')));
       drawBoard();
     }).catch((e) => {
-      if (/not a member/.test((e && e.message) || '')) { App.online.groups.list().catch(() => {}); board.replaceChildren(h('p', { class: 'pg-note' }, T("You're not in this group (any more).", 'Je zit niet (meer) in deze groep.'))); return; }
-      board.replaceChildren(h('p', { class: 'pg-note' }, navigator.onLine ? groupError(e) : T("You're offline. The leaderboard appears once you're back online.", 'Je bent offline. De ranglijst verschijnt zodra je weer online bent.')));
+      if (/not a member/.test((e && e.message) || '')) { App.online.groups.list().catch(() => {}); board.replaceChildren(S.placeholder({ art: 'groups', text: T("You're not in this group (any more).", 'Je zit niet (meer) in deze groep.') })); return; }
+      board.replaceChildren(navigator.onLine ? S.placeholder({ art: 'x', alert: true, text: groupError(e) }) : offlineBoard());
     });
     render();
     if (App.online.enabled()) load();
-    else board.replaceChildren(h('p', { class: 'pg-note' }, T("You're offline. The leaderboard appears once you're back online.", 'Je bent offline. De ranglijst verschijnt zodra je weer online bent.')));
+    else board.replaceChildren(offlineBoard());
   };
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
   const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
@@ -568,7 +571,7 @@
       const box = h('div');
       const render = () => {
         const shown = filtered(sorted(list, got));
-        box.replaceChildren(shown.length ? achGrid(shown, got) : h('p', { class: 'pg-note' }, achFilter === 'got' ? T('Nothing earned here yet.', 'Hier nog niets behaald.') : T('Everything earned. Well done!', 'Alles behaald. Goed gedaan!')));
+        box.replaceChildren(shown.length ? achGrid(shown, got) : (achFilter === 'got' ? S.placeholder({ art: 'trophy', text: T('Nothing earned here yet.', 'Hier nog niets behaald.') }) : S.placeholder({ art: 'check', color: '#4E9F5E', text: T('Everything earned. Well done!', 'Alles behaald. Goed gedaan!') })));
       };
       render();
       return [filterSeg(render), box];
@@ -679,7 +682,9 @@
   /* ---------- friends & leaderboards (online) ---------- */
   S.screens.friends = function (root) {
     if (!App.online.enabled()) {
-      return S.page(root, T('Friends', 'Vrienden'), 'Online', [h('div', { class: 'empty' }, icon('globe'), h('p', null, navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Friends and leaderboards appear once you're back online.", 'Je bent offline. Vrienden en ranglijsten zijn zichtbaar zodra je weer internet hebt.')), h('p', { class: 'pg-note' }, T('Daily challenges, duels via link, game night and Nearby still work.', 'Dagelijkse uitdagingen, duels via link, spelavond en Dichtbij werken wel gewoon.')))]);
+      return S.page(root, T('Friends', 'Vrienden'), 'Online', [S.placeholder({ big: true, art: navigator.onLine ? 'online' : 'wifi',
+        title: navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Friends and leaderboards appear once you're back online.", 'Je bent offline. Vrienden en ranglijsten zijn zichtbaar zodra je weer internet hebt.'),
+        text: T('Daily challenges, duels via link, game night and Nearby still work.', 'Dagelijkse uitdagingen, duels via link, spelavond en Dichtbij werken wel gewoon.') })]);
     }
     const list = h('div', { class: 'friends' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
     const top = h('div', { class: 'lb' });
@@ -694,10 +699,10 @@
           h('span', { class: 'lb-av' }, App.profile.avatar(f.avatar, 28)),
           h('div', { class: 'fr-main' }, h('b', null, f.name + (f.friend_code === me ? T(' (you)', ' (jij)') : '')), h('small', null, T('Level ', 'Niveau ') + f.level + ' · ' + seen(f.last_seen))),
           h('div', { class: 'fr-daily' }, daily.map((g) => { const r = f.today && f.today[g.id]; return h('span', { class: 'fd ' + (r ? (r.win ? 'win' : 'lose') : ''), title: g.name + (r && r.win ? ': ' + PR.formatScore(g, r.score) : '') }); })))));
-        if (rows.length <= 1) list.append(h('p', { class: 'pg-note' }, T('No friends yet. Share your friend code or add someone with theirs.', 'Nog geen vrienden. Deel je vriendcode of voeg iemand toe met diens code.')));
-      }).catch((e) => list.replaceChildren(h('p', { class: 'pg-note' }, T('Could not load friends: ', 'Kon vrienden niet laden: ') + e.message)));
+        if (rows.length <= 1) list.append(S.placeholder({ art: 'friends', title: T('No friends yet', 'Nog geen vrienden'), text: T('Share your friend code or add someone with theirs.', 'Deel je vriendcode of voeg iemand toe met diens code.') }));
+      }).catch((e) => list.replaceChildren(S.placeholder({ art: 'x', alert: true, text: T('Could not load friends: ', 'Kon vrienden niet laden: ') + e.message })));
     }
-    App.online.account().then((a) => { codeEl.textContent = a.friend_code; App.online.syncProfile().catch(() => {}); loadFriends(); }).catch((e) => list.replaceChildren(h('p', { class: 'pg-note' }, T('No connection to the server.', 'Geen verbinding met de server.'))));
+    App.online.account().then((a) => { codeEl.textContent = a.friend_code; App.online.syncProfile().catch(() => {}); loadFriends(); }).catch((e) => list.replaceChildren(S.placeholder({ art: 'wifi', text: T('No connection to the server.', 'Geen verbinding met de server.') })));
     App.online.topPlayers().then((rows) => {
       rows = (rows || []).slice(0, 20);
       const lv = PR.levelInfo(PR.stats().xp);

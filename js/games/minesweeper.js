@@ -414,7 +414,7 @@
     mount(root, ctx) {
       const { h } = ctx;
       const made = ctx.custom ? fromField(ctx.custom) : null; // Make: a field someone made themselves
-      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This field is damaged.', 'Dit veld is beschadigd.')))); return; }
+      if (ctx.custom && !made) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This field is damaged.', 'Dit veld is beschadigd.') })); return; }
       const lvOpt = made ? 'easy' : ctx.option('level', 'easy');
       const custom = lvOpt === 'custom' && ctx.mode === 'level';
       const level = custom ? 'custom' : LV[lvOpt] ? lvOpt : 'easy';

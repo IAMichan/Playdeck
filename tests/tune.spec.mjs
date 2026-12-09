@@ -73,7 +73,7 @@ for (const id of gameIds) {
       }, [id, pass]);
       await page.goto('./' + route);
       await page.waitForTimeout(400);
-      await expect(page.locator('.empty', { hasText: "couldn't start" }), `${pass}: the game starts`).toHaveCount(0);
+      await expect(page.locator('.placeholder', { hasText: "couldn't start" }), `${pass}: the game starts`).toHaveCount(0);
       if (info.sandbox) {
         await expect(page.locator('.mode-banner.sandbox')).toBeVisible();
         await expect(page.locator('.sandbox-panel input[type=range]')).toHaveCount(info.n);

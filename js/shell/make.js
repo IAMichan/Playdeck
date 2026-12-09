@@ -161,19 +161,22 @@
     ];
     S.page(root, T('Make', 'Maken'), T('A new game, or your own version of one', 'Een nieuw spel, of je eigen versie van een spel'), body);
     // published creations come from the server
-    if (!C.online.enabled()) mine.appendChild(h('p', { class: 'pg-note' }, T('Offline: your published creations show up here when you are connected.', 'Offline: je gepubliceerde creaties verschijnen hier zodra je verbonden bent.')));
-    else if (!C.online.canPublish()) mine.appendChild(h('p', { class: 'pg-note' }, T('Sign in to publish in the gallery. You can already make, test and share creations with a link.', 'Log in om in de galerij te publiceren. Maken, testen en delen met een link kan al.'), ' ', h('button', { class: 'linkish', onclick: () => App.cloud.login() }, T('Sign in', 'Inloggen'))));
+    if (!C.online.enabled()) mine.appendChild(S.placeholder({ art: 'wifi', text: T('Offline: your published creations show up here when you are connected.', 'Offline: je gepubliceerde creaties verschijnen hier zodra je verbonden bent.') }));
+    else if (!C.online.canPublish()) mine.appendChild(S.placeholder({ art: 'user', color: '#3A78C9', text: T('Sign in to publish in the gallery. You can already make, test and share creations with a link.', 'Log in om in de galerij te publiceren. Maken, testen en delen met een link kan al.'),
+      actions: h('button', { class: 'btn sm', onclick: () => App.cloud.login() }, T('Sign in', 'Inloggen')) }));
     else {
       mine.appendChild(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
       C.online.mine().then((rows) => {
         mine.replaceChildren();
         const list = (rows || []).filter((r) => App.byId[r.game]);
-        if (!list.length) mine.appendChild(h('p', { class: 'pg-note' }, T('Nothing published yet.', 'Nog niets gepubliceerd.')));
+        if (!list.length) mine.appendChild(S.placeholder({ art: 'star', title: T('Nothing published yet', 'Nog niets gepubliceerd'),
+          text: T('Make a puzzle, level or map and share it in the gallery. Your creations and how often they are played show up here.', 'Maak een puzzel, level of kaart en deel hem in de galerij. Je creaties en hoe vaak ze gespeeld worden verschijnen hier.'),
+          actions: h('button', { class: 'btn sm primary', onclick: () => document.getElementById('mk-pick').scrollIntoView({ behavior: 'smooth', block: 'start' }) }, icon('plus'), T('Make something', 'Iets maken')) }));
         list.forEach((r) => mine.appendChild(h('button', { class: 'mk-row', onclick: () => S.go('#/c/' + r.code) },
           S.gameIcon(App.byId[r.game]),
           h('div', { class: 'mk-row-main' }, h('b', null, r.title), h('small', null, App.byId[r.game].name + ' · ' + ago(r.created_at) + (r.hidden ? T(' · hidden after reports', ' · verborgen na meldingen') : ''))),
           h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes')))));
-      }).catch((e) => { mine.replaceChildren(h('p', { class: 'pg-note' }, errorText(e))); });
+      }).catch((e) => { mine.replaceChildren(S.placeholder({ art: 'x', alert: true, text: errorText(e) })); });
     }
   };
   function draftRow(d) {
@@ -258,7 +261,7 @@
         onCheck(fn) { listeners.push(fn); if (last) fn(last); },
       });
       try { game.create.editor(stage, ed); }
-      catch (e) { console.error('[Playdeck] create.editor of ' + game.id, e); stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('The editor could not start.', 'De editor kon niet starten.')))); }
+      catch (e) { console.error('[Playdeck] create.editor of ' + game.id, e); stage.replaceChildren(S.placeholder({ big: true, alert: true, art: 'x', text: T('The editor could not start.', 'De editor kon niet starten.') })); }
     }
     function changed(dataChanged) {
       clearTimeout(saveT); saveT = setTimeout(flush, 300);
@@ -369,8 +372,8 @@
       if (busy) return;
       if (reset) { offset = 0; grid.replaceChildren(); }
       if (!C.online.enabled()) {
-        grid.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('The gallery needs a connection. You can still make and test your own creations.', 'De galerij heeft een verbinding nodig. Zelf maken en testen kan wel.')),
-          h('button', { class: 'btn', onclick: () => S.go('#/make') }, T('Make something', 'Iets maken'))));
+        grid.replaceChildren(S.placeholder({ big: true, art: 'wifi', title: T('You are offline', 'Je bent offline'), text: T('The gallery needs a connection. You can still make and test your own creations.', 'De galerij heeft een verbinding nodig. Zelf maken en testen kan wel.'),
+          actions: h('button', { class: 'btn', onclick: () => S.go('#/make') }, T('Make something', 'Iets maken')) }));
         return;
       }
       busy = true; more.hidden = true;
@@ -380,11 +383,12 @@
         return ensure(list.map((r) => r.game)).then(() => list.filter((r) => App.loaded(App.byId[r.game]))).then((list) => {
         if (!offset) grid.replaceChildren();
         list.forEach((r, i) => grid.appendChild(card(r, i)));
-        if (!offset && !list.length) grid.appendChild(h('div', { class: 'empty' }, h('p', null, T('Nothing here yet. Be the first!', 'Hier staat nog niets. Wees de eerste!')), h('button', { class: 'btn primary', onclick: () => S.go(filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een'))));
+        if (!offset && !list.length) grid.appendChild(S.placeholder({ big: true, art: 'star', title: T('Nothing here yet', 'Hier staat nog niets'), text: T('Be the first! Make a puzzle, level or map and share it here.', 'Wees de eerste! Maak een puzzel, level of kaart en deel hem hier.'),
+          actions: h('button', { class: 'btn primary', onclick: () => S.go(filter ? '#/make/' + filter : '#/make') }, icon('plus'), T('Make one', 'Maak er een')) }));
         offset += (rows || []).length;
         more.hidden = (rows || []).length < 24;
         });
-      }).catch((e) => { grid.replaceChildren(h('div', { class: 'empty' }, h('p', null, errorText(e)), h('button', { class: 'btn', onclick: () => load(true) }, T('Try again', 'Opnieuw proberen')))); })
+      }).catch((e) => { grid.replaceChildren(S.placeholder({ big: true, alert: true, art: 'x', text: errorText(e), actions: h('button', { class: 'btn', onclick: () => load(true) }, T('Try again', 'Opnieuw proberen')) })); })
         .finally(() => { busy = false; });
     }
     function card(r, i) {
@@ -409,15 +413,15 @@
     S.page(root, T('Creation', 'Creatie'), null, [box], { back: () => S.go('#/gallery') });
     if (cache[code] && App.byId[cache[code].game]) render(cache[code], null);
     else box.replaceChildren(h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
-    if (!C.online.enabled()) { if (!cache[code]) box.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('Opening a creation from the gallery needs a connection.', 'Een creatie uit de galerij openen heeft een verbinding nodig.')))); return; }
+    if (!C.online.enabled()) { if (!cache[code]) box.replaceChildren(S.placeholder({ big: true, art: 'wifi', title: T('You are offline', 'Je bent offline'), text: T('Opening a creation from the gallery needs a connection.', 'Een creatie uit de galerij openen heeft een verbinding nodig.') })); return; }
     const g0 = cache[code] && App.byId[cache[code].game];
     C.online.get(code, g0).then((c) => {
-      if (!c || !App.byId[c.game] || !C.has(App.byId[c.game])) { box.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('This creation no longer exists.', 'Deze creatie bestaat niet meer.')), h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')))); return; }
+      if (!c || !App.byId[c.game] || !C.has(App.byId[c.game])) { box.replaceChildren(S.placeholder({ big: true, art: 'x', text: T('This creation no longer exists.', 'Deze creatie bestaat niet meer.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')) })); return; }
       cache[code] = c;
       if (!g0 && App.byId[c.game].score) return C.online.get(code, App.byId[c.game]).then((c2) => { cache[code] = c2 || c; render(cache[code], null); return loadMe(); });
       render(c, null);
       return loadMe();
-    }).catch((e) => { if (!cache[code]) box.replaceChildren(h('div', { class: 'empty' }, h('p', null, errorText(e)))); });
+    }).catch((e) => { if (!cache[code]) box.replaceChildren(S.placeholder({ big: true, alert: true, art: 'x', text: errorText(e) })); });
     function loadMe() {
       if (!(App.cloud && App.cloud.available())) return;
       return C.online.me(code).then((me) => { if (box.isConnected) render(cache[code], me); }).catch(() => {});
@@ -492,7 +496,7 @@
   function showLocal(root, code) {
     const c = C.fromLink(code);
     if (!c) {
-      S.page(root, T('Creation', 'Creatie'), null, [h('div', { class: 'empty' }, h('p', null, T('This link is invalid or damaged.', 'Deze link klopt niet of is beschadigd.')), h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')))]);
+      S.page(root, T('Creation', 'Creatie'), null, [S.placeholder({ big: true, alert: true, art: 'x', text: T('This link is invalid or damaged.', 'Deze link klopt niet of is beschadigd.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/gallery') }, T('To the gallery', 'Naar de galerij')) })]);
       return;
     }
     const game = App.byId[c.game];

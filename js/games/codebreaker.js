@@ -218,7 +218,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const made = ctx.custom ? fromCode(ctx.custom) : null; // Make: a code someone picked themselves
-      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This code is damaged.', 'Deze code is beschadigd.')))); return; }
+      if (ctx.custom && !made) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This code is damaged.', 'Deze code is beschadigd.') })); return; }
       const v = made ? 'custom' : isLevel ? 'std' : vOpt(ctx, 'var', 'std');
       let cfg;
       if (made) cfg = { len: made.len, nc: made.nc, tries: made.tries, uniq: made.uniq };

@@ -448,7 +448,7 @@
   S.screens.nearby = function (root, id) {
     const game = id && App.byId[id];
     if (!App.net.supported()) {
-      return S.page(root, T('Nearby', 'Dichtbij'), null, [h('div', { class: 'empty' }, icon('wifi'), h('p', null, T("This browser doesn't support direct connections between devices.", 'Deze browser ondersteunt geen rechtstreekse verbindingen tussen toestellen.')))]);
+      return S.page(root, T('Nearby', 'Dichtbij'), null, [S.placeholder({ big: true, art: 'nearby', text: T("This browser doesn't support direct connections between devices.", 'Deze browser ondersteunt geen rechtstreekse verbindingen tussen toestellen.') })]);
     }
     if (!game) {
       return S.page(root, T('Nearby', 'Dichtbij'), T('2 to 6 devices, no internet', '2 tot 6 toestellen, geen internet'), [
@@ -566,9 +566,9 @@
 
   /* ---------- Online ---------- */
   function offlinePage(root) {
-    S.page(root, 'Online', null, [h('div', { class: 'empty' }, icon('globe'),
-      h('p', null, navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Play Nearby against people next to you; that works without internet.", 'Je bent offline. Speel Dichtbij tegen mensen naast je, dat werkt zonder internet.')),
-      h('button', { class: 'btn', onclick: () => S.go('#/nearby') }, icon('wifi'), T('Go to Nearby', 'Naar Dichtbij')))]);
+    S.page(root, 'Online', null, [S.placeholder({ big: true, art: navigator.onLine ? 'online' : 'wifi',
+      text: navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Play Nearby against people next to you; that works without internet.", 'Je bent offline. Speel Dichtbij tegen mensen naast je, dat werkt zonder internet.'),
+      actions: h('button', { class: 'btn', onclick: () => S.go('#/nearby') }, icon('wifi'), T('Go to Nearby', 'Naar Dichtbij')) })]);
   }
 
   S.screens.online = function (root, id) {

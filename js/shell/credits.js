@@ -108,7 +108,7 @@
     });
     S.page(root, T('Changelog', 'Wijzigingen'), T('Who added or changed which game', 'Wie welk spel heeft toegevoegd of aangepast'), [
       tabs('changelog'),
-      groups.length ? groups : h('p', { class: 'pg-note' }, T('No games with a date yet.', 'Nog geen spellen met een datum.')),
+      groups.length ? groups : S.placeholder({ art: 'calendar', text: T('No games with a date yet.', 'Nog geen spellen met een datum.') }),
       h('p', { class: 'pg-note' }, T('Every change to the app is in the ', 'Alle wijzigingen aan de app staan in de '), ext(REPO + '/commits/main', T('history on GitHub', 'geschiedenis op GitHub')), '.'),
     ], { back });
   };

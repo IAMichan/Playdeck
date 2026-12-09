@@ -482,7 +482,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a picture someone drew themselves
-      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This picture is damaged and cannot be played.', 'Dit plaatje is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (ctx.custom && !custom) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This picture is damaged and cannot be played.', 'Dit plaatje is beschadigd en kan niet gespeeld worden.') })); return; }
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);

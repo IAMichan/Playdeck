@@ -57,7 +57,7 @@ test('a lazily loaded game works in German', async ({ page }) => {
   expect(await page.evaluate(() => App.lazy && !App.loaded(App.byId.sudoku))).toBe(true);
   await page.goto('./#/sudoku');
   await expect.poll(() => page.evaluate(() => App.loaded(App.byId.sudoku))).toBe(true);
-  await expect(page.locator('.empty', { hasText: /couldn't start|konnte nicht starten/ })).toHaveCount(0);
+  await expect(page.locator('.placeholder', { hasText: /couldn't start|konnte nicht starten/ })).toHaveCount(0);
   await expect(page.locator('.topbar [aria-label="Zurück"]')).toBeVisible();
   await expect(page.locator('.topbar [aria-label="So wird gespielt"]')).toBeVisible();
   // the game's own texts are not translated yet: English
@@ -74,7 +74,7 @@ test('every game starts without errors in German', async ({ page }) => {
   for (const id of gameIds) {
     await page.goto('./#/' + id);
     await page.waitForTimeout(150);
-    await expect(page.locator('.empty', { hasText: /couldn't start|konnte nicht starten/ }), id).toHaveCount(0);
+    await expect(page.locator('.placeholder', { hasText: /couldn't start|konnte nicht starten/ }), id).toHaveCount(0);
     await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
   }
   expect(errors).toEqual([]);

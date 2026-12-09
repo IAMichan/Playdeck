@@ -271,7 +271,7 @@ test('groups: join with an invite link, a wrong code says so', async ({ page, co
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/group/join/WRONG1');
-  await expect(page.locator('.empty')).toContainText('No group with this code');
+  await expect(page.locator('.placeholder')).toContainText('No group with this code');
   await page.getByRole('button', { name: 'Enter the code' }).click();
   await page.getByRole('dialog').getByLabel('Group code').fill('fam123');
   await page.getByRole('dialog').getByRole('button', { name: 'Join' }).click();

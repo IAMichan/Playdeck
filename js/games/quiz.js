@@ -1643,7 +1643,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       const { h } = ctx;
       // Make: a quiz someone made themselves (ctx.custom); a damaged one (a hand-made link) is refused
       const custom = ctx.custom ? (validateQuiz(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This quiz is damaged and cannot be played.', 'Deze quiz is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This quiz is damaged and cannot be played.', 'Deze quiz is beschadigd en kan niet gespeeld worden.') })); return; }
       const local = ctx.mode === 'local' && ctx.players && ctx.players.length >= 2;
       const players = local ? ctx.players : [null];
       const isLevel = ctx.mode === 'level';

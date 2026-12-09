@@ -209,9 +209,6 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 .stat-ic .ui-art { width: 20px; height: 20px; }
 .fam-streak { display: inline-flex; align-items: center; gap: 2px; vertical-align: -3px; }
 .fam-streak .ui-art { width: 14px; height: 14px; }
-.gr-empty { padding: 16px; border: 2px dashed var(--line); border-radius: var(--r-md); }
-.gr-empty b { display: block; margin-bottom: 4px; }
-.gr-empty p { margin: 0; color: var(--muted); font-size: 13.5px; }
 .gr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .gr-actions .btn svg { width: 16px; height: 16px; }
 @media (max-width: 360px) { .gr-actions { grid-template-columns: 1fr; } }
