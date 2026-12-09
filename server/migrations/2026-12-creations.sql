@@ -6,7 +6,8 @@
 -- Moderation: a creation goes live at once. Reports from 3 different signed-in players hide it from the gallery
 -- until someone of the team looks at it (set reviewed = true to keep it up, or status = 'deleted').
 -- Same rules as the rest: SECURITY INVOKER, RLS decides. Safe to run more than once.
---   infaris-guard hosting db change mdb6dfc753e178025e03172 --file server/migrations/2026-12-creations.sql --dry-run
+--   infaris-guard hosting db change mdb6dfc753e178025e03172 --summary "<what it adds>" --file server/migrations/2026-12-creations.sql --dry-run
+--   (then the same with --ack-risks --yes instead of --dry-run; add --org <workspaceId> if the database is in another workspace)
 
 create table if not exists sk_creations (
   id uuid primary key default gen_random_uuid(),

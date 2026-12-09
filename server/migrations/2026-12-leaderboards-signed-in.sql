@@ -1,7 +1,8 @@
 -- Playdeck: leaderboards only for signed-in players (December 2026).
 -- Without signing in you can read the leaderboards (the app shows your own place on your device only), but
 -- your results are not on them. Run once on the database (as the owner), first as a dry run:
---   infaris-guard hosting db change mdb6dfc753e178025e03172 --file server/migrations/2026-12-leaderboards-signed-in.sql --dry-run
+--   infaris-guard hosting db change mdb6dfc753e178025e03172 --summary "<what it adds>" --file server/migrations/2026-12-leaderboards-signed-in.sql --dry-run
+--   (then the same with --ack-risks --yes instead of --dry-run; add --org <workspaceId> if the database is in another workspace)
 -- The same statements are in server/schema.sql, so re-running that file later is fine. Safe to run more than once.
 
 -- ---------- leaderboards: only signed-in players ----------

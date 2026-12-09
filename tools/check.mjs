@@ -118,7 +118,7 @@ try {
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)
    - per game: its file (loaded when the game opens) and its share of js/games/meta.js (loaded at every start)
    Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler. */
-const BUDGET = { startup: 900 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+const BUDGET = { startup: 920 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

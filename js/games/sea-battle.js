@@ -425,7 +425,7 @@
           const p = info.players[s.turn];
           const sub = s.phase === 'place' ? T('Place your fleet now. The other player looks away for a moment.', 'Jij plaatst nu je vloot. De ander kijkt even weg.') : lastNote || T('It\'s your turn.', 'Jij bent aan de beurt.');
           root.replaceChildren(h('div', { class: 'sea-cover', style: { '--pc': p.color } },
-            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('div', { class: 'av' }, App.profile.art(p.avatar) || p.name.charAt(0)),
             h('h3', null, T('Hand the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, sub),
             h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; coverFor = null; draw(); } }, T('I\'m ', 'Ik ben ') + p.name)));

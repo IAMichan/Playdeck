@@ -185,7 +185,7 @@
         results[seat] = { win: !!m.win, score: m.score };
         const p = room.players[seat] || { name: s.opponent, avatar: s.opponentAvatar };
         if (!results[room.seat]) {
-          App.toast((p.avatar ? p.avatar + ' ' : '') + p.name + T(' is done: ', ' is klaar: ') + fmt(results[seat]));
+          App.toast(p.name + T(' is done: ', ' is klaar: ') + fmt(results[seat]));
         } else {
           updateWaiting();
         }
@@ -256,7 +256,7 @@
           h('div', { class: 'vs' },
             h('div', { class: 'vs-side' + (res > 0 ? ' win' : '') }, App.profile.avatar(me, 40), h('b', null, me.name), h('span', null, fmt(mine))),
             h('div', { class: 'vs-mid' }, 'vs'),
-            h('div', { class: 'vs-side' + (res < 0 ? ' win' : '') }, h('span', { class: 'avatar', style: { background: 'var(--surface-3)', width: '40px', height: '40px', fontSize: '22px' } }, s.opponentAvatar), h('b', null, s.opponent), h('span', null, fmt(theirs)))),
+            h('div', { class: 'vs-side' + (res < 0 ? ' win' : '') }, App.profile.avatar(s.opponentAvatar, 40), h('b', null, s.opponent), h('span', null, fmt(theirs)))),
           h('p', { class: 'sub', style: { textAlign: 'center', marginTop: '8px' } }, T('Head to head: you ', 'Onderlinge stand: jij ') + rival.w + ' – ' + rival.l + ' ' + s.opponent),
           h('div', { class: 'xp' }, h('div', { class: 'xp-top' }, h('b', null, '+' + prog.xp + ' XP'), h('span', null, T('Level ', 'Niveau ') + prog.after.level))),
           h('div', { class: 'actions' },

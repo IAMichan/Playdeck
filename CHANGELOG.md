@@ -30,6 +30,13 @@ places to see what changed:
   model under AI model in the menu (Automatic by default); the reply shows which model answered. Secrets:
   `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`), `GROQ_API_KEY`,
   `ANTHROPIC_API_KEY`, each optional.
+- **Groups:** make a group for your family, class or friends, pick one of the drawn icons for it (a new house icon
+  among them) and share its code or invite link. Everyone joins on their
+  own device and the group gets its own leaderboards: XP this week, all-time XP and today's daily challenges. Works
+  without signing in. Server: `server/migrations/2026-12-groups.sql` (run it, then expose the `sk_group_*` functions).
+  Groups show up throughout the app: a Groups card under Together and on the home screen (`#/groups`), a tab per group
+  in the daily challenge leaderboards, your place in each group after a daily challenge, your groups on the Friends
+  screen, and group members as opponents At your pace. Tap someone in a group to challenge them or add them as a friend.
 - Static pages for search engines, generated from the games by `tools/pages.mjs` (no JavaScript, own title, canonical,
   `hreflang` and JSON-LD): `/games/` and `/games/<id>/` in English, `/nl/spellen/` and `/nl/spellen/<id>/` in Dutch, a
   noindex `/404.html` and `/llms.txt`. `sitemap.xml` now lists all of them with their language alternates. Styles in
@@ -49,6 +56,15 @@ places to see what changed:
 
 ### Changed
 
+- The profile page is calmer: one header with your level and a one-tap switch between players on this device, and
+  three tabs (Overview, Groups, Achievements) instead of one long page. The family leaderboard moved to Groups as
+  "This device"; the less used stats sit behind "More stats". Leaderboards show places 1 to 3 as gold, silver and
+  bronze badges, and streaks and stars use the drawn icons instead of emoji.
+- **Drawn avatars:** the 16 player animals, the guests of game night and the computer players are now drawn in the
+  style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
+  games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
+  The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
+- The startup budget in `tools/check.mjs` is now 920 kB (was 900 kB).
 - The board game template of `tools/new-game.mjs --board` follows the contract of `App.registerBoardGame` (`result`,
   `view.mount`); before, the generated game did not show its board.
 - **Self-hosting:** unknown paths now get a real 404 with `404.html` instead of the app. `tools/serve.mjs` no longer falls

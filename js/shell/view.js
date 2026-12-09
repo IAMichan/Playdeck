@@ -227,13 +227,13 @@
     };
     if (s.mode === 'daily') return h('div', { class: 'mode-banner daily' }, S.art('calendar'), h('span', null, h('b', null, T('Daily challenge #', 'Dagelijkse uitdaging #') + App.dayNumber()),
       s.ranked ? T(' · everyone plays this puzzle today; only your first attempt counts', ' · iedereen speelt vandaag deze puzzel; alleen je eerste poging telt') : T(' · practice, your first attempt already counts', ' · oefenen, je eerste poging telt al')));
-    if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, s.duel.avatar + ' ' + s.duel.name), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
+    if (s.mode === 'duel') return h('div', { class: 'mode-banner duel' }, S.art('swords'), h('span', null, h('b', null, App.profile.who(s.duel)), T(' challenges you: ', ' daagt je uit: '), h('b', null, s.duel.win ? App.progress.formatScore(game, s.duel.score) : T('not solved', 'niet gehaald'))));
     if (s.mode === 'nearby') return h('div', { class: 'mode-banner net' }, S.art('nearby'), h('span', null, h('b', null, T('Nearby', 'Dichtbij')), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · connected to ', ' · verbonden met ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
-    if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander'))),
+    if (s.mode === 'async') return h('div', { class: 'mode-banner net async' }, S.art('clock'), h('span', null, h('b', null, T('At your pace', 'Op je gemak')), T(' · against ', ' · tegen '), App.profile.who({ avatar: s.opponentAvatar, name: s.opponent || T('opponent', 'tegenstander') })),
       s.async && s.async.status !== 'done' ? h('button', { class: 'btn sm', onclick: () => S.turns.resign() }, T('Resign', 'Opgeven')) : null);
     if (s.mode === 'online') return h('div', { class: 'mode-banner net' }, S.art('online'), h('span', null, h('b', null, 'Online'), n > 2 ? T(` · ${n} players`, ` · ${n} spelers`) : T(' · against ', ' · tegen ') + (s.opponent || T('opponent', 'tegenstander'))), connBadge());
-    if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), ' · ' + (s.player ? s.player.avatar + ' ' + s.player.name + T("'s turn", ' is aan de beurt') : '')));
-    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : T(' · against ', ' · tegen ') + (s.opponentAvatar || '') + ' ' + (s.opponent || T('opponent', 'tegenstander')) + T(', same puzzle', ', dezelfde puzzel')), connBadge());
+    if (s.mode === 'party') return h('div', { class: 'mode-banner party' }, S.art('trophy'), h('span', null, h('b', null, T('Game night', 'Spelavond')), s.player ? [' · ', App.profile.who(s.player), T("'s turn", ' is aan de beurt')] : null));
+    if (s.mode === 'race') return h('div', { class: 'mode-banner net' }, S.art('bolt'), h('span', null, h('b', null, 'Race'), n > 2 ? T(` · ${n} players, same puzzle`, ` · ${n} spelers, dezelfde puzzel`) : [T(' · against ', ' · tegen '), App.profile.who({ avatar: s.opponentAvatar, name: s.opponent || T('opponent', 'tegenstander') }), T(', same puzzle', ', dezelfde puzzel')]), connBadge());
     if (s.mode === 'custom' && s.creation) return h('div', { class: 'mode-banner custom' }, S.art('star'), h('span', null, h('b', null, s.creation.title || T('Untitled', 'Zonder naam')),
       s.test ? T(' · test round of your draft', ' · testronde van je concept') : s.creation.author ? T(' · made by ', ' · gemaakt door ') + s.creation.author : ''));
     if (s.sandbox) return h('div', { class: 'mode-banner sandbox' }, S.art('star'), h('span', null, h('b', null, T('Sandbox', 'Zandbak')), T(" · play with how the game works; records, XP and achievements don't count", ' · speel met hoe het spel werkt; records, XP en prestaties tellen niet')));
@@ -251,7 +251,7 @@
     const meBar = h('i', { class: 'gh-me' }), themBar = h('i', { class: 'gh-them' });
     const line = h('span', { class: 'gh-line' });
     const el = h('div', { class: 'ghost-hud', role: 'status', 'aria-live': 'off' },
-      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, d.avatar), line),
+      h('div', { class: 'gh-top' }, h('span', { class: 'gh-av', 'aria-hidden': 'true' }, App.profile.avatar(d.avatar, 22)), line),
       h('div', { class: 'gh-track' }, themBar, meBar));
     const fmt = (v) => PR.formatScore(game, v);
     const draw = () => {

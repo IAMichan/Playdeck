@@ -1,4 +1,4 @@
-/* Screens outside a game: daily challenge, receiving a duel, profile, friends and leaderboards.
+/* Screens outside a game: daily challenge, receiving a duel, profile, groups, friends and leaderboards.
    Each screen is a function (root, param) registered via S.screens; main.js does the routing. */
 (function (App) {
   'use strict';
@@ -106,26 +106,36 @@
     const wrap = h('div', { class: 'board-wrap' });
     const body = h('div', { class: 'lb' });
     const hasPlayer = !!App.profile.get('online', null);
+    let groups = hasPlayer ? App.online.groups.cached() : [];
     let scope = hasPlayer ? App.store.get('dailyScope', 'friends') : 'world', game = games[0];
+    if (/^g:/.test(scope) && !groups.some((x) => 'g:' + x.id === scope)) scope = 'friends'; // left that group
+    const groupOf = (sc) => groups.find((x) => 'g:' + x.id === sc);
     const note = (text) => h('p', { class: 'pg-note' }, text);
     const load = () => {
       const g = game, want = scope;
       if (!g) return;
       body.replaceChildren(note(T('Loading…', 'Laden…')));
       const stale = () => g !== game || want !== scope;
-      if (scope === 'friends') {
-        App.online.friendsDaily(g).then((f) => {
+      // friends and groups: the same ranking (only won rounds, best score, fewest hints) among their members
+      const circle = scope === 'friends' ? App.online.friendsDaily(g) : groupOf(scope) ? App.online.groups.daily(groupOf(scope).id, g) : null;
+      if (circle) {
+        const grp = groupOf(scope);
+        circle.then((f) => {
           if (stale()) return;
-          if (!f || f.total <= 1) {
+          if (!grp && (!f || f.total <= 1)) {
             body.replaceChildren(note(T('Add friends to compare today\'s results. Your friend code is under Friends.', 'Voeg vrienden toe om de uitslagen van vandaag te vergelijken. Je vriendcode staat bij Vrienden.')), h('button', { class: 'btn sm', onclick: () => S.go('#/friends') }, icon('users'), T('Friends', 'Vrienden')));
             return;
           }
-          // not signed in: your result is not on the server, so your friends do not see it; you see your own place
+          // not signed in: your result is not on the server, so the others do not see it; you see your own place
           const mine = localMine(g), done = mine ? f.done.filter((r) => !r.me) : f.done;
           const rows = lbRows(done.map((r) => ({ rank: r.rank, avatar: r.avatar, name: r.name + (r.me ? T(' (you)', ' (jij)') : ''), friend_code: r.me ? App.online.friendCode() : null, score: r.res.score, hints: r.res.hints || 0 })), (x) => PR.formatScore(g, x.score), mine, Infinity);
           const left = f.waiting.filter((r) => !(r.me && PR.dailyResult(g.id)));
-          const waiting = left.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + left.map((r) => r.avatar + ' ' + r.name + (r.me ? T(' (you)', ' (jij)') : '')).join(', ')) : null;
-          body.replaceChildren(...(rows.length ? rows : [note(T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.'))]), waiting, ...rankNote());
+          const names = left.map((r) => r.name + (r.me ? T(' (you)', ' (jij)') : ''));
+          const waiting = left.length ? h('p', { class: 'pg-note lb-waiting' }, T('Not played yet: ', 'Nog niet gespeeld: ') + (names.length > 8 ? names.slice(0, 8).join(', ') + T(` and ${names.length - 8} more`, ` en nog ${names.length - 8}`) : names.join(', '))) : null;
+          const none = grp ? T(`Nobody in ${grp.name} has solved this one yet today.`, `Nog niemand uit ${grp.name} heeft deze vandaag opgelost.`) : T('None of your friends has solved this one yet today.', 'Nog geen van je vrienden heeft deze vandaag opgelost.');
+          body.replaceChildren(...(rows.length ? rows : [note(none)]), waiting,
+            grp ? h('button', { class: 'lb-note lb-link', onclick: () => S.openGroup(grp.id) }, h('span', null, T('All leaderboards of ', 'Alle ranglijsten van ') + grp.name), icon('arrowR')) : null,
+            ...rankNote());
         }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
         return;
       }
@@ -135,7 +145,21 @@
         body.replaceChildren(...(list.length ? list : [note(T('Nobody has solved this challenge yet today. Be the first!', 'Nog niemand heeft deze uitdaging vandaag opgelost. Wees de eerste!'))]), ...rankNote());
       }).catch(() => { if (!stale()) body.replaceChildren(note(T('Leaderboard unavailable.', 'Ranglijst niet beschikbaar.'))); });
     };
-    if (hasPlayer) wrap.append(S.seg([['friends', T('Friends', 'Vrienden')], ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); }));
+    const scopes = () => S.seg([['friends', T('Friends', 'Vrienden')], ...groups.map((x) => ['g:' + x.id, S.groupLabel(x)]), ['world', T('World', 'Wereld')]], scope, (v) => { scope = v; App.store.set('dailyScope', v); load(); });
+    if (hasPlayer) {
+      let seg = scopes();
+      wrap.append(seg);
+      // groups joined on another device (or not fetched yet): add their tabs once the server has answered
+      if (App.online.enabled()) {
+        App.online.groups.list().then((rows) => {
+          if (!seg.isConnected || rows.map((x) => x.id).join() === groups.map((x) => x.id).join()) return;
+          groups = rows;
+          const next = scopes();
+          seg.replaceWith(next);
+          seg = next;
+        }).catch(() => {});
+      }
+    }
     wrap.append(S.seg(games.map((g) => [g.id, g.name]), game && game.id, (id) => { game = App.byId[id]; load(); }), body);
     load();
     return wrap;
@@ -154,11 +178,11 @@
       at the place your result would have; the ranks of the others stay as they are. */
   function lbRows(rows, scoreOf, mine, cap) {
     const code = App.online.friendCode();
-    const els = rows.map((x) => h('div', { class: 'lb-row' + (x.friend_code && x.friend_code === code ? ' me' : '') }, h('span', { class: 'lb-rank' }, x.rank), h('span', { class: 'lb-av' }, x.avatar), h('b', null, x.name), h('span', { class: 'lb-sc' }, scoreOf(x))));
+    const els = rows.map((x) => h('div', { class: 'lb-row' + (x.friend_code && x.friend_code === code ? ' me' : '') }, h('span', { class: 'lb-rank' }, S.rank(x.rank)), h('span', { class: 'lb-av' }, App.profile.avatar(x.avatar, 28)), h('b', null, x.name), h('span', { class: 'lb-sc' }, scoreOf(x))));
     if (mine) {
       const p = App.profile.active(), pos = rows.filter(mine.above).length;
       els.splice(pos, 0, h('div', { class: 'lb-row me local', title: T('Only you see this. Sign in to appear on the leaderboard.', 'Alleen jij ziet dit. Log in om op de ranglijst te komen.') },
-        h('span', { class: 'lb-rank' }, '(' + (pos >= cap ? cap + '+' : pos + 1) + ')'), h('span', { class: 'lb-av' }, p.avatar), h('b', null, p.name + T(' (you)', ' (jij)')), h('span', { class: 'lb-sc' }, mine.score)));
+        h('span', { class: 'lb-rank' }, '(' + (pos >= cap ? cap + '+' : pos + 1) + ')'), h('span', { class: 'lb-av' }, App.profile.avatar(p, 28)), h('b', null, p.name + T(' (you)', ' (jij)')), h('span', { class: 'lb-sc' }, mine.score)));
     }
     return els;
   }
@@ -179,7 +203,7 @@
     const played = App.store.get('duel:played:' + d.code.slice(-12), null);
     S.page(root, T('Challenge', 'Uitdaging'), game.name, [
       h('div', { class: 'duel-card' },
-        h('div', { class: 'duel-av' }, d.avatar),
+        h('div', { class: 'duel-av' }, App.profile.avatar(d.avatar, 76)),
         h('h1', null, T(`${d.name} challenges you`, d.name + ' daagt je uit')),
         h('p', null, T('to ', 'voor '), h('b', null, game.name), levelText(d.options) !== STD ? ' (' + levelText(d.options) + ')' : ''),
         h('div', { class: 'duel-score' }, h('span', null, d.win ? T('To beat', 'Te verslaan') : T('Result', 'Resultaat')), h('b', null, d.win ? PR.formatScore(game, d.score) : T('Not completed', 'Niet gehaald'))),
@@ -192,31 +216,307 @@
     ]);
   };
 
-  /* ---------- profile ---------- */
-  S.screens.profile = function (root) {
-    const p = App.profile.active(), st = PR.stats(), lv = PR.levelInfo(st.xp), got = PR.unlocked();
-    const all = PR.allAchievements();
-    const rivals = Object.entries(PR.rivals()).sort((a, b) => b[1].last - a[1].last);
-    const fav = Object.entries(st.perGame).sort((a, b) => b[1].played - a[1].played).slice(0, 5);
-    S.page(root, T('Profile', 'Profiel'), lv.title, [
+  /* ---------- profile ----------
+     One header (who you are, your level, switch player) and three tabs, so each part gets room of its own:
+     Overview (stats, most played, account) · Groups (players on this device and online groups) · Achievements. */
+  let pfTab = 'overview';
+  S.screens.profile = function (root, param) {
+    if (/^(overview|groups|achievements)$/.test(param || '')) {
+      pfTab = param;
+      history.replaceState(null, '', location.pathname + location.search + '#/profile');
+    }
+    const p = App.profile.active(), lv = PR.levelInfo(PR.stats().xp);
+    const again = () => S.screens.profile(root);
+    const body = h('div', { class: 'pf-body' });
+    const draw = () => body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()));
+    const tabs = S.seg([['overview', T('Overview', 'Overzicht')], ['groups', T('Groups', 'Groepen')], ['achievements', T('Achievements', 'Prestaties')]], pfTab, (v) => { pfTab = v; draw(); });
+    tabs.classList.add('pf-tabs');
+    tabs.setAttribute('role', 'tablist');
+    draw();
+    S.page(root, T('Profile', 'Profiel'), null, [
       h('div', { class: 'pf-head' },
-        h('button', { class: 'pf-av', onclick: () => editProfile(p, () => S.screens.profile(root)), 'aria-label': T('Edit profile', 'Profiel bewerken') }, App.profile.avatar(p, 72)),
+        h('button', { class: 'pf-av', onclick: () => editProfile(p, again), 'aria-label': T('Edit profile', 'Profiel bewerken') }, App.profile.avatar(p, 64)),
         h('div', { class: 'pf-main' },
           h('div', { class: 'pf-name' }, h('h1', null, p.name),
-            h('button', { class: 'btn sm pf-edit', onclick: () => editProfile(p, () => S.screens.profile(root)), 'aria-label': T('Edit name and avatar', 'Naam en avatar bewerken') }, icon('pencil'), T('Edit', 'Bewerken'))),
+            h('button', { class: 'icon-btn pf-edit', onclick: () => editProfile(p, again), 'aria-label': T('Edit name and avatar', 'Naam en avatar bewerken'), title: T('Edit', 'Bewerken') }, icon('pencil'))),
           h('div', { class: 'pf-lv' }, h('b', null, T('Level ', 'Niveau ') + lv.level), h('span', null, lv.title)),
           h('div', { class: 'progress' }, h('i', { style: { width: lv.pct * 100 + '%' } })),
-          h('small', null, lv.into + ' / ' + lv.need + T(' XP to level ', ' XP naar niveau ') + (lv.level + 1)))),
+          h('small', null, lv.into + ' / ' + lv.need + T(' XP to level ', ' XP naar niveau ') + (lv.level + 1))),
+        playerSwitch(root)),
+      tabs,
+      body,
+    ]);
+  };
+  /** Other players on this device, to switch with one tap (only when there are more). */
+  function playerSwitch(root) {
+    const list = App.profile.list(), act = App.profile.active();
+    if (list.length < 2) return null;
+    return h('div', { class: 'pf-switch', 'aria-label': T('Switch player', 'Wissel van speler') },
+      list.map((p) => h('button', { class: 'pf-chip' + (p.id === act.id ? ' active' : ''), 'aria-pressed': String(p.id === act.id), onclick: () => {
+        if (p.id === act.id) return;
+        App.profile.setActive(p.id); App.toast(T('Switched to ', 'Gewisseld naar ') + p.name); S.screens.profile(root);
+      } }, App.profile.avatar(p, 26), p.name)));
+  }
+
+  function overviewTab() {
+    const st = PR.stats(), got = PR.unlocked(), all = PR.allAchievements(), lv = App.levels.totalsAll();
+    const fav = Object.entries(st.perGame).filter(([id]) => App.byId[id]).sort((a, b) => b[1].played - a[1].played).slice(0, 3);
+    const winPct = st.played ? Math.round((st.wins / st.played) * 100) + '%' : '–';
+    return [
       h('div', { class: 'pf-stats' },
-        stat(T('Games', 'Potjes'), st.played), stat(T('Won', 'Gewonnen'), st.wins), stat(T('Streak', 'Reeks'), PR.currentStreak() + ' 🔥'), stat(T('Best streak', 'Beste reeks'), st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses), stat(T('Achievements', 'Prestaties'), Object.keys(got).length + '/' + all.length), stat('Levels', App.levels.totalsAll().passed), stat(T('Stars', 'Sterren'), App.levels.totalsAll().stars + ' ★')),
+        stat(T('Games', 'Potjes'), App.fmtNum(st.played)), stat(T('Won', 'Gewonnen'), App.fmtNum(st.wins)),
+        stat(T('Streak', 'Reeks'), h('span', { class: 'stat-ic' }, PR.currentStreak(), S.art('flame'))), stat(T('Achievements', 'Prestaties'), Object.keys(got).length + '/' + all.length)),
+      h('details', { class: 'pf-more' },
+        h('summary', null, T('More stats', 'Meer statistieken'), icon('chevD')),
+        h('div', { class: 'pf-stats' },
+          stat(T('Win rate', 'Winst'), winPct), stat(T('Best streak', 'Beste reeks'), st.bestStreak), stat('Duels', st.duelWins + ' – ' + st.duelLosses),
+          stat('Levels', lv.passed), stat(T('Stars', 'Sterren'), h('span', { class: 'stat-ic' }, lv.stars, S.art('starOn'))), stat('XP', App.fmtNum(st.xp)))),
+      fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'pf-rows' }, fav.map(([id, x]) => h('button', { class: 'pf-row', onclick: () => S.go('#/' + id) },
+        S.gameIcon(App.byId[id]),
+        h('div', { class: 'pf-row-main' }, h('b', null, App.byId[id].name), h('small', null, x.wins + T(' won', ' gewonnen'))),
+        h('span', { class: 'pf-row-n' }, x.played + '×'))))) : null,
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
-      profilesSection(root),
-      App.profile.list().length > 1 ? section(T('Family leaderboard', 'Familieranglijst'), S.familyBoard(root)) : null,
-      section(T('Achievements', 'Prestaties'), achSummary(all, got)),
+    ];
+  }
+
+  function achTab() {
+    const got = PR.unlocked(), all = PR.allAchievements();
+    const rivals = Object.entries(PR.rivals()).sort((a, b) => b[1].last - a[1].last);
+    return [
+      achSummary(all, got),
       rivals.length ? section(T('Rivals', 'Rivalen'), h('div', { class: 'rivals' }, rivals.map(([name, r]) => h('div', { class: 'rival' },
         h('b', null, name), h('span', { class: 'rv-score ' + (r.w > r.l ? 'win' : r.w < r.l ? 'lose' : '') }, r.w + ' – ' + r.l), h('small', null, Object.keys(r.games).map((g) => (App.byId[g] || {}).name).filter(Boolean).join(', ')))))) : null,
-      fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'rivals' }, fav.map(([id, x]) => App.byId[id] ? h('div', { class: 'rival', onclick: () => S.go('#/' + id), style: { cursor: 'pointer' } }, h('b', null, App.byId[id].name), h('span', { class: 'rv-score' }, x.played + '×'), h('small', null, x.wins + T(' won', ' gewonnen'))) : null))) : null,
+    ];
+  }
+
+  /* ---------- groups ----------
+     "This device": everyone who plays on this phone or tablet, ranked by XP (no internet needed).
+     Online groups: family or friends, each on their own device, join with a code and share a leaderboard. */
+  function groupsTab(root) {
+    const many = App.profile.list().length > 1;
+    const device = section(T('This device', 'Dit toestel'),
+      many ? S.familyBoard(root) : h('p', { class: 'pg-note' }, T('Do others play on this device too? Add them as players: everyone keeps their own progress, and you get a leaderboard for this device.', 'Spelen er meer mensen op dit toestel? Voeg ze toe als speler: iedereen houdt zijn eigen voortgang bij en jullie krijgen een ranglijst voor dit toestel.')),
+      h('button', { class: 'btn block', onclick: () => editProfile(null, () => S.screens.profile(root)) }, icon('plus'), T('Add player', 'Speler toevoegen')));
+    return [section(T('Online groups', 'Online groepen'), onlineGroups()), device];
+  }
+
+  /** Open a group; its back button returns to the screen you opened it from (profile, Groups, Friends, Daily…). */
+  let groupBack = null;
+  function openGroup(id) {
+    if (!/^#\/group\//.test(location.hash)) groupBack = location.hash || '#/';
+    S.go('#/group/' + id);
+  }
+  S.openGroup = openGroup;
+  function groupRow(g) {
+    return h('button', { class: 'gr-row', onclick: () => openGroup(g.id) },
+      S.groupArt(g, 'gr-ic'),
+      h('div', { class: 'gr-main' }, h('b', null, g.name), h('small', null, membersText(g.members))),
+      icon('arrowR'));
+  }
+  const membersText = (n) => (n === 1 ? T('1 member', '1 lid') : T(n + ' members', n + ' leden'));
+
+  function onlineGroups() {
+    const box = h('div', { class: 'gr-box' });
+    if (!App.online.configured()) {
+      box.append(h('p', { class: 'pg-note' }, T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.')));
+      return box;
+    }
+    const list = h('div', { class: 'gr-list' });
+    const actions = h('div', { class: 'gr-actions' },
+      h('button', { class: 'btn primary', disabled: !navigator.onLine, onclick: createGroup }, icon('plus'), T('New group', 'Nieuwe groep')),
+      h('button', { class: 'btn', disabled: !navigator.onLine, onclick: () => joinGroup() }, T('Join with a code', 'Meedoen met code')));
+    const show = (rows) => {
+      list.replaceChildren(...rows.map(groupRow));
+      if (!rows.length) {
+        list.append(h('div', { class: 'gr-empty' },
+          h('b', null, T('Your own leaderboard with family or friends', 'Je eigen ranglijst met familie of vrienden')),
+          h('p', null, T('Make a group and share the code. Everyone joins on their own phone or tablet, and you see who earned the most XP this week.', 'Maak een groep en deel de code. Iedereen doet mee op zijn eigen telefoon of tablet, en jullie zien wie deze week de meeste XP heeft verdiend.'))));
+      }
+    };
+    show(App.online.groups.cached());
+    if (!navigator.onLine) box.append(h('p', { class: 'pg-note' }, T("You're offline. Groups update once you're back online.", 'Je bent offline. Groepen worden bijgewerkt zodra je weer online bent.')));
+    else if (App.profile.get('online', null)) App.online.groups.list().then((rows) => { if (list.isConnected) show(rows); }).catch(() => {});
+    box.append(list, actions);
+    return box;
+  }
+
+  const groupError = (e) => {
+    const m = (e && e.message) || '';
+    return /unknown group/.test(m) ? T('No group with this code. Check the code and try again.', 'Geen groep met deze code. Controleer de code en probeer het opnieuw.')
+      : /group full/.test(m) ? T('This group is full (50 players).', 'Deze groep is vol (50 spelers).')
+        : /too many groups/.test(m) ? T("You're already in 20 groups. Leave one first.", 'Je zit al in 20 groepen. Verlaat er eerst een.')
+          : /offline/.test(m) || !navigator.onLine ? T("You're offline.", 'Je bent offline.')
+            : T('That did not work. Try again in a moment.', 'Dat lukte niet. Probeer het zo nog eens.');
+  };
+
+  function createGroup() {
+    let iconName = S.GROUP_ICONS[0][0];
+    const name = h('input', { class: 'input', id: 'gr-name', maxlength: 30, placeholder: T('e.g. The Jansens', 'bijv. Familie Jansen'), autocomplete: 'off', enterkeyhint: 'done' });
+    const err = h('p', { class: 'gr-err', role: 'alert' });
+    const grid = h('div', { class: 'gr-icons', role: 'radiogroup', 'aria-label': T('Icon', 'Icoon') },
+      S.GROUP_ICONS.map(([k, en, nl], i) => h('button', { type: 'button', class: 'gr-icon-opt' + (i ? '' : ' on'), role: 'radio', 'aria-checked': String(!i), 'aria-label': T(en, nl), title: T(en, nl), onclick: (ev) => {
+        iconName = k;
+        grid.querySelectorAll('.gr-icon-opt').forEach((b) => { const on = b === ev.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+      } }, S.art(k))));
+    App.modal((close) => {
+      const save = (ev) => {
+        ev.preventDefault();
+        const n = name.value.trim();
+        if (!n) { err.textContent = T('Give the group a name.', 'Geef de groep een naam.'); name.focus(); return; }
+        const btn = ev.currentTarget.querySelector('[type=submit]');
+        btn.disabled = true; err.textContent = '';
+        App.online.groups.create(n, iconName)
+          .then((g) => { close(); App.toast(T('Group created. Share the code so others can join.', 'Groep gemaakt. Deel de code zodat anderen mee kunnen doen.')); openGroup(g.id); })
+          .catch((e) => { btn.disabled = false; err.textContent = groupError(e); });
+      };
+      return [
+        h('h2', null, T('New group', 'Nieuwe groep')),
+        h('p', { class: 'sub' }, T('For your family, class or friends. You get a code that others use to join on their own device.', 'Voor je gezin, klas of vrienden. Je krijgt een code waarmee anderen meedoen op hun eigen apparaat.')),
+        h('form', { class: 'pf-form', novalidate: true, onsubmit: save },
+          h('label', { class: 'login-label', for: 'gr-name' }, T('Name', 'Naam')), name, grid, err,
+          h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'btn primary' }, T('Create group', 'Groep maken')))),
+      ];
+    });
+    setTimeout(() => name.focus(), 80);
+  }
+
+  function joinGroup(prefill) {
+    const code = h('input', { class: 'input code-in', id: 'gr-code', maxlength: 6, value: prefill || '', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'K7QX2M', enterkeyhint: 'go' });
+    const err = h('p', { class: 'gr-err', role: 'alert' });
+    App.modal((close) => {
+      const go = (ev) => {
+        ev.preventDefault();
+        const c = code.value.trim().toUpperCase();
+        if (c.length !== 6) { err.textContent = T('A group code has 6 characters.', 'Een groepscode heeft 6 tekens.'); code.focus(); return; }
+        const btn = ev.currentTarget.querySelector('[type=submit]');
+        btn.disabled = true; err.textContent = '';
+        App.online.groups.join(c)
+          .then((g) => { close(); App.toast(T('You joined ', 'Je doet mee met ') + g.name); openGroup(g.id); })
+          .catch((e) => { btn.disabled = false; err.textContent = groupError(e); });
+      };
+      return [
+        h('h2', null, T('Join a group', 'Meedoen met een groep')),
+        h('p', { class: 'sub' }, T('Ask someone in the group for its code.', 'Vraag iemand uit de groep om de code.')),
+        h('form', { class: 'pf-form', novalidate: true, onsubmit: go },
+          h('label', { class: 'login-label', for: 'gr-code' }, T('Group code', 'Groepscode')), code, err,
+          h('div', { class: 'actions' }, h('button', { type: 'submit', class: 'btn primary' }, T('Join', 'Meedoen')))),
+      ];
+    });
+    setTimeout(() => code.focus(), 80);
+  }
+
+  /* #/groups: all your groups (from Together, Friends and the profile) */
+  S.screens.groups = function (root) {
+    S.page(root, T('Groups', 'Groepen'), T('Your own leaderboards', 'Jullie eigen ranglijsten'), [
+      h('div', { class: 'party-hero' }, S.art('groups', 'ph-art'),
+        h('div', null, h('b', null, T('Play together, each on your own device', 'Samen spelen, ieder op je eigen toestel')),
+          h('small', null, T('A group for your family, class or friends: see who earns the most XP this week, compare the daily challenges and challenge each other.', 'Een groep voor je gezin, klas of vrienden: zie wie deze week de meeste XP verdient, vergelijk de dagelijkse uitdagingen en daag elkaar uit.')))),
+      onlineGroups(),
+      h('p', { class: 'pg-note gr-note' }, T('Several players on one device? Add them under ', 'Meerdere spelers op één toestel? Voeg ze toe onder '),
+        h('a', { href: '#/profile/groups' }, T('Me → Groups', 'Ik → Groepen')), '.'),
+    ], { back: () => S.go('#/together') });
+  };
+
+  /** Someone in a group: challenge them at your pace or add them as a friend. */
+  function memberSheet(x) {
+    App.modal((close) => [
+      h('div', { class: 'gr-sheet-av' }, App.profile.avatar(x.avatar, 64)),
+      h('h2', null, x.name),
+      h('p', { class: 'sub' }, T('Level ', 'Niveau ') + x.level + ' · ' + App.fmtNum(x.xp) + ' XP · ' + seen(x.last_seen)),
+      h('div', { class: 'actions stack' },
+        App.online.async ? h('button', { class: 'btn primary', onclick: () => { close(); S.turnsOpponent = { code: x.friend_code, name: x.name, avatar: x.avatar }; S.go('#/turns/new'); } }, icon('clock'), T('Challenge at your pace', 'Daag uit, op je gemak')) : null,
+        h('button', { class: 'btn', onclick: (e) => {
+          e.currentTarget.disabled = true;
+          App.online.addFriend(x.friend_code).then(() => { close(); App.toast(x.name + T(' is now your friend', ' is nu je vriend')); })
+            .catch((err) => { e.currentTarget.disabled = false; App.toast(/own/.test(err.message) ? T("That's you", 'Dat ben jij') : groupError(err)); });
+        } }, icon('users'), T('Add as friend', 'Voeg toe als vriend'))),
     ]);
+  }
+
+  /* #/group/<id>: one group's leaderboards · #/group/join/<code>: invite link */
+  let grBoard = 'week';
+  S.screens.group = function (root, param) {
+    const back = () => {
+      const to = groupBack || '#/groups';
+      if (to === '#/profile') pfTab = 'groups';
+      groupBack = null;
+      S.go(to);
+    };
+    const m = /^join\/([A-Za-z0-9]{6})$/.exec(param || '');
+    if (m) {
+      const code = m[1].toUpperCase();
+      if (!App.online.enabled()) {
+        return S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, icon('users'),
+          h('p', null, App.online.configured() ? T("You're offline. Open this link again once you're online to join the group.", 'Je bent offline. Open deze link opnieuw zodra je online bent om mee te doen met de groep.') : T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.')))], { back });
+      }
+      S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, h('p', null, T('Joining the group…', 'Meedoen met de groep…')))], { back });
+      App.online.groups.join(code)
+        .then((g) => { App.toast(T('You joined ', 'Je doet mee met ') + g.name); history.replaceState(null, '', location.pathname + location.search + '#/group/' + g.id); S.screens.group(root, g.id); })
+        .catch((e) => S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, icon('users'), h('p', null, groupError(e)),
+          h('button', { class: 'btn', onclick: () => joinGroup(code) }, T('Enter the code', 'Code invoeren')))], { back }));
+      return;
+    }
+    const id = param;
+    const known = App.online.groups.cached().find((g) => g.id === id) || { name: T('Group', 'Groep'), icon: 'groups' };
+    const board = h('div', { class: 'lb gr-board' }, h('p', { class: 'pg-note' }, T('Loading…', 'Laden…')));
+    const invite = h('div', { class: 'gr-invite' });
+    const foot = h('div', { class: 'gr-foot' });
+    let data = null;
+    const daily = PR.dailyGames();
+    const KINDS = {
+      week: { score: (x) => x.week_xp, label: (x) => '+' + App.fmtNum(x.week_xp) + ' XP' },
+      all: { score: (x) => x.xp, label: (x) => App.fmtNum(x.xp) + ' XP' },
+      today: { score: (x) => daily.filter((g) => x.today && x.today[g.id] && x.today[g.id].win).length, label: (x) => daily.filter((g) => x.today && x.today[g.id] && x.today[g.id].win).length + ' / ' + daily.length },
+    };
+    const notes = {
+      week: T('XP earned since Monday. Everyone starts the week at 0.', 'XP verdiend sinds maandag. Iedereen begint de week op 0.'),
+      all: T('All XP ever earned.', 'Alle XP ooit verdiend.'),
+      today: T("Today's daily challenges won. Only signed-in players' results are shared.", 'Dagelijkse uitdagingen van vandaag gewonnen. Alleen resultaten van ingelogde spelers worden gedeeld.'),
+    };
+    const drawBoard = () => {
+      if (!data) return;
+      const k = KINDS[grBoard];
+      const rows = data.members.slice().sort((a, b) => k.score(b) - k.score(a) || b.xp - a.xp);
+      let rank = 0, prev = null;
+      board.replaceChildren(...rows.map((x, i) => {
+        const s = k.score(x);
+        if (s !== prev) rank = i + 1;
+        prev = s;
+        return h(x.me ? 'div' : 'button', { class: 'lb-row gr-member' + (x.me ? ' me' : ''), onclick: x.me ? null : () => memberSheet(x) },
+          h('span', { class: 'lb-rank' }, S.rank(rank, s > 0)),
+          h('span', { class: 'lb-av' }, App.profile.avatar(x.avatar, 28)),
+          h('div', { class: 'gr-m-main' },
+            h('b', null, x.name + (x.me ? T(' (you)', ' (jij)') : '')),
+            grBoard === 'today'
+              ? h('div', { class: 'fr-daily' }, daily.map((g) => { const r = x.today && x.today[g.id]; return h('span', { class: 'fd ' + (r ? (r.win ? 'win' : 'lose') : ''), title: g.name }); }))
+              : h('small', null, T('Level ', 'Niveau ') + x.level + ' · ' + seen(x.last_seen))),
+          h('span', { class: 'lb-sc' }, k.label(x)));
+      }), h('p', { class: 'lb-note' }, h('span', null, notes[grBoard])));
+    };
+    const seg = S.seg([['week', T('This week', 'Deze week')], ['all', T('All time', 'Totaal')], ['today', T('Today', 'Vandaag')]], grBoard, (v) => { grBoard = v; drawBoard(); });
+    seg.classList.add('gr-seg');
+    const render = () => S.page(root, S.groupLabel(known, 'gr-title'), data ? membersText(data.members.length) : null, [invite, seg, board, foot], { back });
+    const load = () => App.online.groups.board(id).then((g) => {
+      data = g;
+      Object.assign(known, g);
+      render();
+      invite.replaceChildren(
+        h('div', null, h('small', null, T('Invite code', 'Uitnodigingscode')), h('b', { class: 'fc' }, g.code)),
+        h('div', { class: 'gr-inv-btns' },
+          h('button', { class: 'btn sm', onclick: () => App.share({ text: T(`Join our group "${g.name}" on Playdeck! Code: `, `Doe mee met onze groep "${g.name}" in Playdeck! Code: `) + g.code, url: App.online.groups.link(g.code) }) }, icon('share'), T('Invite', 'Uitnodigen'))));
+      foot.replaceChildren(h('button', { class: 'btn danger-text', onclick: () => {
+        const last = g.members.length <= 1;
+        if (!confirm(last ? T(`Leave "${g.name}"? You're the last member, so the group will be removed.`, `"${g.name}" verlaten? Je bent het laatste lid, dus de groep wordt verwijderd.`) : T(`Leave "${g.name}"?`, `"${g.name}" verlaten?`))) return;
+        App.online.groups.leave(g.id).then(() => { App.toast(T('You left the group', 'Je hebt de groep verlaten')); back(); }).catch((e) => App.toast(groupError(e)));
+      } }, icon('logout'), T('Leave group', 'Groep verlaten')));
+      drawBoard();
+    }).catch((e) => {
+      if (/not a member/.test((e && e.message) || '')) { App.online.groups.list().catch(() => {}); board.replaceChildren(h('p', { class: 'pg-note' }, T("You're not in this group (any more).", 'Je zit niet (meer) in deze groep.'))); return; }
+      board.replaceChildren(h('p', { class: 'pg-note' }, navigator.onLine ? groupError(e) : T("You're offline. The leaderboard appears once you're back online.", 'Je bent offline. De ranglijst verschijnt zodra je weer online bent.')));
+    });
+    render();
+    if (App.online.enabled()) load();
+    else board.replaceChildren(h('p', { class: 'pg-note' }, T("You're offline. The leaderboard appears once you're back online.", 'Je bent offline. De ranglijst verschijnt zodra je weer online bent.')));
   };
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));
   const achGrid = (list, got) => h('div', { class: 'ach-grid' }, list.map((a) => h('div', { class: 'ach' + (got[a.id] ? ' got' : '') },
@@ -317,22 +617,14 @@
   /** All players on this device, ranked by XP. Tap a player to switch to them. */
   S.familyBoard = function (root) {
     const rows = PR.familyBoard();
-    const medal = ['🥇', '🥈', '🥉'];
     return h('div', { class: 'fam' },
       rows.map((r, i) => h('button', { class: 'fam-row' + (r.me ? ' me' : ''), onclick: () => { if (r.me) return; App.profile.setActive(r.profile.id); App.toast(T('Switched to ', 'Gewisseld naar ') + r.profile.name); S.screens.profile(root); } },
-        h('span', { class: 'fam-rank' }, medal[i] || String(i + 1)),
+        h('span', { class: 'fam-rank' }, S.rank(i + 1)),
         App.profile.avatar(r.profile, 34),
-        h('div', { class: 'fam-main' }, h('b', null, r.profile.name), h('small', null, T('Level ', 'Niveau ') + r.level + ' · ' + r.wins + T(' won', ' gewonnen') + ' · 🔥 ' + r.streak + ' · ' + T('week ', 'week ') + r.week + '/3')),
+        h('div', { class: 'fam-main' }, h('b', null, r.profile.name), h('small', null, T('Level ', 'Niveau ') + r.level + ' · ' + r.wins + T(' won', ' gewonnen') , r.streak ? [' · ', h('span', { class: 'fam-streak' }, S.art('flame'), r.streak)] : null)),
         h('span', { class: 'fam-xp' }, App.fmtNum(r.xp) + ' XP'))),
       h('p', { class: 'pg-note' }, T('Everyone who plays on this device. Tap a player to switch.', 'Iedereen die op dit toestel speelt. Tik op een speler om te wisselen.')));
   };
-
-  function profilesSection(root) {
-    const list = App.profile.list(), act = App.profile.active();
-    return section(T('Players on this device', 'Spelers op dit toestel'), h('div', { class: 'pf-list' },
-      list.map((p) => h('button', { class: 'pf-chip' + (p.id === act.id ? ' active' : ''), onclick: () => { App.profile.setActive(p.id); App.toast(T('Switched to ', 'Gewisseld naar ') + p.name); S.screens.profile(root); } }, App.profile.avatar(p, 28), p.name)),
-      h('button', { class: 'pf-chip add', onclick: () => editProfile(null, () => S.screens.profile(root)) }, icon('plus'), T('Add player', 'Speler toevoegen'))));
-  }
 
   /** Create or edit a profile (name, avatar, colour). */
   function editProfile(p, done) {
@@ -340,8 +632,11 @@
     let avatar = p ? p.avatar : App.pick(App.profile.AVATARS), color = p ? p.color : App.pick(App.profile.COLORS);
     const name = h('input', { class: 'input', id: 'pf-name', value: p ? p.name : '', placeholder: T('Name', 'Naam'), maxlength: 20, autocomplete: 'nickname', enterkeyhint: 'done' });
     const preview = h('div', { class: 'pf-preview' });
-    const upd = () => preview.replaceChildren(App.profile.avatar({ avatar, color }, 64));
-    const avGrid = h('div', { class: 'av-grid' }, App.profile.AVATARS.map((a) => h('button', { type: 'button', class: 'av-opt', onclick: () => { avatar = a; upd(); } }, a)));
+    const avGrid = h('div', { class: 'av-grid', role: 'radiogroup', 'aria-label': T('Avatar', 'Avatar') }, App.profile.AVATARS.map((a) => h('button', { type: 'button', class: 'av-opt', role: 'radio', 'data-av': a, onclick: () => { avatar = a; upd(); } }, App.profile.avatar(a, 34))));
+    const upd = () => {
+      preview.replaceChildren(App.profile.avatar({ avatar, color }, 64));
+      avGrid.querySelectorAll('.av-opt').forEach((b) => { b.classList.toggle('on', b.dataset.av === avatar); b.setAttribute('aria-checked', String(b.dataset.av === avatar)); });
+    };
     const colGrid = h('div', { class: 'col-grid' }, App.profile.COLORS.map((c) => h('button', { type: 'button', class: 'col-opt', style: { background: c }, onclick: () => { color = c; upd(); }, 'aria-label': T('colour', 'kleur') })));
     const synced = App.cloud && App.cloud.available() && App.cloud.signedIn();
     upd();
@@ -385,7 +680,7 @@
         const me = App.online.friendCode();
         rows.sort((a, b) => b.xp - a.xp);
         list.replaceChildren(...rows.map((f) => h('div', { class: 'friend' + (f.friend_code === me ? ' me' : '') },
-          h('span', { class: 'lb-av' }, f.avatar),
+          h('span', { class: 'lb-av' }, App.profile.avatar(f.avatar, 28)),
           h('div', { class: 'fr-main' }, h('b', null, f.name + (f.friend_code === me ? T(' (you)', ' (jij)') : '')), h('small', null, T('Level ', 'Niveau ') + f.level + ' · ' + seen(f.last_seen))),
           h('div', { class: 'fr-daily' }, daily.map((g) => { const r = f.today && f.today[g.id]; return h('span', { class: 'fd ' + (r ? (r.win ? 'win' : 'lose') : ''), title: g.name + (r && r.win ? ': ' + PR.formatScore(g, r.score) : '') }); })))));
         if (rows.length <= 1) list.append(h('p', { class: 'pg-note' }, T('No friends yet. Share your friend code or add someone with theirs.', 'Nog geen vrienden. Deel je vriendcode of voeg iemand toe met diens code.')));
@@ -402,16 +697,28 @@
       h('div', { class: 'fc-card' }, h('div', null, h('small', null, T('Your friend code', 'Jouw vriendcode')), codeEl),
         h('button', { class: 'btn sm', onclick: () => App.share({ text: T('Play with me on Playdeck! My friend code: ', 'Speel mee in Playdeck! Mijn vriendcode: ') + codeEl.textContent, url: location.origin + location.pathname + '#/friends/' + codeEl.textContent }) }, icon('share'), T('Share', 'Deel'))),
       h('div', { class: 'g-row', style: { maxWidth: 'none' } }, input, h('button', { class: 'btn primary', onclick: () => {
-        App.online.addFriend(input.value).then((f) => { App.toast(f.avatar + ' ' + f.name + T(' has been added', ' is toegevoegd')); input.value = ''; loadFriends(); }).catch((e) => App.toast(/unknown/.test(e.message) ? T('Unknown code', 'Onbekende code') : /own/.test(e.message) ? T("That's your own code", 'Dat is je eigen code') : T('Adding failed', 'Toevoegen mislukt')));
+        App.online.addFriend(input.value).then((f) => { App.toast(f.name + T(' has been added', ' is toegevoegd')); input.value = ''; loadFriends(); }).catch((e) => App.toast(/unknown/.test(e.message) ? T('Unknown code', 'Onbekende code') : /own/.test(e.message) ? T("That's your own code", 'Dat is je eigen code') : T('Adding failed', 'Toevoegen mislukt')));
       } }, T('Add', 'Voeg toe'))),
       section(T('Friends today', 'Vrienden vandaag'), list),
+      section(T('Your groups', 'Jouw groepen'), friendsGroups()),
       section(T('World leaderboard', 'Wereldranglijst'), top),
     ]);
   };
+  /** On the Friends screen: your groups, or an invitation to make one. */
+  function friendsGroups() {
+    const box = h('div', { class: 'gr-list' });
+    const show = (rows) => box.replaceChildren(...(rows.length
+      ? [...rows.map(groupRow), h('button', { class: 'btn sm gr-more', onclick: () => S.go('#/groups') }, T('Manage groups', 'Groepen beheren'))]
+      : [h('button', { class: 'gr-row', onclick: () => S.go('#/groups') }, S.art('groups', 'gr-art'),
+          h('div', { class: 'gr-main' }, h('b', null, T('Make a group', 'Maak een groep')), h('small', null, T('Family, class or friends, with your own leaderboard', 'Familie, klas of vrienden, met jullie eigen ranglijst'))), icon('arrowR'))]));
+    show(App.online.groups.cached());
+    App.online.groups.list().then((rows) => { if (box.isConnected) show(rows); }).catch(() => {});
+    return box;
+  }
   // #/friends/<code>: add via a shared link
   S.screens.friendlink = function (root, code) {
     S.screens.friends(root);
-    if (App.online.enabled() && code) App.online.addFriend(code).then((f) => App.toast(f.avatar + ' ' + f.name + T(' is now your friend', ' is nu je vriend'))).catch(() => {});
+    if (App.online.enabled() && code) App.online.addFriend(code).then((f) => App.toast(f.name + T(' is now your friend', ' is nu je vriend'))).catch(() => {});
   };
   function seen(t) {
     const m = (Date.now() - Date.parse(t)) / 60000;

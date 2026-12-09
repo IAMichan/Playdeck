@@ -1583,13 +1583,13 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       }
       function board(hl) {
         const order = players.map((_, i) => i).sort((a, b) => score[b] - score[a]);
-        return h('div', { class: 'qz-board' }, order.map((i) => h('div', { class: i === hl ? 'me' : '' }, h('i', { style: { background: players[i].color } }), h('span', null, players[i].avatar), players[i].name, h('b', null, score[i]))));
+        return h('div', { class: 'qz-board' }, order.map((i) => h('div', { class: i === hl ? 'me' : '' }, h('i', { style: { background: players[i].color } }), players[i].avatar ? App.profile.avatar(players[i].avatar, 20) : null, players[i].name, h('b', null, score[i]))));
       }
       function pass() {
         const pi = qi % players.length, p = players[pi];
         keyFn = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ask(); } };
         box.replaceChildren(h('div', { class: 'qz-pass' },
-          h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
+          h('div', { class: 'av', style: { background: p.color + '22' } }, App.profile.art(p.avatar)),
           h('h3', null, qi === 0 ? T(`${p.name} starts`, p.name + ' begint') : T(`${p.name}'s turn`, p.name + ' is aan de beurt')),
           h('p', null, T(`Question ${qi + 1} of ${total}`, 'Vraag ' + (qi + 1) + ' van ' + total) + ' · ' + (set[qi].label || CATS[set[qi].c])),
           qi > 0 ? board(pi) : null,

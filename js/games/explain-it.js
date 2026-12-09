@@ -322,7 +322,7 @@
         order.forEach((p, k) => split[k % nTeams].push(p));
       }
       if (ps) reSplit();
-      const pName = (p) => (ps[p].avatar ? `${ps[p].avatar} ` : '') + ps[p].name;
+      const pName = (p) => ps[p].name;
 
       /* ---------- screen awake during a turn (only inside this game) ---------- */
       let lock = null;
@@ -362,7 +362,7 @@
           if (ps) {
             box.append(split[t].length
               ? h('div', { class: 'expl-chips' }, split[t].map((p, k) => h('button', { type: 'button', class: `expl-chip${k === 0 ? ' first' : ''}`, title: T('Move to the next team', 'Naar het volgende team'),
-                'aria-label': ps[p].name + T(': move to the next team', ': naar het volgende team'), onclick: () => move(p, t) }, h('span', null, pName(p)))))
+                'aria-label': ps[p].name + T(': move to the next team', ': naar het volgende team'), onclick: () => move(p, t) }, ps[p].avatar ? App.profile.who(ps[p]) : h('span', null, pName(p)))))
               : h('div', { class: 'expl-empty' }, T('Nobody yet', 'Nog niemand')));
           } else {
             const n = h('b', { 'aria-live': 'polite' }, String(counts[t]));

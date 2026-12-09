@@ -107,7 +107,7 @@
       const rival = net ? { name: ctx.session.opponent || T('Opponent', 'Tegenstander'), avatar: ctx.session.opponentAvatar || '🙂' } : AIP ? { name: T('Computer', 'Computer'), avatar: '🤖' } : null;
 
       const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: ROUND_N },
-        rival ? { key: 'o', label: rival.avatar + ' ' + rival.name, value: 0 } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
+        rival ? { key: 'o', label: rival.name, value: 0 } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
       root.appendChild(bar);
       const opts = [ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')];
       if (ctx.mode === 'solo') opts.push(ctx.optionSeg('ai', [['off', T('Alone', 'Alleen')], ['easy', T('vs computer: easy', 'Tegen computer: makkelijk')], ['normal', T('vs computer: normal', 'Tegen computer: normaal')], ['hard', T('vs computer: hard', 'Tegen computer: moeilijk')]], 'off'));

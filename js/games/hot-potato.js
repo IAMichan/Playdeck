@@ -331,7 +331,7 @@
       const FUSE = valid(FUSES, ctx.option('fuse', 'normal'), 'normal');
       const livesMode = GOAL[0] === 'l';
       const LIVES = livesMode ? +GOAL.slice(1) : 0, ROUNDS = livesMode ? 0 : +GOAL.slice(1);
-      const nm = (p) => (p.avatar ? p.avatar + ' ' : '') + p.name;
+      const nm = (p) => p.name;
 
       /* ---------- cards: shuffled with ctx.rng, no repeats ---------- */
       const all = deckFor(LEVEL);
@@ -443,7 +443,7 @@
         const kids = [];
         ps.forEach((p, i) => {
           if (i) kids.push(h('span', { class: 'hotp-arrow', 'aria-hidden': 'true' }, '→'));
-          kids.push(h('div', { class: 'hotp-seat' }, p.avatar ? h('span', null, p.avatar) : null, h('span', null, p.name)));
+          kids.push(h('div', { class: 'hotp-seat' }, p.avatar ? App.profile.avatar(p.avatar, 22) : null, h('span', null, p.name)));
         });
         return h('div', { class: 'hotp-seats' }, kids);
       }
@@ -468,7 +468,7 @@
         }
         function board(hit, next) {
           return h('ol', { class: 'hotp-board' }, players.map((p, i) => h('li', { class: !alive(i) ? 'out' + (i === hit ? ' hit' : '') : i === hit ? 'hit' : i === next ? 'next' : '' },
-            h('span', { class: 'hotp-av' }, p.avatar), h('span', { class: 'n' }, p.name),
+            h('span', { class: 'hotp-av' }, App.profile.avatar(p.avatar, 26)), h('span', { class: 'n' }, p.name),
             livesMode
               ? (alive(i) ? hearts(i) : h('span', { class: 'hotp-tag' }, T('out', 'af')))
               : h('span', { class: 's' }, st.booms[i] ? '💥 ' + st.booms[i] : '–'))));
@@ -494,7 +494,7 @@
             card.append(h('button', { class: 'btn primary block lg', type: 'button', onclick: end }, ico('trophy'), T('See the winner', 'Bekijk de winnaar')));
           } else {
             if (res) card.append(h('p', null, livesMode ? goalText() : T('Round ', 'Ronde ') + (st.round + 1) + T(' of ', ' van ') + ROUNDS));
-            card.append(h('p', null, h('b', null, nm(s)), T(' starts: take the phone!', ' begint: pak de telefoon!')),
+            card.append(h('p', null, h('b', null, s.avatar ? App.profile.who(s, 24) : nm(s)), T(' starts: take the phone!', ' begint: pak de telefoon!')),
               h('button', { class: 'btn primary block lg', type: 'button', onclick: play }, ico('flame'), T('Light the fuse!', 'Steek de lont aan!')));
           }
           app.append(card);
@@ -553,7 +553,7 @@
           }
           function showHolder(anim) {
             const p = players[holder], n = players[nextAlive(holder)];
-            holderEl.replaceChildren(h('span', null, p.avatar), h('span', { class: 'n' }, p.name));
+            holderEl.replaceChildren(App.profile.avatar(p.avatar, 30), h('span', { class: 'n' }, p.name));
             nextEl.textContent = T('then ', 'daarna ') + nm(n);
             passSub.textContent = T('…and hand it to ', '…en geef hem aan ') + n.name;
             if (anim) { holderEl.classList.remove('pop'); void holderEl.offsetWidth; holderEl.classList.add('pop'); }

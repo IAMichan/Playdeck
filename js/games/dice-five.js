@@ -275,7 +275,7 @@
         if (local) bar.label('score', players[cur()].name);
         bar.set('score', tt.total);
         if (chips) chips.replaceChildren(...players.map((p, i) => h('div', { class: 'dice-five-p' + (i === cur() ? ' on' : ''), style: p.color ? { borderColor: i === cur() ? p.color : '' } : null },
-          p.avatar ? h('i', null, p.avatar) : null, h('span', null, p.name), h('b', null, tot(st.sheets[i]).total))));
+          p.avatar ? App.profile.avatar(p.avatar, 20) : null, h('span', null, p.name), h('b', null, tot(st.sheets[i]).total))));
         msg.replaceChildren(...(st.roll === 0
           ? [local ? h('b', null, players[cur()].name + ': ') : '', T('roll the dice.', 'gooi de stenen.')]
           : left ? [T('Tap dice to hold them, roll again or pick a row.', 'Tik stenen om ze vast te houden, gooi opnieuw of kies een rij.')]

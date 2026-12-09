@@ -187,7 +187,7 @@
 
       const chips = players.map((p, i) => {
         const sc = h('span', { class: 'sc' }, score[i] || '');
-        const el = h('div', { class: 'tb-player' }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, (p.avatar ? p.avatar + ' ' : '') + p.name), h('small', null, '')), sc);
+        const el = h('div', { class: 'tb-player' }, h('span', { class: 'sw', style: { background: p.color } }), h('div', { style: { minWidth: 0 } }, h('b', null, p.avatar ? App.profile.who({ avatar: p.avatar, name: p.name }) : p.name), h('small', null, '')), sc);
         el._sub = el.querySelector('small'); el._sc = sc;
         return el;
       });

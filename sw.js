@@ -22,7 +22,7 @@ const SHELL = [
   'css/page.css', 'css/builder.css', 'sandbox', // sandbox.html: not that name, Cloudflare redirects it to /sandbox (see './')
   'js/boot.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/idb.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
-  'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
+  'js/core/modal.js', 'js/core/profile.js', 'js/core/avatars.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
   'js/core/qr.js', 'js/core/net.js', 'js/core/online.js', 'js/core/room.js', 'js/core/creator.js', 'js/core/loader.js', 'js/core/cloud.js', 'js/core/realtime.js',
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js', 'js/games/meta.js',

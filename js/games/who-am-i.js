@@ -465,7 +465,7 @@
       function round(p, done) {
         const list = [];
         let phase = 'count', word = null, waiting = false, minDone = true, deadline = 0, pausedAt = 0, lastSec = -1, tick = null;
-        const who = h('div', { class: 'who-am-i-who' }, (p.avatar ? p.avatar + ' ' : '') + p.name);
+        const who = h('div', { class: 'who-am-i-who' }, p.avatar ? App.profile.who(p, 28) : p.name);
         const time = h('div', { class: 'who-am-i-time' }, String(TIME));
         const fill = h('i');
         const wordEl = h('div', { class: 'who-am-i-word' });
@@ -694,14 +694,14 @@
         const cur = () => turn % N;
         function renderScores() {
           scores.textContent = '';
-          players.forEach((p, i) => scores.appendChild(h('div', { class: 'who-am-i-sc' + (i === cur() && turn < total ? ' on' : '') }, h('span', null, (p.avatar ? p.avatar + ' ' : '') + p.name), h('b', null, pts[i]))));
+          players.forEach((p, i) => scores.appendChild(h('div', { class: 'who-am-i-sc' + (i === cur() && turn < total ? ' on' : '') }, (p.avatar ? App.profile.who(p) : h('span', null, p.name)), h('b', null, pts[i]))));
         }
         function handoff() {
           renderScores();
           const p = players[cur()];
           stage.replaceChildren(h('div', { class: 'who-am-i-card' },
             solo ? null : h('p', null, (R > 1 ? T('Turn ', 'Beurt ') + (Math.floor(turn / N) + 1) + T(' of ', ' van ') + R + ' · ' : '') + catName + ' · ' + TIME + ' s'),
-            solo ? null : h('div', { class: 'who-am-i-av' }, p.avatar || ''),
+            solo ? null : h('div', { class: 'who-am-i-av' }, p.avatar ? App.profile.avatar(p.avatar, 56) : ''),
             h('h3', null, solo ? T('Practice round', 'Oefenronde') : T('Pass the phone to ', 'Geef de telefoon aan ') + p.name),
             h('p', null, solo ? catName + ' · ' + TIME + ' s' : T('Hold it against your forehead with the screen facing the others. The others give hints.', 'Houd hem tegen je voorhoofd met het scherm naar de anderen. De rest geeft hints.')),
             howTo(),
@@ -718,7 +718,7 @@
           const last = turn >= total;
           const p = players[i];
           stage.replaceChildren(h('div', { class: 'who-am-i-card' },
-            h('p', null, solo ? T('Practice round', 'Oefenronde') : (p.avatar ? p.avatar + ' ' : '') + p.name),
+            h('p', null, solo ? T('Practice round', 'Oefenronde') : p.avatar ? App.profile.who(p, 24) : p.name),
             h('div', { class: 'who-am-i-big' }, String(s.ok)),
             h('h3', null, s.ok === 1 ? T('word guessed', 'woord geraden') : T('words guessed', 'woorden geraden')),
             list.length ? wordList(list) : h('p', null, T('No words this time.', 'Deze keer geen woorden.')),
@@ -744,7 +744,7 @@
             win: true, winner: tie ? -1 : w, ranking: order, points: pts.slice(), data,
             title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(players[w].name + ' wins', players[w].name + ' wint'),
             text: T(N + ' players · ' + catName + ' · ' + TIME + ' s', N + ' spelers · ' + catName + ' · ' + TIME + ' s'),
-            stats: order.map((i) => [(players[i].avatar ? players[i].avatar + ' ' : '') + players[i].name, pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
+            stats: order.map((i) => [players[i].name, pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
           });
         }
         handoff();
@@ -757,7 +757,7 @@
           h('h3', null, T('Who am I?', 'Wie ben ik?')),
           h('p', null, T(ps.length + ' players take turns. Pick a category and the time per turn.', ps.length + ' spelers zijn om de beurt. Kies een categorie en de tijd per beurt.')),
           optRow(true),
-          h('div', { class: 'who-am-i-scores' }, ps.map((p) => h('div', { class: 'who-am-i-sc' }, h('span', null, (p.avatar ? p.avatar + ' ' : '') + p.name)))),
+          h('div', { class: 'who-am-i-scores' }, ps.map((p) => h('div', { class: 'who-am-i-sc' }, (p.avatar ? App.profile.who(p) : h('span', null, p.name))))),
           h('button', { class: 'btn primary block lg', type: 'button', onclick: () => game(ps, false) }, ico('play'), T("Let's go", 'Beginnen'))),
         tester());
         return;

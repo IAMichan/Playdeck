@@ -2,7 +2,8 @@
 -- Run once on the database (as the owner), after Realtime is on for it, first as a dry run:
 --   infaris-guard hosting db realtime set mdb6dfc753e178025e03172 --enabled true --auth-project ap_aezz4yyvolxeh8b4r1qo \
 --     --tables '[{"schema":"public","table":"sk_messages"},{"schema":"public","table":"sk_rooms"},{"schema":"public","table":"sk_async"},{"schema":"public","table":"sk_cloud"}]'
---   infaris-guard hosting db change mdb6dfc753e178025e03172 --file server/migrations/2026-12-realtime-background-moves.sql --dry-run
+--   infaris-guard hosting db change mdb6dfc753e178025e03172 --summary "<what it adds>" --file server/migrations/2026-12-realtime-background-moves.sql --dry-run
+--   (then the same with --ack-risks --yes instead of --dry-run; add --org <workspaceId> if the database is in another workspace)
 -- The same statements are in server/schema.sql, so re-running that file later is fine. Safe to run more than once.
 
 -- ---------- Realtime ----------
