@@ -2,6 +2,7 @@
    Routes: #/make (start, your drafts and published creations) · #/make/<game> (new draft) · #/edit/<draft>
            #/test/<draft> (play your draft) · #/gallery[/<game>] · #/c/<code> (one creation; ~... = carried in the link)
            #/play/<code> (play it) · #/build[/<project>[/play]] (Build with AI, loaded on demand from js/builder/)
+           #/my/<project> (a game made with AI that the player put in "My games", the section on the home screen)
    The editor and the check come from the game (game.create, see js/core/creator.js). */
 (function (App) {
   'use strict';
@@ -52,6 +53,46 @@
       App.toast(navigator.onLine ? T("Build with AI couldn't be loaded.", 'Bouwen met AI kon niet geladen worden.') : T('Connect to the internet once to use Build with AI.', 'Maak één keer verbinding met internet om Bouwen met AI te gebruiken.'));
       S.go('#/make');
     });
+  };
+
+  /* ---------- #/my/<id> and the home section "My games" ----------
+     Games made with Build with AI that the player added with "Add to my games" in the studio. They run in the same
+     sandboxed player (sandbox.html); the list comes from build:index, so the home screen doesn't load the builder. */
+  S.screens.my = function (root, param) {
+    if (!param) { S.go('#/'); return; }
+    if (S.builder) return S.builder.mine(root, param);
+    const at = location.hash;
+    root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+    S.loadBuilder().then((ok) => {
+      if (location.hash !== at) return;
+      if (ok) return S.builder.mine(root, param);
+      App.toast(T("This game couldn't be loaded. Connect to the internet once and try again.", 'Dit spel kon niet geladen worden. Maak één keer verbinding met internet en probeer het opnieuw.'));
+      S.go('#/');
+    });
+  };
+  S.moreTitles = Object.assign(S.moreTitles || {}, { my: T('My games', 'Mijn spellen') });
+  const TILE_COLORS = ['var(--p-yellow)', 'var(--p-red)', 'var(--p-blue)', 'var(--p-green)', 'var(--p-purple)', 'var(--p-orange)', 'var(--p-teal)', 'var(--p-pink)'];
+  /** The picture of a game made with AI: its emoji (as text), else its first letter, on a colour of its own. */
+  function myIcon(r, cls) {
+    let n = 0;
+    for (const c of r.id) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+    const glyph = (r.shelf && r.shelf.icon) || (r.title || '?').trim().charAt(0).toUpperCase() || '?';
+    return h('div', { class: 'gi my-gi ' + (cls || ''), style: { '--c': TILE_COLORS[n % TILE_COLORS.length] }, 'aria-hidden': 'true' }, h('span', { class: 'my-glyph' }, glyph));
+  }
+  S.myGames = {
+    list: () => (App.store.get('build:index', []) || []).filter((r) => r && r.shelf).sort((a, b) => b.shelf.at - a.shelf.at),
+    icon: myIcon,
+    /** The section on the home screen, or null when the player has no games there. */
+    homeSection() {
+      const list = this.list();
+      if (!list.length) return null;
+      return h('section', { class: 'shelf my-shelf', 'aria-labelledby': 'my-h' },
+        h('div', { class: 'section-h' }, h('h2', { id: 'my-h' }, T('My games', 'Mijn spellen')),
+          h('button', { class: 'linkish more', onclick: () => S.go('#/build') }, T('Make another', 'Nog een maken'), icon('arrowR'))),
+        h('div', { class: 'shelf-row' }, list.map((r) => h('button', { class: 'tile my-tile', onclick: () => S.go('#/my/' + r.id) },
+          myIcon(r), h('b', null, r.title), h('small', null, r.best != null ? T('Best ', 'Record ') + r.best : T('Made with AI', 'Gemaakt met AI')),
+          h('span', { class: 'badge my-badge' }, 'AI')))));
+    },
   };
 
   const KIND = {

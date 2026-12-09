@@ -130,9 +130,10 @@ try {
    screens that are not needed at start on demand (like js/shell/stats.js and js/shell/tournament.js).
    Startup went from 920 to about 1020 kB for accessibility and display settings before the first paint, the keyboard
    and controller layer, tutorials, backup, events, Zen, Undo and Hint. Reactions and spectators (js/core/social.js) and
-   the QR library load later: see "Lazy loading" in docs/architecture.md. 1044 kB: AI games in the gallery (the filter,
-   their cards and detail page in js/shell/make.js); playing, remixing and their test badges load with the builder. */
-const BUDGET = { startup: 1044 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   the QR library load later: see "Lazy loading" in docs/architecture.md. 1048 kB: AI games in the gallery (the filter,
+   their cards and detail page) and the home section "My games", both in js/shell/make.js; playing, remixing, their
+   test badges and the studio load with the builder. */
+const BUDGET = { startup: 1048 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);

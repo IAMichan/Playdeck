@@ -3,11 +3,16 @@
 
    A project is a game made in a chat. It lives on this device only (build:* is left out of the cloud sync, see
    js/core/cloud.js):
-     build:index        [{ id, title, created, updated, v, best }]                        newest first
+     build:index        [{ id, title, created, updated, v, best, shelf }]                 newest first
      build:p:<id>       { id, title, created, updated, chat: [...], versions: [{ n, at, title, kind, note, size, played? }],
-                          cur, next, best, store, published?: [{ code, v, at }] }
+                          cur, next, best, store, shelf, published?: [{ code, v, at }] }
      IndexedDB kv       pdbuild:<id>:<n> → the HTML of version n (can be hundreds of kB, so not in localStorage)
-   chat items: { id, role: 'user'|'assistant'|'note', text, at, thumb?, v?, error?, state? }
+                        pdbuild:<id>:home → the copy that is in "My games" (see below)
+   shelf: { n, at, icon } when the game is in "My games" on the home screen (js/shell/make.js, route #/my/<id>):
+   a copy of version n, so it stays the same while the chat goes on, until the player updates it. icon: the emoji
+   of Kit.game({ icon }), or null.
+   chat items: { id, role: 'user'|'assistant'|'note', text, at, thumb?, v?, error?, state?, auto? }
+   auto: a message the app sent by itself (the fix of a game that broke right after it was built)
 
    App.builder.send(project, { text, image }) starts a job that keeps running while the player looks elsewhere in
    the app; screens follow it with job.on(fn). The server (server/functions/game-builder) streams events; see there. */
@@ -52,7 +57,7 @@
   const index = () => App.store.get('build:index', []);
   function writeIndex(p, remove) {
     const list = index().filter((x) => x.id !== p.id);
-    if (!remove) list.unshift({ id: p.id, title: p.title, created: p.created, updated: p.updated, v: p.versions.length ? p.versions[p.versions.length - 1].n : 0, best: p.best });
+    if (!remove) list.unshift({ id: p.id, title: p.title, created: p.created, updated: p.updated, v: p.versions.length ? p.versions[p.versions.length - 1].n : 0, best: p.best, shelf: p.shelf ? { at: p.shelf.at, icon: p.shelf.icon || null } : null });
     list.sort((a, b) => b.updated - a.updated);
     App.store.set('build:index', list);
   }
@@ -66,14 +71,14 @@
   const get = (id) => App.store.get('build:p:' + id, null);
   function create(title) {
     const now = Date.now();
-    const p = { id: uid(), title: title || T('New game', 'Nieuw spel'), created: now, updated: now, chat: [], versions: [], cur: 0, next: 1, best: null, store: {} };
+    const p = { id: uid(), title: title || T('New game', 'Nieuw spel'), created: now, updated: now, chat: [], versions: [], cur: 0, next: 1, best: null, store: {}, shelf: null };
     save(p);
     return p;
   }
   async function remove(id) {
     const p = get(id);
     if (jobs.has(id)) jobs.get(id).stop();
-    if (p) await Promise.all(p.versions.map((v) => html.del(id, v.n)));
+    if (p) await Promise.all(p.versions.map((v) => html.del(id, v.n)).concat(p.shelf ? [html.del(id, 'home')] : []));
     stores.delete(id);
     App.store.del('build:p:' + id);
     App.store.set('build:index', index().filter((x) => x.id !== id));
@@ -206,11 +211,11 @@
    * version of the game. Returns the job: { id, on(fn) → off, stop(), state }.
    * state: { phase: 'connecting'|'thinking'|'writing'|'fixing'|'done'|'error', text, lines, chars, versions: [n], error }
    */
-  function send(p, { text, image, thumb }) {
+  function send(p, { text, image, thumb, auto }) {
     if (jobs.has(p.id)) return jobs.get(p.id);
     p = get(p.id) || p; // what is saved now (scores, the game's storage), not an older copy from a screen
     const now = Date.now();
-    p.chat.push({ id: uid(), role: 'user', text: text || '', at: now, thumb: thumb || null });
+    p.chat.push({ id: uid(), role: 'user', text: text || '', at: now, thumb: thumb || null, ...(auto ? { auto: true } : {}) });
     const reply = { id: uid(), role: 'assistant', text: '', at: now, state: 'busy' };
     p.chat.push(reply);
     save(p);
@@ -342,6 +347,47 @@
     if (better) { q.best = score; p.best = score; save(q, false); }
     return better && score > 0;
   }
+  /* ---------- My games: a finished game on the home screen ---------- */
+  /** The emoji the game gave the kit (Kit.game({ icon: '🐸' })), shown as text only; null when there is none. */
+  function iconOf(text) {
+    const m = /\bKit\.game\(\s*\{[\s\S]{0,4000}?\bicon\s*:\s*(['"])([^'"<>\n]{1,16})\1/.exec(text || '');
+    const v = m ? m[2].trim() : '';
+    return v && [...v].length <= 4 && !/^[\w\s]+$/.test(v) ? v : null;
+  }
+  /** Put the version that is playing in My games, or replace the copy there with it. */
+  async function shelve(id) {
+    const p = get(id);
+    const v = p && version(p);
+    const text = v && (await html.get(id, v.n));
+    if (!text) return null;
+    await html.set(id, 'home', text);
+    const q = get(id) || p;
+    q.shelf = { n: v.n, at: q.shelf ? q.shelf.at : Date.now(), icon: iconOf(text) };
+    save(q, false);
+    return q;
+  }
+  async function unshelve(id) {
+    const p = get(id);
+    if (!p || !p.shelf) return;
+    p.shelf = null;
+    save(p, false);
+    await html.del(id, 'home');
+  }
+  /** XP for a round of a game in My games: like a community game (js/packs/ui.js), a little and at most XP_DAY a
+      day, none for a round shorter than XP_MIN_MS. It counts for the player's level, but not on leaderboards. */
+  const XP_ROUND = 5, XP_WIN = 3, XP_DAY = 30, XP_MIN_MS = 2000;
+  function awardRound(win, playedMs) {
+    const day = App.today(), cap = App.profile.get('mine:xp', null);
+    const used = cap && cap.day === day ? cap.xp : 0;
+    const xp = playedMs >= XP_MIN_MS ? Math.max(0, Math.min(XP_ROUND + (win ? XP_WIN : 0), XP_DAY - used)) : 0;
+    if (!xp) return { xp: 0, capped: playedMs >= XP_MIN_MS };
+    App.profile.set('mine:xp', { day, xp: used + xp });
+    const s = App.progress.stats();
+    s.xp += xp;
+    s.packXp = (s.packXp || 0) + xp; // kept off the family and online leaderboards (progress.js, online.js)
+    App.profile.set('stats', s);
+    return { xp, capped: false };
+  }
   /** The maker played version n to the end (window.playdeck.gameOver): one of the tests before publishing. */
   function markPlayed(p, n) {
     const q = get(p.id);
@@ -396,5 +442,6 @@
     send, job: (id) => jobs.get(id) || null, busy: () => jobs.size > 0,
     quota: () => quota, fetchQuota, models: () => models, model, setModel, onQuota(fn) { quotaListeners.add(fn); return () => quotaListeners.delete(fn); },
     errorInfo, readImage, recordScore, saveGameStore, gameStore, uid, markPlayed, review, markPublished,
+    shelve, unshelve, iconOf, awardRound,
   };
 })(window.App);

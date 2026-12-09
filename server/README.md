@@ -207,8 +207,19 @@ Build with AI (`#/build` in the app, `js/builder/`) sends the player's chat and 
 function asks one AI model at a time, streamed. Claude (Anthropic Messages API) calls one of two tools, `write_game`
 (a complete HTML file) or `edit_game` (find and replace edits); the free models (OpenAI-compatible chat API) put a
 fenced HTML file or FIND/REPLACE blocks in their reply. Either way the change is applied here and checked before it
-counts, and a rejected change goes back to the model to fix, up to four steps per message. The app gets server-sent
-events: which model answers, progress, the text, and every new version of the game.
+counts, and a rejected change goes back to the model to fix, up to four steps per message. The check covers what the
+sandbox would block, the game kit's tag, and JavaScript that doesn't compile (with the line of the mistake), so a
+game that could never run goes back to the model instead of to the player. The app gets server-sent events: which
+model answers, progress, the text, and every new version of the game.
+
+Games are built on the game kit ([`kit.js`](functions/game-builder/kit.js)): screen scaling, a game loop, the same
+input from keys, touch buttons and gamepads, synthesised sound, start, pause and game over screens, the score and best
+score, effects and drawing helpers, in Playdeck's style. The model writes `<script src="kit.js"></script>` and only the
+game itself (the prompt in [`prompt.js`](functions/game-builder/prompt.js) documents the API, with an example that the
+tests check). The function puts the kit into the file it sends the app, on one line so the game's line numbers stay the
+same, and folds it back into the tag before a game goes to a model: a version is one complete HTML file that runs
+anywhere, and the next change brings the newest kit along. When a new version breaks within 15 seconds of starting,
+the app sends the error back to the AI once by itself (that costs a credit, like any message).
 
 Models ([`models.js`](functions/game-builder/models.js)), in this order unless the player picks one under AI model in
 the menu: Gemini Flash, OpenRouter (`openrouter/free`, a free model chosen per request), Cloudflare Workers AI, Groq,

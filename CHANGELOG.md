@@ -16,6 +16,20 @@ places to see what changed:
 
 ### Added
 
+- Build with AI: games are built on a game kit (`server/functions/game-builder/kit.js`) that does the screen, loop,
+  controls (keys, touch buttons, gamepad), sound, start, pause and game over screens, best score and effects; the
+  model writes only the game. The prompt has the kit's API, game design rules and notes per genre. The function now
+  rejects JavaScript that doesn't compile (with the line) and checks the kit tag, so the model fixes it before the
+  player sees it, and the app sends a new game that breaks within 15 seconds back to the AI once by itself. Deploy the
+  function again (`infaris-guard hosting dev push --file server/infaris.toml`); nothing else changes.
+
+- Build with AI: "Add to My games" (a button above the game, a chip in the chat and an item in the menu) puts the
+  version that is playing on the home screen, in a new "My games" section, as a copy that stays the same until the
+  player taps *Update* after a change. It plays at `#/my/<id>` in the same sandbox, and a finished round gives a little
+  XP (5, plus 3 for a win, at most 30 a day, none for a round under 2 seconds) and keeps the best score. That XP counts
+  for the player's level but stays off leaderboards, like community games. The startup budget in `tools/check.mjs` is
+  now 1048 kB for this section.
+
 - Build with AI: publish a game in the gallery after three tests: a test run in the sandbox (`sandbox.html` probe
   mode: it starts, shows something, responds to input, no errors), the maker played that version to the end, and an
   AI content check in the `game-builder` function (`{ review: true }`, one credit) that returns a signed ticket.
@@ -29,6 +43,7 @@ places to see what changed:
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
   layouts (see "Make your own" in docs/game-contract.md). Every built-in editor uses them.
+
 - Tutorials: a game can declare an optional `tutorial` (steps with bilingual text, an optional `target` with a coach
   mark and an optional `waitFor`, plus fixed `options` and `seed` for the practice round). The first open offers
   "Show me" or "Skip"; the help dialog replays it; completion is remembered per profile. New `ctx.tutorialStep(name)`,
