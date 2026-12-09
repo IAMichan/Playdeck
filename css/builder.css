@@ -101,7 +101,7 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-welcome p, .bd-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
 .bd-empty-art { width: 64px; height: 64px; margin-bottom: 6px; }
 
-.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
+.bd-suggest { flex: none; display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px 14px 8px; scrollbar-width: none; flex-wrap: nowrap; }
 .bd-suggest::-webkit-scrollbar { display: none; }
 .bd-suggest[hidden] { display: none; }
 .bd-suggest .chip { flex: none; white-space: nowrap; }
