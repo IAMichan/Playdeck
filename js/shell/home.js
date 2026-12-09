@@ -93,13 +93,15 @@
   const head = (title, side) => h('div', { class: 'section-h' }, h('h2', null, title), side || null);
   const more = (label, onclick) => h('button', { class: 'linkish more', onclick }, label, icon('arrowR'));
 
-  /** Today: the daily puzzles as a path (done, next, still to come), one button for the next one, and this week's tasks. */
+  /** Today: the daily puzzles as a path (done, next, still to come), one button for the next one (or, with all
+      three played, how the day went and when new puzzles come), and this week's tasks. */
   function todayCard() {
     const PR = App.progress;
     const daily = PR.dailyGames(), streak = PR.currentStreak();
     const results = daily.map((g) => PR.dailyResult(g.id));
     const nextI = results.findIndex((r) => !r);
     const next = nextI >= 0 ? daily[nextI] : null;
+    const wins = results.filter((r) => r && r.win).length;
     const w = PR.weekState();
     const quest = w.quests.find((q) => !q.done);
     const step = (g, i) => {
@@ -107,23 +109,40 @@
       // named by its visible text (WCAG 2.5.3, label in name): "Now", the name and the category or result
       const mark = r ? h('i', r.win ? { class: 'td-mark', role: 'img', 'aria-label': T('Solved:', 'Opgelost:') } : { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x'))
         : i === nextI ? h('i', { class: 'td-now' }, T('Now', 'Nu')) : null;
-      return h('li', { class: 'td-step' + (r ? (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
+      return h('li', { class: 'td-step' + (r ? ' done' + (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
         h('button', { onclick: () => S.go('#/daily/' + g.id) },
           h('span', { class: 'td-ic' }, S.gameIcon(g), mark),
           h('b', null, g.name),
           h('small', null, r ? (r.win ? PR.formatScore(g, r.score) : T('Not this time', 'Niet gelukt')) : App.catLabel(g.cat))));
     };
-    return h('section', { class: 'today', 'aria-labelledby': 'today-h' },
+    let go;
+    if (next) {
+      go = h('button', { class: 'btn lg block td-go', onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`));
+    } else {
+      const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+      const left = Math.max(1, Math.round((midnight - Date.now()) / 60000));
+      const perfect = wins === daily.length;
+      go = h('button', { class: 'td-go td-done' + (perfect ? ' perfect' : ''), onclick: () => S.go('#/daily') },
+        h('span', { class: 'td-score', 'aria-hidden': 'true' }, h('b', null, wins), h('small', null, '/' + daily.length)),
+        h('span', { class: 'td-dtxt' },
+          h('b', null, perfect ? T('Perfect day!', 'Perfecte dag!') : wins ? T(`${wins} of ${daily.length} solved`, `${wins} van ${daily.length} gehaald`) : T('Done for today', 'Klaar voor vandaag')),
+          h('small', null, T(`New puzzles in ${Math.floor(left / 60)} h ${left % 60} min`, 'Nieuwe puzzels over ' + Math.floor(left / 60) + ' u ' + (left % 60) + ' min'))),
+        h('span', { class: 'td-dcta' }, T('Results', 'Uitslag'), icon('arrowR')));
+    }
+    return h('section', { class: 'today' + (next ? '' : ' all-done'), 'aria-labelledby': 'today-h' },
       h('div', { class: 'td-head' },
         h('div', null, h('h2', { id: 'today-h' }, T('Today', 'Vandaag')), h('p', null, T('Challenge #', 'Uitdaging #') + App.dayNumber() + T(' · the same puzzles for everyone', ' · iedereen dezelfde puzzels'))),
         h('span', { class: 'td-streak' + (streak ? ' on' : ''), title: T('Daily streak', 'Dagelijkse reeks') }, S.art('flame'), h('b', null, streak), h('small', null, streak === 1 ? T('day', 'dag') : T('days', 'dagen')))),
       h('ol', { class: 'td-path' }, daily.map(step)),
-      next ? h('button', { class: 'btn lg block td-go', onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`))
-        : h('button', { class: 'btn lg block td-go done', onclick: () => S.go('#/daily') }, icon('check'), T('All done. See your results', 'Alles voltooid. Bekijk je uitslag')),
+      go,
       h('button', { class: 'td-week ps-week' + (w.allDone ? ' done' : ''), onclick: () => S.go('#/daily') },
         S.art('star', 'td-wart'),
-        h('span', { class: 'td-wtxt' }, h('b', null, T('Week ', 'Week ') + w.number), ' · ', quest ? quest.label + ' ' + quest.count + '/' + quest.n : T('All three done. New tasks on Monday!', 'Alle drie voltooid. Maandag nieuwe taken!')),
-        h('span', { class: 'ps-dots' }, w.quests.map((q) => h('i', { class: q.done ? 'win' : '' })))));
+        h('span', { class: 'td-wtxt' },
+          h('b', null, T('Week ', 'Week ') + w.number),
+          h('small', null, quest ? quest.label : T('All three done. New tasks on Monday!', 'Alle drie voltooid. Maandag nieuwe taken!')),
+          quest ? h('span', { class: 'td-wbar', 'aria-hidden': 'true' }, h('i', { style: { width: Math.round((quest.count / quest.n) * 100) + '%' } })) : null),
+        quest ? h('span', { class: 'td-wcount' }, quest.count + '/' + quest.n) : null,
+        h('span', { class: 'ps-dots', 'aria-hidden': 'true' }, w.quests.map((q) => h('i', { class: q.done ? 'win' : '' })))));
   }
 
   /** Who is playing, with level and XP: opens the profile. */
