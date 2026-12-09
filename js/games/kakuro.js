@@ -338,6 +338,8 @@
     pad.appendChild(h('button', { 'aria-label': T('Erase', 'Wis'), onclick: () => put(0) }, App.icon('erase')));
     const status = h('p', { class: 'pg-note kk-mk-status', 'aria-live': 'polite' });
     const tools = h('div', { class: 'kk-mk-tools' });
+    const randomPuzzle = () => { const p = make(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.white = p.white.slice(); d.sol = p.solution.slice(); }); App.sfx.good(); };
+    const newLayout = () => edit(() => { d.white = mkLayout(n, App.makeRng(App.randomSeed())); d.sol = Array(NN).fill(0); });
 
     const snap = () => { undo.push([d.white.slice(), d.sol.slice()]); if (undo.length > 200) undo.shift(); };
     const changed = () => { amb = []; ed.change(); render(); };
@@ -421,28 +423,31 @@
       App.sfx.good();
     }
     function renderTools() {
-      tools.replaceChildren();
-      if (tab === 'layout') tools.append(
-        h('p', { class: 'pg-note' }, T('Tap or drag to make squares white or black. The sums go in the black squares next to the white runs.', 'Tik of sleep om vakjes wit of zwart te maken. De sommen komen in de zwarte vakjes naast de witte reeksen.')),
-        ed.toggle(T('Symmetric', 'Symmetrisch'), mirror, (x) => { mirror = x; ed.setSetting('mk-sym', x); }),
-        h('div', { class: 'g-row' },
+      pad.hidden = tab !== 'digits';
+      if (tab === 'layout') tools.replaceChildren(ed.panel(T('Layout', 'Indeling'),
+        status,
+        ed.hint(T('Tap or drag to make squares white or black. The sums go in the black squares next to the white runs.', 'Tik of sleep om vakjes wit of zwart te maken. De sommen komen in de zwarte vakjes naast de witte reeksen.')),
+        ed.tools(
           ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
-          ed.btn(T('New layout', 'Nieuwe indeling'), () => edit(() => { d.white = mkLayout(n, App.makeRng(App.randomSeed())); d.sol = Array(NN).fill(0); }), 'ghost', 'restart'),
-          ed.btn(T('Fill digits', 'Cijfers invullen'), fill, '', 'bulb')));
-      else tools.append(
-        h('p', { class: 'pg-note' }, T('Tap a white square and pick its digit: you are writing the solution. The sums follow by themselves; after the check, yellow squares can still be swapped.', 'Tik op een wit vakje en kies het cijfer: je schrijft de oplossing. De sommen volgen vanzelf; na de controle kunnen gele vakjes nog wisselen.')),
-        pad,
-        h('div', { class: 'g-row' },
+          ed.btn(T('Fill digits', 'Cijfers invullen'), fill, '', 'bulb')),
+        ed.toggle(T('Symmetric', 'Symmetrisch'), mirror, (x) => { mirror = x; ed.setSetting('mk-sym', x); })));
+      else tools.replaceChildren(ed.panel(T('Digits', 'Cijfers'),
+        status,
+        ed.hint(T('Tap a white square and pick its digit: you are writing the solution. The sums follow by themselves; after the check, yellow squares can still be swapped.', 'Tik op een wit vakje en kies het cijfer: je schrijft de oplossing. De sommen volgen vanzelf; na de controle kunnen gele vakjes nog wisselen.')),
+        ed.tools(
           ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
           ed.btn(T('Fill digits', 'Cijfers invullen'), fill, '', 'bulb'),
-          ed.btn(T('Clear digits', 'Cijfers wissen'), () => edit(() => { d.sol = Array(NN).fill(0); }), 'ghost', 'x')));
+          ed.btn(T('Clear digits', 'Cijfers wissen'), () => edit(() => { d.sol = Array(NN).fill(0); }), 'ghost', 'x'))));
     }
     ed.onCheck((res) => { const s = res.solve; amb = s && s.count === 2 && s.at ? s.at : []; render(); });
     const tabs = ed.seg([['layout', T('Layout', 'Indeling')], ['digits', T('Digits', 'Cijfers')]], tab, (v) => { tab = v; ed.setSetting('mk-tab', v); renderTools(); render(); });
     root.append(h('div', { class: 'kk-mk' },
-      h('div', { class: 'kk-mk-main' }, h('div', { class: 'g-row' }, tabs), board),
-      h('div', { class: 'kk-mk-side' }, status, tools,
-        h('div', { class: 'g-row' }, ed.btn(T('Random puzzle', 'Willekeurige puzzel'), () => { const p = make(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.white = p.white.slice(); d.sol = p.solution.slice(); }); App.sfx.good(); }, 'ghost', 'restart')))));
+      h('div', { class: 'kk-mk-main' }, tabs, board, pad),
+      h('div', { class: 'kk-mk-side' }, tools,
+        ed.panel(T('Start from a random kakuro', 'Begin met een willekeurige kakuro'),
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), randomPuzzle, '', 'restart'),
+            ed.btn(T('New layout', 'Nieuwe indeling'), newLayout, 'ghost', 'restart'))))));
     renderTools(); render(); fit();
   }
   function thumbKakuro(d) {
@@ -461,17 +466,21 @@
     summary: (d) => T(`${d.n}×${d.n} · ${d.white.filter(Boolean).length} squares`, `${d.n}×${d.n} · ${d.white.filter(Boolean).length} vakjes`),
     thumb: thumbKakuro,
     css: `
-    .kk-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .kk-mk-main { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+    .kk-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .kk-mk-main { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 470px; }
     .kk-mk-board { touch-action: none; margin-inline: auto; }
     .kk-mk-board.kk-mk-layout > div { cursor: pointer; }
     .kk-mk-board .kakuro-w.kk-mk-bad { background: color-mix(in srgb, var(--p-red) 28%, var(--p-paper)); color: var(--p-red); }
     .kk-mk-board .kakuro-w.kk-mk-amb { background: color-mix(in srgb, var(--p-yellow) 60%, var(--p-paper)); }
     .kk-mk-board .kakuro-w.kk-mk-amb.kakuro-sel { box-shadow: inset 0 0 0 2px var(--ill-ink); }
-    .kk-mk-side, .kk-mk-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 470px; }
-    .kk-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
+    .kk-mk-side, .kk-mk-tools { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .kk-mk-pad { width: 100%; }
+    .kk-mk-pad[hidden] { display: none; }
     .kk-mk-pad svg { width: 20px; height: 20px; }
-    .kk-mk-status { font-weight: 650; color: var(--ink-2); }
+    .kk-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    @container mk-stage (min-width: 740px) {
+      .kk-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 

@@ -782,34 +782,71 @@ button.mk-row { cursor: pointer; }
 .mk-stats { display: flex; gap: 10px; flex: none; }
 .mk-stat { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mk-stat svg { width: 13px; height: 13px; }
-.mk-title { font-size: 17px; font-weight: 650; margin-bottom: 12px; }
-.mk-stage { margin-bottom: 14px; }
-.mk-panel { padding: 12px 14px; border-radius: var(--r); background: var(--surface); }
-.mk-panel-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.mk-panel-head .pg-h { margin: 0; }
-.mk-count { font-size: 12.5px; font-weight: 750; color: var(--muted); font-variant-numeric: tabular-nums; }
-.mk-count.all { color: var(--ok); }
-.mk-meter { flex: 1; height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
-.mk-meter i { display: block; height: 100%; background: var(--ok); border-radius: inherit; transition: width .25s var(--ease, ease); }
-.mk-check { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.mk-ci { display: flex; gap: 8px; align-items: flex-start; }
-.mk-ci > div { min-width: 0; font-size: 13.5px; line-height: 1.35; }
-.mk-ci > div b { font-weight: 700; }
-.mk-ci > div small { color: var(--ink-2); font-size: 13px; }
-.mk-ci > div b + small::before { content: " · "; color: var(--muted); }
-.mk-ci-ico { width: 18px; height: 18px; flex: none; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--muted); }
+/* ---------- the editor (#/edit/<draft>): a workbench with the game's editor and one card beside it ---------- */
+.page-wrap.mk-wide { max-width: 1180px; }
+.topbar.mk-top .wrap { max-width: 1180px; }
+.mk-bench { display: flex; flex-direction: column; gap: 22px; }
+.stage.mk-stage { container: mk-stage / inline-size; width: 100%; max-width: none; min-width: 0; margin: 0; padding: 0; justify-content: flex-start; }
+.mk-aside { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; margin-inline: auto; }
+@media (min-width: 940px) {
+  .mk-bench { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 28px; align-items: start; }
+  .mk-aside { position: sticky; top: 72px; max-width: none; margin: 0; }
+}
+.mk-box { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); }
+.mk-box-game { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 2px; border-bottom: 2px dashed var(--line); }
+.mk-box-game .gi { width: 40px; height: 40px; flex: none; }
+.mk-box-game > div { display: flex; flex-direction: column; min-width: 0; }
+.mk-box-game b { font: 850 16.5px/1.2 var(--round); }
+.mk-box-game small { font-size: 12px; color: var(--muted); }
+.mk-label { margin: 0; font: 800 12.5px/1.2 var(--round); color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+.mk-title { font-size: 16px; font-weight: 650; }
+.mk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mk-count { padding: 2px 9px; border-radius: 99px; border: 2px solid var(--edge); background: var(--surface-2); font: 850 12.5px/1.3 var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+.mk-count.all { background: var(--ok); color: #fff; }
+.mk-meter { display: block; height: 10px; border-radius: 99px; border: 2px solid var(--edge); background: var(--surface-3); overflow: hidden; }
+.mk-meter i { display: block; height: 100%; background: var(--ok); transition: width .25s var(--ease, ease); }
+.mk-check { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mk-check[hidden] { display: none; }
+.mk-ci { display: flex; gap: 9px; align-items: flex-start; }
+.mk-check .mk-ci { padding: 8px 10px; border-radius: var(--r-sm, 10px); background: var(--surface-2); }
+.mk-check .mk-ci.fail { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.mk-ci > div { min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; line-height: 1.35; }
+.mk-ci > div b { font: 800 13.5px/1.3 var(--round); }
+.mk-ci > div small { color: var(--ink-2); font-size: 12.5px; }
+.mk-ci-ico { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--muted); box-shadow: 0 0 0 2px var(--edge); }
 .mk-ci-ico svg { width: 11px; height: 11px; stroke-width: 3; }
 .mk-ci.fail .mk-ci-ico { background: var(--bad); }
 .mk-ci.todo .mk-ci-ico { background: var(--warn); }
-.mk-oks { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.mk-oks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .mk-oks:empty { display: none; }
-.mk-oks .mk-ci { align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 99px; font-size: 12.5px; background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
-.mk-oks .mk-ci b { font-weight: 650; }
+.mk-oks .mk-ci { align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border-radius: 99px; font-size: 12.5px; background: color-mix(in srgb, var(--ok) 14%, var(--surface)); color: var(--ok); }
+.mk-oks .mk-ci b { font: 800 12.5px var(--round); }
 .mk-oks svg { width: 12px; height: 12px; stroke-width: 3; }
+.mk-pubnote { font-size: 12.5px; }
+.mk-pubnote[hidden] { display: none; }
 .mk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mk-panel .mk-actions { display: grid; grid-template-columns: repeat(3, 1fr); }
-.mk-panel .mk-actions .btn { width: 100%; justify-content: center; padding-left: 8px; padding-right: 8px; }
-.mk-pubnote { margin-top: 8px; font-size: 12.5px; }
+.mk-box .mk-actions { flex-direction: column; gap: 10px; margin-top: 4px; padding-top: 14px; border-top: 2px dashed var(--line); }
+.mk-actions-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mk-box .mk-actions .btn { width: 100%; justify-content: center; padding-inline: 8px; }
+
+/* building blocks for the games' editors (ed.panel, ed.tools, ed.hint in js/shell/make.js): tools sit in cards with a
+   small heading, buttons in an even grid, so every editor reads the same */
+.mk-tool { container-type: inline-size; display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 12px 14px 14px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy-sm); }
+.mk-tool-h { margin: 0; font: 800 12.5px/1.2 var(--round); color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+.mk-tool > .seg { align-self: stretch; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: visible; }
+.mk-tool > .seg button { min-width: 0; height: auto; min-height: 32px; padding: 4px 6px; white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+/* four longer options (levels, say) in a narrow card: two by two; five or more are short numbers and stay in one row */
+@container (max-width: 340px) { .mk-tool > .seg:has(> :nth-child(4)):not(:has(> :nth-child(5))) { grid-auto-flow: row; grid-template-columns: 1fr 1fr; } }
+.mk-tool > .choice { align-self: flex-start; }
+.mk-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; width: 100%; }
+.mk-tools > .btn { width: 100%; height: auto; min-height: 34px; justify-content: center; padding: 5px 10px; white-space: normal; line-height: 1.2; text-align: center; }
+.mk-tools > .btn svg { flex: none; }
+.mk-tools > .btn.ghost { border: 2px dashed var(--line-2, var(--line)); color: var(--ink-2); }
+.mk-tools > .btn.ghost:hover { border-color: var(--edge); }
+/* two buttons a row in a narrow card: an odd one out at the end takes the whole row */
+@container (max-width: 430px) { .mk-tools > .btn:last-child:nth-child(odd):not(:first-child) { grid-column: 1 / -1; } }
+.mk-hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.mk-tool > .toggle { align-self: flex-start; }
 .mk-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .mk-bar .seg { flex: 1 1 auto; }
 .mk-filter { width: auto; min-width: 160px; flex: 0 1 220px; }
@@ -846,7 +883,6 @@ button.mk-row { cursor: pointer; }
 }
 .gs-make { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
 .gs-make .btn { flex: 1 1 auto; }
-.page-wrap.mk-wide { max-width: 1040px; }
 
 /* ---------- Tune: feel settings and the Sandbox (S.tuneSlider in js/shell/view.js) ---------- */
 .gs-feel { margin-top: 16px; }

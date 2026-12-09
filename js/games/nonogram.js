@@ -309,7 +309,7 @@
     }
     board.style.gridTemplateRows = `${Math.max(maxC * (fs + 2), 24)}px repeat(${n}, auto)`;
     const status = h('p', { class: 'pg-note ng-mk-status', 'aria-live': 'polite' });
-    const name = h('input', { class: 'input', value: d.name || '', maxlength: 24, placeholder: T('What is it? (shown when solved)', 'Wat is het? (zichtbaar na oplossen)'), 'aria-label': T('Name of the picture', 'Naam van het plaatje'),
+    const name = h('input', { class: 'input', value: d.name || '', maxlength: 24, placeholder: T('What is it?', 'Wat is het?'), 'aria-label': T('Name of the picture', 'Naam van het plaatje'),
       oninput: () => { d.name = name.value; ed.change(); } });
 
     const snap = () => { undo.push(d.cells.slice()); if (undo.length > 200) undo.shift(); };
@@ -365,19 +365,22 @@
     root.append(h('div', { class: 'ng-mk' },
       h('div', { class: 'ng-mk-main' }, board),
       h('div', { class: 'ng-mk-side' },
-        h('p', { class: 'pg-note' }, T('Tap or drag to draw your picture; the numbers follow by themselves. Red squares can flip, so more than one picture fits; yellow ones can only be found by trying.',
-          'Tik of sleep om je plaatje te tekenen; de getallen komen vanzelf. Rode vakjes kunnen omklappen, dan passen er meer plaatjes; gele zijn alleen door proberen te vinden.')),
-        status,
-        name,
-        h('div', { class: 'g-row' },
-          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+        ed.panel(T('Picture', 'Plaatje'),
+          status,
+          ed.hint(T('Tap or drag to draw your picture; the numbers follow by themselves. Red squares can flip, so more than one picture fits; yellow ones can only be found by trying.',
+            'Tik of sleep om je plaatje te tekenen; de getallen komen vanzelf. Rode vakjes kunnen omklappen, dan passen er meer plaatjes; gele zijn alleen door proberen te vinden.')),
+          ed.tools(
+            ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+            ed.btn(T('Invert', 'Omkeren'), () => edit(() => { d.cells = d.cells.map((x) => 1 - x); }), '', 'restart'),
+            ed.btn(T('Flip', 'Spiegel'), () => edit(() => { d.cells = range(NN).map((i) => d.cells[((i / n) | 0) * n + (n - 1 - (i % n))]); }), '', 'copy')),
           ed.toggle(T('Mirror', 'Spiegelen'), mirror, (x) => { mirror = x; ed.setSetting('mk-mirror', x); })),
-        h('div', { class: 'g-row' },
-          ed.btn(T('Invert', 'Omkeren'), () => edit(() => { d.cells = d.cells.map((x) => 1 - x); }), 'ghost', 'restart'),
-          ed.btn(T('Flip', 'Spiegel'), () => edit(() => { d.cells = range(NN).map((i) => d.cells[((i / n) | 0) * n + (n - 1 - (i % n))]); }), 'ghost', 'copy'),
-          // an example to start from: one of the built-in pictures, or random squares on 20×20
-          ed.btn(T('Example', 'Voorbeeld'), () => { const p = PICS[n] ? fromPic(n, App.rand(PICS[n].length)) : generate(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.cells = p.sol; }); }, 'ghost', 'bulb'),
-          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.cells = Array(NN).fill(0); }), 'ghost', 'x')))));
+        ed.panel(T('Name of the picture', 'Naam van het plaatje'), name,
+          ed.hint(T('The player only sees it once the puzzle is solved.', 'De speler ziet de naam pas na het oplossen.'))),
+        ed.panel(T('Start from an example', 'Begin met een voorbeeld'),
+          ed.tools(
+            // an example to start from: one of the built-in pictures, or random squares on 20×20
+            ed.btn(T('Example', 'Voorbeeld'), () => { const p = PICS[n] ? fromPic(n, App.rand(PICS[n].length)) : generate(n, App.makeRng(App.randomSeed())); if (p) edit(() => { d.cells = p.sol; }); }, '', 'bulb'),
+            ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.cells = Array(NN).fill(0); }), 'ghost', 'x'))))));
     render();
   }
   /** Gallery picture: the grid with its clue bars, not the picture itself (that would give it away). */
@@ -400,14 +403,16 @@
     summary: (d) => T(`${d.n}×${d.n} picture`, `Plaatje van ${d.n}×${d.n}`),
     thumb: thumbPicture,
     css: `
-    .ng-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .ng-mk-main { display: flex; justify-content: center; width: 100%; }
+    .ng-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .ng-mk-main { display: flex; justify-content: center; width: 100%; max-width: 520px; }
     .ng-mk-board { margin-inline: auto; }
     .ng .cl.ng-mk-amb { background: color-mix(in srgb, var(--p-red) 30%, var(--p-paper)); }
     .ng .cl.ng-mk-open { background: color-mix(in srgb, var(--p-yellow) 45%, var(--p-paper)); }
-    .ng-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 520px; }
-    .ng-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
-    .ng-mk-status { font-weight: 650; color: var(--ink-2); }
+    .ng-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 520px; }
+    .ng-mk-status { margin: 0; font: 850 15px/1.35 var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    @container mk-stage (min-width: 740px) {
+      .ng-mk { display: grid; grid-template-columns: minmax(0, 520px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 

@@ -256,17 +256,20 @@
     root.append(h('div', { class: 'sd-mk' },
       h('div', { class: 'sd-mk-main' }, board, pad),
       h('div', { class: 'sd-mk-side' },
-        h('p', { class: 'pg-note' }, T('Tap a square and enter the givens: the digits the player starts with. Red means a digit clashes; after the check, yellow squares can still go more than one way.',
-          'Tik op een vakje en vul de gegeven cijfers in: waarmee de speler begint. Rood betekent dat een cijfer botst; na de controle kunnen gele vakjes nog op meer manieren.')),
-        status,
-        h('div', { class: 'g-row' },
-          ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
-          ed.btn(T('Add a given', 'Cijfer erbij'), addGiven, '', 'bulb'),
-          ed.btn(T('Remove extra', 'Overbodige weg'), trim, 'ghost', 'erase')),
-        ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); }),
-        h('h4', { class: 'sd-mk-h' }, T('Start from a random sudoku', 'Begin met een willekeurige sudoku')),
-        h('div', { class: 'g-row' }, lvSeg, ed.btn(T('Random', 'Willekeurig'), random, '', 'restart'),
-          ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(0); }), 'ghost', 'x')))));
+        ed.panel(T('Givens', 'Gegeven cijfers'),
+          status,
+          ed.hint(T('Tap a square and enter the digits the player starts with. Red means a digit clashes; after the check, yellow squares can still go more than one way.',
+            'Tik op een vakje en vul de cijfers in waarmee de speler begint. Rood betekent dat een cijfer botst; na de controle kunnen gele vakjes nog op meer manieren.')),
+          ed.tools(
+            ed.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo'),
+            ed.btn(T('Add a given', 'Cijfer erbij'), addGiven, '', 'bulb'),
+            ed.btn(T('Remove extra', 'Overbodige weg'), trim, '', 'erase')),
+          ed.toggle(T('Show the solution', 'Toon de oplossing'), showSol, (x) => { showSol = x; ed.setSetting('mk-sol', x); render(); })),
+        ed.panel(T('Start from a random sudoku', 'Begin met een willekeurige sudoku'),
+          lvSeg,
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), random, '', 'restart'),
+            ed.btn(T('Clear', 'Wissen'), () => edit(() => { d.givens = Array(NN).fill(0); }), 'ghost', 'x'))))));
     render();
   }
   function thumbSudoku(d) {
@@ -291,15 +294,16 @@
     thumb: thumbSudoku,
     css: `
     .pad button.pen { outline: 3px solid var(--hi, #F2C641); outline-offset: -4px; }
-    .sd-mk { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .sd-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; }
+    .sd-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .sd-mk-main { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 470px; }
     .sd-mk-board { margin-inline: auto; }
-    .sd-mk-pad { width: min(100%, 470px); }
+    .sd-mk-pad { width: 100%; }
     .sd-mk-pad svg { width: 20px; height: 20px; }
-    .sd-mk-side { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 470px; }
-    .sd-mk-side .g-row { flex-wrap: wrap; justify-content: flex-start; }
-    .sd-mk-h { margin: 6px 0 0; font-size: 13px; color: var(--muted); font-weight: 650; }
-    .sd-mk-status { font-weight: 650; color: var(--ink-2); }
+    .sd-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .sd-mk-status { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    @container mk-stage (min-width: 740px) {
+      .sd-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     .sd .sd-mk-amb { background: color-mix(in srgb, var(--p-yellow) 55%, var(--p-paper)); }
     .sd .sd-mk-amb.sel { background: color-mix(in srgb, var(--p-yellow) 80%, var(--p-paper)); }
     .sd .sd-mk-sol { color: color-mix(in srgb, var(--ill-ink) 35%, var(--p-paper)); font-weight: 450; font-size: 85%; }

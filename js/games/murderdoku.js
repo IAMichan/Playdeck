@@ -747,15 +747,14 @@
     }
     const swatch = (r) => h('i', { class: 'mk-sw', style: { background: floorOf(d.rooms[r])[1] } });
     function renderTools() {
-      tools.replaceChildren();
       if (tab === 'rooms') {
-        tools.append(
-          h('p', { class: 'pg-note' }, T('Pick a room and paint its squares. Every room must be one piece of at least 2 squares.', 'Kies een kamer en schilder zijn vakjes. Elke kamer moet één geheel van minstens 2 vakjes zijn.')),
-          h('div', { class: 'mk-md-pal' }, d.rooms.map((name, r) => h('div', { class: 'mk-md-room' + (r === room ? ' on' : '') },
+        tools.replaceChildren(ed.panel(T('Rooms', 'Kamers'),
+          ed.hint(T('Pick a room and paint its squares. Every room must be one piece of at least 2 squares.', 'Kies een kamer en schilder zijn vakjes. Elke kamer moet één geheel van minstens 2 vakjes zijn.')),
+          h('div', { class: 'mk-md-pal mk-md-rooms' }, d.rooms.map((name, r) => h('div', { class: 'mk-md-room' + (r === room ? ' on' : '') },
             h('button', { class: 'mk-md-pick', 'aria-pressed': String(r === room), onclick: () => { room = r; renderTools(); renderBoard(); } }, swatch(r), rn(name)),
             h('select', { class: 'mk-md-rename', 'aria-label': T('Room', 'Kamer'), onchange: (e) => { d.rooms[r] = e.target.value; ed.change(); renderTools(); renderBoard(); } },
               ROOMS.filter((x) => x === name || !d.rooms.includes(x)).map((x) => h('option', { value: x, selected: x === name }, rn(x))))))),
-          h('div', { class: 'g-row' },
+          ed.tools(
             ed.btn(T('Add room', 'Kamer erbij'), () => {
               if (d.rooms.length >= N + 1) { App.toast(T('That is the maximum', 'Dat is het maximum')); return; }
               const next = ROOMS.find((x) => !d.rooms.includes(x));
@@ -767,47 +766,55 @@
               d.reg = d.reg.map((r) => (r === gone ? 0 : r)); ed.data.reg = d.reg;
               d.clues = d.clues.filter((cl) => !(['room', 'nroom'].includes(cl.t) && cl.k === gone)); ed.data.clues = d.clues;
               d.rooms.pop(); room = Math.min(room, d.rooms.length - 1); ed.change(); renderTools(); renderBoard();
-            }, 'ghost', 'x'),
+            }, 'ghost', 'x')),
+          ed.tools(
             ed.btn(T('New floor plan', 'Nieuwe plattegrond'), () => {
               let reg = null;
               for (let i = 0; i < 200 && !reg; i++) reg = regions(N, d.rooms.length);
               if (!reg) return;
               d.reg = reg; ed.data.reg = reg; ed.change(); renderBoard();
-            }, 'ghost', 'restart')));
+            }, '', 'restart'))));
       } else if (tab === 'furn') {
-        tools.append(
-          h('p', { class: 'pg-note' }, T('Tables, plants, bookcases and pianos block a square. Chairs, rugs and sofas can be stood on (and make good clues).', 'Tafels, planten, kasten en piano’s blokkeren een vakje. Op stoelen, tapijten en banken kun je staan (en ze geven goede aanwijzingen).')),
-          h('div', { class: 'mk-md-pal' }, Object.keys(FURN).map((k) => h('button', { class: 'mk-md-furn' + (k === furn ? ' on' : ''), 'aria-pressed': String(k === furn), title: T(FURN[k].en, FURN[k].de), onclick: () => { furn = k; renderTools(); } },
+        tools.replaceChildren(ed.panel(T('Furniture', 'Meubels'),
+          ed.hint(T('Tables, plants, bookcases and pianos block a square. Chairs, rugs and sofas can be stood on (and make good clues).', 'Tafels, planten, kasten en piano’s blokkeren een vakje. Op stoelen, tapijten en banken kun je staan (en ze geven goede aanwijzingen).')),
+          h('div', { class: 'mk-md-pal mk-md-furns' }, Object.keys(FURN).map((k) => h('button', { class: 'mk-md-furn' + (k === furn ? ' on' : ''), 'aria-pressed': String(k === furn), title: T(FURN[k].en, FURN[k].de), onclick: () => { furn = k; renderTools(); } },
             svg(FURN[k].art, null, '0 0 40 40'), h('span', null, T(FURN[k].en.replace(/^an? /, ''), FURN[k].de.replace(/^een /, ''))))).concat(
-            h('button', { class: 'mk-md-furn' + (furn === '_erase' ? ' on' : ''), onclick: () => { furn = '_erase'; renderTools(); } }, App.icon('erase'), h('span', null, T('Eraser', 'Gum'))))));
+            h('button', { class: 'mk-md-furn' + (furn === '_erase' ? ' on' : ''), 'aria-pressed': String(furn === '_erase'), onclick: () => { furn = '_erase'; renderTools(); } }, App.icon('erase'), h('span', null, T('Eraser', 'Gum')))))));
       } else if (tab === 'people') {
-        tools.append(
-          h('p', { class: 'pg-note' }, T('Pick a person and tap a square. One person per row and column; exactly one suspect shares the room of the victim (†): the murderer. Give them names of your own if you like.', 'Kies een persoon en tik op een vakje. Eén persoon per rij en kolom; precies één verdachte deelt de kamer met het slachtoffer (†): de dader. Geef ze gerust je eigen namen.')),
+        const placed = d.sol.filter((c) => c >= 0).length;
+        tools.replaceChildren(ed.panel(T('People', 'Personen'),
+          h('p', { class: 'mk-md-status' }, T(`${placed} of ${N} on the board`, `${placed} van ${N} op het bord`)),
+          ed.hint(T('Pick a person and tap a square. One person per row and column; exactly one suspect shares the room of the victim (†): the murderer. Give them names of your own if you like.', 'Kies een persoon en tik op een vakje. Eén persoon per rij en kolom; precies één verdachte deelt de kamer met het slachtoffer (†): de dader. Geef ze gerust je eigen namen.')),
           h('div', { class: 'mk-md-people' }, d.names.map((name, p) => {
             const input = h('input', { class: 'input', value: name, maxlength: 12, 'aria-label': T('Name', 'Naam'), oninput: () => { d.names[p] = input.value.trim(); ed.change(); renderBoard(); } });
             return h('div', { class: 'mk-md-person' + (p === person ? ' on' : '') },
               h('button', { class: 'mk-md-pick', 'aria-pressed': String(p === person), onclick: () => { person = p; renderTools(); } }, tile(name || '?', p === N - 1), d.sol[p] >= 0 ? App.icon('check') : null),
               input);
           })),
-          h('div', { class: 'g-row' }, ed.btn(T('Clear people', 'Personen wissen'), () => { d.sol.fill(-1); person = 0; ed.change(); renderTools(); renderBoard(); }, 'ghost', 'erase')));
+          ed.tools(ed.btn(T('Clear people', 'Personen wissen'), () => { d.sol.fill(-1); person = 0; ed.change(); renderTools(); renderBoard(); }, 'ghost', 'erase'))));
       } else if (tab === 'clues') {
         const pz = fromData(d), ready = validateCase(Object.assign({}, d, { clues: [] })).length === 0;
         const list = h('ol', { class: 'mk-md-clues' }, d.clues.map((cl, i) => h('li', null, h('span', null, clueText(pz, cl)),
           h('button', { class: 'icon-btn', 'aria-label': T('Remove clue', 'Aanwijzing weg'), onclick: () => { d.clues.splice(i, 1); ed.change(); renderTools(); } }, App.icon('x')))));
-        tools.append(
-          h('p', { class: 'pg-note' }, ready ? T('Clues must be true and together leave exactly one solution. Add them yourself, or let Playdeck fill in what is missing.', 'Aanwijzingen moeten kloppen en samen precies één oplossing overlaten. Voeg ze zelf toe, of laat Playdeck aanvullen wat er nog mist.')
+        const btns = ed.tools(
+          ed.btn(T('Add clue', 'Toevoegen'), () => ready && pickClue(pz), '', 'plus'),
+          ed.btn(T('Fill in', 'Aanvullen'), () => { if (!ready) return; d.clues = autoClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.sfx.good(); }, '', 'bulb'),
+          ed.btn(T('Remove unneeded', 'Overbodige weg'), () => { if (!ready) return; const before = d.clues.length; d.clues = trimClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.toast(T((before - d.clues.length) + ' removed', (before - d.clues.length) + ' weggehaald')); }, '', 'erase'));
+        btns.querySelectorAll('.btn').forEach((b) => { b.disabled = !ready; });
+        tools.replaceChildren(ed.panel(T('Clues', 'Aanwijzingen'),
+          h('p', { class: 'mk-md-status' }, T(`${d.clues.length} ${d.clues.length === 1 ? 'clue' : 'clues'}`, `${d.clues.length} ${d.clues.length === 1 ? 'aanwijzing' : 'aanwijzingen'}`)),
+          ed.hint(ready ? T('Clues must be true and together leave exactly one solution. Add them yourself, or let Playdeck fill in what is missing.', 'Aanwijzingen moeten kloppen en samen precies één oplossing overlaten. Voeg ze zelf toe, of laat Playdeck aanvullen wat er nog mist.')
             : T('First finish the rooms and the people; then you can add clues.', 'Maak eerst de kamers en de personen af; daarna kun je aanwijzingen toevoegen.')),
           d.clues.length ? list : null,
-          h('div', { class: 'g-row' },
-            ed.btn(T('Add clue', 'Aanwijzing toevoegen'), () => ready && pickClue(pz), '', 'plus'),
-            ed.btn(T('Fill in', 'Aanvullen'), () => { if (!ready) return; d.clues = autoClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.sfx.good(); }, '', 'bulb'),
-            ed.btn(T('Remove unneeded', 'Overbodige weg'), () => { if (!ready) return; const before = d.clues.length; d.clues = trimClues(d); ed.data.clues = d.clues; ed.change(); renderTools(); App.toast(T((before - d.clues.length) + ' removed', (before - d.clues.length) + ' weggehaald')); }, 'ghost', 'erase')));
-        tools.querySelectorAll('.g-row .btn').forEach((b) => { b.disabled = !ready; });
+          btns));
       } else if (tab === 'story') {
         d.story = d.story || { title: '', text: '' };
-        const ti = h('input', { class: 'input', value: d.story.title || '', maxlength: 60, placeholder: T('The case of the missing pearls', 'De zaak van de verdwenen parels'), oninput: () => { d.story.title = ti.value; ed.change(); } });
-        const tx = h('textarea', { class: 'input mk-textarea', maxlength: 400, rows: 4, placeholder: T('During the summer party, the butler found the victim in the library…', 'Tijdens het zomerfeest vond de butler het slachtoffer in de bibliotheek…'), oninput: () => { d.story.text = tx.value; ed.change(); } }, d.story.text || '');
-        tools.append(h('p', { class: 'pg-note' }, T('Optional: without a story Playdeck writes one. Don’t give away the murderer!', 'Optioneel: zonder verhaal schrijft Playdeck er een. Verraad de dader niet!')), ti, tx);
+        const ti = h('input', { class: 'input', id: 'mk-md-title', value: d.story.title || '', maxlength: 60, placeholder: T('The case of the missing pearls', 'De zaak van de verdwenen parels'), oninput: () => { d.story.title = ti.value; ed.change(); } });
+        const tx = h('textarea', { class: 'input mk-textarea', id: 'mk-md-text', maxlength: 400, rows: 5, placeholder: T('During the summer party, the butler found the victim in the library…', 'Tijdens het zomerfeest vond de butler het slachtoffer in de bibliotheek…'), oninput: () => { d.story.text = tx.value; ed.change(); } }, d.story.text || '');
+        tools.replaceChildren(ed.panel(T('Story', 'Verhaal'),
+          ed.hint(T('Optional: without a story Playdeck writes one. Don’t give away the murderer!', 'Optioneel: zonder verhaal schrijft Playdeck er een. Verraad de dader niet!')),
+          h('label', { class: 'mk-md-label', for: 'mk-md-title' }, T('Title', 'Titel')), ti,
+          h('label', { class: 'mk-md-label', for: 'mk-md-text' }, T('What happened', 'Wat er gebeurde')), tx));
       }
     }
     function clueText(pz, cl) {
@@ -831,7 +838,9 @@
       loose = res.solve && res.solve.count === 2 && res.solve.at ? res.solve.at : [];
       renderBoard();
     });
-    root.append(h('div', { class: 'g-row' }, tabs), h('div', { class: 'mk-md' }, h('div', { class: 'md-boardwrap mk-md-wrap' }, board), tools));
+    root.append(h('div', { class: 'mk-md' },
+      h('div', { class: 'mk-md-main' }, tabs, h('div', { class: 'md-boardwrap mk-md-wrap' }, board)),
+      tools));
     renderTools(); renderBoard();
   }
 
@@ -846,15 +855,22 @@
     summary: (d) => T(`${d.N}×${d.N} · ${d.N - 1} suspects · ${d.clues.length} clues`, `${d.N}×${d.N} · ${d.N - 1} verdachten · ${d.clues.length} aanwijzingen`),
     thumb: thumbCase,
     css: `
-    .mk-md { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    @media (min-width: 820px) { .mk-md { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; } }
-    .mk-md-wrap { grid-template-columns: 1fr; grid-template-rows: 1fr; width: min(100%, 460px); }
+    .mk-md { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .mk-md-main { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 470px; min-width: 0; }
+    .mk-md-wrap { grid-template-columns: 1fr; grid-template-rows: 1fr; width: 100%; }
     .mk-md-board { touch-action: none; }
     .mk-md-board .md-cell.mk-sel::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .7); pointer-events: none; z-index: 2; }
     .mk-md-board .md-cell.mk-loose::before { background: rgba(214, 69, 61, .28); }
-    .mk-md-tools { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 460px; }
+    .mk-md-tools { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    @container mk-stage (min-width: 740px) {
+      .mk-md { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .mk-md-status { margin: 0; font: 850 15px/1.35 var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .mk-md-label { margin: 2px 0 -4px; font: 800 12.5px/1.2 var(--round); color: var(--ink-2); }
     .mk-md-pal { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mk-md-room { display: flex; align-items: center; gap: 2px; border-radius: 10px; background: var(--surface-2); padding: 2px; }
+    .mk-md-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+    .mk-md-room { display: flex; align-items: center; justify-content: space-between; gap: 2px; min-width: 0; border-radius: 10px; background: var(--surface-2); padding: 2px; }
+    .mk-md-room .mk-md-pick { flex: 1; min-width: 0; justify-content: flex-start; }
     .mk-md-room.on, .mk-md-person.on { outline: 2px solid var(--ink); }
     .mk-md-pick { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
     .mk-md-rename { appearance: none; -webkit-appearance: none; width: 24px; height: 28px; border: 0; border-radius: 7px; color: transparent; cursor: pointer; font: inherit; font-size: 14px;
@@ -872,10 +888,11 @@
     .mk-md-person .mk-md-pick { padding: 2px; position: relative; }
     .mk-md-person .mk-md-pick > svg { position: absolute; right: -4px; top: -4px; width: 14px; height: 14px; color: var(--ok); background: var(--surface); border-radius: 50%; }
     .mk-md-person .input { height: 34px; padding: 0 8px; font-size: 14px; min-width: 0; }
-    .mk-md-clues { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-    .mk-md-clues li { padding: 2px 0; }
-    .mk-md-clues li > * { vertical-align: middle; }
-    .mk-md-clues .icon-btn { width: 28px; height: 28px; margin-left: 4px; }
+    .mk-md-clues { margin: 0; padding: 0; list-style: none; counter-reset: clue; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.35; }
+    .mk-md-clues li { counter-increment: clue; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 10px; background: var(--surface-2); }
+    .mk-md-clues li::before { content: counter(clue); flex: none; min-width: 14px; font: 850 13px var(--round); color: var(--muted); font-variant-numeric: tabular-nums; }
+    .mk-md-clues li > span { flex: 1; min-width: 0; }
+    .mk-md-clues .icon-btn { flex: none; width: 28px; height: 28px; }
     .mk-md-pick-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 50vh; overflow: auto; }
     .mk-md-pick-list .btn { justify-content: flex-start; text-align: left; white-space: normal; height: auto; padding: 8px 12px; }
     .mk-textarea { height: auto; padding: 10px 14px; resize: vertical; }

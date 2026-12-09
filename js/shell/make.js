@@ -215,7 +215,7 @@
     App.injectCss(game.id, game.css);
     if (game.create.css) App.injectCss(game.id + ':create', game.create.css);
 
-    const title = h('input', { class: 'input mk-title', value: d.title || '', maxlength: 40, placeholder: T('Name of your creation', 'Naam van je creatie'), 'aria-label': T('Name', 'Naam'),
+    const title = h('input', { class: 'input mk-title', id: 'mk-name', value: d.title || '', maxlength: 40, placeholder: T('Name of your creation', 'Naam van je creatie'),
       oninput: () => { d.title = title.value; changed(false); } });
     const stage = h('div', { class: 'stage mk-stage' });
     const checklist = h('ul', { class: 'mk-check', 'aria-live': 'polite' });
@@ -224,24 +224,33 @@
     const meter = h('i');
     const testBtn = h('button', { class: 'btn', onclick: () => { flush(); S.go('#/test/' + d.id); } }, icon('play'), T('Test', 'Testen'));
     const linkBtn = h('button', { class: 'btn', onclick: () => shareLink() }, icon('share'), T('Share link', 'Deel link'));
-    const pubBtn = h('button', { class: 'btn primary', onclick: () => publish() }, icon('globe'), T('Publish', 'Publiceren'));
+    const pubBtn = h('button', { class: 'btn primary lg block', onclick: () => publish() }, icon('globe'), T('Publish', 'Publiceren'));
     const pubNote = h('p', { class: 'pg-note mk-pubnote' });
 
+    // the workbench: the game's editor on the left, and beside it (below it on a phone) one card with the name, the
+    // check and what you can do with it once everything is fine
     S.page(root, T('Editor', 'Editor'), game.name, [
-      title,
-      stage,
-      h('div', { class: 'mk-panel' },
-        h('div', { class: 'mk-panel-head' }, h('h2', { class: 'pg-h' }, T('Check', 'Controle')), count, h('span', { class: 'mk-meter' }, meter)),
-        checklist,
-        oks,
-        h('div', { class: 'actions mk-actions' }, testBtn, linkBtn, pubBtn),
-        pubNote),
+      h('div', { class: 'mk-bench' },
+        stage,
+        h('aside', { class: 'mk-aside' },
+          h('section', { class: 'mk-box' },
+            h('div', { class: 'mk-box-game' }, S.gameIcon(game), h('div', null, h('small', null, KIND[game.create.check]()), h('b', null, game.name))),
+            h('label', { class: 'mk-label', for: 'mk-name' }, T('Name', 'Naam')),
+            title),
+          h('section', { class: 'mk-box mk-panel' },
+            h('div', { class: 'mk-panel-head' }, h('h2', { class: 'mk-label' }, T('Check', 'Controle')), count),
+            h('span', { class: 'mk-meter' }, meter),
+            checklist,
+            oks,
+            pubNote,
+            h('div', { class: 'mk-actions' }, pubBtn, h('div', { class: 'mk-actions-2' }, testBtn, linkBtn))))),
     ], {
       back: () => { flush(); S.go('#/make'); },
       actions: h('button', { class: 'icon-btn', 'aria-label': T('Delete draft', 'Concept verwijderen'), title: T('Delete', 'Verwijderen'), onclick: () => confirmDelete(d, () => S.go('#/make')) }, icon('x')),
     });
 
     root.querySelector('.page-wrap').classList.add('mk-wide'); // room for a board with its tools beside it
+    root.querySelector('.topbar').classList.add('mk-top');
     let ctx = null, saveT = null, checkT = null, last = null;
     const listeners = [];
     function mountEditor() {
@@ -256,6 +265,11 @@
         /** Replace all data (a new size, say) and rebuild the editor. */
         reset(data) { d.data = data; changed(true); mountEditor(); },
         onCheck(fn) { listeners.push(fn); if (last) fn(last); },
+        /* building blocks so every editor looks the same (css/shell.css, .mk-*):
+           panel: a card of tools with a small heading; tools: buttons in an even grid; hint: a line of explanation */
+        panel(heading, ...kids) { return h('section', { class: 'mk-tool' }, heading ? h('h3', { class: 'mk-tool-h' }, heading) : null, ...kids); },
+        tools(...btns) { return h('div', { class: 'mk-tools' }, ...btns); },
+        hint(text) { return h('p', { class: 'mk-hint' }, text); },
       });
       try { game.create.editor(stage, ed); }
       catch (e) { console.error('[Playdeck] create.editor of ' + game.id, e); stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T('The editor could not start.', 'De editor kon niet starten.')))); }
