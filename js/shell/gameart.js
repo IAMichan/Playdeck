@@ -310,6 +310,15 @@
     rot(0, 24, 40, card(17, 8.5, 14, 21, C.cream) + `<path d="${spade(24, 18.5)}" fill="${C.navy}" ${T}/>` + mini(spade(20, 12.6), 20, 12.6, C.navy)) +
     rot(24, 24, 40, card(17, 9, 14, 21, C.cream) + `<path d="${heart(24, 18.8)}" fill="${C.red}" ${T}/>` + mini(heart(20, 12.6), 20, 12.6, C.red));
 
+  /* Klaverjas: a fan of three cards, a big club on top and the trump marker. */
+  const club = (x, y, col) => `<g fill="${col}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"><path d="M${x} ${y + 1}l-1.8 5.6h3.6z"/>` +
+    `<circle cx="${x}" cy="${y - 3.4}" r="2.9"/><circle cx="${x - 3.1}" cy="${y + .6}" r="2.9"/><circle cx="${x + 3.1}" cy="${y + .6}" r="2.9"/></g>`;
+  A.klaverjassen = tile('cards') + shadow(24, 41, 15) +
+    rot(-22, 24, 40, cardBack(15, 9, 16, 23, C.navy)) +
+    rot(18, 24, 40, card(17, 9, 16, 23, C.cream) + `<path d="${heart(25, 19.5)}" fill="${C.red}" ${T}/>`) +
+    card(16, 11, 16, 24, C.cream) + club(24, 22, C.navy) +
+    `<circle cx="32" cy="11.5" r="3.4" fill="${C.yellow}" ${O}/>`;
+
   A.solitaire = tile('cards') + shadow(24, 41.5, 15) +
     rot(9, 24, 24, cardBack(14, 9, 21, 29, C.red)) +
     rot(-5, 24, 24, cardBack(13, 9.5, 21, 29, C.navy)) +
