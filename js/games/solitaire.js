@@ -152,13 +152,14 @@
         { target: '.sl-slot.stock', waitFor: 'draw', text: T('Tap the face-down pile at the top left to turn over a card.', 'Tik op de dichte stapel linksboven om een kaart om te draaien.') },
         { target: '.sl-felt', waitFor: 'move', text: T('In the columns you build down, alternating red and black. Tap a face-up card and it jumps to the best spot. Find a card that fits.', 'In de kolommen leg je aflopend, om en om rood en zwart. Tik op een open kaart en hij springt naar de beste plek. Zoek een kaart die past.') },
         { target: '.sl-felt', text: T('You can also drag a card, or a whole face-up run. Only a king may go on an empty column.', 'Je kunt een kaart ook slepen, of een hele open reeks. Op een lege kolom mag alleen een heer.') },
-        { target: '.sl-undo', text: T('Wrong move? Undo is always there. Now try to finish the game!', 'Verkeerde zet? Ongedaan maken kan altijd. Probeer het spel nu uit te spelen!') },
+        { target: '.tb-undo', text: T('Wrong move? Undo is always there. Now try to finish the game!', 'Verkeerde zet? Ongedaan maken kan altijd. Probeer het spel nu uit te spelen!') },
       ],
     },
     desc: T('Classic Klondike: build up every suit in order.', 'Klassiek Klondike: leg alle kaarten op volgorde per kleur.'),
     tags: 'solitaire klondike kaarten patience spider spin vegas',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: { hide: ['t'] }, undo: true,
     icon: '<rect x="4" y="3.5" width="11" height="15" rx="2"/><path d="M9 21h8.5a2 2 0 0 0 2-2V8"/><path d="M9.5 8.3c-1.4 1.2-2.3 2-2.3 3a1.3 1.3 0 0 0 2.3.8 1.3 1.3 0 0 0 2.3-.8c0-1-.9-1.8-2.3-3zM9.5 12v2"/>',
     bestLabel: (rec) => { const v = rec.get('rec:draw=1', null) ?? rec.get('rec:draw=3', null); return v != null ? App.fmtTime(v) : null; },
     help: T(
@@ -213,7 +214,7 @@
       let draw = spider ? 1 : +ctx.option('draw', 1);
       if (draw !== 1 && draw !== 3) draw = 1;
       // level goals
-      const L = level ? { goal: ctx.option('goal', 'solve'), n: +ctx.option('n', 0), limit: +ctx.option('limit', 0), deal: +ctx.option('deal', 0), maxMoves: +ctx.option('maxMoves', 0) } : null;
+      const L = level ? { goal: ctx.option('goal', 'solve'), n: +ctx.option('n', 0), limit: ctx.zen ? 0 : +ctx.option('limit', 0), deal: +ctx.option('deal', 0), maxMoves: ctx.zen ? 0 : +ctx.option('maxMoves', 0) } : null;
 
       const NC = spider ? 10 : 7, NF = spider ? 8 : 4, NCARD = spider ? 104 : 52;
       const suitOf = spider ? (kind === 'spider1' ? () => 0 : (id) => (((id / 13) | 0) % 2 ? 1 : 0)) : (id) => (id / 13) | 0;
@@ -273,8 +274,8 @@
         board.appendChild(el);
         return el;
       });
-      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), undo, 'sl-undo', 'undo');
-      const right = h('div', { class: 'g-row' }, undoBtn);
+      ctx.onUndo(undo);
+      const right = h('div', { class: 'g-row' });
       if (vegas) right.prepend(ctx.btn(T('Stop', 'Stoppen'), () => stopVegas(), 'ghost', 'flag'));
       const tools = h('div', { class: 'sl-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
 
@@ -346,7 +347,7 @@
         bar.set('m', S.moves);
         bar.set('f', spider ? runs() + '/8' : foundCount() + '/52');
         if (vegas) bar.set('v', S.vegas);
-        undoBtn.disabled = !history.length || busy || done;
+        ctx.canUndo(history.length > 0 && !busy && !done);
       }
       const foundCount = () => S.found.reduce((s, p) => s + p.length, 0);
       const runs = () => S.found.filter((p) => p.length).length;
@@ -584,7 +585,7 @@
       ctx.on(window, 'resize', () => { geom(); layout(); });
       ctx.keys((e) => {
         if (e.key === ' ' || e.key === 'd' || e.key === 'D') { e.preventDefault(); drawStock(); }
-        else if (e.key === 'u' || ((e.metaKey || e.ctrlKey) && e.key === 'z')) { e.preventDefault(); undo(); }
+        else if (e.key === 'u') { e.preventDefault(); undo(); }
       });
 
       root.append(bar, h('div', { class: 'g-row sl-kind' }, segs), h('div', { class: 'sl-felt' }, board), tools);

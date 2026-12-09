@@ -212,10 +212,12 @@
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
       profilesSection(root),
       App.profile.list().length > 1 ? section(T('Family leaderboard', 'Familieranglijst'), S.familyBoard(root)) : null,
+      S.seasonCard ? section(T('Season', 'Seizoen'), S.seasonCard()) : null, // js/shell/event.js
       section(T('Achievements', 'Prestaties'), achSummary(all, got)),
       rivals.length ? section(T('Rivals', 'Rivalen'), h('div', { class: 'rivals' }, rivals.map(([name, r]) => h('div', { class: 'rival' },
         h('b', null, name), h('span', { class: 'rv-score ' + (r.w > r.l ? 'win' : r.w < r.l ? 'lose' : '') }, r.w + ' – ' + r.l), h('small', null, Object.keys(r.games).map((g) => (App.byId[g] || {}).name).filter(Boolean).join(', ')))))) : null,
-      fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'rivals' }, fav.map(([id, x]) => App.byId[id] ? h('div', { class: 'rival', onclick: () => S.go('#/' + id), style: { cursor: 'pointer' } }, h('b', null, App.byId[id].name), h('span', { class: 'rv-score' }, x.played + '×'), h('small', null, x.wins + T(' won', ' gewonnen'))) : null))) : null,
+      fav.length ? section(T('Most played', 'Meest gespeeld'), h('div', { class: 'rivals' }, fav.map(([id, x]) => App.byId[id] ? h('div', { class: 'rival', onclick: () => { S.statsBack = '#/profile'; S.go('#/stats/' + id); }, style: { cursor: 'pointer' } }, h('b', null, App.byId[id].name), h('span', { class: 'rv-score' }, x.played + '×'), h('small', null, x.wins + T(' won', ' gewonnen'))) : null)),
+        h('button', { class: 'btn sm st-all', onclick: () => S.go('#/stats') }, icon('chart'), T('Statistics for every game', 'Statistieken van elk spel'))) : null,
     ]);
   };
   const stat = (l, v) => h('div', { class: 'stat' }, h('span', null, l), h('b', null, v));

@@ -47,6 +47,9 @@
     needs: 'object', // ids of other games whose file this game uses (e.g. ['chess']): loaded first (js/core/loader.js)
     data: 'object', // shared data files this game reads (js/data/<name>.js, e.g. ['dict-nl']): loaded first, into App.DATA
     tutorial: 'object', // { steps: [{ text, target?, waitFor? }], options?, seed? }: guided first round, see js/core/tutorial.js
+    zen: 'any', // true or { hide?: [bar keys] }: offers Zen (no timer shown, no fail state, no records), the game reads ctx.zen
+    undo: 'boolean', // true = the shell shows an Undo button (Ctrl/Cmd+Z) once the game calls ctx.onUndo(fn)
+    hints: 'any', // true or { max?, cost? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
@@ -123,6 +126,18 @@
     if (g.multiplayer != null && typeof g.multiplayer !== 'boolean') {
       if (typeof g.multiplayer !== 'object') errors.push('"multiplayer" must be true or { min?, max?, devicesOnly? }');
       else if ((g.multiplayer.min != null && g.multiplayer.min < 2) || (g.multiplayer.max != null && g.multiplayer.max < (g.multiplayer.min || 2))) errors.push('"multiplayer" min/max must be >= 2 with max >= min');
+    }
+    if (g.zen != null && g.zen !== true && g.zen !== false) {
+      if (typeof g.zen !== 'object' || (g.zen.hide != null && !(Array.isArray(g.zen.hide) && g.zen.hide.every((k) => typeof k === 'string')))) errors.push('"zen" must be true or { hide?: [bar item keys] }');
+      else for (const k of Object.keys(g.zen)) if (k !== 'hide') errors.push(`"zen" has an unknown field "${k}"`);
+    }
+    if (g.hints != null && g.hints !== true && g.hints !== false) {
+      if (typeof g.hints !== 'object') errors.push('"hints" must be true or { max?, cost? }');
+      else {
+        if (g.hints.max != null && !(Number.isInteger(g.hints.max) && g.hints.max > 0)) errors.push('"hints".max must be a whole number above 0');
+        if (g.hints.cost != null && typeof g.hints.cost !== 'string') errors.push('"hints".cost must be a short text, e.g. T(\'+30 s\', \'+30 s\')');
+        for (const k of Object.keys(g.hints)) if (k !== 'max' && k !== 'cost') errors.push(`"hints" has an unknown field "${k}"`);
+      }
     }
     return errors;
   };

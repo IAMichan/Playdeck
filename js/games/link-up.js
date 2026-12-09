@@ -399,6 +399,7 @@
     badge: T('New', 'Nieuw'),
     daily: true,
     score: { unit: 'moves', better: 'min' },
+    zen: { hide: ['m'] },
     icon: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6H14a4 4 0 0 1 4 4v5.6"/><circle cx="6" cy="17" r="1.6"/><path d="M6 15.4V11"/>',
     art: (function () {
       const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;

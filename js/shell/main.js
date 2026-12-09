@@ -23,10 +23,12 @@
      #/make[/<id>] · #/edit/<draft> · #/test/<draft> · #/gallery[/<id>] · #/c/<code> · #/play/<code> (Make & Gallery, see make.js)
      #/build[/<project>[/play]] (Build with AI: chat with an AI that makes a game, see js/builder/studio.js)
      #/welcome (welcome page, see welcome.js)
-     #/tournament · #/replay[/<code>|/local/<id>] (tournaments and replays, loaded on demand, see party.js) */
+     #/tournament · #/replay[/<code>|/local/<id>] (tournaments and replays, loaded on demand, see party.js)
+     #/event (weekly event and season, see event.js) · #/stats[/<id>] (statistics per game, see stats.js) */
   const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
     together: T('Together', 'Samen'), make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie'),
-    build: T('Build with AI', 'Bouwen met AI'), tournament: T('Tournament', 'Toernooi'), replay: T('Replay', 'Herhaling') };
+    build: T('Build with AI', 'Bouwen met AI'), tournament: T('Tournament', 'Toernooi'), replay: T('Replay', 'Herhaling'),
+    event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken') };
   Object.assign(TITLES, S.moreTitles); // screens that add their own routes (js/shell/packs.js)
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {

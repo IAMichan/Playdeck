@@ -422,6 +422,7 @@
     tags: 'picross griddler hanjie',
     daily: true,
     score: { unit: 'time', better: 'min' },
+    zen: true,
     icon: '<rect x="8" y="8" width="12.5" height="12.5" rx="1.5"/><path d="M3.5 9.5h2M3.5 13.5h2M3.5 17.5h2M10 3.5v2M14 3.5v2M18 3.5v2"/><rect x="10.5" y="10.5" width="3" height="3" fill="currentColor"/><rect x="14.5" y="14.5" width="3" height="3" fill="currentColor"/>',
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
     help: T(`<p>The numbers tell you how many consecutive squares in that row or column are filled, in that order. There is at least one empty square between two groups.</p>
@@ -469,7 +470,7 @@
       const fixed = isLevel || !!custom;
       const v = fixed ? 'std' : vOpt(ctx, 'var', 'std');
       const n = custom ? custom.n : isLevel ? lvOpt(ctx, 'size', 10) : ctx.option('size', 10);
-      const limit = custom ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
+      const limit = custom || ctx.zen ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : v === 'race' ? RACE[n] || 300 : 0;
       let picK = isLevel ? lvOpt(ctx, 'pic', -1) : -1;
       if (v === 'pic' && PICS[n]) { // preferably a picture you have not discovered yet
         const seen = ctx.stat('pics', []) || [], fresh = range(PICS[n].length).filter((k) => !seen.includes(n + ':' + k));

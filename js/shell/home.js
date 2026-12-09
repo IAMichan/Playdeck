@@ -264,6 +264,7 @@
       showExtras ? extra(h('div', { class: 'home-top' },
         todayCard(),
         h('div', { class: 'home-side' },
+          S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           S.tournamentAlert ? S.tournamentAlert() : null,
