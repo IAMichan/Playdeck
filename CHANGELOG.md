@@ -16,6 +16,15 @@ places to see what changed:
 
 ### Added
 
+- What players think: a thumbs up or down per game after a round and in the game's settings, with the totals for
+  everyone from 10 votes on ("87% like it") and a "Most liked" chip on the home screen; 1 to 5 stars and up to 3
+  quick tags for gallery creations (only after playing them), shown as average and count and sortable as "Best rated";
+  and a level of the week picked by the server from the gallery, featured on the home screen and in Make and the
+  gallery, with a +50 XP bonus the first time you finish it that week and a "Weekly regular" achievement. Votes cast
+  offline wait in a queue; without a server, or on an older one, everything stays hidden. New: `js/shell/votes.js`
+  and `css/votes.css` (loaded while idle after the start). **Server migration:** apply
+  `server/migrations/2026-12-ratings.sql` (sk_creation_rate, sk_game_vote, sk_game_votes, sk_level_week and the
+  rating columns in sk_gallery and sk_creation_get).
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
