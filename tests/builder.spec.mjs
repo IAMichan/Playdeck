@@ -153,6 +153,7 @@ test.describe('Build with AI', () => {
   });
 
   test('without a configured function the screen says so instead of failing', async ({ page }) => {
+    await page.route('**/js/config.js', (route) => route.fulfill({ body: CONFIG.replace("url: '/__ai'", "url: ''"), contentType: 'text/javascript' }));
     await open(page, '#/build');
     await expect(page.locator('.bd-warn')).toContainText(/not set up|nog niet ingesteld/);
     await expect(page.getByRole('button', { name: /^(Build it|Bouw het)$/ })).toBeDisabled();

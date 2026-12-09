@@ -49,7 +49,7 @@ const MAX_STEPS = 4;              // tool calls per request (a write, then at mo
 const MAX_TOKENS = 64000;
 const FIRST_BYTE_MS = 45 * 1000;  // a model that does not answer within this is skipped
 const IDLE_MS = 90 * 1000;        // nor one whose stream stays silent this long
-const DEADLINE_MS = 6 * 60 * 1000; // stop starting new steps after this
+const DEADLINE_MS = 3 * 60 * 1000; // stop starting new steps after this (Hosting stops a request after 300 s)
 const WINDOW_MS = 10 * 60 * 1000, PER_WINDOW = 30;
 const seen = new Map(); // ip -> timestamps (per isolate: best effort; sk_ai_take is the real limit)
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];

@@ -34,6 +34,8 @@ entrypoint = "index.js"
 # public: the app posts the chat of Build with AI here (js/config.js builder.url); every request carries the player's token
 access = "public"
 memory = 256
+# a large game takes minutes to write: set the time-out to 300 s (the most Hosting allows) once, with
+# `infaris-guard hosting functions update <id> --timeout 300` (dev push does not set it)
 
 [functions.game-builder.env]
 # public; the API keys (GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY, ANTHROPIC_API_KEY, each
