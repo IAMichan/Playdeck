@@ -108,7 +108,8 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Push and streak reminder | `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_reminder_set` | authenticated |
 | Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
 | Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_rate`, `sk_creation_report`, `sk_creations_mine` | authenticated |
-| Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_level_week`, `sk_level_week_pick` (a read-only helper the level of the week's insert policy calls, exposed like `sk_me`) | anon, authenticated |
+| Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_ai_game`, `sk_level_week`, `sk_level_week_pick` (a read-only helper the level of the week's insert policy calls, exposed like `sk_me`) | anon, authenticated |
+| AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` | authenticated |
 | Thumbs up or down per game | `sk_game_vote` | authenticated |
 | Votes per game for everyone | `sk_game_votes` | anon, authenticated |
 | Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
@@ -138,6 +139,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-groups.sql` | Groups with their own leaderboards: `sk_groups`, `sk_group_members`, `sk_xp_week` (XP at the start of each week, written by `sk_update_profile`) and the `sk_group_*` functions | Yes | No |
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
+| `2026-12-ai-gallery.sql` | Games made with Build with AI in the gallery: check kind `tested`, `sk_creation_html`, `sk_ai_keys`, `sk_ai_publish` (needs a ticket from the content check), `sk_ai_game`; AI game titles stay as checked | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
 | `2026-12-ratings.sql` | Stars and quick tags for gallery creations (`sk_creation_ratings`, `sk_creation_rate`, a "Best rated" sort and rating columns in `sk_gallery`, which is dropped and created again), the level of the week (`sk_level_weeks`, `sk_level_week`, `sk_level_week_pick`) and thumbs up or down per game (`sk_game_votes`, `sk_game_vote`, `sk_game_votes()`). Run after `2026-12-creations.sql` | Yes | No |
 
@@ -164,7 +166,7 @@ infaris-guard hosting functions secrets set <function> <NAME> --value-stdin
 |---|---|---|---|
 | `turn-push` | private, called by the schedule every minute | `DATA_URL`, `DATA_KEY` (the Data API URL and its publishable key, as in `js/config.js`) | `PUSH_TOKEN`, `VAPID_PRIVATE_JWK` |
 | `feedback` | public, called by the app | `INFARIS_API_URL`, `ALLOWED_ORIGINS` (comma-separated origins allowed to post) | `INFARIS_MAIL_KEY`, `FEEDBACK_TO` (comma-separated recipients) |
-| `game-builder` | public, called by the app with the player's token | `DATA_URL`, `DATA_KEY`, `ALLOWED_ORIGINS`, `MODELS` (optional JSON list), `CLOUDFLARE_ACCOUNT_ID`, `MODEL` (Claude, default `claude-opus-5-5`), `EFFORT` (default `high`), `FALLBACKS` (`default` or `off`) | at least one of `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` |
+| `game-builder` | public, called by the app with the player's token | `DATA_URL`, `DATA_KEY`, `ALLOWED_ORIGINS`, `MODELS` (optional JSON list), `CLOUDFLARE_ACCOUNT_ID`, `MODEL` (Claude, default `claude-opus-5-5`), `EFFORT` (default `high`), `FALLBACKS` (`default` or `off`) | `PUBLISH_SECRET` (for the gallery, see below), at least one of `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` |
 
 ### turn-push setup
 
@@ -245,6 +247,28 @@ sandboxed frame without network access (see `tools/headers.mjs`), and stays on t
    Content-Security-Policy in `index.html`. With an empty `builder.url` the app shows that Build with AI is not
    available, and this function is not needed.
 
+4. Publishing AI games in the gallery (optional). Before a game made with AI goes into the gallery the app runs
+   three tests: a test run in the sandbox (it starts, shows something, responds to taps and keys, no errors), the
+   maker played that version until `playdeck.gameOver`, and a content check here: the app sends
+   `{ review: true, html, title, lang }`, which costs one credit, and a model reads the game against the rules in
+   [`review.js`](functions/game-builder/review.js) (suitable from about 6 years old, no personal data, no network or
+   links, nothing deceptive). When it passes, the function returns a ticket, an HMAC over the file's SHA-256, the
+   user id and an expiry 15 minutes ahead; `sk_ai_publish` checks it with the same secret, so only a file that
+   passed, for that user, gets in. Both need the same random value; let the database make it and copy it to the
+   function through a pipe, so it never appears in a chat, the shell history, a migration file or this repository:
+
+   ```bash
+   DB=<databaseId>
+   infaris-guard hosting db sql $DB --write --yes \
+     --query "insert into sk_ai_keys (k, v) values ('publish', encode(gen_random_bytes(32), 'hex')) on conflict (k) do nothing"
+   infaris-guard hosting db sql $DB --json --query "select v from sk_ai_keys where k = 'publish'" \
+     | python3 -c "import json,sys; sys.stdout.write(json.load(sys.stdin)['rows'][0][0])" \
+     | infaris-guard hosting functions secrets set game-builder PUBLISH_SECRET --value-stdin
+   ```
+
+   Run `migrations/2026-12-ai-gallery.sql` first and expose `sk_ai_publish` and `sk_ai_game`. Without the secret the
+   app says that publishing is not set up. Rotating it only invalidates tickets of the last 15 minutes.
+
 The function needs streaming responses of a few minutes (a large game takes one to three minutes to write); it sends
 a comment line every 15 seconds so proxies keep the connection open. What players type, and a photo they add, goes to
 the AI provider that answers; the app says so on the start screen.
@@ -293,6 +317,12 @@ Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_ra
   changeable and removable through `sk_game_vote`, at most 60 an hour and 400 games per player). Anyone can read the
   totals (`sk_game_votes()`); the app shows them from 10 votes on. Game ids are only checked for their form: the app
   ignores ids it does not know.
+
+Games made with Build with AI are creations with `game = 'ai'` and `check_kind = 'tested'`; their HTML is in
+`sk_creation_html` (no direct access, read through `sk_ai_game`), `proof` holds what the app's tests found. Players
+can't insert these rows themselves: only `sk_ai_publish` does, with a ticket from the content check (see
+[game-builder setup](#game-builder-setup)). At most 5 a day per player; the same file from another player is
+refused (a remix must be changed first). Reports work the same as for other creations.
 
 ## Account and cloud
 

@@ -29,14 +29,18 @@
      { t: 'done', stop }                       finished
      { t: 'error', code }                      stopped: limit, busy, refused, too_long, upstream, ...
 
+   Before an AI game goes into the gallery the app asks { review: true, html, title, lang } (review.js): one credit,
+   an AI reads the code and texts, and only a game that passes gets a ticket for sk_ai_publish. Plain JSON, no stream.
+
    Variables:   DATA_URL, DATA_KEY (public, in infaris.toml), ALLOWED_ORIGINS, MODELS (see models.js),
                 CLOUDFLARE_ACCOUNT_ID, MODEL (the Claude model, default claude-opus-5-5), EFFORT (default high),
                 FALLBACKS ('default' or 'off')
    Secrets:     at least one of GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY,
-                ANTHROPIC_API_KEY; set each with:
+                ANTHROPIC_API_KEY; PUBLISH_SECRET for the gallery (the same value as sk_ai_keys 'publish'); set each with:
                 infaris-guard hosting functions secrets set game-builder <NAME> --value-stdin */
 import { coolDown, coolFor, configured, order, publicList } from './models.js';
 import { SYSTEM, SYSTEM_TEXT, TOOLS } from './prompt.js';
+import { makeTicket, review, userOf } from './review.js';
 
 export const LIMITS = {
   messages: 30,        // chat messages sent along (the app sends the most recent ones)
@@ -552,6 +556,8 @@ export async function handle(req, env, opts = {}) {
     return q.ok ? reply(200, { left: q.left, limit: q.limit, models: publicList(env) }) : reply(q.status, { error: q.error });
   }
 
+  if (body && body.review === true) return reviewRequest(body, env, token, req, reply, fetcher);
+
   const p = parse(body);
   if (!p.ok) return reply(400, { error: p.error });
   const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
@@ -585,6 +591,38 @@ export async function handle(req, env, opts = {}) {
     cancel() { open = false; abort.abort(); },
   });
   return new Response(stream, { status: 200, headers: { ...cors, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
+}
+
+/** Check the app's review request. Returns { ok: true, req } or { ok: false, error }. */
+export function parseReview(body) {
+  const html = typeof body.html === 'string' ? body.html : '';
+  if (!html) return { ok: false, error: 'invalid_body' };
+  if (html.length > LIMITS.html) return { ok: false, error: 'game_too_large' };
+  const title = typeof body.title === 'string' ? body.title.replace(/\s+/g, ' ').trim() : '';
+  if (title.length < 2 || title.length > 40) return { ok: false, error: 'title' };
+  return { ok: true, req: { html, title, lang: body.lang === 'nl' ? 'nl' : 'en' } };
+}
+
+/** { review: true }: the content check before publishing. A file that could not run in the sandbox fails before any
+    credit is spent; otherwise one credit, the AI's verdict, and a ticket when it passes. */
+async function reviewRequest(body, env, token, req, reply, fetcher) {
+  if (!env.PUBLISH_SECRET || env.PUBLISH_SECRET.length < 32) return reply(500, { error: 'not_configured' });
+  const p = parseReview(body);
+  if (!p.ok) return reply(400, { error: p.error });
+  const uid = userOf(token);
+  if (!uid) return reply(401, { error: 'auth' });
+  const problems = checkHtml(p.req.html);
+  if (problems.length) return reply(200, { ok: false, problems: [{ kind: 'technical', text: '' }] });
+  const ip = req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+  if (!allow(ip)) return reply(429, { error: 'rate_limited' });
+  const credit = await takeCredit(env, token, fetcher).catch(() => ({ ok: false, status: 502, error: 'quota_failed' }));
+  if (!credit.ok) return reply(credit.status, { error: credit.error });
+  const quota = { left: credit.left, limit: credit.limit };
+  let v = null;
+  try { v = await review(env, p.req, fetcher, req.signal); } catch (e) { console.error('game-builder review', String((e && e.stack) || e).slice(0, 300)); }
+  if (!v) return reply(503, { error: 'busy', ...quota });
+  if (!v.ok) return reply(200, { ok: false, problems: v.problems, ...quota });
+  return reply(200, { ok: true, ticket: await makeTicket(env.PUBLISH_SECRET, p.req.html, uid), ...quota });
 }
 
 export default {

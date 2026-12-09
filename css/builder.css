@@ -250,3 +250,45 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 
 @media (prefers-reduced-motion: reduce) { .bd-dots i { animation: none; opacity: .8; } }
 .bd-bar .icon-btn:disabled { opacity: .35; cursor: default; pointer-events: none; }
+
+/* publish in the gallery: three tests as a checklist (works, played, AI check), then a done view */
+.bd-pub-art { width: 44px; height: 44px; flex: none; }
+.bd-pub > .sub { margin: 0 0 14px; color: var(--ink-2); font-size: 14.5px; line-height: 1.45; }
+.bd-tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy-sm); overflow: hidden; }
+.bd-test { display: flex; align-items: flex-start; gap: 12px; padding: 12px 12px 12px 10px; }
+.bd-test + .bd-test, .bd-probe + .bd-test { border-top: 2px dashed var(--line); }
+.bd-test-ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border: 2px dashed var(--line); border-radius: 10px; color: var(--muted); background: var(--surface); }
+.bd-test-ic svg { width: 18px; height: 18px; }
+.bd-test.ok .bd-test-ic { border: 2px solid var(--edge); background: var(--p-green); color: #fff; box-shadow: var(--toy-sm); }
+.bd-test.fail .bd-test-ic { border: 2px solid var(--edge); background: var(--p-red); color: #fff; box-shadow: var(--toy-sm); }
+.bd-test.run .bd-test-ic { border: 2px solid var(--edge); background: var(--hi); color: var(--hi-ink); }
+.bd-test.run .bd-test-ic svg { animation: bd-pulse 1s ease-in-out infinite; }
+@keyframes bd-pulse { 50% { transform: scale(.8); opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .bd-test.run .bd-test-ic svg { animation: none; } }
+.bd-test-main { flex: 1; min-width: 0; padding-top: 5px; }
+.bd-test-main > b { display: block; font: 850 15.5px/1.25 var(--round); color: var(--ink); }
+.bd-test-main > p { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.bd-test.fail .bd-test-main > p { color: var(--ink-2); }
+.bd-test-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bd-test-act .btn svg { width: 15px; height: 15px; }
+.bd-problems { margin: 8px 0 0; padding: 0 0 0 18px; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+.bd-problems li + li { margin-top: 4px; }
+.bd-problems b { font-weight: 800; }
+/* the test run plays in a small visible frame (a hidden frame gets no animation frames) */
+.bd-probe { padding: 0 12px 12px 56px; }
+.bd-probe[hidden] { display: none; }
+.bd-probe-frame { display: block; width: 100%; height: 150px; border: 2px solid var(--edge); border-radius: 12px; background: #fff; pointer-events: none; }
+.bd-pub-name { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; }
+.bd-pub-name b { color: var(--ink); font-weight: 800; }
+.bd-pub-name .linkish { font-size: 13.5px; padding: 0 0 0 4px; }
+.bd-pub .bd-warn { margin-top: 12px; }
+.bd-pub .actions .btn svg { width: 17px; height: 17px; }
+.bd-pub-done { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 0; text-align: center; }
+.bd-pub-done .ui-art { width: 72px; height: 72px; margin-bottom: 6px; }
+.bd-pub-done b { font: 900 20px var(--round); }
+.bd-pub-done p { margin: 0; max-width: 34ch; color: var(--muted); font-size: 14px; line-height: 1.45; }
+/* the tests an AI game passed, as badges on its gallery page (js/shell/make.js) */
+.mk-tested { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+.mk-tested li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 6px; border: 2px solid var(--edge); border-radius: 999px; background: var(--surface);
+  font: 800 12px var(--round); color: var(--ink); }
+.mk-tested svg { width: 13px; height: 13px; color: var(--p-green); stroke-width: 3; }
