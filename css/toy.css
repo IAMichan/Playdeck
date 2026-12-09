@@ -184,6 +184,8 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .fav.on svg { filter: drop-shadow(0 1.5px 0 var(--edge)); }
 .recent-item { border-radius: 14px; }
 .foot { border-top: 2px dashed var(--line-2); }
+.foot-facts li { border: 2px solid var(--edge); box-shadow: var(--toy-sm); font-family: var(--round); font-weight: 800; color: var(--ink); }
+.foot-facts li::before { box-shadow: 0 0 0 1.5px var(--edge); }
 
 /* ---------- in a game ---------- */
 .stat { border-radius: 13px; box-shadow: var(--toy-sm); }
