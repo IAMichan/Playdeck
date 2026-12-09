@@ -7,6 +7,7 @@ for how to contribute.
 |---|---|---|
 | [game-contract.md](game-contract.md) | game makers | Every field of `App.register`, all of `ctx`, levels, board games, Make, languages, quality rules |
 | [multiplayer.md](multiplayer.md) | game makers | Ways to play together, the room engine, `ctx.multiplayer()`, Nearby, At your pace |
+| [game-packs.md](game-packs.md) | game makers | Community games outside the core: the pack format, its `ctx`, the protocol, the security model, limits, promoting a pack to core |
 | [architecture.md](architecture.md) | contributors | Startup order, a map of every file, routes, lazy loading, service worker, build, storage, online stack, security headers |
 | [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, test policy |
 | [releasing.md](releasing.md) | maintainers | CI workflows, required checks, how a change goes live, versions, releases and release notes |

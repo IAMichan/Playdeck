@@ -88,6 +88,8 @@ Then build the game in `mount(root, ctx)`. Everything you need:
 - [docs/game-contract.md](docs/game-contract.md): every field of `App.register`, all of `ctx`, levels, board games,
   Make, and the quality rules (house style, 360 px, keyboard and touch, `ctx.rng` for all randomness).
 - [docs/multiplayer.md](docs/multiplayer.md): `ctx.multiplayer()` and the room API for games on several devices.
+- [docs/game-packs.md](docs/game-packs.md): not sure yet whether your game belongs in the core? Make it a game pack in
+  `packs/<id>/` first; players can install it as a community game, and it can be promoted to core later.
 - Good examples: `js/games/tic-tac-toe.js` (a short board game), `js/games/murderdoku.js` (levels, daily, and a Make
   editor) and `js/games/escape-room.js` (2–6 devices with secret roles).
 

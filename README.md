@@ -258,6 +258,15 @@ and spends one daily credit per message; the app itself has no key. Players can 
 [`sandbox.html`](sandbox.html), a sandboxed frame without network access, and reports its score and errors back
 (one tap sends an error to the AI to fix). Setup: [server/README.md](server/README.md#game-builder-setup).
 
+### Community games (game packs)
+
+Try games that are not (yet) part of Playdeck: install a game pack from a file or an https address (or a
+`?pack=<address>` link) after a consent screen, and it appears under **Community games** on the home screen and keeps
+working offline. A pack runs in [`pack.html`](pack.html), a sandboxed frame with an opaque origin and no network: it
+can't see your progress, profiles, account or other games, and it gives only a little XP. Make one in `packs/<id>/`
+(`packs/example-dice/` is the example), try it with `npm start` and `?pack=http://localhost:3000/packs/<id>/`, and
+build it with `npm run pack <id>`. See [docs/game-packs.md](docs/game-packs.md), including how a pack becomes a core game.
+
 ## Languages
 
 English is the default; Dutch can be chosen in Settings. Every visible text is written as
@@ -356,6 +365,7 @@ JWT auth with anonymous accounts. Step by step: **[docs/self-hosting.md](docs/se
 |---|---|
 | [docs/game-contract.md](docs/game-contract.md) | the game contract, `ctx`, levels, board games, Make, languages, quality rules |
 | [docs/multiplayer.md](docs/multiplayer.md) | ways to play together, the room engine, Nearby, At your pace |
+| [docs/game-packs.md](docs/game-packs.md) | community games: making a pack, its `ctx`, the security model, promoting it to core |
 | [docs/architecture.md](docs/architecture.md) | every file, startup, routes, lazy loading, offline, build, online stack |
 | [docs/testing.md](docs/testing.md) | checks, Playwright projects and tags, helpers, test policy |
 | [docs/releasing.md](docs/releasing.md) | CI, deploys, versions and release notes |

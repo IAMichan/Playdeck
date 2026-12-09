@@ -60,6 +60,11 @@ In scope:
   names, room messages, duel codes, share links or creations from the gallery, problems in the service worker cache,
   or the sign-in flow (`js/core/cloud.js`, `js/shell/login.js`).
 - **Headers and the Content-Security-Policy**: the CSP in `index.html` and the headers from `tools/headers.mjs`.
+- **Community games (game packs)**: the isolation of `pack.html` and `pack-fetch.html` (sandboxed frames with their
+  own CSP) and the checks in `js/packs/` ([docs/game-packs.md](docs/game-packs.md#security-model)), for example a pack
+  that reads or changes Playdeck's storage, profiles, account, cookies or another pack's data, runs code in Playdeck's
+  origin, reaches the network, gets past the message checks or earns more than the documented XP. What a pack shows
+  inside its own frame, and packs that are merely bad or rude games, are out of scope: players install them on purpose.
 - **The online features**: the database rules in `server/schema.sql` (Row Level Security, grants,
   `SECURITY INVOKER`/`SECURITY DEFINER` functions, secret and token handling), for example reading or changing another
   player's data, rooms, games, cloud data or creations.

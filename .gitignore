@@ -8,3 +8,6 @@ test-results/
 # link to Hosting (infaris-guard hosting dev link)
 .infaris/
 js/games/meta.js
+
+# built community game packs (npm run pack <id>)
+packs/*/dist/

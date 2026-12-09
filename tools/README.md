@@ -10,6 +10,7 @@ the published site.
 | [`build.mjs`](build.mjs) | `npm run build` or `node tools/build.mjs` | Copies only the site files into `dist/` and writes the generated files (see below). This is what Infaris Hosting runs and publishes |
 | [`check.mjs`](check.mjs) | `npm run check` or `node tools/check.mjs` | Pre-pull-request checks: syntax, registry vs. game files, credits fields, offline precache, lazy loading, `needs`/`data`, performance budget, repository values of `sw.js`, a static page per game and language with a unique title, `help` limited to the allowed HTML, a label and colour per category, the games list and counts in `README.md`. Changes no files |
 | [`new-game.mjs`](new-game.mjs) | `npm run new-game` (asks a few questions) or `node tools/new-game.mjs <id> "<Name>" <category> ["<Dutch name>"] [--multiplayer \| --board] [--by <user>] [--start]` | Creates `js/games/<id>.js` from a working template, adds it to `js/games/registry.js`, updates `README.md` and can open the app on the new game |
+| [`pack.mjs`](pack.mjs) | `npm run pack <id> [-- --check]` or `npm run pack -- --file <path>` | Builds a community game from `packs/<id>/` (`manifest.json` + `game.js`) into `packs/<id>/dist/<id>.pack.json`, or only checks it, with the same rules as the app (`js/packs/rules.js`). See [docs/game-packs.md](../docs/game-packs.md) |
 | [`readme.mjs`](readme.mjs) | `npm run readme` or `node tools/readme.mjs [--check]` | Generates the games badge, the counts and the Games table in `README.md` from the games |
 | [`version.mjs`](version.mjs) | `node tools/version.mjs` | Prints the service worker cache version: a hash of all site files (`pd-…`). Used by the build, the dev server and the Live workflow |
 | [`hashes.mjs`](hashes.mjs) | `node tools/hashes.mjs` | One hash per file of the offline cache, which the build writes into `sw.js` (`HASHES`) so an update only downloads changed files. Run on its own it prints them |
@@ -34,6 +35,7 @@ These are generated at build and serve time and are never committed, so pull req
 | `robots.txt` | `seo.mjs` | absent |
 | static game pages, `404.html`, `sitemap.xml`, `llms.txt` | `pages.mjs` | absent |
 | `_headers`, `.well-known/security.txt` | `headers.mjs` | absent |
+| `packs/<id>/dist/<id>.pack.json` | `pack.mjs` | absent (`.gitignore`); `packs/` is never part of the build |
 
 The artwork in `icons/` and `js/shell/uiart.js` is generated too, but committed: regenerate it with `npm run icons`
 and `npm run og` when the logo or the games change a lot.

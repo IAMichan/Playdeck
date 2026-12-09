@@ -1,0 +1,14 @@
+{
+  "id": "example-dice",
+  "name": { "en": "Pig Dice", "nl": "Varkensdobbelen" },
+  "desc": {
+    "en": "Roll as long as you dare, but a 1 wipes your turn. Reach 50 points within 10 turns.",
+    "nl": "Gooi zo lang je durft, maar een 1 wist je beurt. Haal 50 punten binnen 10 beurten."
+  },
+  "cat": "board",
+  "version": "1.0.0",
+  "author": "Playdeck example",
+  "license": "MIT",
+  "homepage": "https://github.com/IAMichan/playdeck/tree/main/packs/example-dice",
+  "icon": "🎲"
+}
