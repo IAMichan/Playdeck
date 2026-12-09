@@ -8,7 +8,8 @@ const setDisplay = (page, v) => page.addInitScript((v) => localStorage.setItem('
 
 async function openSettings(page) {
   await page.locator('.topbar .icon-btn[aria-label="Settings"]').click();
-  await expect(page.locator('.modal [data-display="cb"]')).toBeVisible();
+  await expect(page).toHaveURL(/#\/settings$/);
+  await expect(page.locator('.page [data-display="cb"]')).toBeVisible();
 }
 
 test('every setting applies at once and survives a reload', async ({ page }) => {
@@ -18,7 +19,7 @@ test('every setting applies at once and survives a reload', async ({ page }) => 
   const bodySize = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.brand')).fontSize));
   const muted = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--muted').trim());
   await openSettings(page);
-  const m = page.locator('.modal');
+  const m = page.locator('.page');
   await m.locator('[data-display="cb"] label.toggle').click();
   await m.locator('[data-display="contrast"] label.toggle').click();
   await m.locator('[data-display="text"] button[data-v="3"]').click();
@@ -149,13 +150,13 @@ test.describe('largest text on a 360 px phone', () => {
       const wide = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(await wide(), 'home').toBeLessThanOrEqual(1);
       await page.evaluate(() => App.shell.openSettings());
-      await expect(page.locator('.modal [data-display="text"]')).toBeVisible();
+      await expect(page.locator('.page [data-display="text"]')).toBeVisible();
       expect(await wide(), 'settings').toBeLessThanOrEqual(1);
-      const box = await page.locator('.modal').evaluate((m) => ({ over: m.scrollWidth - m.clientWidth, right: m.getBoundingClientRect().right }));
-      expect(box.over, 'settings dialog').toBeLessThanOrEqual(1);
+      const box = await page.locator('.page-wrap').evaluate((m) => ({ over: m.scrollWidth - m.clientWidth, right: m.getBoundingClientRect().right }));
+      expect(box.over, 'settings page').toBeLessThanOrEqual(1);
       expect(box.right).toBeLessThanOrEqual(360);
-      // every row stays inside the dialog
-      const rows = await page.locator('.modal .settings-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).map((r) => r.textContent.slice(0, 40)));
+      // every row stays inside the page
+      const rows = await page.locator('.page .settings-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).map((r) => r.textContent.slice(0, 40)));
       expect(rows).toEqual([]);
       // and a game with a score bar (its labels must not push past the edge)
       await page.goto('./#/solitaire');
@@ -260,8 +261,8 @@ test('no keep-screen-on button where the browser has no wake lock', async ({ pag
   await expect(page.locator('.game-top .icon-btn[aria-label="How to play"]')).toBeVisible();
   await expect(page.locator('.wake-btn')).toHaveCount(0);
   await page.evaluate(() => App.shell.openSettings());
-  await expect(page.locator('.modal [data-display="cb"]')).toBeVisible();
-  await expect(page.locator('.modal [data-display="wake"]')).toHaveCount(0);
+  await expect(page.locator('.page [data-display="cb"]')).toBeVisible();
+  await expect(page.locator('.page [data-display="wake"]')).toHaveCount(0);
 });
 
 test('high contrast looks right in light and dark', async ({ page }) => {
