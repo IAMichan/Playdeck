@@ -42,15 +42,18 @@
     "build": "node tools/build.mjs",
     "icons": "node tools/icons.mjs",
     "check": "node tools/check.mjs",
+    "doctor": "node tools/doctor.mjs",
     "new-game": "node tools/new-game.mjs",
     "readme": "node tools/readme.mjs",
     "lint": "biome lint .",
     "test": "playwright test",
+    "test:a11y": "playwright test tests/a11y.spec.mjs --project=chromium",
     "test:live": "BASE_URL=https://playdeck.infaris.app playwright test --project=chromium-live",
     "ci": "node tools/check.mjs && biome ci . && playwright test",
     "og": "node tools/og.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.2"
   }

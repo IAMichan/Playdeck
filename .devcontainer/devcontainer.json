@@ -1,0 +1,23 @@
+{
+  "name": "Playdeck",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "postCreateCommand": "npm ci && npx playwright install --with-deps chromium && node tools/doctor.mjs --no-port",
+  "waitFor": "postCreateCommand",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "Playdeck (npm start)", "onAutoForward": "openPreview" },
+    "4173": { "label": "Playwright test server", "onAutoForward": "silent" }
+  },
+  "customizations": {
+    "codespaces": {
+      "openFiles": ["CONTRIBUTING.md"]
+    },
+    "vscode": {
+      "extensions": ["biomejs.biome", "ms-playwright.playwright", "editorconfig.editorconfig"],
+      "settings": {
+        "biome.enabled": true,
+        "playwright.reuseBrowser": true
+      }
+    }
+  }
+}

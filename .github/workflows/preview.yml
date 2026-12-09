@@ -1,0 +1,84 @@
+name: Preview build
+
+# Every pull request, also from a fork: build dist/ exactly as Infaris Hosting does and attach it to the run as an
+# artifact, with a job summary that says how to try the pull request locally. Infaris Hosting posts its own preview
+# link on pull requests it builds; this works for every pull request and needs no secrets (see docs/releasing.md).
+# Deliberately `pull_request`, never `pull_request_target`: the code of the pull request runs without any token
+# that can write, and without secrets.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Preview build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      # tools/build.mjs needs no npm install
+      - name: Build dist/
+        run: node tools/build.mjs && test -f dist/index.html
+      - name: Add a README to the artifact
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          cat > PREVIEW.md <<EOF
+          # Playdeck preview of pull request #${PR}
+
+          dist/ is the site exactly as Infaris Hosting would publish it. Serve it from the root of a local address:
+
+              npx serve dist                 # http://localhost:3000
+              python3 -m http.server -d dist # http://localhost:8000 (no 404 page)
+
+          Use localhost: service workers (offline play) only run there or over HTTPS.
+          Testing several builds? Use a private window or clear the site data in between, so an older service
+          worker does not serve you the previous build.
+
+          Or skip the download and run the pull request from source (needs git and the GitHub CLI):
+
+              gh pr checkout ${PR} && npm start
+          EOF
+      - name: Upload artifact
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playdeck-pr-${{ github.event.pull_request.number }}
+          path: |
+            dist/
+            PREVIEW.md
+          include-hidden-files: true
+          retention-days: 7
+      - name: Job summary
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+          URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Try pull request #${PR}"
+            echo
+            echo "From source, in a clone of the repository (needs the GitHub CLI):"
+            echo
+            echo '```bash'
+            echo "gh pr checkout ${PR} && npm start   # http://localhost:3000"
+            echo '```'
+            echo
+            echo "Or the built site: [download playdeck-pr-${PR}](${URL}) (dist/ and PREVIEW.md), or in one command:"
+            echo
+            echo '```bash'
+            echo "gh run download ${RUN} -R ${REPO} -n playdeck-pr-${PR} -D playdeck-pr-${PR} && npx serve playdeck-pr-${PR}/dist"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

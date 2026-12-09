@@ -9,6 +9,7 @@ Version tags are optional snapshots on top of that, with release notes and a dow
 | --- | --- | --- |
 | [CI](../.github/workflows/ci.yml) | every push to `main` and every pull request | Job **Controle en lint**: `node tools/check.mjs`, Biome, and a test build of `dist/`. Jobs **Tests (chromium)** and **Tests (webkit-mobile)**: all Playwright tests on desktop Chrome and on an iPhone profile in WebKit |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and publishes `dist/` once the required checks have passed; every pull request gets a preview link |
+| [Preview build](../.github/workflows/preview.yml) | every pull request, also from forks | Job **Preview build**: `node tools/build.mjs`, uploads `dist/` with a `PREVIEW.md` as the artifact `playdeck-pr-<number>` (kept 7 days) and writes a job summary with how to try the pull request locally. Not a required check |
 | [Live](../.github/workflows/live.yml) | after CI succeeds on `main`, every 6 hours, by hand | Waits until the new version is live, then runs the `chromium-live` tests against https://playdeck.infaris.app |
 | [CodeQL](../.github/workflows/codeql.yml) | push to `main`, pull request, weekly | Job **Security analysis**: static analysis of the JavaScript and of the workflows |
 | [Scorecard](../.github/workflows/scorecard.yml) | push to `main`, weekly | OpenSSF Scorecard of the project's security practices |
@@ -35,7 +36,7 @@ blocks every deploy.
 
 ## How a change goes live
 
-1. A pull request runs CI and gets a preview link from Infaris Hosting.
+1. A pull request runs CI and gets a preview link from Infaris Hosting (see [Pull request previews](#pull-request-previews)).
 2. The maintainer reviews and merges it into `main` (see [GOVERNANCE.md](../GOVERNANCE.md)).
 3. CI runs again on `main`. When the required checks pass, Infaris Hosting builds `dist/` and deploys it.
 4. The Live workflow waits until `sw.js` on the live site carries the new cache version, then tests the live site.
@@ -43,6 +44,33 @@ blocks every deploy.
    downloaded.
 
 Rolling back is a revert pull request; Infaris Hosting can also roll back to a previous release.
+
+## Pull request previews
+
+There are three ways to see a pull request running, from least to most effort for the reviewer:
+
+| Option | Where | Works for | Needs |
+|---|---|---|---|
+| **Infaris Hosting preview** | a link that Infaris Hosting posts on the pull request | pull requests that Infaris Hosting builds | the Hosting Git integration of the production site; configured on Hosting, nothing in this repository |
+| **Preview build artifact** | the [Preview build](../.github/workflows/preview.yml) run of the pull request: job summary and artifact `playdeck-pr-<number>` | every pull request, also from forks | the GitHub CLI or a browser download, then `npx serve dist` (any static server on `localhost` works) |
+| **From source** | your own checkout | everything | `gh pr checkout <number> && npm start` |
+
+The job summary of every Preview build run has both commands ready to copy, for example:
+
+```bash
+gh pr checkout 123 && npm start                                   # from source
+gh run download <run-id> -R IAMichan/playdeck -n playdeck-pr-123 -D playdeck-pr-123 && npx serve playdeck-pr-123/dist
+```
+
+Why not a hosted preview for every fork? Deploying needs a token, and GitHub gives pull requests from forks no secrets
+on `pull_request`. The alternative, `pull_request_target`, runs with secrets in the context of the base repository,
+and building a fork's code there would hand that code the token. The Preview build therefore stays on `pull_request`
+with read-only permissions, and any hosted preview comes from Infaris Hosting, which builds outside GitHub Actions.
+
+A served artifact behaves like production, with two differences: `npx serve` does not send the security headers from
+`dist/_headers` (the Content-Security-Policy still applies through the `<meta>` tag), and the online features may not
+work from `localhost`, because the bundled key is meant for `playdeck.infaris.app` (see
+[self-hosting.md](self-hosting.md)). Everything else, including offline play, works.
 
 ## Versions and releases
 

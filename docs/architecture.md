@@ -116,6 +116,7 @@ js/shell/                  screens
 js/vendor/                 qrcode.js (MIT) and jsqr.js (Apache-2.0), unmodified third-party code
 server/                    database schema, migrations and edge functions for the online part (server/README.md)
 tests/                     Playwright end-to-end tests (docs/testing.md)
+.devcontainer/             dev container for GitHub Codespaces and VS Code (Node 22, dev tools, Chromium)
 tools/                     dev, build and check scripts without dependencies (tools/README.md)
 docs/                      this documentation
 ```

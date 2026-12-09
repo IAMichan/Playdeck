@@ -170,11 +170,17 @@ git clone https://github.com/IAMichan/playdeck.git && cd playdeck
 npm start                                # http://localhost:3000
 ```
 
+**Or in the browser, with nothing to install:**
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/IAMichan/playdeck?quickstart=1)
+The dev container ([`.devcontainer/`](.devcontainer/devcontainer.json)) has Node.js 22, the dev tools and Chromium for
+the tests ready; run `npm start` and open the forwarded port 3000.
+
 **Check and test** (the dev tools are the only dependencies):
 
 ```bash
 node tools/check.mjs                     # syntax, registry, credits, offline cache, performance budget
 npm ci                                   # Biome and Playwright
+npm run doctor                           # is everything in place? prints a fix for what isn't
 npm run lint                             # Biome
 npx playwright install chromium webkit   # once
 npm test                                 # Playwright: every game on desktop Chrome and an iPhone profile (WebKit)
@@ -322,6 +328,7 @@ crawlable pages from the games themselves:
 | --- | --- | --- |
 | [CI](.github/workflows/ci.yml) | every pull request and push to `main` | `check.mjs`, Biome, a test build, and Playwright: all games on desktop (Chromium) and iPhone (WebKit), a Nearby match between two browsers without internet, offline mode |
 | Deploy | merge to `main` | Infaris Hosting runs `node tools/build.mjs` and deploys `dist/` once CI is green (check, Chromium and WebKit); every pull request gets a preview link |
+| [Preview build](.github/workflows/preview.yml) | every pull request, also from forks | builds `dist/` and attaches it to the run, with a one-line way to try the pull request locally |
 | [Live](.github/workflows/live.yml) | after every deploy and every 6 hours | waits until the new version is live and tests https://playdeck.infaris.app |
 | [CodeQL](.github/workflows/codeql.yml) | push, pull request, weekly | security analysis of the JavaScript and the workflows |
 | [Scorecard](.github/workflows/scorecard.yml) | push to `main`, weekly | OpenSSF security score of the project |
@@ -361,7 +368,8 @@ issue before a new game or a large change, keep all randomness in `ctx.rng`, wri
 `App.T`, add no external requests, and run `node tools/check.mjs` before you open a pull request.
 
 Looking for a place to start? See the issues labelled
-[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue).
+[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue) and the starter tasks in
+[docs/good-first-issues.md](docs/good-first-issues.md).
 
 ## Community and support
 

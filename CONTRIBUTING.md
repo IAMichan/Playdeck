@@ -3,7 +3,8 @@
 Great that you want to help! New games, levels, improvements, translations, tests, docs and bug fixes are all welcome.
 This page explains how to get set up and what a good pull request looks like.
 
-**Contents:** [Ways to contribute](#ways-to-contribute) · [Before you start](#before-you-start) · [Setup](#setup) ·
+**Contents:** [Ways to contribute](#ways-to-contribute) · [Your first contribution](#your-first-contribution) ·
+[Before you start](#before-you-start) · [Setup](#setup) ·
 [Project layout](#project-layout) · [A new game](#a-new-game) · [Improving an existing game](#improving-an-existing-game) ·
 [Content and assets](#content-and-assets) · [Languages](#languages) · [Tests and lint](#tests-and-lint) ·
 [Opening a pull request](#opening-a-pull-request) · [Review, merge and deploy](#review-merge-and-deploy) ·
@@ -21,6 +22,18 @@ This page explains how to get set up and what a good pull request looks like.
   [help wanted](https://github.com/IAMichan/playdeck/labels/help%20wanted). Say in the issue that you're on it, so
   nobody else starts the same work.
 
+## Your first contribution
+
+New here? [docs/good-first-issues.md](docs/good-first-issues.md) lists small, well-scoped tasks: an accessibility fix in
+one game, keyboard support, achievements, a missing test or a docs gap. Each one names the files to look at and when
+it is done. The maintainer turns them into issues labelled
+[good first issue](https://github.com/IAMichan/playdeck/labels/good%20first%20issue); comment on the one you pick, so
+nobody else starts the same work.
+
+The quickest way to start is a [Codespace](https://codespaces.new/IAMichan/playdeck?quickstart=1) (see [Setup](#setup)):
+no installs, and the tests run in it. A typical first pull request touches one game file and
+`tests/a11y-allowlist.mjs` or one spec, and is reviewed within a week.
+
 ## Before you start
 
 - **New game or large change?** Open an issue first (New game form, or the idea form). A short discussion avoids two
@@ -35,9 +48,16 @@ Requirements: [Node.js](https://nodejs.org) 22 or newer and git.
 
 ```bash
 git clone https://github.com/IAMichan/playdeck.git && cd playdeck   # or your fork
-npm ci                      # dev tools only: Biome and Playwright
+npm ci                      # dev tools only: Biome, Playwright and axe-core
+npm run doctor              # checks Node, the dev tools, the Playwright browsers and the ports; prints fixes
 npm start                   # http://localhost:3000
 ```
+
+**No local setup?** [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/IAMichan/playdeck?quickstart=1)
+opens the repository (or your fork: open the Codespace from your fork's Code button) in a browser-based VS Code with
+Node.js 22, the dev tools, Chromium for the tests and the Biome and Playwright extensions installed. Run `npm start`;
+port 3000 opens as a preview. The same setup works locally in VS Code with the Dev Containers extension
+([`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json)).
 
 The app itself has no build step and no dependencies: plain JavaScript files in the browser. `npm start` runs
 `tools/serve.mjs`, a small server that behaves like the production host and generates the cache version, the game
@@ -159,6 +179,7 @@ node tools/check.mjs                                   # syntax, registry, credi
 npm run lint                                           # Biome (CI runs: npx biome ci .)
 npx playwright install chromium webkit                 # once
 npx playwright test --project=chromium                 # all tests in Chromium
+npm run test:a11y                                      # accessibility checks (axe) of the shell and every game
 npx playwright test --project=webkit-mobile            # all tests on an iPhone profile in WebKit (Safari)
 npx playwright test tests/daily.spec.mjs               # one file
 npx playwright test tests/games.spec.mjs -g "sudoku"   # one test by name
@@ -169,6 +190,9 @@ npm run ci                                             # check + Biome + all tes
 - Every game gets a smoke test for free. **New behaviour** (a mode, the editor, the online part, a shell screen)
   **needs a spec** in `tests/`; a bug fix preferably comes with a test that fails without it.
 - Tests run against `tools/serve.mjs` on port 4173 and must not call real external services.
+- `tests/a11y.spec.mjs` checks every screen and game for WCAG 2.1 A/AA problems. A new violation fails the test: fix it,
+  or, when the fix is too big for your pull request, add it to `tests/a11y-allowlist.mjs` with a reason.
+- Something not working? `npm run doctor` tells you what is missing and how to fix it.
 - More: [docs/testing.md](docs/testing.md) (projects, `@local` and `@chromium-only` tags, helpers, live tests).
 
 Biome only lints (the formatter is off). Follow the style of the file you're in: 2 spaces, single quotes, semicolons,
@@ -215,7 +239,8 @@ git push -u origin my-change
 
 1. CI runs on every pull request: **Controle en lint** (`tools/check.mjs`, Biome, a test build), **Tests (chromium)**
    and **Tests (webkit-mobile)** (every game on desktop and on an iPhone profile, a Nearby match between two browsers
-   without internet, offline mode, and more), and **Security analysis** (CodeQL). Infaris Hosting adds a preview link.
+   without internet, offline mode, accessibility, and more), **Security analysis** (CodeQL) and **Preview build** (the
+   built site as a download, with a one-line way to try it; see its job summary). Infaris Hosting adds a preview link.
 2. The maintainer reviews, usually within a week. Expect questions or small change requests; push new commits to the
    same branch.
 3. The maintainer labels the pull request (see below) and merges it.

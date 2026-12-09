@@ -6,7 +6,7 @@ Playdeck has three layers of checks. All of them run in CI on every pull request
 |---|---|---|
 | Project check | `node tools/check.mjs` (or `npm run check`) | Syntax of every JavaScript file, registry vs. game files, `by`/`added`/`changes` credits fields, every `index.html` script in the offline precache, every game registers for lazy loading, `needs`/`data` exist, performance budget, `VERSION`/`HASHES` in `sw.js` left at their repository values, a static page per game and language with a unique title, `help` limited to the HTML those pages allow, a label and colour per category, the games list and counts in `README.md` (`tools/readme.mjs`) |
 | Lint | `npx biome ci .` (CI) or `npm run lint` | [Biome](https://biomejs.dev) with the rules in `biome.json`; the formatter is off, so only real problems are reported |
-| End-to-end | `npm test` | [Playwright](https://playwright.dev) tests in `tests/`, against `tools/serve.mjs` on port 4173 |
+| End-to-end | `npm test` | [Playwright](https://playwright.dev) tests in `tests/`, against `tools/serve.mjs` on port 4173, including the [accessibility checks](#accessibility) |
 
 `npm run ci` runs all three in a row, like CI does.
 
@@ -15,9 +15,13 @@ Playdeck has three layers of checks. All of them run in CI on every pull request
 Requirements: Node.js 22 or newer (the version CI uses).
 
 ```bash
-npm ci                                   # dev tools only: Biome and Playwright
+npm ci                                   # dev tools only: Biome, Playwright and axe-core
 npx playwright install chromium webkit   # the browsers (add --with-deps on a fresh Linux machine)
+npm run doctor                           # checks Node, the dev tools, the browsers and the ports, and prints fixes
 ```
+
+In a [Codespace](https://codespaces.new/IAMichan/playdeck?quickstart=1) or the dev container
+(`.devcontainer/devcontainer.json`) all of this, except WebKit, is done for you.
 
 The app itself has no dependencies; `node_modules` is never published.
 
@@ -31,6 +35,7 @@ npx playwright test tests/daily.spec.mjs                # one file
 npx playwright test tests/games.spec.mjs -g "sudoku"    # one test by name (here: the smoke test of one game)
 npx playwright test --project=chromium --ui             # Playwright's interactive UI
 npx playwright show-report                              # open the HTML report of the last run
+npm run test:a11y                                       # the accessibility checks only, see below
 npm run test:live                                       # the live site, see below
 ```
 
@@ -77,6 +82,33 @@ In CI, tests retry once and `forbidOnly` is on, so a stray `test.only` fails the
 - **Languages**, **legacy migration**, **cloud sync**, **At your pace**, **credits**, **resilience** (full storage,
   failing network) and more: one spec file each in `tests/`.
 
+## Accessibility
+
+[`tests/a11y.spec.mjs`](../tests/a11y.spec.mjs) runs [axe-core](https://github.com/dequelabs/axe-core) (through
+`@axe-core/playwright`) with the WCAG 2.0 and 2.1 rules of levels A and AA (`wcag2a`, `wcag2aa`, `wcag21a`,
+`wcag21aa`) on:
+
+- the shell screens: home, settings, profile, daily, achievements, game night, together, changelog, credits, Make and
+  the welcome page, each in the light and the dark theme, and the level map of a game;
+- the start screen of **every game** (a loop over `gameIds`, like the smoke test), in the light theme.
+
+It runs in the `chromium` project only (tagged `@chromium-only`: these rules hardly depend on the engine, and one
+browser keeps the run to about a minute). Requests that leave `localhost` are aborted, so screens with online parts show their offline state.
+
+**Known problems** are listed in [`tests/a11y-allowlist.mjs`](../tests/a11y-allowlist.mjs): the axe rule id, where it
+applies (`'*'`, `'screen:<name>'` or `'game:<id>'`) and the reason it is still there. Anything not on the list fails
+the test with the rule, a link to its explanation and the offending elements. So:
+
+- **New violation in your change?** Fix it. Only when the fix is clearly out of scope, add an entry with an honest
+  reason, and say so in the pull request.
+- **Fixed a listed one?** Remove its entry in the same pull request. An entry that no longer fires shows up as an
+  `a11y` annotation in the test report.
+- Most game entries are starter tasks in [good-first-issues.md](good-first-issues.md).
+
+Automated checks find only part of all accessibility problems: missing names and roles, contrast, invalid ARIA. Keyboard
+access, focus order and what a screen reader actually says still need a person; the quality rules in
+[game-contract.md](game-contract.md) list what each game should do.
+
 ## Helpers
 
 [`tests/helpers.mjs`](../tests/helpers.mjs):
@@ -106,6 +138,7 @@ version is online (it compares the cache version in the live `sw.js` with `node 
 
 ## Troubleshooting
 
+- **Not sure what is missing?** `npm run doctor` checks Node, the dev tools, the browsers and the ports.
 - **"Executable doesn't exist"**: run `npx playwright install chromium webkit`.
 - **WebKit fails to start on Linux**: `npx playwright install --with-deps webkit`.
 - **Port 4173 in use**: another `tools/serve.mjs` is running. Outside CI Playwright reuses it, so make sure it serves

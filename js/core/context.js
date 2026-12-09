@@ -131,12 +131,14 @@
       /** Settings card (App.settingsCard): one row per setting, name left, control right. */
       settings(rows) { return App.settingsCard(rows); },
       seg(options, value, onChange) {
-        const el = h('div', { class: 'seg', role: 'tablist' });
+        // a group of toggle buttons (not a tablist: there are no tab panels), the chosen one aria-pressed
+        const el = h('div', { class: 'seg', role: 'group' });
         const btns = options.map((o) => {
           const [v, label] = Array.isArray(o) ? o : [o, o];
-          const b = h('button', { class: v === value ? 'active' : '', onclick: () => {
-            btns.forEach((x) => x.classList.remove('active'));
+          const b = h('button', { type: 'button', class: v === value ? 'active' : '', 'aria-pressed': String(v === value), onclick: () => {
+            btns.forEach((x) => { x.classList.remove('active'); x.setAttribute('aria-pressed', 'false'); });
             b.classList.add('active');
+            b.setAttribute('aria-pressed', 'true');
             el.value = v;
             onChange(v);
           } }, label);

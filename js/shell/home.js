@@ -100,9 +100,12 @@
     const quest = w.quests.find((q) => !q.done);
     const step = (g, i) => {
       const r = results[i];
+      // named by its visible text (WCAG 2.5.3, label in name): "Now", the name and the category or result
+      const mark = r ? h('i', r.win ? { class: 'td-mark', role: 'img', 'aria-label': T('Solved:', 'Opgelost:') } : { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x'))
+        : i === nextI ? h('i', { class: 'td-now' }, T('Now', 'Nu')) : null;
       return h('li', { class: 'td-step' + (r ? (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
-        h('button', { onclick: () => S.go('#/daily/' + g.id), 'aria-label': g.name + (r ? (r.win ? T(', solved', ', opgelost') : T(', not solved', ', niet gelukt')) : i === nextI ? T(', up next', ', nu aan de beurt') : '') },
-          h('span', { class: 'td-ic' }, S.gameIcon(g), r ? h('i', { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x')) : i === nextI ? h('i', { class: 'td-now', 'aria-hidden': 'true' }, T('Now', 'Nu')) : null),
+        h('button', { onclick: () => S.go('#/daily/' + g.id) },
+          h('span', { class: 'td-ic' }, S.gameIcon(g), mark),
           h('b', null, g.name),
           h('small', null, r ? (r.win ? PR.formatScore(g, r.score) : T('Not this time', 'Niet gelukt')) : App.catLabel(g.cat))));
     };
@@ -123,8 +126,11 @@
   function meChip() {
     const p = App.profile.active(), PR = App.progress;
     const lv = PR.levelInfo(PR.stats().xp);
-    return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), 'aria-label': T('Your profile', 'Je profiel') + ': ' + p.name },
-      App.profile.avatar(p, 34),
+    const avatar = App.profile.avatar(p, 34);
+    avatar.setAttribute('aria-hidden', 'true');
+    // named by its visible text (WCAG 2.5.3, label in name), "Your profile" as its description
+    return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), title: T('Your profile', 'Je profiel') },
+      avatar,
       h('span', { class: 'me-txt' }, h('b', null, p.name), h('small', null, T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title)),
       h('span', { class: 'progress', 'aria-hidden': 'true' }, h('i', { style: { width: Math.round(lv.pct * 100) + '%' } })));
   }
