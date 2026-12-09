@@ -287,10 +287,19 @@
       chips,
       shelfEl,
       gridEl,
-      h('footer', { class: 'foot' },
-        h('span', null, T(`${games.length} games · no account, no ads · works fully offline`, `${games.length} spellen · geen account, geen advertenties · werkt volledig offline`)),
-        h('span', { class: 'foot-links' },
-          h('button', { onclick: () => S.go('#/welcome') }, T('About Playdeck', 'Over Playdeck')),
-          h('button', { onclick: S.openSettings }, T('Settings', 'Instellingen'))))));
+      h('footer', { class: 'foot home-foot' },
+        h('div', { class: 'foot-brand' },
+          S.brandMark(),
+          h('div', null,
+            h('b', null, 'Playdeck'),
+            h('small', null, T('A whole box of games, right in your browser.', 'Een hele doos spellen, gewoon in je browser.')))),
+        h('ul', { class: 'foot-facts', 'aria-label': T('About this app', 'Over deze app') },
+          h('li', { style: { '--dot': 'var(--p-yellow)' } }, T(`${games.length} games`, `${games.length} spellen`)),
+          h('li', { style: { '--dot': 'var(--p-blue)' } }, T('No account', 'Geen account')),
+          h('li', { style: { '--dot': 'var(--p-pink)' } }, T('No ads', 'Geen advertenties')),
+          h('li', { style: { '--dot': 'var(--p-green)' } }, T('Works offline', 'Werkt offline'))),
+        h('nav', { class: 'foot-links', 'aria-label': T('More', 'Meer') },
+          h('button', { class: 'btn sm', onclick: () => S.go('#/welcome') }, T('About Playdeck', 'Over Playdeck')),
+          h('button', { class: 'btn sm', onclick: S.openSettings }, icon('settings'), T('Settings', 'Instellingen'))))));
   };
 })(window.App);
