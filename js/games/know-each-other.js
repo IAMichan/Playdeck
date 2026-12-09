@@ -489,12 +489,8 @@
   .ke-how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
   .ke-how div { border-radius: var(--r-sm); background: var(--surface-2); padding: 8px 6px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
   .ke-how b { display: block; font-size: 18px; color: var(--accent); }
-  .ke-opts-list { display: flex; flex-direction: column; gap: 12px; width: 100%; text-align: left; }
-  .ke-set { display: flex; flex-direction: column; gap: 6px; }
-  .ke-set > span { font-size: 13px; font-weight: 650; color: var(--ink-2); }
-  .ke-set .seg { display: flex; width: 100%; box-sizing: border-box; }
-  .ke-set .seg button { flex: 1; height: 40px; font-size: 14px; }
-  .ke-set small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+  .ke-total { color: var(--muted); font-size: 12.5px; text-align: center; }
+  .ke-wiz .wiz-row .ke-pchips { justify-content: flex-start; padding-top: 4px; }
   .ke-stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ke-stepper .btn { width: 48px; height: 48px; padding: 0; font-size: 24px; font-weight: 700; flex: none; }
   .ke-stepper b { font-size: 18px; }
@@ -664,40 +660,64 @@
         if (a) return h('span', { class: 'ke-av emoji' + (big ? ' big' : ''), 'aria-hidden': 'true' }, App.profile.art(a));
         return h('span', { class: 'ke-av' + (big ? ' big' : ''), 'aria-hidden': 'true', style: { background: 'var(' + COLS[i % COLS.length] + ')' } }, initial(names[i]));
       }
-      const packRow = () => {
-        const info = h('small', null, PACK_INFO[S.pack]);
-        return h('div', { class: 'ke-set' }, h('span', null, T('Questions', 'Vragen')),
-          ctx.choice(PACKS, S.pack, (v) => { set('pack', v); info.textContent = PACK_INFO[v]; }, T('Questions', 'Vragen')), info);
-      };
-      const lapsRow = () => h('div', { class: 'ke-set' }, h('span', null, T('Everyone in the spotlight', 'Iedereen aan de beurt')), ctx.seg(LAPS, S.laps, (v) => set('laps', v)));
+      const labelOf = (list, v) => (list.find((o) => o[0] === v) || list[0])[1];
 
-      /* ---------- the start screen ---------- */
-      function setup() {
+      /* ---------- the start screen: a wizard (players, questions, turns), then an overview with Play ---------- */
+      function playersBody() {
         const n = () => names.length;
-        let playersEl;
-        if (fromShell) {
-          playersEl = h('div', { class: 'ke-set' }, h('span', null, T(`${n()} players`, `${n()} spelers`)),
-            h('div', { class: 'ke-pchips' }, names.map((nm, i) => h('span', { class: 'ke-pchip' }, av(i), h('span', null, nm)))));
-        } else {
-          const count = h('b');
-          const list = h('div', { class: 'ke-names' });
-          const minus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => { if (n() > MIN) { names.pop(); ctx.sfx.tap(); draw(); } } }, '−');
-          const plus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => {
-            if (n() >= MAX) return;
-            names.push(defName(n())); ctx.sfx.tap(); draw();
-            const last = list.lastElementChild; if (last) { last.focus(); last.select(); }
-          } }, '+');
-          const draw = () => {
-            count.textContent = T(`${n()} players`, `${n()} spelers`);
-            minus.disabled = n() <= MIN; plus.disabled = n() >= MAX;
-            list.replaceChildren(...names.map((nm, i) => h('input', { class: 'input', value: nm, maxlength: NAME_LEN, autocomplete: 'off', enterkeyhint: 'next', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1),
-              oninput: (e) => { names[i] = e.target.value; },
-              onfocus: (e) => { if (e.target.value === defName(i)) e.target.select(); },
-              onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.children[i + 1]; if (nx) nx.focus(); else e.target.blur(); } } })));
-          };
-          playersEl = h('div', { class: 'ke-set' }, h('span', null, T('Players on this device', 'Spelers op dit toestel')), h('div', { class: 'ke-stepper' }, minus, count, plus), list);
-          draw();
-        }
+        const count = h('b');
+        const list = h('div', { class: 'ke-names' });
+        const minus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => { if (n() > MIN) { names.pop(); ctx.sfx.tap(); draw(); } } }, '−');
+        const plus = h('button', { class: 'btn', type: 'button', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => {
+          if (n() >= MAX) return;
+          names.push(defName(n())); ctx.sfx.tap(); draw();
+          const last = list.lastElementChild; if (last) { last.focus(); last.select(); }
+        } }, '+');
+        const draw = () => {
+          count.textContent = T(`${n()} players`, `${n()} spelers`);
+          minus.disabled = n() <= MIN; plus.disabled = n() >= MAX;
+          list.replaceChildren(...names.map((nm, i) => h('input', { class: 'input', value: nm, maxlength: NAME_LEN, autocomplete: 'off', enterkeyhint: 'next', 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1),
+            oninput: (e) => { names[i] = e.target.value; },
+            onfocus: (e) => { if (e.target.value === defName(i)) e.target.select(); },
+            onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); const nx = list.children[i + 1]; if (nx) nx.focus(); else e.target.blur(); } } })));
+        };
+        draw();
+        return [h('div', { class: 'ke-stepper' }, minus, count, plus), list];
+      }
+      function setup() {
+        const players = {
+          label: T('Players', 'Spelers'),
+          title: T('Who is playing?', 'Wie spelen er mee?'),
+          hint: T(`${MIN} to ${MAX} players, passing this device round. Tap a name to change it.`, `${MIN} tot ${MAX} spelers, die dit toestel doorgeven. Tik op een naam om hem te veranderen.`),
+          body: fromShell ? null : playersBody,
+          summary: () => (fromShell
+            ? h('div', { class: 'ke-pchips' }, names.map((nm, i) => h('span', { class: 'ke-pchip' }, av(i), h('span', null, nm))))
+            : cleanNames().join(', ')),
+        };
+        const pack = {
+          label: T('Questions', 'Vragen'),
+          title: T('Which questions?', 'Welke vragen?'),
+          hint: T('Pick the theme that fits your group.', 'Kies het thema dat bij jullie groep past.'),
+          body: () => ctx.cards(PACKS.map(([v, l]) => [v, l, PACK_INFO[v]]), S.pack, (v) => set('pack', v), T('Questions', 'Vragen')),
+          summary: () => labelOf(PACKS, S.pack),
+        };
+        const laps = {
+          label: T('Turns', 'Beurten'),
+          title: T('How often is everyone in the spotlight?', 'Hoe vaak is iedereen aan de beurt?'),
+          hint: T('In the spotlight you answer a question about yourself; the rest guesses.', 'Aan de beurt beantwoord je een vraag over jezelf; de rest raadt.'),
+          body: () => {
+            const total = h('small', { class: 'ke-total' });
+            const paint = () => { const q = names.length * Number(S.laps); total.textContent = T(`${q} questions in total`, `${q} vragen in totaal`); };
+            paint();
+            return [ctx.seg(LAPS, S.laps, (v) => { set('laps', v); paint(); }), total];
+          },
+          summary: () => labelOf(LAPS, S.laps) + ' · ' + T(`${names.length * Number(S.laps)} questions`, `${names.length * Number(S.laps)} vragen`),
+        };
+        const wizard = ctx.wizard({
+          steps: [players, pack, laps],
+          remember: 'setup',
+          done: { label: T('Play on this device', 'Speel op dit toestel'), icon: 'play', onClick: start },
+        });
         const tvBtn = !fromShell && App.shell && App.shell.tvButton ? App.shell.tvButton(ctx.game) : null;
         show(h('div', { class: 'ke-card' },
           h('div', { class: 'ke-hero', html: '<svg viewBox="0 0 48 48" aria-hidden="true">' + ART + '</svg>' }),
@@ -707,9 +727,7 @@
             h('div', null, h('b', null, '1'), T('Answer in secret', 'Antwoord in het geheim')),
             h('div', null, h('b', null, '2'), T('The others guess', 'De anderen raden')),
             h('div', null, h('b', null, '3'), T('Who knew it?', 'Wie wist het?')))),
-        h('div', { class: 'ke-card' },
-          h('div', { class: 'ke-opts-list' }, playersEl, packRow(), lapsRow()),
-          h('button', { class: 'btn primary block lg', type: 'button', onclick: start }, ico('play'), T('Play on this device', 'Speel op dit toestel'))),
+        h('div', { class: 'ke-card ke-wiz' }, wizard),
         fromShell ? null : h('div', { class: 'ke-card' },
           h('h3', null, T('Everyone on their own phone?', 'Iedereen op een eigen telefoon?')),
           h('p', null, T('Answer and guess on your own screen: Nearby without internet, Online with a room code, or with a TV as the big screen.', 'Antwoord en raad op je eigen scherm: Dichtbij zonder internet, Online met een kamercode, of met een tv als groot scherm.')),

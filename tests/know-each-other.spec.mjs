@@ -94,8 +94,30 @@ test('one device: answer, pass the phone, guess, reveal, points, another questio
   await page.getByRole('button', { name: 'One player more' }).click();
   for (const [i, n] of ['Ann', 'Bob', 'Cas'].entries()) await inputs.nth(i).fill(n);
   await expect(page.getByRole('button', { name: 'Play on several devices' })).toBeVisible();
+  // the setup wizard: players, questions, turns, then the overview with Play
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toBeFocused();
+  await expect(wiz.getByRole('radio', { name: /^Kids/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('radio', { name: /^Family/ }).click();
+  await wiz.getByRole('radio', { name: /^Family/ }).press('ArrowRight'); // keys move the choice: Friends
+  await wiz.getByRole('radio', { name: /^Friends/ }).press('ArrowDown');
+  await expect(wiz.getByRole('radio', { name: /^Couples/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Back' }).click();
+  await expect(inputs.nth(2)).toHaveValue('Cas'); // the names are kept
+  await wiz.getByRole('button', { name: /^Questions\s*, step 2 of 4$/ }).click(); // a step you saw can be picked again
+  await wiz.getByRole('radio', { name: /^Kids/ }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz).toContainText('3 questions in total');
+  await expect(wiz.getByRole('button', { name: /^Start\s*, step 4 of 4$/ })).toBeDisabled(); // not reached yet
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('Ann, Bob, Cas');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Kids');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Once · 3 questions');
   await page.getByRole('button', { name: 'Play on this device' }).click();
   expect(await page.evaluate((id) => App.profile.get('g:' + id + ':set:names'), ID)).toEqual(['Ann', 'Bob', 'Cas']);
+  expect(await page.evaluate((id) => App.profile.get('g:' + id + ':set:pack'), ID)).toBe('k');
 
   const play = page.locator('.ke-play');
   const asked = [];
@@ -145,9 +167,16 @@ test('Play together players: names from the shell, a stopped game goes to the fi
   const errors = watchErrors(page);
   const players = ['Ann', 'Bob'].map((name, i) => ({ name, avatar: ['🦊', '🐻'][i] }));
   await open(page, { mode: 'local', seed: 3, players }, { pack: 'c', laps: '2' });
-  await expect(page.locator('.ke-pchip')).toHaveCount(2);
+  // the players came with Play together: no players step, they show in the overview only
   await expect(page.locator('.ke-names')).toHaveCount(0);
+  await expect(page.locator('.wiz-count')).toHaveText('Step 1 of 3');
+  await expect(page.locator('.wiz-title')).toHaveText('Which questions?');
   await expect(page.getByRole('button', { name: 'Play on several devices' })).toHaveCount(0); // already together
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await expect(page.locator('.wiz-sum .ke-pchip')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Change Players' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Change Questions' })).toBeVisible();
   await page.getByRole('button', { name: 'Play on this device' }).click();
   const play = page.locator('.ke-play');
   await expect(play.locator('.ke-top')).toContainText('Question 1 of 4');
@@ -275,5 +304,23 @@ test('big screen: the TV shows the question and the reveal, the phones answer an
   await tv.getByRole('button', { name: 'Play again' }).click();
   expect(await page.evaluate(() => window.__again)).toBe(true);
   await page.evaluate(() => window.__rooms.forEach((r) => r.close()));
+  expect(errors).toEqual([]);
+});
+
+test('the setup wizard opens on the overview once you played, Change goes back to a step', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo', seed: 5 }, { names: ['Ann', 'Bob'], pack: 'v', laps: '2', 'wizard:setup': true });
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-title')).toHaveText('Ready to play?');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Ann, Bob');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Twice · 4 questions');
+  await wiz.getByRole('button', { name: 'Change Turns' }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 3 of 4');
+  await wiz.getByRole('button', { name: '3 times' }).click();
+  await expect(wiz).toContainText('6 questions in total');
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('3 times · 6 questions');
+  await page.getByRole('button', { name: 'Play on this device' }).click();
+  await expect(page.locator('.ke-play .ke-top')).toContainText('Question 1 of 6');
   expect(errors).toEqual([]);
 });

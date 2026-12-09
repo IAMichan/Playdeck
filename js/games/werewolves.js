@@ -145,19 +145,16 @@
   const css = `
   .werewolves { width: min(100%, 560px); display: flex; flex-direction: column; gap: 12px; }
   .ww-card { box-sizing: border-box; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  .ww-card h3 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
   .ww-card p { margin: 0; color: var(--muted); font-size: 14px; }
   .ww-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .ww-hero { flex-direction: row; align-items: center; gap: 14px; }
   .ww-hero svg { width: 72px; height: 72px; flex: none; }
   .ww-hero h2 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.02em; }
-  .ww-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .ww-mode { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px; min-height: 64px; border: 2px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, background-color .15s; }
-  .ww-mode[aria-pressed="true"] { border-color: var(--ink); background: var(--accent-soft); }
-  .ww-mode b { font-size: 15px; }
-  .ww-mode small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
   .ww-count { display: flex; align-items: center; gap: 8px; }
   .ww-count b { font-size: 24px; min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+  .ww-stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ww-stepper b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .ww-rec { display: flex; justify-content: flex-end; min-height: 34px; align-items: center; }
   .ww-step { width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 22px; font-weight: 700; }
   .ww-step.sm { width: 36px; height: 36px; font-size: 19px; }
   .ww-names { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
@@ -185,7 +182,6 @@
   .ww-opt { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; font-size: 14px; font-weight: 600; }
   .ww-opt .seg { width: 100%; display: flex; }
   .ww-opt .seg button { flex: 1; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
-  .ww-start { min-height: 56px; font-size: 18px; }
 
   .ww-play { position: fixed; inset: 0; z-index: 60; box-sizing: border-box; display: flex; flex-direction: column; padding: calc(8px + var(--safe-t)) 0 var(--safe-b); --ww-bg: var(--bg); background: var(--ww-bg); color: var(--ink); transition: background-color .7s var(--ease), color .7s var(--ease); touch-action: manipulation; }
   .ww-play::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s;
@@ -254,7 +250,7 @@
   .ww-modal h3 { margin: 14px 0 8px; font-size: 15px; }
   @media (prefers-reduced-motion: reduce) {
     .ww-scr, .ww-card-role, .ww-dead, .ww-wait { animation: none; }
-    .ww-play, .ww-play::before, .ww-meter i, .ww-pick, .ww-role, .ww-mode { transition: none; }
+    .ww-play, .ww-play::before, .ww-meter i, .ww-pick, .ww-role { transition: none; }
   }`;
 
   App.register({
@@ -263,7 +259,7 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
     desc: T('The phone narrates, the werewolves hunt at night. Unmask them before the village is gone.', 'De telefoon vertelt, de weerwolven jagen ’s nachts. Ontmasker ze voordat het dorp leeg is.'),
     icon: ICON,
     art: ART,
@@ -391,18 +387,20 @@
       if (!TALK.some((t) => t[0] === talk)) talk = 120;
       const saveRoles = () => ctx.setSetting('roles', Object.assign({ auto }, cfg));
 
-      /* ---------- setup screen ---------- */
-      function renderSetup() {
-        const N = () => rows.length;
+      /* ---------- setup screen: a wizard (leading, players, roles, options), then an overview with Deal ---------- */
+      const N = () => rows.length;
+      const touch = () => { auto = false; saveRoles(); };
+      function leadBody() {
+        return ctx.cards([
+          ['gm', T('Game master', 'Spelleider'), T('One person holds the phone and doesn’t play. Easiest.', 'Eén persoon houdt de telefoon vast en speelt niet mee. Het makkelijkst.')],
+          ['middle', T('Phone in the middle', 'Telefoon in het midden'), T('Everyone plays. Each role taps its own turn.', 'Iedereen speelt. Elke rol tikt zelf als hij aan de beurt is.')],
+        ], narr, (v) => { narr = v; ctx.setSetting('narr', v); }, T('Who leads the game?', 'Wie leidt het spel?'));
+      }
+      function playersBody() {
         const countEl = h('b', { 'aria-live': 'polite' });
         const namesEl = h('div', { class: 'ww-names' });
-        const rolesEl = h('div', { class: 'ww-roles' });
-        const recEl = h('span');
-        const meterDot = h('i');
-        const balMsg = h('span', { class: 'ww-balmsg' });
-        const gmNote = h('p');
         function drawNames() {
-          countEl.textContent = String(N());
+          countEl.textContent = T(N() + ' players', N() + ' spelers');
           minus.disabled = N() <= 5; plus.disabled = N() >= 16;
           namesEl.replaceChildren(...rows.map((r, i) => {
             const inp = h('input', { class: 'input', value: r.name, maxlength: 16, placeholder: defName(i), 'aria-label': T('Name of player ', 'Naam van speler ') + (i + 1),
@@ -415,7 +413,7 @@
         }
         function changedCount() {
           cfg = auto ? recommend(N()) : fix(cfg, N());
-          drawNames(); drawRoles();
+          drawNames();
         }
         function setCount(d) {
           if (d > 0 && N() < 16) rows.push({ name: defName(N()), avatar: '', src: -1 });
@@ -427,18 +425,26 @@
         }
         const minus = h('button', { type: 'button', class: 'btn ww-step', 'aria-label': T('One player less', 'Eén speler minder'), onclick: () => setCount(-1) }, '−');
         const plus = h('button', { type: 'button', class: 'btn ww-step', 'aria-label': T('One player more', 'Eén speler meer'), onclick: () => setCount(1) }, '+');
-        const touch = () => { auto = false; saveRoles(); drawRoles(); };
+        drawNames();
+        return [h('div', { class: 'ww-stepper' }, minus, countEl, plus), namesEl];
+      }
+      function rolesBody() {
+        const rolesEl = h('div', { class: 'ww-roles' });
+        const recEl = h('div', { class: 'ww-rec' });
+        const meterDot = h('i');
+        const balMsg = h('span', { class: 'ww-balmsg' });
         function drawRoles() {
           const n = N(), v = villagers(cfg, n);
-          const wm = h('button', { type: 'button', class: 'btn ww-step sm', 'aria-label': T('One werewolf less', 'Eén weerwolf minder'), disabled: cfg.wolves <= 1, onclick: () => { cfg.wolves--; ctx.sfx.tap(); touch(); } }, '−');
+          const change = () => { touch(); drawRoles(); };
+          const wm = h('button', { type: 'button', class: 'btn ww-step sm', 'aria-label': T('One werewolf less', 'Eén weerwolf minder'), disabled: cfg.wolves <= 1, onclick: () => { cfg.wolves--; ctx.sfx.tap(); change(); } }, '−');
           const wp = h('button', { type: 'button', class: 'btn ww-step sm', 'aria-label': T('One werewolf more', 'Eén weerwolf meer'), disabled: cfg.wolves >= maxWolves(n) || v < 1,
-            onclick: () => { if (cfg.wolves < maxWolves(n) && villagers(cfg, n) >= 1) { cfg.wolves++; ctx.sfx.tap(); touch(); } } }, '+');
+            onclick: () => { if (cfg.wolves < maxWolves(n) && villagers(cfg, n) >= 1) { cfg.wolves++; ctx.sfx.tap(); change(); } } }, '+');
           rolesEl.replaceChildren(
             h('div', { class: 'ww-role wide on' }, art('wolf'), h('span', null, ROLES.wolf.name, h('small', null, T('1 to ' + maxWolves(n) + ' for ' + n + ' players', '1 tot ' + maxWolves(n) + ' bij ' + n + ' spelers'))),
               h('div', { class: 'ww-count' }, wm, h('b', null, String(cfg.wolves)), wp)),
             ...SPECIAL.map((k) => h('button', { type: 'button', class: 'ww-role', 'aria-pressed': String(!!cfg[k]), onclick: () => {
               if (!cfg[k] && villagers(cfg, n) < 1) return ctx.toast(T('Not enough players for another role', 'Niet genoeg spelers voor nog een rol'));
-              cfg[k] = !cfg[k]; ctx.sfx.tap(); touch();
+              cfg[k] = !cfg[k]; ctx.sfx.tap(); change();
             } }, art(k), h('span', null, ROLES[k].name, h('small', null, cfg[k] ? T('In the game', 'Doet mee') : T('Off', 'Uit'))))),
             h('div', { class: 'ww-role fixed' + (v > 0 ? '' : ' none') }, art('villager'), h('span', null, ROLES.villager.name, h('small', null, T(v + ' (the rest)', v + ' (de rest)')))));
           recEl.replaceChildren(auto
@@ -449,47 +455,56 @@
           balMsg.className = 'ww-balmsg ' + (b.kind === 'ok' ? 'ok' : 'off');
           balMsg.textContent = b.kind === 'ok' ? T('Balanced', 'In balans') : b.kind === 'wolves' ? T('Hard for the village', 'Zwaar voor het dorp') : T('Easy for the village', 'Makkelijk voor het dorp');
         }
-        const modeBtns = [];
-        const mode = (k, title, sub) => {
-          const b = h('button', { type: 'button', class: 'ww-mode', 'aria-pressed': String(narr === k), onclick: () => {
-            narr = k; ctx.setSetting('narr', k); ctx.sfx.tap();
-            modeBtns.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-            gmLine();
-          } }, h('b', null, title), h('small', null, sub));
-          modeBtns.push(b);
-          return b;
-        };
-        const gmLine = () => {
-          gmNote.textContent = narr === 'gm'
-            ? T('Only the players: the game master is not on the list.', 'Alleen de spelers: de spelleider staat niet in de lijst.')
-            : T('Everyone plays. The phone lies in the middle.', 'Iedereen speelt mee. De telefoon ligt in het midden.');
-        };
-        gmLine();
-        const talkSeg = ctx.seg(TALK, talk, (v) => { talk = v; ctx.setSetting('talk', v); });
+        cfg = fix(cfg, N());
+        drawRoles();
+        return [recEl, rolesEl,
+          h('div', { class: 'ww-bal' },
+            h('div', { class: 'ww-head' }, h('small', { class: 'pg-note' }, T('Balance', 'Balans')), balMsg),
+            h('div', { class: 'ww-meter', 'aria-hidden': 'true' }, meterDot),
+            h('div', { class: 'ww-ends', 'aria-hidden': 'true' }, h('span', null, T('Werewolves', 'Weerwolven')), h('span', null, T('Village', 'Dorp'))))];
+      }
+      function optionsBody() {
+        return [
+          h('div', { class: 'ww-opt' }, h('span', null, T('Time to discuss each day', 'Overlegtijd per dag')), ctx.seg(TALK, talk, (v) => { talk = v; ctx.setSetting('talk', v); })),
+          ctx.toggle(T('Show the role of players who die', 'Laat de rol zien van wie sterft'), reveal, (v) => { reveal = v; ctx.setSetting('reveal', v); }),
+          canSpeak ? ctx.toggle(T('Read the narration aloud', 'Verhaal hardop voorlezen'), voiceOn, (v) => { voiceOn = v; ctx.setSetting('voice', v); if (v) say(T('Hello village.', 'Hallo dorp.')); else hush(); }) : null,
+        ].filter(Boolean);
+      }
+      const rolesText = () => {
+        const n = N(), c = fix(cfg, n), v = villagers(c, n);
+        const many = (k, name) => (k > 1 ? k + '× ' : '') + name;
+        return [many(c.wolves, ROLES.wolf.name), ...SPECIAL.filter((k) => c[k]).map((k) => ROLES[k].name), v > 0 ? many(v, ROLES.villager.name) : null].filter(Boolean).join(' · ');
+      };
+      const optionsText = () => [
+        talk ? T('Discuss ' + (TALK.find((t) => t[0] === talk) || TALK[0])[1], 'Overleg ' + (TALK.find((t) => t[0] === talk) || TALK[0])[1]) : T('No discussion timer', 'Geen overlegtimer'),
+        reveal ? T('roles shown on death', 'rol zichtbaar bij sterven') : T('roles stay secret', 'rollen blijven geheim'),
+        canSpeak ? (voiceOn ? T('read aloud', 'voorlezen aan') : T('not read aloud', 'voorlezen uit')) : null,
+      ].filter(Boolean).join(' · ');
+      function renderSetup() {
+        const wizard = ctx.wizard({
+          steps: [
+            { label: T('Leader', 'Leiding'), title: T('Who leads the game?', 'Wie leidt het spel?'), hint: T('The phone deals the roles and narrates the night. Who holds it?', 'De telefoon deelt de rollen uit en vertelt de nacht. Wie houdt hem vast?'),
+              body: leadBody, summary: () => (narr === 'gm' ? T('Game master', 'Spelleider') : T('Phone in the middle', 'Telefoon in het midden')) },
+            { label: T('Players', 'Spelers'), title: T('Who is playing?', 'Wie spelen er mee?'),
+              // read at every visit: the list depends on who leads
+              get hint() {
+                return narr === 'gm'
+                  ? T('5 to 16 players. Only the players: the game master is not on the list.', '5 tot 16 spelers. Alleen de spelers: de spelleider staat niet in de lijst.')
+                  : T('5 to 16 players. Everyone plays. The phone lies in the middle.', '5 tot 16 spelers. Iedereen speelt mee. De telefoon ligt in het midden.');
+              },
+              body: playersBody, summary: () => T(N() + ' players: ', N() + ' spelers: ') + rows.map((r, i) => r.name.trim() || defName(i)).join(', ') },
+            { label: T('Roles', 'Rollen'), title: T('Which roles are in the game?', 'Welke rollen doen mee?'), hint: T('Tap a role to add or remove it. Everyone else is a villager.', 'Tik op een rol om hem toe te voegen of weg te halen. De rest is burger.'),
+              body: rolesBody, summary: rolesText },
+            { label: T('Options', 'Opties'), title: T('A few last choices', 'Nog een paar keuzes'), hint: T('You can change reading aloud during the game too.', 'Voorlezen kun je tijdens het spel ook nog aan- of uitzetten.'),
+              body: optionsBody, summary: optionsText },
+          ],
+          remember: 'setup',
+          done: { label: T('Deal the roles', 'Rollen uitdelen'), icon: 'play', onClick: start },
+        });
         app.replaceChildren(
           h('div', { class: 'ww-card ww-hero' }, ctx.svg(ART, '', '0 0 48 48'),
             h('div', null, h('h2', null, T('Werewolves', 'Weerwolven')), h('p', null, T('5 to 16 players, one phone. The phone deals the roles and narrates the night.', '5 tot 16 spelers, één telefoon. De telefoon deelt de rollen uit en vertelt de nacht.')))),
-          h('div', { class: 'ww-card' }, h('h3', null, T('Who leads the game?', 'Wie leidt het spel?')),
-            h('div', { class: 'ww-modes' },
-              mode('gm', T('Game master', 'Spelleider'), T('One person holds the phone and doesn’t play. Easiest.', 'Eén persoon houdt de telefoon vast en speelt niet mee. Het makkelijkst.')),
-              mode('middle', T('Phone in the middle', 'Telefoon in het midden'), T('Everyone plays. Each role taps its own turn.', 'Iedereen speelt. Elke rol tikt zelf als hij aan de beurt is.')))),
-          h('div', { class: 'ww-card' },
-            h('div', { class: 'ww-head' }, h('h3', null, T('Players', 'Spelers')), h('div', { class: 'ww-count' }, minus, countEl, plus)),
-            gmNote, namesEl),
-          h('div', { class: 'ww-card' },
-            h('div', { class: 'ww-head' }, h('h3', null, T('Roles', 'Rollen')), recEl),
-            rolesEl,
-            h('div', { class: 'ww-bal' },
-              h('div', { class: 'ww-head' }, h('small', { class: 'pg-note' }, T('Balance', 'Balans')), balMsg),
-              h('div', { class: 'ww-meter', 'aria-hidden': 'true' }, meterDot),
-              h('div', { class: 'ww-ends', 'aria-hidden': 'true' }, h('span', null, T('Werewolves', 'Weerwolven')), h('span', null, T('Village', 'Dorp'))))),
-          h('div', { class: 'ww-card' },
-            h('h3', null, T('Options', 'Opties')),
-            ctx.toggle(T('Show the role of players who die', 'Laat de rol zien van wie sterft'), reveal, (v) => { reveal = v; ctx.setSetting('reveal', v); }),
-            canSpeak ? ctx.toggle(T('Read the narration aloud', 'Verhaal hardop voorlezen'), voiceOn, (v) => { voiceOn = v; ctx.setSetting('voice', v); if (v) say(T('Hello village.', 'Hallo dorp.')); else hush(); }) : null,
-            h('div', { class: 'ww-opt' }, h('span', null, T('Time to discuss each day', 'Overlegtijd per dag')), talkSeg)),
-          h('button', { type: 'button', class: 'btn primary block lg ww-start', onclick: start }, ico('play'), T('Deal the roles', 'Rollen uitdelen')));
-        drawNames(); drawRoles();
+          h('div', { class: 'ww-card ww-wiz' }, wizard));
       }
 
       /* ---------- the game ---------- */

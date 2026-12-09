@@ -16,6 +16,11 @@ places to see what changed:
 
 ### Added
 
+- Setup wizard for games: `ctx.wizard({ steps, done, remember })` in `js/core/context.js` sets up a game one question
+  per screen (progress track, Back/Next, an overview with Change and the start button), with `check()` per step to stop
+  at a problem and `remember` to open on the overview for returning players. `ctx.cards()` gives big choice cards with a
+  line of explanation. Used by How well do you know each other?, Imposter, Hot potato, Explain it and Werewolves. The
+  startup budget in `tools/check.mjs` goes to 1080 kB for it. See [docs/game-contract.md](docs/game-contract.md).
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to

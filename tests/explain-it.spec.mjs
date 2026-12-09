@@ -26,26 +26,54 @@ test('four players, two teams: a full game to 3 rounds with a ranked finish', as
   const players = ['Ann', 'Bob', 'Cas', 'Dee'].map((name) => ({ name, avatar: '' }));
   await open(page, { mode: 'local', seed: 9, players });
 
-  // setup: 2 teams of 2; moving a name leaves a team too small, Shuffle fixes it
+  // setup wizard, step 1 Teams: 2 teams of 2; moving a name leaves a team too small
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await expect(wiz.locator('.wiz-title')).toHaveText('Who is in which team?');
   const teamsEl = page.locator('.expl-team');
   await expect(teamsEl).toHaveCount(2);
   await expect(page.locator('.expl-chip')).toHaveCount(4);
   await teamsEl.nth(0).locator('.expl-chip').first().click();
   await expect(teamsEl.nth(0).locator('.expl-chip')).toHaveCount(1);
-  await expect(page.locator('.expl-warn')).toHaveText('Every team needs at least 2 players.');
-  await page.getByRole('button', { name: 'Start the game' }).click();
-  await expect(page.locator('.expl-play')).toHaveCount(0);
+  // a team too small: Next stays on the teams and says why
+  const err = wiz.locator('.wiz-err');
+  await expect(err).toBeHidden(); // no problem shown before you try to go on
+  await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await expect(err).toHaveText('Every team needs at least 2 players.');
+  // Shuffle fixes it, and the message goes away by itself
   await page.getByRole('button', { name: 'Shuffle' }).click();
   await expect(teamsEl.nth(0).locator('.expl-chip')).toHaveCount(2);
-  await expect(page.locator('.expl-warn')).toHaveCount(1);
-  await expect(page.locator('.expl-warn')).toBeEmpty();
-  const teamA = await texts(teamsEl.nth(0).locator('.expl-chip'));
-  const teamB = await texts(teamsEl.nth(1).locator('.expl-chip'));
-
-  // settings: play to 3 rounds
-  await page.locator('.expl-set summary').click();
-  await page.locator('.expl-set').getByRole('button', { name: '3 rounds' }).click();
-  await expect(page.locator('.expl-set summary small')).toContainText('to 3 rounds');
+  await expect(err).toBeHidden();
+  const first = await texts(teamsEl.nth(0).locator('.expl-chip'));
+  // step 2 Words: difficulty cards and categories; Back keeps the teams as they were
+  await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('Which words?');
+  await expect(wiz.getByRole('radio', { name: /^Normal/ })).toHaveAttribute('aria-checked', 'true');
+  await wiz.getByRole('button', { name: 'Back', exact: true }).click();
+  expect(await texts(teamsEl.nth(0).locator('.expl-chip'))).toEqual(first);
+  await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+  // step 3 Rules: play to 3 rounds
+  await wiz.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('How do you play?');
+  await wiz.getByRole('button', { name: '3 rounds' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('to 3 rounds');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Normal · all categories');
+  await expect(wiz.locator('.wiz-sum')).toContainText(first.join(', '));
+  // break the teams again via Change: jumping ahead on the track stops at the teams
+  await wiz.getByRole('button', { name: 'Change Teams' }).click();
+  await teamsEl.nth(0).locator('.expl-chip').first().click();
+  await wiz.getByRole('button', { name: /^Start\s*, step 4 of 4$/ }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 1 of 4');
+  await expect(err).toHaveText('Every team needs at least 2 players.');
+  await teamsEl.nth(1).locator('.expl-chip').first().click(); // move one back: 2 and 2 again
+  await expect(err).toBeHidden();
+  const teams = [await texts(teamsEl.nth(0).locator('.expl-chip')), await texts(teamsEl.nth(1).locator('.expl-chip'))];
+  await wiz.getByRole('button', { name: /^Start\s*, step 4 of 4$/ }).click(); // a step you reached can be picked again
+  await expect(wiz.locator('.wiz-sum')).toContainText(teams[0].join(', '));
+  await expect(wiz.locator('.wiz-row.bad')).toHaveCount(0);
+  const [teamA, teamB] = teams; // the first name in each team explains first
   await page.getByRole('button', { name: 'Start the game' }).click();
 
   const seen = [];
@@ -129,6 +157,13 @@ test('team names without players: countdown cancel, the clock runs out, end earl
   await first.locator('input').press('Enter');
   await first.getByRole('button', { name: 'One player more' }).click();
   await expect(first.locator('.expl-count b')).toHaveText('3');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('radio', { name: /^Hard/ }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('.wiz .seg button[aria-pressed="true"]').first()).toHaveText('30 s'); // the saved time
+  await page.getByRole('button', { name: 'Overview' }).click();
+  await expect(page.locator('.wiz-sum')).toContainText('Aces (3) · Blue Whales (2)');
+  await expect(page.locator('.wiz-sum')).toContainText('Hard · all categories');
   await page.getByRole('button', { name: 'Start the game' }).click();
   await expect(page.locator('.expl-banner b')).toHaveText('Aces');
   await expect(page.locator('.expl-who b')).toHaveText('Player 1 of 3');
@@ -169,5 +204,22 @@ test('team names without players: countdown cancel, the clock runs out, end earl
   expect(fin.data.early).toBe(true);
   expect(fin.winner).toBeUndefined();
   expect(fin.stats[0]).toEqual(['🦊 Aces', '2 points']);
+  expect(errors).toEqual([]);
+});
+
+test('the setup wizard opens on the overview once a game was started', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, { mode: 'solo', seed: 2 }, { 'wizard:setup': true, goal: 'r5', level: 'kids', cats: ['animals', 'food'] });
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-title')).toHaveText('Ready to play?');
+  await expect(wiz.locator('.wiz-sum')).toContainText('Kids · 2 categories');
+  await expect(wiz.locator('.wiz-sum')).toContainText('to 5 rounds');
+  await wiz.getByRole('button', { name: 'Change Rules' }).click();
+  await expect(wiz.locator('.wiz-count')).toHaveText('Step 3 of 4');
+  await wiz.getByRole('button', { name: '60 s' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('60 s · 5 words · to 5 rounds');
+  await page.getByRole('button', { name: 'Start the game' }).click();
+  await expect(page.locator('.expl-banner b')).toHaveText('Red Foxes');
   expect(errors).toEqual([]);
 });
