@@ -106,6 +106,7 @@
   };
   S.screens.tournament = lazyScreen('tournament');
   S.screens.replay = lazyScreen('replay');
+  S.screens.relay = lazyScreen('relay'); // board games passed on via AirDrop or Quick Share (an option in Settings)
   /** A tournament in progress on this device, as a reminder on the home screen (or null). */
   S.tournamentAlert = function () {
     const t = App.store.get('tournament', null);

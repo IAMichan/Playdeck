@@ -129,7 +129,7 @@
       const actions = [h('button', { class: 'btn', onclick: () => { close(); hooks.home(); } }, 'Menu')];
       if (mode === 'daily') actions.push(h('button', { class: 'btn primary', onclick: () => { close(); S.go('#/daily'); } }, T('Challenges', 'Uitdagingen')));
       else actions.push(h('button', { class: 'btn primary', onclick: () => { close(); if (mode === 'duel') S.go('#/' + game.id); else (o.onAgain || ctx.restart)(); } }, mode === 'duel' ? T('Play solo', 'Speel solo') : o.again || T('Play again', 'Nog een keer')));
-      const extra = [];
+      const extra = o.finishExtra ? [].concat(o.finishExtra(close) || []) : [];
       if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
         extra.push(challengeBtn(T('Challenge someone', 'Daag iemand uit'), T('Same ' + (game.cat === 'arcade' ? 'game' : 'puzzle') + ', who does better?', (game.cat === 'arcade' ? 'Hetzelfde spel' : 'Dezelfde puzzel') + ', wie doet het beter?'), () => S.challenge(game, ctx.seed, o.options, res, o.ghost)));
       if (mode === 'daily') {

@@ -1,6 +1,6 @@
 # Playing together
 
-Playdeck has seven ways to play with other people. Most of them need no code in the game at all.
+Playdeck has eight ways to play with other people. Most of them need no code in the game at all.
 
 | Way | Where | How it works | Server? |
 |---|---|---|---|
@@ -11,6 +11,7 @@ Playdeck has seven ways to play with other people. Most of them need no code in 
 | **Nearby** | `js/core/net.js`, `js/shell/lobby.js`, `#/nearby` | 2 to 6 devices connect directly over WebRTC, paired by scanning QR codes. Works over Wi-Fi or a phone's hotspot without internet | No |
 | **Online** | `js/core/online.js`, `js/core/room.js`, `#/online`, `#/join/<code>` | Rooms on the Playdeck server with a room code, a share link and a Join QR code; friends and leaderboards | Yes |
 | **At your pace** | `js/shell/turns.js`, `#/turns` | Turn-based games against a friend where each player moves whenever it suits them, with a push notification when it's your turn | Yes |
+| **Via AirDrop** (option, off by default) | `js/shell/relay.js`, `#/relay` | Board games without any network: after every move the player sends a link (AirDrop, Quick Share or a QR code) that holds the whole game | No |
 
 What a game gets automatically:
 
@@ -150,6 +151,21 @@ public STUN server `stun.l.google.com` is used to find network addresses; offlin
 Nothing about the game passes through a server.
 
 Browsers cannot act as a Bluetooth peripheral, so there is no Bluetooth mode.
+
+## Via AirDrop (no network at all)
+
+An option, off by default: Settings → **Take turns via AirDrop**. Board games that support At your pace (deterministic
+rules, small moves) then get a **Via AirDrop or Quick Share** button. After every move the player sends a link with
+the share sheet (`navigator.share`, only the URL, so it opens straight in the browser on the other side). AirDrop and
+Quick Share talk directly between devices over Bluetooth and peer-to-peer Wi-Fi, so this also works on a plane with
+Wi-Fi and Bluetooth on and no network. A QR code is the fallback between an iPhone and an Android phone without
+Quick Share–AirDrop support.
+
+The link (`#/relay/B1.<base64url JSON>.<checksum>`) holds the whole game: a random game id, seed, options, players
+and every move; the board game engine replays it (mode `relay`). A device remembers which seats it plays per game id
+(`relay:games`); a device without a seat takes the seat whose turn it is, and a device that opens its own link again
+is told to wait (with a way to play that seat anyway when one device is passed around). A received link opens in the
+browser, not in an installed web app, so the app has to be cached in the browser once before going offline.
 
 ## At your pace
 

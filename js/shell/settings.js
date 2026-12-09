@@ -281,6 +281,7 @@
         row(T('Theme', 'Thema'), T('Follows your system by default', 'Volgt standaard je systeem'), themeSeg),
         row(T('Sound', 'Geluid'), T('Short, subtle effects', 'Korte, subtiele effecten'), toggle('sound', true)),
         row(T('Vibration', 'Trillen'), T('Haptic feedback on mobile', 'Haptische feedback op mobiel'), toggle('haptics', true)),
+        row(T('Take turns via AirDrop', 'Om de beurt via AirDrop'), T('Board games without any network: send every move as a link with AirDrop or Quick Share', 'Bordspellen zonder enig netwerk: stuur elke zet als link met AirDrop of Quick Share'), toggle('relay', false)),
         App.online.enabled() || App.online.reminder.get() ? S.reminderRow() : null,
       ], 'general'),
       S.displayRows ? group(T('Accessibility and display', 'Toegankelijkheid en weergave'), S.displayRows(), 'display') : null,
