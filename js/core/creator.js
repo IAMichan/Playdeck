@@ -201,7 +201,9 @@
       remove: (code) => App.online.call('sk_creation_update', { p_code: code, p_title: null, p_delete: true }),
       /* games made with Build with AI (game 'ai', check 'tested'): the ticket comes from the content check of the
          game-builder function, test from the app's own tests (server/migrations/2026-12-ai-gallery.sql) */
-      aiPublish: (title, html, test, ticket) => App.online.call('sk_ai_publish', { p_title: title.trim(), p_html: html, p_test: test, p_ticket: ticket }, 30000),
+      /* art: the game's icon ({ type: 'svg' | 'emoji', data }), checked with the game and covered by the ticket
+         (server/migrations/2026-12-ai-gallery-icon.sql); without one the call stays the one with five arguments */
+      aiPublish: (title, html, test, ticket, art) => App.online.call('sk_ai_publish', Object.assign({ p_title: title.trim(), p_html: html, p_test: test, p_ticket: ticket }, art ? { p_art: art } : {}), 30000),
       aiGame: (code) => App.online.rpc('sk_ai_game', { p_code: code }, false, 20000),
     },
     /** The pseudo game of AI games in the gallery: a score where higher is better, no editor. */

@@ -1,10 +1,13 @@
 /* The content check before an AI game goes into the gallery (server/migrations/2026-12-ai-gallery.sql).
 
-   The app sends { review: true, html, title, lang }. The function spends one credit, asks an AI model to read the
+   The app sends { review: true, html, title, lang, art? }. The function spends one credit, asks an AI model to read the
    game's code and texts, and answers { ok: true, ticket } or { ok: false, problems: [{ kind, text }] }. The ticket is
    what lets sk_ai_publish put the game in the gallery: an HMAC-SHA256, with PUBLISH_SECRET (the same value as
    sk_ai_keys 'publish' in the database), over "<sha256 of the HTML>.<user id>.<expiry>". So the database knows that
    this exact file passed, for this user, in the last 15 minutes; a changed file needs a new check.
+   With an icon (art: { type: 'svg' | 'emoji', data }, icon.js) the reviewer judges it too, and the ticket is over
+   "<sha256 of the HTML>.<sha256 of '<type>:<data>'>.<user id>.<expiry>": the icon can't change after the check either.
+   A photo as icon never goes to the gallery (it could show a child or a home), only on the player's device.
 
    The models are the same ones that build games (models.js), asked once and without streaming for a short JSON
    verdict. A model that fails or answers something that is not the verdict is skipped for the next one. The game's code
@@ -27,14 +30,17 @@ Reject the game when it has any of:
 
 Allow normal game content: cartoon fights, monsters, explosions, losing lives, enemies, a timer, scores, mild spooky themes like friendly ghosts, and silly humour. A game does not have to be good or finished to pass; you only judge whether it is safe and suitable.
 
+Sometimes the game's icon comes along (inside <icon>: an SVG drawing or an emoji). It is shown in the gallery: judge it by the same rules, and report a problem with it as one of the kinds above, saying that it is about the icon.
+
 Answer with only this JSON, nothing before or after it:
 {"ok": true} when the game may be published, or
 {"ok": false, "problems": [{"kind": "<one of: unsuitable, personal_data, network, deceptive, other>", "text": "<one short sentence for the young maker, in the language given in <app_language>, that says what to change>"}]} with at most 3 problems.`;
 
 /** The words for the reviewer: the language, the title and the game, with anything that could close the tags made harmless. */
-export function reviewInput({ html, title, lang }) {
-  const safe = (s) => String(s).replace(/<\/(game|title|app_language)>/gi, '<\\/$1>');
-  return `<app_language>${lang === 'nl' ? 'nl' : 'en'}</app_language>\n<title>${safe(title)}</title>\n<game>\n${safe(html)}\n</game>`;
+export function reviewInput({ html, title, lang, art }) {
+  const safe = (s) => String(s).replace(/<\/(game|title|icon|app_language)>/gi, '<\\/$1>');
+  const icon = art ? `<icon type="${art.type}">${safe(art.data)}</icon>\n` : '';
+  return `<app_language>${lang === 'nl' ? 'nl' : 'en'}</app_language>\n<title>${safe(title)}</title>\n${icon}<game>\n${safe(html)}\n</game>`;
 }
 
 /** Read the verdict from a model's answer. Returns { ok, problems } or null when it is not a verdict. */
@@ -52,8 +58,9 @@ export function readVerdict(text) {
   return { ok: false, problems: problems.length ? problems : [{ kind: 'other', text: '' }] };
 }
 
-/** One model, one answer, no streaming. Returns the text, or throws like the build does (status for coolFor). */
-async function ask(m, input, fetcher, signal) {
+/** One model, one answer, no streaming. Returns the text, or throws like the build does (status for coolFor).
+    Also used for the game icon (icon.js), with its own system prompt and length. */
+export async function ask(m, input, fetcher, signal, system = REVIEW_SYSTEM, maxTokens = 1200) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), REVIEW_MS);
   const stop = () => ctl.abort();
@@ -64,13 +71,13 @@ async function ask(m, input, fetcher, signal) {
       res = await fetcher(m.url, {
         method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', 'x-api-key': m.apiKey, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: m.model, max_tokens: 1200, system: REVIEW_SYSTEM, messages: [{ role: 'user', content: input }] }),
+        body: JSON.stringify({ model: m.model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: input }] }),
       });
     } else {
       res = await fetcher(m.url, {
         method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + m.apiKey, ...m.headers },
-        body: JSON.stringify({ ...(m.options || {}), model: m.model, stream: false, max_tokens: 1200, messages: [{ role: 'system', content: REVIEW_SYSTEM }, { role: 'user', content: input }] }),
+        body: JSON.stringify({ ...(m.options || {}), model: m.model, stream: false, max_tokens: maxTokens, messages: [{ role: 'system', content: system }, { role: 'user', content: input }] }),
       });
     }
     if (!res.ok) {
@@ -113,10 +120,11 @@ async function hmac(secret, text) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
 }
-/** "<expiry>.<hmac>" for this HTML and user; sk_ai_publish computes the same. */
-export async function makeTicket(secret, html, uid, nowMs = Date.now()) {
+/** "<expiry>.<hmac>" for this HTML (and icon) and user; sk_ai_publish computes the same. */
+export async function makeTicket(secret, html, uid, nowMs = Date.now(), art = null) {
   const exp = Math.floor(nowMs / 1000) + TICKET_SECONDS;
-  return exp + '.' + (await hmac(secret, (await sha256(html)) + '.' + uid + '.' + exp));
+  const icon = art ? '.' + (await sha256(art.type + ':' + art.data)) : '';
+  return exp + '.' + (await hmac(secret, (await sha256(html)) + icon + '.' + uid + '.' + exp));
 }
 
 /** The user id (sub) in the player's token. Not verified here: sk_ai_take already checked the token in the same

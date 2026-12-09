@@ -1929,9 +1929,12 @@ revoke all on sk_ai_keys from anon, authenticated;;
 
 -- publish an AI game; returns { id, code }. p_test: what the app's tests found, e.g.
 -- { "v": 3, "works": true, "played": true, "seen": true, "changed": true, "errors": 0 }
-create or replace function sk_ai_publish(p_id uuid, p_title text, p_html text, p_test jsonb, p_ticket text) returns json
+-- p_art: the game's icon or null, { "type": "svg" | "emoji", "data": "..." } (server/functions/game-builder/icon.js).
+-- The reviewer judged it too, and the ticket covers it: the HMAC is then over "<sha html>.<sha 'type:data'>.<user>.<expiry>".
+-- It goes into data.art; the app shows an SVG only as an image, never as markup. A photo never comes here.
+create or replace function sk_ai_publish(p_id uuid, p_title text, p_html text, p_test jsonb, p_ticket text, p_art jsonb) returns json
 language plpgsql security definer set search_path = public as $$
-declare v_uid uuid := (select auth.uid()); v_secret text; v_exp bigint; v_sha text; v_code text; v_id uuid; i integer := 0;
+declare v_uid uuid := (select auth.uid()); v_secret text; v_exp bigint; v_sha text; v_art text; v_art_sha text; v_code text; v_id uuid; i integer := 0;
 begin
   perform sk_me(p_id);
   if not (select registered from sk_players where id = p_id) then
@@ -1946,13 +1949,27 @@ begin
     or (p_test ->> 'works') is distinct from 'true' or (p_test ->> 'played') is distinct from 'true' then
     raise exception 'not tested';
   end if;
+  if p_art is not null and jsonb_typeof(p_art) <> 'null' then
+    if jsonb_typeof(p_art) <> 'object' or coalesce(p_art ->> 'type', '') not in ('svg', 'emoji') or jsonb_typeof(p_art -> 'data') is distinct from 'string' then
+      raise exception 'invalid icon';
+    end if;
+    v_art := p_art ->> 'data';
+    if (p_art ->> 'type') = 'svg' and (char_length(v_art) > 16384 or v_art !~ '^<svg xmlns="http://www.w3.org/2000/svg"[^>]*>.*</svg>$'
+      or v_art ~* '(script|href|[[:space:]]on[a-z]+[[:space:]]*=|foreignobject|<image|<style|javascript:)') then
+      raise exception 'invalid icon';
+    end if;
+    if (p_art ->> 'type') = 'emoji' and (char_length(v_art) not between 1 and 16 or v_art ~ '[<>"''&\\]') then
+      raise exception 'invalid icon';
+    end if;
+    v_art_sha := encode(digest(convert_to((p_art ->> 'type') || ':' || v_art, 'UTF8'), 'sha256'), 'hex');
+  end if;
   select v into v_secret from sk_ai_keys where k = 'publish';
   if v_secret is null then raise exception 'not configured'; end if;
   if p_ticket is null or p_ticket !~ '^[0-9]{10}\.[0-9a-f]{64}$' then raise exception 'not reviewed'; end if;
   v_exp := split_part(p_ticket, '.', 1)::bigint;
   if v_exp < extract(epoch from now()) then raise exception 'review expired'; end if;
   v_sha := encode(digest(convert_to(p_html, 'UTF8'), 'sha256'), 'hex');
-  if encode(hmac(convert_to(v_sha || '.' || v_uid::text || '.' || v_exp::text, 'UTF8'), convert_to(v_secret, 'UTF8'), 'sha256'), 'hex')
+  if encode(hmac(convert_to(v_sha || coalesce('.' || v_art_sha, '') || '.' || v_uid::text || '.' || v_exp::text, 'UTF8'), convert_to(v_secret, 'UTF8'), 'sha256'), 'hex')
     <> split_part(p_ticket, '.', 2) then
     raise exception 'not reviewed';
   end if;
@@ -1971,11 +1988,19 @@ begin
     if i > 20 then raise exception 'no code'; end if;
   end loop;
   insert into sk_creations (code, game, player_id, owner_id, title, data, check_kind, proof)
-  values (v_code, 'ai', p_id, v_uid, btrim(p_title), jsonb_build_object('v', 1, 'kb', round(char_length(p_html) / 1024.0)), 'tested', p_test)
+  values (v_code, 'ai', p_id, v_uid, btrim(p_title), jsonb_strip_nulls(jsonb_build_object('v', 1, 'kb', round(char_length(p_html) / 1024.0),
+    'art', case when v_art_sha is null then null else jsonb_build_object('type', p_art ->> 'type', 'data', v_art) end)), 'tested', p_test)
   returning id into v_id;
   insert into sk_creation_html (creation_id, html, sha) values (v_id, p_html, v_sha);
   return json_build_object('id', v_id, 'code', v_code);
 end $$;;
+
+-- without an icon (apps from before the icon): the same, with p_art null. Two functions instead of a default, so the
+-- Data API never has to choose between them.
+create or replace function sk_ai_publish(p_id uuid, p_title text, p_html text, p_test jsonb, p_ticket text) returns json
+language sql security invoker set search_path = public as $$
+  select sk_ai_publish(p_id, p_title, p_html, p_test, p_ticket, null::jsonb)
+$$;;
 
 -- the HTML of a public AI game, by its code (also a hidden one: a link someone shared keeps working, as with sk_creation_get)
 create or replace function sk_ai_game(p_code text) returns json
@@ -2000,5 +2025,7 @@ end $$;;
 
 revoke all on function sk_ai_publish(uuid, text, text, jsonb, text) from public, anon;;
 grant execute on function sk_ai_publish(uuid, text, text, jsonb, text) to authenticated;;
+revoke all on function sk_ai_publish(uuid, text, text, jsonb, text, jsonb) from public, anon;;
+grant execute on function sk_ai_publish(uuid, text, text, jsonb, text, jsonb) to authenticated;;
 revoke all on function sk_ai_game(text) from public;;
 grant execute on function sk_ai_game(text) to anon, authenticated;;
