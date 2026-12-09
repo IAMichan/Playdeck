@@ -325,9 +325,8 @@
     const restartBtn = h('button', { class: 'icon-btn', 'aria-label': T('Restart', 'Opnieuw'), title: T('Restart', 'Opnieuw'), onclick: () => { App.sfx.soft(); pl.restart(); } }, icon('restart'));
     const fullBtn = h('button', { class: 'icon-btn', 'aria-label': T('Full screen', 'Volledig scherm'), title: T('Full screen', 'Volledig scherm'), onclick: () => full() }, icon('expand'));
     const errBox = h('div', { class: 'bd-err', role: 'alert', hidden: true });
-    const play = h('section', { class: 'bd-play', role: 'tabpanel' },
-      h('div', { class: 'bd-bar' }, verBtn, score, h('div', { class: 'spacer' }), undoBtn, restartBtn, fullBtn),
-      h('div', { class: 'bd-stage-wrap' }, stage, errBox));
+    const bar = h('div', { class: 'bd-bar' }, verBtn, score, h('div', { class: 'spacer' }), undoBtn, restartBtn, fullBtn);
+    const play = h('section', { class: 'bd-play', role: 'tabpanel' }, bar, h('div', { class: 'bd-stage-wrap' }, stage, errBox));
 
     const app = h('div', { class: 'bd-app', 'data-view': 'chat' }, top, tabs, h('main', { class: 'bd-studio' }, chat, play));
     root.replaceChildren(app);
@@ -345,9 +344,16 @@
       fail: () => stage.replaceChildren(failNote()),
     });
 
+    // side by side on wide screens: the game's buttons sit in the top bar, so chat and game start at the same height
+    function layout() {
+      const both = wide();
+      app.dataset.view = both ? 'both' : view;
+      if (both && bar.parentNode !== top.firstChild) top.firstChild.insertBefore(bar, credits);
+      else if (!both && bar.parentNode !== play) play.prepend(bar);
+    }
     function show(v) {
       view = v;
-      app.dataset.view = wide() ? 'both' : v;
+      layout();
       tabChat.classList.toggle('on', v === 'chat'); tabChat.setAttribute('aria-selected', String(v === 'chat'));
       tabPlay.classList.toggle('on', v === 'play'); tabPlay.setAttribute('aria-selected', String(v === 'play'));
       if (v === 'play') { tabPlay.querySelector('.bd-dot').hidden = true; setTimeout(() => pl.focus(), 50); }
@@ -860,7 +866,7 @@
       send(s.text, s.image ? { image: s.image, thumb: s.thumb } : null);
     }
     // side by side ('both') on wide screens, one tab at a time on phones
-    const onWide = () => { app.dataset.view = wide() ? 'both' : view; };
+    const onWide = () => layout();
     const mq = matchMedia('(min-width: 900px)');
     onWide();
     mq.addEventListener ? mq.addEventListener('change', onWide) : mq.addListener(onWide);

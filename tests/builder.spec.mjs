@@ -150,6 +150,18 @@ test.describe('Build with AI', () => {
     await expect(page).toHaveURL(/#\/build\/[a-z0-9]+$/);
   });
 
+  test('a game whose script does not parse: the banner says what is missing and where, in every browser', async ({ page }) => {
+    const broken = game('Frog').replace('let n = 0;', 'let n = 0;\nfunction hop() {\n  if (n) {\n    n++;\n}');
+    await mockBuilder(page, [[{ t: 'tool', name: 'write_game' }, { t: 'game', html: broken, title: 'Frog', kind: 'write', edits: 0 }, { t: 'done' }]]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A frog');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    const banner = page.locator('.bd-err');
+    await expect(banner).toContainText('SyntaxError: Unexpected end of input (missing })');
+    await expect(banner).toContainText(/(line|regel) 3(?!\d)/);
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Frog', exact: true })).toBeVisible();
+  });
+
   test('out of credits: the chat explains it and offers to sign in', async ({ page }) => {
     await mockBuilder(page, [{ status: 429, error: 'limit' }]);
     await open(page, '#/build');

@@ -143,6 +143,44 @@ export function checkHtml(html) {
   const ext = html.match(/<(?:script|link|img|audio|video|source|iframe)\b[^>]*\b(?:src|href)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+/gi);
   if (ext) problems.push('It loads files from the internet, which the sandbox blocks: ' + ext.slice(0, 3).join(' · ') + '. Draw or inline them instead.');
   if (/@import\s+url\(\s*["']?https?:/i.test(html) || /url\(\s*["']?https?:\/\//i.test(html)) problems.push('The CSS loads a font or image from the internet, which the sandbox blocks. Use system fonts and draw images in code.');
+  return problems.concat(scriptErrors(html));
+}
+
+const CLASSIC_JS = /^(?:text|application)\/(?:x-)?(?:javascript|ecmascript)$/i;
+const ENDS = ['}', '}}', '}}}', ')', ']', '})', '});', '}})'];
+
+/** The message, or what is missing at the end when a closing bracket makes the code parse (Function wraps the code in a
+    function, so V8 says "Unexpected token ')'" for a { that is never closed). The same in sandbox.html. */
+function missingEnd(code, msg) {
+  for (const end of ENDS) {
+    try { new Function(code + '\n' + end); return `Unexpected end of input (missing ${end})`; } catch { /* not this one */ }
+  }
+  return msg;
+}
+
+/** Syntax errors in the inline scripts (a game that would stop before it starts), in words for the model. Modules and
+    data blocks (type="module", "application/json", …) are left alone: Function can't parse those as they run. */
+export function scriptErrors(html) {
+  const problems = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script[\s/>]/gi;
+  let m, n = 0;
+  while ((m = re.exec(html))) {
+    n++;
+    const attrs = m[1], code = m[2];
+    if (/\bsrc\s*=/i.test(attrs) || !code.trim()) continue;
+    const type = (/\btype\s*=\s*["']?([^"'\s>]*)/i.exec(attrs) || [])[1];
+    if (type && !CLASSIC_JS.test(type)) continue;
+    try {
+      new Function(code); // compiles only: nothing runs
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) return []; // this runtime doesn't allow it: no check
+      const line = html.slice(0, m.index + m[0].indexOf('>') + 1).split('\n').length;
+      const msg = missingEnd(code, e.message);
+      const hint = /end of input|end of script/i.test(msg) ? ' Check that every {, (, [, string and template literal is closed.' : '';
+      problems.push(`The <script> that starts on line ${line} (script ${n}) has a syntax error, so the game would not start: ${msg}.${hint}`);
+      if (problems.length >= 3) break;
+    }
+  }
   return problems;
 }
 
