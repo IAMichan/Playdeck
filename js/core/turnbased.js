@@ -158,6 +158,7 @@
         if (mode === 'replay') return App.shell.replay.stage(root, ctx, def);
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'async') return startAsync(root, ctx);
+        if (mode === 'relay') return startRelay(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
         return setupScreen(root, ctx);
       },
@@ -196,7 +197,12 @@
         modeBtn('users', T('Together on this device', 'Samen op dit toestel'), T('Take turns, ', 'Om de beurt, ') + (game.players.max > 2 ? game.players.min + T(' to ', ' tot ') + game.players.max + T(' players', ' spelers') : T('two players', 'met z\'n tweeën')), () => App.shell.pickPlayers(game, (players) => { root.replaceChildren(); startMatch(root, ctx, { kind: 'local', players }); }), 'var(--c-board)'),
         game.online ? modeBtn('wifi', T('Nearby', 'Dichtbij'), nearbySub, () => App.shell.go('#/nearby/' + game.id), 'var(--c-words)') : null,
         game.online ? modeBtn('globe', 'Online', onlineSub, () => App.shell.go('#/online/' + game.id), 'var(--c-cards)') : null,
-        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/turns/new/' + game.id), 'var(--c-logic)') : null));
+        game.async ? modeBtn('clock', T('At your pace', 'Op je gemak'), T('Take turns, with a notification when it\'s your move', 'Om de beurt, met een melding als je aan zet bent'), () => App.shell.go('#/turns/new/' + game.id), 'var(--c-logic)') : null,
+        // an option, off by default (Settings): send every move as a link with AirDrop or Quick Share (js/shell/relay.js)
+        game.async && App.store.get('relay', false) ? modeBtn('phone', T('Via AirDrop or Quick Share', 'Via AirDrop of Quick Share'), T('No network needed: send every move as a link', 'Geen netwerk nodig: stuur elke zet als link'), () => {
+          const opts = readOptions(ctx);
+          App.shell.lazy('relay').then((ok) => (ok ? App.shell.relay.start(game, opts) : App.toast(T("This screen couldn't be loaded.", 'Dit scherm kon niet geladen worden.'))));
+        }, 'var(--c-words)') : null));
     }
 
     /* ---------- a round ---------- */
@@ -321,7 +327,7 @@
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           delete opts.tune; // the options name the variant (records, share text); tune values are not a variant
           const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
-          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay, onAgain: rematch, again: T('Another round', 'Nog een potje') });
+          ctx.finish({ finishExtra: cfg.finishExtra, hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
         // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
@@ -436,6 +442,20 @@
       });
       if (a.status === 'done') App.profile.set(doneKey, true);
       hooks.attach && hooks.attach(m, () => App.profile.set(doneKey, true));
+      return m;
+    }
+
+    /* ---------- Via AirDrop or Quick Share: the whole game comes in a link (js/shell/relay.js) ---------- */
+    function startRelay(root, ctx) {
+      const { game: r, seats, recorded, hooks } = ctx.session.relay;
+      const ps = r.p.map((p, i) => ({ name: p[0] || T('Player ', 'Speler ') + (i + 1), avatar: p[1] || '🙂', color: p[2] || App.profile.COLORS[i % 8], local: seats.includes(i), remote: !seats.includes(i) }));
+      const m = startMatch(root, ctx, {
+        kind: 'relay', seed: r.s, options: Object.assign(readOptions(ctx), r.o), players: ps, seat: seats[0],
+        replay: r.m, recorded,
+        onMove: hooks.move, onRematch: hooks.rematch, finishExtra: hooks.finishExtra,
+      });
+      if (m.over) hooks.ended();
+      hooks.attach(m, root);
       return m;
     }
 

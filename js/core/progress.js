@@ -118,7 +118,7 @@
     if (ev.mode === 'daily') xp += 25;
     if (ev.mode === 'level') xp += 5 * (ev.newStars || 0) + (ev.win ? 5 : 0);
     if (ev.mode === 'duel') xp += ev.duelResult > 0 ? 30 : 10;
-    if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async') xp += 15;
+    if (ev.mode === 'nearby' || ev.mode === 'online' || ev.mode === 'async' || ev.mode === 'relay') xp += 15;
     if (ev.record) xp += 10;
     if (ev.surprise) xp += SURPRISE_XP;
     if (ev.lotw) xp += LOTW_XP;
@@ -138,7 +138,7 @@
   /** Week number since Playdeck launched (week 1 starts on Monday 30 November 2026). */
   const weekNumber = (d) => Math.floor((Date.parse(weekKey(d)) - Date.parse('2026-11-30')) / (7 * DAY)) + 1;
   const QUEST_XP = 60, WEEK_BONUS = 100;
-  const isTogether = (m) => ['local', 'nearby', 'online', 'async', 'party-end'].includes(m);
+  const isTogether = (m) => ['local', 'nearby', 'online', 'async', 'relay', 'party-end'].includes(m);
   const hardOpt = (o) => { const lv = o && (o.level || o.lvl); return lv === 'hard' || lv === 'expert' || lv === 2 || lv === 3; };
   // kind → { make(r): quest params, label(q), counts(ev, q, w): increment }
   const KINDS = {
