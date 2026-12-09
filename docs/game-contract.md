@@ -76,6 +76,7 @@ App.register({
   zen: { hide: ['t'] },         // offers Zen mode (true, or the bar keys to hide; default ['time']), see Zen mode below
   undo: true,                   // the shell shows Undo in the top bar (Ctrl/Cmd+Z); register it with ctx.onUndo
   hints: { max: 3, cost: T('Costs a star', 'Kost een ster') }, // or true: Hint in the top bar (H), via ctx.onHint
+  tv: { min, max, options, screen(stage, room, info, api), phone(stage, room, info, api) }, // big screen layout, see multiplayer.md
   // ctx.finish in mode 'local': pass winner (index, -1 = draw) and preferably ranking and points,
   // so the game counts towards game night. Games with a score automatically take part as a race (2–6p Nearby/Online).
   bestLabel: (rec) => T(rec.get('stat:wins', 0) + ' won', rec.get('stat:wins', 0) + ' gewonnen'),   // line on the card

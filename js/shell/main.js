@@ -28,7 +28,7 @@
   const TITLES = { daily: T('Daily', 'Dagelijks'), duel: 'Duel', profile: T('Profile', 'Profiel'), achievements: T('Achievements', 'Prestaties'), friends: T('Friends', 'Vrienden'), party: T('Game night', 'Spelavond'), nearby: T('Nearby', 'Dichtbij'), online: 'Online', join: 'Online', turns: T('At your pace', 'Op je gemak'), turn: T('At your pace', 'Op je gemak'), changelog: T('Changelog', 'Wijzigingen'), credits: 'Credits',
     together: T('Together', 'Samen'), make: T('Make', 'Maken'), edit: 'Editor', test: T('Test', 'Testen'), gallery: T('Gallery', 'Galerij'), c: T('Creation', 'Creatie'), play: T('Creation', 'Creatie'),
     build: T('Build with AI', 'Bouwen met AI'), tournament: T('Tournament', 'Toernooi'), replay: T('Replay', 'Herhaling'),
-    event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken') };
+    event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken'), tv: T('Big screen', 'Groot scherm'), watch: T('Watch', 'Meekijken') };
   Object.assign(TITLES, S.moreTitles); // screens that add their own routes (js/shell/packs.js)
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
   function route() {

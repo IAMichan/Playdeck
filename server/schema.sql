@@ -504,6 +504,20 @@ grant execute on function sk_party_poll(uuid, uuid, bigint) to authenticated;;
 revoke all on function sk_party_leave(uuid, uuid) from public, anon;;
 grant execute on function sk_party_leave(uuid, uuid) to authenticated;;
 
+-- the host ends another member's place (a removed player, a refused spectator), so the server stops passing them the
+-- room's messages. Only the host of the room, never for the host itself, and only left_at. The host may not update other
+-- members' rows under RLS (sk_party_members_update is for your own row only), so this runs as definer, with the checks inside.
+create or replace function sk_party_remove(p_id uuid, p_room uuid, p_player uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform sk_me(p_id);
+  if not exists (select 1 from sk_rooms r where r.id = p_room and r.party and r.host_id = p_id) then raise exception 'not host'; end if;
+  if p_player is null or p_player = p_id then return; end if;
+  update sk_party_members set left_at = now() where room_id = p_room and player_id = p_player and left_at is null;
+end $$;;
+revoke all on function sk_party_remove(uuid, uuid, uuid) from public, anon;;
+grant execute on function sk_party_remove(uuid, uuid, uuid) to authenticated;;
+
 -- ---------- At your pace: turn-based games without having to be online at the same time ----------
 -- A game only stores the list of moves; the game rules run in the app (moves are replayed
 -- from the seed). The server guards whose turn it is and the order of the moves.

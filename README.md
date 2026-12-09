@@ -52,6 +52,9 @@ friends.**
   bracket or standings that fit a phone and scale up on a TV, saved so you can continue later, and a podium to share.
 - **Replays**: every finished board game is saved (the last few per game). Watch it again move by move in the game's
   own view, with play, step, scrubber and speed, and share it as a link or QR code.
+- **Livelier together**: quick reactions (emoji and short phrases, no free text) in every room, **spectators** who
+  watch a Nearby or Online game without a seat, and a **big screen** mode: a TV or laptop shows the board and the
+  scores while the phones are the players, with private views for Quiz, Imposter and Explain It.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
 - **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
   changes. Games run in a sandbox without network access and stay on your device.

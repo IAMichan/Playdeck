@@ -56,6 +56,12 @@
     if (session.zen && S.zenBanner) { stage.classList.add('zen'); stage.appendChild(S.zenBanner(game)); }
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
     else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session, ctx));
+    // reactions, spectators and the room menu for games played over Nearby and Online (js/core/social.js)
+    if (App.social && (session.mode === 'nearby' || session.mode === 'online') && (session.room || session.net)) {
+      const sx = App.social.bar(session.room || session.net, { scope: stage, opponent: session.opponent, host: session.host, big: session.big });
+      stage.appendChild(sx.el);
+      ctx.cleanup(sx.destroy);
+    }
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
     else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay') { stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); }
     if (session.mode === 'solo' && game.players && game.players.max >= 2 && !game.setup)

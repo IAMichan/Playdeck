@@ -96,6 +96,7 @@ js/core/                   building blocks, no screens
   net.js                   transports: loopback and Nearby (WebRTC paired by QR)
   online.js                the Playdeck server: players, friends, rooms, party rooms, leaderboards
   room.js                  unified 2–8 player room engine + the drop-in ctx.multiplayer() component
+  social.js                reactions, the room menu (mute, spectators) and the spectator count
   creator.js               Make: checks for players' own creations and the gallery
   backup.js                backup file format, checking, merge rules, snapshot/undo, transfer (loaded on demand)
   loader.js                loads games lazily from js/games/registry.js and js/games/meta.js
@@ -123,6 +124,7 @@ js/shell/                  screens
   tournament.js            tournaments (#/tournament): knockout, round robin, mixed; loaded on demand with css/tournament.css
   replay.js                replays (#/replay): viewer, share codes (R1 + base64url + checksum); loaded on demand with css/replay.css
   lobby.js                 Nearby and Online lobbies for 2 to 6 devices
+  tv.js                    big screen (#/tv) and watching (#/watch), loaded on first use
   turns.js                 At your pace: games, invitations, outbox and turn notifications
   settings.js              language, theme, sound, account and cloud, ideas and bugs form, clearing progress
   backup.js                the Settings row "Backup and transfer"; loads backup-ui.js on demand

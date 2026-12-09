@@ -198,12 +198,132 @@
     .imposter-stage h2 { font-size: 28px; }
   }`;
 
+  /* ---------- Big screen (js/shell/tv.js): every phone shows its own secret, the TV runs the round ----------
+     The TV never shows the word or who the imposter is until the reveal. Screen → one phone (private):
+     { t: 'role', r, word | null, cat | null }; screen → phones: { t: 'vote', r } and { t: 'done', r, imps, word }.
+     Phone → screen: { t: 'v', r, s } a vote for seat s. Caught: everyone else +1; not caught: each imposter +2. */
+  const TV = {
+    min: MIN, max: 8,
+    options: [
+      { key: 'cat', label: T('Category', 'Categorie'), choices: CATS.map((c) => [c[0], c[1]]), def: 'mix' },
+      { key: 'hint', label: T('Imposter hint', 'Hint voor de imposter'), choices: [['none', T('No hint', 'Geen hint')], ['cat', T('Category', 'Categorie')]], def: 'cat' },
+    ],
+    screen(stage, room, info, api) {
+      const h = App.h;
+      const N = room.players.length;
+      const rng = api.rng;
+      const ctxLike = { pick: rng.pick, rand: rng.int, shuffle: rng.shuffle };
+      const pts = room.players.map(() => 0);
+      let r = 0, cur = null, votes = {}, phase = 'talk';
+      const live = () => room.players.filter((p) => p.connected);
+      api.fromPhone((m, seat) => {
+        if (m.t !== 'v' || phase !== 'vote' || m.r !== r || votes[seat] != null) return;
+        const s = m.s | 0;
+        if (s < 0 || s >= N || s === seat) return;
+        votes[seat] = s;
+        draw();
+        if (live().every((p) => votes[p.seat] != null)) reveal();
+      });
+      function round() {
+        r++;
+        votes = {};
+        phase = 'talk';
+        const w = pickWord(ctxLike, api.options.cat || 'mix');
+        const k = N >= 6 ? 2 : 1;
+        const imps = rng.shuffle(room.players.map((p) => p.seat)).slice(0, k);
+        cur = { w, imps, first: rng.int(N) };
+        room.players.forEach((p) => room.sendTo(p.seat, imps.includes(p.seat)
+          ? { t: 'role', r, word: null, cat: api.options.hint === 'cat' ? catName(w.cat) : null, n: k }
+          : { t: 'role', r, word: w.word, cat: null, n: k }));
+        draw();
+      }
+      function vote() {
+        if (phase !== 'talk') return;
+        phase = 'vote';
+        room.send({ t: 'vote', r });
+        draw();
+      }
+      function reveal() {
+        if (phase !== 'vote') return;
+        phase = 'done';
+        const tally = room.players.map((p) => Object.values(votes).filter((s) => s === p.seat).length);
+        const most = Math.max(0, ...tally);
+        const top = room.players.filter((p) => tally[p.seat] === most && most > 0).map((p) => p.seat);
+        const caught = top.length === 1 && cur.imps.includes(top[0]);
+        room.players.forEach((p) => { if (caught ? !cur.imps.includes(p.seat) : cur.imps.includes(p.seat)) pts[p.seat] += caught ? 1 : 2; });
+        cur.caught = caught;
+        cur.tally = tally;
+        room.send({ t: 'done', r, imps: cur.imps, word: cur.w.word, caught });
+        draw();
+      }
+      function draw() {
+        const names = (seats) => seats.map((s) => api.name(s)).join(' & ');
+        let main;
+        if (phase === 'talk') {
+          main = [h('p', { class: 'tvg-big' }, T('Look at your phone: that is your secret.', 'Kijk op je telefoon: dat is je geheim.')),
+            h('p', { class: 'tvg-sub' }, T(`Say one word each about the secret word, starting with ${api.name(cur.first)}. Not too obvious, or the imposter knows it too!`, `Zeg ieder één woord over het geheime woord, te beginnen bij ${api.name(cur.first)}. Niet te duidelijk, anders weet de imposter het ook!`)),
+            cur.imps.length > 1 ? h('p', { class: 'tvg-sub' }, T('There are 2 imposters this round.', 'Er zijn deze ronde 2 imposters.')) : null,
+            h('div', { class: 'tvg-row' }, h('button', { class: 'btn primary lg', type: 'button', onclick: vote }, T('Everyone said a word: vote!', 'Iedereen heeft iets gezegd: stemmen!')))];
+        } else if (phase === 'vote') {
+          const n = Object.keys(votes).length;
+          main = [h('p', { class: 'tvg-big' }, T('Vote on your phone: who is the imposter?', 'Stem op je telefoon: wie is de imposter?')),
+            h('p', { class: 'tvg-sub', 'aria-live': 'polite' }, T(`${n} of ${live().length} voted`, `${n} van ${live().length} gestemd`)),
+            h('div', { class: 'tvg-row' }, h('button', { class: 'btn lg', type: 'button', onclick: reveal }, T('Reveal now', 'Nu onthullen')))];
+        } else {
+          main = [h('p', { class: 'tvg-big' }, cur.caught ? T(`Caught! ${names(cur.imps)} was the imposter.`, `Betrapt! ${names(cur.imps)} was de imposter.`) : T(`${names(cur.imps)} got away with it!`, `${names(cur.imps)} kwam ermee weg!`)),
+            h('p', { class: 'tvg-sub' }, T('The secret word was: ', 'Het geheime woord was: '), h('b', null, cur.w.word)),
+            h('div', { class: 'tvg-row' },
+              h('button', { class: 'btn primary lg', type: 'button', onclick: round }, T('Next round', 'Volgende ronde')),
+              h('button', { class: 'btn lg', type: 'button', onclick: () => api.lobby() }, T('Back to the room', 'Terug naar de kamer')))];
+        }
+        stage.replaceChildren(h('div', { class: 'tvg-cols' },
+          h('div', { class: 'tvg-card' }, h('div', { class: 'tvg-row' }, h('span', { class: 'sx-chip' }, T(`Round ${r}`, `Ronde ${r}`))), main),
+          h('div', { class: 'tvg-card' }, h('h2', { class: 'tv-h' }, T('Points', 'Punten')),
+            api.board(pts, (s) => (phase === 'done' && cur.tally[s] ? h('span', { class: 'tvg-sub' }, '🗳 ' + cur.tally[s]) : null)))));
+      }
+      round();
+    },
+    phone(stage, room, info, api) {
+      const h = App.h;
+      let r = 0, role = null, voted = -1;
+      const show = (...kids) => stage.replaceChildren(h('div', { class: 'tvg-phone', 'aria-live': 'polite' }, kids));
+      function secret() {
+        return role.word
+          ? [h('p', { class: 'tvg-sub' }, T('The secret word', 'Het geheime woord')), h('div', { class: 'tvg-secret' }, role.word)]
+          : [h('p', { class: 'tvg-sub' }, T('You are…', 'Jij bent…')), h('div', { class: 'tvg-secret' }, T('the imposter', 'de imposter')),
+            h('p', { class: 'tvg-sub' }, role.cat ? T(`Hint: the category is ${role.cat}. Blend in!`, `Hint: de categorie is ${role.cat}. Val niet op!`) : T('Listen well and bluff along.', 'Luister goed en bluf mee.'))];
+      }
+      api.fromScreen((m) => {
+        if (m.t === 'role') {
+          r = m.r | 0;
+          voted = -1;
+          role = { word: m.word == null ? null : String(m.word), cat: m.cat == null ? null : String(m.cat) };
+          show(...secret(), h('p', { class: 'tvg-sub' }, T('Keep your screen to yourself.', 'Houd je scherm voor jezelf.')));
+        } else if (m.t === 'vote' && role && m.r === r) {
+          const drawVote = () => show(h('p', { class: 'tvg-big' }, T('Who is the imposter?', 'Wie is de imposter?')),
+            h('div', { class: 'tvg-opts' }, room.players.filter((p) => p.seat !== room.seat).map((p) => h('button', {
+              class: 'tvg-opt', type: 'button', 'aria-pressed': String(voted === p.seat), disabled: voted >= 0, style: { '--oc': p.seatColor },
+              onclick: () => { if (voted >= 0) return; voted = p.seat; room.sendToHost({ t: 'v', r, s: p.seat }); drawVote(); },
+            }, h('kbd', null, String(p.name || '?').slice(0, 1).toUpperCase()), h('span', null, p.name)))),
+            voted >= 0 ? h('p', { class: 'tvg-sub' }, T('Vote cast. Look at the big screen!', 'Gestemd. Kijk op het grote scherm!')) : null);
+          drawVote();
+        } else if (m.t === 'done' && m.r === r && role) {
+          const me = Array.isArray(m.imps) && m.imps.includes(room.seat);
+          show(h('p', { class: 'tvg-big' }, me ? (m.caught ? T('You were caught!', 'Je bent betrapt!') : T('You got away with it!', 'Je kwam ermee weg!')) : m.caught ? T('You caught the imposter!', 'Jullie hebben de imposter!') : T('The imposter got away…', 'De imposter is ontsnapt…')),
+            h('p', { class: 'tvg-sub' }, T('The word was: ', 'Het woord was: '), h('b', null, String(m.word || ''))));
+        }
+      });
+      show(h('p', { class: 'tvg-big' }, T('Get ready…', 'Maak je klaar…')));
+    },
+  };
+
   App.register({
     id: 'imposter',
     name: T('Imposter', 'Imposter'),
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Big screen: every phone shows its own secret, the TV runs the round and the vote.', 'Groot scherm: elke telefoon toont zijn eigen geheim, de tv leidt de ronde en de stemming.') }],
     desc: T('Everyone knows the secret word, except the imposter. Say one word each, then point at the faker.', 'Iedereen kent het geheime woord, behalve de imposter. Zeg elk één woord en wijs dan de bluffer aan.'),
     tags: 'imposter impostor undercover spy spion bluf bluff party feest group groep word woord pass phone telefoon doorgeven social deduction among us',
     badge: T('New', 'Nieuw'),
@@ -244,6 +364,7 @@
       { id: 'crowd', name: T('Full House', 'Volle bak'), desc: T('Play Imposter with 12 players.', 'Speel Imposter met 12 spelers.'), icon: 'users', test: (e) => !!(e.data && e.data.n >= 12) },
     ],
     css,
+    tv: TV,
 
     mount(root, ctx) {
       const { h } = ctx;

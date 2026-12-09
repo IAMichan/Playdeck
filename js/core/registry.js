@@ -50,6 +50,7 @@
     zen: 'any', // true or { hide?: [bar keys] }: offers Zen (no timer shown, no fail state, no records), the game reads ctx.zen
     undo: 'boolean', // true = the shell shows an Undo button (Ctrl/Cmd+Z) once the game calls ctx.onUndo(fn)
     hints: 'any', // true or { max?, cost? }: the shell shows a Hint button (H) once the game calls ctx.onHint(fn)
+    tv: 'object', // big screen layout: { min, max, options?, screen(stage, room, info, api), phone(...) }, see js/shell/tv.js
   };
   const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
   /** The makers of a game as a list of GitHub usernames (empty if unknown). */
