@@ -600,7 +600,7 @@
           const p = info.players[s.turn];
           rackEl.style.display = 'none';
           actions.replaceChildren(h('div', { class: 'wb-cover', style: { '--pc': p.color } },
-            h('div', { class: 'av' }, p.avatar || p.name.charAt(0)),
+            h('div', { class: 'av' }, App.profile.art(p.avatar) || p.name.charAt(0)),
             h('h3', null, T('Pass the device to ', 'Geef het toestel aan ') + p.name),
             h('p', null, T('Only ' + p.name + ' may see the letters now.', 'Alleen ' + p.name + ' mag nu de letters zien.')),
             h('button', { class: 'btn primary', onclick: () => { viewer = s.turn; draw(); } }, T('Show my letters', 'Toon mijn letters'))));

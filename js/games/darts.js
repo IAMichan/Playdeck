@@ -214,7 +214,7 @@
         const s = st[cur];
         if (N > 1) {
           chips.replaceChildren(...players.map((p, i) => h('div', { class: 'dt-p' + (i === cur && !over ? ' on' : '') },
-            h('span', null, h('i', { style: { background: p.color } }), (p.avatar ? p.avatar + ' ' : '') + p.name),
+            h('span', null, h('i', { style: { background: p.color } }), p.avatar ? App.profile.who(p) : p.name),
             h('b', null, clock ? targetText(st[i]) : st[i].left))));
         } else {
           bar.set('left', clock ? targetText(s) : s.left);

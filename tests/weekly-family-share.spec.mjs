@@ -57,12 +57,16 @@ test('family leaderboard ranks every profile on the device', async ({ page }) =>
     P.setActive(c.id); App.progress.record({ game: 'sudoku', mode: 'solo', win: false });
     P.setActive(a.id);
   });
-  await page.goto('./#/profile');
+  await page.goto('./#/profile/groups');
   const rows = page.locator('.fam .fam-row');
   await expect(rows).toHaveCount(3);
   await expect(rows.first()).toContainText('Sanne');
   await rows.filter({ hasText: 'Bram' }).click();
   await expect(page.locator('.pf-head h1')).toHaveText('Bram');
+  // switching keeps you on the groups tab, and the header lets you switch back in one tap
+  await expect(page.locator('.fam .fam-row.me')).toContainText('Bram');
+  await page.locator('.pf-switch .pf-chip', { hasText: 'Sanne' }).click();
+  await expect(page.locator('.pf-head h1')).toHaveText('Sanne');
   expect(errors).toEqual([]);
 });
 

@@ -431,7 +431,7 @@
         const draw = () => {
           lists.replaceChildren(...[RED, BLUE].map((t) => h('div', { style: { '--tc': TEAM[t].color } },
             h('h4', null, TEAM[t].team),
-            h('ul', null, teams[t].map((p, k) => h('li', null, (ctx.players[p].avatar || '') + ' ' + ctx.players[p].name, k === 0 ? h('small', null, T(' · handler', ' · contact')) : null))))));
+            h('ul', null, teams[t].map((p, k) => h('li', null, ctx.players[p].avatar ? App.profile.who(ctx.players[p]) : ctx.players[p].name, k === 0 ? h('small', null, T(' · handler', ' · contact')) : null))))));
         };
         draw();
         box.append(h('div', { class: 'ws-panel' },

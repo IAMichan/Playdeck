@@ -33,6 +33,9 @@ The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/fe
   the device, created on the first online action. With that token the Data API runs as role `authenticated` and
   `auth.uid()` is the user. A player (profile, table `sk_players`) belongs to one user (`owner_id`); one user can have
   several players (family profiles on one device).
+- **Groups.** Players join a group with its invite code, each on their own device, also without signing in. Who is in
+  which group is readable (ids only); a group's name and code only to its members, or to whoever just typed the code
+  (`sk_group_join` puts it in the setting `sk.group` for the RLS policy, like `sk_claim` does with `sk.claim`).
 - **Authorization lives in the database.** Almost all `sk_*` functions are `SECURITY INVOKER`: they run with the
   caller's rights, and RLS policies on the tables decide what the caller may do. Only leaderboards, counts and the
   gallery can also be read without a token (role `anon`).
@@ -86,6 +89,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Feature | Functions | Roles |
 |---|---|---|
 | Players and friends | `sk_register`, `sk_claim`, `sk_update_profile`, `sk_add_friend`, `sk_friends` | authenticated |
+| Groups | `sk_group_create`, `sk_group_join`, `sk_group_leave`, `sk_groups`, `sk_group_board` | authenticated |
 | Daily challenge | `sk_submit_daily` | authenticated |
 | Leaderboards and counts | `sk_daily_board`, `sk_daily_count`, `sk_top_players` | anon, authenticated |
 | Online rooms (2 players) | `sk_room_create`, `sk_room_join`, `sk_quickmatch`, `sk_room_send`, `sk_room_poll`, `sk_room_leave` | authenticated |
@@ -118,6 +122,7 @@ Some headers contain the production database id; substitute your own.
 | `2026-12-english-game-ids.sql` | Converts the old Dutch game ids in `sk_daily`, `sk_rooms` and `sk_async`, and adds `sk_game_id_trigger` to convert ids from installations that have not updated yet | No | No (only for databases that stored the old ids) |
 | `2026-12-creations.sql` | Make and the gallery: `sk_creations`, plays, likes, reports and their functions | Yes | No |
 | `2026-12-leaderboards-signed-in.sql` | `sk_players.registered`: only signed-in players appear on leaderboards | Yes | No |
+| `2026-12-groups.sql` | Groups with their own leaderboards: `sk_groups`, `sk_group_members`, `sk_xp_week` (XP at the start of each week, written by `sk_update_profile`) and the `sk_group_*` functions | Yes | No |
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
 | `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
 

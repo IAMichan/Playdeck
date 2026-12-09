@@ -301,7 +301,7 @@
       function pass(pi) {
         const p = players[pi];
         box.replaceChildren(h('div', { class: 'wd-pass' },
-          h('div', { class: 'av', style: { background: p.color + '22' } }, p.avatar),
+          h('div', { class: 'av', style: { background: p.color + '22' } }, App.profile.art(p.avatar)),
           h('h3', null, pi === 0 ? T(p.name + ' starts', p.name + ' begint') : T('Pass the device to ' + p.name, 'Geef het toestel aan ' + p.name)),
           h('p', null, T('Everyone gets the same seven letters. You have ' + DUR + ' seconds.', 'Iedereen krijgt dezelfde zeven letters. Je hebt ' + DUR + ' seconden.')),
           scoreboard(),
@@ -309,7 +309,7 @@
       }
       function scoreboard() {
         if (!local || results.every((r) => !r)) return null;
-        return h('div', { class: 'wd-board' }, players.map((p, i) => h('div', { class: results[i] ? 'done' : 'todo' }, h('span', null, p.avatar), p.name, h('b', null, results[i] ? results[i].pts + T(' pts', ' pt') : '…'))));
+        return h('div', { class: 'wd-board' }, players.map((p, i) => h('div', { class: results[i] ? 'done' : 'todo' }, p.avatar ? App.profile.avatar(p.avatar, 20) : null, p.name, h('b', null, results[i] ? results[i].pts + T(' pts', ' pt') : '…'))));
       }
 
       function round(pi) {

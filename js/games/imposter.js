@@ -299,7 +299,7 @@
       const initial = (nm) => { const s = String(nm || '').trim(); const m = /^(?:Player|Speler) (\d+)$/.exec(s); return m ? m[1] : s.charAt(0).toUpperCase() || '?'; };
       function av(i, big) {
         const p = G ? G.players[i] : { name: names[i], avatar: avatars[i] };
-        if (p.avatar) return h('span', { class: 'imposter-av emoji' + (big ? ' big' : ''), 'aria-hidden': 'true' }, p.avatar);
+        if (p.avatar) return h('span', { class: 'imposter-av emoji' + (big ? ' big' : ''), 'aria-hidden': 'true' }, App.profile.art(p.avatar));
         return h('span', { class: 'imposter-av' + (big ? ' big' : ''), 'aria-hidden': 'true', style: { background: 'var(' + COLS[i % COLS.length] + ')' } }, initial(p.name));
       }
       const two = () => ctx.tune('two'); // from this many players there may be 2 imposters
@@ -660,7 +660,7 @@
           data: { n: N, rounds: G.round, steals: G.steals, streak: G.bestStreak, impWins: G.impWins },
           title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(nameOf(w) + ' wins', nameOf(w) + ' wint'),
           text: T(N + ' players · ' + G.round + (G.round === 1 ? ' round' : ' rounds'), N + ' spelers · ' + G.round + (G.round === 1 ? ' ronde' : ' rondes')),
-          stats: order.map((i) => [(G.players[i].avatar ? G.players[i].avatar + ' ' : '') + nameOf(i), pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
+          stats: order.map((i) => [nameOf(i), pts[i] + (pts[i] === 1 ? T(' point', ' punt') : T(' points', ' punten'))]),
         });
       }
 

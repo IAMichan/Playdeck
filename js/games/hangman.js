@@ -298,7 +298,7 @@
         ctx.on(word, 'keydown', (e) => { if (e.key === 'Enter') go(); });
         ctx.on(hint, 'keydown', (e) => { if (e.key === 'Enter') go(); });
         const setupEl = h('div', { class: 'hm-setup' },
-          h('h3', null, p1.avatar + ' ' + p1.name + T(', think of a word', ', bedenk een woord')),
+          h('h3', null, App.profile.who(p1, 26), T(', think of a word', ', bedenk een woord')),
           h('p', null, T(p2.name + ' looks away for a moment. Then ' + p2.name + ' guesses the word.', p2.name + ' kijkt even niet. Daarna raadt ' + p2.name + ' het woord.')),
           h('label', null, T('Secret word', 'Geheim woord'), word), h('label', null, T('Hint', 'Hint'), hint), err,
           h('button', { class: 'btn primary block', onclick: go }, T('Pass to ' + p2.name, 'Geef door aan ' + p2.name)));

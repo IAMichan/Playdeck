@@ -394,7 +394,7 @@
         h('div', { class: 'mk-card-body' },
           h('b', null, r.title),
           h('small', null, game.name + (summary(game, r.data) ? ' · ' + summary(game, r.data) : '')),
-          h('span', { class: 'mk-author' }, h('i', null, r.avatar), r.author),
+          h('span', { class: 'mk-author' }, App.profile.avatar(r.avatar, 20), r.author),
           h('div', { class: 'mk-stats' }, stat('play', r.plays, T('played', 'gespeeld')), stat('check', r.finishes, T('finished', 'uitgespeeld')), stat('star', r.likes, 'likes'))));
     }
     load(true);
@@ -444,7 +444,7 @@
           h('div', { class: 'mk-detail-main' },
             h('h1', { class: 'mk-h1' }, c.title),
             h('p', { class: 'sub' }, game.name + (summary(game, c.data) ? ' · ' + summary(game, c.data) : '')),
-            h('p', { class: 'mk-author' }, h('i', null, c.avatar), T('Made by ', 'Gemaakt door ') + c.author + ' · ' + ago(c.created_at)),
+            h('p', { class: 'mk-author' }, App.profile.avatar(c.avatar, 20), T('Made by ', 'Gemaakt door ') + c.author + ' · ' + ago(c.created_at)),
             c.hidden ? h('p', { class: 'pg-note warn' }, T('Hidden from the gallery after reports. The team will take a look.', 'Verborgen uit de galerij na meldingen. Het team kijkt ernaar.')) : null)),
         h('div', { class: 'stats mk-detail-stats' },
           h('div', null, h('span', null, T('Played', 'Gespeeld')), h('b', null, String(c.plays || 0))),
@@ -455,7 +455,7 @@
           h('button', { class: 'btn primary lg', onclick: () => S.go('#/play/' + code) }, icon('play'), T('Play', 'Spelen')),
           likeBtn,
           h('button', { class: 'btn', onclick: () => App.share({ title: c.title, text: T(`Play "${c.title}" in Playdeck, made by ${c.author}`, `Speel "${c.title}" in Playdeck, gemaakt door ${c.author}`), url: location.origin + location.pathname + '#/c/' + code }) }, icon('share'), T('Share', 'Delen'))),
-        board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), h('i', null, b.avatar), h('b', null, b.name), h('span', { class: 'sc' }, PR.formatScore(game, b.score)))))) : null,
+        board && board.length ? section(T('Leaderboard', 'Ranglijst'), h('ol', { class: 'mk-board' }, board.map((b, i) => h('li', null, h('span', { class: 'rk' }, String(i + 1)), App.profile.avatar(b.avatar, 20), h('b', null, b.name), h('span', { class: 'sc' }, PR.formatScore(game, b.score)))))) : null,
         h('div', { class: 'mk-foot' },
           h('button', { class: 'linkish', onclick: () => { const d = C.remix(game, c.data, c.title); S.go('#/edit/' + d.id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')),
           me && me.mine ? h('button', { class: 'linkish danger', onclick: () => removeOwn(code) }, icon('x'), T('Remove from gallery', 'Uit de galerij halen'))

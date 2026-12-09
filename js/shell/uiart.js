@@ -71,6 +71,19 @@
 
   A.friends = tile(C.red) + shadow(24, 40.5, 14) + pawn(30.5, 37, C.blue) + pawn(18, 39, C.yellow);
   A.users = A.friends;
+  // home: a house, for a family group
+  A.home = tile(C.orange) + shadow(24, 41.5, 14) +
+    `<rect x="29" y="10" width="4.6" height="9" rx="1" fill="${C.woodD}" ${O}/>` +
+    `<rect x="12.5" y="21" width="23" height="18.5" rx="1.6" fill="${C.paper}" ${O}/>` +
+    `<path d="M8.5 23.5L24 10l15.5 13.5" fill="${C.red}" ${O}/>` +
+    `<rect x="20.4" y="28.5" width="7.2" height="11" rx="1.2" fill="${C.woodD}" ${O}/>` +
+    `<rect x="14.6" y="25.4" width="4.4" height="4.4" rx=".8" fill="${C.blue}" ${T}/><rect x="29" y="25.4" width="4.4" height="4.4" rx=".8" fill="${C.blue}" ${T}/>` +
+    glint('M14 18.5l7-6');
+  // groups: three players on a podium
+  A.groups = tile(C.teal) + shadow(24, 41.5, 17) +
+    `<rect x="6.5" y="33" width="12" height="8.5" rx="1.6" fill="${C.paper}" ${O}/><rect x="29.5" y="35" width="12" height="6.5" rx="1.6" fill="${C.paper}" ${O}/>` +
+    pawn(12.5, 33, C.yellow) + pawn(35.5, 35, C.pink) +
+    `<rect x="17.5" y="29" width="13" height="12.5" rx="1.6" fill="${C.cream}" ${O}/>` + pawn(24, 29, C.red);
 
   A.robot = tile(C.blue) + shadow(24, 40, 12) + line('M24 13V9', K, 2) + `<circle cx="24" cy="8.4" r="2.6" fill="${C.red}" ${T}/>` +
     `<rect x="8.6" y="19.5" width="4" height="8" rx="1.6" fill="${C.red}" ${T}/><rect x="35.4" y="19.5" width="4" height="8" rx="1.6" fill="${C.red}" ${T}/>` +
@@ -134,6 +147,15 @@
       `<g transform="translate(9.6 9.6) scale(1.2)" fill="none" stroke="${K}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${ic}</g>` +
       `<g transform="translate(9.6 9.6) scale(1.2)" fill="none" stroke="${C.paper}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</g>`;
   }
+
+  /** Icons a group can pick (stored by name in sk_groups.icon); anything else shows the default. */
+  S.GROUP_ICONS = [['home', 'Home', 'Thuis'], ['groups', 'Group', 'Groep'], ['friends', 'Friends', 'Vrienden'], ['trophy', 'Trophy', 'Beker'], ['star', 'Star', 'Ster'], ['dice', 'Dice', 'Dobbelsteen'],
+    ['bolt', 'Lightning', 'Bliksem'], ['flag', 'Flag', 'Vlag'], ['online', 'World', 'Wereld'], ['swords', 'Duel', 'Duel'], ['robot', 'Robot', 'Robot'], ['clock', 'Clock', 'Klok']];
+  S.groupArt = (g, cls) => S.art(S.GROUP_ICONS.some(([k]) => k === (g && g.icon)) ? g.icon : 'groups', cls);
+  /** A group's icon and name side by side, for tabs, titles and headings. */
+  S.groupLabel = (g, cls) => h('span', { class: 'gr-label ' + (cls || '') }, S.groupArt(g, 'gr-label-ic'), h('span', null, g.name));
+  /** Place on a leaderboard: gold, silver and bronze badges for the top 3, a plain number after that. */
+  S.rank = (n, podium) => h('span', { class: 'rank-badge' + (podium !== false && n <= 3 ? ' r' + n : ''), 'aria-label': '#' + n }, n);
 
   App.UI_ART = A;
   /** Illustrated tile (or standalone shape) as <span class="ui-art">. */

@@ -192,7 +192,7 @@
           const task = h('div', { class: 'rd-task' });
           const card = h('div', { class: 'rd-card' });
           const el = h('div', { class: 'rd-zone' + (flipFor(i) ? ' flip' : ''), style: { '--pc': p.color } },
-            h('div', { class: 'rd-in' }, h('div', { class: 'rd-head' }, h('div', { class: 'rd-name' }, p.avatar ? h('em', null, p.avatar) : null, p.name), pips), task, card),
+            h('div', { class: 'rd-in' }, h('div', { class: 'rd-head' }, h('div', { class: 'rd-name' }, p.avatar ? App.profile.avatar(p.avatar, 22) : null, p.name), pips), task, card),
             h('span', { class: 'rd-key' }, KEYS[i].toUpperCase()));
           el.style.setProperty('--pc', p.color);
           ctx.on(el, 'pointerdown', (e) => { e.preventDefault(); tap(i); });
