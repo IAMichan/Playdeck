@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<!-- The player for games made with Build with AI (js/builder/). Playdeck loads this page in an
+     <iframe sandbox="allow-scripts …"> without allow-same-origin, so it runs in an opaque origin: a game can't read
+     Playdeck's storage, cookies or account, can't reach the network (connect-src 'none' and no external files, see
+     the Content-Security-Policy for this page in tools/headers.mjs) and can't navigate the app. The app posts the game
+     here; this page writes it into itself with a small bridge in front that:
+       - gives the game a localStorage that works (kept by the app per game, since the opaque origin has none),
+       - reports errors to the app, so the player can ask the AI to fix them,
+       - offers window.playdeck.score(n) and window.playdeck.gameOver({ score, win }) for the best score. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Playdeck game</title>
+<style>html,body{margin:0;height:100%;background:#F4ECDD;}</style>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  var parentWin = window.parent;
+  // The bridge, as source text: it runs first inside the game's own document.
+  var BRIDGE = '(' + function (store, at) {
+    'use strict';
+    var up = function (m) { m.pd = 1; try { parent.postMessage(m, '*'); } catch (e) { /* app gone */ } };
+    // localStorage and sessionStorage: in memory, saved by the app (debounced) for the next time
+    function makeStorage(data, persist) {
+      var keys = Object.keys(data || {}), map = {}, timer = null;
+      keys.forEach(function (k) { map[k] = String(data[k]); });
+      var flush = function () { if (timer) { clearTimeout(timer); timer = null; up({ t: 'store', data: map }); } };
+      var save = function () { if (persist && !timer) timer = setTimeout(flush, 100); };
+      if (persist) addEventListener('pagehide', flush); // the app replaces the frame for a new version or a restart
+      return {
+        getItem: function (k) { k = String(k); return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+        setItem: function (k, v) { k = String(k); v = String(v); if (JSON.stringify(map).length + v.length > 200000) throw new Error('QuotaExceededError'); map[k] = v; save(); },
+        removeItem: function (k) { delete map[String(k)]; save(); },
+        clear: function () { map = {}; save(); },
+        key: function (i) { var ks = Object.keys(map); return i < ks.length ? ks[i] : null; },
+        get length() { return Object.keys(map).length; },
+      };
+    }
+    var local = makeStorage(store, true), session = makeStorage({}, false);
+    try { Object.defineProperty(window, 'localStorage', { value: local, configurable: true }); } catch (e) { /* keep the original */ }
+    try { Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true }); } catch (e) { /* keep the original */ }
+    // errors: the first few, without repeats. Lines as in the game's own file (this script adds lines after <head>).
+    var sent = {}, count = 0, lastReal = 0;
+    var fixLine = function (l) { l = Number(l) || 0; return l > at.line ? l - at.extra : l; };
+    function report(msg, line, col, stack) {
+      msg = String(msg || 'Error').slice(0, 400);
+      line = fixLine(line);
+      var key = msg + ':' + line;
+      if (sent[key] || count >= 6) return;
+      sent[key] = 1; count++;
+      up({ t: 'error', msg: msg, line: line, col: col || 0, stack: String(stack || '').slice(0, 800) });
+    }
+    var lineOf = function (err) { var m = /:(\d+):(\d+)\)?\s*$/m.exec(String((err && err.stack) || '').split('\n').filter(function (s) { return /:\d+:\d+/.test(s); })[0] || ''); return m ? [Number(m[1]), Number(m[2])] : [0, 0]; };
+    function caught(err) {
+      var p = lineOf(err);
+      lastReal = Date.now();
+      report((err && err.name && err.message ? err.name + ': ' + err.message : String(err)), p[0], p[1], err && err.stack);
+    }
+    window.addEventListener('error', function (e) {
+      if (!e || !e.message) return;
+      // a wrapped callback (below) reported this one already, with its details: Safari hides those in a sandboxed
+      // page ("Script error."). Without one, report what there is.
+      if (Date.now() - lastReal < 1000) return;
+      report(e.message, e.lineno, e.colno, e.error && e.error.stack);
+    }, true);
+    // the callbacks of the game run through a try/catch that reports the real error (and throws it on)
+    var wrapped = new WeakMap();
+    function wrap(fn) {
+      if (typeof fn !== 'function') return fn;
+      var w = wrapped.get(fn);
+      if (!w) {
+        w = function () { try { return fn.apply(this, arguments); } catch (err) { caught(err); throw err; } };
+        wrapped.set(fn, w);
+      }
+      return w;
+    }
+    var ET = EventTarget.prototype, add = ET.addEventListener, rem = ET.removeEventListener;
+    ET.addEventListener = function (type, fn, opts) { return add.call(this, type, wrap(fn), opts); };
+    ET.removeEventListener = function (type, fn, opts) { return rem.call(this, type, (typeof fn === 'function' && wrapped.get(fn)) || fn, opts); };
+    ['setTimeout', 'setInterval', 'requestAnimationFrame'].forEach(function (name) {
+      var orig = window[name];
+      if (orig) window[name] = function (fn) { var a = Array.prototype.slice.call(arguments); a[0] = wrap(fn); return orig.apply(window, a); };
+    });
+    // onclick = …, onkeydown = …: the same for handler properties
+    [HTMLElement.prototype, Document.prototype, Window.prototype].forEach(function (proto) {
+      Object.getOwnPropertyNames(proto).forEach(function (k) {
+        if (k.slice(0, 2) !== 'on') return;
+        var d = Object.getOwnPropertyDescriptor(proto, k);
+        if (!d || !d.set || !d.configurable) return;
+        Object.defineProperty(proto, k, { configurable: true, enumerable: d.enumerable, get: d.get, set: function (fn) { d.set.call(this, wrap(fn)); } });
+      });
+    });
+    window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; report('Unhandled promise rejection: ' + (r && r.message ? r.message : r), 0, 0, r && r.stack); });
+    var cerr = console.error;
+    console.error = function () { try { report('console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.message ? a.message : typeof a === 'object' ? JSON.stringify(a) : String(a); }).join(' '), 0, 0, ''); } catch (e) { /* ignore */ } return cerr.apply(console, arguments); };
+    // blocked in the sandbox anyway: make them harmless instead of throwing
+    window.alert = function (m) { up({ t: 'alert', msg: String(m).slice(0, 300) }); };
+    window.confirm = function () { return true; };
+    window.prompt = function (m, d) { return d == null ? '' : String(d); };
+    window.open = function () { return null; };
+    // the Playdeck bridge
+    var last = null;
+    window.playdeck = Object.freeze({
+      version: 1,
+      score: function (n) { n = Number(n); if (isFinite(n) && n !== last) { last = n; up({ t: 'score', score: n }); } },
+      gameOver: function (r) { r = r || {}; var n = Number(r.score); up({ t: 'over', score: isFinite(n) ? n : null, win: r.win === undefined ? null : !!r.win }); },
+    });
+    addEventListener('load', function () { up({ t: 'ready' }); });
+    // keys the game doesn't want shouldn't scroll anything around it
+    addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) >= 0 && e.target === document.body) e.preventDefault(); });
+  } + ')';
+
+  /** Put the bridge in front of the game's own scripts, without breaking the doctype (that would mean quirks mode). */
+  function withBridge(html, store) {
+    var m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html);
+    var cut = m ? m.index + m[0].length : 0;
+    var at = { line: html.slice(0, cut).split('\n').length, extra: BRIDGE.split('\n').length - 1 };
+    var tag = '<script>' + BRIDGE + '(' + JSON.stringify(store || {}).replace(/</g, '\\u003c') + ',' + JSON.stringify(at) + ');<\/script>';
+    return html.slice(0, cut) + tag + html.slice(cut);
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.source !== parentWin || !e.data || e.data.pd !== 'run' || typeof e.data.html !== 'string') return;
+    var html = withBridge(e.data.html, e.data.store);
+    document.open();
+    document.write(html);
+    document.close();
+  });
+  parentWin.postMessage({ pd: 1, t: 'boot' }, '*');
+})();
+</script>
+</body>
+</html>

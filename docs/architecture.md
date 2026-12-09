@@ -109,10 +109,14 @@ js/shell/                  screens
   turns.js                 At your pace: games, invitations, outbox and turn notifications
   settings.js              language, theme, sound, account and cloud, ideas and bugs form, clearing progress
   credits.js               changelog (#/changelog) and credits (#/credits), built from the games' by/added/changes
-  make.js                  Make and the gallery: editor, test, publish, play
+  make.js                  Make and the gallery: editor, test, publish, play; loads Build with AI on demand
   login.js                 sign-in with an emailed code
   welcome.js               welcome page: interactivity, Dutch texts and the language toggle
   main.js                  router, PWA install, service worker registration and startup
+js/builder/                Build with AI, loaded on demand (not at startup): api.js projects, versions, the
+                           conversation with the game-builder function; studio.js the screens (chat, game, versions)
+css/builder.css            styles of Build with AI, loaded with it
+sandbox.html               player for games made with AI: a sandboxed frame without network access
 js/vendor/                 qrcode.js (MIT) and jsqr.js (Apache-2.0), unmodified third-party code
 server/                    database schema, migrations and edge functions for the online part (server/README.md)
 tests/                     Playwright end-to-end tests (docs/testing.md)
@@ -141,6 +145,7 @@ documents whose Play button opens the matching route in the app:
 | `#/nearby[/<game>]`, `#/online[/<game>]`, `#/join/<code>` | multiplayer lobbies |
 | `#/turns`, `#/turns/new[/<game>]`, `#/turns/join/<code>`, `#/turn/<id>` | At your pace |
 | `#/make[/<game>]`, `#/edit/<draft>`, `#/test/<draft>`, `#/gallery[/<game>]`, `#/c/<code>`, `#/play/<code>` | Make and the gallery |
+| `#/build`, `#/build/<project>`, `#/build/<project>/play` | Build with AI: start, the studio (chat and game), the game on the whole screen |
 | `#/changelog`, `#/credits` | changelog and credits |
 
 Links with the old Dutch game ids keep working through `App.legacy.route`. A `?lang=nl` or `?lang=en` query parameter
@@ -211,6 +216,7 @@ browser ── HTTPS ──▶ Data API (PostgREST-style)  ──▶ PostgreSQL 
         ── WSS ────▶ Realtime (Phoenix protocol)  ──▶ change signals for sk_messages, sk_rooms, sk_async, sk_cloud
         ── HTTPS ──▶ Auth (JWT, anonymous + email code/passkey, PKCE)
         ── HTTPS ──▶ feedback edge function (ideas and bug reports → email)
+        ── HTTPS ──▶ game-builder edge function (Build with AI, streamed) ──▶ Gemini, OpenRouter, Workers AI, Groq or Claude
 push service ◀───── turn-push edge function (every minute: sk_push_take → Web Push with VAPID)
 ```
 
@@ -230,6 +236,13 @@ The Content-Security-Policy lives in a `<meta http-equiv>` tag in `index.html`, 
 server addresses. `tools/headers.mjs` copies it into the `_headers` file and adds `frame-ancestors 'self'`, HSTS,
 `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy`.
 `tools/serve.mjs` sends the same headers, so a CSP violation also fails the tests.
+
+`sandbox.html` is the exception. Games made with Build with AI are inline HTML and JavaScript, which the app's policy
+forbids, so they run in `<iframe sandbox="allow-scripts allow-pointer-lock" src="sandbox.html">`: without
+`allow-same-origin` the frame has an opaque origin and cannot read Playdeck's storage, cookies or account. Its own
+policy (`sandboxCsp()` in `tools/headers.mjs`, detached from `/*` with `!` in `_headers`) allows inline scripts but
+no network at all (`connect-src 'none'`, no external files). The app and the game talk only through `postMessage`;
+`sandbox.html` explains the messages. A game's `localStorage` is kept by the app per project.
 
 ## Tools
 

@@ -17,9 +17,17 @@ export function csp() {
   return metaCsp() + "; frame-ancestors 'self'";
 }
 
-export function securityHeaders() {
+/** The player of Build with AI (sandbox.html) runs games the AI wrote, as inline scripts in a sandboxed iframe without
+    allow-same-origin. Its own policy allows those scripts but nothing from the network: no connect, no external files. */
+export const SANDBOX = '/sandbox.html';
+export function sandboxCsp() {
+  return "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+}
+
+/** The headers of a path: every page gets the site's policy, except the sandbox, which gets its own. */
+export function securityHeaders(path) {
   return {
-    'Content-Security-Policy': csp(),
+    'Content-Security-Policy': path === SANDBOX ? sandboxCsp() : csp(),
     'Strict-Transport-Security': 'max-age=31536000',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
@@ -31,7 +39,10 @@ export function securityHeaders() {
 
 /** dist/_headers in the Cloudflare static-assets format. */
 export function headersFile() {
-  return '/*\n' + Object.entries(securityHeaders()).map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n';
+  // the sandbox: the policy of /* is detached (!) and replaced by its own. It may be kept a while, so games made with
+  // AI keep opening without a connection (a sandboxed frame is not served by the service worker).
+  return '/*\n' + Object.entries(securityHeaders()).map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n'
+    + SANDBOX + '\n  ! Content-Security-Policy\n  Content-Security-Policy: ' + sandboxCsp() + '\n  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000\n';
 }
 
 /** RFC 9116; Expires one year after the build, so every deploy renews it. */

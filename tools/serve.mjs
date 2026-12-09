@@ -20,7 +20,7 @@ const GENERATED = { '/robots.txt': robotsTxt, '/.well-known/security.txt': secur
 
 createServer(async (req, res) => {
   // the same security headers as dist/_headers, so a CSP violation also shows up in the tests
-  for (const [k, v] of Object.entries(securityHeaders())) res.setHeader(k, v);
+  for (const [k, v] of Object.entries(securityHeaders(new URL(req.url, 'http://x').pathname))) res.setHeader(k, v);
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(body); };
   const notFound = () => send(404, types['.html'], staticFiles()['404.html']);
   let path;

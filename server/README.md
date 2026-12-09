@@ -21,9 +21,11 @@ Contents: [Files](#files) · [Design](#design) · [Requirements](#requirements) 
 | [`migrations/`](migrations/) | One-off changes for databases created before a feature existed. Named `YYYY-MM-<topic>.sql`; see [Migrations](#migrations) |
 | [`functions/turn-push/`](functions/turn-push/) | Private edge function (Deno, no dependencies), run every minute: sends turn notifications and streak reminders as Web Push. `webpush.js` implements VAPID (RFC 8292) and message encryption (RFC 8291) with WebCrypto only |
 | [`functions/feedback/`](functions/feedback/) | Public edge function: receives "Share an idea" and "Report a bug" from the app and mails them to the team. `mail.js` renders the email |
+| [`functions/game-builder/`](functions/game-builder/) | Public edge function for Build with AI: streams a conversation with an AI model (free ones such as Gemini, OpenRouter, Cloudflare Workers AI and Groq, or Claude) that writes and changes a game, switches to the next model when one is out of credits, applies the edits on the server and spends one daily credit per message. `models.js` lists the models, `prompt.js` holds the instructions |
 | [`infaris.toml`](infaris.toml) | Infaris Hosting deployment of both functions: paths, access, memory, public environment variables and the every-minute schedule of `turn-push` |
 
-Both functions are tested without a server in `tests/webpush.spec.mjs` and `tests/feedback.spec.mjs`.
+The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/feedback.spec.mjs` and
+`tests/builder-server.spec.mjs`.
 
 ## Design
 
@@ -95,6 +97,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
 | Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_report`, `sk_creations_mine` | authenticated |
 | Gallery for everyone | `sk_gallery`, `sk_creation_get` | anon, authenticated |
+| Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
 
 The grants in `schema.sql` already match this table; exposing is the Data API's own allow-list on top of them.
 
@@ -116,6 +119,7 @@ Some headers contain the production database id; substitute your own.
 | `2026-12-creations.sql` | Make and the gallery: `sk_creations`, plays, likes, reports and their functions | Yes | No |
 | `2026-12-leaderboards-signed-in.sql` | `sk_players.registered`: only signed-in players appear on leaderboards | Yes | No |
 | `2026-12-realtime-background-moves.sql` | Realtime read policy `pd_realtime_read` and `sk_async_move_secret` for moves sent by the service worker | Yes | No |
+| `2026-12-ai-builder.sql` | Build with AI: daily credits in `sk_ai_usage`, limits in `sk_ai_config`, `sk_ai_quota` and `sk_ai_take` | Yes | No |
 
 A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
 `drop … if exists`), put a copy in `migrations/YYYY-MM-<topic>.sql` with a header that says what it does and when to
@@ -123,7 +127,7 @@ run it, and mention it in the Unreleased section of [CHANGELOG.md](../CHANGELOG.
 
 ## Edge functions
 
-Deploy both with the configuration in `infaris.toml`:
+Deploy them with the configuration in `infaris.toml`:
 
 ```bash
 infaris-guard hosting dev push --file server/infaris.toml
@@ -140,6 +144,7 @@ infaris-guard hosting functions secrets set <function> <NAME> --value-stdin
 |---|---|---|---|
 | `turn-push` | private, called by the schedule every minute | `DATA_URL`, `DATA_KEY` (the Data API URL and its publishable key, as in `js/config.js`) | `PUSH_TOKEN`, `VAPID_PRIVATE_JWK` |
 | `feedback` | public, called by the app | `INFARIS_API_URL`, `ALLOWED_ORIGINS` (comma-separated origins allowed to post) | `INFARIS_MAIL_KEY`, `FEEDBACK_TO` (comma-separated recipients) |
+| `game-builder` | public, called by the app with the player's token | `DATA_URL`, `DATA_KEY`, `ALLOWED_ORIGINS`, `MODELS` (optional JSON list), `CLOUDFLARE_ACCOUNT_ID`, `MODEL` (Claude, default `claude-opus-5-5`), `EFFORT` (default `high`), `FALLBACKS` (`default` or `off`) | at least one of `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` |
 
 ### turn-push setup
 
@@ -176,6 +181,53 @@ The app posts the form (form-encoded, so there is no CORS preflight) to the addr
 (`feedback.form`). The function rejects other origins, ignores honeypot and link spam, allows 5 messages per visitor
 per 10 minutes, and sends the mail through Hosting's app mail. With an empty `feedback.form` the app links to the
 GitHub issue forms instead, and this function is not needed.
+
+### game-builder setup
+
+Build with AI (`#/build` in the app, `js/builder/`) sends the player's chat and the current game to this function. The
+function asks one AI model at a time, streamed. Claude (Anthropic Messages API) calls one of two tools, `write_game`
+(a complete HTML file) or `edit_game` (find and replace edits); the free models (OpenAI-compatible chat API) put a
+fenced HTML file or FIND/REPLACE blocks in their reply. Either way the change is applied here and checked before it
+counts, and a rejected change goes back to the model to fix, up to four steps per message. The app gets server-sent
+events: which model answers, progress, the text, and every new version of the game.
+
+Models ([`models.js`](functions/game-builder/models.js)), in this order unless the player picks one under AI model in
+the menu: Gemini Flash, OpenRouter (`openrouter/free`, a free model chosen per request), Cloudflare Workers AI, Groq,
+and Claude. Only models whose key is set take part. When a model answers with a rate limit, an empty quota, an outage
+or no answer within 75 seconds, before anything was applied, the next one takes over in the same request and the
+failed one is skipped for a while (an hour after a daily limit). Free tiers have daily limits per key that all players
+share, so more keys means more games per day; set `MODELS` to change the list or the model names (they change over
+time: when the logs keep naming a model as failing, check its name in the provider's model list). The game itself runs in `sandbox.html`, a
+sandboxed frame without network access (see `tools/headers.mjs`), and stays on the player's device.
+
+1. Run `migrations/2026-12-ai-builder.sql` (dry run first) and expose `sk_ai_quota` and `sk_ai_take`.
+   Each message costs one credit: 40 a day for signed-in players, 8 for anonymous players, 3000 for everyone
+   together. Change them in `sk_ai_config`, for example:
+
+   ```sql
+   update sk_ai_config set v = 80 where k = 'signed_in';   -- keys: signed_in, anonymous, total
+   ```
+
+2. Create keys for this function only and store each as a secret with
+   `infaris-guard hosting functions secrets set game-builder <NAME> --value-stdin` (one is enough; more means more
+   credits per day). Never put a key in this repository or in a chat.
+
+   | Secret | Where | Cost |
+   | --- | --- | --- |
+   | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | free tier with a daily limit |
+   | `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai/keys) | free models with a daily limit |
+   | `CLOUDFLARE_API_TOKEN` | Cloudflare dashboard, a token with Workers AI read and edit; also set the variable `CLOUDFLARE_ACCOUNT_ID` in `infaris.toml` | free daily allowance |
+   | `GROQ_API_KEY` | [GroqCloud](https://console.groq.com/keys) | free tier with rate limits |
+   | `ANTHROPIC_API_KEY` | [Claude Console](https://platform.claude.com/), with a spend limit | paid, used last |
+
+   Free tiers may use what is sent to improve the provider's models; check each provider's terms before going live.
+3. Deploy, then put the function's address in `js/config.js` (`builder.url`) and in `connect-src` of the
+   Content-Security-Policy in `index.html`. With an empty `builder.url` the app shows that Build with AI is not
+   available, and this function is not needed.
+
+The function needs streaming responses of a few minutes (a large game takes one to three minutes to write); it sends
+a comment line every 15 seconds so proxies keep the connection open. What players type, and a photo they add, goes to
+the AI provider that answers; the app says so on the start screen.
 
 ## Realtime
 

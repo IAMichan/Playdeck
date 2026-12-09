@@ -16,6 +16,20 @@ places to see what changed:
 
 ### Added
 
+- Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
+  writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
+  the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the
+  keyboard) and side by side on wider screens. New: `js/builder/`, `css/builder.css` (both loaded on demand),
+  `sandbox.html` (the sandboxed player, with its own Content-Security-Policy in `_headers`), the public edge function
+  `server/functions/game-builder` and the migration
+  `server/migrations/2026-12-ai-builder.sql` (daily credits: expose `sk_ai_quota` and `sk_ai_take`). Set
+  `builder.url` in `js/config.js` and add the function's address to `connect-src` after deploying; see
+  [server/README.md](server/README.md#game-builder-setup).
+- Build with AI works with free models: Gemini, OpenRouter, Cloudflare Workers AI and Groq, plus Claude as a paid
+  option. When a model is busy or out of credits, the next one takes over within the same message. Players can pick a
+  model under AI model in the menu (Automatic by default); the reply shows which model answered. Secrets:
+  `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN` (with `CLOUDFLARE_ACCOUNT_ID`), `GROQ_API_KEY`,
+  `ANTHROPIC_API_KEY`, each optional.
 - Static pages for search engines, generated from the games by `tools/pages.mjs` (no JavaScript, own title, canonical,
   `hreflang` and JSON-LD): `/games/` and `/games/<id>/` in English, `/nl/spellen/` and `/nl/spellen/<id>/` in Dutch, a
   noindex `/404.html` and `/llms.txt`. `sitemap.xml` now lists all of them with their language alternates. Styles in

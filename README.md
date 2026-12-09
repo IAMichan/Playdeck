@@ -48,6 +48,8 @@ friends.**
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
+- **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
+  changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
   per device and a family leaderboard. Optional sign-in syncs progress between devices.
 - **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
@@ -77,7 +79,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Lights Out](js/games/lights-out.js) | Each tap toggles a light and its neighbours. Turn them all off. | daily · 60 levels · Make |
 | [Transit](js/games/transit.js) | Draw metro lines and get every passenger home on time. | daily · Make |
 | [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
-| [Werewolves](js/games/werewolves.js) | 5 to 16 players, one phone. The phone deals the roles and narrates the night. | 5–16 players |
+| [Werewolves](js/games/werewolves.js) | The phone narrates, the werewolves hunt at night. Unmask them before the village is gone. | 5–16 players |
 
 ### Puzzle (8)
 
@@ -104,9 +106,9 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Word Board](js/games/word-board.js) | Place letters on the board and cross words with your opponent. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Draw & Guess](js/games/draw-guess.js) | One draws, the others guess. Around one device or on two. | 2–8 players · Make |
 | [Word Spies](js/games/word-spies.js) | Two teams, one hint word at a time. Find your agents, avoid the traitor. | 2–8 players · Make |
-| [Imposter](js/games/imposter.js) | Everyone gets the same secret word except the imposter. Say one word each and find the bluffer. | 3–12 players |
-| [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato explodes. | 2–12 players |
-| [Explain It](js/games/explain-it.js) | Teams explain five words against the clock without saying them. | 4–16 players |
+| [Imposter](js/games/imposter.js) | Everyone knows the secret word, except the imposter. Say one word each, then point at the faker. | 3–12 players |
+| [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato blows! | 2–12 players |
+| [Explain It](js/games/explain-it.js) | Teams race the clock: explain five words without saying them, your team shouts the answers. | 4–16 players |
 
 ### Arcade (14)
 
@@ -245,6 +247,16 @@ A game can let players build their own puzzles, levels or maps by adding a `crea
 live checklist that proves a creation works (a unique solution, beaten in Test, or valid by the rules), a share link,
 the gallery, likes, reports and a leaderboard per creation. `js/games/murderdoku.js` is the full example; see
 [docs/game-contract.md](docs/game-contract.md#make-your-own-editor-and-gallery).
+
+### Build with AI
+
+`#/build` (from the Make tab) is a chat with an AI model that writes a complete game as one HTML file and changes it
+on request. The app streams the answer from the public edge function
+[`server/functions/game-builder`](server/functions/game-builder/), which holds the API keys, uses free models (Gemini,
+OpenRouter, Cloudflare Workers AI, Groq) and optionally Claude, switches to the next model when one is out of credits,
+and spends one daily credit per message; the app itself has no key. Players can pick a model in the menu. Every change is a version to go back to. The game runs in
+[`sandbox.html`](sandbox.html), a sandboxed frame without network access, and reports its score and errors back
+(one tap sends an error to the AI to fix). Setup: [server/README.md](server/README.md#game-builder-setup).
 
 ## Languages
 

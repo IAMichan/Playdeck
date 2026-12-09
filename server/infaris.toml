@@ -1,4 +1,5 @@
-# Playdeck on Infaris Hosting: the push service for turn notifications (At your pace) and the ideas-and-bugs mail.
+# Playdeck on Infaris Hosting: the push service for turn notifications (At your pace), the ideas-and-bugs mail and the
+# AI game builder (Build with AI).
 # The database schema is in schema.sql (apply with `infaris-guard hosting db change`);
 # this file deploys the edge function and its schedule: `infaris-guard hosting dev push --file server/infaris.toml`.
 project = "playdeck"
@@ -26,6 +27,28 @@ memory = 128
 # public; the secrets INFARIS_MAIL_KEY (app mail) and FEEDBACK_TO (the team's address) live only on Hosting
 INFARIS_API_URL = "https://hosting-api.infaris.com"
 ALLOWED_ORIGINS = "https://playdeck.infaris.app,http://localhost:3000,http://localhost:4173"
+
+[functions.game-builder]
+path = "functions/game-builder"
+entrypoint = "index.js"
+# public: the app posts the chat of Build with AI here (js/config.js builder.url); every request carries the player's token
+access = "public"
+memory = 256
+# a large game takes minutes to write: set the time-out to 300 s (the most Hosting allows) once, with
+# `infaris-guard hosting functions update <id> --timeout 300` (dev push does not set it)
+
+[functions.game-builder.env]
+# public; the API keys (GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY, ANTHROPIC_API_KEY, each
+# optional) live only on Hosting as secrets. DATA_URL and DATA_KEY: credits through sk_ai_take.
+# The models and their order: functions/game-builder/models.js, or a JSON list in MODELS here.
+# MODEL is the Claude model; CLOUDFLARE_ACCOUNT_ID is needed for Cloudflare Workers AI.
+DATA_URL = "https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1"
+DATA_KEY = "ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P"
+ALLOWED_ORIGINS = "https://playdeck.infaris.app,http://localhost:3000,http://localhost:4173"
+MODEL = "claude-opus-5-5"
+CLOUDFLARE_ACCOUNT_ID = ""
+EFFORT = "high"
+FALLBACKS = "default"
 
 # send the queue every minute: so a notification arrives within a minute of the move
 [[crons]]

@@ -18,8 +18,10 @@
   const SESSION = 'playdeck-cloud:session', STATE = 'playdeck-cloud:state', PKCE = 'playdeck-cloud:pkce', BACK = 'playdeck-cloud:back';
   const ANON = 'playdeck-cloud:anon'; // anonymous Infaris account of this device, only for online play
   /** Stays per device: language, theme, sound, vibration, active player, filter on the home screen,
-      and the content language games derive from the app language (e.g. p:<id>:g:word-board:set:lang). */
-  const LOCAL = /^(lang|theme|sound|haptics|activeProfile|filter)$|^p:[^:]+:g:[^:]+:set:lang$/;
+      and the content language games derive from the app language (e.g. p:<id>:g:word-board:set:lang).
+      Games made with Build with AI (build:…) stay on the device too: whole HTML files with their versions are too
+      large for the cloud rows. */
+  const LOCAL = /^(lang|theme|sound|haptics|activeProfile|filter)$|^p:[^:]+:g:[^:]+:set:lang$|^build:/;
   const cfg = () => (App.config && App.config.cloud) || {};
   const key = () => (App.config && App.config.online && App.config.online.key) || '';
   const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
