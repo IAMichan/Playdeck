@@ -33,6 +33,9 @@ places to see what changed:
   rating columns in sk_gallery and sk_creation_get).
 - Toepen (`js/games/toepen.js`, cards): the Dutch pub card game for 2 to 6 players with knocking, folding and white
   and dirty laundry, computer opponents, 30 levels, Nearby, Online and At your pace through `App.registerBoardGame`.
+  The rules follow the common Dutch rules (pagat.com, nl.wikipedia.org): knocking over a knock, no knock for more
+  than you can still lose, armoede counting as a knock, laundry as often as the stock lasts with a caught bluff
+  played open, and the winner of a deal dealing the next one.
 - Klaverjas (`js/games/klaverjassen.js`, cards): the Dutch partnership trick-taking game for four seats in two
   teams. Amsterdam and Rotterdam rules, forced or free trump, the trump order J 9 A 10 K Q 8 7, roem (runs, stuk,
   four of a kind), pit and going nat, and a score sheet over 4, 8 or 16 rounds or to 1500. Solo is you and a computer

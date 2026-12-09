@@ -3,11 +3,16 @@
    Ranks from low to high: B (jack), V (queen), H (king), A (ace), 7, 8, 9, 10. No trumps; only the last trick counts.
 
    One state runs the whole game (several deals until one player is left). Phases (s.ph):
-     wash   each player in turn may claim laundry ({ w: 'w' } white, { w: 'v' } dirty) or keep ({ k: 1 })
-     check  the others in turn may challenge the claim ({ ch: 1 }) or trust it ({ ok: 1 })
+     wash   each player in turn may claim laundry ({ w: 'w' } white, { w: 'v' } dirty) or keep ({ k: 1 }); after a swap
+            the same player may claim again, as long as the stock has 4 cards
+     check  the others in turn may challenge the claim ({ ch: 1 }) or trust it ({ ok: 1 }); a caught bluff plays open
      play   the player to move plays a card ({ c: '10h' }) or knocks first ({ t: 1 }: the stake goes up by one)
-     resp   after a knock the others in turn go along ({ go: 1 }) or fold ({ f: 1 }: penalty = the stake before)
+     resp   after a knock the others in turn go along ({ go: 1 }), fold ({ f: 1 }: penalty = the stake before) or knock
+            over it ({ t: 1 }); also before the first trick when a player is one point from out (armoede, s.pelt)
      end    one player is left: the game is over
+   The rules follow the common Dutch rules (pagat.com, nl.wikipedia.org/wiki/Toepen): the winner of a deal deals the
+   next one, nobody may knock for more than they can still lose (pts + new stake <= target), and a player in armoede
+   counts as a knock: the others decide before the first card whether they go along, and the poor player leads.
    Hands are hidden in the view only (like js/games/crazy-eights.js): Nearby, Online and At your pace show each device
    its own hand, and together on one device a hand-over screen covers the cards between turns.
    Anything random after setup (shuffling a new deal) goes through state.seed, so apply stays pure and replays work. */
@@ -89,8 +94,28 @@
   function nextActive(s, from) { for (let k = 1; k <= s.n; k++) { const i = (from + k) % s.n; if (!s.out[i]) return i; } return from; }
   const inDeal = (s) => s.fold.map((f, i) => (f ? -1 : i)).filter((i) => i >= 0);
   const activeCount = (s) => s.out.filter((o) => !o).length;
+  /** One point (or less) from out: armoede. */
+  const poor = (s, i) => !s.out[i] && s.pts[i] >= s.target - 1;
+  /** May `p` knock now? Not twice in a row, and never for more than the points `p` can still lose. */
+  const canKnock = (s, p) => s.toeper !== p && inDeal(s).length > 1 && s.pts[p] + s.stake + 1 <= s.target;
+  /** Who plays the next card once a knock is answered (the folded skipped). */
+  const resumeAt = (s) => { const r = s.resume >= 0 ? s.resume : s.toeper; return s.fold[r] ? nextIn(s, r) : r; };
   /** Who plays the next card in the tricks (also during the laundry and while answering a knock). */
-  const playTurn = (s) => (s.ph === 'play' ? s.turn : s.ph === 'resp' ? s.toeper : nextIn(s, s.dealer));
+  const playTurn = (s) => (s.ph === 'play' ? s.turn : s.ph === 'resp' ? resumeAt(s) : firstLead(s));
+  /** The first lead of a deal: the first poor player after the dealer in armoede, else the player left of the dealer. */
+  function firstLead(s) {
+    if (s.pelt) for (let k = 1; k <= s.n; k++) { const i = (s.dealer + k) % s.n; if (!s.fold[i] && poor(s, i)) return i; }
+    return nextIn(s, s.dealer);
+  }
+  /** Next player to answer a knock: still in the deal, not the knocker, and in armoede not a poor player (they play anyway). -1 when done. */
+  function nextResp(s, from) {
+    for (let k = 1; k < s.n; k++) {
+      const i = (from + k) % s.n;
+      if (i === s.toeper) return -1;
+      if (!s.fold[i] && !(s.forced && poor(s, i))) return i;
+    }
+    return -1;
+  }
 
   function winnerOf(s, trick) {
     const led = suit(trick[0].c);
@@ -122,30 +147,53 @@
     s.hands = s.out.map((o) => (o ? [] : deck.splice(0, 4)));
     s.stock = deck;
     s.fold = s.out.slice();
-    s.washed = s.out.map(() => false);
+    s.open = s.out.map(() => false);
     s.wDone = s.out.slice();
     s.stake = tn(s, 'start');
     s.toeper = -1;
+    s.resume = -1;
+    s.forced = false;
+    // armoede: somebody is one point from out (and not everyone is): that counts as a knock
+    const act = s.out.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
+    const poors = act.filter((i) => poor(s, i));
+    s.pelt = poors.length > 0 && poors.length < act.length;
+    if (s.pelt) s.stake++;
     s.trick = [];
     s.tno = 1;
     s.played = [];
     s.claim = null;
     s.shown = null;
     s.dealNo = (s.dealNo || 0) + 1;
-    s.ph = s.wash === 'off' ? 'play' : 'wash';
-    s.turn = nextIn(s, s.dealer);
     s.log.push({ a: 'deal', d: s.dealer });
+    if (s.wash === 'off') startPlay(s);
+    else { s.ph = 'wash'; s.turn = nextIn(s, s.dealer); }
   }
-  function startPlay(s) { s.ph = 'play'; s.claim = null; s.turn = nextIn(s, s.dealer); }
+  /** After the laundry: in armoede the others first decide whether they go along, then the first card. */
+  function startPlay(s) {
+    s.claim = null;
+    s.ph = 'play';
+    s.turn = firstLead(s);
+    if (!s.pelt) return;
+    const p = s.turn;
+    s.log.push({ a: 'pelt', p, st: s.stake });
+    s.toeper = p; s.resume = p; s.forced = true;
+    const r = nextResp(s, p);
+    if (r < 0) { s.forced = false; return; }
+    s.ph = 'resp'; s.turn = r;
+  }
   function finishWash(s, p) {
     s.wDone[p] = true;
     s.claim = null;
     for (let k = 1; k <= s.n; k++) { const i = (p + k) % s.n; if (!s.wDone[i] && !s.fold[i]) { s.ph = 'wash'; s.turn = i; return; } }
     startPlay(s);
   }
+  /** New cards for `p`, who may then claim the laundry again. */
   function swap(s, p) {
     s.hands[p] = s.stock.splice(0, 4);
     s.log.push({ a: 'swap', p });
+    s.claim = null;
+    s.ph = 'wash';
+    s.turn = p;
   }
   function dealWon(s, w) {
     const losers = inDeal(s).filter((i) => i !== w);
@@ -154,8 +202,21 @@
     s.won[w]++;
     losers.forEach((i) => addPts(s, i, s.stake));
     if (checkOver(s)) return;
-    s.dealer = nextActive(s, s.dealer);
+    s.dealer = s.out[w] ? nextActive(s, w) : w; // the winner deals the next deal
     deal(s);
+  }
+  /** Ends the trick when every player still in has played to it. */
+  function settleTrick(s) {
+    const players = inDeal(s);
+    if (!s.trick.length || s.trick.filter((t) => !s.fold[t.p]).length < players.length) return false;
+    const w = winnerOf(s, s.trick);
+    s.last = { cards: s.trick, w, tno: s.tno, deal: s.dealNo };
+    s.log.push({ a: 'trick', w, tno: s.tno });
+    if (s.tno >= 4 || !s.hands[w].length) { dealWon(s, w); return true; }
+    s.tno++;
+    s.trick = [];
+    s.turn = w;
+    return true;
   }
 
   const rules = {
@@ -173,13 +234,13 @@
       const p = s.turn, hand = s.hands[p];
       if (s.ph === 'wash') {
         const out = [{ k: 1 }];
-        if (s.stock.length >= 4 && !s.washed[p]) { out.push({ w: 'w' }); if (s.wash === 'both') out.push({ w: 'v' }); }
+        if (s.stock.length >= 4) { out.push({ w: 'w' }); if (s.wash === 'both') out.push({ w: 'v' }); }
         return out;
       }
       if (s.ph === 'check') return [{ ok: 1 }, { ch: 1 }];
-      if (s.ph === 'resp') return [{ go: 1 }, { f: 1 }];
+      if (s.ph === 'resp') return canKnock(s, p) ? [{ go: 1 }, { f: 1 }, { t: 1 }] : [{ go: 1 }, { f: 1 }];
       const out = [];
-      if (s.toeper !== p && inDeal(s).length > 1) out.push({ t: 1 });
+      if (canKnock(s, p)) out.push({ t: 1 });
       const led = s.trick.length ? suit(s.trick[0].c) : null;
       const follow = led && hand.some((c) => suit(c) === led);
       hand.forEach((c) => { if (!follow || suit(c) === led) out.push({ c }); });
@@ -190,7 +251,6 @@
       s.log = [];
       if (s.ph === 'wash') {
         if (m.w) {
-          s.washed[p] = true;
           s.claim = { p, k: m.w };
           s.log.push({ a: 'claim', p, k: m.w });
           s.ph = 'check';
@@ -209,35 +269,51 @@
           addPts(s, ok ? p : q, pen);
           if (checkOver(s)) return s;
           if (ok && !s.out[q]) swap(s, q);
-          finishWash(s, q);
+          else {
+            // a caught bluff: keep the hand and play it open
+            if (!s.out[q]) s.open[q] = true;
+            finishWash(s, q);
+          }
           return s;
         }
         s.log.push({ a: 'trust', p });
         const next = nextIn(s, p);
-        if (next === q) { swap(s, q); finishWash(s, q); } else s.turn = next;
+        if (next === q) swap(s, q); else s.turn = next;
         return s;
       }
       if (s.ph === 'resp') {
+        if (m.t) {
+          // knock over it: go along and raise the stake again; everyone else answers the new knock
+          s.stake++;
+          s.toeper = p;
+          s.forced = false;
+          s.log.push({ a: 'toep', p, st: s.stake });
+          s.turn = nextResp(s, p);
+          return s;
+        }
         if (m.f) {
           s.log.push({ a: 'fold', p, pen: s.stake - 1 });
           s.fold[p] = true;
           addPts(s, p, s.stake - 1);
           if (checkOver(s)) return s;
         } else s.log.push({ a: 'go', p });
-        const next = nextIn(s, p);
-        if (next === s.toeper) {
-          if (inDeal(s).length === 1) { dealWon(s, s.toeper); return s; }
-          s.ph = 'play'; s.turn = s.toeper;
-        } else s.turn = next;
+        const next = nextResp(s, p);
+        if (next >= 0) { s.turn = next; return s; }
+        s.forced = false;
+        if (inDeal(s).length === 1) { dealWon(s, inDeal(s)[0]); return s; }
+        s.ph = 'play';
+        s.turn = resumeAt(s);
+        settleTrick(s); // a fold can complete the trick
         return s;
       }
       // play
       if (m.t) {
         s.stake++;
         s.toeper = p;
+        s.resume = p;
         s.ph = 'resp';
         s.log.push({ a: 'toep', p, st: s.stake });
-        s.turn = nextIn(s, p);
+        s.turn = nextResp(s, p);
         return s;
       }
       const hand = s.hands[p];
@@ -246,16 +322,7 @@
       s.played.push(m.c);
       s.shown = null;
       s.log.push({ a: 'play', p, c: m.c });
-      const players = inDeal(s);
-      if (s.trick.filter((t) => !s.fold[t.p]).length >= players.length) {
-        const w = winnerOf(s, s.trick);
-        s.last = { cards: s.trick, w, tno: s.tno, deal: s.dealNo };
-        s.log.push({ a: 'trick', w, tno: s.tno });
-        if (s.tno >= 4 || !s.hands[w].length) { dealWon(s, w); return s; }
-        s.tno++;
-        s.trick = [];
-        s.turn = w;
-      } else s.turn = nextIn(s, p);
+      if (!settleTrick(s)) s.turn = nextIn(s, p);
       return s;
     },
     result(s) {
@@ -319,9 +386,11 @@
   }
   /** Chance that `me` wins the deal, optionally when playing `card` now. */
   function chance(s, me, card, N, rng) {
-    const seen = new Set(s.hands[me].concat(s.played));
-    const pool = DECK.filter((c) => !seen.has(c));
+    // open hands (a caught laundry bluff) are known
     const others = inDeal(s).filter((i) => i !== me);
+    const known = others.filter((i) => s.open && s.open[i]);
+    const seen = new Set(s.hands[me].concat(s.played, ...known.map((i) => s.hands[i])));
+    const pool = DECK.filter((c) => !seen.has(c));
     const start = playTurn(s);
     let wins = 0;
     for (let k = 0; k < N; k++) {
@@ -329,7 +398,10 @@
       const hands = s.hands.map(() => []);
       hands[me] = s.hands[me].slice();
       let at = 0;
-      for (const o of others) { hands[o] = pool.slice(at, at + s.hands[o].length); at += s.hands[o].length; }
+      for (const o of others) {
+        if (known.includes(o)) { hands[o] = s.hands[o].slice(); continue; }
+        hands[o] = pool.slice(at, at + s.hands[o].length); at += s.hands[o].length;
+      }
       if (playout(s, hands, card, start) === me) wins++;
     }
     return wins / N;
@@ -367,11 +439,15 @@
       return { move: belief + (level === 1 ? (rng.next() - 0.5) * 0.2 : 0) < bar ? ch : ok };
     }
     if (s.ph === 'resp') {
-      let p = chance(s, me, null, N, rng);
-      p *= level === 2 ? 0.82 : 0.75; // a knock usually means a good hand
+      const raw = chance(s, me, null, N, rng);
+      let p = raw;
+      if (!s.forced) p *= level === 2 ? 0.82 : 0.75; // a knock usually means a good hand (armoede says nothing about the cards)
       if (level === 0) p += (rng.next() - 0.5) * 0.5;
       const S = s.stake, mine = s.pts[me];
-      const go = find((m) => m.go), fold = find((m) => m.f);
+      const go = find((m) => m.go), fold = find((m) => m.f), over = find((m) => m.t);
+      // knock over it with a very strong hand (or now and then as a bluff)
+      if (over && level > 0 && raw >= [1, 0.8, 0.72][level] + 0.06 * (S - 1)) return { move: over, why: 'strong', p: raw };
+      if (over && raw < 0.2 && mine + S + 2 < s.target && rng.chance(bluff * 0.5)) return { move: over, why: 'bluff', p: raw };
       if (mine + S - 1 >= s.target) return { move: go, why: 'must' }; // folding puts me out as well
       let need = 1 / S;
       if (mine + S >= s.target) need = Math.max(need, 0.6); // losing would put me out
@@ -453,16 +529,18 @@
   let hold = 0; // extra pause before the next computer move, set by the view (see game.mount below)
 
   const HELP_EN = '<p>Toepen is played with 32 cards: 7, 8, 9, 10, jack, queen, king and ace of each suit. From low to high: <b>J Q K A 7 8 9 10</b>. There are no trumps. Everyone starts with 0 points; whoever reaches <b>10 points</b> (or 15) is out. The last player left wins.</p>'
-    + '<h3>A deal</h3><p>Everyone gets 4 cards. The player to move leads any card; the others must <b>follow suit</b> if they can. The highest card of the led suit wins the trick and leads the next one. <b>Only the last of the four tricks counts</b>: its winner wins the deal, everyone else still in the deal gets the stake in points. The stake starts at 1.</p>'
-    + '<h3>Knocking (toepen)</h3><p>On your turn, before you play a card, you can <b>knock</b>: the stake goes up by 1. Everyone else in the deal then decides in turn: <b>go along</b> or <b>fold</b>. Folding costs the stake as it was before the knock, and you are out of the deal. If everyone folds, the knocker wins the deal at once. You cannot knock twice in a row: someone else has to knock in between. Knocking with a weak hand is allowed: that is bluffing.</p>'
-    + '<h3>Laundry</h3><p>Before the first trick everyone may claim laundry once and swap their 4 cards for 4 new ones. <b>White laundry</b>: four cards that are all jack, queen, king or ace. <b>Dirty laundry</b>: three of those and one 7. Anyone may <b>challenge</b> the claim: the hand is shown. Was the claim true, the challenger gets a penalty point and the cards are swapped; was it a bluff, the claimer gets the point and keeps the hand. Nobody challenges? Then the cards are swapped, bluff or not.</p>'
+    + '<h3>A deal</h3><p>Everyone gets 4 cards. The player to move leads any card; the others must <b>follow suit</b> if they can. The highest card of the led suit wins the trick and leads the next one. <b>Only the last of the four tricks counts</b>: its winner wins the deal, everyone else still in the deal gets the stake in points. The stake starts at 1. The winner of a deal deals the next one; the player left of the dealer leads.</p>'
+    + '<h3>Knocking (toepen)</h3><p>On your turn, before you play a card, you can <b>knock</b>: the stake goes up by 1. Everyone else in the deal then decides in turn, starting left of the knocker: <b>go along</b>, <b>fold</b> or <b>knock over it</b> (the stake goes up again and the others answer that knock). Folding costs the stake as it was before the knock, and you are out of the deal. If everyone folds, the knocker wins the deal at once. You cannot knock twice in a row: someone else has to knock in between. You can never knock for more points than you can still lose before you are out. Knocking with a weak hand is allowed: that is bluffing.</p>'
+    + '<h3>Armoede</h3><p>Is a player one point from out? Then that counts as a knock: the deal starts with the stake 1 higher. After the laundry the others decide in turn whether they go along or fold, and the poor player leads the first trick. If everyone folds, the poor player wins the deal.</p>'
+    + '<h3>Laundry</h3><p>Before the first trick everyone may claim laundry and swap their 4 cards for 4 new ones, again and again as long as the stock lasts. <b>White laundry</b>: four cards that are all jack, queen, king or ace. <b>Dirty laundry</b>: three of those and one 7. Anyone may <b>challenge</b> the claim: the hand is shown. Was the claim true, the challenger gets a penalty point and the cards are swapped; was it a bluff, the claimer gets the point, keeps the hand and plays the deal with <b>open cards</b>. Nobody challenges? Then the cards are swapped, bluff or not.</p>'
     + '<h3>Options</h3><ul><li><b>Out at</b>: 10 or 15 points.</li><li><b>Laundry</b>: white and dirty, only white, or off.</li><li><b>More computers</b>: play against up to 5 computers at once.</li></ul>'
     + '<h3>The computer</h3><p>The computer imagines how the cards it has not seen could be spread, plays the deal out in its head and counts how often it wins. It knocks when that chance is high, sometimes bluffs with a weak hand, and folds when going along would cost more than folding. Easy computers make more mistakes; hard ones bluff more and read your knocks better.</p>'
     + '<p>Playing together on one device, hand the device over when the screen asks, so nobody sees anyone else\'s cards.</p>';
   const HELP_NL = '<p>Toepen speel je met 32 kaarten: 7, 8, 9, 10, boer, vrouw, heer en aas van elke kleur. Van laag naar hoog: <b>B V H A 7 8 9 10</b>. Er is geen troef. Iedereen begint met 0 punten; wie <b>10 punten</b> (of 15) haalt, ligt eruit. Wie als laatste overblijft, wint.</p>'
-    + '<h3>Een ronde</h3><p>Iedereen krijgt 4 kaarten. Wie aan de beurt is, komt uit met een kaart naar keuze; de anderen moeten <b>kleur bekennen</b> als dat kan. De hoogste kaart van de gevraagde kleur wint de slag en komt de volgende keer uit. <b>Alleen de laatste van de vier slagen telt</b>: wie die wint, wint de ronde, en iedereen die nog meedoet krijgt de inzet aan punten. De inzet begint bij 1.</p>'
-    + '<h3>Toepen</h3><p>Als je aan de beurt bent, kun je vóór je een kaart speelt <b>toepen</b>: de inzet gaat 1 omhoog. De anderen die nog meedoen kiezen om de beurt: <b>meegaan</b> of <b>passen</b>. Passen kost de inzet van vóór de toep, en je doet niet meer mee in die ronde. Past iedereen, dan wint de toeper de ronde meteen. Twee keer achter elkaar toepen mag niet: eerst moet iemand anders toepen. Toepen met een slechte hand mag: dat is bluffen.</p>'
-    + '<h3>De was</h3><p>Voor de eerste slag mag iedereen één keer de was claimen en zijn 4 kaarten ruilen voor 4 nieuwe. <b>Witte was</b>: vier kaarten die allemaal boer, vrouw, heer of aas zijn. <b>Vuile was</b>: drie daarvan en een 7. Iedereen mag de claim <b>controleren</b>: de hand wordt getoond. Klopte de claim, dan krijgt de controleur een strafpunt en worden de kaarten geruild; was het bluf, dan krijgt de claimer het punt en houdt hij zijn hand. Controleert niemand, dan worden de kaarten geruild, bluf of niet.</p>'
+    + '<h3>Een ronde</h3><p>Iedereen krijgt 4 kaarten. Wie aan de beurt is, komt uit met een kaart naar keuze; de anderen moeten <b>kleur bekennen</b> als dat kan. De hoogste kaart van de gevraagde kleur wint de slag en komt de volgende keer uit. <b>Alleen de laatste van de vier slagen telt</b>: wie die wint, wint de ronde, en iedereen die nog meedoet krijgt de inzet aan punten. De inzet begint bij 1. Wie de ronde wint, deelt de volgende; de speler links van de deler komt uit.</p>'
+    + '<h3>Toepen</h3><p>Als je aan de beurt bent, kun je vóór je een kaart speelt <b>toepen</b>: de inzet gaat 1 omhoog. De anderen die nog meedoen kiezen om de beurt, links van de toeper beginnend: <b>meegaan</b>, <b>passen</b> of <b>overtoepen</b> (de inzet gaat nog eens omhoog en de anderen beslissen over die toep). Passen kost de inzet van vóór de toep, en je doet niet meer mee in die ronde. Past iedereen, dan wint de toeper de ronde meteen. Twee keer achter elkaar toepen mag niet: eerst moet iemand anders toepen. Je kunt nooit toepen voor meer punten dan je nog kunt verliezen voordat je eruit ligt. Toepen met een slechte hand mag: dat is bluffen.</p>'
+    + '<h3>Armoede</h3><p>Staat iemand op één punt van eruit? Dan telt dat als een toep: de ronde begint met een inzet die 1 hoger is. Na de was kiezen de anderen om de beurt of ze meegaan of passen, en de speler op armoede komt uit. Past iedereen, dan wint de speler op armoede de ronde.</p>'
+    + '<h3>De was</h3><p>Voor de eerste slag mag iedereen de was claimen en zijn 4 kaarten ruilen voor 4 nieuwe, zo vaak als de stapel het toelaat. <b>Witte was</b>: vier kaarten die allemaal boer, vrouw, heer of aas zijn. <b>Vuile was</b>: drie daarvan en een 7. Iedereen mag de claim <b>controleren</b>: de hand wordt getoond. Klopte de claim, dan krijgt de controleur een strafpunt en worden de kaarten geruild; was het bluf, dan krijgt de claimer het punt, houdt hij zijn hand en speelt hij de ronde met <b>open kaarten</b>. Controleert niemand, dan worden de kaarten geruild, bluf of niet.</p>'
     + '<h3>Opties</h3><ul><li><b>Af bij</b>: 10 of 15 punten.</li><li><b>Was</b>: wit en vuil, alleen wit, of uit.</li><li><b>Meer computers</b>: speel tegen tot 5 computers tegelijk.</li></ul>'
     + '<h3>De computer</h3><p>De computer stelt zich voor hoe de kaarten die hij niet gezien heeft verdeeld kunnen zijn, speelt de ronde in zijn hoofd uit en telt hoe vaak hij wint. Hij toept als die kans groot is, bluft soms met een slechte hand en past als meegaan meer kost dan passen. Makkelijke computers vergissen zich vaker; moeilijke bluffen meer en lezen jouw toepen beter.</p>'
     + '<p>Samen op één toestel geef je het toestel door als het scherm daarom vraagt, zodat niemand elkaars kaarten ziet.</p>';
@@ -519,6 +597,9 @@
     .tp-slot > .tp-card { position: absolute; inset: -2px; }
     .tp-slot .tag { font-size: 11px; font-weight: 700; color: #F6F2E6; text-align: center; padding: 0 3px; }
     .tp-backs { display: flex; height: 12px; gap: 2px; }
+    .tp-open { display: flex; gap: 2px; min-height: 12px; }
+    .tp-open b { padding: 0 3px; border-radius: 3px; background: #FFFCF3; border: 1.5px solid var(--ill-ink); color: var(--ill-ink); font-size: 10.5px; line-height: 14px; font-weight: 800; }
+    .tp-open b.red { color: var(--p-red); }
     .tp-backs i { width: 8px; height: 12px; border-radius: 2px; background: #B83A33; border: 1.5px solid var(--ill-ink); }
     .tp-card { width: 72px; height: 104px; border-radius: 9px; background: #FFFCF3; border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 rgba(35,31,42,.28); color: var(--ill-ink); position: relative; user-select: none; flex: none; font-family: var(--font); }
     .tp-card.red { color: var(--p-red); }
@@ -618,8 +699,9 @@
             case 'trust': return '';
             case 'check': return L.ok
               ? T(who + ' challenges, but the laundry is real: ' + who + ' +' + L.pen + '.', who + ' controleert, maar de was is echt: ' + who + ' +' + L.pen + '.')
-              : T(who + ' challenges: it was a bluff! ' + name(L.q) + ' +' + L.pen + '.', who + ' controleert: het was bluf! ' + name(L.q) + ' +' + L.pen + '.');
+              : T(who + ' challenges: it was a bluff! ' + name(L.q) + ' +' + L.pen + ' and plays with open cards.', who + ' controleert: het was bluf! ' + name(L.q) + ' +' + L.pen + ' en speelt met open kaarten.');
             case 'swap': return T(who + ' swaps for 4 new cards.', who + ' ruilt voor 4 nieuwe kaarten.');
+            case 'pelt': return T(who + ' is one point from out: armoede counts as a knock, the stake is ' + L.st + '.', who + ' staat op armoede: dat telt als een toep, de inzet is ' + L.st + '.');
             case 'toep': return T(who + ' knocks! The stake is now ' + L.st + '.', who + ' toept! De inzet is nu ' + L.st + '.');
             case 'go': return T(who + ' goes along.', who + ' gaat mee.');
             case 'fold': return T(who + ' folds (+' + L.pen + ').', who + ' past (+' + L.pen + ').');
@@ -652,7 +734,8 @@
           if (!over) {
             if (s.ph === 'wash' || s.ph === 'check') chips.push(h('span', { class: 'tp-chip' }, T('Laundry', 'De was')));
             else chips.push(h('span', { class: 'tp-chip' }, T('Trick ' + s.tno + ' of 4', 'Slag ' + s.tno + ' van 4')));
-            if (s.toeper >= 0) chips.push(h('span', { class: 'tp-chip' }, T('Last knock: ', 'Laatste toep: ') + name(s.toeper)));
+            const peltOnly = s.pelt && s.stake === tn(s, 'start') + 1 && poor(s, s.toeper);
+            if (s.toeper >= 0) chips.push(h('span', { class: 'tp-chip' }, peltOnly ? T('Armoede: ', 'Armoede: ') + name(s.toeper) : T('Last knock: ', 'Laatste toep: ') + name(s.toeper)));
           }
           chips.push(h('span', { class: 'tp-chip' }, T('Out at ', 'Af bij ') + s.target));
           top.replaceChildren(...chips);
@@ -683,7 +766,9 @@
             return h('div', { class: 'tp-spot' + (s.out[i] || s.fold[i] ? ' gone' : '') + (turn ? ' turn' : '') + (showLast && i === winSeat ? ' won' : ''), role: 'group', 'aria-label': label.join(', ') },
               h('span', { class: 'tp-name' }, s.dealer === i && !over ? h('span', { class: 'd', 'aria-hidden': 'true' }, 'D') : null, p.name),
               slot,
-              h('span', { class: 'tp-backs', 'aria-hidden': 'true' }, s.out[i] ? [] : s.hands[i].map(() => h('i'))));
+              s.open && s.open[i] && !s.out[i]
+                ? h('span', { class: 'tp-open', role: 'img', 'aria-label': T('Open cards: ', 'Open kaarten: ') + s.hands[i].map(cardName).join(', ') }, s.hands[i].map((c) => h('b', { class: red(c) ? 'red' : '' }, cardShort(c))))
+                : h('span', { class: 'tp-backs', 'aria-hidden': 'true' }, s.out[i] ? [] : s.hands[i].map(() => h('i'))));
           }));
         }
 
@@ -693,7 +778,8 @@
             return T('Laundry: keep your cards or claim laundry.', 'De was: houd je kaarten of claim de was.') + yes;
           }
           if (s.ph === 'check') return T(name(s.claim.p) + ' claims ' + (s.claim.k === 'w' ? 'white' : 'dirty') + ' laundry. Challenge or trust it?', name(s.claim.p) + ' claimt ' + (s.claim.k === 'w' ? 'witte' : 'vuile') + ' was. Controleren of vertrouwen?');
-          if (s.ph === 'resp') return T(name(s.toeper) + ' knocked: go along for ' + s.stake + ' or fold for ' + (s.stake - 1) + '.', name(s.toeper) + ' toepte: ga mee voor ' + s.stake + ' of pas voor ' + (s.stake - 1) + '.');
+          if (s.ph === 'resp' && s.forced) return T(name(s.toeper) + ' is one point from out (armoede): go along for ' + s.stake + ' or fold for ' + (s.stake - 1) + '.', name(s.toeper) + ' staat op armoede: ga mee voor ' + s.stake + ' of pas voor ' + (s.stake - 1) + '.');
+          if (s.ph === 'resp') return T(name(s.toeper) + ' knocked: go along for ' + s.stake + ', fold for ' + (s.stake - 1) + ' or knock over it.', name(s.toeper) + ' toepte: ga mee voor ' + s.stake + ', pas voor ' + (s.stake - 1) + ' of toep over.');
           if (s.trick.length) {
             const led = suit(s.trick[0].c);
             return hand.some((c) => suit(c) === led) ? T('Follow suit: play a ' + SUIT_NAME[led].replace(/s$/, '') + ' card.', 'Beken kleur: speel een ' + SUIT_NAME[led] + 'kaart.') : T('You cannot follow suit: play any card.', 'Je kunt niet bekennen: speel een kaart naar keuze.');
@@ -768,6 +854,7 @@
               btns.push(b(T('Challenge', 'Controleren'), { ch: 1 }), b(T('Trust it', 'Vertrouwen'), { ok: 1 }, true));
             } else if (s.ph === 'resp') {
               btns.push(b(T('Go along', 'Meegaan') + ' (' + s.stake + ')', { go: 1 }, true), b(T('Fold', 'Passen') + ' (+' + (s.stake - 1) + ')', { f: 1 }));
+              if (legal.some((m) => m.t)) btns.push(b(T('Knock over', 'Overtoepen') + ' (' + (s.stake + 1) + ')', { t: 1 }));
             } else if (legal.some((m) => m.t)) btns.push(b(T('Knock', 'Toep') + ' (' + (s.stake + 1) + ')', { t: 1 }));
           }
           actions.replaceChildren(...btns);
