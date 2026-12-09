@@ -181,6 +181,11 @@ ctx.finish({ win: true, score, title: T(`${n} solved`, `${n} opgelost`) });
 
 ## Tests and lint
 
+`npm install` (or `npm ci`) turns on a pre-commit hook (`.githooks/pre-commit`). When a commit touches code or texts,
+it regenerates `locales/en.json`, `locales/nl.json` and `README.md` and adds them when they changed, then runs
+`node tools/check.mjs` and Biome on the staged files: the same checks as **Controle en lint** in CI, a few seconds
+instead of a failed run. Skip it once with `git commit --no-verify`.
+
 ```bash
 node tools/check.mjs                                   # syntax, registry, credits, offline cache, budget (seconds)
 npm run lint                                           # Biome (CI runs: npx biome ci .)

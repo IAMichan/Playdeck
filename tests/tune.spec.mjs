@@ -92,7 +92,9 @@ for (const id of gameIds) {
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
       // everything stored, except the Sandbox's own values and save
       const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => !/:(sandbox|tune):|:save:sandbox/.test(k)).sort().map((k) => k + '=' + localStorage.getItem(k)));
-      const before = await stored();
+      // opening the game writes its 'last played' time a moment later: wait until that has settled
+      let before = await stored();
+      await expect.poll(async () => { const now = await stored(); const same = JSON.stringify(now) === JSON.stringify(before); before = now; return same; }, { intervals: [300] }).toBe(true);
       await page.evaluate(() => { const c = App.shell.current().ctx; c.finishedReset(); c.finish({ win: true, score: 1, stats: [['Test', '1']] }); });
       await expect(page.locator('.modal .sandbox-note')).toBeVisible();
       const after = await stored();

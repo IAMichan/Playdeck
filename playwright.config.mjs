@@ -14,7 +14,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : [['list']],
-  use: { baseURL, trace: 'off', screenshot: 'only-on-failure' },
+  // No service worker unless a test asks for it (offline.spec, resilience.spec): a worker that installs in the background
+  // caches every game and can announce "A new version is ready" mid-test, a toast that covers the button a test clicks.
+  use: { baseURL, trace: 'off', screenshot: 'only-on-failure', serviceWorkers: 'block' },
   projects: live
     ? [{ name: 'chromium-live', use: { ...devices['Desktop Chrome'] }, grepInvert: /@local/ }]
     : [

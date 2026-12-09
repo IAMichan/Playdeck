@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { skipIntros, watchErrors } from './helpers.mjs';
 
+test.use({ serviceWorkers: 'allow' }); // these tests are about the service worker
+
 test('works offline and after reload thanks to the service worker @chromium-only', async ({ page, context, browserName }) => {
   test.skip(browserName !== 'chromium', 'offline emulation with a service worker is only reliable in Chromium');
   await skipIntros(page);

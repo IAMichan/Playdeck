@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { skipIntros, loadGames } from './helpers.mjs';
 
+test.use({ serviceWorkers: 'allow' }); // these tests are about the service worker
+
 /* Bad networks and a full device: the app must say what is going on instead of hanging or losing data silently. */
 
 test('a request that hangs gives up and marks the connection as down; an answer marks it up again', async ({ page }) => {

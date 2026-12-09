@@ -1,0 +1,30 @@
+#!/bin/sh
+# Before every commit (installed by `npm install` / `npm ci` via the "prepare" script, see CONTRIBUTING.md):
+# 1. regenerate the files CI checks against the code, and add them to the commit when they changed:
+#    locales/en.json and locales/nl.json (npm run i18n) and README.md (node tools/readme.mjs)
+# 2. run node tools/check.mjs and Biome on the staged files, the same as "Controle en lint" in CI
+# Skip it once with: git commit --no-verify
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+[ -d node_modules ] || { echo "pre-commit: no node_modules, run npm ci first (skipped the checks)"; exit 0; }
+
+# only when code, tools or texts are part of this commit
+git diff --cached --name-only --diff-filter=ACMR | grep -qE '^(js|tools|locales|server)/|^(index\.html|sw\.js|README\.md)$' || exit 0
+
+# a file with your own unstaged changes is not added for you: those changes are not meant for this commit
+gen="locales/en.json locales/nl.json README.md"
+dirty=""
+for f in $gen; do git diff --quiet -- "$f" || dirty="$dirty $f"; done
+node tools/i18n.mjs >/dev/null
+node tools/readme.mjs >/dev/null
+for f in $gen; do
+  git diff --quiet -- "$f" && continue
+  case " $dirty " in
+    *" $f "*) echo "pre-commit: $f has unstaged changes of yours; check them and add $f yourself" ;;
+    *) git add -- "$f"; echo "pre-commit: updated and added $f" ;;
+  esac
+done
+
+node tools/check.mjs
+npx --no-install biome lint --staged --no-errors-on-unmatched --diagnostic-level=warn

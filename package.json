@@ -39,6 +39,7 @@
   },
   "scripts": {
     "start": "node tools/serve.mjs",
+    "prepare": "git config core.hooksPath .githooks || true",
     "build": "node tools/build.mjs",
     "icons": "node tools/icons.mjs",
     "check": "node tools/check.mjs",
