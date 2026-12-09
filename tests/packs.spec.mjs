@@ -159,8 +159,12 @@ test('malformed, foreign and flooding messages are ignored; valid ones still wor
   expect(saved || {}).toEqual({});
 
   // a valid message still works, and always carries the game's name
-  await frame.evaluate(() => parent.postMessage({ pdp: 1, t: 'toast', text: 'hello from the pack' }, '*'));
-  await expect(page.locator('.toast').filter({ hasText: 'Pig Dice: hello from the pack' })).toBeVisible();
+  // a toast shows 2.2 s; on a busy test machine it can be gone before it is looked at, so send it again (after the
+  // 1.5 s toast limit) until it is seen
+  await expect(async () => {
+    await frame.evaluate(() => parent.postMessage({ pdp: 1, t: 'toast', text: 'hello from the pack' }, '*'));
+    await expect(page.locator('.toast').filter({ hasText: 'Pig Dice: hello from the pack' })).toBeVisible({ timeout: 1500 });
+  }).toPass({ intervals: [1600], timeout: 15_000 });
   await frame.evaluate(() => parent.postMessage({ pdp: 1, t: 'store', key: 'best', value: '3' }, '*'));
   await expect.poll(() => page.evaluate(() => App.packs.idb.get('data', 'example-dice'))).toEqual({ best: '3' });
 

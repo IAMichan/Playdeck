@@ -46,8 +46,9 @@
     ];
     const pads = new Set(rows.flatMap((c) => [].concat(c.pad || [])));
     const stage = S.current && S.current() && S.current().game === game ? document.querySelector('.game-main .stage') : null;
-    if (stage && !pads.has('LB') && stage.querySelector('[data-icon="undo"]')) rows.push({ pad: 'LB', do: T('Undo', 'Ongedaan maken') });
-    if (stage && !pads.has('RB') && stage.querySelector('[data-icon="bulb"]')) rows.push({ pad: 'RB', do: T('Hint', 'Hint') });
+    // the game's own buttons, or the shell's Undo and Hint in the top bar (contract fields undo and hints, js/shell/assist.js)
+    if (!pads.has('LB') && (game.undo || (stage && stage.querySelector('[data-icon="undo"]')))) rows.push({ pad: 'LB', do: T('Undo', 'Ongedaan maken') });
+    if (!pads.has('RB') && (game.hints || (stage && stage.querySelector('[data-icon="bulb"]')))) rows.push({ pad: 'RB', do: T('Hint', 'Hint') });
     rows.push({ keys: 'Esc', pad: ['Start', 'B'], do: T('Game menu', 'Spelmenu') });
     return rows;
   };
@@ -129,7 +130,8 @@
     if (cur && !modalAtStart && !e.defaultPrevented && (key === 'GamepadLB' || key === 'GamepadRB')) {
       const action = key === 'GamepadLB' ? 'undo' : 'hint';
       if (cur.ctx.input && cur.ctx.input.handles(action)) return;
-      const b = [...document.querySelectorAll('.game-main .stage [data-icon="' + (action === 'undo' ? 'undo' : 'bulb') + '"]')].find((x) => !x.disabled && visible(x));
+      const sel = '.game-main .stage [data-icon="' + (action === 'undo' ? 'undo' : 'bulb') + '"], .tb-' + action;
+      const b = [...document.querySelectorAll(sel)].find((x) => !x.disabled && !x.hidden && visible(x));
       if (b) { e.preventDefault(); b.click(); }
     }
   }

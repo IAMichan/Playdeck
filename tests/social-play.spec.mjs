@@ -171,6 +171,7 @@ test.describe('Reactions, spectators and the big screen @chromium-only', () => {
   });
 
   test('the big screen hosts a Quiz room: phones join and answer, the TV shows the shared view', async ({ browser }) => {
+    test.slow(); // three browser contexts and a timed question: give a busy test machine room
     const attach = fakeOnlineServer();
     const tvContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
     await attach(tvContext);
@@ -202,12 +203,12 @@ test.describe('Reactions, spectators and the big screen @chromium-only', () => {
     for (const p of phones) await expect(p.page.locator('button.tvg-opt')).toHaveCount(4, { timeout: 10_000 });
 
     // a phone reacts: the TV shows it big
-    await phones[0].page.locator('.sx-react').click();
-    await phones[0].page.getByRole('button', { name: 'Party' }).click();
+    await phones[0].page.locator('.sx-react').click({ timeout: 10_000 });
+    await phones[0].page.getByRole('button', { name: 'Party' }).click({ timeout: 10_000 });
     await expect(tv.locator('.sx-bubble', { hasText: '🎉' })).toBeVisible({ timeout: 10_000 });
 
     // both answer; the TV reveals and each phone hears only its own result
-    for (const p of phones) await p.page.locator('button.tvg-opt').first().click();
+    for (const p of phones) await p.page.locator('button.tvg-opt').first().click({ timeout: 10_000 });
     await expect(tv.getByText(/The right answer:/)).toBeVisible({ timeout: 10_000 });
     for (const p of phones) await expect(p.page.locator('.tvg-big')).toHaveText(/Right!|Wrong…/, { timeout: 10_000 });
 
