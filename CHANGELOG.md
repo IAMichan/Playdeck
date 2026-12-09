@@ -35,6 +35,20 @@ places to see what changed:
   `_headers`. New: `js/shell/packs.js`, `js/packs/` and `css/packs.css` (loaded on demand), `tools/pack.mjs`
   (`npm run pack <id>`), the example `packs/example-dice/` and `npm start` serving `packs/` for development.
   Self-hosters can turn it off with `packs: false` in `js/config.js`. See [docs/game-packs.md](docs/game-packs.md).
+- Tournaments (`#/tournament`, under Together): 3 to 16 players on one device, as knockout with byes, round robin or
+  mixed (a different game every round), seeded at random or by Playdeck level. Matches played in the app fill in their
+  own result from `ctx.finish`; matches played in real life are entered by hand. The tournament is saved on the device
+  (key `tournament`, not synced) and continues from the home screen; a podium with confetti and a share image at the
+  end. A tournament across several devices is left for later.
+- Replays for every board game (`App.registerBoardGame`): the engine records seed, options, players and moves of
+  each finished round and keeps the last 5 per game, 20 in total (`App.replays`, per profile, not synced). *Watch
+  replay* on the end screen and `#/replay` open a viewer with play/pause, step, scrubber and speed in the game's own
+  view (mode `'replay'`); a replay is shared as a link and QR code (`#/replay/<code>`, `R1.` + base64url + checksum,
+  at most 6000 characters, checked field by field and replayed through the game's rules). Opt out with
+  `replay: false`.
+- New files, loaded on demand (precached in `sw.js`, not in `index.html`): `js/shell/tournament.js`,
+  `js/shell/replay.js`, `css/tournament.css`, `css/replay.css`.
+
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

@@ -1,0 +1,99 @@
+/* Tournaments (js/shell/tournament.js): setup, next match, bracket, standings and podium. Loaded on demand.
+   Phone first (360 px); a wide bracket scrolls sideways inside its own box. Tablets and TVs get more room and
+   bigger type, so the room can read the next match from the couch. */
+.page-wrap:has(.cup-bracket), .page-wrap:has(.cup-table) { max-width: 1120px; }
+
+/* setup */
+.cup-formats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.cup-format { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; text-align: left; cursor: pointer; color: var(--ink);
+  border-radius: var(--r-md, 14px); border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy-sm); transition: transform .1s, box-shadow .1s; }
+.cup-format b { font-size: 15.5px; font-weight: 850; }
+.cup-format small { color: var(--muted); font-size: 12.5px; line-height: 1.35; }
+.cup-format:hover { transform: translateY(-1px); box-shadow: var(--toy); }
+.cup-format.on { background: var(--hi); color: var(--hi-ink); }
+.cup-format.on small { color: var(--hi-ink); opacity: .8; }
+.cup-games .cup-gi { width: 34px; height: 34px; flex: none; }
+.cup-games .cup-gi svg { width: 34px; height: 34px; }
+
+/* next match */
+.cup-next { align-items: stretch; }
+.cup-vs { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 0; }
+.cup-vs-p { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.cup-vs-p b { font-size: 17px; font-weight: 850; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-vs-x { flex: none; font-weight: 900; font-size: 15px; padding: 6px 10px; border-radius: 99px; border: 2px solid var(--edge); background: var(--hi); color: var(--hi-ink); box-shadow: var(--toy-sm); }
+.cup-next-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cup-next-actions .btn { flex: 1 1 140px; }
+.cup-flash { animation: pop .4s var(--ease) both; }
+.cup-progress { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 650; }
+.cup-progress .progress { overflow: hidden; }
+.cup-progress .progress i { display: block; height: 100%; background: var(--p-green, var(--ok)); }
+
+/* bracket: one column per round; matches spread out so each sits between the two it comes from */
+.cup-bracket { display: flex; justify-content: safe center; gap: 22px; overflow-x: auto; padding: 4px 4px 14px; margin: 0 -4px; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+.cup-col { flex: 0 0 172px; display: flex; flex-direction: column; gap: 8px; scroll-snap-align: start; }
+.cup-col-h { margin: 0; font-size: 12.5px; font-weight: 850; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.cup-col-m { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 10px; }
+.cup-m { position: relative; display: flex; flex-direction: column; width: 100%; padding: 0; text-align: left; color: var(--ink); font: inherit;
+  border-radius: 12px; border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy-sm); overflow: visible; }
+button.cup-m { cursor: pointer; transition: transform .1s, box-shadow .1s; }
+button.cup-m:hover { transform: translateY(-1px); box-shadow: var(--toy); }
+.cup-m.cur { background: var(--accent-soft); outline: 3px solid var(--hi); outline-offset: 1px; }
+.cup-m.is-bye { opacity: .7; box-shadow: none; }
+.cup-col:not(:last-child) .cup-m::after { content: ""; position: absolute; top: 50%; right: -24px; width: 22px; border-top: 2px solid var(--line-2); }
+.cup-p { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 5px 10px; min-width: 0; }
+.cup-p + .cup-p { border-top: 1px dashed var(--line-2); }
+.cup-p .cup-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.cup-p.win .cup-name { font-weight: 850; }
+.cup-p.bye .cup-name, .cup-p.tbd .cup-name { color: var(--muted); font-style: italic; font-weight: 500; }
+.cup-p.win { background: var(--ok-soft); }
+.cup-m > .cup-p:first-child { border-radius: 10px 10px 0 0; }
+.cup-m > .cup-p:nth-child(2) { border-radius: 0 0 10px 10px; }
+.cup-dot { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 2px dashed var(--line-2); }
+.cup-sc { font-variant-numeric: tabular-nums; font-weight: 850; }
+.cup-tick { width: 16px; height: 16px; color: var(--ok); flex: none; }
+.cup-note { display: block; padding: 0 10px 6px; color: var(--muted); font-size: 12px; }
+
+/* round robin: standings and rounds */
+.cup-table { width: 100%; border-collapse: separate; border-spacing: 0; border-radius: var(--r); border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy); overflow: hidden; font-variant-numeric: tabular-nums; }
+.cup-table th, .cup-table td { padding: 8px 6px; text-align: center; font-size: 14px; }
+.cup-table th { font-size: 11.5px; font-weight: 850; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; background: var(--surface-2); }
+.cup-table td { border-top: 1px solid var(--line); }
+.cup-table tbody tr:first-child td { background: var(--accent-soft); }
+.cup-table .cup-left { text-align: left; width: 100%; }
+.cup-pl { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cup-pl .cup-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46vw; font-weight: 650; }
+.cup-pts { font-weight: 900; }
+.cup-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.cup-round { display: flex; flex-direction: column; gap: 8px; }
+.cup-round-g { text-transform: none; letter-spacing: 0; font-weight: 700; }
+.cup-round-m { display: flex; flex-direction: column; gap: 8px; }
+
+/* entering a result */
+.cup-sheet-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.cup-sheet-scores label { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; min-width: 0; }
+.cup-sheet-scores label > span:not(.avatar) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cup-score { text-align: center; font-size: 18px; font-weight: 800; }
+.cup-who { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.cup-who .btn { justify-content: center; gap: 8px; height: 48px; }
+.cup-who .btn > span:not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* podium */
+.cup-podium .pd { width: min(30vw, 130px); }
+
+/* tablets and TVs: more room, bigger type */
+@media (min-width: 900px) {
+  .cup-col { flex-basis: 210px; }
+  .cup-p { min-height: 44px; }
+  .cup-p .cup-name { font-size: 16px; }
+  .cup-vs-p b { font-size: 24px; }
+  .cup-vs-x { font-size: 20px; padding: 8px 14px; }
+  .cup-next .avatar { width: 92px !important; height: 92px !important; font-size: 50px !important; }
+  .cup-table th, .cup-table td { padding: 11px 10px; font-size: 16px; }
+}
+@media (min-width: 1400px) {
+  .page-wrap:has(.cup-bracket), .page-wrap:has(.cup-table) { max-width: 1400px; }
+  .cup-col { flex-basis: 250px; }
+  .cup-p .cup-name { font-size: 19px; }
+  .cup-vs-p b { font-size: 32px; }
+  .party-champ { font-size: 40px; }
+}

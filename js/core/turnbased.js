@@ -18,6 +18,7 @@
      },
      view: { mount(el, api) → { render(state, info) } },
      undo?: false                                    // no 'Undo' against the computer (hidden information)
+     replay?: false                                  // don't record replays (js/shell/replay.js)
    })
 
    api.move(m) makes a move for the player to move (if that player is local),
@@ -25,7 +26,11 @@
 
    At your pace (mode 'async'): a two-player game stored on the server. Each player moves
    whenever it suits them; the moves are replayed from the seed, so rules must be
-   deterministic and moves must stay small and JSON-serializable. */
+   deterministic and moves must stay small and JSON-serializable.
+
+   Replays: every finished round is recorded as { g, s (seed), o (options), p (players), m (moves), w, f (hash of
+   the final state) } and kept in App.replays (the last few per game, per profile). js/shell/replay.js (loaded on
+   demand) plays it back with the game's own view in mode 'replay' and shares it as a link. */
 (function (App) {
   'use strict';
   /** Colour for the opponent: bright and clearly different from the player's own profile colour. */
@@ -88,6 +93,23 @@
   `;
 
   const boardGames = new Set();
+  const defs = {};
+
+  /* ---------- saved replays: the last RP_GAME per game and RP_ALL in total, per profile ---------- */
+  const RP_GAME = 5, RP_ALL = 20, RP_SIZE = 12000;
+  App.replays = {
+    list: () => App.profile.get('replays', []),
+    get: (id) => App.replays.list().find((r) => r.id === id) || null,
+    save(r) {
+      if (!r.m.length || JSON.stringify(r).length > RP_SIZE) return null;
+      const id = Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+      const per = {};
+      const all = [Object.assign({ id }, r)].concat(App.replays.list()).filter((x) => (per[x.g] = (per[x.g] || 0) + 1) <= RP_GAME).slice(0, RP_ALL);
+      App.profile.set('replays', all);
+      return id;
+    },
+    remove(id) { App.profile.set('replays', App.replays.list().filter((r) => r.id !== id)); },
+  };
 
   /** Default levels for a board game: 30 rounds against an ever stronger computer,
       across the variants of the game. A game can pass its own `levels` (or false for no levels). */
@@ -108,6 +130,7 @@
 
   App.registerBoardGame = function (def) {
     const { rules, view } = def;
+    defs[def.id] = def;
     const game = {
       id: def.id, name: def.name, cat: def.cat || 'board', desc: def.desc, icon: def.icon,
       help: def.help, tags: def.tags, badge: def.badge, order: def.order, art: def.art,
@@ -124,6 +147,7 @@
           const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
           return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
+        if (mode === 'replay') return App.shell.replay.stage(root, ctx, def);
         if (mode === 'nearby' || mode === 'online') return startNet(root, ctx);
         if (mode === 'async') return startAsync(root, ctx);
         if (mode === 'local' && ctx.players) return startMatch(root, ctx, { kind: 'local', players: ctx.players });
@@ -171,8 +195,11 @@
     function startMatch(root, ctx, cfg) {
       const options = cfg.options || readOptions(ctx);
       const players = cfg.players.map((p, i) => Object.assign({ color: App.profile.COLORS[i % 8] }, p));
-      let state = rules.setup(App.makeRng(cfg.seed != null ? cfg.seed : ctx.seed), options, players.length);
+      const seed = (cfg.seed != null ? cfg.seed : ctx.seed) >>> 0;
+      let state = rules.setup(App.makeRng(seed), options, players.length);
       const history = [state];
+      // replay: the moves so far; at[i] = number of moves at history[i], so Undo can take them back
+      const rec = { g: game.id, s: seed, o: options, p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
       let over = false, last = null, busy = false, undos = 0, played = 0;
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
@@ -219,12 +246,12 @@
       function step(m, quiet) {
         state = rules.apply(state, m);
         last = m; played++;
-        history.push(state);
+        history.push(state); rec.m.push(m); at.push(rec.m.length);
         let r = rules.result(state);
         if (!r && !rules.moves(state).length && rules.autoPass) {
           const who = players[state.turn].name;
           state = rules.pass ? rules.pass(state) : Object.assign({}, state, { turn: (state.turn + 1) % players.length });
-          history.push(state);
+          history.push(state); at.push(rec.m.length);
           if (!quiet) App.toast(who + T(' cannot move and passes', ' kan niet en past'));
           r = rules.result(state);
         }
@@ -263,12 +290,13 @@
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
+        const replay = def.replay === false ? null : App.replays.save(Object.assign(rec, { w: r.winner, f: App.hash(JSON.stringify(state)).toString(36), t: Date.now() }));
         let pending = null;
         const show = () => {
           pending = null;
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
-          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, onAgain: rematch, again: T('Another round', 'Nog een potje') });
+          ctx.finish({ hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay, onAgain: rematch, again: T('Another round', 'Nog een potje') });
         };
         pending = ctx.timeout(show, 700);
         // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
@@ -301,6 +329,7 @@
             // back until it is your turn again
             undos++;
             do { history.pop(); } while (history.length > 1 && !players[history[history.length - 1].turn].local);
+            at.length = history.length; rec.m.length = at[at.length - 1];
             state = history[history.length - 1]; last = null; render();
           }, '', 'undo'));
       }
@@ -404,5 +433,5 @@
     return game;
   };
 
-  App.turnbased = { minimaxAI, has: (g) => !!(g && (g.board || boardGames.has(g.id))) };
+  App.turnbased = { minimaxAI, has: (g) => !!(g && (g.board || boardGames.has(g.id))), def: (id) => defs[id] || null };
 })(window.App);

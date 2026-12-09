@@ -124,7 +124,7 @@ the loader simply loads every game at startup.
 | Part | What |
 |---|---|
 | `ctx.rng`, `ctx.rand(n)`, `ctx.pick(a)`, `ctx.shuffle(a)` | **Seeded** randomness. Never use `Math.random()` for game content, or daily challenges and duels break. |
-| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace), `custom` (a creation from Make) |
+| `ctx.mode`, `ctx.session` | `solo`, `daily`, `duel`, `level`, `local`, `nearby`, `online`, `async` (At your pace), `custom` (a creation from Make), `replay` (board games only, handled by the engine) |
 | `ctx.players` | The players on one device when the game declares `players` |
 | `ctx.multiplayer(cfg)` | **Drop-in 2–6 player Online + Offline component**: renders host/join/QR/code/lobby UI and passes a unified `room` to `onStart(room, stage, info)`. See [multiplayer.md](multiplayer.md). |
 | `ctx.room`, `ctx.net` | Unified room object (and transport) in shell-launched Nearby/Online games |
@@ -233,6 +233,15 @@ At your pace replays a game from the seed using the list of moves stored on the 
 must be deterministic and moves small and JSON-serializable (at most 2 kB per move). Games with too many possible moves
 to enumerate (such as Word Board, `js/games/word-board.js`) supply `rules.valid(state, move)`. If a game should not be
 playable At your pace, pass `async: false`.
+
+**Replays** come for free as well. The engine records the seed, the options, the players and every move of a finished
+round and keeps the last 5 per game (20 in total) in `App.replays`, per profile. The end screen offers *Watch replay*;
+the viewer (`js/shell/replay.js`, `#/replay`) rebuilds every position with `setup` and `apply`, checks each move with
+`moves`/`valid`, and draws it with the game's own `view` in mode `'replay'`: `api.myTurn()` is always false,
+`api.move()` does nothing and `info.replay` is true. A board game needs to do nothing, as long as its view draws a
+position from `render(state, info)` alone (it should, for At your pace). A game whose replays would give away hidden
+information or that cannot be replayed from its moves passes `replay: false` to `App.registerBoardGame`. Share links
+carry the moves, so they use the same rules as At your pace: deterministic `setup`/`apply`, small JSON moves.
 
 The full contract is in the header of [`js/core/turnbased.js`](../js/core/turnbased.js);
 [`js/games/tic-tac-toe.js`](../js/games/tic-tac-toe.js) is a complete, short example.

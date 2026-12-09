@@ -1,0 +1,26 @@
+/* Replays (js/shell/replay.js): the controls under the board and the list of saved replays. Loaded on demand. */
+.rp-controls { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: var(--r); border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy); }
+.rp-row { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.rp-btn { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.rp-btn svg { width: 20px; height: 20px; }
+.rp-play { width: 56px; height: 52px; background: var(--hi); color: var(--hi-ink); }
+.rp-play:hover { background: var(--hi); }
+.rp-track { gap: 12px; }
+.rp-scrub { flex: 1; min-width: 0; height: 28px; accent-color: var(--c-board); cursor: pointer; }
+.rp-count { flex: none; min-width: 92px; text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; font-size: 13.5px; }
+.rp-label { font-size: 12.5px; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.rp-msg { min-height: 1.4em; text-align: center; font-weight: 700; }
+.rp-actions { flex-wrap: wrap; justify-content: center; }
+.rp-link code { word-break: break-all; font-size: 11.5px; max-height: 5.4em; overflow: auto; display: block; }
+.rp-error { max-width: 460px; margin: 24px auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.rp-error h2 { margin: 8px 0 0; font-size: 20px; }
+.rp-error p { color: var(--muted); margin: 0 0 8px; }
+.rp-error .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.rp-list { display: flex; flex-direction: column; border-radius: var(--r); border: 2px solid var(--edge); background: var(--surface); box-shadow: var(--toy); overflow: hidden; }
+.rp-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.rp-item:first-child { border-top: 0; }
+.rp-item .gi.sm { width: 38px; height: 38px; flex: none; }
+.rp-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; padding: 4px 0; color: inherit; cursor: pointer; font: inherit; }
+.rp-open b { font-weight: 800; }
+.rp-open small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 380px) { .rp-btn { width: 40px; height: 40px; } .rp-play { width: 50px; } .rp-count { min-width: 76px; font-size: 12.5px; } }

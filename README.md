@@ -47,6 +47,11 @@ friends.**
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
+- **Tournaments** for game night on one device: 3 to 16 players, knockout (with byes), round robin or mixed (a
+  different game every round). Results fill in from the game, or enter them for matches played in real life. A
+  bracket or standings that fit a phone and scale up on a TV, saved so you can continue later, and a podium to share.
+- **Replays**: every finished board game is saved (the last few per game). Watch it again move by move in the game's
+  own view, with play, step, scrubber and speed, and share it as a link or QR code.
 - **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
 - **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
   changes. Games run in a sandbox without network access and stay on your device.
@@ -298,7 +303,7 @@ index.html               welcome page and app shell; loads core → games/regist
 sw.js                    service worker: the whole app offline
 css/                     design tokens, shell, toy style, welcome page
 js/core/                 building blocks, no screens: contract, ctx, storage, progress, board game engine, multiplayer, online
-js/shell/                screens: home, game view, results, daily, profile, game night, lobby, At your pace, Make, settings
+js/shell/                screens: home, game view, results, daily, profile, game night, tournaments, replays, lobby, At your pace, Make, settings
 js/games/registry.js     THE list of games (one line per game)
 js/games/<id>.js         one file per game
 js/data/                 shared word lists

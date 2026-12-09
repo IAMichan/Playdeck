@@ -13,6 +13,8 @@ Contents: [Principles](#principles) · [Startup](#startup) · [Folder map](#fold
 
 - **Adding a game is one file.** `js/games/registry.js` is the only list; the home screen, routes, offline cache,
   welcome page, static game pages, tests and metadata all read it.
+- **Small startup.** Screens that only some players open (Build with AI, tournaments, replays) load on demand; their
+  files are still in the service worker's precache, so they work offline.
 - **Offline first.** Everything except Online, friends, leaderboards, the gallery and cloud sync works without a
   network, including multiplayer on devices next to each other (Nearby, WebRTC).
 - **Same seed, same game.** All randomness goes through a seeded generator (`ctx.rng`), so the daily challenge, duels,
@@ -111,7 +113,9 @@ js/shell/                  screens
   results.js               handles ctx.finish(): records, daily, duel, rivals, XP, achievements, end screen
   screens.js               daily challenge, receiving a duel, profile, achievements, friends, leaderboards
   levels.js                level map, level bar and level end screen
-  party.js                 game night: 2 to 8 players on one device
+  party.js                 game night: 2 to 8 players on one device; routes of the screens below, loaded on demand
+  tournament.js            tournaments (#/tournament): knockout, round robin, mixed; loaded on demand with css/tournament.css
+  replay.js                replays (#/replay): viewer, share codes (R1 + base64url + checksum); loaded on demand with css/replay.css
   lobby.js                 Nearby and Online lobbies for 2 to 6 devices
   turns.js                 At your pace: games, invitations, outbox and turn notifications
   settings.js              language, theme, sound, account and cloud, ideas and bugs form, clearing progress
@@ -126,6 +130,7 @@ js/shell/                  screens
 js/builder/                Build with AI, loaded on demand (not at startup): api.js projects, versions, the
                            conversation with the game-builder function; studio.js the screens (chat, game, versions)
 css/builder.css            styles of Build with AI, loaded with it
+css/tournament.css, css/replay.css   styles of tournaments and replays, loaded with them
 sandbox.html               player for games made with AI: a sandboxed frame without network access
 js/packs/                  community games, loaded on demand: rules.js the checks (shared with tools/pack.mjs);
                            ui.js install, consent and the player. css/packs.css their styles
@@ -160,6 +165,8 @@ documents whose Play button opens the matching route in the app:
 | `#/duel/<code>` | receive a duel |
 | `#/profile`, `#/achievements`, `#/friends`, `#/friends/<code>` | profile, achievements, friends, add a friend by link |
 | `#/party` | game night |
+| `#/tournament` | tournament: setup, the tournament in progress (bracket or standings), podium |
+| `#/replay`, `#/replay/local/<id>`, `#/replay/<code>` | saved replays, a saved replay, a shared replay link |
 | `#/nearby[/<game>]`, `#/online[/<game>]`, `#/join/<code>` | multiplayer lobbies |
 | `#/turns`, `#/turns/new[/<game>]`, `#/turns/join/<code>`, `#/turn/<id>` | At your pace |
 | `#/make[/<game>]`, `#/edit/<draft>`, `#/test/<draft>`, `#/gallery[/<game>]`, `#/c/<code>`, `#/play/<code>` | Make and the gallery |
@@ -225,8 +232,8 @@ headers and Content-Security-Policy as the live site. See [releasing.md](releasi
 - localStorage first; a value that no longer fits moves to IndexedDB (`js/core/idb.js`) and is read back into memory
   before the app starts, so `App.store.get()` stays synchronous and nothing is lost on a full device.
 - Progress belongs to the active profile (`js/core/profile.js`); several people can share one device.
-- With an optional account, `js/core/cloud.js` syncs every key except language, theme, sound, vibration, active player
-  and the home screen filter. Per key the latest change wins.
+- With an optional account, `js/core/cloud.js` syncs every key except language, theme, sound, vibration, active player,
+  the home screen filter, Build with AI games, a tournament in progress and saved replays. Per key the latest change wins.
 
 ### Backup and transfer
 
