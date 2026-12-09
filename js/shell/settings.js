@@ -127,7 +127,7 @@
         }).catch(() => fail(T('Sending failed. Check your connection and try again.', 'Versturen lukte niet. Controleer je verbinding en probeer het opnieuw.')));
       };
       paint();
-      setTimeout(() => msg.focus({ preventScroll: true }), 60);
+      setTimeout(() => { if (document.activeElement !== mail) msg.focus({ preventScroll: true }); }, 60);
       return [
         h('h2', null, T('Ideas and bugs', 'Ideeën en bugs')),
         h('p', { class: 'sub' }, T('Suggest a game or improvement, or tell us what is not working. We read every message.', 'Stel een spel of verbetering voor, of laat weten wat niet werkt. We lezen elk bericht.')),

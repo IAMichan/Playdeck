@@ -22,7 +22,8 @@
     document.body.appendChild(bg);
     document.addEventListener('keydown', onKey);
     const f = box.querySelector('.btn.primary, .btn.accent');
-    if (f) setTimeout(() => f.focus({ preventScroll: true }), 50);
+    // never take the focus away from a field someone is already typing in
+    if (f) setTimeout(() => { if (!box.contains(document.activeElement)) f.focus({ preventScroll: true }); }, 50);
     return close;
   };
 
