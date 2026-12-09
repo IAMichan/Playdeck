@@ -69,13 +69,21 @@ The functions are tested without a server in `tests/webpush.spec.mjs`, `tests/fe
 2. **Apply the schema**, as the database owner, dry run first:
 
    ```bash
-   infaris-guard hosting db change <databaseId> --file server/schema.sql --dry-run
-   infaris-guard hosting db change <databaseId> --file server/schema.sql
+   infaris-guard hosting db change <databaseId> --summary "Playdeck schema" --file server/schema.sql --dry-run
+   infaris-guard hosting db change <databaseId> --summary "Playdeck schema" --file server/schema.sql --ack-risks --yes
    ```
+
+   `--summary` is required and names the change in the migration history. Without `--yes` nothing is applied.
+   The dry run lists risks (`drop policy if exists` before each policy is re-created, policies `to authenticated`);
+   when they are the expected ones, `--ack-risks` lets the real run through. Add `--org <workspaceId>` when the
+   database is not in your active workspace (`infaris-guard org` lists them): otherwise the command says
+   "Database not found".
 
    With plain `psql`: `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f server/schema.sql` (the extra `;` of each `;;` is an
    empty statement to psql). A fresh install does **not** need anything from `migrations/`.
-3. **Expose the functions** listed below in the Data API, each for the roles shown.
+3. **Expose the functions** listed below in the Data API, each for the roles shown. The CLI has no command for this;
+   use the Guard app or its MCP tool `hosting_expose_data_api` (per function, `dryRun` first, then confirm with the
+   database name).
 4. **Turn on Realtime** (optional), see [Realtime](#realtime).
 5. **Deploy the edge functions** (optional), see [Edge functions](#edge-functions).
 6. **Configure the app**: put the Data API URL and its publishable key, the auth URL, the Realtime URL and the public
@@ -112,10 +120,13 @@ databases that already existed before that change. Each file says in its header 
 in date order, as the owner, dry run first:
 
 ```bash
-infaris-guard hosting db change <databaseId> --file server/migrations/<file>.sql --dry-run
+infaris-guard hosting db change <databaseId> --summary "<what it adds>" --file server/migrations/<file>.sql --dry-run
+infaris-guard hosting db change <databaseId> --summary "<what it adds>" --file server/migrations/<file>.sql --ack-risks --yes
 ```
 
-Some headers contain the production database id; substitute your own.
+Add `--org <workspaceId>` when the database is not in your active workspace (see [Fresh install](#fresh-install)).
+Some headers contain the production database id; substitute your own. A migration that adds functions also needs
+them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 
 | File | What | In `schema.sql`? | Needed on a fresh install? |
 |---|---|---|---|
@@ -248,7 +259,7 @@ Hosting:
 ```bash
 infaris-guard hosting db realtime set <databaseId> --enabled true --auth-project <authProjectId> \
   --tables '[{"schema":"public","table":"sk_messages"},{"schema":"public","table":"sk_rooms"},{"schema":"public","table":"sk_async"},{"schema":"public","table":"sk_cloud"}]'
-infaris-guard hosting db change <databaseId> --file server/schema.sql   # re-run once Realtime exists, for the policy
+infaris-guard hosting db change <databaseId> --summary "Realtime policy" --file server/schema.sql --ack-risks --yes   # re-run once Realtime exists
 infaris-guard hosting db realtime <databaseId> --json                   # websocketUrl → js/config.js online.realtime
 infaris-guard hosting db realtime lint <databaseId>                     # check the setup
 ```

@@ -1,6 +1,7 @@
 -- Playdeck: groups with their own leaderboards (December 2026).
 -- Run once on the database (as the owner), first as a dry run:
---   infaris-guard hosting db change mdb6dfc753e178025e03172 --file server/migrations/2026-12-groups.sql --dry-run
+--   infaris-guard hosting db change mdb6dfc753e178025e03172 --summary "<what it adds>" --file server/migrations/2026-12-groups.sql --dry-run
+--   (then the same with --ack-risks --yes instead of --dry-run; add --org <workspaceId> if the database is in another workspace)
 -- Then expose sk_group_create, sk_group_join, sk_group_leave, sk_groups and sk_group_board in the Data API.
 -- The same statements are in server/schema.sql, so re-running that file later is fine. Safe to run more than once.
 
