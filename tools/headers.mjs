@@ -20,14 +20,20 @@ export function csp() {
 /** The player of Build with AI (sandbox.html) runs games the AI wrote, as inline scripts in a sandboxed iframe without
     allow-same-origin. Its own policy allows those scripts but nothing from the network: no connect, no external files. */
 export const SANDBOX = '/sandbox.html';
+/** Hosting redirects /sandbox.html to /sandbox and serves the page there: both addresses get the sandbox's headers. */
+export const SANDBOX_PATHS = [SANDBOX, '/sandbox'];
+/** Also in a meta tag in sandbox.html (without frame-ancestors, which a meta tag can't set); tools/check.mjs compares. */
+export function sandboxMetaCsp() {
+  return "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'";
+}
 export function sandboxCsp() {
-  return "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+  return sandboxMetaCsp() + "; frame-ancestors 'self'";
 }
 
 /** The headers of a path: every page gets the site's policy, except the sandbox, which gets its own. */
 export function securityHeaders(path) {
   return {
-    'Content-Security-Policy': path === SANDBOX ? sandboxCsp() : csp(),
+    'Content-Security-Policy': SANDBOX_PATHS.includes(path) ? sandboxCsp() : csp(),
     'Strict-Transport-Security': 'max-age=31536000',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
@@ -42,7 +48,7 @@ export function headersFile() {
   // the sandbox: the policy of /* is detached (!) and replaced by its own. It may be kept a while, so games made with
   // AI keep opening without a connection (a sandboxed frame is not served by the service worker).
   return '/*\n' + Object.entries(securityHeaders()).map(([k, v]) => `  ${k}: ${v}`).join('\n') + '\n'
-    + SANDBOX + '\n  ! Content-Security-Policy\n  Content-Security-Policy: ' + sandboxCsp() + '\n  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000\n';
+    + SANDBOX_PATHS.map((p) => p + '\n  ! Content-Security-Policy\n  Content-Security-Policy: ' + sandboxCsp() + '\n  Cache-Control: public, max-age=86400, stale-while-revalidate=2592000\n').join('');
 }
 
 /** RFC 9116; Expires one year after the build, so every deploy renews it. */

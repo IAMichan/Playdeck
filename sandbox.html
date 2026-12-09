@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!-- The player for games made with Build with AI (js/builder/). Playdeck loads this page in an
      <iframe sandbox="allow-scripts …"> without allow-same-origin, so it runs in an opaque origin: a game can't read
-     Playdeck's storage, cookies or account, can't reach the network (connect-src 'none' and no external files, see
-     the Content-Security-Policy for this page in tools/headers.mjs) and can't navigate the app. The app posts the game
+     Playdeck's storage, cookies or account, can't reach the network (connect-src 'none' and no external files: the
+     Content-Security-Policy below and in tools/headers.mjs) and can't navigate the app. The app posts the game
      here; this page writes it into itself with a small bridge in front that:
        - gives the game a localStorage that works (kept by the app per game, since the opaque origin has none),
        - reports errors to the app, so the player can ask the AI to fix them,
@@ -10,6 +10,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- the same policy as the header (tools/headers.mjs), here too so it holds on every address Hosting serves this
+     page at (it redirects sandbox.html to /sandbox), and after document.write -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; child-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="robots" content="noindex">
 <title>Playdeck game</title>

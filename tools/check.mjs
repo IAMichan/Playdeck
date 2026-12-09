@@ -5,6 +5,7 @@
    - every game names its maker (by) and the day it was added (added), for the changelog and credits,
      and every later change to a game (changes) names who made it, when and what changed
    - every script from index.html is also in the precache of sw.js (otherwise it won't work offline)
+   - sandbox.html carries the sandbox policy of tools/headers.mjs in a meta tag
    - every game registers in the sandbox of tools/meta.mjs (lazy loading), and its needs and data exist
    - the pages for search engines (tools/pages.mjs): one in English and one in Dutch per game, each with its own title;
      every category has a label and a colour (App.CATS); help only uses the HTML the static pages allow
@@ -22,6 +23,7 @@ import { ROUTES, cleanHelp, staticFiles } from './pages.mjs';
 import { catalog } from './catalog.mjs';
 import { META_FILE, gamesMeta } from './meta.mjs';
 import { readmeIsCurrent } from './readme.mjs';
+import { sandboxMetaCsp } from './headers.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
@@ -52,6 +54,9 @@ const sw = readFileSync(join(root, 'sw.js'), 'utf8');
 // links to pages (games/, nl/spellen/) are not files of the app
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map((m) => m[1]).filter((r) => !r.endsWith('/'));
 refs.filter((r) => !sw.includes(`'${r}'`)).forEach((r) => errors.push(`sw.js: '${r}' from index.html is not in SHELL`));
+// the sandbox of Build with AI keeps its own policy in a meta tag too: it must be the one of tools/headers.mjs
+const sandboxPage = readFileSync(join(root, 'sandbox.html'), 'utf8');
+if (!sandboxPage.includes(`<meta http-equiv="Content-Security-Policy" content="${sandboxMetaCsp()}">`)) errors.push('sandbox.html: its Content-Security-Policy meta tag differs from sandboxMetaCsp() in tools/headers.mjs');
 [...sw.matchAll(/'((?:js|css|icons)\/[^']+)'/g)].map((m) => m[1]).filter((r) => r !== META_FILE).forEach((r) => { try { statSync(join(root, r)); } catch { errors.push(`sw.js: ${r} does not exist`); } });
 
 // welcome page: the markers must be there, empty in the repository (the build fills them), and every game must be readable
