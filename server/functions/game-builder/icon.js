@@ -48,14 +48,24 @@ const ATTR_CASE = { viewbox: 'viewBox', gradientunits: 'gradientUnits', gradient
 /** A value that can only paint: numbers, colours, path data, transforms and url(#id) to a gradient of its own. */
 const SAFE_VALUE = /^[\w\s.,#%()+\-/]*$/;
 
+/** The text outside <!-- … --> comments; an unclosed comment drops the rest. One pass that copies, never a
+    replacement, so nothing can join up into a new comment. The SVG is rebuilt from allowed tags anyway. */
+export function withoutComments(text) {
+  let out = '', at = 0;
+  for (;;) {
+    const open = text.indexOf('<!--', at);
+    if (open < 0) return out + text.slice(at);
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close < 0) return out;
+    at = close + 3;
+  }
+}
+
 /** The SVG in a model's answer, rebuilt with only the allowed elements and attributes; null when there is none. */
 export function cleanSvg(text) {
   if (typeof text !== 'string') return null;
-  // comments out, again until none is left (a comment inside a comment would otherwise leave a new one behind);
-  // the result is rebuilt from allowed tags below anyway, so text between them never reaches the output
-  let plain = text, prev;
-  do { prev = plain; plain = plain.replace(/<!--[\s\S]*?-->/g, ''); } while (plain !== prev);
-  plain = plain.replace(/<!--/g, '');
+  const plain = withoutComments(text);
   const m = plain.match(/<svg\b[\s\S]*<\/svg\s*>/i);
   if (!m) return null;
   const out = [];
