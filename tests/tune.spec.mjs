@@ -33,6 +33,12 @@ test('tune lists are checked, and values never leave their range', async ({ page
   expect(errors).toEqual([]);
 });
 
+/** On a phone the Sandbox panel is a dock at the bottom: open it (on a wide screen it is always open beside the game). */
+async function openSandbox(page) {
+  const toggle = page.locator('.sandbox-panel .sb-toggle');
+  if (await toggle.isVisible() && (await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+}
+
 /** Plays the open game a little: taps on its buttons, canvas and cells, and presses the usual keys. */
 async function poke(page) {
   const stage = page.locator('.game-main .stage');
@@ -75,7 +81,7 @@ for (const id of gameIds) {
       await page.waitForTimeout(400);
       await expect(page.locator('.placeholder', { hasText: "couldn't start" }), `${pass}: the game starts`).toHaveCount(0);
       if (info.sandbox) {
-        await expect(page.locator('.mode-banner.sandbox')).toBeVisible();
+        await expect(page.locator('.sandbox-panel .sb-head')).toBeVisible();
         await expect(page.locator('.sandbox-panel input[type=range]')).toHaveCount(info.n);
       }
       await poke(page);
@@ -117,8 +123,9 @@ test('feel settings sit under the gear, the Sandbox has its own copy of every va
   expect(await page.evaluate(() => App.shell.current().ctx.tune('grav'))).toBe(1400);
   await page.locator('.modal').getByRole('button', { name: 'Sandbox' }).click();
   await expect(page).toHaveURL(/#\/scrap-climb\/sandbox$/);
-  await expect(page.locator('.mode-banner.sandbox')).toBeVisible();
+  await expect(page.locator('.sandbox-panel .sb-head')).toBeVisible();
   await expect.poll(() => page.evaluate(() => App.shell.current() && App.shell.current().ctx.sandbox)).toBe(true);
+  await openSandbox(page);
   const grav = page.locator('.sandbox-panel input[data-key=grav]');
   await grav.fill('600');
   expect(await page.evaluate(() => App.shell.current().ctx.tune('grav'))).toBe(600);
@@ -132,6 +139,7 @@ test('feel settings sit under the gear, the Sandbox has its own copy of every va
   // and back in the Sandbox, its values are still there; All standard resets them
   await page.goto('./#/scrap-climb/sandbox');
   await expect(page.locator('.sandbox-panel input[data-key=grav]')).toHaveValue('600');
+  await openSandbox(page);
   await page.locator('.sandbox-panel').getByRole('button', { name: 'All standard' }).click();
   await expect(page.locator('.sandbox-panel input[data-key=grav]')).toHaveValue('1400');
   expect(await page.evaluate(() => App.shell.current().ctx.tune('grav'))).toBe(1400);
@@ -147,7 +155,7 @@ test('a game only played with other devices has no Sandbox', async ({ page }) =>
     await page.goto(`./#/${id}/sandbox`);
     await expect(page).toHaveURL(new RegExp(`#/${id}$`));
     await expect.poll(() => page.evaluate(() => App.shell.current() && App.shell.current().ctx.sandbox)).toBe(false);
-    await expect(page.locator('.mode-banner.sandbox')).toHaveCount(0);
+    await expect(page.locator('.sandbox-panel')).toHaveCount(0);
   }
   expect(errors).toEqual([]);
 });
@@ -169,5 +177,41 @@ test('board games: Undo before your first move does nothing, after it goes back 
   await expect.poll(filled, { timeout: 5_000 }).toBeGreaterThanOrEqual(start + 2); // your move and the computer's answer
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect.poll(filled).toBe(start);
+  expect(errors).toEqual([]);
+});
+
+test('the Sandbox panel keeps the game in view: beside it when wide, docked at the bottom on a phone', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/scrap-climb/sandbox');
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  const panel = page.locator('.sandbox-panel');
+  await expect(panel).toBeVisible();
+  const box = async (sel) => page.locator(sel).first().boundingBox();
+  if ((await page.evaluate(() => innerWidth)) >= 980) {
+    // beside the game: the panel starts at the top, to the right of the stage, and the game is not pushed down
+    const [st, pn] = [await box('.game-main .stage'), await box('.sandbox-panel')];
+    expect(pn.x).toBeGreaterThanOrEqual(st.x + st.width - 1);
+    expect(Math.abs(pn.y - st.y)).toBeLessThan(40);
+    await expect(page.locator('.sandbox-panel .sb-toggle')).toBeHidden();
+  } else {
+    // a closed dock at the bottom; it opens into a sheet, and stays open after a value that starts a new round
+    const vh = await page.evaluate(() => innerHeight);
+    const pn = await box('.sandbox-panel');
+    expect(pn.y + pn.height).toBeGreaterThan(vh - 40);
+    expect(pn.height).toBeLessThan(110);
+    await expect(page.locator('.sandbox-panel input[type=range]').first()).toBeHidden();
+    await openSandbox(page);
+    await expect(page.locator('.sandbox-panel input[type=range]').first()).toBeVisible();
+    expect((await box('.sandbox-panel')).height).toBeLessThanOrEqual(vh * 0.55);
+    await page.evaluate(() => App.shell.remount(true));
+    await expect(page.locator('.sandbox-panel .sb-toggle')).toHaveAttribute('aria-expanded', 'true');
+  }
+  // the count follows the changes
+  await expect(page.locator('.sandbox-panel .sb-count')).toHaveText('all standard');
+  await openSandbox(page);
+  await page.locator('.sandbox-panel input[data-key=grav]').fill('600');
+  await expect(page.locator('.sandbox-panel .sb-count')).toHaveText('1 changed');
+  await expect(page.locator('.sandbox-panel .tune-row[data-key=grav]')).toHaveClass(/changed/);
   expect(errors).toEqual([]);
 });
