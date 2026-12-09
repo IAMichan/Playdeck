@@ -121,6 +121,7 @@ test.describe('ideas and bugs', () => {
     expect(sent[0].browser).toBeUndefined();
     // a bug: with page, language and browser
     await page.locator('#welcome [data-feedback="bug"]').click();
+    await expect(page.locator('.modal #fb-message')).toBeFocused();
     await page.locator('.modal #fb-message').fill('The timer keeps running');
     await page.locator('.modal button[type="submit"]').click();
     await expect(page.locator('.modal')).toBeHidden();
@@ -134,6 +135,7 @@ test.describe('ideas and bugs', () => {
       route.fulfill({ status: 429, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"error":"rate_limited"}' }));
     await page.goto('./');
     await page.locator('#welcome [data-feedback="bug"]').click();
+    await expect(page.locator('.modal #fb-message')).toBeFocused();
     await page.locator('.modal #fb-message').fill('Something');
     await page.locator('.modal button[type="submit"]').click();
     await expect(page.locator('.modal #fb-error')).toContainText('few minutes');
