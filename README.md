@@ -66,6 +66,9 @@ friends.**
 - **Backup without an account**: save every profile's progress to a file (or share it), restore it with a preview and
   a choice to merge or replace (with undo), or move it to another device offline by scanning two QR codes (Nearby).
 - **English and Dutch**, light and dark mode, mouse, touch and keyboard, playable on a 360 px phone.
+- **Accessibility and display** (Settings, per device): colour-blind friendly symbols and orange/blue letter hints,
+  high contrast, four text sizes, reduce motion (System/On/Off), full screen in every game and keeping the screen
+  on while you play. See [docs/accessibility.md](docs/accessibility.md).
 - **Plain JavaScript**: no framework, no bundler, no runtime dependencies. Adding a game is one file.
 
 ## Games

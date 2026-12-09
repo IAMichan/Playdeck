@@ -82,10 +82,10 @@
       changed();
     }
     function render() {
-      slots.replaceChildren(...d.code.map((x, i) => h('button', { type: 'button', class: 'ck-peg' + (x >= 0 ? ' f' : '') + (i === at ? ' on' : ''), style: x >= 0 ? { background: COLS[x] } : null,
+      slots.replaceChildren(...d.code.map((x, i) => h('button', { type: 'button', class: 'ck-peg' + (x >= 0 ? ' f' : '') + (i === at ? ' on' : ''), style: x >= 0 ? { background: COLS[x] } : null, 'data-sym': x >= 0 ? x : null,
         'aria-label': T('Peg ', 'Pin ') + (i + 1) + (x >= 0 ? '' : T(', empty', ', leeg')), 'aria-pressed': String(i === at),
         onclick: () => { if (at === i && d.code[i] >= 0) { d.code[i] = -1; changed(); } else { at = i; render(); } } })));
-      palette.replaceChildren(...COLS.slice(0, d.nc).map((c, i) => h('button', { type: 'button', style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => pick(i) })));
+      palette.replaceChildren(...COLS.slice(0, d.nc).map((c, i) => h('button', { type: 'button', style: { background: c }, 'data-sym': i, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => pick(i) })));
       info.textContent = T(d.len + ' pegs · ' + d.nc + ' colours · ' + d.tries + ' guesses' + (d.uniq ? ' · no repeated colours' : ' · colours can repeat'), d.len + ' pinnen · ' + d.nc + ' kleuren · ' + d.tries + ' pogingen' + (d.uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen'));
     }
     const random = () => {
@@ -213,7 +213,7 @@
       const seg = isLevel || made ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
       const vseg = isLevel || made || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const list = h('div', { class: 'ck' });
-      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
+      const palette = h('div', { class: 'ck-palette' }, COLS.slice(0, nc).map((c, i) => h('button', { style: { background: c }, 'data-sym': i, 'aria-label': T('colour ', 'kleur ') + (i + 1), onclick: () => add(i) })));
       const submit = h('button', { class: 'btn primary', onclick: guess }, T('Check', 'Controleer'));
       const info = h('div', { class: 'ck-info' }, T(len + ' pegs · ' + nc + ' colours · ' + tries + ' guesses' + (uniq ? ' · no repeated colours' : ' · colours can repeat'), len + ' pinnen · ' + nc + ' kleuren · ' + tries + ' pogingen' + (uniq ? ' · geen dubbele kleuren' : ' · kleuren kunnen herhalen')));
       function score(g) {
@@ -240,7 +240,7 @@
         render();
       }
       function pegs(g, editable) {
-        return h('div', { class: 'ck-pegs', style: len >= 6 ? { gap: '5px' } : null }, g.map((x, i) => h('button', { class: 'ck-peg' + (x >= 0 ? ' f' : ''), style: x >= 0 ? { background: COLS[x] } : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
+        return h('div', { class: 'ck-pegs', style: len >= 6 ? { gap: '5px' } : null }, g.map((x, i) => h('button', { class: 'ck-peg' + (x >= 0 ? ' f' : ''), style: x >= 0 ? { background: COLS[x] } : null, 'data-sym': x >= 0 ? x : null, onclick: editable ? () => { cur[i] = -1; render(); } : null })));
       }
       function render() {
         list.replaceChildren();

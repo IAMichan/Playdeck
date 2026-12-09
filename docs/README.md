@@ -10,6 +10,7 @@ for how to contribute.
 | [multiplayer.md](multiplayer.md) | game makers | Ways to play together, the room engine, `ctx.multiplayer()`, Nearby, At your pace |
 | [game-packs.md](game-packs.md) | game makers | Community games outside the core: the pack format, its `ctx`, the protocol, the security model, limits, promoting a pack to core |
 | [architecture.md](architecture.md) | contributors | Startup order, a map of every file, routes, lazy loading, service worker, build, storage, online stack, security headers |
+| [accessibility.md](accessibility.md) | everyone | Colour-blind mode, high contrast, text size, reduce motion, fullscreen and keep screen on; how games take part |
 | [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, accessibility checks, test policy |
 | [good-first-issues.md](good-first-issues.md) | new contributors | Small, well-scoped starter tasks with files and acceptance criteria |
 | [releasing.md](releasing.md) | maintainers | CI workflows, required checks, how a change goes live, versions, releases and release notes |

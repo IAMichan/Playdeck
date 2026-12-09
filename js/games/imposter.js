@@ -369,7 +369,7 @@
     mount(root, ctx) {
       const { h } = ctx;
       const ico = (n) => App.icon(n);
-      const calm = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      const calm = () => App.reducedMotion();
       const app = h('div', { class: 'imposter' });
       root.appendChild(app);
       const show = (...kids) => { ctx.put(app, kids); window.scrollTo(0, 0); };

@@ -476,11 +476,10 @@
       renderBar();
       syncSend();
     }
-    async function keepAwake(on) {
-      try {
-        if (on && !wake && navigator.wakeLock) wake = await navigator.wakeLock.request('screen');
-        else if (!on && wake) { await wake.release(); wake = null; }
-      } catch (e) { wake = null; }
+    /** wake: release() of the shared screen wake lock (js/core/display.js App.wake) while the AI works. */
+    function keepAwake(on) {
+      if (on && !wake) wake = App.wake.hold();
+      else if (!on && wake) { wake(); wake = null; }
     }
     const syncSend = () => { sendBtn.disabled = !B.job(p.id) && ((!input.value.trim() && !photo) || !B.available()); };
     function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.3)) + 'px'; }

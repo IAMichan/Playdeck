@@ -128,7 +128,7 @@
         h('span', { class: 'mk-path-foot' },
           h('span', { class: 'mk-path-cta' }, T('Start with AI', 'Start met AI'), icon('play')),
           ai ? h('small', null, ai === 1 ? T('1 game made', '1 spel gemaakt') : T(ai + ' games made', ai + ' spellen gemaakt')) : null)),
-      h('button', { class: 'mk-path remix', onclick: () => { const el = document.getElementById('mk-pick'); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } },
+      h('button', { class: 'mk-path remix', onclick: () => { const el = document.getElementById('mk-pick'); if (el) el.scrollIntoView({ behavior: App.reducedMotion() ? 'auto' : 'smooth' }); } },
         h('span', { class: 'mk-path-top' }, h('span', { class: 'mk-path-icons', 'aria-hidden': 'true' }, games.slice(0, 3).map((g) => S.gameIcon(g)))),
         h('small', { class: 'mk-path-kicker' }, T('Your own version of a game', 'Je eigen versie van een spel')),
         h('b', { class: 'mk-path-title' }, T('Puzzles, levels and maps', 'Puzzels, levels en kaarten')),

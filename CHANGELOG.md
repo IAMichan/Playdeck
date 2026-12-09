@@ -71,6 +71,16 @@ places to see what changed:
   use), the optional `tv` field in the game contract, and the migration `server/migrations/2026-12-party-spectators.sql`
   (`sk_party_remove`: expose it for `authenticated`; without it everything works, a removed member's server membership
   just stays until they leave). Docs: [docs/multiplayer.md](docs/multiplayer.md#reactions).
+- Accessibility and display settings (Settings, stored per device and never synced): colour-blind friendly mode
+  (symbols on Codebreaker pegs, Four in a Row and Reversi discs, Sequence pads, Lights Out and Word Spies cards; orange
+  and blue instead of green and yellow in Word Hunt, Letter Lock and the on-screen keyboards), high contrast, four
+  text sizes, reduce motion (System/On/Off, overriding `prefers-reduced-motion`) and keep the screen on during
+  games. Fullscreen and keep-screen-on buttons in the top bar of every game (hidden where the browser can't, e.g.
+  iPhone Safari) and in a game's Settings dialog.
+  New: `js/core/display.js` (in `<head>`, before the first paint), `js/shell/display-settings.js`, `css/a11y.css`,
+  `docs/accessibility.md`. For game makers: `App.reducedMotion()` replaces `matchMedia('(prefers-reduced-motion…)')`,
+  `App.wake.hold()` is the one shared screen wake lock (now used by QR codes, Hot Potato, Who Am I, Werewolves,
+  Explain It and Build with AI), and `data-sym` marks a piece for colour-blind symbols.
 - Build with AI (`#/build`, from the Make tab): describe a game in a chat, or add a photo of a drawing, and an AI model
   writes it; play it right away and keep asking for changes. Every change is a version to go back to; games stay on
   the device and can be downloaded as an HTML file. Works on phones (chat and game as tabs, the composer above the

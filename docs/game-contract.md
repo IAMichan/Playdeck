@@ -355,6 +355,10 @@ English and Dutch with `App.lang === 'nl'` or `App.baseLang`.
 
 - UI text is in English and Dutch via `App.T`; short and direct.
 - Only colours from the CSS variables (`--ink`, `--surface`, `--accent` …), so light and dark both look right.
+- Colour never carries meaning on its own: give pieces a shape, number or letter too, or add `data-sym="<index>"` and a
+  rule in `css/a11y.css` so colour-blind mode shows a symbol ([accessibility.md](accessibility.md)).
+- Motion: check `App.reducedMotion()` in scripts (not `matchMedia`); `@media (prefers-reduced-motion: reduce)` blocks
+  in your CSS follow the player's setting automatically. Keep the screen on with `App.wake.hold()` (returns release).
 - Works with mouse, touch and keyboard; no hover-dependent controls.
 - Playable at 360 px wide.
 - All randomness through `ctx.rng`, so daily challenges, duels, levels and races are the same for everyone.

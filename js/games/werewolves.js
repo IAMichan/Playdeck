@@ -359,15 +359,10 @@
       };
 
       /* ---------- screen awake while playing ---------- */
-      let lock = null;
+      let unhold = null; // the shared screen wake lock (js/core/display.js App.wake)
       function wake(on) {
-        if (on && !lock && navigator.wakeLock) {
-          lock = 'pending';
-          navigator.wakeLock.request('screen').then((l) => { if (lock === 'pending') lock = l; else l.release().catch(() => {}); }, () => { lock = null; });
-        } else if (!on && lock) {
-          if (lock !== 'pending') lock.release().catch(() => {});
-          lock = null;
-        }
+        if (on && !unhold) unhold = App.wake.hold();
+        else if (!on && unhold) { unhold(); unhold = null; }
       }
       ctx.cleanup(() => wake(false));
 
