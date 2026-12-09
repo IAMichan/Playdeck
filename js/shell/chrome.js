@@ -65,13 +65,13 @@
     busy: '<path d="M12 16.5v-5M9.5 13.5l2.5-2.5 2.5 2.5"/>',
   };
   const chipKey = (s) => (s ? [s.cls, s.n, s.text, s.label, s.title].join('|') : '');
-  /** compact: only the icon and its status dot, for the top bar inside a game. */
+  /** compact: only the icon and its status dot, for the top bar inside a game. Connected has no dot: the check in the cloud says it already. */
   function syncChip(compact, s) {
     s = s === undefined ? syncInfo() : s;
     const cls = 'sync-chip' + (compact ? ' compact' : '');
     if (!s) return h('span', { class: cls, hidden: true, dataset: { key: '' } });
     return h('button', { class: cls + ' ' + s.cls, title: s.title, 'aria-label': s.label, 'data-state': s.cls, dataset: { key: chipKey(s) }, onclick: () => tap(s) },
-      h('span', { class: 'sc-ic' }, App.svg(App.ICONS.cloud + (GLYPH[s.cls] || '')), h('i', { class: 'sc-dot' })), compact ? null : h('span', { class: 'sc-text' }, s.text), s.n ? h('b', null, s.n) : null);
+      h('span', { class: 'sc-ic' }, App.svg(App.ICONS.cloud + (GLYPH[s.cls] || '')), s.cls === 'on' ? null : h('i', { class: 'sc-dot' })), compact ? null : h('span', { class: 'sc-text' }, s.text), s.n ? h('b', null, s.n) : null);
   }
   S.syncChip = (compact) => syncChip(compact);
   S.syncState = {

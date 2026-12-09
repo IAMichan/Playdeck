@@ -37,7 +37,8 @@
     if (S.zenSession) session = S.zenSession(game, session); // Zen: js/shell/assist.js
     App.injectCss(game.id, game.css);
     const stage = h('div', { class: 'stage' });
-    root.replaceChildren(S.topbar(game, session), h('main', { class: 'game-main' }, stage));
+    const main = h('main', { class: 'game-main' }, stage);
+    root.replaceChildren(S.topbar(game, session), main);
     const hooks = {
       session,
       restart: S.remount,
@@ -55,8 +56,9 @@
       h('button', { class: 'btn sm', onclick: () => S.surprise() }, T('Another one', 'Een andere'))));
     if (session.zen && S.zenBanner) { stage.classList.add('zen'); stage.appendChild(S.zenBanner(game)); }
     if (session.mode === 'level') stage.appendChild(S.levelBar(game, session));
-    else if (session.mode !== 'solo' || session.sandbox) stage.appendChild(S.modeBanner(game, session, ctx));
-    if (session.sandbox) stage.appendChild(S.sandboxPanel(game));
+    else if (session.mode !== 'solo') stage.appendChild(S.modeBanner(game, session, ctx));
+    // the Sandbox panel sits beside the game (wide screens) or docked at the bottom (phones), never above it
+    if (session.sandbox) { main.classList.add('has-sandbox'); main.appendChild(S.sandboxPanel(game, ctx)); }
     // reactions, spectators and the room menu for games played over Nearby and Online (js/core/social.js)
     if (App.social && (session.mode === 'nearby' || session.mode === 'online') && (session.room || session.net)) {
       const sx = App.social.bar(session.room || session.net, { scope: stage, opponent: session.opponent, host: session.host, big: session.big });
@@ -168,31 +170,81 @@
     const reset = h('button', { type: 'button', class: 'tune-reset', hidden: v0 === t.def, title: T('Back to standard', 'Terug naar standaard'), 'aria-label': T('Back to standard: ', 'Terug naar standaard: ') + t.name }, App.icon('undo'));
     // how far along the slider is (0 to 1): the track is filled up to the thumb (--p in css/shell.css)
     const fill = (v) => input.style.setProperty('--p', String(Math.max(0, Math.min(1, (v - t.min) / (t.max - t.min || 1)))));
-    const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; fill(v); };
+    let row = null;
+    const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; fill(v); if (row) row.classList.toggle('changed', v !== t.def); };
     fill(v0);
     let dirty = false;
     input.addEventListener('input', () => { show(App.tune.set(game, t, where, input.value)); dirty = true; });
     const commit = () => { if (dirty && t.restart) S.remount(true); dirty = false; };
     input.addEventListener('change', commit);
     reset.addEventListener('click', () => { input.value = t.def; show(App.tune.set(game, t, where, t.def)); dirty = true; commit(); });
-    return h('div', { class: 'tune-row' },
-      h('label', { for: id }, h('span', null, t.name), out),
+    row = h('div', { class: 'tune-row' + (v0 !== t.def ? ' changed' : ''), 'data-key': t.key },
+      h('label', { for: id }, h('span', { class: 'tune-name' }, t.name,
+        t.restart ? h('span', { class: 'tune-new', title: T('Letting go starts a new round', 'Loslaten start een nieuw potje') }, App.icon('restart'), T('new round', 'nieuw potje')) : null), out),
       h('div', { class: 'tune-ctl' }, input, reset),
       t.desc ? h('small', null, t.desc) : null);
+    return row;
   };
-  /** The Sandbox: every value of the game on sliders, above the game. Nothing played here counts. */
-  S.sandboxPanel = function (game) {
+  /** The Sandbox: every value of the game on sliders, next to the game so you see what a value does while you change it.
+      Wide screens: a sticky side panel with its own scroll. Phones: a dock at the bottom that opens into a sheet; while
+      you hold a slider the sheet turns see-through except that one row, so the game underneath stays visible.
+      A restart value remounts the round (and this panel): whether the sheet was open and where it was scrolled survive. */
+  let sbKeep = { id: null, open: false, scroll: 0 };
+  S.sandboxPanel = function (game, ctx) {
     const items = App.tune.items(game);
+    if (sbKeep.id !== game.id) sbKeep = { id: game.id, open: false, scroll: 0 };
     const list = h('div', { class: 'tune-list' }, items.map((t) => S.tuneSlider(game, t, 'sandbox')));
+    const count = h('span', { class: 'sb-count' });
+    const recount = () => {
+      const n = items.filter((t) => App.tune.get(game, t, 'sandbox') !== t.def).length;
+      count.textContent = n ? T(`${n} changed`, `${n} aangepast`) : T('all standard', 'alles standaard');
+      count.classList.toggle('on', n > 0);
+      all.disabled = n === 0;
+    };
     const all = h('button', { class: 'btn sm', type: 'button', onclick: () => {
       items.forEach((t) => App.tune.set(game, t, 'sandbox', t.def));
       list.replaceChildren(...items.map((t) => S.tuneSlider(game, t, 'sandbox')));
+      recount();
       if (items.some((t) => t.restart)) S.remount(true);
     } }, App.icon('restart'), T('All standard', 'Alles standaard'));
-    return h('details', { class: 'sandbox-panel', open: true },
-      h('summary', null, App.icon('settings'), T('Sandbox values', 'Zandbakwaarden')),
-      list,
-      h('div', { class: 'row' }, all, h('button', { class: 'btn sm', type: 'button', onclick: () => S.go('#/' + game.id) }, App.icon('back'), T('Normal game', 'Normaal spel'))));
+    const toggle = h('button', { type: 'button', class: 'sb-toggle', 'aria-controls': 'sb-body-' + game.id },
+      h('span', null, T('Values', 'Waarden')), App.icon('chevD'));
+    const body = h('div', { class: 'sb-body', id: 'sb-body-' + game.id }, list,
+      h('div', { class: 'sb-foot' }, all, h('button', { class: 'btn sm', type: 'button', onclick: () => S.go('#/' + game.id) }, App.icon('back'), T('Normal game', 'Normaal spel'))));
+    const panel = h('aside', { class: 'sandbox-panel', 'aria-label': T('Sandbox values', 'Zandbakwaarden') },
+      h('div', { class: 'sb-head' },
+        S.art('star'),
+        h('span', { class: 'sb-title' }, h('b', null, T('Sandbox', 'Zandbak')),
+          h('small', null, T("Records, XP and achievements don't count", 'Records, XP en prestaties tellen niet'))),
+        count, toggle),
+      body);
+    const setOpen = (open) => {
+      sbKeep.open = open;
+      panel.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', String(open));
+    };
+    setOpen(sbKeep.open);
+    toggle.addEventListener('click', () => setOpen(!sbKeep.open));
+    recount();
+    panel.addEventListener('input', recount);
+    panel.addEventListener('click', (e) => { if (e.target.closest('.tune-reset')) recount(); });
+    body.addEventListener('scroll', () => { sbKeep.scroll = body.scrollTop; }, { passive: true });
+    requestAnimationFrame(() => { body.scrollTop = sbKeep.scroll; });
+    // peek: holding a slider shows only that row, so the game under the sheet stays in view (only where the panel is docked)
+    const docked = () => getComputedStyle(panel).position === 'fixed';
+    const unpeek = () => { panel.classList.remove('peek'); panel.querySelectorAll('.tune-row.held').forEach((r) => r.classList.remove('held')); };
+    panel.addEventListener('pointerdown', (e) => {
+      const r = e.target.closest('input[type=range]');
+      if (!r || !docked()) return;
+      r.closest('.tune-row').classList.add('held');
+      panel.classList.add('peek');
+    });
+    ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.addEventListener(ev, unpeek));
+    // the page leaves room under the game for the dock, however tall it is
+    const ro = window.ResizeObserver ? new ResizeObserver(() => { if (panel.isConnected) document.documentElement.style.setProperty('--sb-h', (docked() ? panel.offsetHeight : 0) + 'px'); }) : null;
+    if (ro) ro.observe(panel);
+    if (ctx) ctx.cleanup(() => { if (ro) ro.disconnect(); document.documentElement.style.removeProperty('--sb-h'); ['pointerup', 'pointercancel', 'blur'].forEach((ev) => window.removeEventListener(ev, unpeek)); });
+    return panel;
   };
 
   /* ---------- rows in a game's Settings dialog (the same toy menu as the Studio's ⋯ menu) ---------- */
@@ -279,7 +331,6 @@
     if (s.mode === 'custom' && s.creation) return h('div', { class: 'mode-banner custom' }, S.art('star'), h('span', null, h('b', null, s.creation.title || T('Untitled', 'Zonder naam')),
       s.test ? T(' · test round of your draft', ' · testronde van je concept') : s.creation.author ? T(' · made by ', ' · gemaakt door ') + s.creation.author : ''));
     if (s.mode === 'replay') return h('div', { class: 'mode-banner' }, S.art('play'), h('span', null, h('b', null, T('Replay', 'Herhaling')), ' · ' + (s.replay ? s.replay.p.map((p) => p.n).join(T(' vs ', ' tegen ')) : '')));
-    if (s.sandbox) return h('div', { class: 'mode-banner sandbox' }, S.art('star'), h('span', null, h('b', null, T('Sandbox', 'Zandbak')), T(" · play with how the game works; records, XP and achievements don't count", ' · speel met hoe het spel werkt; records, XP en prestaties tellen niet')));
     if (s.mode === 'local') return h('div', { class: 'mode-banner' }, S.art('friends'), h('span', null, h('b', null, T('Together', 'Samen')), ' · ' + (s.players || []).map((p) => p.name).join(', ')));
     return h('div', { class: 'mode-banner' }, lv);
   };
