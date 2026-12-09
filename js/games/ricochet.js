@@ -1041,7 +1041,8 @@
     cat: 'arcade',
     by: 'IAMichan',
     added: '2026-12-08',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T(
       'Clear every block in a single shot with clever angled bounces.',
       'Ruim alle blokken in één schot op met slimme schuine stuiters.'

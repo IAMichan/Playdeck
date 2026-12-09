@@ -202,6 +202,7 @@
   const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }],
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
     tags: 'othello flip discs',
     controls: [

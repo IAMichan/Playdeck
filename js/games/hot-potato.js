@@ -281,6 +281,7 @@
     cat: 'words',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }],
     desc: T('Say a word that fits the card and pass the phone before the potato blows!', 'Zeg een woord dat bij de kaart past en geef de telefoon door voordat de aardappel ontploft!'),
     tags: 'party pass the parcel bomb fuse words category letters group feest doorgeven bom lont woorden categorie letters groep kinderen kids family familie',
     badge: T('New', 'Nieuw'),

@@ -289,7 +289,8 @@
   App.register({
     id: 'word-search', name: T('Word Search', 'Woordzoeker'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') }],
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
     daily: true,

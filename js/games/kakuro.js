@@ -467,7 +467,8 @@
   App.register({
     id: 'kakuro',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail. Undo in the top bar.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen. Ongedaan maken in de bovenbalk.') }],
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
     desc: T('Cross sums: fill the white cells so every run adds up to its clue, without repeating a digit.', 'Kruissommen: vul de witte vakjes zo dat elke reeks optelt tot zijn som, zonder een cijfer te herhalen.'),

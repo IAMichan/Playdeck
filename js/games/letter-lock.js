@@ -190,7 +190,8 @@
   App.register({
     id: 'letter-lock',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     name: T('Letter Lock', 'Letterslot'),
     cat: 'words',
     desc: T('Crack the five-letter combination in six tries. Every dial tells you a little more.', 'Kraak de combinatie van vijf letters in zes pogingen. Elke draaischijf verraadt iets meer.'),

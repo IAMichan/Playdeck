@@ -200,7 +200,8 @@
   App.register({
     id: 'hangman', name: T('Hangman', 'Galgje'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
     daily: true,

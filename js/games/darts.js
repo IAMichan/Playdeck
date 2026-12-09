@@ -88,6 +88,7 @@
   App.register({
     id: 'darts',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     name: T('Darts', 'Darts'),
     cat: 'arcade',
     desc: T('Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online.', 'Vaste hand, scherp mikken. Speel 301, 501 of de klok rond, tegen de computer, samen of online.'),

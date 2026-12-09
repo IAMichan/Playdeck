@@ -43,6 +43,7 @@
   App.register({
     id: 'hoops',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     name: T('Hoops', 'Basketbal'),
     cat: 'arcade',
     desc: T('Flick the ball into the basket. As many points as you can in 60 seconds.', 'Flick de bal in de basket. Zoveel mogelijk punten in 60 seconden.'),

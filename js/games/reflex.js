@@ -69,6 +69,7 @@
   App.register({
     id: 'reflex', name: 'Reflex', cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
     daily: true,

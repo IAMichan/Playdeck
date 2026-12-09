@@ -118,6 +118,7 @@
   App.register({
     id: 'merge-tiles',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),

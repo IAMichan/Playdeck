@@ -143,6 +143,7 @@
   const game = App.registerBoardGame({
     id: 'four-in-a-row', name: T('Four in a Row', 'Vier op een rij'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }],
     desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
     tags: 'connect four 4 in a row op een rij',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',

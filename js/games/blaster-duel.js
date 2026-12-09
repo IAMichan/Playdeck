@@ -43,6 +43,7 @@
   App.register({
     id: 'blaster-duel',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     name: T('Blaster Duel', 'Schietduel'),
     cat: 'arcade',
     desc: T('Two screens face to face: your shots fly off your screen and onto theirs.', 'Twee schermen tegenover elkaar: jouw schoten vliegen van je scherm naar dat van de ander.'),

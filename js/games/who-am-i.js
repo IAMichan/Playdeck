@@ -351,7 +351,8 @@
   App.register({
     id: 'who-am-i',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. The screen stays on during a round.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Het scherm blijft aan tijdens een ronde.') }],
     name: T('Who am I?', 'Wie ben ik?'),
     cat: 'trivia',
     desc: T('Phone on your forehead, the others give hints: tilt down when you guess it.', 'Telefoon op je voorhoofd, de rest geeft hints: kantel omlaag als je het raadt.'),

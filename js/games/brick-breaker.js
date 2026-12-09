@@ -289,7 +289,8 @@
       <p><b>Varianten</b>: <b>Eén leven</b> (één misser en het is voorbij), <b>Snel</b> (de bal vliegt meteen hard) en <b>Ontwerpen</b> (de 60 getekende levels achter elkaar).</p>
       <p>In de <b>levels</b> ruim je één ontwerp op. Drie sterren haal je zonder een leven te verliezen.</p>`),
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     create: CREATE,
     levels: {
       count: 60,

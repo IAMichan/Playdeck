@@ -265,6 +265,7 @@
     undo: false,
     id: 'sea-battle', name: T('Sea Battle', 'Zeeslag'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     desc: T('Hide your fleet and sink your opponent\'s.', 'Verstop je vloot en breng die van de ander tot zinken.'),
     tags: 'battleship ships schepen zeeslagje sea battle',
     icon: '<path d="M3 15.5h18l-2.5 4h-13z"/><path d="M7 15.5V11h8l2 4.5M10 11V7.5h3V11"/><path d="M2.5 21c1.5 0 1.5-.8 3-.8s1.5.8 3 .8"/>',

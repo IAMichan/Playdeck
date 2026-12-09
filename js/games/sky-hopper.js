@@ -318,7 +318,8 @@
       { id: 'stars10', name: T('Stargazer', 'Sterrenvanger'), desc: T('Catch 10 stars in one flight.', 'Vang 10 sterren in één vlucht.'), icon: 'bolt', test: (e) => e.data && e.data.stars >= 10 },
     ],
     css,
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }],
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
