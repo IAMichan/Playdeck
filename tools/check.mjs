@@ -118,8 +118,11 @@ try {
 /* Performance budget: Playdeck stays fast however many games it gets.
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)
    - per game: its file (loaded when the game opens) and its share of js/games/meta.js (loaded at every start)
-   Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler. */
-const BUDGET = { startup: 900 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   Too big? Move large data (word lists, puzzles) into js/data/ (see PLAYDECK_DATA), or keep the art simpler, and load
+   screens that are not needed at start on demand (like js/shell/stats.js and js/shell/tournament.js).
+   Startup went from 900 to 1100 kB (about 290 kB gzipped) for accessibility and display settings before the first
+   paint, the keyboard and controller layer, reactions and spectators, tutorials, backup, events, Zen, Undo and Hint. */
+const BUDGET = { startup: 1100 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);
