@@ -10,21 +10,22 @@ async function fakePad(page) {
     const IDX = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, Select: 8, Start: 9, Up: 12, Down: 13, Left: 14, Right: 15 };
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
     const pad = { id: 'Test controller (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons, timestamp: 0 };
-    let on = false;
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [on ? pad : null, null, null, null], configurable: true });
+    let on = false, waiting = [];
+    // the app polls getGamepads() once per animation frame: every read wakes the taps that wait for one
+    Object.defineProperty(navigator, 'getGamepads', { value: () => { const w = waiting; waiting = []; setTimeout(() => w.forEach((r) => r())); return [on ? pad : null, null, null, null]; }, configurable: true });
+    const read = () => new Promise((r) => { const t = setTimeout(r, 3000); waiting.push(() => { clearTimeout(t); r(); }); });
     const set = (name, v) => { buttons[IDX[name]] = { pressed: v, touched: v, value: v ? 1 : 0 }; pad.timestamp++; };
     window.__pad = {
       connect() { on = true; window.dispatchEvent(new Event('gamepadconnected')); },
       press: (n) => set(n, true),
       release: (n) => set(n, false),
-      // held for two animation frames (the app polls once per frame; a busy test machine can be slow between frames),
-      // but under 380 ms, after which a held direction repeats
+      // pressed until the app has read the controller once, released until it has read it again: one press, however
+      // slow the test machine is between frames, and never long enough for a held direction to repeat (380 ms)
       async tap(n) {
-        const frames = (k, max) => new Promise((r) => { const t = setTimeout(r, max); const f = () => (--k > 0 ? requestAnimationFrame(f) : (clearTimeout(t), r())); requestAnimationFrame(f); });
         set(n, true);
-        await frames(2, 300);
+        await read();
         set(n, false);
-        await frames(2, 1500);
+        await read();
       },
     };
   });

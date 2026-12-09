@@ -220,10 +220,12 @@
       html: `<svg viewBox="0 0 30 30">${shapeSvg(si, '#9aa3b5', 30)}</svg>`,
       onclick: () => { if (d.pieces.length >= MAX_PIECES) { App.toast(T(`At most ${MAX_PIECES} blocks`, `Maximaal ${MAX_PIECES} blokken`)); return; } d.pieces.push(si); renderList(); ed.change(); } })));
     const status = h('p', { class: 'mk-bf-status', 'aria-live': 'polite' });
+    const count = h('p', { class: 'mk-bf-count' });
     function renderList() {
+      count.textContent = T(`${d.pieces.length} ${d.pieces.length === 1 ? 'block' : 'blocks'} · at most ${MAX_PIECES}`, `${d.pieces.length} ${d.pieces.length === 1 ? 'blok' : 'blokken'} · maximaal ${MAX_PIECES}`);
       list.replaceChildren(...(d.pieces.length ? d.pieces.map((si, k) => h('button', { class: 'mk-bf-piece' + (k % 3 === 0 && k ? ' gap' : ''), title: T('Remove', 'Weghalen'), 'aria-label': T('Remove block ', 'Blok weghalen ') + (k + 1),
         html: `<svg viewBox="0 0 30 30">${shapeSvg(si, HEX[pieceCol(k) - 1], 30)}</svg><small>${k + 1}</small>`,
-        onclick: () => { d.pieces.splice(k, 1); renderList(); ed.change(); } })) : [h('p', { class: 'mk-bf-empty' }, T('No blocks yet: tap the shapes below.', 'Nog geen blokken: tik op de vormen hieronder.'))]));
+        onclick: () => { d.pieces.splice(k, 1); renderList(); ed.change(); } })) : [h('p', { class: 'mk-bf-empty' }, T('No blocks yet: tap a shape under Add a block.', 'Nog geen blokken: tik op een vorm bij Blok toevoegen.'))]));
     }
     function renderBoard() {
       d.grid.forEach((v, i) => { cells[i].className = 'bf-c' + (v ? ' f' : ''); cells[i].style.setProperty('--bc', v ? COLORS[v - 1] : ''); });
@@ -235,13 +237,15 @@
       status.textContent = r.ok ? (d.goal === 'clear' ? T(`Solvable: the board can be cleared with ${r.moves} ${r.moves === 1 ? 'block' : 'blocks'}.`, `Oplosbaar: het bord kan leeg met ${r.moves} ${r.moves === 1 ? 'blok' : 'blokken'}.`) : T('Solvable: every block fits.', 'Oplosbaar: elk blok past.')) : '';
     });
     root.append(
-      h('div', { class: 'g-row' }, goal),
       h('div', { class: 'mk-bf' },
-        h('div', { class: 'mk-bf-left' }, board, swatches, h('p', { class: 'bf-hint' }, T('Tap or drag to paint squares. Tap a square of the same colour to clear it.', 'Tik of sleep om vakjes te kleuren. Tik op een vakje met dezelfde kleur om het te wissen.'))),
+        h('div', { class: 'mk-bf-left' }, board, swatches),
         h('div', { class: 'mk-bf-right' },
-          h('h3', null, T('Blocks, three at a time', 'Blokken, steeds drie')), list, status,
-          h('h3', null, T('Add a block', 'Blok toevoegen')), shapes,
-          h('div', { class: 'g-row' }, ed.btn(T('Clear board', 'Bord leegmaken'), () => { d.grid.fill(0); renderBoard(); ed.change(); }, 'ghost', 'restart')))));
+          ed.panel(T('Board', 'Bord'),
+            goal,
+            ed.hint(T('Tap or drag to paint squares. Tap a square of the same colour to clear it.', 'Tik of sleep om vakjes te kleuren. Tik op een vakje met dezelfde kleur om het te wissen.')),
+            ed.tools(ed.btn(T('Clear board', 'Bord leegmaken'), () => { d.grid.fill(0); renderBoard(); ed.change(); }, 'ghost', 'restart'))),
+          ed.panel(T('Blocks, three at a time', 'Blokken, steeds drie'), count, list, status),
+          ed.panel(T('Add a block', 'Blok toevoegen'), shapes))));
     renderPal(); renderList(); renderBoard();
   }
 
@@ -253,27 +257,32 @@
     summary: (d) => (d.goal === 'clear' ? T('Clear the board', 'Maak het bord leeg') : T('Place every block', 'Plaats elk blok')) + ' · ' + T(`${d.pieces.length} blocks`, `${d.pieces.length} blokken`),
     thumb: thumbFit,
     css: `
-    .mk-bf { display: flex; flex-direction: column; gap: 14px; align-items: center; width: 100%; }
-    .mk-bf-left { display: flex; flex-direction: column; gap: 10px; align-items: center; width: min(100%, 420px); justify-self: center; }
+    .mk-bf { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .mk-bf-left { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; max-width: 420px; }
     .mk-bf-board { cursor: pointer; }
-    .mk-bf-pal { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
-    .mk-bf-sw { width: 38px; height: 38px; border-radius: 10px; border: 2px solid var(--ill-ink); cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--ink); }
-    .mk-bf-sw.er { background: var(--surface-2); }
+    .mk-bf-pal { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; width: 100%; }
+    .mk-bf-sw { height: 40px; border-radius: var(--r-sm); border: 2px solid var(--ill-ink); box-shadow: var(--toy-sm); cursor: pointer; display: grid; place-items: center; padding: 0; color: var(--ink); transition: transform .08s, box-shadow .08s; }
+    .mk-bf-sw:active { transform: translateY(2px); box-shadow: none; }
+    .mk-bf-sw.er { background: var(--surface); border-color: var(--edge); }
     .mk-bf-sw svg { width: 18px; height: 18px; }
     .mk-bf-sw.on { outline: 3px solid var(--accent); outline-offset: 2px; }
-    .mk-bf-right { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 440px; }
-    .mk-bf-right h3 { margin: 4px 0 0; font-size: 14px; }
-    .mk-bf-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 52px; }
-    .mk-bf-piece { position: relative; width: 52px; height: 52px; border-radius: 10px; border: 2px solid var(--line-2); background: var(--surface); padding: 4px; cursor: pointer; }
-    .mk-bf-piece.gap { margin-left: 10px; }
-    .mk-bf-piece small { position: absolute; right: 3px; bottom: 1px; font-size: 10px; color: var(--muted); }
+    .mk-bf-right { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 420px; }
+    @container mk-stage (min-width: 740px) {
+      .mk-bf { display: grid; grid-template-columns: minmax(0, 420px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
+    .mk-bf-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .mk-bf-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 48px; }
+    .mk-bf-piece { position: relative; width: 48px; height: 48px; border-radius: var(--r-sm); border: 2px solid var(--line-2); background: var(--surface-2); padding: 4px; cursor: pointer; }
+    .mk-bf-piece.gap { margin-left: 8px; }
+    .mk-bf-piece small { position: absolute; right: 3px; bottom: 1px; font: 750 10px var(--round); color: var(--muted); }
     .mk-bf-piece:hover { border-color: var(--bad); }
-    .mk-bf-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; }
-    .mk-bf-shape { aspect-ratio: 1; border-radius: 10px; border: 2px solid var(--line-2); background: var(--surface); padding: 4px; cursor: pointer; }
-    .mk-bf-shape:hover { border-color: var(--ink); }
+    .mk-bf-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 7px; }
+    .mk-bf-shape { aspect-ratio: 1; border-radius: var(--r-sm); border: 2px solid var(--edge); background: var(--surface-2); box-shadow: var(--toy-sm); padding: 5px; cursor: pointer; transition: transform .08s, box-shadow .08s; }
+    .mk-bf-shape:active { transform: translateY(2px); box-shadow: none; }
     .mk-bf-piece svg, .mk-bf-shape svg { width: 100%; height: 100%; display: block; }
     .mk-bf-empty { color: var(--muted); font-size: 13px; margin: 0; }
-    .mk-bf-status { margin: 0; font-size: 13px; font-weight: 650; color: var(--ok); min-height: 1em; }
+    .mk-bf-status { margin: 0; font: 800 13.5px var(--round); color: var(--ok); }
+    .mk-bf-status:empty { display: none; }
     `,
   };
 

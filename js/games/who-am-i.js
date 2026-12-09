@@ -280,38 +280,41 @@
         h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
           h('button', { class: 'btn danger', onclick: () => { d.words.length = 0; changed(); render(); close(); } }, T('Remove all', 'Alles weghalen')))]);
     }
-    const empty = h('p', { class: 'pg-note' }, T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
+    const empty = ed.hint(T('No words yet. Type one above, or paste a whole list.', 'Nog geen woorden. Typ er hierboven een, of plak een hele lijst.'));
     const wrap = h('div', { class: P });
     if (cfg.top) cfg.top(wrap);
-    wrap.append(
-      h('p', { class: 'pg-note' }, cfg.note),
-      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, 'primary', 'plus')),
-      h('div', { class: 'g-row ' + P + '-acts' }, ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'), ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, 'ghost'), ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
-      count, empty, list);
+    wrap.append(ed.panel(T('Words', 'Woorden'),
+      count,
+      ed.hint(cfg.note),
+      h('div', { class: P + '-add' }, addIn, ed.btn(T('Add', 'Toevoegen'), addOne, '', 'plus')),
+      ed.tools(
+        ed.btn(T('Paste list', 'Lijst plakken'), paste, '', 'copy'),
+        ed.btn(T('Sort A–Z', 'Sorteer A–Z'), () => { d.words.sort((a, b) => mkwKey(a).localeCompare(mkwKey(b))); changed(); render(); }, ''),
+        ed.btn(T('Remove all', 'Alles weghalen'), clearAll, 'ghost', 'erase')),
+      empty, list));
     root.append(wrap);
     render();
     changed();
   }
   const wordsCss = (P) => `
-    .${P} { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; margin: 0 auto; }
+    .${P} { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 620px; margin: 0 auto; }
     .${P}-add { display: flex; gap: 8px; }
     .${P}-add .input { min-width: 0; }
-    .${P}-add .btn { flex: none; }
-    .${P}-acts { justify-content: flex-start; }
-    .${P}-count { margin: 0; font-size: 13px; color: var(--muted); }
+    .${P}-add .btn { flex: none; height: auto; }
+    .${P}-count { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
     .${P}-count.bad { color: var(--bad); }
-    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+    .${P}-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .${P}-list:empty { display: none; }
     .${P}-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 34px 34px 34px; align-items: center; gap: 4px; }
     .${P}-row .input { height: 40px; }
     .${P}-row.bad .input { border-color: var(--bad); }
     .${P}-row .icon-btn { width: 34px; height: 34px; }
     .${P}-row .icon-btn:disabled { opacity: .3; }
     .${P}-up svg { transform: rotate(180deg); }
-    .${P}-n { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+    .${P}-n { font: 800 13px var(--round); color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
     .${P}-err { grid-column: 2 / -1; color: var(--bad); font-size: 12.5px; }
     .${P}-err:empty { display: none; }
     .${P}-paste { height: auto; padding: 10px 12px; resize: vertical; font-size: 14px; margin: 10px 0; }
-    .${P}-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
   `;
 
   /* Who am I?: data { v: 1, words: [10 to 300 words or names], time: 30 | 60 | 90 } */
@@ -334,7 +337,7 @@
     editor: (root, ed) => wordsEditor(root, ed, Object.assign({}, WM, {
       top(wrap) {
         if (!WM_TIMES.includes(ed.data.time)) ed.data.time = 60;
-        wrap.append(h2(ed, T('Time per turn', 'Tijd per beurt'), ed.seg(WM_TIMES.map((t) => [t, t + ' s']), ed.data.time, (v) => { ed.data.time = v; ed.change(); })));
+        wrap.append(ed.panel(T('Time per turn', 'Tijd per beurt'), ed.seg(WM_TIMES.map((t) => [t, t + ' s']), ed.data.time, (v) => { ed.data.time = v; ed.change(); })));
       },
     })),
     validate: validateDeck,
@@ -344,9 +347,8 @@
     thumb: (d) => '<rect x="4" y="4" width="40" height="40" rx="10" fill="#7B5CC8" stroke="#231F2A" stroke-width="1.6"/><rect x="10" y="14" width="28" height="20" rx="4" fill="#FBF6EA" stroke="#231F2A" stroke-width="1.6"/>'
       + '<path d="M21 20.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.4v.6M24 29h.01" stroke="#231F2A" stroke-width="2" fill="none" stroke-linecap="round"/>'
       + `<text x="24" y="41.5" text-anchor="middle" font-size="6" font-weight="700" fill="#FBF6EA" stroke="none" font-family="system-ui, sans-serif">${Math.min(999, Array.isArray(d.words) ? d.words.length : 0)}</text>`,
-    css: wordsCss('wai-mk'),
+    css: wordsCss(WM.cls),
   };
-  const h2 = (ed, label, el) => ed.h('div', { class: 'wai-mk-field' }, ed.h('span', null, label), el);
 
   /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The time per turn stays an option. */
   const secs = (v) => (v === 0 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v) + ' s');

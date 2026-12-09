@@ -148,23 +148,31 @@
     const clampCam = () => { camX = Math.max(-40, Math.min(Math.max(0, lengthOf(d) - EW + 40), camX)); };
     const snapV = (v) => Math.round(v / 5) * 5;
     const changed = () => { ed.change(); showSel(); dirty = true; };
-    const selName = h('span', { class: 'sh-ed-selname' });
-    const bStar = ed.btn(T('Star', 'Ster'), () => { if (sel < 0) return; d.gates[sel][3] = d.gates[sel][3] ? 0 : 1; changed(); }, 'ghost', 'star');
+    const selName = h('p', { class: 'sh-ed-selname', 'aria-live': 'polite' });
+    const bStar = ed.btn(T('Star', 'Ster'), () => { if (sel < 0) return; d.gates[sel][3] = d.gates[sel][3] ? 0 : 1; changed(); }, '', 'star');
     const bDel = ed.btn(T('Delete', 'Weg'), () => { if (sel < 0) return; d.gates.splice(sel, 1); sel = Math.min(sel, d.gates.length - 1); changed(); }, 'ghost', 'x');
     const bAdd = ed.btn(T('Gate', 'Poort'), () => addGate(), '', 'plus');
-    const selRow = h('div', { class: 'g-row sh-ed-sel' }, selName, bStar, bDel);
-    root.append(selRow);
-    const main = ed.canvas(EW, H);
+    // the course and its strip in the main column, the tools in cards beside it (below it on a phone)
+    const mainCol = h('div', { class: 'sh-mk-main' });
+    const main = ed.canvas(EW, H, mainCol);
     main.wrap.classList.add('sh-wrap', 'sh-ed');
-    const strip = ed.canvas(EW, 56);
+    const strip = ed.canvas(EW, 56, mainCol);
     strip.wrap.classList.add('sh-ed-strip');
-    root.append(
-      h('div', { class: 'g-row' }, bAdd,
-        h('span', { class: 'sh-ed-opt' }, h('label', { class: 'sh-ed-lbl' }, T('Wind', 'Wind')), ed.seg([[0, T('Calm', 'Kalm')], [1, T('Breeze', 'Bries')], [2, T('Strong', 'Stevig')], [3, T('Storm', 'Storm')]], d.wind, (v) => { d.wind = v; changed(); }))),
-      h('div', { class: 'g-row' },
-        ed.btn(T('Random course', 'Willekeurige baan'), () => replace(() => { let a = (Date.now() % 2147483647) || 1; return randomCourse(15, d.wind, () => ((a = (a * 48271) % 2147483647) / 2147483647)); }), '', 'bolt'),
-        ed.btn(T('Empty', 'Leeg'), () => replace(() => ({ v: 1, wind: d.wind, gates: [] })), 'ghost', 'erase')),
-      h('div', { class: 'sh-hint' }, T('Drag a gate to move it, drag the edge of a gap to make it wider or narrower, and drag the sky to scroll. The strip below shows the whole course.', 'Sleep een poort om hem te verplaatsen, sleep de rand van een opening om hem breder of smaller te maken, en sleep de lucht om te scrollen. De strook eronder toont de hele baan.')));
+    const gateTools = ed.tools(bAdd, bStar, bDel);
+    gateTools.classList.add('sh-ed-gates');
+    root.append(h('div', { class: 'sh-mk' },
+      mainCol,
+      h('div', { class: 'sh-mk-side' },
+        ed.panel(T('Gates', 'Poorten'),
+          selName,
+          gateTools,
+          ed.hint(T('Drag a gate to move it, drag the edge of a gap to make it wider or narrower, and drag the sky to scroll. The strip below shows the whole course.', 'Sleep een poort om hem te verplaatsen, sleep de rand van een opening om hem breder of smaller te maken, en sleep de lucht om te scrollen. De strook eronder toont de hele baan.'))),
+        ed.panel(T('Wind', 'Wind'),
+          ed.seg([[0, T('Calm', 'Kalm')], [1, T('Breeze', 'Bries')], [2, T('Strong', 'Stevig')], [3, T('Storm', 'Storm')]], d.wind, (v) => { d.wind = v; changed(); })),
+        ed.panel(T('Start from a random course', 'Begin met een willekeurige baan'),
+          ed.tools(
+            ed.btn(T('Random', 'Willekeurig'), () => replace(() => { let a = (Date.now() % 2147483647) || 1; return randomCourse(15, d.wind, () => ((a = (a * 48271) % 2147483647) / 2147483647)); }), '', 'bolt'),
+            ed.btn(T('Empty', 'Leeg'), () => replace(() => ({ v: 1, wind: d.wind, gates: [] })), 'ghost', 'erase'))))));
     function replace(make) {
       App.modal((close) => [h('h2', null, T('Replace your course?', 'Je baan vervangen?')), h('p', { class: 'sub' }, T('This replaces all the gates you placed.', 'Dit vervangt alle poorten die je neerzette.')),
         h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
@@ -186,9 +194,10 @@
     function showSel() {
       const q = d.gates[sel];
       selName.textContent = q ? T(`Gate ${sel + 1} of ${d.gates.length} · gap ${q[2]}`, `Poort ${sel + 1} van ${d.gates.length} · opening ${q[2]}`) : T('Tap a gate to change it', 'Tik op een poort om hem te veranderen');
-      selRow.classList.toggle('none', !q);
+      selName.classList.toggle('none', !q);
       bStar.hidden = bDel.hidden = !q;
       bStar.classList.toggle('on', !!(q && q[3]));
+      bStar.setAttribute('aria-pressed', String(!!(q && q[3])));
       // mark the gates the rules complain about
       errAt = new Set(d.gates.map((g, i) => (gateProblem(d, i) ? i : -1)).filter((i) => i >= 0));
     }
@@ -293,15 +302,18 @@
     summary: (d) => T(`${d.gates.length} gates · ${d.gates.filter((q) => q[3]).length} stars`, `${d.gates.length} poorten · ${d.gates.filter((q) => q[3]).length} sterren`),
     thumb: thumbCourse,
     css: `
-    .sh-wrap.sh-ed { max-width: min(560px, calc((100vh - 260px) * 520 / 560 + 20px)); cursor: grab; touch-action: none; }
-    .sh-ed-strip { max-width: min(560px, calc((100vh - 260px) * 520 / 560 + 20px)); min-width: min(100%, 260px); border: 2px solid var(--ill-ink); border-radius: 10px; touch-action: none; cursor: pointer; }
-    .sh-ed-sel { height: 36px; flex-wrap: nowrap; gap: 4px; }
-    .sh-ed-sel .btn { flex: none; padding: 0 9px; }
-    .sh-ed-sel.none .sh-ed-selname { color: var(--muted); font-weight: 500; }
-    .sh-ed-selname { font-size: 13.5px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .sh-ed-sel .btn.on { background: var(--surface-2); color: var(--ink); }
-    .sh-ed-opt { display: inline-flex; align-items: center; gap: 6px; }
-    .sh-ed-lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 650; margin-left: 6px; }
+    .sh-mk { display: flex; flex-direction: column; gap: 16px; align-items: center; width: 100%; }
+    .sh-mk-main { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 470px; }
+    .sh-wrap.sh-ed { max-width: min(100%, calc((100vh - 260px) * 520 / 560 + 20px)); cursor: grab; touch-action: none; }
+    .sh-ed-strip { max-width: min(100%, calc((100vh - 260px) * 520 / 560 + 20px)); min-width: min(100%, 260px); border: 2px solid var(--ill-ink); border-radius: 10px; touch-action: none; cursor: pointer; }
+    .sh-mk-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 470px; }
+    .sh-ed-selname { margin: 0; font: 850 15px var(--round); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .sh-ed-selname.none { font-weight: 700; color: var(--muted); }
+    .mk-tools.sh-ed-gates { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+    .sh-ed-gates .btn.on { background: var(--hi); color: var(--hi-ink); }
+    @container mk-stage (min-width: 740px) {
+      .sh-mk { display: grid; grid-template-columns: minmax(0, 470px) minmax(240px, 300px); justify-content: center; align-items: start; gap: 22px; }
+    }
     `,
   };
 
