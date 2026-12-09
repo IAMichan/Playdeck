@@ -40,6 +40,14 @@
     if (v === 'colours') return { len, nc: base + 2, tries: 12, uniq: false };
     return { len, nc: base, tries: 10, uniq: false };
   }
+  /* Sandbox values (docs/game-contract.md, "Tune"). Offsets on the variant's own setup, so 0 is the real game in every
+     variant. Colours stay within the 10 there are, and without repeats never below the number of pegs. */
+  const sign = (v) => (v > 0 ? '+' + v : String(v));
+  const TUNE = [
+    { key: 'tries', name: T('Extra guesses', 'Extra pogingen'), desc: T('More or fewer guesses than the variant gives.', 'Meer of minder pogingen dan de variant geeft.'), min: -5, max: 6, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'cols', name: T('Extra colours', 'Extra kleuren'), desc: T('More or fewer colours to choose from (2 to 10).', 'Meer of minder kleuren om uit te kiezen (2 tot 10).'), min: -4, max: 4, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'peek', name: T('Pegs shown', 'Pinnen voorgezegd'), desc: T('Pegs of the secret code you get to see at the start.', 'Pinnen van de geheime code die je aan het begin al ziet.'), min: 0, max: 3, step: 1, def: 0, restart: true },
+  ];
   const three = (L) => Math.round(L.len + L.nc / 4 - 1 + (L.uniq ? -0.5 : 0));
 
   /* ---------- Make: a code of your own (js/core/creator.js) ----------
@@ -152,7 +160,9 @@
   App.register({
     id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of guesses and colours, and peek at the code.', 'Zandbak: speel met het aantal pogingen en kleuren, en spiek in de code.') }],
+    tune: TUNE,
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
     daily: true,
@@ -206,9 +216,16 @@
       let cfg;
       if (made) cfg = { len: made.len, nc: made.nc, tries: made.tries, uniq: made.uniq };
       else if (isLevel) cfg = { len: lvOpt(ctx, 'len', 4), nc: lvOpt(ctx, 'nc', 6), tries: lvOpt(ctx, 'tries', 10), uniq: !!lvOpt(ctx, 'uniq', 0) };
-      else cfg = setupOf(ctx.option('len', 4), v);
+      else {
+        cfg = setupOf(ctx.option('len', 4), v);
+        cfg.tries = Math.max(1, cfg.tries + ctx.tune('tries'));
+        cfg.nc = Math.min(COLS.length, Math.max(cfg.uniq ? cfg.len : 2, cfg.nc + ctx.tune('cols')));
+      }
       const { len, nc, tries, uniq } = cfg;
       const secret = made ? made.code : uniq ? ctx.shuffle(ctx.range(nc)).slice(0, len) : ctx.range(len).map(() => ctx.rand(nc));
+      // peeked pegs: drawn after the secret, and only when asked, so the normal game draws exactly the same numbers
+      const nPeek = made || isLevel ? 0 : Math.min(len - 1, ctx.tune('peek'));
+      const peek = nPeek ? ctx.shuffle(ctx.range(len)).slice(0, nPeek) : [];
       const rows = []; let cur = Array(len).fill(-1), over = false;
       const seg = isLevel || made ? null : ctx.optionSeg('len', [[4, T('4 pegs', '4 pinnen')], [5, T('5 pegs', '5 pinnen')]], 4);
       const vseg = isLevel || made || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { ctx.setSetting('var', nv); ctx.restart(); }, 'var');
@@ -250,7 +267,7 @@
           const fb = h('div', { class: 'ck-fb', style: { gridTemplateColumns: len === 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)' } }, ctx.range(len).map((k) => h('i', { class: row ? (k < row.b ? 'b' : k < row.b + row.w ? 'w' : '') : '' })));
           list.appendChild(h('div', { class: 'ck-row' + (isCur ? ' cur' : ''), style: { opacity: row || isCur ? 1 : 0.45 } }, h('span', { class: 'no' }, r + 1), pegs(g, isCur), fb));
         }
-        list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? T('Secret code', 'Geheime code') : T('Hidden code', 'Verborgen code') }, pegs(over ? secret : Array(len).fill(-1))));
+        list.appendChild(h('div', { class: 'ck-secret' + (over ? ' open' : ''), 'aria-label': over ? T('Secret code', 'Geheime code') : T('Hidden code', 'Verborgen code') }, pegs(over ? secret : secret.map((x, i) => (peek.includes(i) ? x : -1)))));
         submit.disabled = over;
       }
       root.append(seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', info, list, palette, submit);

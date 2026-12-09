@@ -13,8 +13,27 @@
   const opposite = (i) => 12 - i;
   const sideEmpty = (p, side) => { const o = side * 7; for (let i = o; i < o + 6; i++) if (p[i]) return false; return true; };
 
-  /** Sow from pit m: returns the new pits, the order in which pits received a seed, extra turn and capture. */
-  function sow(p0, side, m) {
+  /* Tune (docs/game-contract.md). speed is a feel setting (only the sowing animation); the rules and the computer only
+     change in the Sandbox. The rules are pure, so setup copies those into the state (s.tn); a state without them (At your
+     pace replays, older saves, tests) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const onOff = (v) => (v ? T('On', 'Aan') : T('Off', 'Uit'));
+  const TUNE = [
+    { key: 'again', name: T('Extra turn', 'Nog een beurt'), desc: T('Last seed in your own store: you go again.', 'Laatste zaadje in je eigen schuur: je bent nog een keer.'), min: 0, max: 1, step: 1, def: 1, restart: true, fmt: onOff },
+    { key: 'capture', name: T('Capture', 'Slaan'), desc: T('Last seed in an empty pit of your own: take the seeds opposite.', 'Laatste zaadje in een leeg eigen kuiltje: pak de zaadjes van de overkant.'), min: 0, max: 1, step: 1, def: 1, restart: true, fmt: onOff },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1.3, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+    { key: 'speed', name: T('Sowing speed', 'Zaaisnelheid'), desc: T('How fast the seeds are sown. Only the animation.', 'Hoe snel de zaadjes gezaaid worden. Alleen de animatie.'), min: 0.4, max: 3, step: 0.1, def: 1, feel: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.filter((t) => !t.feel).map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+  /** The sowing rules of a state: { again, capture } (both on in the real game). */
+  const rulesOf = (s) => ({ again: tn(s, 'again') > 0, capture: tn(s, 'capture') > 0 });
+
+  /** Sow from pit m: returns the new pits, the order in which pits received a seed, extra turn and capture.
+      rl: the sowing rules (rulesOf); without it both extra turn and capture apply. */
+  function sow(p0, side, m, rl) {
     const p = p0.slice(), drops = [];
     let n = p[m], i = m;
     p[m] = 0;
@@ -23,8 +42,8 @@
       if (i === STORE[1 - side]) continue;
       p[i]++; n--; drops.push(i);
     }
-    let captured = 0, again = i === STORE[side];
-    if (own(side, i) && p[i] === 1 && p[opposite(i)] > 0) {
+    let captured = 0, again = i === STORE[side] && (!rl || rl.again);
+    if (own(side, i) && p[i] === 1 && p[opposite(i)] > 0 && (!rl || rl.capture)) {
       captured = p[opposite(i)] + 1;
       p[STORE[side]] += captured;
       p[i] = 0; p[opposite(i)] = 0;
@@ -44,7 +63,7 @@
       const seeds = [3, 4, 5, 6].includes(+(o && o.seeds)) ? +o.seeds : 4;
       const p = Array(14).fill(seeds);
       p[6] = 0; p[13] = 0;
-      return { p, turn: 0, seeds, ply: 0, run: 0, best: [0, 0], cap: [0, 0], end: 0 };
+      return { p, turn: 0, seeds, ply: 0, run: 0, best: [0, 0], cap: [0, 0], end: 0, tn: tuneOf(o) };
     },
     moves(s) {
       if (s.end) return [];
@@ -53,11 +72,13 @@
       return out;
     },
     apply(s, m) {
-      const me = s.turn, r = sow(s.p, me, m);
+      const me = s.turn, r = sow(s.p, me, m, rulesOf(s));
       const run = r.again ? s.run + 1 : 0, best = s.best.slice(), cap = s.cap.slice();
       if (s.run + 1 > best[me]) best[me] = s.run + 1;
       if (r.captured > cap[me]) cap[me] = r.captured;
-      return { p: r.p, turn: r.again ? me : 1 - me, seeds: s.seeds, ply: s.ply + 1, run, best, cap, end: r.end ? 1 : 0 };
+      const out = { p: r.p, turn: r.again ? me : 1 - me, seeds: s.seeds, ply: s.ply + 1, run, best, cap, end: r.end ? 1 : 0 };
+      if (s.tn) out.tn = s.tn;
+      return out;
     },
     result(s) {
       if (!s.end) return null;
@@ -69,9 +90,12 @@
     ai(s, level, rng) {
       const ms = rules.moves(s);
       if (!ms.length) return null;
-      if (level === 0) return rng.chance(0.4) ? rng.pick(ms) : think(s, 2, 100, rng, 1.5);
-      if (level === 1) return think(s, 5, 250, rng, 0.6);
-      return think(s, 30, 650, rng, 0);
+      // Sandbox: err scales the chance of a random move and the noise, think the time budget (both 1 in the real game)
+      const e = tn(s, 'err'), th = tn(s, 'think');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
+      if (level === 0) return rng.chance(Math.min(1, 0.4 * e)) ? rng.pick(ms) : think(s, 2, 100 * th, rng, 1.5 * e);
+      if (level === 1) return think(s, 5, 250 * th, rng, 0.6 * e);
+      return think(s, 30, 650 * th, rng, 0);
     },
   };
 
@@ -84,7 +108,7 @@
 
   /** Negamax with alpha-beta and iterative deepening; an extra turn keeps the same player (no sign flip). */
   function think(s, maxD, budget, rng, noise) {
-    const t0 = performance.now(), total = s.seeds * 12;
+    const t0 = performance.now(), total = s.seeds * 12, rl = rulesOf(s);
     let nodes = 0, stop = false;
     function search(p, side, depth, alpha, beta) {
       if ((++nodes & 1023) === 0 && performance.now() - t0 > budget) stop = true;
@@ -100,7 +124,7 @@
         const m = o + k;
         if (!p[m]) continue;
         any = true;
-        const r = sow(p, side, m);
+        const r = sow(p, side, m, rl);
         let v;
         if (r.end) { const e = r.p[STORE[side]] - r.p[STORE[1 - side]]; v = e > 0 ? 1000 + e : e < 0 ? -1000 + e : 0; }
         else v = r.again ? search(r.p, side, depth - 1, alpha, beta) : -search(r.p, 1 - side, depth - 1, -beta, -alpha);
@@ -116,7 +140,7 @@
       let alpha = -Infinity, bm = null;
       const sc = new Map();
       for (const m of order) {
-        const r = sow(s.p, s.turn, m);
+        const r = sow(s.p, s.turn, m, rl);
         let v;
         if (r.end) { const e = r.p[STORE[s.turn]] - r.p[STORE[1 - s.turn]]; v = e > 0 ? 1000 + e : e < 0 ? -1000 + e : 0; }
         else v = r.again ? search(r.p, s.turn, dd - 1, alpha, Infinity) : -search(r.p, 1 - s.turn, dd - 1, -Infinity, -alpha);
@@ -188,6 +212,8 @@
       + '<p>Kies 3 tot 6 zaadjes per kuiltje: meer zaadjes geeft een langer, tactischer potje.</p>'),
     players: { min: 2, max: 2 },
     options: [{ key: 'seeds', label: T('Seeds per pit', 'Zaadjes per kuiltje'), choices: [[3, '3'], [4, '4'], [5, '5'], [6, '6']], def: 4 }],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play without the extra turn or without capturing, and with the computer\'s mistakes and thinking time. Under the gear: the sowing speed.', 'Zandbak: speel zonder extra beurt of zonder slaan, en met de fouten en bedenktijd van de computer. Onder het tandwiel: de zaaisnelheid.') }],
     achievements: [
       { id: 'haul', name: T('Big haul', 'Grote vangst'), desc: T('Capture at least 10 seeds in one move.', 'Sla minstens 10 zaadjes in één zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.capture >= 10) },
       { id: 'chain', name: T('On a roll', 'Op dreef'), desc: T('Make four moves in a row thanks to extra turns.', 'Doe vier zetten achter elkaar dankzij extra beurten.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 4) },
@@ -293,12 +319,12 @@
         function stopAnim() { if (anim) { clearInterval(anim); anim = null; } }
         /** Sow seed by seed from the previous position, then show the real result (with capture and sweep). */
         function animate(prev, m, side, done) {
-          const r = sow(prev.p, side, m);
+          const r = sow(prev.p, side, m, rulesOf(prev));
           const p = prev.p.slice();
           let k = 0;
           from = m; p[m] = 0; hits = new Set();
           paint(p);
-          const step = Math.max(40, Math.min(150, 650 / r.drops.length));
+          const step = Math.max(40, Math.min(150, 650 / r.drops.length)) / api.ctx.tune('speed');
           anim = setInterval(() => {
             if (k >= r.drops.length) { stopAnim(); hits = new Set(); from = -1; done(); return; }
             const i = r.drops[k++];

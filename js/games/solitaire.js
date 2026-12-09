@@ -140,6 +140,17 @@
     },
   };
 
+  /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). Draw 1 or 3 stays an option: it is
+     fixed in the daily challenge and the levels. */
+  const NO_LIMIT = 11; // redeals at the top of the slider: as often as you like, as in classic Klondike
+  const onOff = (v) => (v ? T('On', 'Aan') : T('Off', 'Uit'));
+  const TUNE = [
+    { key: 'redeals', name: T('Passes through the pile', 'Keren door de stapel'), desc: T('Klondike: how often you may turn the pile over again. Vegas keeps its own rule.', 'Klondike: hoe vaak je de stapel opnieuw mag omdraaien. Vegas houdt zijn eigen regel.'), min: 0, max: NO_LIMIT, step: 1, def: NO_LIMIT, fmt: (v) => (v >= NO_LIMIT ? '∞' : String(v)) },
+    { key: 'open', name: T('Deal face up', 'Open delen'), desc: T('Every card in the columns starts face up.', 'Alle kaarten in de kolommen liggen meteen open.'), min: 0, max: 1, step: 1, def: 0, restart: true, fmt: onOff },
+    { key: 'vegasCard', name: T('Vegas points per card', 'Vegas-punten per kaart'), min: 1, max: 20, step: 1, def: 5 },
+    { key: 'vegasBuy', name: T('Vegas stake', 'Vegas-inzet'), desc: T('The points you start Vegas with below zero.', 'Met hoeveel punten onder nul je Vegas begint.'), min: 0, max: 104, step: 4, def: 52, restart: true, fmt: (v) => (v ? '−' + v : '0') },
+  ];
+
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     by: 'IAMichan', added: '2026-12-07',
@@ -189,6 +200,8 @@
       { id: 'spider1', name: T('Spider catcher', 'Spinnenvanger'), desc: T('Solve Spider with 1 suit.', 'Los Spin met 1 kleur op.'), icon: 'flag', test: (e) => !!(e.win && e.data && e.data.kind === 'spider1' && e.data.runs >= 8) },
       { id: 'spider2', name: T('Two-tone spider', 'Tweekleurige spin'), desc: T('Solve Spider with 2 suits.', 'Los Spin met 2 kleuren op.'), icon: 'crown', test: (e) => !!(e.win && e.data && e.data.kind === 'spider2' && e.data.runs >= 8) },
     ],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }],
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.mode === 'level';
@@ -209,15 +222,18 @@
 
       // ----- state -----
       const deck = L && L.deal ? App.makeRng(L.deal).shuffle(ctx.range(NCARD)) : ctx.shuffle(ctx.range(NCARD));
-      let S = { stock: [], waste: [], found: ctx.range(NF).map(() => []), tab: ctx.range(NC).map(() => []), up: Array(NCARD).fill(false), moves: 0, vegas: -52, rc: 0 };
+      const open = !!ctx.tune('open'), stake = -ctx.tune('vegasBuy');
+      let S = { stock: [], waste: [], found: ctx.range(NF).map(() => []), tab: ctx.range(NC).map(() => []), up: Array(NCARD).fill(false), moves: 0, vegas: stake, rc: 0 };
       let k = 0;
       if (spider) {
-        for (let c = 0; c < NC; c++) { const n = c < 4 ? 6 : 5; for (let r = 0; r < n; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = r === n - 1; } }
+        for (let c = 0; c < NC; c++) { const n = c < 4 ? 6 : 5; for (let r = 0; r < n; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = open || r === n - 1; } }
       } else {
-        for (let c = 0; c < 7; c++) for (let r = 0; r <= c; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = r === c; }
+        for (let c = 0; c < 7; c++) for (let r = 0; r <= c; r++) { const id = deck[k++]; S.tab[c].push(id); S.up[id] = open || r === c; }
       }
       while (k < NCARD) S.stock.push(deck[k++]);
-      const maxRc = vegas ? (draw === 1 ? 0 : 2) : Infinity;
+      // how often you may turn the pile over (read where it is used: the slider applies at once)
+      const maxRc = () => { if (vegas) return draw === 1 ? 0 : 2; const r = ctx.tune('redeals'); return r >= NO_LIMIT ? Infinity : r; };
+      const perCard = () => ctx.tune('vegasCard');
 
       const history = [];
       const snap = () => JSON.stringify(S);
@@ -226,7 +242,7 @@
       // ----- UI -----
       const items = [{ key: 't', label: L && L.limit ? T('Left', 'Nog') : T('Time', 'Tijd'), value: L && L.limit ? mmss(L.limit) : '0:00', hl: true }, { key: 'm', label: T('Moves', 'Zetten'), value: 0 }];
       items.push(spider ? { key: 'f', label: T('Runs', 'Reeksen'), value: '0/8' } : { key: 'f', label: T('Foundations', 'Afgelegd'), value: '0/52' });
-      if (vegas) items.push({ key: 'v', label: T('Points', 'Punten'), value: -52 });
+      if (vegas) items.push({ key: 'v', label: T('Points', 'Punten'), value: stake });
       const bar = ctx.bar(items);
       const timer = ctx.timer((sec) => {
         if (L && L.limit) {
@@ -326,10 +342,9 @@
           dealCount.style.display = left ? '' : 'none';
           dealCount.style.left = colX(0) + cw - 14 + 'px'; dealCount.style.top = '-8px';
         }
-        if (vegas && !S.stock.length) {
-          const none = S.rc >= maxRc;
-          slots.stock.classList.toggle('nopass', none);
-          slots.stock.innerHTML = none ? cross : recycle;
+        if (!spider) {
+          const none = !S.stock.length && S.rc >= maxRc();
+          if (none !== !!slots.stock.none) { slots.stock.none = none; slots.stock.classList.toggle('nopass', none); slots.stock.innerHTML = none ? cross : recycle; }
         }
         bar.set('m', S.moves);
         bar.set('f', spider ? runs() + '/8' : foundCount() + '/52');
@@ -402,8 +417,8 @@
         const cards = take(w);
         (dest.t === 'found' ? S.found[dest.p] : S.tab[dest.p]).push(...cards);
         afterMove(w);
-        if (dest.t === 'found') S.vegas += 5;
-        if (w.t === 'found') S.vegas -= 5;
+        if (dest.t === 'found') S.vegas += perCard();
+        if (w.t === 'found') S.vegas -= perCard();
         S.moves++;
         timer.start();
         ctx.tone(dest.t === 'found' ? 760 : 560, 0.04, 'sine', 0.03);
@@ -441,7 +456,7 @@
           return;
         }
         if (!S.stock.length && !S.waste.length) return;
-        if (!S.stock.length && S.rc >= maxRc) { ctx.toast(draw === 1 ? T('In Vegas with Draw 1 you only go through the pile once', 'Bij Vegas met Trek 1 ga je maar één keer door de stapel') : T('You\'ve already been through the pile three times', 'Je hebt de stapel al drie keer doorlopen')); return; }
+        if (!S.stock.length && S.rc >= maxRc()) { ctx.toast(!vegas ? T('You may not turn the pile over again', 'Je mag de stapel niet nog eens omdraaien') : draw === 1 ? T('In Vegas with Draw 1 you only go through the pile once', 'Bij Vegas met Trek 1 ga je maar één keer door de stapel') : T('You\'ve already been through the pile three times', 'Je hebt de stapel al drie keer doorlopen')); return; }
         history.push(snap());
         if (S.stock.length) {
           const n = Math.min(draw, S.stock.length);
@@ -486,7 +501,7 @@
           S.tab.forEach((col, c) => { if (col.length) { const id = col[col.length - 1]; if (foundFor(id) >= 0 && (best == null || rankOf(id) < rankOf(best.id))) best = { id, c }; } });
           if (!best) { busy = false; layout(); return; }
           const f = foundFor(best.id);
-          S.tab[best.c].pop(); S.found[f].push(best.id); S.moves++; S.vegas += 5;
+          S.tab[best.c].pop(); S.found[f].push(best.id); S.moves++; S.vegas += perCard();
           ctx.tone(600 + S.found[f].length * 25, 0.035, 'sine', 0.025);
           layout();
           if (full() || reached()) { busy = false; win(); return; }

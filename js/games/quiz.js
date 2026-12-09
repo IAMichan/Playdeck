@@ -1179,6 +1179,16 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   let QS = null;
   const questions = () => QS || (QS = (App.lang === 'nl' ? RAW : RAW_EN).trim().split('\n').map((l) => { const [c, q, ...a] = l.split('|'); return { c, q, a }; }));
   const SECS = 15, PER_ROUND = 10, PER_PLAYER = 5, RACE = 60;
+  /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The levels and your own quizzes keep
+     their own time per question; the number of questions only changes the regular round. */
+  const TUNE = [
+    { key: 'secs', name: T('Time per question', 'Tijd per vraag'), min: 3, max: 60, step: 1, def: SECS, fmt: (v) => v + ' s' },
+    { key: 'count', name: T('Questions per round', 'Vragen per ronde'), min: 3, max: 40, step: 1, def: PER_ROUND, restart: true },
+    { key: 'race', name: T('Time race length', 'Duur van de tijdrace'), min: 15, max: 180, step: 5, def: RACE, fmt: (v) => v + ' s' },
+    { key: 'lives', name: T('Lives in sudden death', 'Levens bij sudden death'), desc: T('How many mistakes end a sudden death round.', 'Na hoeveel fouten een sudden death-ronde stopt.'), min: 1, max: 5, step: 1, def: 1 },
+    { key: 'jokers', name: T('50:50 jokers', '50:50-jokers'), desc: T('Each one takes away two wrong answers.', 'Elke joker haalt twee foute antwoorden weg.'), min: 0, max: 5, step: 1, def: 0, restart: true },
+    { key: 'speed', name: T('Speed bonus', 'Snelheidsbonus'), desc: T('The most you earn for answering at once.', 'Het meeste dat je krijgt als je meteen antwoordt.'), min: 0, max: 300, step: 10, def: 100 },
+  ];
   const variant = (ctx, k, d, ok) => {
     const lk = ctx.session && ctx.session.options;
     if (lk && k in lk) return ctx.option(k, d);
@@ -1254,7 +1264,9 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   .qz-opts button kbd { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--oc); border: 2px solid var(--ill-ink); font: 800 13px var(--font); color: #fff; text-shadow: 0 1px 0 rgba(35,31,42,.4); }
   .qz-opts button:nth-child(3) kbd { color: #231F2A; text-shadow: none; }
   .qz-opts.locked button { pointer-events: none; }
-  .qz-opts button.ok { background: #D7EFD9; animation: bump .35s var(--ease); }
+  .qz-opts button.ok { background: #D7EFD9; animation: qz-bump .35s var(--ease); }
+  /* a smaller bump than the shared one: at 1.12 a full-width answer sticks out past a phone's edge and the page scrolls sideways */
+  @keyframes qz-bump { 40% { transform: scale(1.035); } }
   .qz-opts button.ok kbd { background: var(--p-green); color: #fff; }
   .qz-opts button.bad { background: #F7D3CF; animation: shake .35s; }
   .qz-opts button.bad kbd { background: var(--p-red); color: #fff; }
@@ -1473,7 +1485,9 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   App.register({
     id: 'quiz', name: 'Quiz', cat: 'trivia',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per question, the number of questions, the time race, lives, jokers and the speed bonus.', 'Zandbak: speel met de tijd per vraag, het aantal vragen, de tijdrace, levens, jokers en de snelheidsbonus.') }],
+    tune: TUNE,
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
     badge: T('New', 'Nieuw'),
@@ -1522,10 +1536,13 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       const mode = local || isLevel || custom ? 'std' : variant(ctx, 'mode', 'std', ['std', 'sudden', 'race']);
       const endless = mode !== 'std';
       const cat = isLevel ? ctx.option('cat', 'mix') : 'mix';
-      const QSECS = isLevel ? ctx.option('secs', SECS) : custom ? custom.secs : SECS;
+      // time per question: read every tick, so the slider applies at once
+      const lvSecs = isLevel ? ctx.option('secs', SECS) : custom ? custom.secs : 0;
+      const qsecs = () => lvSecs || ctx.tune('secs');
+      const raceLen = () => ctx.tune('race');
       const need = isLevel ? ctx.option('need', 0) : 0;
       const src = custom ? customQuestions(custom) : questions().filter((q) => cat === 'mix' || q.c === cat);
-      const total = custom ? src.length : local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : PER_ROUND;
+      const total = custom ? src.length : local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : Math.min(src.length, ctx.tune('count'));
       // pick questions: random, never the same category twice in a row (your own quiz: in its order, or shuffled)
       const pool = custom && custom.mix === false ? src.slice() : ctx.shuffle(src.slice());
       const set = [];
@@ -1537,20 +1554,20 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
         set.push(pool.splice(k, 1)[0]);
       }
       const score = players.map(() => 0), streak = players.map(() => 0), right = players.map(() => 0);
-      let qi = 0, bestStreak = 0, fastest = null, raceOver = false;
+      let qi = 0, bestStreak = 0, fastest = null, raceOver = false, misses = 0, jokers = local ? 0 : ctx.tune('jokers');
       const catsRight = new Set();
       const label = () => (endless ? String(qi + 1) : qi + 1 + ' / ' + total);
       const box = h('div', { style: { display: 'contents' } });
       root.append(box);
       let bar = null;
       if (!local) {
-        bar = ctx.bar([{ key: 'q', label: T('Question', 'Vraag'), value: label() }, { key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, mode === 'race' ? { key: 't', label: T('Time', 'Tijd'), value: RACE + 's' } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
+        bar = ctx.bar([{ key: 'q', label: T('Question', 'Vraag'), value: label() }, { key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, mode === 'race' ? { key: 't', label: T('Time', 'Tijd'), value: raceLen() + 's' } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
         root.insertBefore(bar, box);
         const modeSeg = variantSeg(ctx, 'mode', [['std', T('Ten questions', 'Tien vragen')], ['sudden', 'Sudden death'], ['race', T('Time race', 'Tijdrace')]], 'std');
         if (modeSeg) root.insertBefore(h('div', { class: 'g-row' }, modeSeg), bar);
       }
       const raceTimer = mode === 'race' ? ctx.timer((sec) => {
-        const left = Math.max(0, RACE - sec);
+        const left = Math.max(0, raceLen() - sec);
         bar.set('t', left + 's');
         if (left <= 0 && !raceOver) { raceOver = true; raceTimer.stop(); token++; ctx.timeout(end, 300); }
       }) : null;
@@ -1588,6 +1605,16 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
         const timeEl = h('div', { class: 'qz-time' }, h('i'));
         const fb = h('div', { class: 'qz-fb' });
         const optsEl = h('div', { class: 'qz-opts' }, opts.map((o, i) => (o.el = h('button', { onclick: () => answer(i), style: { '--oc': OPT_COL[i % 4] } }, h('kbd', null, i + 1), h('span', null, o.t)))));
+        // 50:50 joker (Sandbox): two wrong answers go, without drawing from ctx.rng
+        if (jokers > 0 && opts.length > 2) {
+          const jb = h('button', { class: 'btn sm', type: 'button', onclick: () => {
+            if (answered || my !== token || jokers <= 0) return;
+            jokers--;
+            opts.filter((o) => !o.ok).slice(0, 2).forEach((o) => { o.gone = true; o.el.disabled = true; o.el.classList.add('dim'); });
+            jb.remove();
+          } }, '50:50 (' + jokers + ')');
+          fb.append(jb);
+        }
         const card = h('div', { class: 'qz-card', style: { '--cc': CAT_COL[q.c] || CAT_COL.L } },
           local ? h('div', { class: 'qz-who' }, h('i', { style: { background: p.color } }), h('span', null, h('b', null, p.name), ' · ' + T(`${score[pi]} points`, score[pi] + ' punten'))) : null,
           h('div', { class: 'qz-qc' },
@@ -1601,16 +1628,16 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
         const tick = ctx.interval(() => {
           if (my !== token) { clearInterval(tick); return; }
           if (answered || mode === 'race') return;
-          const left = Math.max(0, QSECS - (performance.now() - started) / 1000);
-          timeEl.firstChild.style.transform = `scaleX(${left / QSECS})`;
+          const S = qsecs(), left = Math.max(0, S - (performance.now() - started) / 1000);
+          timeEl.firstChild.style.transform = `scaleX(${left / S})`;
           timeEl.classList.toggle('low', left <= 4);
           if (left <= 0) answer(-1);
         }, 50);
         function answer(i) {
-          if (answered || my !== token) return;
+          if (answered || my !== token || (i >= 0 && (!opts[i] || opts[i].gone))) return;
           answered = true; clearInterval(tick);
           const used = (performance.now() - started) / 1000;
-          const left = Math.max(0, QSECS - used);
+          const S = qsecs(), left = Math.max(0, S - used);
           const good = i >= 0 && opts[i].ok;
           optsEl.classList.add('locked');
           opts.forEach((o, k) => { if (o.ok) o.el.classList.add('ok'); else if (k === i) o.el.classList.add('bad'); else o.el.classList.add('dim'); });
@@ -1618,7 +1645,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
           if (good) {
             streak[pi]++; right[pi]++; bestStreak = Math.max(bestStreak, streak[pi]);
             if (!local && !custom) { catsRight.add(q.c); fastest = fastest == null ? used : Math.min(fastest, used); }
-            const speed = mode === 'race' ? 0 : Math.round((left / QSECS) * 100), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
+            const speed = mode === 'race' ? 0 : Math.round((left / S) * ctx.tune('speed')), bonus = streak[pi] >= 2 ? Math.min(100, (streak[pi] - 1) * 25) : 0;
             gain = 100 + speed + bonus; score[pi] += gain;
             ctx.sfx.good(); ctx.vibrate(10);
             fb.replaceChildren(h('span', null, h('b', { class: 'ok' }, T('Correct! ', 'Goed! ')), T('Speed +', 'Snelheid +') + speed + (bonus ? T(' · streak +', ' · reeks +') + bonus : '')), h('span', { class: 'gain' }, '+' + gain));
@@ -1627,7 +1654,9 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
             fb.replaceChildren(h('span', null, h('b', { class: 'bad' }, i < 0 ? T("Time's up. ", 'Tijd is om. ') : T('Too bad. ', 'Helaas. ')), T('The answer is ', 'Het antwoord is '), h('b', null, q.a[0]), '.'));
           }
           if (bar) { bar.set('p', score[0]); bar.set('s', streak[0]); }
-          const stop = mode === 'sudden' && !good;
+          if (!good) misses++;
+          const lives = ctx.tune('lives'), stop = mode === 'sudden' && !good && misses >= lives;
+          if (mode === 'sudden' && !good && !stop) fb.firstChild.append(' ' + T(`Lives left: ${lives - misses}.`, 'Nog ' + (lives - misses) + (lives - misses === 1 ? ' leven.' : ' levens.')));
           const nextBtn = h('button', { class: 'btn sm primary', onclick: go }, qi + 1 >= set.length || stop ? T('Results', 'Uitslag') : T('Next', 'Volgende'), ctx.icon('arrowR'));
           fb.appendChild(nextBtn);
           let moved = false;
@@ -1655,8 +1684,9 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
           // your own quiz has its own leaderboard: it does not count for the records of the built-in rounds
           const data = { mode: custom ? 'custom' : mode, right: r0, total: asked, streak: custom ? 0 : bestStreak, fastest: custom ? null : fastest };
           const win = isLevel ? r0 >= need : endless ? r0 >= 10 : r0 >= total / 2;
-          const title = endless ? (mode === 'sudden' ? T(`${r0} in a row`, r0 + ' op rij goed') : T(`${r0} correct in a minute`, r0 + ' goed in een minuut')) : r0 === total ? T('All correct!', 'Alles goed!') : isLevel ? (win ? T('Level complete', 'Level gehaald') : T('So close', 'Net niet')) : r0 >= 7 ? T('Great game', 'Sterk gespeeld') : r0 >= 5 ? T('Well done', 'Goed gedaan') : T('Better luck next time', 'Volgende keer beter');
-          const text = mode === 'sudden' ? T(`Your first mistake came at question ${asked}.`, 'Je eerste fout kwam bij vraag ' + asked + '.') : mode === 'race' ? T(`${r0} of ${asked} questions correct in ${RACE} seconds.`, r0 + ' van de ' + asked + ' vragen goed in ' + RACE + ' seconden.') : T(`${r0} of ${total} questions correct.`, r0 + ' van de ' + total + ' vragen goed.') + (isLevel ? T(` Needed: ${need}.`, ' Nodig: ' + need + '.') : '');
+          const lives = ctx.tune('lives');
+          const title = endless ? (mode === 'sudden' ? (lives > 1 ? T(`${r0} correct`, r0 + ' goed') : T(`${r0} in a row`, r0 + ' op rij goed')) : (raceLen() === 60 ? T(`${r0} correct in a minute`, r0 + ' goed in een minuut') : T(`${r0} correct in ${raceLen()} s`, r0 + ' goed in ' + raceLen() + ' s'))) : r0 === total ? T('All correct!', 'Alles goed!') : isLevel ? (win ? T('Level complete', 'Level gehaald') : T('So close', 'Net niet')) : r0 >= 7 ? T('Great game', 'Sterk gespeeld') : r0 >= 5 ? T('Well done', 'Goed gedaan') : T('Better luck next time', 'Volgende keer beter');
+          const text = mode === 'sudden' ? (lives > 1 ? T(`Your last life was gone at question ${asked}.`, 'Je laatste leven was op bij vraag ' + asked + '.') : T(`Your first mistake came at question ${asked}.`, 'Je eerste fout kwam bij vraag ' + asked + '.')) : mode === 'race' ? T(`${r0} of ${asked} questions correct in ${raceLen()} seconds.`, r0 + ' van de ' + asked + ' vragen goed in ' + raceLen() + ' seconden.') : T(`${r0} of ${total} questions correct.`, r0 + ' van de ' + total + ' vragen goed.') + (isLevel ? T(` Needed: ${need}.`, ' Nodig: ' + need + '.') : '');
           ctx.finish({ win, score: pts, data, title, text, stats: [[T('Points', 'Punten'), pts, nb], [T('Correct', 'Goed'), r0 + ' / ' + asked], [T('Longest streak', 'Langste reeks'), bestStreak]] });
           return;
         }

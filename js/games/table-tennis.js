@@ -13,6 +13,17 @@
   .tt-names i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   `;
   const W = 600, H = 360, PW = 9, PH = 66, R = 6.5, GOAL = 7, MARGIN = 20;
+  /* Sandbox values (docs/game-contract.md). The ball moves in steps of at most 3 px (see update), so even the fastest ball
+     can't slip past a bat; the tallest bat still fits the table with room to move. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'goal', name: T('Points to win', 'Punten om te winnen'), min: 1, max: 21, step: 1, def: GOAL, restart: true },
+    { key: 'speed', name: T('Ball speed', 'Snelheid van de bal'), desc: T('The serve and the top speed.', 'De opslag en de topsnelheid.'), min: 0.5, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'acc', name: T('Speed-up per hit', 'Versnelling per slag'), desc: T('Fast adds 3% to this.', 'Bij Snel komt er 3% bij.'), min: 0, max: 15, step: 0.5, def: 5, fmt: (v) => '+' + v + '%' },
+    { key: 'bat', name: T('Bat size', 'Grootte van het batje'), min: 30, max: 160, step: 2, def: PH, fmt: pct(PH) },
+    { key: 'aiSpeed', name: T("Computer's speed", 'Snelheid van de computer'), min: 0.3, max: 2.5, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'aiErr', name: T("Computer's mistakes", 'Fouten van de computer'), desc: T('How far the computer misjudges the ball.', 'Hoe ver de computer naast de bal mikt.'), min: 0, max: 3, step: 0.1, def: 1, fmt: pct(1) },
+  ];
   const AI = { easy: { speed: 210, err: 46, react: 0.5 }, normal: { speed: 320, err: 24, react: 0.75 }, hard: { speed: 470, err: 8, react: 1 } };
 
   /* 50 levels: an ever better computer, longer matches and later two balls, a fast ball or shrinking paddles. */
@@ -52,6 +63,8 @@
       <p><b>Varianten</b>: <b>Twee ballen</b> (twee ballen tegelijk in het spel), <b>Krimpend</b> (elk batje wordt bij iedere slag iets kleiner, tot het volgende punt) en <b>Snel</b> (de bal start hard en versnelt sneller).</p>
       <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`),
     css,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }],
     levels: {
       count: 50,
       get: ttLevel,
@@ -76,7 +89,7 @@
       else if (!local) { const lvl = ctx.option('ai', 'normal'); ai = AI[lvl] || AI.normal; }
       const variant = opt('var', 'classic');
       const two = variant === 'two', shrinking = variant === 'shrink', fastBall = variant === 'fast';
-      const GOAL_N = inLevel ? opt('goal', GOAL) : GOAL;
+      const GOAL_N = inLevel ? opt('goal', GOAL) : ctx.tune('goal');
       const names = local ? [ctx.players[0], ctx.players[1]] : [{ name: T('You', 'Jij') }, { name: 'Computer' }];
 
       const bar = ctx.bar([{ key: 'a', label: names[0].name, value: 0, hl: true }, { key: 'b', label: names[1].name, value: 0 }, { key: 'g', label: T('Target', 'Doel'), value: GOAL_N }]);
@@ -106,16 +119,18 @@
       const pads = [{ y: H / 2, ph: PH, target: null, up: false, down: false }, { y: H / 2, ph: PH, target: null, up: false, down: false }];
       const score = [0, 0];
       let balls = [], serveT = 0.9, serveTo = ctx.rand(2), state = 'ready', hits = 0, longest = 0, aiOff = 0, flash = [0, 0], maxBehind = 0;
-      const START = fastBall ? 400 : 290, ACC = fastBall ? 1.08 : 1.05, MAXV = fastBall ? 860 : 760;
+      // read where they are used, so the Sandbox sliders apply at once (the fast ball keeps its 3% extra speed-up)
+      const START = () => (fastBall ? 400 : 290) * ctx.tune('speed'), ACC = () => (fastBall ? 1.08 : 1.05) + (ctx.tune('acc') - 5) / 100, MAXV = () => (fastBall ? 860 : 760) * ctx.tune('speed');
+      const batH = () => ctx.tune('bat');
 
       function serve() {
         balls = (two ? [H / 2 - 50, H / 2 + 50] : [H / 2]).map((y) => ({ x: W / 2, y, vx: 0, vy: 0 }));
         serveT = 0.9; hits = 0;
-        pads[0].ph = pads[1].ph = PH;
+        pads[0].ph = pads[1].ph = batH();
       }
       function launch() {
         balls.forEach((b, k) => {
-          const a = (ctx.rng.next() - 0.5) * 0.8, s = START;
+          const a = (ctx.rng.next() - 0.5) * 0.8, s = START();
           const dir = (serveTo === 0 ? -1 : 1) * (k === 1 ? -1 : 1);
           b.vx = Math.cos(a) * s * dir;
           b.vy = Math.sin(a) * s;
@@ -185,17 +200,17 @@
         let goal = H / 2;
         const ball = threat();
         if (ball) goal = ball.y + (predictY(ball) - ball.y) * ai.react + aiOff;
-        const d = goal - p.y, m = ai.speed * dt;
+        const d = goal - p.y, m = ai.speed * ctx.tune('aiSpeed') * dt;
         p.y = clampPad(p.y + Math.max(-m, Math.min(m, d)), p);
       }
       function paddleHit(i, ball) {
         const p = pads[i], dir = i === 0 ? 1 : -1;
         const off = Math.max(-1, Math.min(1, (ball.y - p.y) / (p.ph / 2 + R)));
-        const s = Math.min(Math.hypot(ball.vx, ball.vy) * ACC + 6, MAXV), a = off * 0.95;
+        const s = Math.min(Math.hypot(ball.vx, ball.vy) * ACC() + 6, MAXV()), a = off * 0.95;
         ball.vx = Math.cos(a) * s * dir; ball.vy = Math.sin(a) * s;
-        if (shrinking) p.ph = Math.max(30, p.ph - 4);
+        if (shrinking) p.ph = Math.max(Math.min(30, batH()), p.ph - 4);
         hits++; longest = Math.max(longest, hits); flash[i] = 1;
-        aiOff = ai ? (ctx.rng.next() - 0.5) * 2 * ai.err : 0;
+        aiOff = ai ? (ctx.rng.next() - 0.5) * 2 * ai.err * ctx.tune('aiErr') : 0;
         ctx.tone(i === 0 ? 520 : 440, 0.05, 'sine', 0.05);
       }
       function point(winner) {
@@ -221,6 +236,8 @@
         }, 600);
       }
       function update(dt) {
+        // a new bat size applies at once (with shrinking bats it applies from the next serve)
+        if (!shrinking) pads[0].ph = pads[1].ph = batH();
         movePad(pads[0], dt);
         if (local) movePad(pads[1], dt); else aiMove(dt);
         if (serveT > 0) { serveT -= dt; if (serveT <= 0) launch(); return; }

@@ -65,6 +65,13 @@
     };
   }
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+  /* Sandbox values (docs/game-contract.md). Levels and your own words keep their own tries and clock. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'tries', name: T('Tries', 'Pogingen'), desc: T('How many words you may try.', 'Hoeveel woorden je mag proberen.'), min: 1, max: 10, step: 1, def: 6, restart: true },
+    { key: 'time', name: T('Time limit', 'Tijdslimiet'), desc: T('0: no clock.', '0: geen klok.'), min: 0, max: 300, step: 10, def: 0, restart: true, fmt: (v) => (v ? App.fmtTime(v) : T('Off', 'Uit')) },
+    { key: 'flip', name: T('Reveal speed', 'Omdraaitempo'), desc: T('Time between the tiles turning over. Typing waits until they are done.', 'Tijd tussen het omdraaien van de tegels. Typen wacht tot ze klaar zijn.'), min: 40, max: 600, step: 20, def: 260, fmt: pct(260) },
+  ];
 
   const css = `
   .wh { display: grid; grid-template-rows: repeat(var(--wh-r, 6), 1fr); gap: 6px; width: min(100%, var(--wh-w, 338px)); padding: 10px; border-radius: 14px; border: 2px solid var(--ill-ink); box-shadow: 0 4px 0 var(--ill-shadow);
@@ -192,7 +199,9 @@
   App.register({
     id: 'word-hunt', name: T('Word Hunt', 'Woordjacht'), cat: 'words',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the reveal speed.', 'Zandbak: speel met het aantal pogingen, een klok en het omdraaitempo.') }],
+    tune: TUNE,
     desc: T('Find the five-letter word in six tries.', 'Vind het woord van vijf letters in zes pogingen.'),
     tags: T('lingo wordle word guess letters', 'lingo wordle woord raden letters'),
     daily: true,
@@ -231,16 +240,17 @@
       const custom = ctx.custom && !validateHunt(ctx.custom).length ? ctx.custom : null;
       const LG = custom ? custom.lang : LANG;
       const LEN = custom ? custom.word.length : isLevel ? ctx.option('len', 5) : variant(ctx, 'len', 5, [4, 5, 6, 7]);
-      const TRIES = custom ? custom.tries : isLevel ? ctx.option('tries', 6) : 6;
-      const TIME = custom ? 0 : isLevel ? ctx.option('time', 0) : 0;
+      const TRIES = custom ? custom.tries : isLevel ? ctx.option('tries', 6) : ctx.tune('tries');
+      const TIME = custom ? 0 : isLevel ? ctx.option('time', 0) : ctx.tune('time');
+      const FLIP = () => ctx.tune('flip'); // ms between two tiles turning over
       const fresh = custom ? custom.word : ctx.pick(answersFor(LEN));
       let st = ctx.load();
-      if (!st || st.done || !Array.isArray(st.guesses) || st.answer.length !== LEN || (st.lang || 'nl') !== LANG || ctx.mode !== 'solo' && st.answer !== fresh) st = { answer: fresh, guesses: [], lang: LANG };
+      if (!st || st.done || !Array.isArray(st.guesses) || st.answer.length !== LEN || (st.lang || 'nl') !== LANG || ctx.mode !== 'solo' && st.answer !== fresh || st.guesses.length > TRIES) st = { answer: fresh, guesses: [], lang: LANG };
       const answer = st.answer;
       let cur = '', busy = false, over = false;
 
       const bar = ctx.bar([{ key: 'p', label: T('Try', 'Poging'), value: '1 / ' + TRIES }, TIME ? { key: 't', label: T('Time', 'Tijd'), value: App.fmtTime(TIME), hl: true } : { key: 'w', label: T('Won', 'Gewonnen'), value: ctx.stat('wins', 0) }, { key: 's', label: T('Streak', 'Reeks'), value: ctx.stat('streak', 0), hl: !TIME }]);
-      const board = h('div', { class: 'wh board' + (LEN >= 6 ? ' long' : ''), style: { '--wh-r': TRIES, '--wh-c': LEN, '--wh-w': Math.round(LEN * 64 + 18) + 'px' } });
+      const board = h('div', { class: 'wh board' + (LEN >= 6 ? ' long' : ''), style: { '--wh-r': TRIES, '--wh-c': LEN, '--wh-w': Math.round(LEN * 64 * Math.min(1, 6 / TRIES) + 18) + 'px' } });
       const lenSeg = variantSeg(ctx, 'len', [[4, '4 letters'], [5, '5 letters'], [6, '6 letters'], [7, '7 letters']], 5);
       const clock = TIME ? h('div', { class: 'wh-clock' }, h('i', { style: { width: '100%' } })) : null;
       const clockTimer = TIME ? ctx.timer((sec) => {
@@ -279,7 +289,7 @@
           t.className = 'wh-t' + (word[i] ? ' f' : '');
           t.firstChild.textContent = word[i] || '';
           if (!res) return;
-          if (animate) { t.style.animationDelay = ''; t.firstChild.style.animationDelay = i * 260 + 'ms'; t.classList.add('flip'); ctx.timeout(() => t.classList.add(res[i]), i * 260 + 250); }
+          if (animate) { const f = FLIP(); t.style.animationDelay = ''; t.firstChild.style.animationDelay = i * f + 'ms'; t.classList.add('flip'); ctx.timeout(() => t.classList.add(res[i]), i * f + 250); }
           else t.classList.add(res[i]);
         });
       }
@@ -305,7 +315,7 @@
           const won = g === answer;
           if (won || st.guesses.length >= TRIES) end(won);
           else { ctx.sfx.soft(); renderCurrent(); }
-        }, LEN * 260 + 260);
+        }, LEN * FLIP() + 260);
       }
       function end(won, timeUp) {
         over = true; st.done = true; ctx.clearSave();

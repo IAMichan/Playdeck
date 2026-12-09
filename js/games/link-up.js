@@ -11,6 +11,14 @@
   const COLORS = ['#D6453D', '#3A78C9', '#F2C641', '#4E9F5E', '#7B5CC8', '#EE8E33', '#E0679A', '#2E9C9A', '#22324F', '#A8743F', '#86BDE8', '#A49CB4'];
   const NOTES = [523, 587, 659, 784, 880, 988, 1047, 1175, 1319, 1568, 1760, 1976];
   const SIZES = [[5, '5×5'], [6, '6×6'], [7, '7×7'], [8, '8×8']];
+  /* Sandbox values (docs/game-contract.md), all read when a puzzle is generated. Any cut of the random path is a valid
+     puzzle, so every combination is solvable; the pairs are capped to the colours and to what the minimum length allows.
+     Made boards and the editor keep the standard generator. */
+  const TUNE = [
+    { key: 'pairs', name: T('Pairs', 'Paren'), desc: T('Pairs added to (or taken from) the usual number for the board size.', 'Paren erbij (of eraf) ten opzichte van het gewone aantal voor de bordgrootte.'), min: -3, max: 4, step: 1, def: 0, restart: true, fmt: (v) => (v > 0 ? '+' : '') + v },
+    { key: 'len', name: T('Shortest line', 'Kortste lijn'), desc: T('Every line runs through at least this many cells.', 'Elke lijn loopt door minstens zoveel vakjes.'), min: 2, max: 6, step: 1, def: 3, restart: true },
+    { key: 'wind', name: T('Winding', 'Kronkels'), desc: T('Low: the lines run back and forth in neat rows. High: they twist all over the board.', 'Laag: de lijnen lopen netjes heen en weer in rijen. Hoog: ze kronkelen over het hele bord.'), min: 0, max: 60, step: 5, def: 30, restart: true },
+  ];
   const css = `
   .lu-board { position: relative; width: min(100%, 460px); aspect-ratio: 1; box-sizing: border-box; padding: clamp(6px, 2vw, 10px); border: 2px solid var(--ill-ink); border-radius: 16px;
     background: var(--p-paper); box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--ill-ink) 10%, transparent), 0 4px 0 var(--lu-sh, var(--ill-shadow));
@@ -45,7 +53,7 @@
 
   /* ---------- generator ---------- */
   /** Random full partition of an n×n grid into k paths of at least 3 cells, from rng. */
-  function generate(n, k, rng) {
+  function generate(n, k, rng, minLen = 3, wind = 30) {
     const N = n * n;
     const nb = (i) => { const r = (i / n) | 0, c = i % n, o = []; if (r > 0) o.push(i - n); if (r < n - 1) o.push(i + n); if (c > 0) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; };
     const path = [];
@@ -65,19 +73,19 @@
       }
     };
     const adj = (a, b) => Math.abs(((a / n) | 0) - ((b / n) | 0)) + Math.abs((a % n) - (b % n)) === 1;
-    backbite(N * 30);
+    backbite(N * wind);
     let best = null, bestBad = Infinity;
     for (let tries = 0; tries < 60 && bestBad > 0; tries++) {
       if (tries) backbite(N * 4);
       // lengths: 3 each, the rest spread with random weights so some lines are long and winding
-      const len = Array(k).fill(3), w = len.map(() => 0.25 + rng.next());
+      const len = Array(k).fill(minLen), w = len.map(() => 0.25 + rng.next());
       const tw = w.reduce((a, b) => a + b, 0);
-      for (let e = N - 3 * k; e > 0; e--) { let x = rng.next() * tw, i = 0; while (x > w[i] && i < k - 1) x -= w[i++]; len[i]++; }
+      for (let e = N - minLen * k; e > 0; e--) { let x = rng.next() * tw, i = 0; while (x > w[i] && i < k - 1) x -= w[i++]; len[i]++; }
       const segs = [];
       let at = 0;
       len.forEach((l) => { segs.push(path.slice(at, at + l)); at += l; });
       // a pair whose dots touch while its line is longer invites a shortcut: avoid those
-      const bad = segs.filter((s) => s.length > 3 && adj(s[0], s[s.length - 1])).length;
+      const bad = segs.filter((s) => s.length > minLen && adj(s[0], s[s.length - 1])).length;
       if (bad < bestBad) { bestBad = bad; best = segs; }
     }
     return rng.shuffle(best).map((s) => [s[0], s[s.length - 1]]);
@@ -381,7 +389,9 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-08',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of pairs, the shortest line and how much the lines twist.', 'Zandbak: speel met het aantal paren, de kortste lijn en hoeveel de lijnen kronkelen.') }],
+    tune: TUNE,
     desc: T('Join every pair of dots and fill the whole board with lines.', 'Verbind elk paar stippen en vul het hele bord met lijntjes.'),
     tags: 'numberlink lines paths pipes connect dots lijnen paden verbinden stippen',
     badge: T('New', 'Nieuw'),
@@ -450,13 +460,15 @@
 
       // puzzle: resume a saved game of the same size, otherwise generate one from the seed
       const st = made ? null : ctx.load();
-      const resume = !!st && st.v === 1 && st.n === n && Array.isArray(st.pairs) && st.pairs.length >= 2 && Array.isArray(st.paths) && st.paths.length === st.pairs.length && (!lockedOpt('pairs') || st.pairs.length === ctx.option('pairs', 0));
+      // the generator values this puzzle was made with: a saved puzzle from other Sandbox values is not resumed
+      const minLen = ctx.tune('len'), tk = [ctx.tune('pairs'), minLen, ctx.tune('wind')].join();
+      const resume = !!st && st.v === 1 && (st.tk || '0,3,30') === tk && st.n === n && Array.isArray(st.pairs) && st.pairs.length >= 2 && Array.isArray(st.paths) && st.paths.length === st.pairs.length && (!lockedOpt('pairs') || st.pairs.length === ctx.option('pairs', 0));
       let pairs;
       if (made) pairs = made.pairs;
       else if (resume) pairs = st.pairs;
       else {
         const k = lockedOpt('pairs') ? ctx.option('pairs', 6) : { 5: 4 + ctx.rand(2), 6: 5 + ctx.rand(3), 7: 7 + ctx.rand(2), 8: 8 + ctx.rand(3) }[n];
-        pairs = generate(n, Math.max(2, Math.min(COLORS.length, k, Math.floor(N / 3))), ctx.rng);
+        pairs = generate(n, Math.max(2, Math.min(COLORS.length, k + ctx.tune('pairs'), Math.floor(N / minLen))), ctx.rng, minLen, ctx.tune('wind'));
       }
       const K = pairs.length;
       const dotAt = new Int16Array(N).fill(-1);
@@ -602,7 +614,7 @@
         active = -1; base = null;
         update(true);
         if (solved()) win();
-        else ctx.save({ v: 1, n, pairs, paths, moves, last });
+        else ctx.save({ v: 1, n, pairs, paths, moves, last, tk });
       }
       function solved() {
         for (let c = 0; c < K; c++) if (!isConn(c)) return false;
@@ -687,7 +699,7 @@
       const clearBtn = ctx.btn(T('Clear', 'Wissen'), () => {
         if (done || !paths.some((p) => p.length)) return;
         paths = pairs.map(() => []); last = -1; active = -1;
-        update(true); ctx.save({ v: 1, n, pairs, paths, moves, last });
+        update(true); ctx.save({ v: 1, n, pairs, paths, moves, last, tk });
       }, 'ghost', 'erase');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const sizeSeg = isLevel || made ? null : ctx.optionSeg('size', SIZES, 6);

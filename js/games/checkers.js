@@ -141,7 +141,19 @@
     return (h1 >>> 0) + (h2 & 0x1FFFFF) * 4294967296;
   }
 
-  const quietLimit = (s) => (s.v === 'eng' ? 80 : 50);
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup copies them into the state (s.tn); a state
+     without them (At your pace replays, older saves, the tests' positions) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'quiet', name: T('Moves without capture', 'Zetten zonder slaan'), desc: T('How long you may play without a capture or a man moving before it is a draw (25 moves on 10×10, 40 on 8×8).', 'Hoe lang je mag spelen zonder slaan of schijfzet voor het remise is (25 zetten op 10×10, 40 op 8×8).'), min: 0.2, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'rep', name: T('Repetitions for a draw', 'Herhalingen voor remise'), desc: T('How often the same position may appear before it is a draw.', 'Hoe vaak dezelfde stand mag voorkomen voor het remise is.'), min: 2, max: 6, step: 1, def: 3, restart: true, fmt: (v) => v + '×' },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 3, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+    { key: 'think', name: T('Thinking time', 'Bedenktijd'), desc: T('How long the computer may think about a move.', 'Hoe lang de computer over een zet mag nadenken.'), min: 0.1, max: 1, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+  const quietLimit = (s) => (tn(s, 'quiet') === 1 ? (s.v === 'eng' ? 80 : 50) : Math.max(2, Math.round((s.v === 'eng' ? 80 : 50) * tn(s, 'quiet'))));
   const cache = new WeakMap();
   function legalOf(s) {
     let g = cache.get(s);
@@ -265,7 +277,7 @@
         if (r < R) b[sq] = -1;
         else if (r >= n - R) b[sq] = 1;
       }
-      return { n, v, b, turn: 0, hm: 0, h: [key(b, 0)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0], eg: [0, 0] };
+      return { n, v, b, turn: 0, hm: 0, h: [key(b, 0)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0], eg: [0, 0], tn: tuneOf(o) };
     },
     moves: (s) => legalOf(s).list.map((m) => m.p),
     apply(s, path) {
@@ -280,14 +292,16 @@
       if (crowned) kg[me]++;
       if (caps.length > mx[me]) mx[me] = caps.length;
       const eg = s.v === 'eng' ? [0, 0] : egNext(egOf(s), nb);
-      return { n, v: s.v, b: nb, turn, hm: irreversible ? 0 : s.hm + 1, h: irreversible ? [k] : s.h.concat(k), ply: s.ply + 1, cap, kg, mx, eg };
+      const out = { n, v: s.v, b: nb, turn, hm: irreversible ? 0 : s.hm + 1, h: irreversible ? [k] : s.h.concat(k), ply: s.ply + 1, cap, kg, mx, eg };
+      if (s.tn) out.tn = s.tn;
+      return out;
     },
     result(s) {
       if (!legalOf(s).list.length) return { winner: 1 - s.turn, reason: count(s.b, s.turn) ? 'blocked' : 'taken' };
       const last = s.h[s.h.length - 1];
       let reps = 0;
       for (const x of s.h) if (x === last) reps++;
-      if (reps >= 3) return { winner: -1, reason: 'repetition' };
+      if (reps >= tn(s, 'rep')) return { winner: -1, reason: 'repetition' };
       const eg = egOf(s);
       if (egDraw(eg)) return { winner: -1, reason: eg[0] === 4 ? 'sixteen' : 'five' };
       if (s.hm >= quietLimit(s)) return { winner: -1, reason: 'quiet' };
@@ -306,9 +320,12 @@
       if (!ms.length) return null;
       if (ms.length === 1) return ms[0].p;
       const big = s.n === 10;
-      if (level === 0) return rng.chance(0.3) ? rng.pick(ms).p : think(s, 2, 150, rng, 45);
-      if (level === 1) return think(s, big ? 4 : 5, 300, rng, 6);
-      return think(s, 16, big ? 800 : 650, rng, 0);
+      // Sandbox: err scales the chance of a random move and the noise, think the time budget (both 1 in the real game)
+      const e = tn(s, 'err'), th = tn(s, 'think');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms).p;
+      if (level === 0) return rng.chance(Math.min(1, 0.3 * e)) ? rng.pick(ms).p : think(s, 2, 150 * th, rng, 45 * e);
+      if (level === 1) return think(s, big ? 4 : 5, 300 * th, rng, 6 * e);
+      return think(s, 16, (big ? 800 : 650) * th, rng, 0);
     },
   };
 
@@ -353,6 +370,8 @@
     sixteen: T('Draw: 16-move rule.', 'Remise: 16-zettenregel.'),
     five: T('Draw: 5-move rule.', 'Remise: 5-zettenregel.'),
   };
+  /** Why a round ended; the repetition rule can differ in the Sandbox, so name its number then. */
+  const reasonOf = (s, r) => (r.reason === 'repetition' && tn(s, 'rep') !== 3 ? T('Draw: the same position ' + tn(s, 'rep') + ' times.', 'Remise: ' + tn(s, 'rep') + ' keer dezelfde stand.') : REASON[r.reason]);
 
   const game = App.registerBoardGame({
     id: 'checkers', name: T('Checkers', 'Dammen'), cat: 'board',
@@ -379,6 +398,8 @@
       + '<p>Eindspel op 10×10 tegen één dam: met drie dammen, twee dammen en een schijf of een dam en twee schijven is het remise na nog 16 zetten per kant; met twee dammen, een dam en een schijf of één dam na nog 5 zetten per kant.</p>'),
     players: { min: 2, max: 2 },
     options: [{ key: 'variant', label: T('Rules', 'Regels'), choices: [['intl', T('International 10×10', 'Internationaal 10×10')], ['eng', T('English 8×8', 'Engels 8×8')]], def: 'intl' }],
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the draw rules (moves without a capture, repetitions) and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de remiseregels (zetten zonder slaan, herhalingen) en de fouten en bedenktijd van de computer.') }],
     achievements: [
       { id: 'multi', name: T('Chain reaction', 'Kettingreactie'), desc: T('Capture at least four pieces in one move and win.', 'Sla minstens vier stukken in één zet en win.'), icon: 'bolt', test: (e) => !!(e.data && e.data.won && e.data.chain >= 4) },
       { id: 'kings', name: T('Royal court', 'Hofhouding'), desc: T('Win a game in which you crowned three kings.', 'Win een potje waarin je drie dammen haalde.'), icon: 'crown', test: (e) => !!(e.data && e.data.won && e.data.kings >= 3) },
@@ -513,7 +534,7 @@
 
           const names = I.players.map((p) => p.name), res = I.result;
           if (res) {
-            status.replaceChildren(h('b', null, REASON[res.reason] || ''), res.winner >= 0 ? ' ' + SIDE[res.winner] + ' (' + names[res.winner] + T(') wins.', ') wint.') : '');
+            status.replaceChildren(h('b', null, reasonOf(S, res) || ''), res.winner >= 0 ? ' ' + SIDE[res.winner] + ' (' + names[res.winner] + T(') wins.', ') wint.') : '');
             return;
           }
           const g = legalOf(S);
@@ -552,7 +573,7 @@
     const c = Object.create(ctx);
     c.finish = (o) => {
       // a draw: say which rule ended it
-      const r = final && final.info.result, why = r && r.winner === -1 && REASON[r.reason];
+      const r = final && final.info.result, why = r && r.winner === -1 && reasonOf(final.s, r);
       const text = why ? why + (o && o.text ? ' ' + o.text : '') : o && o.text;
       return ctx.finish(Object.assign({}, o, { text, data: Object.assign({}, o && o.data, collect()) }));
     };

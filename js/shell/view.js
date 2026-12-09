@@ -117,9 +117,12 @@
     document.querySelectorAll('.modal-bg').forEach((m) => m.remove());
   };
 
-  S.remount = function () {
+  /** fresh: a Sandbox restart value changed, so the round must not resume the Sandbox save made with the old one.
+      Only the Sandbox save is cleared; a normal save is never thrown away for a slider. */
+  S.remount = function (fresh) {
     if (!current) return;
-    const { game, root, session } = current;
+    const { game, root, session, ctx } = current;
+    if (fresh === true && session.sandbox) ctx.clearSave();
     S.unmount();
     // a daily/duel puzzle restarts with the same seed; solo gets a new one
     S.mount(game, root, session);
@@ -156,7 +159,7 @@
     const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; };
     let dirty = false;
     input.addEventListener('input', () => { show(App.tune.set(game, t, where, input.value)); dirty = true; });
-    const commit = () => { if (dirty && t.restart) S.remount(); dirty = false; };
+    const commit = () => { if (dirty && t.restart) S.remount(true); dirty = false; };
     input.addEventListener('change', commit);
     reset.addEventListener('click', () => { input.value = t.def; show(App.tune.set(game, t, where, t.def)); dirty = true; commit(); });
     return h('div', { class: 'tune-row' },
@@ -171,7 +174,7 @@
     const all = h('button', { class: 'btn sm', type: 'button', onclick: () => {
       items.forEach((t) => App.tune.set(game, t, 'sandbox', t.def));
       list.replaceChildren(...items.map((t) => S.tuneSlider(game, t, 'sandbox')));
-      if (items.some((t) => t.restart)) S.remount();
+      if (items.some((t) => t.restart)) S.remount(true);
     } }, App.icon('restart'), T('All standard', 'Alles standaard'));
     return h('details', { class: 'sandbox-panel', open: true },
       h('summary', null, App.icon('settings'), T('Sandbox values', 'Zandbakwaarden')),

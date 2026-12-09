@@ -15,6 +15,21 @@
   const groupOf = (id) => (id >= 1 && id <= 7 ? 's' : id >= 9 ? 't' : null);
   const r2 = (v) => Math.round(v * 100) / 100;
 
+  /* Sandbox values (tune, docs/game-contract.md): the table's physics and the computer's aim. The rules are pure, so setup
+     copies them into the state (s.tn) and the simulation reads them from there; a state without them (At your pace
+     replays, older saves) plays with the defaults, so every device still simulates the same table. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'cloth', name: T('Cloth speed', 'Snelheid van het laken'), desc: T('How far the balls roll before they stop.', 'Hoe ver de ballen doorrollen voor ze stilliggen.'), min: 0.978, max: 0.992, step: 0.001, def: FRICTION, restart: true, fmt: (v) => Math.round((0.015 / (1 - v)) * 100) + '%' },
+    { key: 'bounce', name: T('Cushion bounce', 'Stuit van de band'), desc: T('How much speed a ball keeps when it bounces off a cushion.', 'Hoeveel vaart een bal houdt als hij tegen de band stuit.'), min: 0.3, max: 0.98, step: 0.02, def: CUSHION, restart: true, fmt: pct(CUSHION) },
+    { key: 'power', name: T('Cue power', 'Kracht van de keu'), desc: T('How hard the hardest shot is.', 'Hoe hard de hardste stoot is.'), min: 5, max: 10, step: 0.5, def: MAXV, restart: true, fmt: pct(MAXV) },
+    { key: 'pocket', name: T('Pocket size', 'Grootte van de zakken'), min: 0.7, max: 1.8, step: 0.05, def: 1, restart: true, fmt: pct(1) },
+    { key: 'err', name: T('Computer\'s aim', 'Richten van de computer'), desc: T('How far the computer\'s shots can stray, compared to normal.', 'Hoe ver de stoten van de computer kunnen afwijken, vergeleken met normaal.'), min: 0, max: 4, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+
   /* ---------- rack ---------- */
   function rack(rng) {
     const b = Array(16).fill(null);
@@ -34,33 +49,37 @@
   }
 
   /* ---------- the simulation ---------- */
-  /** Runs one shot. rec(step, pos) is called for animation frames. Returns the events. */
-  function simulate(balls, dirX, dirY, power, rec) {
+  /** Runs one shot. rec(step, pos) is called for animation frames. st: the state, for its physics (tn). Returns the events. */
+  function simulate(balls, dirX, dirY, power, rec, st) {
     const n = 16, x = [], y = [], vx = [], vy = [], on = [];
+    const fric = tn(st, 'cloth'), cush = tn(st, 'bounce'), maxv = tn(st, 'power'), pk = tn(st, 'pocket');
+    // more substeps for a harder cue: a ball never moves more than 1.5 per substep, so nothing passes through another
+    const sub = Math.max(SUB, Math.ceil(maxv / 1.5));
     for (let i = 0; i < n; i++) { const p = balls[i]; on[i] = !!p; x[i] = p ? p[0] : 0; y[i] = p ? p[1] : 0; vx[i] = 0; vy[i] = 0; }
     const len = Math.sqrt(dirX * dirX + dirY * dirY) || 1;
-    const v0 = (Math.max(1, Math.min(100, power)) / 100) * MAXV;
+    const v0 = (Math.max(1, Math.min(100, power)) / 100) * maxv;
     vx[0] = (dirX / len) * v0; vy[0] = (dirY / len) * v0;
     const potted = [];
     let first = null, cushions = 0, steps = 0;
     const D2 = 4 * R * R;
     for (; steps < MAXSTEPS; steps++) {
       let moving = false;
-      for (let s = 0; s < SUB; s++) {
+      for (let s = 0; s < sub; s++) {
         for (let i = 0; i < n; i++) {
           if (!on[i] || (vx[i] === 0 && vy[i] === 0)) continue;
-          x[i] += vx[i] / SUB; y[i] += vy[i] / SUB;
+          x[i] += vx[i] / sub; y[i] += vy[i] / sub;
           // pockets first, then the cushions
           let gone = false;
           for (let k = 0; k < 6; k++) {
             const P = POCKETS[k], ex = x[i] - P[0], ey = y[i] - P[1];
-            if (ex * ex + ey * ey < P[2] * P[2]) { gone = true; break; }
+            const pr = P[2] * pk;
+            if (ex * ex + ey * ey < pr * pr) { gone = true; break; }
           }
           if (gone) { on[i] = false; vx[i] = 0; vy[i] = 0; potted.push(i); continue; }
-          if (x[i] < R) { x[i] = R + (R - x[i]); vx[i] = -vx[i] * CUSHION; vy[i] *= 0.96; cushions++; }
-          else if (x[i] > TW - R) { x[i] = TW - R - (x[i] - (TW - R)); vx[i] = -vx[i] * CUSHION; vy[i] *= 0.96; cushions++; }
-          if (y[i] < R) { y[i] = R + (R - y[i]); vy[i] = -vy[i] * CUSHION; vx[i] *= 0.96; cushions++; }
-          else if (y[i] > TH - R) { y[i] = TH - R - (y[i] - (TH - R)); vy[i] = -vy[i] * CUSHION; vx[i] *= 0.96; cushions++; }
+          if (x[i] < R) { x[i] = R + (R - x[i]); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; }
+          else if (x[i] > TW - R) { x[i] = TW - R - (x[i] - (TW - R)); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; }
+          if (y[i] < R) { y[i] = R + (R - y[i]); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; }
+          else if (y[i] > TH - R) { y[i] = TH - R - (y[i] - (TH - R)); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; }
         }
         for (let i = 0; i < n; i++) {
           if (!on[i]) continue;
@@ -82,7 +101,7 @@
       }
       for (let i = 0; i < n; i++) {
         if (!on[i]) continue;
-        let sx = vx[i] * FRICTION, sy = vy[i] * FRICTION;
+        let sx = vx[i] * fric, sy = vy[i] * fric;
         const sp = Math.sqrt(sx * sx + sy * sy);
         if (sp <= DRAG) { sx = 0; sy = 0; } else { const f = (sp - DRAG) / sp; sx *= f; sy *= f; }
         vx[i] = sx; vy[i] = sy;
@@ -108,8 +127,8 @@
   /* ---------- rules ---------- */
   const isInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   const rules = {
-    setup(rng) {
-      return { b: rack(rng), turn: 0, g: null, hand: false, ply: 0, win: null, ev: null };
+    setup(rng, o) {
+      return { b: rack(rng), turn: 0, g: null, hand: false, ply: 0, win: null, ev: null, tn: tuneOf(o) };
     },
     moves(s) { return s.win == null ? [{}] : []; },
     valid(s, m) {
@@ -126,7 +145,7 @@
       const b = s.b.map((p) => (p ? p.slice() : null));
       if (m.c != null && s.hand) b[0] = [m.c[0] / 10, m.c[1] / 10];
       if (!b[0]) b[0] = respot(b, SPOT);
-      const sim = simulate(b, m.x, m.y, m.p);
+      const sim = simulate(b, m.x, m.y, m.p, null, s);
       const nb = sim.balls;
       const brk = s.ply === 0;
       const mine = s.g ? s.g[me] : null;
@@ -140,6 +159,7 @@
       else if (mine && clearedBefore && sim.first !== 8) foul = 'wrong';
       else if (!mine && sim.first === 8 && !brk) foul = 'black';
       const ns = { b: nb, turn: me, g: s.g ? s.g.slice() : null, hand: false, ply: s.ply + 1, win: null, ev: { by: me, pot: sim.potted.filter((i) => i !== 0), foul } };
+      if (s.tn) ns.tn = s.tn;
       if (blackIn) {
         if (brk && !cueIn) { nb[8] = respot(nb, FOOT); ns.ev.respot = true; }
         else { ns.win = clearedBefore && !foul ? me : other; ns.ev.black = true; return ns; }
@@ -190,7 +210,7 @@
     if (!cands.length) cands.push({ x: 1, y: 0, p: 50, c: cuePos[0] });
     rng.shuffle(cands);
     cands.sort((a, b) => (b.q || 0) - (a.q || 0));
-    const err = [0.09, 0.03, 0.006][level];
+    const err = [0.09, 0.03, 0.006][level] * tn(s, 'err'); // Sandbox: err scales how far a shot strays (1 in the real game)
     const toMove = (c) => {
       const a = Math.atan2(c.y, c.x) + (rng.next() * 2 - 1) * err;
       const m = { x: Math.round(Math.cos(a) * 1000), y: Math.round(Math.sin(a) * 1000), p: Math.max(1, Math.min(100, Math.round(c.p))) };
@@ -198,7 +218,7 @@
       if (c.c) m.c = [Math.round(c.c[0] * 10), Math.round(c.c[1] * 10)];
       return m;
     };
-    if (level === 0 && rng.chance(0.25)) return toMove(rng.pick(cands));
+    if (level === 0 && rng.chance(Math.min(1, 0.25 * tn(s, 'err')))) return toMove(rng.pick(cands));
     let best = null, bv = -Infinity;
     for (const c of cands) {
       if (best && performance.now() > deadline) break;
@@ -251,6 +271,8 @@
     players: { min: 2, max: 2 },
     undo: true,
     rules,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }],
     art: (function () {
       const K = '#231F2A', O = `stroke="${K}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
       const ball = (cx, cy, c, stripe) => `<circle cx="${cx}" cy="${cy}" r="5" fill="${stripe ? '#FBF6EA' : c}" ${O}/>`
@@ -383,7 +405,8 @@
           g.fillStyle = '#F6EBD3';
           for (let i = 1; i < 8; i++) { if (i === 4) continue; const p1 = toC(i * 25, -4.8), p2 = toC(i * 25, TH + 4.8); circle(p1[0], p1[1], 1.6, '#F6EBD3'); circle(p2[0], p2[1], 1.6, '#F6EBD3'); }
           for (let i = 1; i < 4; i++) { const p1 = toC(-4.8, i * 25), p2 = toC(TW + 4.8, i * 25); circle(p1[0], p1[1], 1.6, '#F6EBD3'); circle(p2[0], p2[1], 1.6, '#F6EBD3'); }
-          POCKETS.forEach((P) => { const c = toC(P[0], P[1]); circle(c[0], c[1], P[2] * K * 0.95 + 1, '#231F2A'); circle(c[0], c[1], P[2] * K * 0.95 - 2, '#0F0D12'); });
+          const pk = tn(state, 'pocket');
+          POCKETS.forEach((P) => { const c = toC(P[0], P[1]); circle(c[0], c[1], P[2] * pk * K * 0.95 + 1, '#231F2A'); circle(c[0], c[1], P[2] * pk * K * 0.95 - 2, '#0F0D12'); });
         }
         function drawBall(id, x, y) {
           const [cx, cy] = toC(x, y), r = R * K;
@@ -491,7 +514,7 @@
           if (move.c != null && from.hand) b[0] = [move.c[0] / 10, move.c[1] / 10];
           if (!b[0]) b[0] = respot(b, SPOT);
           const frames = [];
-          simulate(b, move.x, move.y, move.p, (st, x, y, on) => { if (st % 3 === 0) frames.push(x.map((v, i) => (on[i] ? [v, y[i]] : null))); });
+          simulate(b, move.x, move.y, move.p, (st, x, y, on) => { if (st % 3 === 0) frames.push(x.map((v, i) => (on[i] ? [v, y[i]] : null))); }, from);
           let i = 0, lastPot = frames[0] ? frames[0].filter(Boolean).length : 0;
           ctx.sfx.tap();
           anim = ctx.loop(() => {

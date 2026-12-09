@@ -39,6 +39,15 @@
     [[5, 8, 'std'], [6, 8, 'diag'], [6, 6, 'tri'], [6, 11, 'std'], [7, 10, 'diag'], [6, 8, 'tri'], [7, 14, 'std'], [7, 12, 'diag'], [7, 9, 'tri'], [7, 16, 'std']].forEach(([n, p, v]) => add(n, p, v, { limit: Math.round(p * 1.5) + 2 }));
     return out;
   })();
+  /* Sandbox values (docs/game-contract.md, "Tune"). The size is an offset on the variant's board (5×5, or 7×7 for the big
+     one), kept between 3×3 and 9×9 so it fits a phone. The scramble is made by taps, so every board stays solvable. */
+  const sign = (v) => (v > 0 ? '+' + v : String(v));
+  const TUNE = [
+    { key: 'size', name: T('Board size', 'Bordgrootte'), desc: T('Rows and columns more or fewer than the variant (3×3 to 9×9).', 'Rijen en kolommen meer of minder dan de variant (3×3 tot 9×9).'), min: -2, max: 2, step: 1, def: 0, restart: true, fmt: sign },
+    { key: 'mess', name: T('Scramble', 'Door elkaar'), desc: T('How many taps mix up the board, compared with the level.', 'Hoeveel tikken het bord door elkaar gooien, vergeleken met het niveau.'), min: 0.2, max: 3, step: 0.1, def: 1, restart: true, fmt: (v) => Math.round(v * 100) + '%' },
+    { key: 'wrap', name: T('Wrap around', 'Rondom'), desc: T('A tap at the edge also switches the lights on the other side.', 'Een tik aan de rand schakelt ook de lampen aan de overkant.'), min: 0, max: 1, step: 1, def: 0, restart: true, fmt: (v) => (v ? T('On', 'Aan') : T('Off', 'Uit')) },
+    { key: 'limit', name: T('Move limit', 'Zettenlimiet'), desc: T('At most this many moves, or no limit.', 'Hoogstens zoveel zetten, of geen limiet.'), min: 0, max: 60, step: 1, def: 0, restart: true, fmt: (v) => (v ? String(v) : T('None', 'Geen')) },
+  ];
   const VNAME = { std: '', diag: T(' diagonal', ' schuin'), tri: T(' with three states', ' met drie standen') };
 
   /* ---------- Make: a board of your own (js/core/creator.js) ----------
@@ -210,7 +219,9 @@
   App.register({
     id: 'lights-out', name: T('Lights Out', 'Lichtjes uit'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the scramble, a move limit and lights that wrap around.', 'Zandbak: speel met de bordgrootte, het husselen, een zettenlimiet en lampen die rondom doorlopen.') }],
+    tune: TUNE,
     desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
     daily: true,
@@ -265,13 +276,22 @@
       const lvl = made ? -1 : isLevel ? 1 : ctx.option('lvl', 1);
       const v = made ? made.kind : isLevel ? lvOpt(ctx, 'var', 'std') : vOpt(ctx, 'var', 'std');
       const kind = v === 'big' ? 'std' : v;
-      const n = made ? made.n : isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
-      const presses = made ? made.par : isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
-      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : 0;
+      const free = !made && !isLevel; // the Sandbox values only apply to a normal round
+      const n0 = made ? made.n : isLevel ? lvOpt(ctx, 'n', 5) : v === 'big' ? 7 : 5;
+      const n = free ? Math.min(9, Math.max(3, n0 + ctx.tune('size'))) : n0;
+      const presses0 = made ? made.par : isLevel ? lvOpt(ctx, 'presses', 5) : v === 'big' ? [10, 16, 24][lvl] : [5, 9, 14][lvl];
+      // more or fewer scramble taps, and as many more as the board has more squares
+      const presses = free ? Math.max(1, Math.min(n * n, Math.round(presses0 * ctx.tune('mess') * (n * n) / (n0 * n0)))) : presses0;
+      const limit = made ? 0 : isLevel ? lvOpt(ctx, 'limit', 0) : ctx.tune('limit');
+      const wrap = free && !!ctx.tune('wrap');
       const mod = kind === 'tri' ? 3 : 2;
       const dirs = kind === 'diag' ? [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]] : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
       const g = Array(n * n).fill(0);
-      const flip = (i, d) => { const r = (i / n) | 0, c = i % n; dirs.forEach(([dr, dc]) => { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] = (g[rr * n + cc] + (d || 1)) % mod; }); };
+      const flip = (i, d) => { const r = (i / n) | 0, c = i % n; dirs.forEach(([dr, dc]) => {
+        let rr = r + dr, cc = c + dc;
+        if (wrap) { rr = (rr + n) % n; cc = (cc + n) % n; } // the scramble uses the same taps, so a wrapped board stays solvable
+        if (rr >= 0 && rr < n && cc >= 0 && cc < n) g[rr * n + cc] = (g[rr * n + cc] + (d || 1)) % mod;
+      }); };
       if (made) made.g.forEach((x, i) => { g[i] = x; });
       else {
         // scramble: tap 'in reverse', so exactly the same taps turn the board off again
@@ -298,7 +318,7 @@
           ctx.finish({ win: false, score: moves, data, title: T('Out of moves', 'Zetten op'), text: T('You had at most ' + limit + ' moves. Try again.', 'Je had maximaal ' + limit + ' zetten. Probeer het nog eens.'), stats: [[T('Moves', 'Zetten'), moves], [T('Still on', 'Nog aan'), g.filter(Boolean).length]] });
         }
       }
-      const legend = kind === 'tri' ? T('Off, yellow, red and off again: each tap moves the lights one step on.', 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.') : kind === 'diag' ? T('A tap toggles the light and its diagonal neighbours.', 'Een tik schakelt de lamp en zijn schuine buren.') : null;
+      const legend = wrap ? T('The edges wrap around: a tap at the edge also switches the lights on the other side.', 'De randen lopen rond: een tik aan de rand schakelt ook de lampen aan de overkant.') : kind === 'tri' ? T('Off, yellow, red and off again: each tap moves the lights one step on.', 'Uit, geel, rood en weer uit: elke tik zet de lampen één stand verder.') : kind === 'diag' ? T('A tap toggles the light and its diagonal neighbours.', 'Een tik schakelt de lamp en zijn schuine buren.') : null;
       root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', board, legend ? h('div', { class: 'lo-legend' }, legend) : '');
       render();
     },

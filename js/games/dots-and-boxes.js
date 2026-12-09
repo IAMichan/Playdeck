@@ -21,21 +21,34 @@
   const valOf = (s, k) => (s.val ? s.val[k] : 1);
   const RULES = ['normal', 'gold', 'noextra'];
 
+  /* Sandbox values (tune, docs/game-contract.md). The rules are pure, so setup uses them (the golden boxes) and copies
+     the computer's into the state (s.tn); a state without them (At your pace replays, older saves) plays with the defaults. */
+  const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
+  const TUNE = [
+    { key: 'gold', name: T('Golden box value', 'Waarde gouden vakje'), desc: T('Points for a golden box (with Golden boxes).', 'Punten voor een gouden vakje (bij Gouden vakjes).'), min: 2, max: 10, step: 1, def: 3, restart: true },
+    { key: 'golds', name: T('Number of golden boxes', 'Aantal gouden vakjes'), desc: T('With Golden boxes. They never lie side by side, so there is a limit.', 'Bij Gouden vakjes. Ze liggen nooit naast elkaar, dus er is een grens.'), min: 0.5, max: 3, step: 0.25, def: 1, restart: true, fmt: pct(1) },
+    { key: 'err', name: T('Computer mistakes', 'Fouten van de computer'), desc: T('How often the computer plays a careless move. Above 100% even the hard computer slips up.', 'Hoe vaak de computer een slordige zet doet. Boven 100% vergist zelfs de moeilijke computer zich.'), min: 0, max: 2.5, step: 0.1, def: 1, restart: true, fmt: pct(1) },
+  ];
+  const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
+  const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
+  const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
+
   const rules = {
     setup: (rng, o, np) => {
       const n = [3, 4, 5, 6, 7].includes(+(o && o.size)) ? +o.size : 4, g = G(n);
       const rule = RULES.includes(o && o.rule) ? o.rule : 'normal';
-      const s = { n, np: np || 2, rule, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0 };
+      const tune = tuneOf(o);
+      const s = { n, np: np || 2, rule, lines: Array(g.L).fill(null), boxes: Array(n * n).fill(null), turn: 0, tn: { err: tune.err } };
       if (rule === 'gold') {
         // a few golden boxes worth 3 points, preferably not adjacent
         s.val = Array(n * n).fill(1);
-        const want = Math.max(2, Math.round((n * n) / 6));
+        const want = Math.max(2, Math.round(((n * n) / 6) * tune.golds));
         const order = rng.shuffle(Array.from({ length: n * n }, (_, k) => k));
         for (const k of order) {
           if (s.val.filter((v) => v > 1).length >= want) break;
           const r = Math.floor(k / n), c = k % n;
           const near = [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].some(([rr, cc]) => rr >= 0 && rr < n && cc >= 0 && cc < n && s.val[rr * n + cc] > 1);
-          if (!near) s.val[k] = 3;
+          if (!near) s.val[k] = tune.gold;
         }
       }
       return s;
@@ -48,6 +61,7 @@
       for (const k of g.lineBoxes[l]) if (g.boxLines[k].every((x) => lines[x] != null)) { boxes[k] = s.turn; closed++; }
       const out = { n: s.n, np: s.np, rule: s.rule, lines, boxes, turn: closed && s.rule !== 'noextra' ? s.turn : (s.turn + 1) % s.np };
       if (s.val) out.val = s.val;
+      if (s.tn) out.tn = s.tn;
       return out;
     },
     result(s) {
@@ -63,9 +77,13 @@
       const gain = (l) => g.lineBoxes[l].reduce((a, k) => a + (sides(s, g, k) === 3 ? valOf(s, k) : 0), 0);
       const closing = free.filter((l) => gain(l) > 0);
       const safe = free.filter((l) => g.lineBoxes[l].every((k) => sides(s, g, k) < 2));
+      // Sandbox: err scales the chance of a careless move (1 in the real game: the same draws)
+      const e = tn(s, 'err');
+      if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(free);
       if (level === 0) {
-        if (closing.length && rng.chance(0.6)) return rng.pick(closing);
-        if (safe.length && rng.chance(0.6)) return rng.pick(safe);
+        const p = Math.max(0, 1 - 0.4 * e); // 0.6
+        if (closing.length && rng.chance(p)) return rng.pick(closing);
+        if (safe.length && rng.chance(p)) return rng.pick(safe);
         return rng.pick(free);
       }
       if (closing.length) {
@@ -81,7 +99,7 @@
         }
         return rng.pick(safe);
       }
-      if (level === 1 && rng.chance(0.4)) return rng.pick(free);
+      if (level === 1 && rng.chance(Math.min(1, 0.4 * e))) return rng.pick(free);
       // give away the smallest chain: count how many (points) the other then takes in a row
       let best = [], bc = Infinity;
       for (const l of free) {
@@ -163,6 +181,8 @@
       { key: 'rule', label: T('Rules', 'Regels'), choices: [['normal', T('Normal', 'Gewoon')], ['gold', T('Golden boxes', 'Gouden vakjes')], ['noextra', T('No extra turn', 'Geen extra beurt')]], def: 'normal' },
     ],
     levels,
+    tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the value and number of golden boxes and the computer\'s mistakes.', 'Zandbak: speel met de waarde en het aantal gouden vakjes en de fouten van de computer.') }],
     achievements: [
       { id: 'gold', name: T('Gold digger', 'Goudzoeker'), desc: T('Take three golden boxes in one game.', 'Pak drie gouden vakjes in één potje.'), icon: 'starFill', test: (e) => !!(e.data && e.data.gold >= 3) },
       { id: 'chain', name: T('Chain reaction', 'Kettingreactie'), desc: T('Close five boxes in a row in one turn.', 'Sluit vijf vakjes achter elkaar in één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.run >= 5) },

@@ -232,8 +232,16 @@
     };
   }
   /** Points for the guesser: 30 to 100, more when it's quicker. Drawer: 40 when someone gets it. */
-  const guessPts = (left, total) => 30 + Math.round((70 * left) / total / 5) * 5;
+  const guessPts = (left, total, base = 30, quick = 70) => base + Math.round((quick * left) / total / 5) * 5;
   const DRAWER_PTS = 40;
+  /* Sandbox values (docs/game-contract.md): only for playing together on one device (two devices always get the
+     defaults, so both keep the same score). Read when they are used, so a change counts from the next word on. */
+  const TUNE = [
+    { key: 'choices', name: T('Words to choose from', 'Woorden om uit te kiezen'), min: 1, max: 6, step: 1, def: 3 },
+    { key: 'base', name: T('Points for guessing', 'Punten voor raden'), desc: T('What a correct guess is always worth.', 'Wat goed raden altijd oplevert.'), min: 0, max: 100, step: 5, def: 30 },
+    { key: 'quick', name: T('Speed bonus', 'Snelheidsbonus'), desc: T('Extra for guessing quickly: all of it straight away, nothing at the end.', 'Extra voor snel raden: alles meteen, niets aan het eind.'), min: 0, max: 200, step: 5, def: 70 },
+    { key: 'drawer', name: T('Points for the drawer', 'Punten voor de tekenaar'), desc: T('When someone guesses the drawing.', 'Als iemand de tekening raadt.'), min: 0, max: 100, step: 5, def: DRAWER_PTS },
+  ];
 
   /* ---------- Make: a word list of your own (js/core/creator.js) ----------
      The check is 'valid': the words are the creation. The editor: add, paste a list (one per line), edit, reorder, remove. */
@@ -416,7 +424,9 @@
   App.register({
     id: 'draw-guess',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the words to choose from and the points, together on one device.', 'Zandbak: speel met de woorden om uit te kiezen en de punten, samen op één toestel.') }],
+    tune: TUNE,
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',
     surprise: false, // needs at least two players: not for 'Surprise me'
@@ -523,10 +533,11 @@
         }
         function choose() {
           if (opts.parentNode) opts.remove();
+          const nc = ctx.tune('choices');
           let list = words(LVL).filter((w) => !used.has(w));
-          if (list.length < 3) { used.clear(); list = words(LVL).slice(); } // a short list of your own: start over
+          if (list.length < nc) { used.clear(); list = words(LVL).slice(); } // a short list of your own: start over
           const choices = [];
-          while (choices.length < 3 && list.length) choices.push(list.splice(ctx.rand(list.length), 1)[0]);
+          while (choices.length < nc && list.length) choices.push(list.splice(ctx.rand(list.length), 1)[0]);
           stage.textContent = '';
           stage.appendChild(h('div', { class: 'dg-card' },
             h('h3', null, T('Pick a word to draw', 'Kies een woord om te tekenen')),
@@ -562,10 +573,10 @@
             const d = drawer();
             drew[d]++;
             if (i >= 0) {
-              const g = guessPts(clk.left, TIME);
-              pts[i] += g; pts[d] += DRAWER_PTS; got[i]++;
+              const g = guessPts(clk.left, TIME, ctx.tune('base'), ctx.tune('quick')), dp = ctx.tune('drawer');
+              pts[i] += g; pts[d] += dp; got[i]++;
               ctx.sfx.good();
-              ctx.toast(players[i].name + ' +' + g + ' · ' + players[d].name + ' +' + DRAWER_PTS);
+              ctx.toast(players[i].name + ' +' + g + ' · ' + players[d].name + ' +' + dp);
             } else ctx.sfx.tap();
             turn++;
             if (turn >= total) return end();

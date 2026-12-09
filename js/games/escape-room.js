@@ -777,6 +777,14 @@
     `,
   };
 
+  /* Feel settings only (App.tune, docs/game-contract.md): this game is played with other devices, so it has no Sandbox.
+     Both only change what this device shows or does with news everyone also finds in the log. */
+  const pct = (v) => Math.round(v * 100) + '%';
+  const TUNE = [
+    { key: 'read', name: T('Message time', 'Tijd voor berichten'), desc: T('How long news (opened locks, sabotage, wrong codes) stays on screen.', 'Hoe lang nieuws (geopende sloten, sabotage, foute codes) in beeld blijft.'), min: 0.5, max: 3, step: 0.25, def: 1, feel: true, fmt: pct },
+    { key: 'buzz', name: T('Vibration', 'Trillen'), desc: T('How long the phone buzzes with news and buttons. 0% is off.', 'Hoe lang de telefoon trilt bij nieuws en knoppen. 0% is uit.'), min: 0, max: 2, step: 0.25, def: 1, feel: true, fmt: pct },
+  ];
+
   /* ---------- the game ---------- */
   App.register({
     id: 'escape-room',
@@ -784,7 +792,9 @@
     changes: [
       { by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-08', what: T('Upgraded lobby with unified Online & Nearby room engine, join QR code and live reconnect status', 'Lobby vernieuwd met uniforme Online- & Dichtbij-kamer, scanbare QR-code en verbindingsstatus') },
+      { by: 'IAMichan', date: '2026-12-09', what: T('Under the gear: how long messages stay on screen and how strongly the phone vibrates.', 'Onder het tandwiel: hoe lang berichten in beeld blijven en hoe sterk de telefoon trilt.') },
     ],
+    tune: TUNE,
     name: T('Escape room', 'Escaperoom'),
     cat: 'logic',
     online: true, setup: true,
@@ -826,6 +836,9 @@
   });
 
   function mount(root, ctx) {
+    /** Vibrate as the feel setting says: the buzzes (not the pauses) scaled, nothing at 0. */
+    const buzz = (p) => { const k = ctx.tune('buzz'); if (k) App.vibrate(Array.isArray(p) ? p.map((x, i) => (i % 2 ? x : Math.max(1, Math.round(x * k)))) : Math.max(1, Math.round(p * k))); };
+    const readMs = (ms) => Math.round(ms * ctx.tune('read'));
     let game = null; // { W, seat, sab, players, host?, D, traces }
     let activeRoom = null;
     let stageEl = null;
@@ -1107,8 +1120,8 @@
     function onPrivate(m) {
       if (m.k === 'trace') {
         game.traces.push(m.c);
-        App.sfx.good(); App.vibrate([10, 30, 10]);
-        App.toast(h('span', { class: 'er-toast' }, icon('radar'), T('Sensor log: ', 'Sensorlog: ') + name(m.c) + T(' is not the saboteur', ' is niet de saboteur')), 4000);
+        App.sfx.good(); buzz([10, 30, 10]);
+        App.toast(h('span', { class: 'er-toast' }, icon('radar'), T('Sensor log: ', 'Sensorlog: ') + name(m.c) + T(' is not the saboteur', ' is niet de saboteur')), readMs(4000));
         renderGear(true);
       }
     }
@@ -1150,12 +1163,12 @@
     const logEl = (e, cls) => { const [ic, text] = logLine(e); return h('span', { class: cls || 'er-toast' }, icon(ic), text); };
     function news(e) {
       const k = e[1];
-      if (k === 'ok') { App.sfx.good(); App.vibrate([10, 40, 10]); }
-      else if (k === 'sab') { App.sfx.bad(); App.vibrate([60, 40, 60]); }
-      else if (k === 'bad' || k === 'fbad' || k === 'sbad' || k === 'cool') { App.sfx.bad(); App.vibrate(30); }
-      else if (k === 'meet') { App.sfx.tap(); App.vibrate([30, 30, 30]); }
+      if (k === 'ok') { App.sfx.good(); buzz([10, 40, 10]); }
+      else if (k === 'sab') { App.sfx.bad(); buzz([60, 40, 60]); }
+      else if (k === 'bad' || k === 'fbad' || k === 'sbad' || k === 'cool') { App.sfx.bad(); buzz(30); }
+      else if (k === 'meet') { App.sfx.tap(); buzz([30, 30, 30]); }
       else if (k === 'ej') { if (e[3]) App.sfx.win(); else App.sfx.bad(); }
-      App.toast(logEl(e), 3000);
+      App.toast(logEl(e), readMs(3000));
     }
 
     function tickView() {
@@ -1424,7 +1437,7 @@
           const p = D.sq[L.i] || 0, dl = D.sqd && D.sqd[L.i];
           return h('div', { class: 'er-console' + (blocked ? ' off' : '') },
             h('div', { class: 'er-prog' }, L.seq.map((_, i) => h('i', { class: i < p ? 'on' : '' })), dl ? h('small', null, icon('hourglass'), Math.max(0, Math.ceil(dl - t)) + ' s') : null),
-            h('div', { class: 'er-btns' }, o.glyphs.map((g) => h('button', { class: 'er-gb', disabled: blocked, 'aria-label': GL[g][1], onclick: () => { App.sfx.tap(); App.vibrate(6); send({ a: 'btn', l: L.i, g }); } }, glyph(g, true), h('small', null, GL[g][1])))),
+            h('div', { class: 'er-btns' }, o.glyphs.map((g) => h('button', { class: 'er-gb', disabled: blocked, 'aria-label': GL[g][1], onclick: () => { App.sfx.tap(); buzz(6); send({ a: 'btn', l: L.i, g }); } }, glyph(g, true), h('small', null, GL[g][1])))),
             h('p', { class: 'er-note' }, T(`The ${L.seq.length} symbols are spread over consoles in ${new Set(Object.values(L.where)).size} rooms. One wrong press and it starts over.`, `De ${L.seq.length} symbolen zitten verspreid over consoles in ${new Set(Object.values(L.where)).size} kamers. Eén verkeerde druk en het begint opnieuw.`) + (L.timed ? ' ' + T(`After the first symbol you have ${L.timed} s.`, `Na het eerste symbool heb je ${L.timed} s.`) : '')));
         }
         case 'lever': {
@@ -1440,7 +1453,7 @@
           };
           btn.addEventListener('pointerdown', (e) => {
             e.preventDefault();
-            App.vibrate(10); V.holding = L.i; btn.classList.add('on');
+            buzz(10); V.holding = L.i; btn.classList.add('on');
             send({ a: 'hold', l: L.i, n: o.n, on: true });
             window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
           });
