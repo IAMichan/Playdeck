@@ -166,7 +166,10 @@
     const step = t.step || (t.max - t.min) / 100;
     const input = h('input', { type: 'range', id, min: t.min, max: t.max, step, value: v0, 'data-key': t.key });
     const reset = h('button', { type: 'button', class: 'tune-reset', hidden: v0 === t.def, title: T('Back to standard', 'Terug naar standaard'), 'aria-label': T('Back to standard: ', 'Terug naar standaard: ') + t.name }, App.icon('undo'));
-    const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; };
+    // how far along the slider is (0 to 1): the track is filled up to the thumb (--p in css/shell.css)
+    const fill = (v) => input.style.setProperty('--p', String(Math.max(0, Math.min(1, (v - t.min) / (t.max - t.min || 1)))));
+    const show = (v) => { out.textContent = App.tune.label(t, v); reset.hidden = v === t.def; fill(v); };
+    fill(v0);
     let dirty = false;
     input.addEventListener('input', () => { show(App.tune.set(game, t, where, input.value)); dirty = true; });
     const commit = () => { if (dirty && t.restart) S.remount(true); dirty = false; };
@@ -192,37 +195,63 @@
       h('div', { class: 'row' }, all, h('button', { class: 'btn sm', type: 'button', onclick: () => S.go('#/' + game.id) }, App.icon('back'), T('Normal game', 'Normaal spel'))));
   };
 
+  /* ---------- rows in a game's Settings dialog (the same toy menu as the Studio's ⋯ menu) ---------- */
+  const CHEV_R = '<path d="M9.5 6l6 6-6 6"/>';
+  /** One row: an outlined icon tile, a name with an optional line below it, and on the right a chevron
+      (it opens something) or, with pressed set, a switch (a toggle button with aria-pressed). */
+  S.gsRow = function (o) {
+    const b = h('button', { type: 'button', class: 'gs-row' + (o.cls ? ' ' + o.cls : ''), 'aria-pressed': o.pressed == null ? null : String(!!o.pressed), onclick: o.onclick },
+      h('span', { class: 'gs-ri', 'aria-hidden': 'true' }, typeof o.icon === 'string' ? App.icon(o.icon) : o.icon),
+      h('span', { class: 'gs-rl' }, h('b', null, o.label), o.sub ? h('small', null, o.sub) : null),
+      o.pressed == null ? App.svg(CHEV_R, 'gs-rc') : h('span', { class: 'gs-sw', 'aria-hidden': 'true' }));
+    return b;
+  };
+  /** A labelled group of rows in one outlined box; nothing when it has no rows. */
+  S.gsGroup = function (label, rows, cls) {
+    rows = [].concat(rows || []).flat().filter(Boolean);
+    return rows.length ? h('section', { class: 'gs-sec' + (cls ? ' ' + cls : ''), 'aria-label': label },
+      h('span', { class: 'opt-label' }, label), h('div', { class: 'gs-menu' }, rows)) : null;
+  };
+
   /** Settings of a game, behind the gear at the top: each setting as a group of buttons (all options
-      visible at once; a choice restarts the game, which closes the dialog), then who made the game and
+      visible at once; a choice restarts the game, which closes the dialog), the feel sliders, then rows
+      grouped as in the app's own menus (ways to play, more, screen), and who made the game and
       everyone who changed it since (S.gameCredits). */
   S.openGameOptions = function (game, stage) {
     const choices = [];
     const cur = S.current(), inSandbox = !!(cur && cur.game === game && cur.session.sandbox);
     const feel = App.tune.items(game).filter((t) => t.feel);
     if (stage) optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
-    App.modal((close) => [
-      h('div', { class: 'gs-head' }, S.gameIcon(game), h('div', null, h('h2', null, game.name), h('small', null, T('Settings', 'Instellingen')))),
-      choices.length ? [
-        h('p', { class: 'sub' }, T('Changing a setting starts a new game.', 'Een andere keuze start een nieuw potje.')),
-        h('div', { class: 'opt-list' }, choices.map((c) => h('div', { class: 'opt-group', role: 'group', 'aria-label': c.dataset.label || null },
-          c.dataset.label ? h('span', { class: 'opt-label' }, c.dataset.label) : null,
-          h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
-            onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
-      ] : null,
-      // in the Sandbox its own panel shows every value; elsewhere the feel settings, which count everywhere
-      feel.length && !inSandbox ? h('div', { class: 'tune-list gs-feel', role: 'group', 'aria-label': T('Feel', 'Gevoel') },
-        h('span', { class: 'opt-label' }, T('Feel', 'Gevoel')), feel.map((t) => S.tuneSlider(game, t, 'feel'))) : null,
-      App.tune.hasSandbox(game) && !inSandbox ? h('div', { class: 'gs-sandbox' },
-        h('button', { class: 'btn', onclick: () => { close(); S.go('#/' + game.id + '/sandbox'); } }, App.icon('flask'), T('Sandbox', 'Zandbak')),
-        h('small', null, T('Change how the game works, just to try. Records, XP and achievements don\'t count there.', 'Verander hoe het spel werkt, gewoon om te proberen. Records, XP en prestaties tellen daar niet.'))) : null,
-      App.creator && App.creator.has(game) ? h('div', { class: 'gs-make' },
-        h('button', { class: 'btn', onclick: () => { close(); S.go('#/make/' + game.id); } }, App.icon('pencil'), T('Make your own', 'Maak je eigen')),
-        h('button', { class: 'btn', onclick: () => { close(); S.go('#/gallery/' + game.id); } }, App.icon('globe'), T('Gallery', 'Galerij'))) : null,
-      S.gameOptionsExtra ? S.gameOptionsExtra(game, close) : null, // Zen and statistics: js/shell/assist.js
-      S.gameDisplay ? S.gameDisplay() : null,
-      S.gameCredits ? S.gameCredits(game) : null,
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
-    ], { wide: true });
+    App.modal((close) => {
+      const extra = S.gameOptionsExtra ? S.gameOptionsExtra(game, close) : { play: [], more: [] }; // Zen and statistics: js/shell/assist.js
+      const go = (hash) => () => { close(); S.go(hash); };
+      const make = App.creator && App.creator.has(game);
+      return [
+        h('div', { class: 'gs-head' }, S.gameIcon(game), h('div', null, h('h2', null, game.name), h('small', null, T('Settings', 'Instellingen')))),
+        choices.length ? h('div', { class: 'gs-opts' },
+          h('div', { class: 'opt-list' }, choices.map((c) => h('div', { class: 'opt-group', role: 'group', 'aria-label': c.dataset.label || null },
+            c.dataset.label ? h('span', { class: 'opt-label' }, c.dataset.label) : null,
+            h('div', { class: 'opt-pills' }, c.options.map(([v, label]) => h('button', { type: 'button', class: v === c.value ? 'on' : '', 'aria-pressed': String(v === c.value),
+              onclick: () => { if (v === c.value) return; close(); c.choose(v); } }, label)))))),
+          h('p', { class: 'gs-note' }, App.icon('restart'), T('Changing a setting starts a new game.', 'Een andere keuze start een nieuw potje.'))) : null,
+        // in the Sandbox its own panel shows every value; elsewhere the feel settings, which count everywhere
+        feel.length && !inSandbox ? h('section', { class: 'gs-sec gs-feel', 'aria-label': T('Feel', 'Gevoel') },
+          h('span', { class: 'opt-label' }, T('Feel', 'Gevoel')), h('div', { class: 'tune-list gs-box' }, feel.map((t) => S.tuneSlider(game, t, 'feel')))) : null,
+        S.gsGroup(T('Ways to play', 'Speelwijze'), [
+          ...extra.play,
+          App.tune.hasSandbox(game) && !inSandbox ? S.gsRow({ icon: 'flask', label: T('Sandbox', 'Zandbak'),
+            sub: T('Play with the rules; records and XP don\'t count', 'Speel met de regels; records en XP tellen niet'), onclick: go('#/' + game.id + '/sandbox') }) : null,
+        ]),
+        S.gsGroup(T('More', 'Meer'), [
+          ...extra.more,
+          make ? S.gsRow({ icon: 'pencil', label: T('Make your own', 'Maak je eigen'), sub: T('Build your own version and share it', 'Bouw je eigen versie en deel die'), onclick: go('#/make/' + game.id) }) : null,
+          make ? S.gsRow({ icon: 'globe', label: T('Gallery', 'Galerij'), sub: T('Play what others made', 'Speel wat anderen maakten'), onclick: go('#/gallery/' + game.id) }) : null,
+        ]),
+        S.gameDisplay ? S.gameDisplay() : null,
+        S.gameCredits ? S.gameCredits(game) : null,
+        h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
+      ];
+    }, { wide: true });
   };
 
   /** Bar above the game showing which mode you are playing in. */

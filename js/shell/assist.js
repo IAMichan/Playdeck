@@ -132,17 +132,25 @@
     h('span', null, h('b', null, 'Zen'), T(' · no clock, no losing, no records. Take your time.', ' · geen klok, niet verliezen, geen records. Neem de tijd.')),
     h('button', { class: 'btn sm', onclick: () => S.zen.set(game, false) }, T('Leave Zen', 'Zen uit')));
 
-  /** Extra rows in a game's settings (gear): Zen, sounds in Zen and the game's statistics. */
+  /** Extra rows in a game's settings (gear), as rows for S.openGameOptions (js/shell/view.js):
+      play holds Zen and sounds in Zen, more the game's statistics. */
   S.gameOptionsExtra = function (game, close) {
     const cur = S.current && S.current();
     const zenHere = S.zen.available(game, cur && cur.game.id === game.id ? cur.session : null);
-    const toggle = (label, sub, checked, onChange) => {
-      const input = h('input', { type: 'checkbox', role: 'switch', checked, onchange: () => onChange(input.checked) });
-      return h('label', { class: 'toggle zen-toggle' }, input, h('i'), h('span', null, h('b', null, label), sub ? h('small', null, sub) : null));
+    const zenOn = S.zen.on(game);
+    const flip = (onChange) => function () { const on = this.getAttribute('aria-pressed') !== 'true'; this.setAttribute('aria-pressed', String(on)); onChange(on); };
+    return {
+      play: [
+        zenHere ? S.gsRow({ icon: '<path d="M5 19c0-8.5 5.5-14 14-14 0 8.5-5.5 14-14 14z"/><path d="M5 19l8-8"/>', cls: 'gs-zen', label: T('Zen mode', 'Zen-modus'), pressed: zenOn,
+          sub: T('No clock, no losing, no records: just play. Starts a new round.', 'Geen klok, niet verliezen, geen records: gewoon spelen. Start een nieuw potje.'),
+          onclick: flip((on) => { close(); S.zen.set(game, on); }) }) : null,
+        zenHere && zenOn ? S.gsRow({ icon: 'volume', label: T('Sounds in Zen', 'Geluid in Zen'), pressed: !!App.store.get('zenSound', false),
+          onclick: flip((on) => App.store.set('zenSound', on)) }) : null,
+      ],
+      more: [
+        S.gsRow({ icon: 'chart', cls: 'gs-stats', label: T('Statistics', 'Statistieken'), sub: T('Your rounds, records and progress', 'Je potjes, records en voortgang'),
+          onclick: () => { close(); S.go('#/stats/' + game.id); } }),
+      ],
     };
-    return h('div', { class: 'gs-extra' },
-      zenHere ? toggle(T('Zen mode', 'Zen-modus'), T('No clock, no losing, no records: just play. Starts a new round.', 'Geen klok, niet verliezen, geen records: gewoon spelen. Start een nieuw potje.'), S.zen.on(game), (on) => { close(); S.zen.set(game, on); }) : null,
-      zenHere && S.zen.on(game) ? toggle(T('Sounds in Zen', 'Geluid in Zen'), null, !!App.store.get('zenSound', false), (on) => App.store.set('zenSound', on)) : null,
-      h('button', { class: 'btn gs-stats', onclick: () => { close(); S.go('#/stats/' + game.id); } }, icon('chart'), T('Statistics', 'Statistieken')));
   };
 })(window.App);

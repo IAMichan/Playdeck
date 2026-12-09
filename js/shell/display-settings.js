@@ -94,18 +94,20 @@
   S.gameDisplay = function () {
     const fs = FS.supported(), wk = App.wake.supported();
     if (!fs && !wk) return null;
-    const fsBtn = fs ? h('button', { type: 'button', class: 'btn gd-fs', 'aria-pressed': String(FS.active()), onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } },
-      App.svg(ICON_ENTER), FS.active() ? T('Exit full screen', 'Volledig scherm sluiten') : T('Full screen', 'Volledig scherm')) : null;
-    const wkLabel = h('span'), wkPaint = () => {
-      const on = D.get().wake;
-      wkBtn.setAttribute('aria-pressed', String(on));
-      wkBtn.firstChild.replaceWith(wakeIcon(on));
-      wkLabel.textContent = on ? T('Screen stays on', 'Scherm blijft aan') : T('Screen may dim', 'Scherm mag dimmen');
-    };
-    const wkBtn = wk ? h('button', { type: 'button', class: 'btn gd-wake', 'aria-label': T('Keep screen on', 'Scherm aan houden'), onclick: () => { D.set({ wake: !D.get().wake }); wkPaint(); } },
-      wakeIcon(false), wkLabel) : null;
-    if (wkBtn) wkPaint();
-    return h('div', { class: 'gs-display', role: 'group', 'aria-label': T('Screen', 'Scherm') }, fsBtn, wkBtn);
+    const fsBtn = fs ? S.gsRow({ icon: ICON_ENTER, cls: 'gd-fs', label: T('Full screen', 'Volledig scherm'), pressed: FS.active(),
+      onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } }) : null;
+    // the row says which it is: a steaming or a cold cup, and the state under the name (as the button in the top bar)
+    const wkState = (on) => (on ? T('Screen stays on', 'Scherm blijft aan') : T('Screen may dim', 'Scherm mag dimmen'));
+    const wkBtn = wk ? S.gsRow({ icon: wakeIcon(D.get().wake), cls: 'gd-wake', label: T('Keep screen on', 'Scherm aan houden'), pressed: D.get().wake,
+      sub: wkState(D.get().wake),
+      onclick: () => {
+        D.set({ wake: !D.get().wake });
+        const on = D.get().wake;
+        wkBtn.setAttribute('aria-pressed', String(on));
+        wkBtn.querySelector('.gs-ri').replaceChildren(wakeIcon(on));
+        wkBtn.querySelector('.gs-rl small').textContent = wkState(on);
+      } }) : null;
+    return S.gsGroup(T('Screen', 'Scherm'), [fsBtn, wkBtn], 'gs-display');
   };
 
   /* ---------- the group in Settings (js/shell/settings.js) ---------- */

@@ -67,9 +67,4 @@
 .zen-banner { background: color-mix(in srgb, var(--c-words) 14%, var(--surface)); }
 body:has(.stage.zen) { background-color: color-mix(in srgb, var(--c-words) 7%, var(--bg)); }
 .zen-note { color: var(--c-words); font-weight: 650; }
-.gs-extra { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
-.zen-toggle { align-items: flex-start; gap: 12px; font-size: 14px; color: var(--ink); }
-.zen-toggle i { flex: none; margin-top: 2px; }
-.zen-toggle > span { display: flex; flex-direction: column; gap: 2px; }
-.zen-toggle small { color: var(--ink-2); font-size: 12.5px; }
-.gs-stats { align-self: flex-start; }
+.gs-zen .gs-ri { background: color-mix(in srgb, var(--c-words) 22%, var(--surface)); }
