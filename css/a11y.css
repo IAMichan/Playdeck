@@ -98,7 +98,6 @@
 :root[data-text] .btn.lg { min-height: 52px; }
 
 /* ---------- Settings: the group ---------- */
-.set-group-h { margin: 18px 0 0; padding-top: 14px; border-top: 2px solid var(--line); font-size: 12px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ts-seg button { min-width: 38px; padding: 0 9px; font-weight: 750; }
 .ts-seg .ts-1 { font-size: 15px; } .ts-seg .ts-2 { font-size: 17px; } .ts-seg .ts-3 { font-size: 19px; }
 .ts-seg .ts-0 { font-size: 13px; }

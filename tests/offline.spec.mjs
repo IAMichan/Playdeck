@@ -66,7 +66,6 @@ test.describe('airplane mode @local @chromium-only', () => {
     // the settings say it's ready for offline
     await A.page.evaluate(() => App.shell.openSettings());
     await expect(A.page.locator('.off-line')).toContainText('Ready: the app and all');
-    await A.page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
 
     // Nearby explains what to do without internet
     await B.page.goto('./#/nearby');
