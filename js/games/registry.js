@@ -71,4 +71,6 @@ self.PLAYDECK_GAMES = [
   'know-each-other',
   'backgammon',
   'ludo',
+  'go',
+  'dominoes',
 ];

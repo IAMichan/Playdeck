@@ -18,6 +18,7 @@ places to see what changed:
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 - Explained hints: `hints: { explain: true }` and `App.hintCoach(ctx, …)` in `js/shell/assist.js` turn a hint into
   three taps (where to look, why, fill it in), counted once, announced through an `aria-live` region and switchable per
   game behind the gear ("Explain hints"). Sudoku, Binairo and Kakuro have logical step finders behind it (from singles to
@@ -56,6 +57,15 @@ places to see what changed:
   `App.registerBoardGame`; their dice come from the seed and a roll counter, so replays and At your pace replay
   exactly. Tests in `tests/backgammon-ludo.spec.mjs`.
 >>>>>>> add-backgammon-ludo
+=======
+- Go and Dominoes. Go: 9×9, 13×13 or 19×19, captures, ko (or superko), no suicide, passing, marking dead stones,
+  area scoring with komi, handicap stones, a Monte-Carlo computer opponent and twelve puzzle levels. Dominoes: a
+  double-six set, the draw or block game for 2 to 4 players, computer players and scoring to a target. Both play on
+  one device, Nearby, Online and At your pace. Tests in `tests/go-dominoes.spec.mjs`.
+- Board games: `rules.ai(state, level, rng, ctl)` may return a Promise, so a computer can think in small time slices
+  without freezing the page; the engine ignores the answer once the round was left or restarted (`ctl.cancelled`).
+  Synchronous AIs work as before (see the top of `js/core/turnbased.js`).
+>>>>>>> add-go-dominoes-games
 - Make: the editor screen is a workbench, with the game's editor beside one card for the name, the check and
   Publish, Test and Share (under it on a phone). Editors get `ed.panel(heading, ...kids)`, `ed.tools(...buttons)` and
   `ed.hint(text)` to group their tools in cards, and `.mk-stage` is a container named `mk-stage` for side-by-side
