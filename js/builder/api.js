@@ -4,8 +4,8 @@
    A project is a game made in a chat. It lives on this device only (build:* is left out of the cloud sync, see
    js/core/cloud.js):
      build:index        [{ id, title, created, updated, v, best }]                        newest first
-     build:p:<id>       { id, title, created, updated, chat: [...], versions: [{ n, at, title, kind, note, size }],
-                          cur, next, best, store }
+     build:p:<id>       { id, title, created, updated, chat: [...], versions: [{ n, at, title, kind, note, size, played? }],
+                          cur, next, best, store, published?: [{ code, v, at }] }
      IndexedDB kv       pdbuild:<id>:<n> → the HTML of version n (can be hundreds of kB, so not in localStorage)
    chat items: { id, role: 'user'|'assistant'|'note', text, at, thumb?, v?, error?, state? }
 
@@ -342,6 +342,42 @@
     if (better) { q.best = score; p.best = score; save(q, false); }
     return better && score > 0;
   }
+  /** The maker played version n to the end (window.playdeck.gameOver): one of the tests before publishing. */
+  function markPlayed(p, n) {
+    const q = get(p.id);
+    const v = q && q.versions.find((x) => x.n === n);
+    if (!v || v.played) return;
+    v.played = Date.now();
+    const own = p.versions.find((x) => x.n === n);
+    if (own) own.played = v.played;
+    save(q, false);
+  }
+
+  /* ---------- the gallery: the content check (server/functions/game-builder/review.js) ---------- */
+  /** Ask the AI to check this game before it goes into the gallery. Costs one credit. Returns { ok: true, ticket } or
+      { ok: false, problems: [{ kind, text }] }; throws an Error whose code is one of errorInfo's. */
+  async function review(text, title) {
+    if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
+    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
+    let res;
+    try {
+      res = await App.fetch(cfg().url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: await authHeader() },
+        body: JSON.stringify({ review: true, html: text, title, lang: App.lang === 'nl' ? 'nl' : 'en' }) }, 90000);
+    } catch (e) { throw Object.assign(new Error('network'), { code: 'network' }); }
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (data && data.left != null) setQuota(data);
+    if (!res.ok || !data || typeof data.ok !== 'boolean') { const code = (data && data.error) || 'upstream'; throw Object.assign(new Error(code), { code }); }
+    return data;
+  }
+  /** Remember that a version is in the gallery, so the menu can point to it. */
+  function markPublished(p, n, code) {
+    const q = get(p.id) || p;
+    q.published = (q.published || []).filter((x) => x.code !== code).concat({ code, v: n, at: Date.now() }).slice(-10);
+    p.published = q.published;
+    save(q, false);
+  }
+
   /* The game's own localStorage (sandbox.html sends it after every change): kept per project, written a moment later. */
   const stores = new Map(), storeT = new Map();
   function saveGameStore(p, data) {
@@ -359,6 +395,6 @@
     create, save, remove, duplicate, restore, version, html, currentHtml, addVersion,
     send, job: (id) => jobs.get(id) || null, busy: () => jobs.size > 0,
     quota: () => quota, fetchQuota, models: () => models, model, setModel, onQuota(fn) { quotaListeners.add(fn); return () => quotaListeners.delete(fn); },
-    errorInfo, readImage, recordScore, saveGameStore, gameStore, uid,
+    errorInfo, readImage, recordScore, saveGameStore, gameStore, uid, markPlayed, review, markPublished,
   };
 })(window.App);

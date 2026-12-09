@@ -6,7 +6,9 @@
      here; this page writes it into itself with a small bridge in front that:
        - gives the game a localStorage that works (kept by the app per game, since the opaque origin has none),
        - reports errors to the app, so the player can ask the AI to fix them,
-       - offers window.playdeck.score(n) and window.playdeck.gameOver({ score, win }) for the best score. -->
+       - offers window.playdeck.score(n) and window.playdeck.gameOver({ score, win }) for the best score,
+       - in a test run (probe: before publishing, js/builder/studio.js) keeps nothing, then looks at the game: does it
+         show something, and does it change when it is tapped, clicked and played with the keyboard. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -24,7 +26,7 @@
   'use strict';
   var parentWin = window.parent;
   // The bridge, as source text: it runs first inside the game's own document.
-  var BRIDGE = '(' + function (store, at) {
+  var BRIDGE = '(' + function (store, at, probe) {
     'use strict';
     var up = function (m) { m.pd = 1; try { parent.postMessage(m, '*'); } catch (e) { /* app gone */ } };
     // localStorage and sessionStorage: in memory, saved by the app (debounced) for the next time
@@ -43,7 +45,7 @@
         get length() { return Object.keys(map).length; },
       };
     }
-    var local = makeStorage(store, true), session = makeStorage({}, false);
+    var local = makeStorage(store, !probe), session = makeStorage({}, false);
     try { Object.defineProperty(window, 'localStorage', { value: local, configurable: true }); } catch (e) { /* keep the original */ }
     try { Object.defineProperty(window, 'sessionStorage', { value: session, configurable: true }); } catch (e) { /* keep the original */ }
     // errors: the first few, without repeats. Lines as in the game's own file (this script adds lines after <head>).
@@ -112,23 +114,87 @@
       score: function (n) { n = Number(n); if (isFinite(n) && n !== last) { last = n; up({ t: 'score', score: n }); } },
       gameOver: function (r) { r = r || {}; var n = Number(r.score); up({ t: 'over', score: isFinite(n) ? n : null, win: r.win === undefined ? null : !!r.win }); },
     });
-    addEventListener('load', function () { up({ t: 'ready' }); });
+    addEventListener('load', function () { up({ t: 'ready' }); if (probe) setTimeout(runProbe, 700); });
+    // the test run: what the game shows (elements with a size, text, canvas pixels), then taps, clicks and keys, and
+    // whether anything changed. Synthetic events: a game that only listens to trusted ones counts as not responding.
+    function runProbe() {
+      var changes = 0;
+      try { new MutationObserver(function (l) { changes += l.length; }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) { /* none */ }
+      var small = document.createElement('canvas'); small.width = small.height = 16;
+      function look() {
+        var b = document.body, seen = false, sig = '';
+        if (!b) return { seen: false, sig: '' };
+        var text = (b.innerText || '').replace(/\s+/g, ' ').trim();
+        if (text) seen = true;
+        sig += text.length + ':' + text.slice(0, 200);
+        var els = b.querySelectorAll('*');
+        for (var i = 0; i < els.length && i < 3000; i++) {
+          var el = els[i], tag = el.tagName;
+          if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+          var r = el.getBoundingClientRect();
+          if (r.width * r.height < 64 || r.bottom < 0 || r.right < 0 || r.top > innerHeight || r.left > innerWidth) continue;
+          var cs = getComputedStyle(el);
+          if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
+          if (tag === 'CANVAS') {
+            try {
+              var c = small.getContext('2d'); c.clearRect(0, 0, 16, 16); c.drawImage(el, 0, 0, 16, 16);
+              var d = c.getImageData(0, 0, 16, 16).data, h = 0, first = -1, varied = false;
+              for (var k = 0; k < d.length; k += 4) { var px = (d[k] << 16) ^ (d[k + 1] << 8) ^ d[k + 2] ^ (d[k + 3] << 24); if (first === -1) first = px; else if (px !== first) varied = true; h = (h * 31 + px) | 0; }
+              if (varied) seen = true;
+              sig += '|c' + h;
+            } catch (e) { seen = true; } // a canvas that can't be read still shows something
+          } else {
+            // something you can see: an element without children (a tile, an image, a button), or one with a fill
+            var filled = cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent' || cs.backgroundImage !== 'none';
+            if (!el.children.length || filled || /^(BUTTON|IMG|svg|SVG|VIDEO)$/.test(tag)) seen = true;
+            sig += '|' + tag + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.width) + (filled ? cs.backgroundColor : '');
+          }
+        }
+        return { seen: seen, sig: sig };
+      }
+      var before = look();
+      changes = 0;
+      var x = Math.round(innerWidth / 2), y = Math.round(innerHeight / 2);
+      function fire(target, type, Ctor, init) { try { target.dispatchEvent(new Ctor(type, Object.assign({ bubbles: true, cancelable: true, view: window }, init))); } catch (e) { /* not supported */ } }
+      function tap(el, px, py) {
+        if (!el) return;
+        var o = { clientX: px, clientY: py, button: 0, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+        fire(el, 'pointerdown', window.PointerEvent || MouseEvent, o); fire(el, 'mousedown', MouseEvent, o);
+        fire(el, 'pointerup', window.PointerEvent || MouseEvent, o); fire(el, 'mouseup', MouseEvent, o); fire(el, 'click', MouseEvent, o);
+      }
+      function key(k, code, kc) { var t = document.activeElement || document.body; var o = { key: k, code: code, keyCode: kc, which: kc }; fire(t, 'keydown', KeyboardEvent, o); fire(t, 'keyup', KeyboardEvent, o); }
+      var steps = [
+        function () { tap(document.elementFromPoint(x, y), x, y); },
+        function () { var btn = Array.prototype.find.call(document.querySelectorAll('button, [role=button], input[type=button]'), function (b) { var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !b.disabled; }); if (btn) { var r = btn.getBoundingClientRect(); tap(btn, r.left + r.width / 2, r.top + r.height / 2); } },
+        function () { key(' ', 'Space', 32); key('Enter', 'Enter', 13); },
+        function () { key('ArrowRight', 'ArrowRight', 39); key('ArrowUp', 'ArrowUp', 38); key('ArrowLeft', 'ArrowLeft', 37); },
+        function () { tap(document.elementFromPoint(Math.round(x / 2), y), Math.round(x / 2), y); },
+      ];
+      var i = 0;
+      (function next() {
+        if (i < steps.length) { try { steps[i++](); } catch (e) { /* the error handler reports it */ } setTimeout(next, 250); return; }
+        setTimeout(function () {
+          var after = look();
+          up({ t: 'probe', seen: before.seen || after.seen, changed: changes > 0 || before.sig !== after.sig });
+        }, 900);
+      })();
+    }
     // keys the game doesn't want shouldn't scroll anything around it
     addEventListener('keydown', function (e) { if ([32, 37, 38, 39, 40].indexOf(e.keyCode) >= 0 && e.target === document.body) e.preventDefault(); });
   } + ')';
 
   /** Put the bridge in front of the game's own scripts, without breaking the doctype (that would mean quirks mode). */
-  function withBridge(html, store) {
+  function withBridge(html, store, probe) {
     var m = /<head(\s[^>]*)?>/i.exec(html) || /<html(\s[^>]*)?>/i.exec(html) || /<!doctype[^>]*>/i.exec(html);
     var cut = m ? m.index + m[0].length : 0;
     var at = { line: html.slice(0, cut).split('\n').length, extra: BRIDGE.split('\n').length - 1 };
-    var tag = '<script>' + BRIDGE + '(' + JSON.stringify(store || {}).replace(/</g, '\\u003c') + ',' + JSON.stringify(at) + ');<\/script>';
+    var tag = '<script>' + BRIDGE + '(' + JSON.stringify(store || {}).replace(/</g, '\\u003c') + ',' + JSON.stringify(at) + ',' + (probe ? 'true' : 'false') + ');<\/script>';
     return html.slice(0, cut) + tag + html.slice(cut);
   }
 
   window.addEventListener('message', function (e) {
     if (e.source !== parentWin || !e.data || e.data.pd !== 'run' || typeof e.data.html !== 'string') return;
-    var html = withBridge(e.data.html, e.data.store);
+    var html = withBridge(e.data.html, e.data.store, e.data.probe === true);
     document.open();
     document.write(html);
     document.close();

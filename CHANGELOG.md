@@ -16,6 +16,13 @@ places to see what changed:
 
 ### Added
 
+- Build with AI: publish a game in the gallery after three tests: a test run in the sandbox (`sandbox.html` probe
+  mode: it starts, shows something, responds to input, no errors), the maker played that version to the end, and an
+  AI content check in the `game-builder` function (`{ review: true }`, one credit) that returns a signed ticket.
+  The gallery shows AI games with the tests they passed, plays them in the builder's sandbox and lets players make
+  their own copy. Needs migration `server/migrations/2026-12-ai-gallery.sql`, the exposed functions `sk_ai_publish`
+  (authenticated) and `sk_ai_game` (anon, authenticated), and the same secret as `PUBLISH_SECRET` on the function and
+  in `sk_ai_keys` (see [server/README.md](server/README.md#game-builder-setup)).
 - Tutorials: a game can declare an optional `tutorial` (steps with bilingual text, an optional `target` with a coach
   mark and an optional `waitFor`, plus fixed `options` and `seed` for the practice round). The first open offers
   "Show me" or "Skip"; the help dialog replays it; completion is remembered per profile. New `ctx.tutorialStep(name)`,
