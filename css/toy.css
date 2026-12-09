@@ -275,7 +275,6 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .av-opt.on { background: var(--hi); border-color: var(--edge); }
 .pf-row, .gr-row { border-radius: 14px; transition: transform .1s, box-shadow .1s; }
 .pf-row:active, .gr-row:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--edge); }
-.gr-empty { border-color: color-mix(in srgb, var(--edge) 35%, transparent); }
 .col-opt { border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
 .ph-art { width: 52px; height: 52px; }
 .party-g { border-radius: 13px; }
@@ -583,3 +582,33 @@ body.has-tabs #toasts { bottom: calc(100px + var(--safe-b)); }
 .today .td-step button:focus-visible, .today .td-week:focus-visible, .today .td-go:focus-visible { outline-color: #231F2A; }
 /* segments and tabs scroll, so their focus ring sits inside the button instead of being clipped */
 .seg button:focus-visible { outline: 3px solid var(--c-puzzle); outline-offset: -3px; }
+
+/* ---------- Placeholder (S.placeholder): empty lists, offline, not set up, errors ----------
+   A sunk well with a dashed edge and the dot grid; the illustration sits tilted in its own dashed slot,
+   as if something still has to be put there. Inline by default; .big centres it for a whole page. */
+.placeholder { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border: 2px dashed var(--line-2); border-radius: var(--r);
+  background: var(--dots), var(--surface-2); background-size: 16px 16px, auto; color: var(--ink-2); text-align: left; }
+.placeholder-slot { position: relative; flex: none; width: 56px; height: 56px; display: grid; place-items: center; }
+.placeholder-slot::before { content: ""; position: absolute; inset: 0; border: 2px dashed var(--line-2); border-radius: 14px; transform: rotate(7deg); }
+.placeholder-art { position: relative; width: 48px; height: 48px; transform: rotate(-6deg); animation: placeholder-bob 3.2s ease-in-out infinite; }
+.placeholder-art svg { width: 100%; height: 100%; display: block; }
+.placeholder-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.placeholder-body b { font: 800 16px/1.25 var(--round); color: var(--ink); letter-spacing: -.005em; }
+.placeholder-body p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+.placeholder-body b + p { color: var(--ink-2); }
+.placeholder-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+.placeholder.big { flex-direction: column; text-align: center; gap: 14px; padding: 36px 22px 32px; margin: 8px 0; }
+.placeholder.big .placeholder-slot { width: 84px; height: 84px; }
+.placeholder.big .placeholder-slot::before { border-radius: 20px; }
+.placeholder.big .placeholder-art { width: 70px; height: 70px; }
+.placeholder.big .placeholder-body { align-items: center; max-width: 38ch; gap: 5px; }
+.placeholder.big .placeholder-body b { font-size: 19px; font-weight: 850; }
+.placeholder.big .placeholder-body p { font-size: 14.5px; }
+.placeholder.big .placeholder-actions { justify-content: center; margin-top: 12px; }
+.placeholder[role="alert"] { border-color: color-mix(in srgb, var(--bad) 45%, var(--line-2)); }
+.grid > .placeholder, .mk-grid > .placeholder { grid-column: 1 / -1; }
+@keyframes placeholder-bob { 0%, 100% { transform: rotate(-6deg) translateY(0); } 50% { transform: rotate(-4deg) translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .placeholder-art { animation: none; } }
+@media (max-width: 380px) { .placeholder:not(.big) { gap: 12px; padding: 14px; } .placeholder:not(.big) .placeholder-slot { width: 46px; height: 46px; } .placeholder:not(.big) .placeholder-art { width: 40px; height: 40px; } }
+/* inside a card list (leaderboards, friends): a well with a little room around it */
+.lb > .placeholder, .friends > .placeholder { margin: 10px; }

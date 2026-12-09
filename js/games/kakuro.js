@@ -567,7 +567,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const custom = ctx.custom ? fromData(ctx.custom) : null; // Make: a kakuro someone made themselves
-      if (ctx.custom && !custom) { root.append(h('div', { class: 'empty' }, h('p', null, T('This kakuro is damaged and cannot be played.', 'Deze kakuro is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (ctx.custom && !custom) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This kakuro is damaged and cannot be played.', 'Deze kakuro is beschadigd en kan niet gespeeld worden.') })); return; }
       const level = custom ? sizeName(custom.n) : isLevel ? ctx.option('level', 'easy') : ctx.option('level', 'normal');
       const free = !custom && !isLevel; // the Sandbox values only change a normal round
       const n = custom ? custom.n : isLevel ? ctx.option('n', 5) : Math.min(9, Math.max(5, (LV[level] ? LV[level][0] : 7) + ctx.tune('size')));

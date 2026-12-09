@@ -571,7 +571,7 @@
       const { h } = ctx;
       // Make: pairs someone made themselves (ctx.custom); a damaged set (a hand-made link) is refused
       const custom = ctx.custom ? (validatePairs(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This set is damaged and cannot be played.', 'Deze set is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This set is damaged and cannot be played.', 'Deze set is beschadigd en kan niet gespeeld worden.') })); return; }
       let size = ctx.option('size', '4x4');
       if (!SIZES[size]) size = '4x4';
       const multi = ctx.mode === 'local' && Array.isArray(ctx.players) && ctx.players.length > 1;

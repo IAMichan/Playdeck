@@ -686,7 +686,7 @@
       const { h } = ctx;
       // Make: a course someone built themselves (checked again here: it can come from a link)
       const custom = ctx.custom ? (validateCourse(ctx.custom).length ? false : ctx.custom) : null;
-      if (custom === false) { root.append(h('div', { class: 'empty' }, h('p', null, T('This map is damaged and cannot be played.', 'Deze kaart is beschadigd en kan niet gespeeld worden.')))); return; }
+      if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This map is damaged and cannot be played.', 'Deze kaart is beschadigd en kan niet gespeeld worden.') })); return; }
       const course = custom ? buildCourse(custom) : COURSE;
       const topY = custom ? -custom.top : TOP, topX0 = custom ? custom.tx : 70, topX1 = custom ? custom.tx + custom.tw : 300;
       const flagY = custom ? custom.flags.map((f) => f[1]) : FLAGS;

@@ -19,7 +19,7 @@ test('every game with an editor opens it, and its blank creation is checked with
     await expect(page).toHaveURL(/#\/edit\//);
     await expect(page.locator('.mk-stage')).not.toBeEmpty();
     await expect(page.locator('.mk-check li').first()).toBeVisible();
-    await expect(page.locator('.mk-stage .empty')).toHaveCount(0);
+    await expect(page.locator('.mk-stage .placeholder')).toHaveCount(0);
     // the contract: blank → validate gives a list, thumb and summary don't throw
     const ok = await page.evaluate((id) => {
       const s = App.byId[id].create, d = s.blank(s.sizes ? s.sizes[0][0] : undefined);
@@ -98,7 +98,7 @@ test('a Murderdoku case of your own: check, test, share and play', async ({ page
 
   // a damaged link is refused
   await page.goto(link.slice(0, -3) + 'zzz');
-  await expect(page.locator('.empty')).toContainText('invalid or damaged');
+  await expect(page.locator('.placeholder')).toContainText('invalid or damaged');
   expect(errors).toEqual([]);
 });
 

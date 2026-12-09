@@ -389,7 +389,7 @@
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
       const made = ctx.custom ? fromSlide(ctx.custom) : null; // Make: a puzzle someone made themselves
-      if (ctx.custom && !made) { root.append(h('div', { class: 'empty' }, h('p', null, T('This puzzle is damaged.', 'Deze puzzel is beschadigd.')))); return; }
+      if (ctx.custom && !made) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This puzzle is damaged.', 'Deze puzzel is beschadigd.') })); return; }
       const v = made ? 'std' : isLevel ? 'std' : vOpt(ctx, 'var', 'std');
       let n = made ? made.n : isLevel ? +lvOpt(ctx, 'size', 3) : +ctx.option('size', 4);
       if (![3, 4, 5].includes(n)) n = 4;

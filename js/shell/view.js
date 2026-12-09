@@ -73,7 +73,7 @@
       game.mount(stage, ctx);
     } catch (e) {
       console.error('[Playdeck] error in ' + game.id + '.mount()', e);
-      stage.replaceChildren(h('div', { class: 'empty' }, h('p', null, T("This game couldn't start.", 'Dit spel kon niet starten.')), h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
+      stage.replaceChildren(S.placeholder({ big: true, alert: true, art: 'x', text: T("This game couldn't start.", 'Dit spel kon niet starten.'), actions: h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu')) }));
     }
     window.scrollTo(0, 0);
     if ((game.help || game.tutorial) && !store.get('seen:' + game.id) && !session.tutorial && session.mode !== 'replay') {
