@@ -182,6 +182,29 @@ test.describe('Build with AI', () => {
     await expect(page).toHaveURL(/#\/build\/[a-z0-9]+$/);
   });
 
+  test('on the whole screen a game is as wide as the other games, and full width is an option that is remembered', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the width button is only there on wide screens');
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await mockBuilder(page, [write('Wide', 'Here it is.')]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Wide', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^(Full screen|Volledig scherm)$/ }).click();
+    await expect(page).toHaveURL(/\/play$/);
+    const stageWidth = () => page.locator('.bd-full .bd-stage').evaluate((el) => el.getBoundingClientRect().width);
+    await expect(page.locator('.bd-full')).toHaveClass(/bd-narrow/);
+    expect(await stageWidth()).toBeLessThanOrEqual(760);
+    await page.getByRole('button', { name: /^(Full width|Volle breedte)$/ }).click();
+    await expect(page.locator('.bd-full')).not.toHaveClass(/bd-narrow/);
+    expect(await stageWidth()).toBe(1400);
+    await expect(page.getByRole('button', { name: /^(Normal width|Normale breedte)$/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(page.locator('.bd-full')).not.toHaveClass(/bd-narrow/);
+    await page.getByRole('button', { name: /^(Normal width|Normale breedte)$/ }).click();
+    await expect(page.locator('.bd-full')).toHaveClass(/bd-narrow/);
+  });
+
   test('a game that breaks while it loads is fixed once by itself, not again after that fix', async ({ page, isMobile }) => {
     // on the kit: an error in init while the page loads is reported with its real message, also in Safari
     const broken = [{ t: 'tool', name: 'write_game' }, { t: 'game', html: KIT_GAME.replace('init(g) { g.lives = 3; }', 'init(g) { g.lives = g.missing.length; }'), title: 'Crash', kind: 'write', edits: 0 }, { t: 'text', d: 'Here.' }, { t: 'done' }];

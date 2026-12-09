@@ -245,6 +245,14 @@ body.bd-lock { overflow: hidden; overscroll-behavior: none; }
 .bd-full .bd-stage { position: relative; flex: 1; inset: auto; border: 0; border-radius: 0; box-shadow: none; }
 .bd-full-bar { order: -1; flex: none; display: flex; align-items: center; gap: 8px; padding: calc(6px + var(--safe-t)) max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left)); background: var(--bg); border-bottom: 2px solid var(--edge); }
 .bd-full-bar .icon-btn { width: 36px; height: 36px; }
+/* as wide as the other games by default (.stage and .game-top .wrap in app.css); .bd-width makes it fill the screen */
+.bd-full.bd-narrow { background: var(--bg); }
+.bd-full.bd-narrow .bd-stage { width: 100%; max-width: 760px; margin: 0 auto; }
+.bd-full.bd-narrow .bd-full-bar { padding-inline: max(8px, calc((100% - 760px) / 2)); }
+@media (min-width: 800px) {
+  .bd-full.bd-narrow .bd-stage { width: calc(100% - 32px); margin: 12px auto calc(12px + var(--safe-b)); border: 2px solid var(--edge); border-radius: var(--r); box-shadow: var(--toy); }
+}
+@media (max-width: 799px) { .bd-width { display: none; } }
 .bd-full-title { flex: 1; min-width: 0; font: 850 16px var(--round); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-best { font: 850 13px var(--round); padding: 4px 10px; border-radius: 999px; background: var(--hi); border: 2px solid var(--edge); color: var(--hi-ink); }
 .bd-best[hidden] { display: none; }
