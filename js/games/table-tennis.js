@@ -210,7 +210,9 @@
         ball.vx = Math.cos(a) * s * dir; ball.vy = Math.sin(a) * s;
         if (shrinking) p.ph = Math.max(Math.min(30, batH()), p.ph - 4);
         hits++; longest = Math.max(longest, hits); flash[i] = 1;
-        aiOff = ai ? (ctx.rng.next() - 0.5) * 2 * ai.err * ctx.tune('aiErr') : 0;
+        // a very long rally wears the computer down: from 30 hits on its mistakes grow by the standard amount
+        // every 30 hits, so a rally always ends, even with no mistakes set and no speed-up
+        aiOff = ai ? (ctx.rng.next() - 0.5) * 2 * ai.err * Math.max(ctx.tune('aiErr'), Math.max(0, hits - 30) / 30) : 0;
         ctx.tone(i === 0 ? 520 : 440, 0.05, 'sine', 0.05);
       }
       function point(winner) {

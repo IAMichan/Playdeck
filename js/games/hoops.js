@@ -148,7 +148,7 @@
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in 60 seconds.', 'Scoor in 60 seconden meer dan de computer.') : T('60 seconds. Every basket counts.', '60 seconden. Elke basket telt.'));
+      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in ' + ROUND_N + ' seconds.', 'Scoor in ' + ROUND_N + ' seconden meer dan de computer.') : T(ROUND_N + ' seconds. Every basket counts.', ROUND_N + ' seconden. Elke basket telt.'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function go() { if (state === 'play') return; state = 'play'; t0 = performance.now(); ov.remove(); }
       function start() {
