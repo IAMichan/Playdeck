@@ -32,7 +32,7 @@ test('rules: 32 cards, follow suit, J Q K A 7 8 9 10 and only the last trick cou
     a = step(a, { c: '8s' }); a = step(a, { c: '9r' }); a = step(a, { c: '7s' }); // 8s wins
     const before = a.pts.slice();
     a = step(a, { c: 'Hr' }); a = step(a, { c: 'Ar' }); a = step(a, { c: '10h' }); // ace of diamonds beats the king: player 2 wins the deal
-    return { n: cards.length, uniq: new Set(cards).size, hands: s.hands.map((x) => x.length), follow, free: free.length, trick1, before, after: a.pts, dealNo: a.dealNo, phase: a.ph };
+    return { n: cards.length, uniq: new Set(cards).size, hands: s.hands.map((x) => x.length), follow, free: free.length, trick1, before, after: a.pts, dealNo: a.dealNo, phase: a.ph, dealer: a.dealer, turn: a.turn };
   });
   expect(r.n).toBe(32);
   expect(r.uniq).toBe(32);
@@ -44,6 +44,8 @@ test('rules: 32 cards, follow suit, J Q K A 7 8 9 10 and only the last trick cou
   expect(r.after).toEqual([1, 1, 0]); // only the last trick counted: player 2 won it, the others pay the stake
   expect(r.dealNo).toBe(2);
   expect(r.phase).toBe('play');
+  expect(r.dealer).toBe(2); // the winner of the deal deals the next one
+  expect(r.turn).toBe(0); // and the player left of the dealer leads
 });
 
 test('rules: knocking raises the stake, folding costs the old stake, and you cannot knock twice in a row', async ({ page }) => {
@@ -66,7 +68,7 @@ test('rules: knocking raises the stake, folding costs the old stake, and you can
     q = R.apply(q, { f: 1 });
     return { first, afterKnock, foldPts, back, quick: { pts: q.pts, dealNo: q.dealNo, knocker: k } };
   });
-  expect(r.afterKnock).toEqual({ stake: 2, ph: 'resp', moves: [{ go: 1 }, { f: 1 }] });
+  expect(r.afterKnock).toEqual({ stake: 2, ph: 'resp', moves: [{ go: 1 }, { f: 1 }, { t: 1 }] });
   expect(r.foldPts).toBe(1);
   expect(r.back).toEqual({ turn: r.first, ph: 'play', canKnock: false });
   expect(r.quick.dealNo).toBe(2);
@@ -89,7 +91,7 @@ test('rules: laundry claims, challenges and swaps', async ({ page }) => {
     // a bluff, challenged: the claimer pays and keeps the hand
     let b = R.apply(mk(['10h', 'Vh', 'Hk', 'As']), { w: 'v' });
     b = R.apply(b, { ch: 1 });
-    const bluff = { pts: b.pts, kept: b.hands[0].join() === '10h,Vh,Hk,As' };
+    const bluff = { pts: b.pts, kept: b.hands[0].join() === '10h,Vh,Hk,As', open: b.open[0] };
     // a bluff nobody challenges: swapped all the same
     let c = R.apply(mk(['10h', '9h', 'Hk', 'As']), { w: 'w' });
     c = R.apply(c, { ok: 1 });
@@ -101,12 +103,70 @@ test('rules: laundry claims, challenges and swaps', async ({ page }) => {
   });
   expect(r.moves).toEqual([{ k: 1 }, { w: 'w' }, { w: 'v' }]);
   expect(r.ph).toBe('check');
-  expect(r.real).toEqual({ pts: [0, 1], swapped: true, turn: 1, ph: 'wash' });
-  expect(r.bluff).toEqual({ pts: [1, 0], kept: true });
+  expect(r.real).toEqual({ pts: [0, 1], swapped: true, turn: 0, ph: 'wash' }); // the claimer may claim again
+  expect(r.bluff).toEqual({ pts: [1, 0], kept: true, open: true }); // a caught bluff plays with open cards
   expect(r.trusted.pts).toEqual([0, 0]);
   expect(r.trusted.swapped).toBe(true);
-  expect(r.trusted.canAgain).toEqual([{ k: 1 }, { w: 'w' }, { w: 'v' }]); // player 1's turn to decide now
+  expect(r.trusted.canAgain).toEqual([{ k: 1 }, { w: 'w' }, { w: 'v' }]); // new cards: player 0 may claim again
   expect(r.dirty).toEqual([0, 1]);
+});
+
+test('rules: knocking over a knock, the knock limit and who plays on', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const R = App.byId.toepen.rules;
+    let s = R.setup(App.makeRng(3), { target: 10, wash: 'off' }, 3);
+    const first = s.turn, second = (first + 1) % 3, third = (first + 2) % 3;
+    s = R.apply(s, { t: 1 }); // stake 2
+    s = R.apply(s, { t: 1 }); // the second player knocks over it: stake 3, the others answer again
+    const over = { stake: s.stake, turn: s.turn, toeper: s.toeper };
+    s = R.apply(s, { go: 1 }); // third goes along
+    s = R.apply(s, { f: 1 }); // the first knocker folds: 2 points
+    const after = { pts: s.pts.slice(), ph: s.ph, turn: s.turn };
+    // nobody knocks for more than they can still lose
+    const lim = R.setup(App.makeRng(3), { target: 10, wash: 'off' }, 2);
+    lim.pts[lim.turn] = 8; lim.stake = 2; lim.toeper = 1 - lim.turn;
+    const at8second = R.moves(lim).some((m) => m.t);
+    lim.stake = 1; lim.toeper = -1;
+    const at8first = R.moves(lim).some((m) => m.t);
+    return { first, second, third, over, after, at8second, at8first };
+  });
+  expect(r.over).toEqual({ stake: 3, turn: r.third, toeper: r.second });
+  expect(r.after.pts[r.first]).toBe(2);
+  expect(r.after.ph).toBe('play');
+  expect(r.after.turn).toBe(r.second); // the knocker folded: the next player still in plays on
+  expect(r.at8second).toBe(false);
+  expect(r.at8first).toBe(true);
+});
+
+test('rules: armoede counts as a knock, the others decide first and the poor player leads', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    const R = App.byId.toepen.rules;
+    // play a deal where player 1 ends on 9 points (player 0 wins and deals next)
+    let s = R.setup(App.makeRng(11), { target: 10, wash: 'off' }, 3);
+    s.pts = [0, 8, 0];
+    s.hands = [['10h', '10k', '10s', '10r'], ['Bh', 'Bk', 'Bs', 'Br'], ['Vh', 'Vk', 'Vs', 'Vr']];
+    s.turn = 0; s.dealer = 2;
+    for (const c of ['10h', 'Bh', 'Vh', '10k', 'Bk', 'Vk', '10s', 'Bs', 'Vs', '10r', 'Br', 'Vr']) s = R.apply(s, { c });
+    const pelt = { pts: s.pts.slice(), dealer: s.dealer, stake: s.stake, ph: s.ph, turn: s.turn, toeper: s.toeper, moves: R.moves(s) };
+    s = R.apply(s, { go: 1 }); // player 2 goes along
+    const next = s.turn;
+    s = R.apply(s, { go: 1 }); // and player 0
+    const lead = { ph: s.ph, turn: s.turn, canKnock: R.moves(s).some((m) => m.t) };
+    s = R.apply(s, { c: s.hands[1][0] });
+    const p2knock = R.moves(s).some((m) => m.t);
+    return { pelt, next, lead, p2knock };
+  });
+  expect(r.pelt.pts).toEqual([0, 9, 1]);
+  expect(r.pelt.dealer).toBe(0);
+  expect(r.pelt.stake).toBe(2);
+  expect(r.pelt.ph).toBe('resp');
+  expect(r.pelt.toeper).toBe(1);
+  expect(r.pelt.turn).toBe(2); // left of the poor player
+  expect(r.next).toBe(0);
+  expect(r.lead).toEqual({ ph: 'play', turn: 1, canKnock: false }); // the poor player leads and cannot knock
+  expect(r.p2knock).toBe(true);
 });
 
 test('the computer plays whole games for 2 to 6 players, deterministically and within the rules', async ({ page }) => {
@@ -149,21 +209,21 @@ test('the computer plays whole games for 2 to 6 players, deterministically and w
   expect(r.reduce((a, g) => a + g.a.claims, 0)).toBeGreaterThan(0);
 });
 
-test('the computer leads its last 10 and goes along with a sure win', async ({ page }) => {
+test('the computer leads its last 10 and knocks over a knock with a sure win', async ({ page }) => {
   await open(page);
   const r = await page.evaluate(() => {
     const R = App.byId.toepen.rules, G = App.byId.toepen;
     const s = R.setup(App.makeRng(5), { target: 10, wash: 'off' }, 2);
     s.hands = [['10h'], ['7k']]; s.tno = 4; s.turn = 0; s.trick = []; s.played = [];
     const lead = G.think(s, 2, App.makeRng(1));
-    // it led the 10 of hearts in the last trick, and the other player knocks: going along is a sure win
+    // it led the 10 of hearts in the last trick, and the other player knocks: a sure win, so it knocks over it
     const resp = JSON.parse(JSON.stringify(s));
-    Object.assign(resp, { ph: 'resp', toeper: 1, stake: 2, turn: 0, hands: [[], ['7k']], trick: [{ p: 0, c: '10h' }], played: ['10h'] });
+    Object.assign(resp, { ph: 'resp', toeper: 1, resume: 1, stake: 2, turn: 0, hands: [[], ['7k']], trick: [{ p: 0, c: '10h' }], played: ['10h'] });
     const answer = G.think(resp, 2, App.makeRng(1));
     return { lead: lead.move, answer: answer.move };
   });
   expect(r.lead).toEqual({ t: 1 }); // a sure win: knock first
-  expect(r.answer).toEqual({ go: 1 });
+  expect(r.answer).toEqual({ t: 1 });
 });
 
 test('against the computer: laundry, a card on the table and the stake', async ({ page }) => {
