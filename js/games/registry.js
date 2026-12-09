@@ -66,4 +66,6 @@ self.PLAYDECK_GAMES = [
   'hot-potato',
   'explain-it',
   'werewolves',
+  'go',
+  'dominoes',
 ];
