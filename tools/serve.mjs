@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Small static server without dependencies:  node tools/serve.mjs [port]
    Behaves like the production host (Cloudflare-style static assets with a top-level 404.html): /index.html redirects
-   to /, a folder without / gets one, and an unknown path gets the 404 page with status 404 (no SPA fallback: every app
+   to /, /sandbox.html to /sandbox (which serves sandbox.html), a folder without / gets one, and an unknown path gets the 404 page with status 404 (no SPA fallback: every app
    route is a hash route on /). Just like in the build, sw.js gets its cache version, index.html gets the games as HTML,
    and the generated files are served on the fly: the static game pages (/games/<id>/, /nl/spellen/<id>/), 404.html,
    sitemap.xml, llms.txt, robots.txt, security.txt and the security headers. Used by the tests in CI. */
@@ -34,6 +34,10 @@ createServer(async (req, res) => {
   if (pages[path.slice(1) + '/index.html'] != null) { res.writeHead(308, { Location: path + '/' }); return res.end(); }
   let file = normalize(join(root, path));
   if (!file.startsWith(root) || /[\\/]\.|node_modules/.test(file.slice(root.length))) return notFound();
+  // like the production host: /sandbox.html redirects to /sandbox, and /sandbox serves sandbox.html
+  const isFile = (f) => stat(f).then((s) => s.isFile(), () => false);
+  if (path.endsWith('.html') && await isFile(file)) { res.writeHead(308, { Location: path.slice(0, -5) }); return res.end(); }
+  if (!extname(path) && !path.endsWith('/') && await isFile(file + '.html')) file += '.html';
   try {
     if ((await stat(file)).isDirectory()) {
       // like the production host: /over → /over/, so relative paths in that page work

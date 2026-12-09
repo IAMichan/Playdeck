@@ -19,7 +19,7 @@ const SHELL = [
   'css/app.css', 'css/shell.css', 'css/toy.css', 'css/welcome.css',
   'fonts/nunito-latin.woff2', 'fonts/nunito-latin-ext.woff2',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png',
-  'css/page.css', 'css/builder.css', 'sandbox.html',
+  'css/page.css', 'css/builder.css', 'sandbox', // sandbox.html: not that name, Cloudflare redirects it to /sandbox (see './')
   'js/boot.js', 'js/config.js', 'js/core/legacy.js', 'js/core/i18n.js',
   'js/core/registry.js', 'js/core/idb.js', 'js/core/store.js', 'js/core/utils.js', 'js/core/dom.js', 'js/core/rng.js', 'js/core/feedback.js',
   'js/core/modal.js', 'js/core/profile.js', 'js/core/progress.js', 'js/core/levels.js', 'js/core/duel.js', 'js/core/sharecard.js', 'js/core/context.js', 'js/core/turnbased.js',
