@@ -29,6 +29,7 @@ for (const id of gameIds) {
       await page.goto('./' + route);
       await page.waitForTimeout(300);
       await expect(page.locator('.placeholder', { hasText: "couldn't start" }), route).toHaveCount(0);
+      if (levels && !route.endsWith('/levels')) await expect(page.locator('.stage .mode-banner.level'), `${route} shows one level bar`).toHaveCount(1);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       expect(overflow, `${route} scrolls horizontally`).toBeLessThanOrEqual(1);
       await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));

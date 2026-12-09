@@ -197,7 +197,47 @@
         h('button', { class: 'mk-row-main linkcard', onclick: () => S.go('#/build/' + r.id) },
           h('b', null, r.title),
           h('small', null, [busy ? T('Building…', 'Bezig…') : r.v ? T('Version ', 'Versie ') + r.v : T('No game yet', 'Nog geen spel'), ago(r.updated), r.best != null ? T('best ', 'record ') + r.best : null, r.shelf ? T('in My games', 'in Mijn spellen') : null].filter(Boolean).join(' · '))),
-        r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null);
+        r.v ? h('button', { class: 'btn sm', onclick: () => S.go('#/build/' + r.id + '/play'), 'aria-label': T('Play ', 'Speel ') + r.title }, icon('play'), h('span', { class: 'btn-label' }, T('Play', 'Speel'))) : null,
+        h('button', { class: 'icon-btn bd-row-more', 'aria-label': T('More for ', 'Meer voor ') + r.title, title: T('More', 'Meer'), 'aria-haspopup': 'dialog', onclick: () => rowMenu(r) }, icon('more')));
+    }
+    /* the menu behind a row's more button: rename, copy or delete without opening the game */
+    function rowMenu(r) {
+      const p = B.get(r.id);
+      if (!p) return;
+      const item = (ic, label, run, o) => h('button', { class: 'bd-menu-item' + (o && o.danger ? ' danger' : ''), onclick: run },
+        h('span', { class: 'bd-mi' }, icon(ic)), h('span', { class: 'bd-ml' }, label), o && o.next ? icon('chevR', 'bd-mc') : null);
+      App.modal((close) => [
+        h('div', { class: 'bd-mhead' }, tile(r), h('div', null, h('h2', null, p.title),
+          h('small', null, r.v ? T('Version ', 'Versie ') + r.v + ' · ' + ago(r.updated) : T('No game yet', 'Nog geen spel')))),
+        h('div', { class: 'bd-menu' },
+          item('chat', T('Open', 'Openen'), () => { close(); S.go('#/build/' + p.id); }, { next: true }),
+          item('pencil', T('Rename', 'Hernoemen'), () => { close(); renameRow(p.id); }, { next: true }),
+          r.v ? item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); await B.duplicate(p.id); }) : null),
+        h('div', { class: 'bd-menu' }, item('trash', T('Delete', 'Verwijderen'), () => { close(); deleteRow(p.id); }, { danger: true })),
+      ]);
+    }
+    function renameRow(id) {
+      const p = B.get(id);
+      if (!p) return;
+      const field = h('input', { class: 'input', value: p.title, maxlength: 40, 'aria-label': T('Name', 'Naam') });
+      App.modal((close) => {
+        const ok = () => { const v = field.value.trim(); const q = B.get(id); if (v && q) { q.title = v.slice(0, 40); B.save(q, false); } close(); };
+        field.addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+        setTimeout(() => { field.focus(); field.select(); }, 60);
+        return [h('h2', null, T('Name of your game', 'Naam van je spel')), field,
+          h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan')))];
+      });
+    }
+    function deleteRow(id) {
+      const p = B.get(id);
+      if (!p) return;
+      App.modal((close) => [
+        h('h2', null, T('Delete “' + p.title + '”?', '“' + p.title + '” verwijderen?')),
+        h('p', { class: 'sub' }, p.shelf ? T('The game, its versions and the chat are removed from this device, and it leaves My games.', 'Het spel, de versies en de chat verdwijnen van dit toestel, en het gaat uit Mijn spellen.')
+          : T('The game, its versions and the chat are removed from this device.', 'Het spel, de versies en de chat verdwijnen van dit toestel.')),
+        h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')),
+          h('button', { class: 'btn danger', onclick: async () => { close(); await B.remove(id); } }, T('Delete', 'Verwijderen'))),
+      ]);
     }
     /** one card under "Good to know": an icon tile, a short title and the explanation */
     const fact = (ic, title, text) => h('li', null, h('span', { class: 'bd-fact-ic', 'aria-hidden': 'true' }, icon(ic)), h('div', null, h('b', null, title), h('p', null, text)));
@@ -811,7 +851,8 @@
     }
     /* ---------- publish in the gallery, after three tests ----------
        1. works: the game runs once in a visible test frame (sandbox.html in probe mode): it starts, shows something,
-          changes when it is tapped, clicked and played with keys, and reports no errors;
+          changes when it is tapped, clicked and played with keys, and reports no errors. A start screen is fine: the probe
+          presses its Play/Start button first, like a player would;
        2. played: the maker played this version to the end (window.playdeck.gameOver, B.markPlayed);
        3. review: the game-builder function lets an AI read it (one credit) and gives a ticket only when it passes;
           sk_ai_publish checks that ticket (server/migrations/2026-12-ai-gallery.sql). */
@@ -854,7 +895,7 @@
         }
         const online = C && C.online.enabled(), canPub = C && C.online.canPublish();
         const ready = st.works === 'ok' && st.played === 'ok' && !st.busy;
-        const worksText = { todo: T('Playdeck plays your game for a moment: it must start, show something, respond to taps and keys, and run without errors.', 'Playdeck speelt je spel even zelf: het moet starten, iets laten zien, reageren op tikken en toetsen, en zonder fouten draaien.'),
+        const worksText = { todo: T('Playdeck plays your game for a moment (and presses Play on a start screen): it must start, show something, respond to taps and keys, and run without errors.', 'Playdeck speelt je spel even zelf (en drukt op Spelen bij een startscherm): het moet starten, iets laten zien, reageren op tikken en toetsen, en zonder fouten draaien.'),
           run: T('Playing it now…', 'Nu aan het spelen…'), ok: T('It starts, shows something, responds and runs without errors.', 'Het start, laat iets zien, reageert en draait zonder fouten.'), fail: st.works2 }[st.works];
         const reviewText = { todo: T('When you publish, the AI reads your game: suitable for everyone, no personal details, no links to other sites, nothing hidden. This costs 1 AI credit.', 'Bij publiceren leest de AI je spel na: geschikt voor iedereen, geen persoonlijke gegevens, geen links naar andere sites, niets verborgen. Dit kost 1 AI-tegoed.'),
           run: T('The AI is reading your game…', 'De AI leest je spel na…'), ok: T('Approved.', 'Goedgekeurd.'), fail: T('The AI found something to change first:', 'De AI vond iets dat eerst anders moet:') }[st.review];
@@ -887,7 +928,7 @@
         st.works = 'run'; stage.hidden = false; render();
         const text = await B.html.get(p.id, v.n);
         const r = text ? await new Promise((resolve) => {
-          const res = { started: false, errors: [], seen: false, changed: false };
+          const res = { started: false, done: false, errors: [], seen: false, changed: false };
           const frame = h('iframe', { class: 'bd-probe-frame', src: 'sandbox', title: T('Test run of your game', 'Testrun van je spel'), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', tabindex: '-1' });
           let over = false;
           const end = () => { if (over) return; over = true; clearTimeout(timer); window.removeEventListener('message', onMsg); frame.remove(); resolve(res); };
@@ -897,18 +938,22 @@
             if (d.t === 'boot') frame.contentWindow.postMessage({ pd: 'run', html: text, store: {}, probe: true }, '*');
             else if (d.t === 'ready') res.started = true;
             else if (d.t === 'error') res.errors.push({ msg: String(d.msg || ''), line: d.line | 0 });
-            else if (d.t === 'probe') { res.started = true; res.seen = !!d.seen; res.changed = !!d.changed; setTimeout(end, 250); }
+            else if (d.t === 'probe') { res.started = true; res.done = true; res.seen = !!d.seen; res.changed = !!d.changed; setTimeout(end, 250); }
           };
           window.addEventListener('message', onMsg);
-          const timer = setTimeout(end, 14000);
+          // the probe waits up to 4 s for a first picture and then plays for about 3 s
+          const timer = setTimeout(end, 20000);
           stopProbe = end;
           stage.replaceChildren(frame);
+          // in view: a browser stops the animation frames of a frame scrolled out of sight, and a game drawn in them looks empty
+          try { stage.scrollIntoView({ block: 'nearest' }); } catch { /* old browser */ }
         }) : null;
         stage.hidden = true;
         stopProbe = () => {};
         if (!body.isConnected) return;
         st.fixText = '';
         if (!r || !r.started) { st.works = 'fail'; st.works2 = T("The game didn't start.", 'Het spel startte niet.'); st.fixText = T("The game doesn't start: nothing happens when the page loads. Find the cause and fix it.", 'Het spel start niet: er gebeurt niets als de pagina laadt. Zoek de oorzaak en los het op.'); }
+        else if (!r.done && !r.errors.length) { st.works = 'fail'; st.works2 = T("The test run didn't finish. Keep this window open and test again.", 'De testrun werd niet afgemaakt. Houd dit venster open en test opnieuw.'); }
         else if (r.errors.length) { const e = r.errors[0]; st.works = 'fail'; st.works2 = T('It hit an error: ', 'Het liep vast op een fout: ') + e.msg + (e.line ? ' (' + T('line ', 'regel ') + e.line + ')' : ''); st.fixText = T('The game hit an error: "' + e.msg + '"' + (e.line ? ' at line ' + e.line : '') + '. Please find the cause and fix it.', 'Het spel liep vast op een fout: "' + e.msg + '"' + (e.line ? ' op regel ' + e.line : '') + '. Zoek de oorzaak en los het op.'); }
         else if (!r.seen) { st.works = 'fail'; st.works2 = T('There was nothing to see.', 'Er was niets te zien.'); st.fixText = T('When the game starts the screen stays empty. Make sure it shows the game (or a start screen) right away.', 'Als het spel start blijft het scherm leeg. Zorg dat het meteen het spel (of een startscherm) laat zien.'); }
         else if (!r.changed) { st.works = 'fail'; st.works2 = T("Nothing changed when it was tapped, clicked or played with the keys.", 'Er veranderde niets bij tikken, klikken of de pijltjestoetsen.'); st.fixText = T('The game does not respond to taps, clicks or the arrow keys and space. Make it react to the player, also on a phone.', 'Het spel reageert niet op tikken, klikken of de pijltjes en spatie. Laat het op de speler reageren, ook op een telefoon.'); }

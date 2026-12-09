@@ -88,6 +88,9 @@ svg.av-art { width: 100%; height: 100%; display: block; stroke-width: initial; }
 .board-wrap > .seg.tabs + .lb { margin-top: 2px; }
 .lb { display: flex; flex-direction: column; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
 .lb:empty { display: none; }
+.lb { transition: opacity .15s ease; }
+.lb.busy { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .lb { transition: none; } }
 .lb > .pg-note { padding: 14px; }
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
 .lb-row:first-child { border-top: 0; }
@@ -616,7 +619,6 @@ button.wk-q:hover { border-color: var(--line-2); }
 .ghost-hud[data-state="behind"] .gh-line { color: var(--bad); }
 
 /* changelog and credits (js/shell/credits.js) */
-.made-by { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 
 /* ---------- unified multiplayer room (js/core/room.js & lobby.js) ---------- */
 .rm { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; width: 100%; }
@@ -656,8 +658,7 @@ button.wk-q:hover { border-color: var(--line-2); }
 .rm-race-rank { font-weight: 750; color: var(--muted); min-width: 24px; font-variant-numeric: tabular-nums; }
 .rm-race-val { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink-2); }
 
-.made-by p { margin: 0 0 4px; }
-.made-by a, .cl-main a, .cr-main a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.cl-main a, .cr-main a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .link-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .cl-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .cl-row:last-child { border-bottom: 0; }
@@ -963,9 +964,52 @@ button.mk-row { cursor: pointer; }
 .tune-ctl input[type=range]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--hi) 55%, transparent), 0 2px 0 var(--edge); }
 /* the feel sliders in a game's Settings dialog sit in an outlined box like the rows below them */
 .gs-box { padding: 12px 14px 14px; border: 2px solid var(--edge); border-radius: var(--r, 16px); background: var(--surface); box-shadow: var(--toy-sm); }
-.sandbox-panel { width: 100%; max-width: 520px; padding: 12px 14px; border-radius: var(--r, 16px); background: var(--surface); border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
-.sandbox-panel summary { display: flex; align-items: center; gap: 8px; font: 800 15px var(--round); cursor: pointer; }
-.sandbox-panel summary svg { width: 16px; height: 16px; color: var(--muted); }
-.sandbox-panel[open] summary { margin-bottom: 12px; }
-.sandbox-panel .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* The Sandbox panel (S.sandboxPanel): beside the game on wide screens, a dock at the bottom on phones. Never above the
+   game, so what a slider does is always in view. */
+.sandbox-panel { display: flex; flex-direction: column; min-height: 0; border-radius: var(--r, 16px); background: var(--surface); border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
+.sb-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.sb-head .ui-art { flex: none; width: 30px; height: 30px; }
+.sb-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.sb-title b { font: 800 15px var(--round); color: var(--ink); }
+.sb-title small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-count { flex: none; padding: 3px 9px; border-radius: 99px; font: 800 12px var(--round); color: var(--muted); background: var(--surface-3); white-space: nowrap; }
+.sb-count.on { color: var(--hi-ink); background: var(--hi); }
+.sb-toggle { display: none; flex: none; align-items: center; gap: 4px; height: 34px; padding: 0 10px; border-radius: 10px; border: 2px solid var(--edge); background: var(--surface); color: var(--ink);
+  font: 800 13px var(--round); box-shadow: var(--toy-sm); cursor: pointer; }
+.sb-toggle:active { transform: translateY(2px); box-shadow: none; }
+.sb-toggle svg { width: 16px; height: 16px; transition: transform .2s; transform: rotate(180deg); }
+.sandbox-panel.open .sb-toggle svg { transform: none; }
+.sb-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 14px 14px; border-top: 2px dashed var(--line); }
+.sb-body .tune-list { padding-top: 10px; }
+.sb-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+/* a changed value: its name gets a yellow dot */
+.tune-name { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.sandbox-panel .tune-row.changed .tune-name::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--hi); box-shadow: 0 0 0 1.5px var(--edge); }
+/* a value that starts a new round when you let go */
+.tune-new { display: inline-flex; align-items: center; gap: 3px; font: 700 11px var(--round); color: var(--muted); }
+.tune-new svg { width: 12px; height: 12px; }
+
+/* wide: the game on the left, the panel on the right, sticky under the top bar with its own scroll */
+@media (min-width: 980px) {
+  .game-main.has-sandbox { display: grid; grid-template-columns: minmax(0, 1fr) 340px; align-items: start; gap: 8px; width: 100%; max-width: 1160px; margin: 0 auto; padding-right: 20px; }
+  .game-main.has-sandbox > .stage { grid-column: 1; grid-row: 1; }
+  .game-main.has-sandbox > .sandbox-panel { grid-column: 2; grid-row: 1; position: sticky; top: calc(60px + var(--safe-t, 0px) + 8px); margin-top: 8px;
+    max-height: calc(100dvh - 60px - var(--safe-t, 0px) - 24px); }
+}
+/* narrow: a dock at the bottom; open, a sheet of at most half the screen. The page leaves room for it (--sb-h). */
+@media (max-width: 979.98px) {
+  .game-main.has-sandbox { padding-bottom: calc(var(--sb-h, 64px) + 8px); }
+  .game-main.has-sandbox > .sandbox-panel { position: fixed; z-index: 30; left: 50%; bottom: calc(8px + var(--safe-b, 0px)); transform: translateX(-50%);
+    width: calc(100% - 16px); max-width: 560px; max-height: min(52dvh, 460px); box-shadow: var(--toy-sm), 0 10px 40px rgba(0, 0, 0, .35); transition: background .15s, box-shadow .15s, border-color .15s; }
+  .sb-toggle { display: inline-flex; }
+  .sandbox-panel:not(.open) .sb-body { display: none; }
+  .sb-head { cursor: default; }
+  /* holding a slider: only that row stays, on its own card, so you watch the game while you drag */
+  .sandbox-panel.peek { background: transparent; border-color: transparent; box-shadow: none; transition: none; }
+  .sandbox-panel.peek .sb-head, .sandbox-panel.peek .sb-foot, .sandbox-panel.peek .tune-row:not(.held) { visibility: hidden; }
+  .sandbox-panel.peek .sb-body { border-color: transparent; overflow: hidden; }
+  .sandbox-panel.peek .tune-row.held { position: relative; z-index: 1; padding: 10px 12px; margin: 0 -8px; border: 2px solid var(--edge); border-radius: 14px; background: var(--surface); box-shadow: var(--toy-sm); }
+  body:has(.sandbox-panel) #toasts { bottom: calc(var(--sb-h, 64px) + 24px + var(--safe-b, 0px)); }
+}
+@media (max-width: 380px) { .sb-title small { display: none; } }
 .sandbox-note { font-size: 13px; }

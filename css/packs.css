@@ -1,6 +1,5 @@
 /* Community games (game packs, js/shell/packs.js): the home section, #/packs, the consent dialog and the player.
    The game itself is drawn inside pack.html, which has its own styles. */
-.pack-shelf .section-h { margin-top: 0; }
 .pack-gi { display: grid; place-items: center; background: color-mix(in srgb, var(--c) 18%, var(--surface)); border: 2px solid var(--edge, var(--line)); color: var(--ink); }
 .pack-gi .pack-glyph { font: 900 26px/1 var(--round, var(--font)); }
 .pack-gi > svg { width: 55%; height: 55%; }
