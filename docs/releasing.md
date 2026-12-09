@@ -28,7 +28,7 @@ pass when every shard of their browser passed, so adding or removing shards need
 
 The shared steps of a shard live in `.github/actions/e2e`. It caches the browser itself (`~/.cache/ms-playwright`) and
 the browser's system packages as `.deb` files (`~/.cache/playwright-debs`), so a slow apt mirror no longer costs
-minutes. The first shard of each browser saves the packages cache after a new runner image or Playwright version.
+minutes. A shard saves the packages cache when there is none yet for its runner image and Playwright version.
 
 ### Workflow security
 

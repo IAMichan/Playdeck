@@ -68,11 +68,12 @@ runs:
           sudo apt-get update || true
         done
         exit 1
-    # Only the first shard saves, so the shards don't race to write the same key. Old versions that apt can no
-    # longer download (from an earlier image) are dropped first, so the cache does not keep growing.
+    # Every shard without an exact hit saves: the shards of one run do not always get the same runner image, so each
+    # image needs its own entry (when two shards share an image, the second one's save is skipped). Old versions that
+    # apt can no longer download (from an earlier image) are dropped first, so the cache does not keep growing.
     - name: Collect system packages
       id: collect
-      if: ${{ steps.debs-cache.outputs.cache-hit != 'true' && startsWith(inputs.shard, '1/') }}
+      if: ${{ steps.debs-cache.outputs.cache-hit != 'true' }}
       shell: bash
       run: |
         sudo apt-get autoclean -qq
