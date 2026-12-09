@@ -83,6 +83,11 @@ test.describe('Build with AI', () => {
       try { return String(window.parent.document.title); } catch (e) { return 'blocked'; }
     });
     expect(leaked).toBe('blocked');
+    // and no network, also after the game wrote itself into the page (the meta policy in sandbox.html)
+    const net = await page.frames().find((f) => f.url().includes('sandbox.html')).evaluate(() =>
+      fetch('/js/config.js').then(() => 'reached', () => 'blocked'));
+    expect(net).toBe('blocked');
+    for (let i = errors.length - 1; i >= 0; i--) if (/config\.js.*Content Security Policy|Content Security Policy.*config\.js|Refused to connect/.test(errors[i])) errors.splice(i, 1); // the blocks just caused
 
     // the chat: the answer with a version chip; credits left in the top bar
     if (isMobile) await page.getByRole('tab', { name: /Chat/ }).click();
