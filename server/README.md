@@ -251,16 +251,16 @@ sandboxed frame without network access (see `tools/headers.mjs`), and stays on t
    [`review.js`](functions/game-builder/review.js) (suitable from about 6 years old, no personal data, no network or
    links, nothing deceptive). When it passes, the function returns a ticket, an HMAC over the file's SHA-256, the
    user id and an expiry 15 minutes ahead; `sk_ai_publish` checks it with the same secret, so only a file that
-   passed, for that user, gets in. Set the same random value (64 hex characters) in two places, never in this
-   repository:
+   passed, for that user, gets in. Both need the same random value; let the database make it and copy it to the
+   function through a pipe, so it never appears in a chat, the shell history, a migration file or this repository:
 
    ```bash
-   openssl rand -hex 32   # the value
-   infaris-guard hosting functions secrets set game-builder PUBLISH_SECRET --value-stdin
-   ```
-
-   ```sql
-   insert into sk_ai_keys (k, v) values ('publish', '<the same value>') on conflict (k) do update set v = excluded.v;
+   DB=<databaseId>
+   infaris-guard hosting db sql $DB --write --yes \
+     --query "insert into sk_ai_keys (k, v) values ('publish', encode(gen_random_bytes(32), 'hex')) on conflict (k) do nothing"
+   infaris-guard hosting db sql $DB --json --query "select v from sk_ai_keys where k = 'publish'" \
+     | python3 -c "import json,sys; sys.stdout.write(json.load(sys.stdin)['rows'][0][0])" \
+     | infaris-guard hosting functions secrets set game-builder PUBLISH_SECRET --value-stdin
    ```
 
    Run `migrations/2026-12-ai-gallery.sql` first and expose `sk_ai_publish` and `sk_ai_game`. Without the secret the

@@ -4,7 +4,7 @@
 --   infaris-guard hosting db change mdb6dfc753e178025e03172 --summary "<what it adds>" --file server/migrations/2026-12-ai-gallery.sql --dry-run
 --   (then the same with --ack-risks --yes instead of --dry-run; add --org <workspaceId> if the database is in another workspace)
 -- Then expose sk_ai_publish (authenticated) and sk_ai_game (anon, authenticated) in the Data API, and give the
--- database and the game-builder function the same publish secret (server/README.md, "AI games in the gallery").
+-- database and the game-builder function the same publish secret (server/README.md, "game-builder setup", step 4).
 -- The same statements are in server/schema.sql, so re-running that file later is fine. Safe to run more than once.
 
 -- ---------- AI games in the gallery ----------
