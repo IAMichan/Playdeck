@@ -68,7 +68,9 @@ test('chess puzzles: set up a position, record the solution, share it and solve 
   for (const s of ['f7', 'g7', 'h7']) await sq(s).click();
   // drag a knight from the palette onto b1, then drag it off the board again
   const drag = async (from, to) => {
-    await page.locator('.mk-cp-palette').scrollIntoViewIfNeeded(); // the palette and the bottom rows of the board in view
+    // the palette and the bottom rows of the board in view. The editor builds its tools again after the check of a
+    // change, which can replace the palette while it scrolls (webkit on a busy runner): then find it again.
+    await expect(async () => { await page.locator('.mk-cp-palette').scrollIntoViewIfNeeded({ timeout: 2000 }); }).toPass({ timeout: 15_000 });
     const a = await from.boundingBox(), b = to ? await to.boundingBox() : { x: 2, y: 2, width: 0, height: 0 };
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
