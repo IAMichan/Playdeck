@@ -6,6 +6,7 @@ for how to contribute.
 | Document | For | What's in it |
 |---|---|---|
 | [game-contract.md](game-contract.md) | game makers | Every field of `App.register`, all of `ctx`, levels, board games, Make, languages, quality rules |
+| [translating.md](translating.md) | translators, contributors | Translating Playdeck into other languages (Weblate or a pull request), the file format, placeholders, adding a language |
 | [multiplayer.md](multiplayer.md) | game makers | Ways to play together, the room engine, `ctx.multiplayer()`, Nearby, At your pace |
 | [architecture.md](architecture.md) | contributors | Startup order, a map of every file, routes, lazy loading, service worker, build, storage, online stack, security headers |
 | [testing.md](testing.md) | contributors | Running checks and Playwright tests, projects and tags, helpers, test policy |

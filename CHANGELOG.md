@@ -16,6 +16,15 @@ places to see what changed:
 
 ### Added
 
+- Translations without touching JavaScript: languages besides English and Dutch come from `locales/<lang>.json`, keyed
+  by the English text of each `T()` call (monolingual JSON, ready for Weblate). `npm run i18n` (`tools/i18n.mjs`)
+  generates the template `locales/en.json` and the Dutch context `locales/nl.json`, reports coverage, obsolete keys
+  and texts that can't be translated; `tools/check.mjs` fails when the template is out of date. The build generates
+  `locales/index.js` and `locales/<lang>.js`, which `js/boot.js` loads before any `T()` runs; the service worker
+  precaches them. Settings lists a language from 60 % translated (`?lang=<code>` or the `playdeck.devLangs` flag shows
+  the others). New: `App.baseLang`, `App.i18n`. A first German catalog (`locales/de.json`) translates the shell. See
+  [docs/translating.md](docs/translating.md).
+
 - Static pages for search engines, generated from the games by `tools/pages.mjs` (no JavaScript, own title, canonical,
   `hreflang` and JSON-LD): `/games/` and `/games/<id>/` in English, `/nl/spellen/` and `/nl/spellen/<id>/` in Dutch, a
   noindex `/404.html` and `/llms.txt`. `sitemap.xml` now lists all of them with their language alternates. Styles in

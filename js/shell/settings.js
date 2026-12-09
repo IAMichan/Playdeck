@@ -232,7 +232,12 @@
   };
 
   S.openSettings = function () {
-    const langSeg = seg(Object.entries(App.LANGS), App.lang, (v) => App.setLang(v));
+    // English and Dutch, plus the translated languages (locales/, docs/translating.md) with how much is translated;
+    // more than two become a drop-down (three buttons no longer fit next to the label on a phone)
+    const langs = (App.i18n ? App.i18n.shown : Object.keys(App.LANGS).map((code) => ({ code, name: App.LANGS[code], builtin: true })))
+      .map((l) => [l.code, l.builtin ? l.name : l.name + ' · ' + l.coverage + '%']);
+    const langSeg = langs.length <= 2 ? seg(langs, App.lang, (v) => App.setLang(v))
+      : h('select', { class: 'btn sm', 'aria-label': T('Language', 'Taal'), onchange: (e) => App.setLang(e.target.value) }, langs.map(([v, l]) => h('option', { value: v, selected: v === App.lang }, l)));
     const themeSeg = seg([['auto', 'Auto'], ['light', T('Light', 'Licht')], ['dark', T('Dark', 'Donker')]], store.get('theme', 'auto'), (v) => S.theme.set(v));
     const synced = () => cloudOn() && C.signedIn();
     App.modal((close) => [

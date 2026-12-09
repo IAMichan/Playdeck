@@ -9,6 +9,7 @@
    - the pages for search engines (tools/pages.mjs): one in English and one in Dutch per game, each with its own title;
      every category has a label and a colour (App.CATS); help only uses the HTML the static pages allow
    - README.md is up to date: the games badge, the counts and the Games table (tools/readme.mjs)
+   - locales/en.json (the translation template) and locales/nl.json are up to date with the T() calls (tools/i18n.mjs)
    - the performance budget: startup size, size per game file and per game in js/games/meta.js
    - VERSION in sw.js stays 'dev'; the real cache version is only added in the build (tools/version.mjs).
      That way sw.js doesn't change with every pull request and pull requests no longer conflict on it.
@@ -22,6 +23,7 @@ import { ROUTES, cleanHelp, staticFiles } from './pages.mjs';
 import { catalog } from './catalog.mjs';
 import { META_FILE, gamesMeta } from './meta.mjs';
 import { readmeIsCurrent } from './readme.mjs';
+import { catalogs, templateIsCurrent } from './i18n.mjs';
 
 const errors = [], warn = [];
 const files = siteFiles();
@@ -100,6 +102,13 @@ try {
 try {
   if (!readmeIsCurrent()) errors.push('README.md: the games list or a count in it is out of date. Run: node tools/readme.mjs');
 } catch (e) { errors.push('README.md (tools/readme.mjs): ' + e.message); }
+
+// translations: the template (locales/en.json) and the Dutch context (locales/nl.json) match the T() calls in js/**,
+// and every catalog (locales/<lang>.json) is valid JSON with text values (tools/i18n.mjs, docs/translating.md)
+try {
+  if (!templateIsCurrent()) errors.push('locales/en.json or locales/nl.json is out of date with the texts in the code. Run: npm run i18n');
+  for (const [l, c] of Object.entries(catalogs())) if (c.obsolete.length) warn.push(`locales/${l}.json: ${c.obsolete.length} texts are no longer in the code (npm run i18n lists them)`);
+} catch (e) { errors.push('locales (tools/i18n.mjs): ' + e.message); }
 
 /* Performance budget: Playdeck stays fast however many games it gets.
    - startup: everything index.html loads before the first screen (scripts and CSS, without the game metadata)
