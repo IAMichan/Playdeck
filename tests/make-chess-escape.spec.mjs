@@ -68,9 +68,11 @@ test('chess puzzles: set up a position, record the solution, share it and solve 
   for (const s of ['f7', 'g7', 'h7']) await sq(s).click();
   // drag a knight from the palette onto b1, then drag it off the board again
   const drag = async (from, to) => {
-    await page.locator('.mk-cp-palette').scrollIntoViewIfNeeded(); // the palette and the bottom rows of the board in view
+    // hover() scrolls into view and waits until the element stands still, so the positions below are the real ones
+    // (measured during a scroll or an animation, on a slow machine, the piece was dropped next to the square)
+    if (to) await to.hover();
+    await from.hover();
     const a = await from.boundingBox(), b = to ? await to.boundingBox() : { x: 2, y: 2, width: 0, height: 0 };
-    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 20, a.y + a.height / 2 + 20, { steps: 3 });
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
