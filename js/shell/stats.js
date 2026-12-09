@@ -112,7 +112,15 @@
     .st-all { margin-top: 10px; }
   `;
 
-  const sv = (tag, attrs, ...kids) => { const el = document.createElementNS(NS, tag); for (const k in attrs) if (attrs[k] != null) el.setAttribute(k, attrs[k]); kids.forEach((c) => c && el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c)); return el; };
+  /* SVG for the charts. Only these attributes (no event handlers or links), and values as text: the scores and dates
+     in them come from stored data. */
+  const SV_ATTRS = new Set(['viewBox', 'class', 'role', 'aria-label', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'width', 'height', 'd', 'style', 'text-anchor']);
+  const sv = (tag, attrs, ...kids) => {
+    const el = document.createElementNS(NS, tag);
+    for (const k in attrs) if (attrs[k] != null && SV_ATTRS.has(k)) el.setAttribute(k, String(attrs[k]));
+    kids.forEach((c) => c && el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c));
+    return el;
+  };
   const tile = (label, value, cls) => h('div', { class: 'stat' + (cls ? ' ' + cls : '') }, h('span', null, label), h('b', null, value));
   const pct = (x) => Math.round(x * 100) + '%';
   const when = (t) => new Date(t * 1000).toLocaleDateString(App.locale, { day: 'numeric', month: 'short' });
