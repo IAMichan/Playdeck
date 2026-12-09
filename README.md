@@ -242,10 +242,11 @@ the gallery, likes, reports and a leaderboard per creation. `js/games/murderdoku
 
 ### Build with AI
 
-`#/build` (from the Make tab) is a chat with Claude that writes a complete game as one HTML file and changes it on
-request. The app streams the answer from the public edge function
-[`server/functions/game-builder`](server/functions/game-builder/), which holds the Anthropic API key and spends one
-daily credit per message; the app itself has no key. Every change is a version to go back to. The game runs in
+`#/build` (from the Make tab) is a chat with an AI model that writes a complete game as one HTML file and changes it
+on request. The app streams the answer from the public edge function
+[`server/functions/game-builder`](server/functions/game-builder/), which holds the API keys, uses free models (Gemini,
+OpenRouter, Cloudflare Workers AI, Groq) and optionally Claude, switches to the next model when one is out of credits,
+and spends one daily credit per message; the app itself has no key. Players can pick a model in the menu. Every change is a version to go back to. The game runs in
 [`sandbox.html`](sandbox.html), a sandboxed frame without network access, and reports its score and errors back
 (one tap sends an error to the AI to fix). Setup: [server/README.md](server/README.md#game-builder-setup).
 

@@ -143,7 +143,7 @@
         h('ul', null,
           h('li', null, h('b', null, T('Safe to play. ', 'Veilig om te spelen. ')), T('Every game runs in a closed box: it has no internet and cannot see your account or your other games.', 'Elk spel draait in een afgesloten doos: zonder internet, en zonder toegang tot je account of je andere spellen.')),
           h('li', null, h('b', null, T('Daily credits. ', 'Dagelijks tegoed. ')), T('Every message to the AI uses one credit. Signed-in players get more credits per day.', 'Elk bericht aan de AI kost één tegoed. Ingelogde spelers krijgen meer tegoed per dag.')),
-          h('li', null, h('b', null, T('Your words go to the AI. ', 'Je tekst gaat naar de AI. ')), T('What you type (and a picture you add) is sent to Claude by Anthropic to build the game. Don\'t share names, addresses or other personal details.', 'Wat je typt (en een foto die je toevoegt) gaat naar Claude van Anthropic om het spel te bouwen. Deel geen namen, adressen of andere persoonlijke gegevens.')),
+          h('li', null, h('b', null, T('Your words go to the AI. ', 'Je tekst gaat naar de AI. ')), T('What you type (and a picture you add) is sent to an outside AI service, such as Google Gemini or Claude by Anthropic, to build the game. Don\'t share names, addresses or other personal details.', 'Wat je typt (en een foto die je toevoegt) gaat naar een externe AI-dienst, zoals Google Gemini of Claude van Anthropic, om het spel te bouwen. Deel geen namen, adressen of andere persoonlijke gegevens.')),
           h('li', null, h('b', null, T('On this device. ', 'Op dit toestel. ')), T('Your games and their versions stay here. Download a game as an HTML file to keep or share it.', 'Je spellen en hun versies blijven hier. Download een spel als HTML-bestand om het te bewaren of te delen.')))),
     ], { back: () => S.go('#/make') });
     sync();
@@ -372,6 +372,7 @@
         h('span', { class: 'bd-ai-mark', 'aria-hidden': 'true' }, icon('sparkle')),
         h('div', { class: 'bd-msg-body' },
           h('p', { class: 'bd-text' }, m.text || ''),
+          !live && m.model && (m.text || m.v) ? h('small', { class: 'bd-model' }, m.model) : null,
           live ? h('div', { class: 'bd-status' }) : null,
           m.v && p.versions.some((v) => v.n === m.v) ? h('button', { class: 'bd-vchip' + (B.version(p) && B.version(p).n === m.v ? ' cur' : ''), onclick: () => playVersion(m.v) }, icon('play'), T('Version ', 'Versie ') + m.v) : null,
           !live && m.error ? errorCard(m) : null));
@@ -408,8 +409,8 @@
     }
     function statusText(s) {
       const secs = Math.round((Date.now() - s.started) / 1000);
-      const t = secs >= 5 ? ' · ' + secs + ' s' : '';
-      if (s.phase === 'connecting') return T('Sending…', 'Versturen…');
+      const t = (s.model ? ' · ' + s.model.label : '') + (secs >= 5 ? ' · ' + secs + ' s' : '');
+      if (s.phase === 'connecting') return s.model ? T('Asking ', 'Vragen aan ') + s.model.label + '…' : T('Sending…', 'Versturen…');
       if (s.phase === 'thinking') return (s.versions.length ? T('Checking the game…', 'Spel nakijken…') : T('Thinking about your game…', 'Nadenken over je spel…')) + t;
       if (s.phase === 'fixing') return T('Fixing a small mistake…', 'Een foutje herstellen…') + t;
       if (s.phase === 'writing') {
@@ -588,6 +589,7 @@
         h('h2', null, p.title),
         h('div', { class: 'bd-menu' },
           item('pencil', T('Rename', 'Hernoemen'), () => { close(); rename(); }),
+          (B.models() || []).length > 1 ? item('sparkle', T('AI model: ', 'AI-model: ') + modelName(B.model()), () => { close(); pickModel(); }) : null,
           has ? item('layers', T('Versions', 'Versies'), () => { close(); versions(); }) : null,
           has ? item('expand', T('Play full screen', 'Volledig scherm spelen'), () => { close(); full(); }) : null,
           canShare ? item('share', T('Share game file', 'Spelbestand delen'), () => { close(); shareFile(); }) : null,
@@ -595,6 +597,27 @@
           item('copy', T('Make a copy', 'Kopie maken'), async () => { close(); const c = await B.duplicate(p.id); if (c) S.go('#/build/' + c.id); }),
           item('x', T('Delete', 'Verwijderen'), () => { close(); confirmDelete(); }, 'danger')),
       ]);
+    }
+    function modelName(id) {
+      const m = id !== 'auto' && (B.models() || []).find((x) => x.id === id);
+      return m ? m.label : T('Automatic', 'Automatisch');
+    }
+    function pickModel() {
+      const cur = B.model();
+      const free = h('span', { class: 'bd-tag' }, T('free', 'gratis'));
+      const row = (id, label, note, isFree) => h('button', { class: 'bd-vrow' + (id === cur ? ' cur' : ''), 'aria-pressed': String(id === cur), onclick: () => { B.setModel(id); done(); } },
+        h('b', null, label, isFree ? free.cloneNode(true) : null), note ? h('span', null, note) : null);
+      let done = () => {};
+      App.modal((close) => {
+        done = close;
+        return [
+          h('h2', null, T('AI model', 'AI-model')),
+          h('p', { class: 'sub' }, T('Free models have a daily limit for everyone together. On Automatic, Playdeck switches to the next model when one is busy or out of credits.', 'Gratis modellen hebben een daglimiet voor iedereen samen. Op Automatisch stapt Playdeck over op het volgende model als er een druk is of geen tegoed meer heeft.')),
+          h('div', { class: 'bd-versions' },
+            row('auto', T('Automatic', 'Automatisch'), T('Recommended: always the first model with credits left', 'Aanbevolen: steeds het eerste model met tegoed'), false),
+            B.models().map((m) => row(m.id, m.label, m.id === cur ? T('Others take over when this one is busy', 'Andere nemen het over als dit model druk is') : '', m.free))),
+        ];
+      });
     }
     function confirmDelete() {
       App.modal((close) => [

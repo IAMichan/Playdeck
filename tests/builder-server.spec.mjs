@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { applyEdits, buildMessages, checkHtml, handle, parse, runTool } from '../server/functions/game-builder/index.js';
-import { TOOLS } from '../server/functions/game-builder/prompt.js';
+import { applyEdits, applyReply, buildMessages, checkHtml, handle, parse, replyReader, runTool, textMessages } from '../server/functions/game-builder/index.js';
+import { order, resetCooldowns } from '../server/functions/game-builder/models.js';
+import { SYSTEM_TEXT, TOOLS } from '../server/functions/game-builder/prompt.js';
 
 /* The Build with AI function (server/functions/game-builder) without Hosting or Anthropic: both are mocked. */
 
@@ -31,6 +32,14 @@ function reply({ text, tool, input, stop }) {
   ev.push(['message_delta', { delta: { stop_reason: stop || (tool ? 'tool_use' : 'end_turn') }, usage: { output_tokens: 10 } }], ['message_stop', {}]);
   return sse(ev);
 }
+/** An OpenAI-compatible chat stream (the free models): the reply in pieces of 30 characters. */
+function chat(text, finish = 'stop') {
+  const parts = [];
+  for (let k = 0; k < text.length; k += 30) parts.push({ choices: [{ index: 0, delta: { content: text.slice(k, k + 30) }, finish_reason: null }] });
+  parts.push({ choices: [{ index: 0, delta: {}, finish_reason: finish }] });
+  const body = parts.map((p) => 'data: ' + JSON.stringify(p) + '\n\n').join('') + 'data: [DONE]\n\n';
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
 /** fetch for the function: the Data API answers the credits, Anthropic answers from the list of replies in order. */
 function mock(replies, credit = { status: 200, body: { left: 7, limit: 8 } }) {
   const calls = { claude: [], data: [] };
@@ -57,6 +66,8 @@ async function events(res) {
 const ask = (text, extra = {}) => ({ lang: 'nl', title: 'Mijn spel', html: '', messages: [{ role: 'user', text }], ...extra });
 
 test.describe('game-builder function', () => {
+  test.beforeEach(() => resetCooldowns());
+
   test('a first message: Claude writes the game, the app gets progress and the game, one credit is spent', async () => {
     const m = mock([
       () => reply({ text: 'Ik maak een tikspel.', tool: 'write_game', input: { title: 'Tik!', html: GAME } }),
@@ -156,7 +167,7 @@ test.describe('game-builder function', () => {
 
     m = mock([], { status: 200, body: { used: 3, limit: 40, left: 37, signed_in: true } });
     res = await handle(post({ quota: true }), env, { fetch: m.fetch });
-    expect(await res.json()).toEqual({ left: 37, limit: 40 });
+    expect(await res.json()).toEqual({ left: 37, limit: 40, models: [{ id: 'claude', label: 'Claude', free: false }] });
     expect(m.calls.data[0].url).toContain('/rpc/sk_ai_quota');
 
     res = await handle(post(ask('x'), { authorization: '' }), env, { fetch: m.fetch });
@@ -173,6 +184,108 @@ test.describe('game-builder function', () => {
     expect(pre.headers.get('access-control-allow-headers')).toContain('authorization');
   });
 
+  test('a free model writes the game in its reply; the code does not show up as chat text', async () => {
+    const free = { ...env, ANTHROPIC_API_KEY: '', GEMINI_API_KEY: 'g-test' };
+    const m = mock([() => chat('Ik maak een tikspel.\n\n```html\n' + GAME + '\n```\n\nTik zo snel als je kunt.')]);
+    const ev = await events(await handle(post(ask('Een tikspel')), free, { fetch: m.fetch }));
+    expect(ev[1]).toEqual({ t: 'model', id: 'gemini-flash', label: 'Gemini Flash', free: true });
+    const game = ev.find((e) => e.t === 'game');
+    expect(game).toMatchObject({ kind: 'write', title: 'Tap', html: GAME });
+    const text = ev.filter((e) => e.t === 'text').map((e) => e.d).join('');
+    expect(text).toContain('Ik maak een tikspel.');
+    expect(text).toContain('Tik zo snel als je kunt.');
+    expect(text).not.toContain('<script>');
+    expect(ev.at(-1)).toMatchObject({ t: 'done' });
+
+    const call = m.calls.claude[0];
+    expect(call.url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+    expect(call.init.headers.authorization).toBe('Bearer g-test');
+    expect(call.body).toMatchObject({ model: 'gemini-flash-latest', stream: true });
+    expect(call.body.messages[0]).toEqual({ role: 'system', content: SYSTEM_TEXT });
+    expect(call.body.messages.at(-1).content).toContain('<app_language>nl</app_language>');
+  });
+
+  test('FIND/REPLACE blocks change the game; a block that does not match goes back to the model', async () => {
+    const free = { ...env, ANTHROPIC_API_KEY: '', GROQ_API_KEY: 'q-test' };
+    const m = mock([
+      () => chat('Even aanpassen.\n<<<<<<< FIND\nbestaat niet\n=======\nx\n>>>>>>> REPLACE\n'),
+      () => chat('Nu goed.\n<<<<<<< FIND\nlet n = 0;\n=======\nlet n = 10;\n>>>>>>> REPLACE\nJe begint nu bij 10.'),
+    ]);
+    const ev = await events(await handle(post(ask('Begin bij 10', { html: GAME, title: 'Tik!' })), free, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'retry')).toHaveLength(1);
+    const game = ev.find((e) => e.t === 'game');
+    expect(game).toMatchObject({ kind: 'edit', title: 'Tik!', edits: 1 });
+    expect(game.html).toContain('let n = 10;');
+    const second = m.calls.claude[1].body.messages;
+    expect(second.at(-2).role).toBe('assistant');
+    expect(second.at(-1).content).toContain('could not apply');
+    expect(second.at(-1).content).toContain('does not occur');
+  });
+
+  test('a model without credits is skipped: the next one takes over in the same request, and stays skipped', async () => {
+    const both = { ...env, GEMINI_API_KEY: 'g-test', OPENROUTER_API_KEY: 'o-test' };
+    let m = mock([
+      () => new Response('{"error":{"code":429,"message":"Quota exceeded for the day"}}', { status: 429 }),
+      () => chat('Hier is je spel.\n```html\n' + GAME + '\n```\nVeel plezier.'),
+    ]);
+    let ev = await events(await handle(post(ask('een spel')), both, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'model').map((e) => e.id)).toEqual(['gemini-flash', 'openrouter-free']);
+    expect(ev.some((e) => e.t === 'reset')).toBe(true);
+    expect(ev.find((e) => e.t === 'game').html).toBe(GAME);
+    expect(m.calls.claude[1].url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(m.calls.claude[1].body.model).toBe('openrouter/free');
+
+    // the next request starts with a model that has credits
+    expect(order(both, 'auto').map((x) => x.id)).toEqual(['openrouter-free', 'claude', 'gemini-flash']);
+    m = mock([() => chat('Oké.')]);
+    ev = await events(await handle(post(ask('nog een')), both, { fetch: m.fetch }));
+    expect(ev.find((e) => e.t === 'model').id).toBe('openrouter-free');
+  });
+
+  test('the player can pick a model; all models failing ends as busy', async () => {
+    const all = { ...env, GEMINI_API_KEY: 'g-test', GROQ_API_KEY: 'q-test' };
+    let m = mock([() => reply({ text: 'Hallo.' })]);
+    let ev = await events(await handle(post(ask('hoi', { model: 'claude' })), all, { fetch: m.fetch }));
+    expect(ev.find((e) => e.t === 'model').id).toBe('claude');
+    expect(m.calls.claude[0].url).toBe('https://api.anthropic.com/v1/messages');
+
+    const down = () => new Response('oops', { status: 503 });
+    m = mock([down, down, down]);
+    ev = await events(await handle(post(ask('hoi')), all, { fetch: m.fetch }));
+    expect(ev.filter((e) => e.t === 'model')).toHaveLength(3);
+    expect(ev.at(-1)).toEqual({ t: 'error', code: 'busy' });
+  });
+
+  test('replyReader holds back markers until a line is complete and notices a cut-off file', () => {
+    const run = (text, size) => {
+      const ev = [];
+      const r = replyReader((e) => ev.push(e));
+      for (let k = 0; k < text.length; k += size) r.push(text.slice(k, k + size));
+      return { out: r.end(), text: ev.filter((e) => e.t === 'text').map((e) => e.d).join(''), tools: ev.filter((e) => e.t === 'tool').map((e) => e.name) };
+    };
+    for (const size of [1, 3, 50]) {
+      const a = run('Een spel.\n```html\n' + GAME + '\n```\nSpeel maar.', size);
+      expect(a.out.html).toBe(GAME);
+      expect(a.text).toBe('Een spel.\nSpeel maar.');
+      expect(a.tools).toEqual(['write_game']);
+      const b = run('Fix.\n```\n<<<<<<< SEARCH\na\n=======\nb\n>>>>>>> REPLACE\n```\nKlaar.', size);
+      expect(b.out.edits).toEqual([{ find: 'a', replace: 'b' }]);
+      expect(b.text).toBe('Fix.\nKlaar.');
+    }
+    expect(run('Start\n```html\n<!doctype html>\n<html><body>', 7).out.cut).toBe(true);
+    expect(run('<!doctype html>\n' + GAME + '\n', 10).out.html).toContain('</html>'); // without a fence
+    expect(applyReply({ html: null, edits: [{ find: 'x', replace: 'y' }] }, { html: '', title: '' }).error).toContain('no game yet');
+  });
+
+  test('a model that cannot see pictures gets a note instead of the picture', () => {
+    const img = { type: 'image/png', data: 'AAAA' };
+    const req = { lang: 'en', html: '', title: '', messages: [{ role: 'user', text: 'like this', image: img }] };
+    expect(textMessages(req, true)[0].content[0]).toEqual({ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } });
+    const blind = textMessages(req, false)[0];
+    expect(typeof blind.content).toBe('string');
+    expect(blind.content).toContain('cannot see');
+  });
+
   test('parse checks what the app sends', () => {
     expect(parse(null).ok).toBe(false);
     expect(parse({ messages: [] }).ok).toBe(false);
@@ -184,6 +297,9 @@ test.describe('game-builder function', () => {
     expect(ok.ok).toBe(true);
     expect(ok.req.lang).toBe('en');
     expect(ok.req.messages).toEqual([{ role: 'user', text: 'Make it red', image: null }]); // starts with the player
+    expect(ok.req.model).toBe('auto');
+    expect(parse({ model: 'groq', messages: [{ role: 'user', text: 'x' }] }).req.model).toBe('groq');
+    expect(parse({ model: '../etc', messages: [{ role: 'user', text: 'x' }] }).req.model).toBe('auto');
   });
 
   test('only the newest picture is sent', () => {

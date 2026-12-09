@@ -1,18 +1,25 @@
 /* game-builder: the AI behind "Build with AI" (js/builder/). Public edge function (Deno, no dependencies) on Infaris
-   Hosting. The app posts the chat and the current game; this function asks Claude (the Messages API, streamed) to
-   write or change the game, applies the result itself and streams progress back to the app as server-sent events.
+   Hosting. The app posts the chat and the current game; this function asks an AI model (streamed) to write or change
+   the game, applies the result itself and streams progress back to the app as server-sent events.
+
+   Models (models.js): free ones (Gemini, OpenRouter, Cloudflare Workers AI, Groq) through their OpenAI-compatible chat
+   API, and Claude through the Messages API. The player may pick one; otherwise, and whenever the pick has no credits
+   left or fails, the next model in the list takes over in the same request, before anything is applied.
 
    Who may build: every request carries the player's Infaris Auth token (an anonymous account of the device or their
    own account, as for online play). The function spends one credit through sk_ai_take on the Data API with that
    token: that checks the token and keeps a daily limit per user, plus a daily limit for everyone together, in the
    database (server/schema.sql). On top of that a small limit per IP and an origin check.
 
-   The tool loop runs here, not in the app: Claude calls write_game or edit_game, the function applies the change to
-   the file it got from the app, and answers with a tool result (or the error, so Claude can fix its edit) until Claude
-   is done, at most MAX_STEPS times. The app gets the finished file in one 'game' event.
+   The loop runs here, not in the app. Claude calls write_game or edit_game; the free models put a fenced HTML file or
+   FIND/REPLACE blocks in their reply (prompt.js, SYSTEM_TEXT). The function applies the change to the file it got from
+   the app, and sends any error back to the model so it can fix its change, at most MAX_STEPS times. The app gets the
+   finished file in one 'game' event.
 
    Events (one JSON object per `data:` line):
      { t: 'quota', left, limit }               credits left today
+     { t: 'model', id, label, free }           this model is answering (again after a reset: the next one)
+     { t: 'reset' }                            that model failed before applying anything: forget its text
      { t: 'status', s: 'thinking' }            Claude is thinking
      { t: 'text', d }                          a piece of Claude's reply
      { t: 'tool', name }                       Claude started writing (write_game) or editing (edit_game)
@@ -22,11 +29,14 @@
      { t: 'done', stop }                       finished
      { t: 'error', code }                      stopped: limit, busy, refused, too_long, upstream, ...
 
-   Variables:   DATA_URL, DATA_KEY (public, in infaris.toml), ALLOWED_ORIGINS, MODEL (default claude-opus-5-5),
-                EFFORT (default high), FALLBACKS ('default' or 'off')
-   Secrets:     ANTHROPIC_API_KEY
-                set with: infaris-guard hosting functions secrets set game-builder ANTHROPIC_API_KEY --value-stdin */
-import { SYSTEM, TOOLS } from './prompt.js';
+   Variables:   DATA_URL, DATA_KEY (public, in infaris.toml), ALLOWED_ORIGINS, MODELS (see models.js),
+                CLOUDFLARE_ACCOUNT_ID, MODEL (the Claude model, default claude-opus-5-5), EFFORT (default high),
+                FALLBACKS ('default' or 'off')
+   Secrets:     at least one of GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY,
+                ANTHROPIC_API_KEY; set each with:
+                infaris-guard hosting functions secrets set game-builder <NAME> --value-stdin */
+import { coolDown, coolFor, configured, order, publicList } from './models.js';
+import { SYSTEM, SYSTEM_TEXT, TOOLS } from './prompt.js';
 
 export const LIMITS = {
   messages: 30,        // chat messages sent along (the app sends the most recent ones)
@@ -37,6 +47,8 @@ export const LIMITS = {
 };
 const MAX_STEPS = 4;              // tool calls per request (a write, then at most three fixes)
 const MAX_TOKENS = 64000;
+const FIRST_BYTE_MS = 45 * 1000;  // a model that does not answer within this is skipped
+const IDLE_MS = 90 * 1000;        // nor one whose stream stays silent this long
 const DEADLINE_MS = 6 * 60 * 1000; // stop starting new steps after this
 const WINDOW_MS = 10 * 60 * 1000, PER_WINDOW = 30;
 const seen = new Map(); // ip -> timestamps (per isolate: best effort; sk_ai_take is the real limit)
@@ -76,7 +88,8 @@ export function parse(body) {
   }
   while (messages.length && messages[0].role !== 'user') messages.shift();
   if (!messages.length || messages[messages.length - 1].role !== 'user') return { ok: false, error: 'messages' };
-  return { ok: true, req: { lang, html, title, messages } };
+  const model = typeof body.model === 'string' && /^[\w.-]{1,40}$/.test(body.model) ? body.model : 'auto';
+  return { ok: true, req: { lang, html, title, messages, model } };
 }
 
 /** The Messages API conversation: the chat as text, and in the last message the current game and the language.
@@ -171,11 +184,41 @@ export async function readSSE(body, onEvent) {
   }
 }
 
-/** One streamed Messages API call. Forwards progress through emit and returns { content, stop, usage }. */
-async function callClaude(env, messages, emit, fetcher, signal) {
+/** An error from a model's provider: status (HTTP, or 504 for a timeout), detail and Retry-After in seconds. */
+function failure(status, detail = '', retryAfter = 0) {
+  const e = new Error('upstream ' + status);
+  e.status = status; e.detail = detail; e.retryAfter = retryAfter;
+  return e;
+}
+
+/** POST to a model and read its event stream. Gives up when the answer does not start, or the stream stays silent,
+    for too long. Throws failure() for an error answer. */
+async function stream(fetcher, url, init, signal, onEvent) {
+  const ctl = new AbortController();
+  let timedOut = false, timer = 0;
+  const arm = (ms) => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ctl.abort(); }, ms); };
+  const stop = () => ctl.abort();
+  if (signal) { if (signal.aborted) ctl.abort(); signal.addEventListener('abort', stop); }
+  arm(FIRST_BYTE_MS);
+  try {
+    const res = await fetcher(url, { ...init, signal: ctl.signal });
+    if (!res.ok) throw failure(res.status, (await res.text()).slice(0, 400), Number(res.headers.get('retry-after')) || 0);
+    arm(IDLE_MS);
+    await readSSE(res.body, (type, ev) => { arm(IDLE_MS); onEvent(type, ev); });
+  } catch (e) {
+    if (timedOut && !(signal && signal.aborted)) throw failure(504, 'timeout');
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', stop);
+  }
+}
+
+/** One streamed Messages API call to Claude. Forwards progress through emit and returns { content, stop, usage }. */
+async function callClaude(env, m, messages, emit, fetcher, signal) {
   const body = {
-    model: env.MODEL || 'claude-opus-5-5',
-    max_tokens: MAX_TOKENS,
+    model: m.model,
+    max_tokens: m.maxTokens || MAX_TOKENS,
     stream: true,
     cache_control: { type: 'ephemeral' }, // caches the conversation so far for the next step of the loop
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
@@ -185,18 +228,12 @@ async function callClaude(env, messages, emit, fetcher, signal) {
     output_config: { effort: env.EFFORT || 'high' },
     messages,
   };
-  const headers = { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' };
+  const headers = { 'content-type': 'application/json', 'x-api-key': m.apiKey, 'anthropic-version': '2023-06-01' };
   // on a declined request, retry inside the same call on a model the API picks for that kind of refusal
   if ((env.FALLBACKS || 'default') !== 'off') { body.fallbacks = 'default'; headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
-  const res = await fetcher(env.ANTHROPIC_URL || 'https://api.anthropic.com/v1/messages', { method: 'POST', headers, body: JSON.stringify(body), signal });
-  if (!res.ok) {
-    const text = (await res.text()).slice(0, 300);
-    console.error('game-builder: messages api ' + res.status + ' ' + text);
-    const err = new Error('upstream'); err.status = res.status; throw err;
-  }
   const blocks = [];
   let stop = null, usage = null, json = 0, lines = 0, lastSent = 0, thinking = false;
-  await readSSE(res.body, (type, ev) => {
+  await stream(fetcher, m.url, { method: 'POST', headers, body: JSON.stringify(body) }, signal, (type, ev) => {
     if (type === 'content_block_start') {
       const b = ev.content_block || {};
       if (b.type === 'text') blocks[ev.index] = { type: 'text', text: '' };
@@ -219,7 +256,7 @@ async function callClaude(env, messages, emit, fetcher, signal) {
       if (ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
       if (ev.usage) usage = ev.usage;
     } else if (type === 'error') {
-      const err = new Error('upstream'); err.status = ev.error && ev.error.type === 'overloaded_error' ? 529 : 500; throw err;
+      throw failure(ev.error && ev.error.type === 'overloaded_error' ? 529 : 500, JSON.stringify(ev.error || {}).slice(0, 300));
     }
   });
   const content = blocks.filter(Boolean).map((b) => {
@@ -253,13 +290,11 @@ export function runTool(block, state) {
   return { error: true, result: 'Unknown tool ' + block.name + '. Use write_game or edit_game.' };
 }
 
-/** The whole conversation with Claude for one request: steps until Claude is done. */
-export async function build(env, req, emit, fetcher, signal, now = () => Date.now()) {
-  const started = now();
+/** Claude with tools: steps until Claude is done. */
+async function buildClaude(env, m, req, emit, fetcher, signal, state, started, now) {
   const messages = buildMessages(req);
-  const state = { html: req.html, title: req.title };
   for (let step = 0; step < MAX_STEPS; step++) {
-    const r = await callClaude(env, messages, emit, fetcher, signal);
+    const r = await callClaude(env, m, messages, emit, fetcher, signal);
     if (r.stop === 'refusal') return emit({ t: 'error', code: 'refused' });
     const calls = r.content.filter((b) => b.type === 'tool_use');
     // only what the API sent back may go back (no helper fields)
@@ -283,6 +318,178 @@ export async function build(env, req, emit, fetcher, signal, now = () => Date.no
   return emit({ t: 'done', stop: 'steps' });
 }
 
+/** The conversation for a model without tools (OpenAI-compatible chat): the same messages, pictures as data URLs.
+    A model that cannot see pictures gets a note instead. */
+export function textMessages(req, vision) {
+  return buildMessages(req).map((msg) => {
+    if (typeof msg.content === 'string') return msg;
+    const hadImage = msg.content.some((c) => c.type === 'image');
+    const parts = [];
+    for (const c of msg.content) {
+      if (c.type === 'image') { if (vision) parts.push({ type: 'image_url', image_url: { url: `data:${c.source.media_type};base64,${c.source.data}` } }); }
+      else parts.push({ type: 'text', text: hadImage && !vision ? '(The player added a picture that you cannot see. If you need it, ask them to describe it.)\n' + c.text : c.text });
+    }
+    return parts.length === 1 && parts[0].type === 'text' ? { role: msg.role, content: parts[0].text } : { role: msg.role, content: parts };
+  });
+}
+
+const FENCE = /^\s*```[\w-]*\s*$/;
+const FIND = /^\s*<{5,}\s*(?:FIND|SEARCH)\s*$/i;
+const DIVIDER = /^\s*={5,}\s*$/;
+const REPLACE = /^\s*>{5,}\s*(?:REPLACE)?\s*$/i;
+
+/** Reads a reply of a model without tools while it streams. Text outside the code goes to the app as 'text'; a fenced
+    HTML file (or a bare <!doctype html> … </html>) and FIND/REPLACE blocks are collected, with 'tool' and 'code'
+    progress like Claude's tools. push(delta) for each piece, end() for the result:
+    { text (the whole reply), html (a complete file or null), edits, cut (a block was not finished) }. */
+export function replyReader(emit) {
+  const out = { text: '', html: null, edits: [], cut: false };
+  let mode = 'text', cur = '', shown = 0, block = null, size = 0, lines = 0, lastSent = 0, editing = false, newlines = 2;
+  const say = (d) => {
+    for (const ch of d) newlines = ch === '\n' ? newlines + 1 : 0;
+    const clean = d.replace(/\n{3,}/g, '\n\n');
+    if (clean && !(clean === '\n' && newlines > 2)) emit({ t: 'text', d: clean });
+  };
+  const started = (name) => { size = 0; lines = 0; lastSent = 0; emit({ t: 'tool', name }); };
+  const progress = (l) => { size += l.length + 1; lines++; if (size - lastSent > 1200) { lastSent = size; emit({ t: 'code', n: size, lines }); } };
+  const findBlock = () => { mode = 'find'; block = { find: [], replace: [] }; if (!editing) { editing = true; started('edit_game'); } };
+  const line = (l, last) => {
+    if (mode === 'text') {
+      if (!shown && FENCE.test(l)) { mode = 'fence'; block = []; return; }
+      if (!shown && /^\s*<!doctype html/i.test(l)) { mode = 'raw'; block = [l]; started('write_game'); return; }
+      if (!shown && FIND.test(l)) return findBlock();
+      return say(l.slice(shown) + (last ? '' : '\n'));
+    }
+    if (mode === 'fence') {
+      if (FENCE.test(l) && !/[\w-]/.test(l)) {
+        const inner = block;
+        mode = 'text';
+        if (inner.some((x) => FIND.test(x))) { for (const x of inner) { line(x, false); shown = 0; } } // blocks inside a fence
+        else if (/<!doctype html|<html[\s>]/i.test(inner.join('\n'))) out.html = inner.join('\n');
+        return; // other code is not shown
+      }
+      if (!block.length && !editing && !FIND.test(l)) started('write_game');
+      block.push(l); progress(l); return;
+    }
+    if (mode === 'raw') { block.push(l); progress(l); if (/<\/html>\s*$/i.test(l)) { out.html = block.join('\n'); mode = 'text'; } return; }
+    if (mode === 'find') { if (DIVIDER.test(l)) mode = 'replace'; else { block.find.push(l); progress(l); } return; }
+    if (REPLACE.test(l)) { out.edits.push({ find: block.find.join('\n'), replace: block.replace.join('\n') }); mode = 'text'; }
+    else { block.replace.push(l); progress(l); }
+  };
+  return {
+    push(d) {
+      out.text += d;
+      cur += d;
+      let nl;
+      while ((nl = cur.indexOf('\n')) >= 0) { const l = cur.slice(0, nl).replace(/\r$/, ''); cur = cur.slice(nl + 1); line(l, false); shown = 0; }
+      // show text at once, but hold back what may become a marker until its line is complete
+      if (mode === 'text' && cur.length > shown && !/^\s*(?:[`<].*)?$/.test(cur)) { say(cur.slice(shown)); shown = cur.length; }
+    },
+    end() {
+      if (cur) line(cur.replace(/\r$/, ''), true);
+      cur = ''; shown = 0;
+      if (mode === 'fence' || mode === 'raw') {
+        const h = block.join('\n');
+        if (/<\/html>\s*$/i.test(h.trim())) out.html = h; else out.cut = true;
+      } else if (mode !== 'text') out.cut = true;
+      mode = 'text';
+      return out;
+    },
+  };
+}
+
+const entities = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" };
+
+/** Apply what a model without tools sent. Returns { game } or { error (words for the model) }. */
+export function applyReply(out, state) {
+  let html = state.html, kind = 'edit', title = state.title;
+  if (out.html !== null) {
+    html = out.html; kind = 'write';
+    const t = html.match(/<title[^>]*>([^<]*)<\/title>/i);
+    if (t && t[1].trim()) title = t[1].replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, k) => entities[k]).trim().slice(0, 40);
+  }
+  if (out.edits.length) {
+    if (!html) return { error: 'There is no game yet: send the complete file in one ```html block.' };
+    const r = applyEdits(html, out.edits);
+    if (!r.ok) return { error: r.error.replace(/^Edit (\d+)/, 'Block $1') };
+    html = r.html;
+  }
+  const problems = checkHtml(html);
+  if (problems.length) return { error: problems.join(' ') };
+  return { game: { html, title: title || 'Game', kind, edits: out.edits.length } };
+}
+
+/** A model without tools: its reply holds the code; an error goes back to it as the next message. */
+async function buildText(env, m, req, emit, fetcher, signal, state, started, now) {
+  const messages = [{ role: 'system', content: SYSTEM_TEXT }, ...textMessages(req, !!m.vision)];
+  const headers = { 'content-type': 'application/json', authorization: 'Bearer ' + m.apiKey, ...m.headers };
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const body = { model: m.model, stream: true, messages };
+    if (m.maxTokens) body.max_tokens = m.maxTokens;
+    const reader = replyReader(emit);
+    let stop = null, thinking = false;
+    await stream(fetcher, m.url, { method: 'POST', headers, body: JSON.stringify(body) }, signal, (_type, ev) => {
+      if (ev.error) throw failure(Number(ev.error.code) || 502, JSON.stringify(ev.error).slice(0, 300));
+      const c = ev.choices && ev.choices[0];
+      if (!c) return;
+      const d = c.delta || {};
+      if (!thinking && (d.reasoning || d.reasoning_content)) { thinking = true; emit({ t: 'status', s: 'thinking' }); }
+      if (typeof d.content === 'string' && d.content) reader.push(d.content);
+      if (c.finish_reason) stop = c.finish_reason;
+    });
+    const out = reader.end();
+    if (stop === 'content_filter') return emit({ t: 'error', code: 'refused' });
+    if (!out.text.trim()) throw failure(502, 'empty reply');
+    messages.push({ role: 'assistant', content: out.text });
+    const late = step === MAX_STEPS - 1 || now() - started > DEADLINE_MS;
+    if (out.cut || (stop === 'length' && out.html === null && !out.edits.length)) {
+      if (late) return emit({ t: 'error', code: 'too_long' });
+      emit({ t: 'retry', reason: 'too_long' });
+      messages.push({ role: 'user', content: 'Your reply was cut off at the length limit, so nothing was applied. Write a shorter file (under about 1000 lines), or change the current game with small FIND/REPLACE blocks.' });
+      continue;
+    }
+    if (out.html === null && !out.edits.length) return emit({ t: 'done', stop: stop || 'stop' });
+    const r = applyReply(out, state);
+    if (r.game) {
+      state.html = r.game.html; state.title = r.game.title;
+      emit({ t: 'game', ...r.game });
+      return emit({ t: 'done', stop: stop || 'stop' });
+    }
+    emit({ t: 'retry', reason: out.edits.length ? 'edit_game' : 'write_game' });
+    if (late) return emit({ t: 'done', stop: 'steps' });
+    messages.push({ role: 'user', content: `Playdeck could not apply your code, so the player still has the previous version. ${r.error} Send corrected code.` });
+  }
+  return emit({ t: 'done', stop: 'steps' });
+}
+
+/** The whole request: the models in order (the player's pick first) until one answers. A model that fails before a
+    game was applied is skipped for a while (models.js) and the next one starts over. */
+export async function build(env, req, emit, fetcher, signal, now = () => Date.now()) {
+  const started = now();
+  let models = order(env, req.model, started);
+  const picture = !!req.messages[req.messages.length - 1].image;
+  if (picture && !models.some((m) => m.id === req.model)) models = models.filter((m) => m.vision).concat(models.filter((m) => !m.vision));
+  if (!models.length) return emit({ t: 'error', code: 'not_configured' });
+  const state = { html: req.html, title: req.title, applied: false };
+  const send = (ev) => { if (ev.t === 'game') state.applied = true; emit(ev); };
+  let last = null;
+  for (const m of models) {
+    if (last && now() - started > DEADLINE_MS) break;
+    emit({ t: 'model', id: m.id, label: m.label, free: !!m.free });
+    try {
+      return await (m.kind === 'anthropic' ? buildClaude : buildText)(env, m, req, send, fetcher, signal, state, started, now);
+    } catch (e) {
+      if (signal && signal.aborted) throw e;
+      console.error(`game-builder: ${m.id} failed: ${(e && e.status) || ''} ${String((e && (e.detail || e.message)) || e).slice(0, 300)}`);
+      coolDown(m.id, coolFor(e), now());
+      if (state.applied) return emit({ t: 'done', stop: 'upstream' });
+      last = e;
+      emit({ t: 'reset' });
+    }
+  }
+  return emit({ t: 'error', code: 'busy' });
+}
+
 /** Handle one request. env: the variables above; opts.fetch for tests. */
 export async function handle(req, env, opts = {}) {
   const fetcher = opts.fetch || fetch;
@@ -293,7 +500,7 @@ export async function handle(req, env, opts = {}) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400' } });
   if (req.method !== 'POST') return reply(405, { error: 'method_not_allowed' });
   if (origin && !cors['access-control-allow-origin']) return reply(403, { error: 'origin_not_allowed' });
-  if (!env.ANTHROPIC_API_KEY) return reply(500, { error: 'not_configured' });
+  if (!configured(env).length) return reply(500, { error: 'not_configured' });
   if (Number(req.headers.get('content-length') || 0) > LIMITS.body) return reply(413, { error: 'too_large' });
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!token) return reply(401, { error: 'auth' });
@@ -304,7 +511,7 @@ export async function handle(req, env, opts = {}) {
   // only the credits left today, without building anything
   if (body && body.quota === true) {
     const q = await takeCredit(env, token, fetcher, true).catch(() => ({ ok: false, status: 502, error: 'quota_failed' }));
-    return q.ok ? reply(200, { left: q.left, limit: q.limit }) : reply(q.status, { error: q.error });
+    return q.ok ? reply(200, { left: q.left, limit: q.limit, models: publicList(env) }) : reply(q.status, { error: q.error });
   }
 
   const p = parse(body);

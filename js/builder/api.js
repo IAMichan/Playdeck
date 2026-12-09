@@ -170,9 +170,11 @@
   }
 
   let quota = null; // { left, limit, at }
+  let models = App.store.get('build:models', null); // [{ id, label, free }] the server offers, from the last quota answer
   const quotaListeners = new Set();
   /** asked: when the question left; an answer to an older question doesn't replace a newer one. */
   function setQuota(q, asked = Date.now()) {
+    if (q && Array.isArray(q.models)) { models = q.models.filter((m) => m && typeof m.id === 'string').map((m) => ({ id: m.id, label: String(m.label || m.id), free: !!m.free })); App.store.set('build:models', models); }
     if (!q || q.left == null || (quota && quota.at > asked)) return;
     quota = { left: q.left, limit: q.limit, at: asked };
     quotaListeners.forEach((fn) => { try { fn(quota); } catch (e) { console.error(e); } });
@@ -192,6 +194,13 @@
     return quota;
   }
 
+  /** The model the player picked ('auto': the server picks, and switches when one has no credits left). */
+  function model() {
+    const id = App.store.get('build:model', 'auto');
+    return id !== 'auto' && models && !models.some((m) => m.id === id) ? 'auto' : id;
+  }
+  const setModel = (id) => App.store.set('build:model', id || 'auto');
+
   /**
    * Send a message to the AI. Adds it to the chat, streams the reply into a new assistant message and saves every new
    * version of the game. Returns the job: { id, on(fn) → off, stop(), state }.
@@ -207,7 +216,7 @@
     save(p);
     const subs = new Set();
     const ctl = new AbortController();
-    const state = { phase: 'connecting', text: '', lines: 0, chars: 0, versions: [], error: null, started: now };
+    const state = { phase: 'connecting', text: '', lines: 0, chars: 0, versions: [], error: null, started: now, model: null };
     const job = {
       id: p.id, state,
       on(fn) { subs.add(fn); return () => subs.delete(fn); },
@@ -219,7 +228,7 @@
       clearTimeout(saveT);
       const run = () => {
         const q = fresh(), m = q.chat.find((x) => x.id === reply.id);
-        if (m) Object.assign(m, { text: state.text, v: state.versions[state.versions.length - 1] || m.v || null, state: state.phase === 'done' || state.phase === 'error' ? null : 'busy', error: state.error || null });
+        if (m) Object.assign(m, { text: state.text, model: state.model ? state.model.label : m.model || null, v: state.versions[state.versions.length - 1] || m.v || null, state: state.phase === 'done' || state.phase === 'error' ? null : 'busy', error: state.error || null });
         save(q);
       };
       if (now) run(); else saveT = setTimeout(run, 600);
@@ -233,7 +242,7 @@
         if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
         if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
         const q = fresh();
-        const body = { lang: App.lang, title: q.title, html: (await currentHtml(q)) || '', messages: history(q) };
+        const body = { lang: App.lang, title: q.title, html: (await currentHtml(q)) || '', messages: history(q), model: model() };
         if (image) body.messages[body.messages.length - 1].image = image;
         let res;
         try {
@@ -250,6 +259,8 @@
         await readEvents(res, (ev) => {
           switch (ev.t) {
             case 'quota': setQuota(ev); break;
+            case 'model': state.model = { id: ev.id, label: ev.label, free: !!ev.free }; state.from = state.text.length; break;
+            case 'reset': state.text = state.text.slice(0, state.from || 0); state.phase = 'connecting'; persist(); break;
             case 'status': if (state.phase === 'connecting') state.phase = 'thinking'; break;
             case 'text': state.text += ev.d; if (state.phase === 'connecting') state.phase = 'thinking'; persist(); break;
             case 'tool': state.phase = 'writing'; state.tool = ev.name; state.lines = 0; state.chars = 0; break;
@@ -347,7 +358,7 @@
     get: (id) => { const p = get(id); return p ? repair(p) : null; },
     create, save, remove, duplicate, restore, version, html, currentHtml, addVersion,
     send, job: (id) => jobs.get(id) || null, busy: () => jobs.size > 0,
-    quota: () => quota, fetchQuota, onQuota(fn) { quotaListeners.add(fn); return () => quotaListeners.delete(fn); },
+    quota: () => quota, fetchQuota, models: () => models, model, setModel, onQuota(fn) { quotaListeners.add(fn); return () => quotaListeners.delete(fn); },
     errorInfo, readImage, recordScore, saveGameStore, gameStore, uid,
   };
 })(window.App);

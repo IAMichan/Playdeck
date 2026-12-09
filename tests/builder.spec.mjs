@@ -27,7 +27,7 @@ async function mockBuilder(page, replies) {
   await page.route('**/js/config.js', (route) => route.fulfill({ body: CONFIG, contentType: 'text/javascript' }));
   await page.route('**/__ai', async (route) => {
     const body = route.request().postDataJSON();
-    if (body.quota) return route.fulfill({ json: { left, limit: 8 } });
+    if (body.quota) return route.fulfill({ json: { left, limit: 8, models: [{ id: 'gemini-flash', label: 'Gemini Flash', free: true }, { id: 'groq', label: 'Groq', free: true }, { id: 'claude', label: 'Claude', free: false }] } });
     seen.push({ body, auth: route.request().headers().authorization });
     left--;
     const r = replies.shift() || [{ t: 'error', code: 'upstream' }];
@@ -156,5 +156,33 @@ test.describe('Build with AI', () => {
     await open(page, '#/build');
     await expect(page.locator('.bd-warn')).toContainText(/not set up|nog niet ingesteld/);
     await expect(page.getByRole('button', { name: /^(Build it|Bouw het)$/ })).toBeDisabled();
+  });
+
+  test('pick a model; a model that fails is replaced and its text is dropped', async ({ page }) => {
+    const errors = watchErrors(page);
+    const seen = await mockBuilder(page, [[
+      { t: 'model', id: 'groq', label: 'Groq', free: true }, { t: 'text', d: 'Half an ans' }, { t: 'reset' },
+      { t: 'model', id: 'gemini-flash', label: 'Gemini Flash', free: true }, ...write('Hop', 'I made Hop.'),
+    ]]);
+    await open(page, '#/build');
+    await page.getByRole('textbox', { name: /Describe your game|Beschrijf je spel/ }).fill('A jumping game');
+    await page.getByRole('button', { name: /^(Build it|Bouw het)$/ }).click();
+    await expect(page.frameLocator('.bd-frame').getByRole('button', { name: 'Hop' })).toBeVisible();
+    expect(seen[0].body.model).toBe('auto');
+    if (await page.getByRole('tab', { name: /Chat/ }).isVisible()) await page.getByRole('tab', { name: /Chat/ }).click();
+    const reply = page.locator('.bd-msg.ai').last();
+    await expect(reply.locator('.bd-text')).toHaveText('I made Hop. Have fun!');
+    await expect(reply.locator('.bd-model')).toHaveText('Gemini Flash');
+
+    // the menu: AI model, Automatic by default; pick Groq for the next message
+    await page.getByRole('button', { name: /^(More|Meer)$/ }).click();
+    await page.getByRole('button', { name: /AI model: Automatic|AI-model: Automatisch/ }).click();
+    await expect(page.getByRole('button', { name: /Automatic|Automatisch/ })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: /^Groq/ }).click();
+    await page.getByRole('textbox', { name: /Message to the AI|Bericht aan de AI/ }).fill('Make it faster');
+    await page.getByRole('button', { name: /^(Send|Versturen)$/ }).click();
+    await expect.poll(() => seen.length).toBe(2);
+    expect(seen[1].body.model).toBe('groq');
+    expect(errors).toEqual([]);
   });
 });

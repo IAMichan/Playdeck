@@ -36,11 +36,15 @@ access = "public"
 memory = 256
 
 [functions.game-builder.env]
-# public; the secret ANTHROPIC_API_KEY lives only on Hosting. DATA_URL and DATA_KEY: credits through sk_ai_take.
+# public; the API keys (GEMINI_API_KEY, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, GROQ_API_KEY, ANTHROPIC_API_KEY, each
+# optional) live only on Hosting as secrets. DATA_URL and DATA_KEY: credits through sk_ai_take.
+# The models and their order: functions/game-builder/models.js, or a JSON list in MODELS here.
+# MODEL is the Claude model; CLOUDFLARE_ACCOUNT_ID is needed for Cloudflare Workers AI.
 DATA_URL = "https://infaris-data-fsn1-2.app.infaris.com/o4soznfkv2o38raj1awz/rest/v1"
 DATA_KEY = "ifr_pk_ap_aezz4yyvolxeh8b4r1qo_3QRM8YmAQoJDWg6j3US1EWrwBJoRUW1P"
 ALLOWED_ORIGINS = "https://playdeck.infaris.app,http://localhost:3000,http://localhost:4173"
 MODEL = "claude-opus-5-5"
+CLOUDFLARE_ACCOUNT_ID = ""
 EFFORT = "high"
 FALLBACKS = "default"
 

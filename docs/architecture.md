@@ -216,7 +216,7 @@ browser ── HTTPS ──▶ Data API (PostgREST-style)  ──▶ PostgreSQL 
         ── WSS ────▶ Realtime (Phoenix protocol)  ──▶ change signals for sk_messages, sk_rooms, sk_async, sk_cloud
         ── HTTPS ──▶ Auth (JWT, anonymous + email code/passkey, PKCE)
         ── HTTPS ──▶ feedback edge function (ideas and bug reports → email)
-        ── HTTPS ──▶ game-builder edge function (Build with AI, streamed) ──▶ Anthropic Messages API
+        ── HTTPS ──▶ game-builder edge function (Build with AI, streamed) ──▶ Gemini, OpenRouter, Workers AI, Groq or Claude
 push service ◀───── turn-push edge function (every minute: sk_push_take → Web Push with VAPID)
 ```
 
