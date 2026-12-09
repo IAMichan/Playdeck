@@ -616,7 +616,7 @@
         const btn = h('button', { class: 'tb-mode', onclick: () => { root.replaceChildren(); crowd(root, c, ctx, n, +ctx.option('ai', '1')); } },
           App.shell.art ? App.shell.art('robot', 'tb-art') : h('div', { class: 'gi', style: { '--c': 'var(--c-cards)' } }, icon('users')),
           h('div', null, h('b', null, T('Against more computers', 'Tegen meer computers')), h('small', null, T('You and ' + n + ' computers at the table', 'Jij en ' + n + ' computers aan tafel'))), icon('arrowR', 'chev'));
-        first.after(h('div', { class: 'tb-opts' }, h('label', null, T('At the table', 'Aan tafel')), pick), btn);
+        first.after(App.settingsCard([[T('At the table', 'Aan tafel'), pick]]), btn);
       }
     }
     return out;
