@@ -462,6 +462,7 @@
         lines: st.slice(0, 8).map((x) => [x.rank + '. ' + x.p.avatar + ' ' + x.p.name, label(x)]),
         text: T('🏆 Tournament in Playdeck: ', '🏆 Toernooi in Playdeck: ') + champText,
       }) }, icon('image'), T('Share as image', 'Deel als plaatje')),
+      S.groupPrompt ? S.groupPrompt({ source: 'tournament', names: t.players.map((p) => p.name), group: t.name }) : null, // keep playing as a group (js/shell/grow.js)
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Menu'),
         h('button', { class: 'btn primary', onclick: () => { App.store.del(KEY); setup(root); } }, T('New tournament', 'Nieuw toernooi'))),

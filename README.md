@@ -55,7 +55,11 @@ friends.**
 - **Livelier together**: quick reactions (emoji and short phrases, no free text) in every room, **spectators** who
   watch a Nearby or Online game without a seat, and a **big screen** mode: a TV or laptop shows the board and the
   scores while the phones are the players, with private views for Quiz, Imposter and Explain It.
-- **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery.
+- **Groups** for family, class or friends: your own weekly leaderboard, offered right after a game night, tournament
+  or duel with one QR code for everyone at the table. Optional notifications when someone passes you, for the winner
+  of the week and when the others already did today's challenge.
+- **Make your own**: build puzzles, levels and maps in 31 games, test them, and share them in the gallery. Makers see
+  how often their creations are played and liked, with a notification for the first players and likes.
 - **Build with AI**: describe a game in a chat (or photograph a drawing), play it a minute later, and keep asking for
   changes. Games run in a sandbox without network access and stay on your device.
 - **Progress that keeps you playing**: XP and levels, streaks, achievements, rivals, weekly tasks, several profiles
@@ -339,6 +343,12 @@ live in the database as Row Level Security, `js/config.js` only holds public val
 it. Signing in is never required. Schema, functions per role, migrations, push and Realtime:
 **[server/README.md](server/README.md)**.
 
+`npm run growth` prints anonymous weekly numbers from the server (new and returning players, daily challenge
+players, groups, online games, creations, plays and likes; `npm run growth -- 26` for 26 weeks, `-- --json` for the raw data), so you can see whether a change
+brings people back. It runs `sk_growth` through `infaris-guard hosting db sql` as the database owner; set
+`PLAYDECK_DB` or pass `--db <databaseId>` for your own database, and `PLAYDECK_ORG` or `--org <workspaceId>` when the
+database is not in your active workspace.
+
 ## Welcome page and SEO
 
 New visitors to `/` first see the welcome page (`#welcome` in `index.html`, `js/shell/welcome.js`, `css/welcome.css`);
@@ -355,6 +365,7 @@ crawlable pages from the games themselves:
 | `/` | the welcome page, in English (Dutch is applied in the browser) |
 | `/games/`, `/nl/spellen/` | every game by category, in English and Dutch |
 | `/games/<id>/`, `/nl/spellen/<id>/` | one page per game: description, how to play (the game's `help`), facts, achievements, makers, related games and a **Play** button |
+| `/for/game-night/`, `/nl/voor/spelavond/`, `/for/classroom/`, `/nl/voor/klas/` | Playdeck per situation: steps, fitting games and a button that opens the right screen (game night, Groups). The texts are in `USES` in `tools/pages.mjs` |
 | `/sitemap.xml`, `/robots.txt`, `/llms.txt` | every page with its language alternates; a plain-text summary for answer engines |
 | `/404.html` | a noindex "page not found" for unknown addresses |
 

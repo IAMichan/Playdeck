@@ -142,6 +142,10 @@
       if (mode === 'daily' || mode === 'duel' || (mode === 'solo' && !zen && (res.win || hasScore)))
         extra.push(h('button', { class: 'btn block', onclick: () => S.shareResultCard(game, mode === 'daily' ? Object.assign({}, res, PR.dailyResult(game.id) || {}) : res, { mode, options: o.options, stats, record }) }, icon('image'), T('Share as image', 'Deel als plaatje')));
       if (o.replay && S.screens.replay) extra.push(h('button', { class: 'btn block', onclick: () => { close(); S.go('#/replay/local/' + o.replay); } }, icon('play'), T('Watch replay', 'Kijk de herhaling')));
+      // a duel or a game next to each other: keep playing as a group (js/shell/grow.js)
+      const pal = mode === 'duel' && session.duel ? session.duel.name : mode === 'nearby' ? session.opponent : null;
+      const gp = pal && S.groupPrompt ? S.groupPrompt({ source: mode, names: [pal] }) : null;
+      if (gp) extra.push(gp);
       if (mode === 'duel' && session.duel)
         extra.push(challengeBtn(T('Rematch', 'Revanche'), T(`Challenge ${session.duel.name} back`, 'Daag ' + session.duel.name + ' terug uit'), () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); }));
 

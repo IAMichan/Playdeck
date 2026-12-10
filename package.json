@@ -47,6 +47,7 @@
     "pack": "node tools/pack.mjs",
     "readme": "node tools/readme.mjs",
     "i18n": "node tools/i18n.mjs",
+    "growth": "node tools/growth.mjs",
     "lint": "biome lint .",
     "test": "playwright test",
     "test:a11y": "playwright test tests/a11y.spec.mjs --project=chromium",
