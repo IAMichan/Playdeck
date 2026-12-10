@@ -16,6 +16,11 @@ places to see what changed:
 
 ### Added
 
+- Board games can have a score and a daily challenge: `App.registerBoardGame` now takes `score`, `daily`, `duel` and
+  `bestLabel`, plus `rules.points(state, seat)`. Rounds against the computer then finish with a score (records,
+  leaderboards, duels, ghost duels via `ctx.live`), and the daily challenge and duels play straight against the
+  computer with the fixed seed and options, skipping the setup screen. Rounds with other players never get a score.
+  Mill and Cannon Clash use it. See [docs/game-contract.md](docs/game-contract.md#board-games).
 - Setup wizard for games: `ctx.wizard({ steps, done, remember })` in `js/core/context.js` sets up a game one question
   per screen (progress track, Back/Next, an overview with Change and the start button), with `check()` per step to stop
   at a problem and `remember` to open on the overview for returning players. `ctx.cards()` gives big choice cards with a

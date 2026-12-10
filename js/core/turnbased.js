@@ -16,11 +16,20 @@
        pass?(state) → state                          // how a turn is passed
        valid?(state, move) → bool                    // for games with too many moves to enumerate (Woordbord);
                                                      // moves() then only returns [] once the game is over
+       points?(state, seat) → number                 // with `score`: the score of `seat` in a round against the
+                                                     // computer (called after every move and at the end)
      },
+     score?: { unit, better }, daily?: true, duel?: false, bestLabel?(rec)  // as in App.register, see below
      view: { mount(el, api) → { render(state, info) } },
      undo?: false                                    // no 'Undo' against the computer (hidden information)
      replay?: false                                  // don't record replays (js/shell/replay.js)
    })
+
+   Score, daily challenge and duels: with `score` and `rules.points`, a round against the computer ends with
+   ctx.finish({ score: rules.points(state, mySeat) }), so it gets records, leaderboards and duels like a solo game, and
+   with `daily: true` it takes part in the daily challenge. Daily challenges and duels skip the setup screen and play
+   straight against the computer, with the fixed seed and options (the computer's level is the option 'ai', default
+   normal). Rounds together on one device or with other devices never get a score.
 
    api.move(m) makes a move for the player to move (if that player is local),
    api.legal(state) returns the legal moves, api.ctx is the regular game context.
@@ -146,12 +155,14 @@
       players: def.players || { min: 2, max: 2 }, online: def.online !== false, board: true, setup: true,
       async: def.async !== false && def.online !== false,
       css: css + (def.css || ''),
-      bestLabel: (rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + T('× beaten the computer', '× gewonnen van de computer') : null; },
+      bestLabel: def.bestLabel || ((rec) => { const w = rec.get('stat:aiwins', 0); return w ? w + T('× beaten the computer', '× gewonnen van de computer') : null; }),
+      score: def.score, daily: def.daily, duel: def.duel,
       achievements: def.achievements,
       levels: def.levels === false ? undefined : def.levels || defaultLevels(def),
       mount(root, ctx) {
         const mode = ctx.mode;
-        if (mode === 'level') {
+        // a level, the daily challenge or a duel: straight against the computer, with the fixed seed and options
+        if (mode === 'level' || ((mode === 'daily' || mode === 'duel') && game.score)) {
           const me = App.profile.active(), lv = +(ctx.option('ai', '1'));
           return startMatch(root, ctx, { kind: 'ai', level: lv, seed: ctx.seed, players: [{ name: me.name, avatar: me.avatar, color: me.color, local: true }, { name: T('Computer', 'Computer'), avatar: '🤖', color: rival(me.color), ai: true }] });
         }
@@ -225,6 +236,10 @@
       ctx.cleanup(() => (aiCtl.cancelled = true));
       const legal = (s, m) => (rules.valid ? rules.moves(s).length > 0 && rules.valid(s, m) : rules.moves(s).some((x) => same(x, m)));
       const score = cfg.score || players.map(() => 0);
+      // a score (game.score + rules.points) only for this device's own rounds against the computer
+      const me = players.findIndex((p) => p.local && !p.ai);
+      const scored = !!(game.score && rules.points && cfg.kind === 'ai' && me >= 0);
+      const fixed = ctx.mode === 'level' || ctx.mode === 'daily' || ctx.mode === 'duel';
 
       const chips = players.map((p, i) => {
         const sc = h('span', { class: 'sc' }, score[i] || '');
@@ -286,6 +301,7 @@
         const link = cfg.room || cfg.net;
         if (local && link) link.send({ t: 'move', n: history.length - 1, p: moveIdx, m });
         if (local && cfg.onMove) cfg.onMove(m, played - 1, state.turn, r ? r.winner : null);
+        if (scored) ctx.live(rules.points(state, me));
         if (r) return end(r);
         render();
         maybeAI();
@@ -316,7 +332,7 @@
         const resigned = r.resigned != null ? players[r.resigned] : null;
         msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
         if (cfg.kind === 'watch') { tools.replaceChildren(); return; } // watching: no result of your own, the players start the next round
-        tools.replaceChildren(h('button', { class: 'btn primary', onclick: ctx.mode === 'level' ? () => ctx.restart() : rematch }, icon('restart'), ctx.mode === 'level' ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
+        tools.replaceChildren(h('button', { class: 'btn primary', onclick: fixed ? () => ctx.restart() : rematch }, icon('restart'), fixed ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai && !ctx.sandbox) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
@@ -327,7 +343,11 @@
           const opts = Object.assign({}, options, cfg.kind === 'ai' ? { ai: String(cfg.level) } : {});
           delete opts.tune; // the options name the variant (records, share text); tune values are not a variant
           const text = cfg.kind === 'local' ? (winner ? winner.name + T(' wins this round.', ' wint dit potje.') : T('Nobody wins this round.', 'Niemand wint dit potje.')) : '';
-          ctx.finish({ finishExtra: cfg.finishExtra, hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay, onAgain: rematch, again: T('Another round', 'Nog een potje') });
+          const res = { finishExtra: cfg.finishExtra, hints: undos, winner: r.winner, winnerPlayer: winner, win: cfg.kind === 'local' ? !!winner : r.winner === -1 ? undefined : !!iWon, title: winner ? (cfg.kind === 'local' ? winner.name + T(' wins!', ' wint!') : iWon ? T('You won!', 'Gewonnen!') : T('You lost', 'Verloren')) : T('Draw', 'Gelijkspel'), text, options: opts, players: players.length, replay };
+          if (scored) res.score = rules.points(state, me);
+          // the daily challenge, a duel and a level replay the same round; elsewhere 'again' is a rematch
+          if (!fixed) Object.assign(res, { onAgain: rematch, again: T('Another round', 'Nog een potje') });
+          ctx.finish(res);
         };
         pending = ctx.timeout(show, 700);
         // the opponent starts a rematch before the end screen is up: record the result now, do not show the screen
