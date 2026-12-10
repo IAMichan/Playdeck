@@ -528,6 +528,8 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .my-badge { background: var(--p-yellow); color: #231F2A; border: 1.5px solid var(--edge, transparent); font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .tile:hover .my-gi, .tile:active .my-gi { transform: none; } }
 .shelves { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+/* drawn only near the screen; the row already clips (it scrolls sideways) */
+.shelves .shelf-row { content-visibility: auto; contain-intrinsic-size: auto 124px; }
 .shelf-h { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 2px; }
 .shelf-h h3 { display: flex; align-items: center; gap: 9px; margin: 0; font: 850 17px/1.2 var(--round); }
 .shelf-h .sw { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--edge); flex: none; }
