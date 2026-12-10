@@ -75,4 +75,5 @@ self.PLAYDECK_GAMES = [
   'dominoes',
   'tile-match',
   'tile-rummy',
+  'snack-tycoon',
 ];
