@@ -849,11 +849,35 @@
         render();
       } });
       const msg = h('p', { class: 'bd-icon-note', role: 'status' });
+      const reset = h('button', { class: 'linkish bd-icon-reset', type: 'button', onclick: () => { art = null; emoji.value = ''; note = ''; render(); } }, icon('undo'), T('Back to the default', 'Terug naar standaard'));
+      /* three ways, one at a time: tabs over a single panel */
+      let way = art && art.type === 'emoji' ? 'emoji' : art && art.type === 'img' ? 'photo' : 'ai';
+      const QUICK = ['🐸', '🚀', '⭐', '🐉', '⚽', '👾', '🍕', '🦄', '🌈', '🔥', '🎯', '🐱'];
+      const panels = {
+        ai: h('div', { class: 'bd-icon-panel' },
+          h('p', null, T('The AI looks at your game and draws an icon. Say what you want to see, or leave it empty.', 'De AI kijkt naar je spel en tekent een icoon. Zeg wat je wilt zien, of laat het leeg.')),
+          wish, drawBtn),
+        emoji: h('div', { class: 'bd-icon-panel' },
+          h('p', null, T('Type an emoji or pick one.', 'Typ een emoji of kies er een.')),
+          h('div', { class: 'bd-icon-emo' }, emoji,
+            h('div', { class: 'bd-icon-quick' }, QUICK.map((e) => h('button', { type: 'button', 'aria-label': e, onclick: () => { emoji.value = e; useEmoji(); } }, e))))),
+        photo: h('div', { class: 'bd-icon-panel' },
+          h('p', null, T('A photo or a drawing on paper. It stays on this device.', 'Een foto, of een tekening op papier. Die blijft op dit apparaat.')),
+          h('button', { class: 'btn', type: 'button', onclick: () => pic.click() }, icon('camera'), T('Choose a photo or drawing', 'Kies een foto of tekening'))),
+      };
+      const tabBtn = (k, ic, label) => h('button', { type: 'button', 'data-way': k, onclick: () => { way = k; note = ''; render(); if (k === 'ai') wish.focus(); else if (k === 'emoji') emoji.focus(); } }, ic, label);
+      const tabs = h('div', { class: 'seg tabs bd-icon-tabs', role: 'group', 'aria-label': T('How to make the icon', 'Hoe maak je het icoon') },
+        tabBtn('ai', icon('sparkle'), 'AI'), tabBtn('emoji', h('span', { class: 'bd-icon-tabemo', 'aria-hidden': 'true' }, '🙂'), T('Emoji', 'Emoji')), tabBtn('photo', icon('camera'), T('Photo', 'Foto')));
+      const panel = h('div', { class: 'bd-icon-body' });
       const render = () => {
         prev.replaceChildren(S.myGames.icon({ id: p.id, title: p.title, shelf: p.shelf, art }, 'xl'));
         prev.classList.toggle('busy', busy);
+        reset.hidden = !art || busy;
         drawBtn.disabled = busy || !B.available();
-        drawBtn.replaceChildren(icon('sparkle'), busy ? T('The AI is drawing…', 'De AI tekent…') : art && art.type === 'svg' ? T('Draw another', 'Teken een andere') : T('Let AI draw it', 'Laat AI tekenen'));
+        drawBtn.replaceChildren(icon('sparkle'), busy ? T('The AI is drawing…', 'De AI tekent…') : art && art.type === 'svg' ? T('Draw another', 'Teken een andere') : T('Let AI draw it', 'Laat AI tekenen'),
+          busy ? null : h('span', { class: 'bd-icon-cost' }, T('1 credit', '1 tegoed')));
+        for (const b of tabs.children) { const on = b.dataset.way === way; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); }
+        if (panel.firstChild !== panels[way]) panel.replaceChildren(panels[way]);
         msg.textContent = note;
         msg.hidden = !note;
       };
@@ -877,16 +901,8 @@
         const ok = () => { if (busy) return; const q = B.setArt(p.id, art); if (q) p = q; renderBar(); renderSuggest(); close(); App.toast(T('Icon saved', 'Icoon opgeslagen'), 1800); };
         return [
           h('h2', null, T('Icon for your game', 'Icoon voor je spel')),
-          prev,
-          h('div', { class: 'bd-icon-way' },
-            h('b', null, T('Drawn by AI', 'Getekend door AI')),
-            h('small', null, T('Costs 1 AI credit. The AI looks at your game; say what you want to see, or leave it empty.', 'Kost 1 AI-tegoed. De AI kijkt naar je spel; zeg wat je wilt zien, of laat het leeg.')),
-            h('div', { class: 'bd-icon-row' }, wish, drawBtn)),
-          h('div', { class: 'bd-icon-way' },
-            h('b', null, T('Or pick your own', 'Of kies zelf')),
-            h('div', { class: 'bd-icon-row' }, emoji,
-              h('button', { class: 'btn', type: 'button', onclick: () => pic.click() }, icon('camera'), T('Photo or drawing', 'Foto of tekening')),
-              h('button', { class: 'btn', type: 'button', onclick: () => { art = null; emoji.value = ''; note = ''; render(); } }, T('Default', 'Standaard')))),
+          h('div', { class: 'bd-icon-top' }, prev, reset),
+          tabs, panel,
           msg, pic,
           h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: close }, T('Cancel', 'Annuleren')), h('button', { class: 'btn primary', onclick: ok }, T('Save', 'Opslaan'))),
         ];
