@@ -65,13 +65,14 @@
   }));
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
      tools/check.mjs): reactions and spectators for rooms, the setup wizard of party games, what players think
-     (votes per game, ratings and the level of the week) and growing together (js/shell/grow.js). Everything that uses App.social or App.votes checks that it
+     (votes per game, ratings and the level of the week), growing together (js/shell/grow.js) and the changelog and
+     credits (js/shell/credits.js). Everything that uses App.social or App.votes checks that it
      is there; ctx.wizard and ctx.cards give a placeholder until js/core/wizard.js is there. */
   (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => {
     App.loadScript('js/core/social.js');
     if (App.loadWizard) App.loadWizard(); // ctx.wizard and ctx.cards for the setup of party games (js/core/wizard.js)
     // js/shell/votes.js draws with the shell (App.shell): only once every script of the page has run
-    const votes = () => { App.loadScript('js/shell/votes.js'); App.loadScript('js/shell/grow.js'); }; // grow.js: groups after playing together, maker news
+    const votes = () => ['votes', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); // grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', votes, { once: true }); else votes();
   }, { timeout: 4000 });
 

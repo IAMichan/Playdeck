@@ -141,7 +141,9 @@ try {
    for games (ctx.wizard and ctx.cards) took it to 1097 kB; it now loads after the start (js/core/wizard.js and
    css/wizard.css, App.loadWizard in js/core/context.js), which brings startup back to about 1086 kB. The budget stays
    at 1100 kB, so the next feature on the first screen has room. About 1090 kB: credits that stay readable with many
-   contributors (js/shell/credits.js, css/shell.css). */
+   contributors (js/shell/credits.js, css/shell.css). 1104 kB with the group card after playing together and the name
+   asked before joining a group (js/shell/results.js, js/shell/screens.js; the rest is in js/shell/grow.js, loaded
+   while idle); js/shell/credits.js now loads while idle too, which brings startup back to about 1089 kB. */
 const BUDGET = { startup: 1100 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);

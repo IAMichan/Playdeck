@@ -244,6 +244,22 @@
   S.openSettings = () => S.go('#/settings');
 
   S.screens = S.screens || {};
+  /* #/changelog and #/credits live in js/shell/credits.js, which loads while idle after the start (js/core/loader.js)
+     and at the latest when one of them opens; until then the makers in a game's settings stay out (S.gameCredits). */
+  ['changelog', 'credits'].forEach((k) => {
+    if (S.screens[k]) return;
+    const stub = S.screens[k] = function (root, param) {
+      const at = location.hash;
+      root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
+      App.loadScript('js/shell/credits.js').then((ok) => {
+        if (location.hash !== at) return;
+        if (ok && S.screens[k] !== stub) return S.screens[k](root, param);
+        App.toast(T("This screen couldn't be loaded.", 'Dit scherm kon niet geladen worden.'));
+        S.go('#/');
+      });
+    };
+  });
+
   S.screens.settings = function (root) {
     const again = () => S.go('#/settings');
     // English and Dutch, plus the translated languages (locales/, docs/translating.md) with how much is translated;
