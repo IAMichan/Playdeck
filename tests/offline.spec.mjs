@@ -127,3 +127,18 @@ test('a browser that wrongly says it is offline does not make the app offline', 
   await expect.poll(() => page.evaluate(() => App.link.up()), { timeout: 10_000 }).toBe(true);
   await expect(page.locator('.topbar').getByText('Offline', { exact: true })).toHaveCount(0);
 });
+
+/* An answer to a request sent before the connection dropped says nothing about now: it must not make the app think it is
+   back online (then a name changed offline would be sent nowhere and counted as sent). */
+test('a late answer from before the connection dropped does not bring the app back online', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./');
+  let answer;
+  const answered = new Promise((r) => { answer = r; });
+  await page.route('**/slow-answer', async (route) => { await answered; await route.fulfill({ body: 'ok' }); });
+  await page.evaluate(() => { window.__late = App.fetch('./slow-answer'); });
+  await page.evaluate(() => App.link.fail());
+  answer();
+  await page.evaluate(() => window.__late);
+  expect(await page.evaluate(() => App.link.up())).toBe(false);
+});
