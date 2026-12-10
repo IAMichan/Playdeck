@@ -1112,16 +1112,17 @@
       const rotRBtn = ctx.btn('↻', () => rotateCam(1), '', null);
       rotRBtn.setAttribute('aria-label', T('Rotate right', 'Rechtsom draaien'));
       rotRBtn.title = T('Rotate right (E)', 'Rechtsom draaien (E)');
-      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), () => doUndo(), 'ghost', 'undo');
+      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), () => doUndo(), '', 'undo');
       const resetBtn = ctx.btn(T('Reset', 'Opnieuw'), () => doReset(), 'ghost', 'restart');
-      const ctrlRow = h('div', { class: 'lb-ctrl' }, h('div', { class: 'lb-rot' }, rotLBtn, rotRBtn), undoBtn, resetBtn);
+      // like every game: the actions under the board; the difficulty lives behind the gear
+      const ctrlRow = h('div', { class: 'g-row lb-ctrl' }, diffSeg, h('div', { class: 'lb-rot' }, rotLBtn, rotRBtn), undoBtn, resetBtn, newBtn);
 
-      const topRow = (diffSeg || newBtn || titleBadge) ? h('div', { class: 'g-row' }, diffSeg, titleBadge, newBtn) : null;
+      const topRow = titleBadge ? h('div', { class: 'g-row' }, titleBadge) : null;
       const hintLine = h('div', { class: 'lb-keys' },
         T('Click tiles to walk · drag orange sliders · Q/E rotate · Arrows move · Space slides · Z undo',
           'Klik tegels om te lopen · sleep oranje schuiven · Q/E draaien · Pijltjes lopen · Spatie schuift · Z ongedaan'));
 
-      root.append(bar, topRow, stage, ctrlRow, hintLine);
+      root.append(bar, topRow || '', stage, ctrlRow, hintLine);
 
       // the undo history holds at most as many moves as the Undo steps value (60 in the normal game)
       const trimHist = () => { while (hist.length > ctx.tune('undo')) hist.shift(); };

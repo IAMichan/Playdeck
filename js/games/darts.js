@@ -90,8 +90,8 @@
   .dt-p i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
   .dt-p.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
   .dt-throws { display: flex; gap: 6px; justify-content: center; min-height: 30px; }
-  .dt-throws span { min-width: 52px; padding: 4px 8px; border-radius: 9px; border: 1px dashed var(--line-2); text-align: center; font-weight: 620; font-size: 14px; font-variant-numeric: tabular-nums; }
-  .dt-throws span.done { border-style: solid; border-color: var(--line); background: var(--surface-2); }
+  .dt-throws span { display: grid; place-items: center; min-width: 56px; height: 32px; padding: 0 10px; border-radius: 10px; border: 2px dashed var(--line-2); color: var(--muted); font: 800 14px var(--round, inherit); font-variant-numeric: tabular-nums; }
+  .dt-throws span.done { border: 2px solid var(--edge); background: var(--surface); color: var(--ink); box-shadow: 0 2px 0 var(--edge); }
   .dt-setup { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
   `;
 
