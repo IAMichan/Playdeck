@@ -45,11 +45,11 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('playdeck:welcome', 'true')); // the app, not the welcome page
 });
 
-test('thumbs up or down per game: totals on the home screen and in the game, a second tap takes it back', async ({ page, context }) => {
+test('thumbs up or down per game: percentages on the home screen and in the game, a second tap takes it back', async ({ page, context }) => {
   const errors = watchErrors(page);
   const [a, b, c] = gameIds.filter((id) => id !== 'sudoku');
   const calls = await fakeServer(context, {
-    sk_game_votes: { sudoku: [87, 13], [a]: [40, 10], [b]: [9, 1], [c]: [2, 1], nope: [50, 5] }, // [c]: too few votes; nope: no such game
+    sk_game_votes: { sudoku: [87, 13], [a]: [40, 10], [b]: [9, 1], [c]: [2, 1], nope: [50, 5] }, // [c]: too few for 'Most liked'; nope: no such game
     sk_game_vote: (args) => ({ game: args.p_game, up: 87 + (args.p_vote === 1), down: 13 }),
   });
   await page.goto('./');
@@ -57,24 +57,35 @@ test('thumbs up or down per game: totals on the home screen and in the game, a s
   const liked = page.locator('.chip', { hasText: 'Most liked' });
   await expect(liked).toContainText('3', { timeout: 20000 });
   expect(calls.some((x) => x.fn === 'sk_game_votes')).toBe(true);
+  // the counts show on a card from the first vote on, also below 10 votes
+  const cName = await page.evaluate((id) => App.byId[id].name, c);
+  await page.getByRole('searchbox', { name: 'Search for a game' }).fill(cName);
+  const cMini = page.locator('.home .wrap > .grid > .card', { has: page.getByRole('button', { name: cName, exact: true }) }).locator('.gv-mini');
+  await expect(cMini).toHaveAttribute('aria-label', "67% like it, 33% don't");
+  await expect(cMini.locator('.gv-n.up')).toHaveText('67%');
+  await expect(cMini.locator('.gv-n.down')).toHaveText('33%');
+  await page.getByRole('searchbox', { name: 'Search for a game' }).fill('');
   await liked.click();
   await expect(page.locator('.home .wrap > .grid > .card')).toHaveCount(3);
-  await expect(page.locator('.home .wrap > .grid > .card').first().locator('.gv-mini')).toHaveText('90%'); // [b]: 9 of 10
-  await expect(page.locator('.home .wrap > .grid > .card').nth(1).locator('.gv-mini')).toHaveText('87%'); // sudoku
-  await expect(page.locator('.home .card', { hasText: 'Sudoku' }).locator('.gv-mini')).toHaveAttribute('aria-label', '87% of 100 players like it');
+  await expect(page.locator('.home .wrap > .grid > .card').first().locator('.gv-mini')).toHaveAttribute('aria-label', "90% like it, 10% don't"); // [b]: 9 of 10
+  await expect(page.locator('.home .wrap > .grid > .card').nth(1).locator('.gv-mini')).toHaveAttribute('aria-label', "87% like it, 13% don't"); // sudoku: 87 of 100
 
   await page.goto('./#/sudoku');
   await page.getByRole('button', { name: 'Game settings' }).click();
   const gv = page.locator('.modal .gv');
   await expect(gv).toContainText('Did you like Sudoku?');
-  await expect(gv.locator('.gv-sum')).toHaveText('87% like it · 100 votes');
-  const up = gv.getByRole('button', { name: 'I like it' });
+  const up = gv.getByRole('button', { name: 'I like it' }), down = gv.getByRole('button', { name: "I don't like it" });
+  await expect(up.locator('.gv-pct')).toBeHidden(); // no percentages before you voted
+  await expect(down.locator('.gv-pct')).toBeHidden();
   await up.click();
   await expect(up).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => calls.find((x) => x.fn === 'sk_game_vote')?.args).toEqual({ p_id: 'p-id', p_game: 'sudoku', p_vote: 1 });
-  await expect(gv.locator('.gv-sum')).toHaveText('87% like it · 101 votes');
+  await expect(up.locator('.gv-pct')).toHaveText('87%'); // 88 of 101
+  await expect(down.locator('.gv-pct')).toHaveText('13%');
+  await expect(up).toHaveAttribute('aria-label', 'I like it · 87%');
   await up.click(); // again: take it back
   await expect(up).toHaveAttribute('aria-pressed', 'false');
+  await expect(up.locator('.gv-pct')).toBeHidden();
   await expect.poll(() => calls.filter((x) => x.fn === 'sk_game_vote').map((x) => x.args.p_vote)).toEqual([1, 0]);
   expect(await page.evaluate(() => App.votes.mine('sudoku'))).toBe(0);
   expect(errors).toEqual([]);
@@ -90,7 +101,7 @@ test('a vote cast offline waits on the device and goes out when the connection i
   const down = page.locator('.modal .gv').getByRole('button', { name: "I don't like it" });
   await down.click();
   await expect(down).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.modal .gv-sum')).toHaveText('Thanks! Tap again to take it back.');
+  await expect(down.locator('.gv-pct')).toHaveText('100%'); // also below 10 votes: only yours so far
   expect(await page.evaluate(() => App.profile.get('voteq', null))).toEqual({ sudoku: -1 });
   expect(calls.some((x) => x.fn === 'sk_game_vote')).toBe(false);
 

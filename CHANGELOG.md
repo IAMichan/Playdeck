@@ -35,7 +35,8 @@ places to see what changed:
   generated puzzles in `tests/hint-steps.spec.mjs`. `App.validateGame` accepts `hints.explain`. See
   [docs/game-contract.md](docs/game-contract.md#zen-mode-undo-and-hint).
 - What players think: a thumbs up or down per game after a round and in the game's settings, with the totals for
-  everyone from 10 votes on ("87% like it") and a "Most liked" chip on the home screen; 1 to 5 stars and up to 3
+  everyone from the first vote on as percentages (once you voted, in each thumb button; 👍 and 👎 on the game
+  cards) and a "Most liked" chip (games with 10 or more votes) on the home screen; 1 to 5 stars and up to 3
   quick tags for gallery creations (only after playing them), shown as average and count and sortable as "Best rated";
   and a level of the week picked by the server from the gallery, featured on the home screen and in Make and the
   gallery, with a +50 XP bonus the first time you finish it that week and a "Weekly regular" achievement. Votes cast
@@ -239,6 +240,8 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
+- The startup budget in `tools/check.mjs` is now 1104 kB (was 1100 kB): the faster home screen, games that load on
+  touch, the level-up moment on the results screen and later fixes took startup to about 1101 kB.
 - The startup budget in `tools/check.mjs` is now 1068 kB (was 1048 kB): explained hints and the loader for game votes
   and gallery ratings start with the app.
 - The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the

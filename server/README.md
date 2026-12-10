@@ -335,8 +335,8 @@ Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_ra
   The app gives bonus XP the first time a player finishes it in its week, and an achievement after 5.
 - **Votes per game.** Thumbs up or down for each of the app's games (`sk_game_votes`, one row per player per game,
   changeable and removable through `sk_game_vote`, at most 60 an hour and 400 games per player). Anyone can read the
-  totals (`sk_game_votes()`); the app shows them from 10 votes on. Game ids are only checked for their form: the app
-  ignores ids it does not know.
+  totals (`sk_game_votes()`); the app shows them as percentages on the game cards and, once you voted, in each thumb
+  button. Game ids are only checked for their form: the app ignores ids it does not know.
 
 Games made with Build with AI are creations with `game = 'ai'` and `check_kind = 'tested'`; their HTML is in
 `sk_creation_html` (no direct access, read through `sk_ai_game`), `proof` holds what the app's tests found. Players
