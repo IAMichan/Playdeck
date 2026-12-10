@@ -108,9 +108,10 @@
       const r = results[i];
       // named by its visible text (WCAG 2.5.3, label in name): "Now", the name and the category or result
       const mark = r ? h('i', r.win ? { class: 'td-mark', role: 'img', 'aria-label': T('Solved:', 'Opgelost:') } : { class: 'td-mark', 'aria-hidden': 'true' }, icon(r.win ? 'check' : 'x'))
-        : i === nextI ? h('i', { class: 'td-now' }, T('Now', 'Nu')) : null;
+        : null;
       return h('li', { class: 'td-step' + (r ? ' done' + (r.win ? ' win' : ' lose') : '') + (i === nextI ? ' next' : '') },
         h('button', { onclick: () => S.go('#/daily/' + g.id) },
+          i === nextI ? h('i', { class: 'td-now' }, T('Now', 'Nu')) : h('i', { class: 'td-num', 'aria-hidden': 'true' }, i + 1),
           h('span', { class: 'td-ic' }, S.gameIcon(g), mark),
           h('b', null, g.name),
           h('small', null, r ? (r.win ? PR.formatScore(g, r.score) : T('Not this time', 'Niet gelukt')) : App.catLabel(g.cat))));
