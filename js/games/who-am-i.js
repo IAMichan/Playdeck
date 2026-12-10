@@ -104,11 +104,16 @@
   .who-am-i-how .pass { background: var(--bad-soft); color: var(--bad); }
   .who-am-i-how small { display: block; font-weight: 500; color: var(--muted); margin-top: 2px; }
   .who-am-i-modes { display: grid; gap: 10px; }
-  .who-am-i-mode { display: flex; gap: 14px; align-items: center; text-align: left; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
-  .who-am-i-mode:hover { border-color: var(--line-2); }
-  .who-am-i-mode svg { width: 28px; height: 28px; flex: none; }
-  .who-am-i-mode b { display: block; font-size: 16px; }
+  /* the same mode cards as the board games' start screen (.tb-mode) */
+  .who-am-i-mode { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: var(--r); border: 2px solid var(--edge); box-shadow: var(--toy, 0 3px 0 var(--edge)); background: var(--surface); cursor: pointer; text-align: left; font: inherit; color: var(--ink);
+    transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+  .who-am-i-mode:hover { transform: translateY(-2px); box-shadow: var(--toy-up, 0 5px 0 var(--edge)); }
+  .who-am-i-mode:active { transform: translateY(3px); box-shadow: none; }
+  .who-am-i-mode .ui-art { width: 46px; height: 46px; flex: none; }
+  .who-am-i-mode > div { flex: 1; min-width: 0; }
+  .who-am-i-mode b { display: block; font: 800 15.5px var(--round, inherit); }
   .who-am-i-mode small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .who-am-i-mode .chev { width: 18px; height: 18px; flex: none; color: var(--ink); stroke-width: 2.4; }
   .who-am-i-scores { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
   .who-am-i-sc { display: flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; background: var(--surface); max-width: 100%; }
   .who-am-i-sc span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -416,8 +421,8 @@
       let ROUNDS_EACH = custom ? +ctx.setting('rounds', 1) || 1 : +ctx.option('rounds', 1);
       const catName = custom ? (ctx.session.creation && ctx.session.creation.title) || T('Your own words', 'Eigen woorden') : (CATS.find((c) => c[0] === CAT) || CATS[0])[1];
       const optRow = (withRounds) => custom
-        ? (withRounds ? h('div', { class: 'g-row' }, ctx.choice(ROUNDS, ROUNDS_EACH, (v) => { ROUNDS_EACH = +v; ctx.setSetting('rounds', +v); }, 'rounds')) : null)
-        : h('div', { class: 'g-row' }, ctx.optionSeg('cat', CATS, 'mix'), ctx.optionSeg('time', TIMES, 60), withRounds ? ctx.optionSeg('rounds', ROUNDS, 1) : null);
+        ? (withRounds ? h('div', { class: 'g-row setup-opts' }, ctx.choice(ROUNDS, ROUNDS_EACH, (v) => { ROUNDS_EACH = +v; ctx.setSetting('rounds', +v); }, 'rounds')) : null)
+        : h('div', { class: 'g-row setup-opts' }, ctx.optionSeg('cat', CATS, 'mix'), ctx.optionSeg('time', TIMES, 60), withRounds ? ctx.optionSeg('rounds', ROUNDS, 1) : null);
 
       /* ---------- words: shuffled with ctx.rng, no repeats ---------- */
       const all = custom ? custom.words.map(mkwClean) : pool(CAT);
@@ -727,7 +732,7 @@
             list.length ? wordList(list) : h('p', null, T('No words this time.', 'Deze keer geen woorden.')),
             last
               ? h('button', { class: 'btn primary block lg', type: 'button', onclick: end }, ico('trophy'), solo ? T('Done', 'Klaar') : T('See the winner', 'Bekijk de winnaar'))
-              : h('button', { class: 'btn primary block lg', type: 'button', onclick: handoff }, ico('arrowR'), T('Next: ', 'Volgende: ') + players[cur()].name)));
+              : h('button', { class: 'btn primary block lg', type: 'button', onclick: handoff }, App.icon('arrowR', 'chev'), T('Next: ', 'Volgende: ') + players[cur()].name)));
         }
         function end() {
           if (!custom) ctx.setBest('round', best, 'max');
@@ -776,9 +781,9 @@
             const cur = App.shell.current && App.shell.current();
             // your own deck stays in this round: no remount (that would leave the creation)
             if (!custom && cur && cur.ctx === ctx) { App.shell.unmount(); App.shell.mount(cur.game, cur.root, { mode: 'local', players: pl }); } else game(pl, false);
-          }) }, ico('users'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players take turns, most words wins', '2 tot 8 spelers om de beurt, de meeste woorden wint')))),
+          }) }, App.shell.art('friends'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players take turns, most words wins', '2 tot 8 spelers om de beurt, de meeste woorden wint'))), App.icon('arrowR', 'chev')),
           h('button', { class: 'who-am-i-mode', type: 'button', onclick: () => game([{ name: (App.profile && App.profile.active && App.profile.active().name) || T('You', 'Jij') }], true) },
-            ico('user'), h('div', null, h('b', null, T('Practice alone', 'Alleen oefenen')), h('small', null, T('One round, see how many you get', 'Eén ronde, kijk hoeveel je er haalt'))))),
+            App.shell.art('star'), h('div', null, h('b', null, T('Practice alone', 'Alleen oefenen')), h('small', null, T('One round, see how many you get', 'Eén ronde, kijk hoeveel je er haalt'))), App.icon('arrowR', 'chev'))),
         tester());
     },
   });

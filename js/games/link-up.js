@@ -742,7 +742,8 @@
       clearBtn.classList.add('lu-clear');
       const newBtn = isLevel || ctx.locked ? null : ctx.btn(T('New puzzle', 'Nieuwe puzzel'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const sizeSeg = isLevel || made ? null : ctx.optionSeg('size', SIZES, 6);
-      root.append(bar, h('div', { class: 'g-row' }, sizeSeg, clearBtn, newBtn), board,
+      // like every game: the actions under the board (the size lives behind the gear)
+      root.append(bar, board, h('div', { class: 'g-row' }, sizeSeg, clearBtn, newBtn),
         h('div', { class: 'lu-keys' }, T('Arrows move · Enter picks up a dot or line · arrows draw', 'Pijltjes verplaatsen · Enter pakt een stip of lijntje · pijltjes tekenen')));
       update(true);
     },

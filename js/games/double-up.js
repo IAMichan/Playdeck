@@ -71,9 +71,10 @@
   App.register({
     id: 'double-up', name: T('Double Up', 'Verdubbel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }],
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
     tune: TUNE,
+    undo: true,
     tags: '2048 schuiven tegels getallen slide tiles numbers',
     daily: true,
     score: { unit: 'points', better: 'max' },
@@ -151,7 +152,6 @@
       const best = () => Math.max(isLevel ? 0 : App.records('double-up').get(recKey, 0) || 0, st.score);
 
       const bar = ctx.bar([{ key: 'score', label: 'Score', value: 0, hl: true }, isLevel ? { key: 'best', label: limit ? T('Moves / max', 'Zetten / max') : T('Moves', 'Zetten'), value: 0 } : { key: 'best', label: T('Best', 'Record'), value: 0 }, { key: 'top', label: T('Highest', 'Hoogste'), value: 2 }]);
-      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), doUndo, '', 'undo');
       const newBtn = ctx.btn(isLevel ? T('Play again', 'Opnieuw') : T('New game', 'Nieuw spel'), () => { if (isLevel) { ctx.clearSave(); ctx.restart(); } else if (st.moves && !over) stop(); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
       const vseg = isLevel || ctx.locked ? null : ctx.choice(VARS, v, (nv) => { if (nv === v) return; ctx.setSetting('var', nv); ctx.restart(); }, 'var');
       const cellsEl = h('div', { class: 'du-cells' }, ctx.range(N * N).map((i) => h('i', { class: isStone(i) ? 'stone' : null })));
@@ -270,7 +270,7 @@
         bar.set('score', App.fmtNum(st.score));
         bar.set('best', isLevel ? (limit ? st.moves + ' / ' + limit : st.moves) : App.fmtNum(best()));
         bar.set('top', App.fmtNum(Math.max(2, ...st.grid)));
-        undoBtn.disabled = !st.undo || over;
+        ctx.canUndo(!!st.undo && !over); // Undo in the top bar (undo: true)
       }
 
       function doUndo() {
@@ -330,10 +330,11 @@
       ctx.keys((e) => {
         const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down' };
         if (map[e.key]) { e.preventDefault(); move(map[e.key]); }
-        else if ((e.key === 'z' && (e.metaKey || e.ctrlKey)) || e.key === 'u' || e.key === 'Backspace') { e.preventDefault(); doUndo(); }
+        else if (!e.metaKey && !e.ctrlKey && (e.key === 'u' || e.key === 'Backspace')) { e.preventDefault(); doUndo(); } // Ctrl/Cmd+Z: the shell
       });
+      ctx.onUndo(doUndo);
 
-      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' || ctx.tune('goal') ? h('div', { class: 'du-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'du-wrap' }, board, h('div', { class: 'g-row between' }, newBtn, undoBtn), h('div', { class: 'du-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
+      root.append(bar, vseg ? h('div', { class: 'g-row' }, vseg) : '', isLevel || v !== 'std' || ctx.tune('goal') ? h('div', { class: 'du-goal' }, T('Goal: make a tile of ', 'Doel: maak een tegel van '), h('b', null, App.fmtNum(GOALV))) : '', h('div', { class: 'du-wrap' }, board, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'du-hint' }, T('Swipe the board or use the arrow keys', 'Veeg over het bord of gebruik de pijltjestoetsen'))));
       if (fresh) for (let k = ctx.tune('start'); k > 0; k--) spawn();
       else rebuild();
       update();

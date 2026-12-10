@@ -1715,6 +1715,7 @@
   "The tile to make: halved or doubled per step.": "The tile to make: halved or doubled per step.",
   "Double Up": "Double Up",
   "Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.": "Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.",
+  "Undo sits in the top bar, as in the other games.": "Undo sits in the top bar, as in the other games.",
   "Slide matching tiles together until you reach 2048.": "Slide matching tiles together until you reach 2048.",
   "Make a {L.goal} tile in at most {L.limit} moves among {L.stones} boulder": "Make a {L.goal} tile in at most {L.limit} moves among {L.stones} boulder",
   "Make a {L.goal} tile in at most {L.limit} moves among {L.stones} boulders": "Make a {L.goal} tile in at most {L.limit} moves among {L.stones} boulders",

@@ -66,7 +66,9 @@
       ctx.cleanup(sx.destroy);
     }
     if (session.mode === 'duel' && session.duel) { const gh = S.ghostHud(game, session.duel, ctx); if (gh) stage.appendChild(gh); }
-    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { if (session.mode !== 'level') stage.appendChild(S.levelBar(game, session)); trackOptions(stage, ctx); } // level mode has its bar above
+    else if (App.levels.has(game) && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) { if (session.mode !== 'level') stage.appendChild(S.levelBar(game, session)); } // level mode has its bar above
+    // every game keeps its settings (size, difficulty, variant) behind the gear, so the screen holds only the game
+    if (session.mode !== 'duel' && session.mode !== 'custom' && session.mode !== 'replay' && !session.sandbox) trackOptions(stage, ctx);
     if (session.mode === 'solo' && !session.sandbox && game.players && game.players.max >= 2 && !game.setup)
       stage.appendChild(h('div', { class: 'mode-banner together' }, S.art('friends'), h('span', null, T('Play with ' + (game.players.max > 2 ? 'up to ' + game.players.max + ' players' : 'two players') + ' on this device', 'Speel met ' + (game.players.max > 2 ? 'maximaal ' + game.players.max : 'z\'n tweeën') + ' op dit toestel')),
         h('button', { class: 'btn sm', onclick: () => S.pickPlayers(game, (players) => { S.unmount(); S.mount(game, root, { mode: 'local', players }); }) }, T('Play together', 'Samen spelen'))));
@@ -142,15 +144,18 @@
 
   /* ---------- settings behind the gear ---------- */
   /** Rows that consist only of choice buttons (ctx.choice/optionSeg). */
-  const optionRows = (stage) => Array.from(stage.querySelectorAll('.g-row')).filter((r) => r.children.length && Array.from(r.children).every((c) => c.classList.contains('choice')));
-  /** With a level bar the settings live behind the gear: hide their rows in the game,
-      also when a game (re)draws them later. No settings, no gear. */
+  const optionRows = (stage) => Array.from(stage.querySelectorAll('.g-row:not(.setup-opts)')).filter((r) => r.children.length && Array.from(r.children).every((c) => c.classList.contains('choice')));
+  /** Every setting in the game's rows, also one that shares its row with buttons (a size next to New puzzle).
+      A start screen that asks for its settings before the round (.g-row.setup-opts) keeps them in view. */
+  const optionChoices = (stage) => Array.from(stage.querySelectorAll('.g-row:not(.setup-opts) > .choice'));
+  /** The settings live behind the gear: hide their rows in the game, also when a game (re)draws them later. */
   function trackOptions(stage, ctx) {
     stage.classList.add('opts-in-menu');
     const scan = () => {
-      const rows = optionRows(stage);
+      const rows = optionRows(stage), choices = optionChoices(stage);
       rows.forEach((r) => r.classList.add('opt-row'));
-      stage.classList.toggle('has-opts', rows.length > 0);
+      choices.forEach((c) => c.classList.add('opt-row'));
+      stage.classList.toggle('has-opts', choices.length > 0);
     };
     const mo = new MutationObserver(scan);
     mo.observe(stage, { childList: true, subtree: true });
@@ -273,7 +278,7 @@
     const choices = [];
     const cur = S.current(), inSandbox = !!(cur && cur.game === game && cur.session.sandbox);
     const feel = App.tune.items(game).filter((t) => t.feel);
-    if (stage) optionRows(stage).forEach((r) => choices.push(...Array.from(r.children).filter((c) => c.choose)));
+    if (stage) choices.push(...optionChoices(stage).filter((c) => c.choose));
     App.modal((close) => {
       const extra = S.gameOptionsExtra ? S.gameOptionsExtra(game, close) : { play: [], more: [] }; // Zen and statistics: js/shell/assist.js
       const go = (hash) => () => { close(); S.go(hash); };

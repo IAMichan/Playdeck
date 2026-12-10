@@ -72,19 +72,20 @@
   .ws { width: 100%; max-width: 620px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
   [data-theme="dark"] .ws, [data-theme="dark"] .ws-key { --ws-neutral: #6E6656; }
   .ws-teams { display: flex; gap: 8px; width: 100%; }
-  .ws-team { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
-  .ws-team.on { border-color: var(--tc); box-shadow: 0 0 0 1px var(--tc); }
+  /* the teams read like the stat bar of every game: ink outline and a small ledge; the team at turn gets its colour */
+  .ws-team { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 12px; border: 2px solid var(--edge); border-radius: 13px; background: var(--surface); box-shadow: 0 2px 0 var(--edge); transition: background .2s; }
+  .ws-team.on { background: color-mix(in srgb, var(--tc) 16%, var(--surface)); }
   .ws-team .sw { width: 14px; height: 14px; border-radius: 4px; flex: none; background: var(--tc); border: 1.5px solid var(--ill-ink); }
   .ws-team div { min-width: 0; }
-  .ws-team b { display: block; font-size: 14px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-team b { display: block; font: 800 14px var(--round, inherit); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ws-team small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ws-team .left { margin-left: auto; font-weight: 760; font-size: 20px; font-variant-numeric: tabular-nums; }
-  .ws-panel { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+  .ws-team .left { margin-left: auto; font: 900 20px var(--round, inherit); font-variant-numeric: tabular-nums; }
+  .ws-panel { width: 100%; box-sizing: border-box; padding: 12px; border: 2px solid var(--edge); border-radius: 16px; box-shadow: 0 3px 0 var(--edge); background: var(--surface); display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
   .ws-panel p { margin: 0; font-size: 14px; color: var(--muted); }
   .ws-panel p b { color: var(--ink); }
   .ws-nums { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; max-width: 360px; }
-  .ws-nums button { min-height: 40px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--ink); font: inherit; font-weight: 700; font-size: 17px; cursor: pointer; }
-  .ws-nums button:hover { border-color: var(--ink); }
+  .ws-nums button { min-height: 40px; border-radius: 10px; border: 2px solid var(--edge); background: var(--surface); box-shadow: 0 2px 0 var(--edge); color: var(--ink); font: 800 17px var(--round, inherit); cursor: pointer; transition: transform .08s, box-shadow .08s; }
+  .ws-nums button:active { transform: translateY(2px); box-shadow: none; }
   .ws-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .ws-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1.4vw, 8px); width: 100%; }
   .ws-card { position: relative; aspect-ratio: 5 / 3.4; min-width: 0; padding: 2px; border-radius: 9px; border: 2px solid var(--ill-ink); background: var(--p-paper); color: var(--ill-ink); box-shadow: 0 3px 0 var(--ill-ink); font: inherit; font-weight: 720; font-size: clamp(9px, 2.6vw, 15px); line-height: 1.1; letter-spacing: -.01em; text-transform: uppercase; display: grid; place-items: center; text-align: center; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; cursor: pointer; transition: transform .12s, box-shadow .12s, background .25s; -webkit-tap-highlight-color: transparent; }
