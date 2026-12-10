@@ -1030,6 +1030,8 @@
   .ba-tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .ba-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .ba-back { align-self: flex-start; }
+  .ba-setup { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 560px; margin: 0 auto; }
+  .ba-setup .ba-friends { align-self: center; }
   .ba-hero { display: flex; gap: 12px; align-items: center; }
   .ba-hero svg { width: 64px; height: 64px; flex: none; }
   .ba-hero p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
@@ -1075,7 +1077,15 @@
 
   const MODES = () => [['classic', T('Classic', 'Klassiek')], ['royale', 'Royale'], ['teams', T('Teams', 'Teams')]];
   const AIS = () => [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]];
-  const LENS = () => [['3', T('3 min', '3 min')], ['5', T('5 min', '5 min')], ['8', T('8 min', '8 min')]];
+  const LENS = () => [['3', T('3 min', '3 min')], ['5', T('5 min', '5 min')], ['8', T('8 min', '8 min')], ['inf', T('Endless', 'Oneindig')]];
+  /** The length of a round in seconds: Infinity for an endless one. Royale always has a clock (its zone shrinks over
+      it, and the last blob standing wins anyway), so Endless gives it 5 minutes. */
+  const lenOf = (mode, v) => (v === 'inf' ? (mode === 'royale' ? 300 : Infinity) : (+v || 3) * 60);
+  /** The length choice as it counts for this mode (Royale has no Endless: it gets 5 minutes). */
+  const lenPick = (mode, v) => (mode === 'royale' && v === 'inf' ? '5' : v);
+  const labelOf = (list, v) => (list.find((x) => x[0] === v) || list[0])[1];
+  /** The length for achievements: the set time, or for an endless round the time it lasted. */
+  const playedLen = (info) => Math.round(info.endless ? info.time : info.len);
   const modeText = (m) => (m === 'royale'
     ? T('The arena shrinks. Outside the zone you lose mass fast, and once eaten you are out. The last blob standing wins.', 'De arena krimpt. Buiten de zone verlies je snel massa, en wie opgegeten wordt is af. De laatste blob die overblijft wint.')
     : m === 'teams'
@@ -1101,13 +1111,14 @@
     const motion = !App.reducedMotion();
     const touch = matchMedia('(pointer: coarse)').matches;
     const watch = S.role === 'watch';
+    const endless = !Number.isFinite(S.len); // no clock: the round goes on until you (or the host) end it
 
     const el = h('div', { class: 'ba' });
     const bar = ctx.bar([
       { key: 'mass', label: T('Mass', 'Massa'), value: '–' },
       { key: 'best', label: T('Biggest', 'Grootste'), value: '0', hl: true },
       { key: 'rank', label: S.mode === 'royale' ? T('Left', 'Over') : T('Place', 'Plek'), value: '–' },
-      { key: 'time', label: S.mode === 'royale' ? T('Zone', 'Zone') : T('Time', 'Tijd'), value: mmss(S.len) },
+      { key: 'time', label: S.mode === 'royale' ? T('Zone', 'Zone') : endless ? T('Played', 'Gespeeld') : T('Time', 'Tijd'), value: endless ? '0:00' : mmss(S.len) },
     ]);
     el.appendChild(bar);
     if (S.above) el.appendChild(S.above);
@@ -1129,8 +1140,12 @@
     const fsBtn = document.fullscreenEnabled && wrap.requestFullscreen
       ? h('button', { type: 'button', class: 'btn sm', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen()).catch(() => {}) }, h('span', { html: SVG.full }), T('Full screen', 'Volledig scherm'))
       : null;
-    const tools = h('div', { class: 'ba-tools' }, fsBtn, S.tools || null);
-    if (fsBtn || S.tools) el.appendChild(tools);
+    // an endless round ends when the player (alone) or the host says so: the standings at that moment count
+    const stopBtn = endless && (S.solo || S.role === 'host')
+      ? h('button', { type: 'button', class: 'btn sm', onclick: () => askStop() }, ctx.icon('flag'), T('End the round', 'Ronde beëindigen'))
+      : null;
+    const tools = h('div', { class: 'ba-tools' }, stopBtn, fsBtn, S.tools || null);
+    if (stopBtn || fsBtn || S.tools) el.appendChild(tools);
     el.appendChild(live);
     parent.appendChild(el);
     const say = (t) => { live.textContent = ''; later(() => { live.textContent = t; }, 30); };
@@ -1182,7 +1197,7 @@
       if (document.fullscreenElement === wrap) return;
       const top = wrap.getBoundingClientRect().top + window.scrollY;
       const w = wrap.clientWidth || 360;
-      const avail = window.innerHeight - Math.min(top, window.innerHeight * 0.45) - (S.tools || fsBtn ? 64 : 20);
+      const avail = window.innerHeight - Math.min(top, window.innerHeight * 0.45) - (S.tools || fsBtn || stopBtn ? 64 : 20);
       wrap.style.height = Math.round(clamp(avail, 320, Math.min(900, w * 1.55))) + 'px';
     }
     function fitCanvas() {
@@ -1327,9 +1342,29 @@
     function pause() {
       if (!S.solo || paused || A.phase === 'over' || !ov.hidden) return;
       paused = true;
-      showOv(card(h('h3', null, T('Paused', 'Pauze')), h('div', { class: 'ba-acts' }, h('button', { type: 'button', class: 'btn primary', onclick: resume }, T('Continue', 'Verder')))), resume);
+      showOv(card(h('h3', null, T('Paused', 'Pauze')), h('div', { class: 'ba-acts' },
+        h('button', { type: 'button', class: 'btn primary', onclick: resume }, T('Continue', 'Verder')),
+        stopBtn ? h('button', { type: 'button', class: 'btn', onclick: endNow }, ctx.icon('flag'), T('End the round', 'Ronde beëindigen')) : null)), resume);
     }
     function resume() { paused = false; hideOv(); }
+    function endNow() { paused = false; hideOv(); if (A.phase === 'play') A.end(); }
+    /** Endless: are you sure? Alone the arena waits while you choose; with friends it plays on. */
+    function askStop() {
+      if (A.phase !== 'play' || ov.querySelector('.ba-stop')) return;
+      // a card that was up (eaten, paused) comes back when you play on
+      const prev = ov.hidden ? null : ov.firstChild, prevAction = ovAction, wasPaused = paused;
+      if (S.solo) paused = true;
+      const back = () => { paused = wasPaused; if (prev) showOv(prev, prevAction); else hideOv(); };
+      const c = card(
+        h('h3', null, T('End the round?', 'Ronde beëindigen?')),
+        h('p', null, S.solo ? T('The standings right now count: your place and your biggest mass.', 'De stand van nu telt: je plek en je grootste massa.')
+          : T('The round ends for everyone, with the standings right now.', 'De ronde stopt voor iedereen, met de stand van nu.')),
+        h('div', { class: 'ba-acts' },
+          h('button', { type: 'button', class: 'btn primary', onclick: endNow }, ctx.icon('flag'), T('End it', 'Beëindigen')),
+          h('button', { type: 'button', class: 'btn', onclick: back }, T('Play on', 'Verder spelen'))));
+      c.classList.add('ba-stop');
+      showOv(c, back);
+    }
     function deathCard() {
       if (A.phase === 'over' || !me || me.alive) return;
       const by = me.by ? A.players.get(me.by) : null;
@@ -1386,7 +1421,7 @@
       bar.set('best', me ? fmt(me.peak) : '0');
       if (S.mode === 'royale') bar.set('rank', String(A.notOut()));
       else { const i = me ? board.findIndex((b) => b.p === me) : -1; bar.set('rank', i >= 0 ? '#' + (i + 1) + '/' + board.length : '–'); }
-      bar.set('time', mmss(A.len - A.time));
+      bar.set('time', endless ? mmss(A.time) : mmss(A.len - A.time));
       const rows = [lbHead];
       const top = board.slice(0, touch && cw < 520 ? 5 : 8);
       const mark = (p) => (p.team === 0 ? '▲ ' : p.team === 1 ? '● ' : '');
@@ -1715,6 +1750,7 @@
       const info = {
         rank, n: st.length, st, tw: r.tw, tm: r.tm, peak: me ? Math.round(me.peak) : 0, kills: me ? me.kills : 0, deaths: me ? me.deaths : 0,
         teamWin: !!(me && S.mode === 'teams' && r.tw === me.team), team: me ? me.team : -1, mode: S.mode,
+        time: A.time, len: A.len, endless,
       };
       hideOv();
       if (watch || !me) {
@@ -1741,7 +1777,8 @@
       draw();
     }
     stopLoop = ctx.loop(frame);
-    if (S.solo) startCard(() => { hideOv(); started = true; ctx.tutorialStep('play'); wrap.scrollIntoView({ block: 'nearest', behavior: motion ? 'smooth' : 'auto' }); });
+    const go = () => { hideOv(); started = true; ctx.tutorialStep('play'); wrap.scrollIntoView({ block: 'nearest', behavior: motion ? 'smooth' : 'auto' }); };
+    if (S.solo) { if (S.autostart) go(); else startCard(go); }
     else wrap.scrollIntoView({ block: 'nearest' });
 
     function stop() {
@@ -1803,6 +1840,7 @@
         <li><b>Power-ups</b>: shield (nobody can eat you for 6 s), magnet (pull in dots for 9 s), turbo (extra speed for 6 s). Big gold stars are worth extra.</li>
       </ul>
       <p><b>Modes</b>: Classic (the biggest blob at the end wins; a top 3 place counts as a win), Royale (a shrinking zone, eaten is out, the last blob wins) and Teams (two teams, the heaviest team wins). Your score is the biggest mass you reached.</p>
+      <p><b>Length</b>: 3, 5 or 8 minutes, or Endless in Classic and Teams: no clock, you end the round yourself with End the round (with friends: the host), and the standings at that moment count.</p>
       <p><b>With friends</b>: 2 to 6 players, each on their own device, Nearby without internet or Online with a room code. Computer blobs fill up the arena.</p>`,
     `<p>Je bent een blob in een grote arena. <b>Eet de stipjes</b> om te groeien, en <b>eet elke blob die duidelijk kleiner is dan jij</b> door eroverheen te rollen. Grotere blobs eten jou op, en hoe groter je wordt, hoe trager je gaat.</p>
       <ul>
@@ -1814,6 +1852,7 @@
         <li><b>Power-ups</b>: schild (6 s kan niemand je opeten), magneet (9 s stipjes aantrekken), turbo (6 s extra snel). Grote gouden sterren zijn extra veel waard.</li>
       </ul>
       <p><b>Standen</b>: Klassiek (de grootste blob aan het eind wint; een plek in de top 3 telt als winst), Royale (een krimpende zone, opgegeten is af, de laatste blob wint) en Teams (twee teams, het zwaarste team wint). Je score is de grootste massa die je haalde.</p>
+      <p><b>Duur</b>: 3, 5 of 8 minuten, of Oneindig bij Klassiek en Teams: geen klok, je stopt de ronde zelf met Ronde beëindigen (met vrienden: de host), en de stand op dat moment telt.</p>
       <p><b>Met vrienden</b>: 2 tot 6 spelers, ieder op een eigen toestel, Dichtbij zonder internet of Online met een kamercode. Computerblobs vullen de arena aan.</p>`),
     achievements: [
       { id: 'first-bite', name: T('First Bite', 'Eerste hap'), desc: T('Eat another blob.', 'Eet een andere blob op.'), icon: 'flame', test: (e) => !!(e.data && e.data.kills >= 1) },
@@ -1860,16 +1899,76 @@
       const pend = App.room && App.room.takePending ? App.room.takePending('blob-arena') : null;
       if (pend) App.room.setPending(pend);
       if (pend || (ctx.session && (ctx.session.room || ctx.session.hostVia))) return friends(false);
-      solo();
+      // free play (not a level, the daily, the tutorial or the Sandbox): choose mode, length and opponents in the setup
+      // wizard first; once you have started from it, it opens on the overview, so playing again is one tap
+      const free = ctx.mode === 'solo' && !ctx.sandbox && !(ctx.session && ctx.session.tutorial);
 
-      function solo() {
+      if (free) setup(); else solo(false);
+
+      /** The saved choice for k, if it is still one of the choices. */
+      function pick(k, list, d) { const v = ctx.setting(k, d); return list.some((x) => x[0] === v) ? v : d; }
+
+      function setup() {
+        const mode = () => pick('mode', MODES(), 'classic');
+        const len = () => lenPick(mode(), pick('match', LENS(), '3'));
+        const ai = () => pick('ai', AIS(), 'normal');
+        const LEN_INFO = {
+          3: T('A quick round.', 'Een snel potje.'),
+          5: T('More time to grow big.', 'Meer tijd om groot te worden.'),
+          8: T('A long battle for the top.', 'Een lange strijd om de top.'),
+          inf: T('No clock: play as long as you like and end the round yourself.', 'Geen klok: speel zo lang je wilt en beëindig de ronde zelf.'),
+        };
+        const AI_INFO = {
+          easy: T('Slow and careless: good for learning.', 'Traag en onoplettend: fijn om te leren.'),
+          normal: T('They hunt and flee like real players.', 'Ze jagen en vluchten als echte spelers.'),
+          hard: T('Fast and sharp, and they split to catch you.', 'Snel en scherp, en ze splitsen om je te vangen.'),
+        };
+        const wiz = ctx.wizard({
+          remember: 'setup',
+          steps: [
+            { label: T('Mode', 'Stand'),
+              title: T('What do you want to play?', 'Wat wil je spelen?'),
+              body: () => ctx.cards(MODES().map(([v, l]) => [v, l, modeText(v)]), mode(), (v) => ctx.setSetting('mode', v), T('Mode', 'Stand')),
+              summary: () => modeName(mode()) },
+            { label: T('Duration', 'Duur'),
+              title: T('How long does a round last?', 'Hoe lang duurt een ronde?'),
+              hint: () => (mode() === 'royale'
+                ? T('In Royale the zone shrinks over this time. The last blob standing wins, so there is no Endless.', 'In Royale krimpt de zone in deze tijd. De laatste blob die overblijft wint, dus Oneindig is er niet.')
+                : T('Endless has no clock: stop whenever you want, and the standings at that moment count.', 'Oneindig heeft geen klok: stop wanneer je wilt, en de stand op dat moment telt.')),
+              body: () => ctx.cards(LENS().filter(([v]) => !(mode() === 'royale' && v === 'inf')).map(([v, l]) => [v, l, LEN_INFO[v]]),
+                len(), (v) => ctx.setSetting('match', v), T('Duration', 'Duur')),
+              summary: () => labelOf(LENS(), len()) },
+            { label: T('Opponents', 'Tegenstanders'),
+              title: T('How good are the computer blobs?', 'Hoe goed zijn de computerblobs?'),
+              body: () => ctx.cards(AIS().map(([v, l]) => [v, l, AI_INFO[v]]), ai(), (v) => ctx.setSetting('ai', v), T('Opponents', 'Tegenstanders')),
+              summary: () => labelOf(AIS(), ai()) },
+          ],
+          done: { label: T('Play', 'Spelen'), icon: 'play', onClick: () => { root.replaceChildren(); solo(true); } },
+        });
+        const keys = matchMedia('(pointer: coarse)').matches
+          ? T('Drag anywhere to steer. Buttons: split and eject.', 'Sleep waar je wilt om te sturen. Knoppen: splitsen en uitstoten.')
+          : T('Mouse or arrow keys to steer · Space: split · E: eject', 'Muis of pijltjes om te sturen · spatie: splitsen · E: uitstoten');
+        root.appendChild(h('div', { class: 'ba-setup' },
+          h('div', { class: 'ba-hero' }, h('span', { html: '<svg viewBox="0 0 48 48" aria-hidden="true">' + ART + '</svg>' }),
+            h('div', null, h('b', null, T('Blob Arena', 'Blobarena')), h('p', null, keys))),
+          wiz,
+          h('button', { type: 'button', class: 'btn ba-friends', onclick: () => friends(true) }, ctx.icon('users'), T('With friends', 'Met vrienden'))));
+      }
+
+      function solo(fromSetup) {
         const mode = ctx.option('mode', 'classic'), ai = ctx.option('ai', 'normal'), len = ctx.option('match', '3');
-        const free = ctx.mode === 'solo' && !ctx.sandbox && !(ctx.session && ctx.session.tutorial);
-        const row = h('div', { class: 'g-row' },
-          ctx.optionSeg('mode', MODES(), 'classic'),
-          ctx.optionSeg('ai', AIS(), 'normal'),
-          ctx.optionSeg('match', LENS(), '3'),
-          ctx.choice([['on', T('On', 'Aan')], ['off', T('Off', 'Uit')]], ctx.setting('rings', true) ? 'on' : 'off', (v) => ctx.setSetting('rings', v === 'on'), T('Size rings', 'Groottecirkels')));
+        const rings = ctx.choice([['on', T('On', 'Aan')], ['off', T('Off', 'Uit')]], ctx.setting('rings', true) ? 'on' : 'off', (v) => ctx.setSetting('rings', v === 'on'), T('Size rings', 'Groottecirkels'));
+        // after the wizard: what you chose, with a way back to it; otherwise the choices themselves (or locked labels)
+        const row = fromSetup
+          ? h('div', { class: 'g-row' },
+            h('button', { type: 'button', class: 'btn sm', onclick: () => ctx.restart() }, ctx.icon('pencil'),
+              [modeName(mode), labelOf(LENS(), lenPick(mode, len)), labelOf(AIS(), ai)].join(' · ')),
+            rings)
+          : h('div', { class: 'g-row' },
+            ctx.optionSeg('mode', MODES(), 'classic'),
+            ctx.optionSeg('ai', AIS(), 'normal'),
+            ctx.optionSeg('match', LENS(), '3'),
+            rings);
         const size = ctx.tune('arena') || 5000;
         const area = (size / 5000) ** 2;
         const bots = ctx.tune('bots') == null ? 14 : ctx.tune('bots');
@@ -1877,13 +1976,13 @@
         const lvNum = ctx.mode === 'level' && ctx.session ? ctx.session.level : 0;
         const lvRow = lvNum ? LV[clamp(lvNum, 1, LV.length) - 1] : null;
         run = round(ctx, root, {
-          role: 'solo', solo: true, seed: ctx.seed, mode, len: (+len || 3) * 60, ai, bots, size,
+          role: 'solo', solo: true, autostart: fromSetup, seed: ctx.seed, mode, len: lenOf(mode, len), ai, bots, size,
           pellets: Math.round(900 * area * (ctx.tune('food') || 1)), startMass: ctx.tune('start') || START,
           humans: [{ key: 'p0', name: (p && p.name) || T('You', 'Jij'), avatar: p && p.avatar, color: (p && p.color) || '#F2C641', team: 0 }],
           me: 'p0', above: row,
           goal: lvRow ? lvGoal(lvRow[3], lvRow[4]) : null,
           friends: free ? () => friends(true) : null,
-          onEnd: (info) => finishSolo(info, mode, +len * 60),
+          onEnd: (info) => finishSolo(info, mode),
         });
       }
 
@@ -1904,13 +2003,14 @@
         ];
         if (info.mode === 'classic' || info.mode === 'teams') stats.push([T('Times eaten', 'Keer opgegeten'), String(info.deaths)]);
         if (info.mode === 'teams' && info.tm) stats.push([T('Teams', 'Teams'), '▲ ' + fmt(info.tm[0]) + ' · ● ' + fmt(info.tm[1])]);
+        if (info.endless) stats.push([T('Played', 'Gespeeld'), mmss(info.time)]);
         return { won, title, stats };
       }
-      function finishSolo(info, mode, len) {
+      function finishSolo(info, mode) {
         const o = outcome(info);
         ctx.finish({
           win: o.won, score: info.peak, title: o.title, text: resultText(info), stats: o.stats,
-          data: { rank: info.rank, n: info.n, peak: info.peak, kills: info.kills, deaths: info.deaths, mode, len, teamWin: info.teamWin, mp: false },
+          data: { rank: info.rank, n: info.n, peak: info.peak, kills: info.kills, deaths: info.deaths, mode, len: playedLen(info), endless: info.endless, teamWin: info.teamWin, mp: false },
         });
       }
 
@@ -1950,12 +2050,12 @@
             const online = room.via === 'online';
             let offMsg = null, offLeave = null;
             run = round(ctx, stage, {
-              role, seat: room.seat, seed: info.seed >>> 0, mode, len: (+o.match || 3) * 60, ai: AI[o.ai] ? o.ai : 'normal', bots, size,
+              role, seat: room.seat, seed: info.seed >>> 0, mode, len: lenOf(mode, o.match), ai: AI[o.ai] ? o.ai : 'normal', bots, size,
               pellets: Math.round(900 * (size / 5000) ** 2), startMass: START,
               humans, me: role === 'watch' ? null : 'p' + room.seat,
               send: (m) => room.send(m), rate: online ? 0.34 : 1 / 14, extrap: online ? 0.7 : 0.25,
               snapshot: info.snapshot || null, countdown: info.snapshot ? 0 : 3,
-              onEnd: (res) => finishRoom(res, mode, (+o.match || 3) * 60, room),
+              onEnd: (res) => finishRoom(res, mode, room),
             });
             const A = run.A;
             offMsg = room.onMessage((m, from) => A.receive(m, from));
@@ -1968,11 +2068,11 @@
           onHostLeave: () => !!(run && run.over),
         }, box);
       }
-      function finishRoom(info, mode, len, room) {
+      function finishRoom(info, mode, room) {
         const o = outcome(info);
         ctx.finish({
           win: o.won, score: info.peak, title: o.title, text: resultText(info), stats: o.stats,
-          data: { rank: info.rank, n: info.n, peak: info.peak, kills: info.kills, deaths: info.deaths, mode, len, teamWin: info.teamWin, mp: true },
+          data: { rank: info.rank, n: info.n, peak: info.peak, kills: info.kills, deaths: info.deaths, mode, len: playedLen(info), endless: info.endless, teamWin: info.teamWin, mp: true },
           again: room.host ? T('Back to the lobby', 'Terug naar de lobby') : T('Wait for the next round', 'Wacht op de volgende ronde'),
           onAgain: () => { ctx.finishedReset(); if (mp) mp.showLobby(); },
         });
