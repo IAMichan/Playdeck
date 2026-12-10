@@ -43,7 +43,7 @@
       favBtn,
       g.badge ? h('span', { class: 'badge' }, g.badge) : null,
       S.gameIcon(g),
-      h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
+      h('div', null, h('h3', null, h('button', { class: 'card-link', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine, S.gameVoteMini ? S.gameVoteMini(g) : null)); // what players think (js/shell/votes.js)
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
@@ -86,7 +86,7 @@
   }
 
   /** A game as an illustrated tile with its name, for the shelves. */
-  const tile = (g, sub) => h('button', { class: 'tile', onclick: () => S.go('#/' + g.id) },
+  const tile = (g, sub) => h('button', { class: 'tile', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) },
     S.gameIcon(g), h('b', null, g.name), sub ? h('small', null, sub) : null,
     g.badge ? h('span', { class: 'badge' }, g.badge) : null);
   /** Heading of a home section, with an optional link or button on the right. */
@@ -118,7 +118,7 @@
     };
     let go;
     if (next) {
-      go = h('button', { class: 'btn lg block td-go', onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`));
+      go = h('button', { class: 'btn lg block td-go', dataset: { warm: next.id }, onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`));
     } else {
       const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
       const left = Math.max(1, Math.round((midnight - Date.now()) / 60000));
@@ -204,11 +204,16 @@
     const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: App.reducedMotion() ? 'auto' : 'smooth' });
     const prev = h('button', { 'aria-label': T('Scroll back', 'Terug scrollen'), onclick: () => go(-1) }, icon('back'));
     const next = h('button', { 'aria-label': T('Scroll on', 'Verder scrollen'), onclick: () => go(1) }, icon('back'));
-    const sync = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
+    // writes only on a change: a write between two shelves' reads forces a layout per shelf
+    const set = (b, v) => { if (b.disabled !== v) b.disabled = v; };
+    const sync = () => { const l = row.scrollLeft, w = row.clientWidth, sw = row.scrollWidth; set(prev, l < 4); set(next, l + w > sw - 4); };
+    prev.disabled = true; // every row starts at the left
     row.addEventListener('scroll', sync, { passive: true });
-    requestAnimationFrame(sync);
-    if (window.ResizeObserver) new ResizeObserver(sync).observe(row);
-    return h('span', { class: 'shelf-nav' }, prev, next);
+    // off screen a row is not laid out (css/toy.css content-visibility)
+    row.addEventListener('contentvisibilityautostatechange', (e) => { if (!e.skipped) sync(); });
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(row); // fires once on observe()
+    else requestAnimationFrame(sync);
+    return h('span', { class: 'shelf-nav', onpointerenter: sync }, prev, next);
   }
 
   /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.
