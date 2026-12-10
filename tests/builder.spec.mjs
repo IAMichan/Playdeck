@@ -359,6 +359,8 @@ test.describe('Build with AI', () => {
     await page.goto('/#/build/' + id);
     await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Icon', exact: true }).click();
+    await expect(page.getByRole('dialog').locator('.bd-icon-prev')).toBeVisible(); // the menu has closed
+    await page.getByRole('dialog').getByRole('button', { name: 'Emoji', exact: true }).click();
     await page.getByRole('dialog').getByRole('textbox', { name: 'Emoji' }).fill('🐸');
     await expect(page.getByRole('dialog').locator('.bd-icon-prev .my-glyph')).toHaveText('🐸');
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
