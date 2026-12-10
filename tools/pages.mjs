@@ -90,6 +90,7 @@ function facts(L, g) {
   const net = g.net, devices = net && range(net.min, net.max);
   const together = !net ? no
     : net.kind === 'race' ? `${yes}, ${t(L, `a race on ${devices} devices`, `een race op ${devices} toestellen`)}`
+    : net.nearbyOnly ? `${yes}, ${t(L, `${devices} devices, Nearby only`, `${devices} toestellen, alleen Dichtbij`)}`
     : net.max === 2 ? `${yes}, ${t(L, 'two devices', 'twee toestellen')}` : `${yes}, ${t(L, `${devices} devices`, `${devices} toestellen`)}`;
   return [
     [t(L, 'Category', 'Categorie'), g.catLabel],
@@ -126,7 +127,7 @@ export function gameDescription(L, g) {
   if (g.computer) feats.push(t(L, 'a computer opponent', 'een computertegenstander'));
   if (g.levels) feats.push(t(L, `${g.levels} levels`, `${g.levels} levels`));
   if (g.daily) feats.push(t(L, 'a daily challenge', 'een dagelijkse uitdaging'));
-  if (g.net) feats.push(t(L, 'Nearby and Online play', 'spelen via Dichtbij en Online'));
+  if (g.net) feats.push(g.net.nearbyOnly ? t(L, 'Nearby play', 'spelen via Dichtbij') : t(L, 'Nearby and Online play', 'spelen via Dichtbij en Online'));
   else if (n.max > 1) feats.push(t(L, `${range(n.min, n.max)} players`, `${range(n.min, n.max)} spelers`));
   const tails = [t(L, 'Works offline, no account, no ads.', 'Werkt offline, geen account, geen advertenties.'), t(L, 'Free and offline.', 'Gratis en offline.'), ''];
   for (let k = Math.min(2, feats.length); k >= 0; k--) {

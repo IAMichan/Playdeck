@@ -16,6 +16,10 @@ places to see what changed:
 
 ### Added
 
+- Game contract: `multiplayer: { nearbyOnly: true }` for fast real-time games that only work over a direct connection.
+  The room screen then only offers Nearby, `#/online/<id>` goes to `#/nearby/<id>`, the Online game list leaves the
+  game out, and `App.netRange(game).nearbyOnly` is `true` (also on the static game pages). See
+  [docs/multiplayer.md](docs/multiplayer.md). Inkland is the first game that uses it.
 - Setup wizard for games: `ctx.wizard({ steps, done, remember })` in `js/core/context.js` sets up a game one question
   per screen (progress track, Back/Next, an overview with Change and the start button), with `check()` per step to stop
   at a problem and `remember` to open on the overview for returning players. `ctx.cards()` gives big choice cards with a

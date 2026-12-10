@@ -106,7 +106,8 @@
 
   /** How a game plays over Nearby/Online: { min, max, kind } devices, or null when it doesn't. Kinds: 'component'
       (`multiplayer`, its own lobby), 'board' (App.registerBoardGame), 'versus' (`players` up to 2 or more: head to head
-      on two devices) and 'race' (a `score`: the same puzzle at the same time). The lobby (js/shell/lobby.js) and the
+      on two devices) and 'race' (a `score`: the same puzzle at the same time). A component game with
+      `multiplayer.nearbyOnly` (real time that needs a direct connection) gets nearbyOnly: never offered Online. The lobby (js/shell/lobby.js) and the
       static game pages (tools/pages.mjs) both use this, so they always agree. */
   App.netRange = function (g) {
     if (!g) return null;
@@ -114,7 +115,9 @@
     if (g.multiplayer) {
       const m = typeof g.multiplayer === 'object' ? g.multiplayer : {};
       const min = Math.max(2, m.min || (p && p.min) || 2);
-      return { min, max: Math.max(min, Math.min(6, m.max || (p && p.max) || 6)), kind: 'component' };
+      const r = { min, max: Math.max(min, Math.min(6, m.max || (p && p.max) || 6)), kind: 'component' };
+      if (m.nearbyOnly) r.nearbyOnly = true; // real time over a direct connection: never offered Online
+      return r;
     }
     if (App.turnbased && App.turnbased.has(g) && g.online !== false) {
       const min = Math.max(2, (p && p.min) || 2);
@@ -174,7 +177,7 @@
     if (g.daily && !g.score) errors.push('"daily" requires "score"');
     if (g.players && !(g.players.min >= 1 && g.players.max >= g.players.min)) errors.push('"players" must be { min, max }');
     if (g.multiplayer != null && typeof g.multiplayer !== 'boolean') {
-      if (typeof g.multiplayer !== 'object') errors.push('"multiplayer" must be true or { min?, max?, devicesOnly? }');
+      if (typeof g.multiplayer !== 'object') errors.push('"multiplayer" must be true or { min?, max?, devicesOnly?, nearbyOnly? }');
       else if ((g.multiplayer.min != null && g.multiplayer.min < 2) || (g.multiplayer.max != null && g.multiplayer.max < (g.multiplayer.min || 2))) errors.push('"multiplayer" min/max must be >= 2 with max >= min');
     }
     if (g.zen != null && g.zen !== true && g.zen !== false) {
