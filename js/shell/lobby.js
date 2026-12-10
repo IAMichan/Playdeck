@@ -294,8 +294,9 @@
   }
 
   /* ---------- shared bits ---------- */
-  function gamePicker(onPick) {
-    return h('div', { class: 'grid' }, netGames().map((g, i) => S.gameCard(g, g.desc, () => onPick(g), i)));
+  function gamePicker(onPick, online) {
+    const games = netGames().filter((g) => !(online && netRange(g).nearbyOnly));
+    return h('div', { class: 'grid' }, games.map((g, i) => S.gameCard(g, g.desc, () => onPick(g), i)));
   }
   const step = (n, title, ...kids) => h('div', { class: 'lb-step' }, h('span', { class: 'lb-n' }, n), h('div', null, h('b', null, title), ...kids));
   const err = (e) => App.toast(e && e.message ? e.message : T('Something went wrong', 'Er ging iets mis'));
@@ -572,8 +573,9 @@
   }
 
   S.screens.online = function (root, id) {
-    if (!App.online.enabled()) return offlinePage(root);
     const game = id && App.byId[id];
+    if (game && (netRange(game) || {}).nearbyOnly) return S.go('#/nearby/' + game.id); // real time: only over a direct connection
+    if (!App.online.enabled()) return offlinePage(root);
     const codeIn = h('input', { class: 'input code-in', placeholder: T('Room code', 'Kamercode'), inputmode: 'numeric', maxlength: 6, 'aria-label': T('Room code', 'Kamercode') });
     const joinBtn = h('button', { class: 'btn primary', onclick: () => joinOnline(root, codeIn.value) }, T('Join', 'Doe mee'));
     codeIn.addEventListener('keydown', (e) => e.key === 'Enter' && joinBtn.click());
@@ -604,7 +606,7 @@
         h('div', { class: 'party-hero' }, S.art('online', 'ph-art'),
           h('div', null, h('b', null, T('Play with friends, wherever they are', 'Speel met vrienden, waar ze ook zijn')), h('small', null, T('Create a room for 2 to 6 players and share the code or QR, or find an opponent right away.', 'Maak een kamer voor 2 tot 6 spelers en deel de code of QR, of zoek meteen een tegenstander.')))),
         joinRow,
-        h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Pick a game', 'Kies een spel')), gamePicker((g) => S.go('#/online/' + g.id))),
+        h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Pick a game', 'Kies een spel')), gamePicker((g) => S.go('#/online/' + g.id), true)),
       ]);
     }
     const range = netRange(game);

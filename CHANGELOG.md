@@ -16,6 +16,10 @@ places to see what changed:
 
 ### Added
 
+- Game contract: `multiplayer: { nearbyOnly: true }` for fast real-time games that only work over a direct connection.
+  The room screen then only offers Nearby, `#/online/<id>` goes to `#/nearby/<id>`, the Online game list leaves the
+  game out, and `App.netRange(game).nearbyOnly` is `true` (also on the static game pages). See
+  [docs/multiplayer.md](docs/multiplayer.md). Inkland is the first game that uses it.
 - Growing together (`js/shell/grow.js`, `css/grow.css`, loaded while idle): after a game night, a tournament, a duel
   or a Nearby game a card offers to make a group with the people you just played with, with a big QR code and the code
   so everyone joins on their own phone ("Not now" hides it for two weeks). Making or joining a group with the default
