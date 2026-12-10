@@ -232,11 +232,12 @@ git push -u origin my-change
 ### Avoiding merge conflicts
 
 - Keep a pull request small and about one topic; the shorter it stays open, the smaller the chance of conflicts.
-- Update your branch with `git rebase origin/main` (or `git merge origin/main`) before asking for review and when GitHub
-  reports a conflict.
-- New game: `tools/new-game.mjs` adds your line to `js/games/registry.js` and updates `README.md`. When another new
-  game was merged first, these conflict: keep both registry lines, take either side of `README.md` and run
-  `npm run readme` to generate it again.
+- Update your branch with **`npm run sync`** before asking for review and when GitHub reports a conflict. It merges
+  `origin/main` and solves the conflicts every new game causes by itself: it keeps both lines in
+  `js/games/registry.js` and `CHANGELOG.md` and rebuilds `README.md`, `locales/en.json` and `locales/nl.json` from the
+  merged code. Only a real conflict is left for you; solve it, `git add` it and run `npm run sync` again.
+- On GitHub, the workflow *Sync PRs with main* does the same after every merge to `main` for each open pull request from
+  this repository that conflicts with it, and starts CI on the result. Pull before you go on working on such a branch.
 - Don't change code your pull request doesn't need: no reformatting, renaming or cleanup in files you don't otherwise
   touch.
 - Generated values (cache version, hashes, game metadata, the game cards on the welcome page) are never committed, so

@@ -1,0 +1,72 @@
+name: Sync PRs with main
+
+# Two pull requests that each add a game always conflict once the first is merged: the counts and tables in
+# README.md, the end of js/games/registry.js, the top of CHANGELOG.md, now and then locales/en.json and nl.json.
+# GitHub ignores merge=union in .gitattributes, so after every push to main this merges main into each open pull
+# request from this repository that conflicts with it, with tools/sync.mjs: it keeps both sides of the registry and
+# the changelog and rebuilds the generated files. A pull request with a real conflict is left alone (see the log).
+# Pushes made with GITHUB_TOKEN start no workflows, so this starts CI on the branch itself (the checks it reports
+# land on the new commit, which is what the pull request and Infaris Hosting look at).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-prs
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge main into conflicting PRs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Merge main into each conflicting pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
+          # the version of the script on main, also for branches that are older than it
+          cp tools/sync.mjs "$RUNNER_TEMP/sync.mjs"
+          prs=$(gh pr list --repo "$REPO" --state open --base main --limit 100 \
+            --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | "\(.number):\(.headRefName)"')
+          for pr in $prs; do
+            number=${pr%%:*}; branch=${pr#*:}
+            git fetch -q origin "$branch"
+            if git merge-tree --write-tree origin/main "origin/$branch" > /dev/null; then
+              continue  # merges cleanly: nothing to do
+            fi
+            echo "::group::#$number ($branch)"
+            git switch -q -C "$branch" "origin/$branch"
+            if node "$RUNNER_TEMP/sync.mjs" --no-fetch origin/main < /dev/null; then
+              # GITHUB_TOKEN may not push a merge that brings in changed workflow files: then a person runs npm run sync
+              if git push -q origin "HEAD:refs/heads/$branch"; then
+                gh workflow run ci.yml --repo "$REPO" --ref "$branch"
+                echo "::notice::#$number: merged main and rebuilt the generated files"
+              else
+                echo "::warning::#$number: could not push the merge (changed workflow files?): run npm run sync on $branch"
+              fi
+            else
+              git merge --abort 2> /dev/null || true
+              echo "::warning::#$number has a conflict that needs a person: run npm run sync on $branch"
+            fi
+            git switch -q --detach origin/main
+            echo "::endgroup::"
+          done

@@ -127,8 +127,8 @@ Don't add other tags or attributes.
 - A `T()` whose English argument is not built from literals (`T(e.en, e.nl)`) can't be extracted: the tool reports it.
   Data tables with `{ en, nl }` pairs are therefore English in other languages for now.
 - After adding or changing texts, run **`npm run i18n`** and commit `locales/en.json` and `locales/nl.json`.
-  `node tools/check.mjs` (and CI) fails when they are out of date. On a merge conflict in these files, take either side
-  and run `npm run i18n` again.
+  `node tools/check.mjs` (and CI) fails when they are out of date. On a merge conflict in these files, `npm run sync`
+  solves it (or take either side and run `npm run i18n` again).
 - `App.lang` is the active language (`'en'`, `'nl'`, `'de'`, …). For content that only exists in English and Dutch
   (word lists, quiz questions, the server), use `App.lang === 'nl'` or `App.baseLang` (`'en'` or `'nl'`), never
   `App.lang === 'en' ? … : dutch`. `App.locale` is for numbers and dates.
