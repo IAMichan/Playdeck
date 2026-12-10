@@ -69,7 +69,7 @@
 }
 
 /* ---------- tiles: modes, steps, join in ---------- */
-.lp-modes { grid-template-columns: repeat(3, 1fr); }
+.lp-modes { grid-template-columns: repeat(4, 1fr); }
 .lp-ways { grid-template-columns: repeat(4, 1fr); }
 .lp .mode-tile { text-decoration: none; color: var(--ink); }
 .lp .mode-tile small { font-size: 13px; line-height: 1.35; }

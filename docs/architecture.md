@@ -215,6 +215,12 @@ Parts of the shell that the first screen does not need load later too, so they s
 - `js/core/wizard.js` with `css/wizard.css` (`ctx.wizard` and `ctx.cards`, the setup of party games) loads while idle
   and at the latest when a game asks for it (`App.loadWizard`, `js/core/context.js`). Until then both return a
   placeholder that becomes the real element once the file is there.
+- `js/shell/credits.js` (`#/changelog`, `#/credits` and the makers in a game's settings) loads while idle and at the
+  latest when one of those screens opens (stubs in `js/shell/settings.js`); `S.gameCredits` is checked before use.
+- `js/shell/votes.js` (what players think) and `js/shell/grow.js` with `css/grow.css` (a group after playing together,
+  the name a group sees, notification switches, news for makers) load while idle. Code that uses `S.groupPrompt`,
+  `S.groupInvite`, `S.askName`, `S.pushRow` or `S.makerCard` checks that it is there; an invite link loads `grow.js`
+  itself before joining.
 - `js/vendor/qrcode.js` loads on the first QR code or while idle. Until then `App.qr.svg()` returns a placeholder of the
   same size that becomes the code once the library is there; `await App.qr.ready()` waits for it.
 

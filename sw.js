@@ -29,12 +29,13 @@ const SHELL = [
   'js/vendor/qrcode.js', 'js/vendor/jsqr.js',
   'js/games/registry.js', 'js/games/meta.js',
   'js/shell/state.js', 'js/shell/gameart.js', 'js/shell/uiart.js', 'js/shell/chrome.js', 'js/shell/nav.js', 'js/shell/home.js', 'js/shell/view.js', 'js/shell/tutorial.js', 'js/shell/assist.js', 'js/shell/controls.js', 'js/shell/results.js',
-  'js/shell/screens.js', 'js/shell/event.js', 'js/shell/stats.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/tv.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/backup.js', 'js/shell/backup-ui.js', 'js/shell/display-settings.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
+  'js/shell/screens.js', 'js/shell/event.js', 'js/shell/stats.js', 'js/shell/levels.js', 'js/shell/party.js', 'js/shell/lobby.js', 'js/shell/tv.js', 'js/shell/turns.js', 'js/shell/settings.js', 'js/shell/backup.js', 'js/shell/backup-ui.js', 'js/shell/display-settings.js', 'js/shell/credits.js', 'js/shell/make.js', 'js/shell/login.js', 'js/shell/welcome.js', 'js/shell/main.js',
   'js/builder/api.js', 'js/builder/studio.js', // Build with AI: loaded on demand, cached for offline playing
   'js/shell/packs.js', 'js/packs/rules.js', 'js/packs/ui.js', 'css/packs.css', 'pack', 'pack-fetch', // community games (pack.html and pack-fetch.html, served without .html like 'sandbox'), the rest on demand (docs/game-packs.md)
-  'js/shell/tournament.js', 'js/shell/replay.js', 'js/shell/relay.js', 'js/shell/credits.js', 'css/tournament.css', 'css/replay.css', 'css/relay.css', 'css/credits.css', // loaded on demand (party.js)
+  'js/shell/tournament.js', 'js/shell/replay.js', 'js/shell/relay.js', 'css/tournament.css', 'css/replay.css', 'css/relay.css', // loaded on demand (party.js)
   'js/core/wizard.js', 'css/wizard.css', // ctx.wizard and ctx.cards: loaded while idle or on first use (App.loadWizard)
   'js/shell/votes.js', 'css/votes.css', // votes, ratings and the level of the week: loaded while idle after the start (js/core/loader.js)
+  'js/shell/grow.js', 'css/grow.css', // groups after playing together, notification switches, maker news: loaded while idle too
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 const DATA = (self.PLAYDECK_DATA || []).map((name) => 'js/data/' + name + '.js');

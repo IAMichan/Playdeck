@@ -306,17 +306,16 @@
         ]),
         S.gameVote ? S.gameVote(game) : null, // what you and other players think of it (js/shell/votes.js)
         S.gameDisplay ? S.gameDisplay() : null,
-        gameCredits(game),
+        S.gameCredits ? S.gameCredits(game) : lateCredits(game), // js/shell/credits.js, loaded while idle
         h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
       ];
     }, { wide: true });
   };
 
-  /** The makers and changes of a game (js/shell/credits.js, loaded on demand): filled in once it is there. */
-  function gameCredits(game) {
-    if (S.gameCredits) return S.gameCredits(game);
+  /** The makers of a game when js/shell/credits.js is not there yet (it loads while idle): filled in once it is. */
+  function lateCredits(game) {
     const slot = h('div');
-    if (S.lazy) S.lazy('credits').then((ok) => { if (ok && slot.isConnected) slot.replaceWith(S.gameCredits(game)); });
+    App.loadScript('js/shell/credits.js').then((ok) => { if (ok && S.gameCredits) slot.replaceWith(S.gameCredits(game)); });
     return slot;
   }
 

@@ -79,36 +79,27 @@
   }
   S.party = { playerPicker, togetherOk, turnsOk, partyGames };
 
-  /* ---------- loaded on demand: tournaments, replays, AirDrop turns, changelog and credits ---------- */
+  /* ---------- loaded on demand: tournaments and replays ---------- */
   const lazy = {};
   S.lazy = function (name) {
     if (lazy[name]) return lazy[name];
-    // the styles are waited for too, so a screen never draws unstyled first and then jumps
-    const css = new Promise((done) => {
-      if (document.querySelector('link[data-lazy="' + name + '"]')) return done();
-      const l = h('link', { rel: 'stylesheet', href: 'css/' + name + '.css', 'data-lazy': name });
-      l.onload = l.onerror = () => done();
-      document.head.appendChild(l);
-    });
-    const js = new Promise((resolve) => {
+    if (!document.querySelector('link[data-lazy="' + name + '"]')) document.head.appendChild(h('link', { rel: 'stylesheet', href: 'css/' + name + '.css', 'data-lazy': name }));
+    lazy[name] = new Promise((resolve) => {
       const s = document.createElement('script');
       s.src = 'js/shell/' + name + '.js';
       s.onload = () => resolve(!!S[name]);
       s.onerror = () => { s.remove(); resolve(false); };
       document.head.appendChild(s);
-    });
-    lazy[name] = Promise.all([js, css]).then(([ok]) => ok || (lazy[name] = null));
+    }).then((ok) => ok || (lazy[name] = null));
     return lazy[name];
   };
-  // screen: a screen the script puts in S.screens itself (credits.js has two); otherwise S[name].screen
-  const lazyScreen = (name, screen) => function (root, param) {
-    const show = () => (screen ? S.screens[screen] : S[name].screen)(root, param);
-    if (S[name]) return show();
+  const lazyScreen = (name) => function (root, param) {
+    if (S[name]) return S[name].screen(root, param);
     const at = location.hash;
     root.replaceChildren(S.topbar(null), h('main', { class: 'game-main' }, h('div', { class: 'empty loading-game', 'aria-busy': 'true' }, h('p', null, T('Loading…', 'Laden…')))));
     S.lazy(name).then((ok) => {
       if (location.hash !== at) return;
-      if (ok) return show();
+      if (ok) return S[name].screen(root, param);
       App.toast(T("This screen couldn't be loaded.", 'Dit scherm kon niet geladen worden.'));
       S.go('#/');
     });
@@ -116,8 +107,6 @@
   S.screens.tournament = lazyScreen('tournament');
   S.screens.replay = lazyScreen('replay');
   S.screens.relay = lazyScreen('relay'); // board games passed on via AirDrop or Quick Share (an option in Settings)
-  S.screens.changelog = lazyScreen('credits', 'changelog'); // both from Settings; credits.js replaces these
-  S.screens.credits = lazyScreen('credits', 'credits');
   /** A tournament in progress on this device, as a reminder on the home screen (or null). */
   S.tournamentAlert = function () {
     const t = App.store.get('tournament', null);
@@ -336,6 +325,7 @@
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Menu'),
         h('button', { class: 'btn primary', onclick: () => S.screens.party(root) }, T('New game night', 'Nieuwe spelavond'))),
+      S.groupPrompt ? S.groupPrompt({ source: 'party', names: st.map((r) => r.p.name) }) : null, // keep playing as a group (js/shell/grow.js)
       h('button', { class: 'btn block', onclick: () => App.share({ text: T('🏆 Game night in Playdeck\n', '🏆 Spelavond in Playdeck\n') + st.map((r, k) => (k + 1) + '. ' + r.p.avatar + ' ' + r.p.name + ' · ' + r.pts + T(' pts', ' pt')).join('\n'), url: location.origin + location.pathname }) }, icon('share'), T('Share the results', 'Deel de uitslag')),
     ]);
   }

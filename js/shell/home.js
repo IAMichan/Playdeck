@@ -33,10 +33,12 @@
     const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? T('Remove from favourites', 'Verwijder uit favorieten') : T('Add to favourites', 'Voeg toe aan favorieten'),
       onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
     const lt = App.levels.has(g) ? App.levels.totals(g) : null;
-    const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
+    // The category always shows; once played, the record (levels, best or how often) sits next to it.
+    const rec = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
       : best ? [h('span', null, T('Best', 'Beste')), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, T(m.plays === 1 ? 'play' : 'plays', 'keer gespeeld'))]
-      : catTag(g.cat);
+      : null;
+    const metaLine = [catTag(g.cat), rec ? h('span', { class: 'rec' }, rec) : null];
     // The card itself is no button: the favourite button may not sit inside another control.
     // The game name is the button; its ::after stretches over the whole card (css/app.css .card-link).
     return h('div', { class: 'card', style: { animationDelay: Math.min(i * 18, 300) + 'ms' } },
@@ -297,6 +299,7 @@
         h('div', { class: 'home-side' },
           S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
           S.lotwCard ? S.lotwCard() : null, // level of the week from the gallery (js/shell/votes.js)
+          S.makerCard ? S.makerCard() : null, // your creations were played (js/shell/grow.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           S.tournamentAlert ? S.tournamentAlert() : null,

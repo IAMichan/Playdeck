@@ -78,6 +78,13 @@
 .pg-sec > h2 { font: 850 24px/1.2 var(--round); letter-spacing: -.01em; margin: 0 0 12px; }
 .pg-cat-intro { color: var(--ink-2); margin: -4px 0 12px; max-width: 46em; }
 .pg-all { margin: 14px 0 0; font: 800 15px var(--round); }
+.pg-sec > p { color: var(--ink-2); max-width: 46em; }
+
+/* the steps of a page per situation (tools/pages.mjs, USES): numbered toy cards */
+.pg-steps { list-style: none; counter-reset: pg-step; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 0 0 14px; padding: 0; }
+.pg-steps li { counter-increment: pg-step; position: relative; padding: 14px 14px 14px 52px; border: 2px solid var(--edge); border-radius: 16px; background: var(--surface); box-shadow: var(--toy); color: var(--ink-2); }
+.pg-steps li::before { content: counter(pg-step); position: absolute; left: 12px; top: 12px; width: 28px; height: 28px; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: 9px; background: var(--p-yellow); color: #231F2A; font: 850 15px var(--round); }
+.pg-steps b { display: block; color: var(--ink); font: 850 16px/1.25 var(--round); margin-bottom: 4px; }
 .pg-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
 .pg-cols > .pg-sec { margin-top: 30px; }
 @media (max-width: 860px) { .pg-cols { grid-template-columns: 1fr; gap: 0; } }
