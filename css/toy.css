@@ -443,26 +443,31 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .td-streak:not(.on) .ui-art svg { filter: grayscale(1) opacity(.45); }
 .td-streak b { font: 900 21px/1 var(--round); margin-top: 1px; font-variant-numeric: tabular-nums; }
 .td-streak small { font: 750 10.5px var(--round); color: #6B6257; margin-top: 2px; }
-.td-path { --td-pad: 0px; --td-gap: 6px; position: relative; list-style: none; margin: 14px 0; padding: calc(var(--td-pad) + 12px) 8px 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: var(--td-gap);
-  border-radius: 18px; background: rgba(255, 252, 245, .38); box-shadow: inset 0 3px 0 rgba(35, 31, 42, .1); }
-/* the road between two stops: dashed while the earlier one is still open, solid ink once it is played */
-.td-step { position: relative; }
-.td-step + .td-step::before { content: ""; position: absolute; z-index: 0; top: 37px; right: 50%; width: calc(100% + var(--td-gap)); border-top: 3px dashed rgba(35, 31, 42, .4); }
-.td-step.done + .td-step::before { border-top: 4px solid #231F2A; margin-top: -.5px; }
-.td-step button { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 2px; background: none; border: 0; color: #231F2A; cursor: pointer; text-align: center; font: inherit; border-radius: 14px; }
+/* three puzzle cards on the table: played ones tinted green or red, the one to play now lifted up, the rest still waiting as dashed slots */
+.td-path { position: relative; list-style: none; margin: 18px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+.td-step { position: relative; display: flex; }
+.td-step button { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 16px 4px 10px; border: 2px dashed rgba(35, 31, 42, .35); border-radius: 18px;
+  background: rgba(255, 252, 245, .4); color: #231F2A; cursor: pointer; text-align: center; font: inherit; transition: transform .16s var(--ease), box-shadow .16s var(--ease); }
+.td-step.done button, .td-step.next button { border-style: solid; border-color: #231F2A; background: #FFFCF5; box-shadow: 0 3px 0 #231F2A; }
+.td-step.win button { background: #E4F3DF; }
+.td-step.lose button { background: #F7E3DE; }
+.td-step.next button { transform: translateY(-5px) rotate(-1.5deg); box-shadow: 0 8px 0 #231F2A; }
+.td-step button:hover { transform: translateY(-3px); }
+.td-step.done button:hover { box-shadow: 0 6px 0 #231F2A; }
+.td-step.next button:hover { transform: translateY(-7px) rotate(-1.5deg); box-shadow: 0 10px 0 #231F2A; }
+.td-step button:active { transform: translateY(2px); box-shadow: 0 1px 0 #231F2A; }
 .td-step b { font: 800 13px/1.2 var(--round); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.td-step small { font-size: 11.5px; font-weight: 600; color: #5C4F2B; font-variant-numeric: tabular-nums; }
+.td-step small { font-size: 11.5px; font-weight: 600; color: #5C4F2B; font-variant-numeric: tabular-nums; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td-step.win small { color: #2D6B3A; font-weight: 750; }
 .td-step.lose small { color: #8E2E28; }
 .td-ic { position: relative; display: block; margin-bottom: 6px; transition: transform .18s var(--ease); }
-/* a flat ground shadow, so each tile stands on the road instead of floating over it */
-.td-ic::after { content: ""; position: absolute; z-index: -1; left: 8px; right: 8px; bottom: -8px; height: 10px; border-radius: 50%; background: rgba(35, 31, 42, .18); }
-.td-ic .gi.art { width: 66px; height: 66px; }
-.td-step.next .td-ic { transform: scale(1.12); }
-.td-step.next .td-ic .gi.art { border-radius: 16px; box-shadow: 0 0 0 4px #FFFCF5, 0 0 0 6px #231F2A; }
-.td-step button:hover .td-ic { transform: translateY(-3px) rotate(-3deg); }
-.td-step.next button:hover .td-ic { transform: scale(1.12) translateY(-3px) rotate(-3deg); }
+.td-ic .gi.art { width: 58px; height: 58px; }
+.td-step button:hover .td-ic { transform: rotate(-4deg); }
+.td-step:not(.done):not(.next) .gi.art { opacity: .8; }
 .td-step.lose .gi.art { filter: saturate(.4); opacity: .72; }
+/* the number of each card in its top-left corner */
+.td-num { position: absolute; top: 6px; left: 8px; font: 900 12px/1 var(--round); font-style: normal; color: rgba(35, 31, 42, .45); font-variant-numeric: tabular-nums; }
+.td-step.done .td-num { color: #231F2A; }
 .td-mark { position: absolute; top: -6px; right: -8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid #231F2A; background: var(--p-green); color: #fff; box-shadow: 0 2px 0 #231F2A; }
 .td-step.lose .td-mark { background: var(--p-red); }
 .td-mark svg { width: 15px; height: 15px; stroke-width: 3.2; }
@@ -497,7 +502,7 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .td-week .ps-dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 252, 245, .7); box-shadow: inset 0 0 0 2px #231F2A; }
 .td-week .ps-dots i.win { background: var(--p-green); }
 @media (max-width: 440px) { .td-dcta { font-size: 0; gap: 0; } .today .td-done { gap: 10px; } .td-dtxt small { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .td-dcta svg { width: 20px; height: 20px; } }
-@media (prefers-reduced-motion: reduce) { .today .td-done:hover, .td-week:hover .ui-art, .td-done:hover .td-dcta svg { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .td-step button:hover, .td-step button:active, .td-step button:hover .td-ic { transform: none; } .td-step.next button:hover { transform: translateY(-5px) rotate(-1.5deg); } .today .td-done:hover, .td-week:hover .ui-art, .td-done:hover .td-dcta svg { transform: none; } }
 
 /* shelves of game tiles */
 .recent-box { padding: 12px 14px 4px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); min-width: 0; }
@@ -550,7 +555,9 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 @media (min-width: 900px) {
   .home-top { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: stretch; }
   .today { display: flex; flex-direction: column; }
-  .td-path { --td-pad: 8px; flex: 1; align-content: center; margin-block: 16px; }
+  .td-path { flex: 1; align-content: stretch; margin-block: 22px 16px; }
+  .td-step button { gap: 4px; padding-block: 20px 14px; }
+  .td-ic .gi.art { width: 70px; height: 70px; }
   .home-side .feature { flex: 1; }
   .home-side .feature .f-body { padding: 18px 18px 16px; }
   .home-side .feature h3 { font-size: 24px; }
