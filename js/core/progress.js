@@ -296,6 +296,8 @@
         codebreaker: () => ({ len: 4 }),
         'lights-out': () => ({ lvl: r.pick([1, 2]) }),
         kakuro: () => ({ level: r.pick(['easy', 'normal', 'normal', 'hard']) }),
+        mill: () => ({ variant: r.pick(['nine', 'nine', 'six', 'twelve']) }),
+        'cannon-clash': () => ({ land: r.pick(['hills', 'valley', 'peak']), wind: r.pick(['calm', 'breezy', 'breezy', 'stormy']) }),
       };
       return (presets[game.id] || (() => ({})))();
     },

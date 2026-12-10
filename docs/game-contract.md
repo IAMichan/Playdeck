@@ -308,11 +308,21 @@ App.registerBoardGame({
     autoPass?: true                               // with no moves the turn passes automatically (Reversi)
     pass?(state) → state                          // how a turn is passed
     valid?(state, move) → bool                    // for games with too many moves to enumerate
+    points?(state, seat) → number                 // with score: the score of seat in a round against the computer
   },
   view: { mount(el, api) → { render(state, info) } },
   undo?: false                                    // no 'Undo' against the computer (hidden information)
+  score?, daily?, duel?, bestLabel?               // as in App.register: see "Score and daily challenge" below
 });
 ```
+
+**Score and daily challenge.** A board game with `score` and `rules.points` gets records, leaderboards and duels for
+its rounds against the computer: the engine finishes such a round with `score: rules.points(state, mySeat)` (and
+reports it with `ctx.live` after every move, for ghost duels), win or lose. With `daily: true` it is also in the daily
+challenge. A daily challenge or duel skips the setup screen and plays straight against the computer with the fixed seed
+and options; the computer's level is the option `ai` (default `'1'`, normal). Rounds together on one device or with
+other devices never get a score. Make the points reward how well you won (pieces or health left, fewer moves), so two
+wins are not the same score. Without `bestLabel` the card shows how often you beat the computer.
 
 `api.move(m)` makes a move for the player to move (if that player is local), `api.legal(state)` returns the legal
 moves and `api.ctx` is the regular game context.

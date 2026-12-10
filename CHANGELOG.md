@@ -16,6 +16,11 @@ places to see what changed:
 
 ### Added
 
+- Board games can have a score and a daily challenge: `App.registerBoardGame` now takes `score`, `daily`, `duel` and
+  `bestLabel`, plus `rules.points(state, seat)`. Rounds against the computer then finish with a score (records,
+  leaderboards, duels, ghost duels via `ctx.live`), and the daily challenge and duels play straight against the
+  computer with the fixed seed and options, skipping the setup screen. Rounds with other players never get a score.
+  Mill and Cannon Clash use it. See [docs/game-contract.md](docs/game-contract.md#board-games).
 - 'You might like this too' on the home screen instead of a hand-picked featured game (`js/shell/suggest.js`): a game
   you have not played yet, picked from your taste (the games you liked, played and starred, compared by category, tags
   and how they are played), from games that players who liked yours also liked (`sk_game_related`), and from what
