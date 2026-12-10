@@ -31,9 +31,7 @@
     event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken'), tv: T('Big screen', 'Groot scherm'), watch: T('Watch', 'Meekijken') };
   Object.assign(TITLES, S.moreTitles); // screens that add their own routes (js/shell/packs.js)
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
-  // A redraw of the screen you are already on (new data, online/offline, a favourite) must not replay the entry
-  // animations: every card fading in again from nothing looks like the screen flickers. #app.redraw switches them off
-  // (css/app.css) until you go to another screen.
+  // redraw of the same screen: #app.redraw stops the entry animations replaying (a flicker), see css/app.css
   let redraw = false;
   function route() {
     root.classList.toggle('redraw', redraw);
