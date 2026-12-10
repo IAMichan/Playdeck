@@ -113,6 +113,7 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` (both: five arguments, and six with the icon `p_art`) | authenticated |
 | Thumbs up or down per game | `sk_game_vote` | authenticated |
 | Votes per game for everyone | `sk_game_votes` | anon, authenticated |
+| Games that go together (players who liked one also liked the other) | `sk_game_related` | anon, authenticated |
 | Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
 
 The grants in `schema.sql` already match this table; exposing is the Data API's own allow-list on top of them.
@@ -147,6 +148,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-ai-gallery-icon.sql` | The icon of an AI game goes into the gallery with it: `sk_ai_publish` with a sixth argument `p_art` (an SVG drawn by the AI or an emoji, never a photo), covered by the ticket and kept in `data.art`; the version with five arguments stays for older apps. Run after `2026-12-ai-gallery.sql`, together with a new deploy of `game-builder` | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
 | `2026-12-ratings.sql` | Stars and quick tags for gallery creations (`sk_creation_ratings`, `sk_creation_rate`, a "Best rated" sort and rating columns in `sk_gallery`, which is dropped and created again), the level of the week (`sk_level_weeks`, `sk_level_week`, `sk_level_week_pick`) and thumbs up or down per game (`sk_game_votes`, `sk_game_vote`, `sk_game_votes()`). Run after `2026-12-creations.sql` | Yes | No |
+| `2026-12-suggestions.sql` | Games that go together for 'You might like this too' on the home screen: `sk_game_related()`, per game the 10 games most often liked by the same players (pairs liked together by at least 3 players). Run after `2026-12-ratings.sql` | Yes | No |
 | `2026-12-growth.sql` | Growing together: notifications when someone in your group passes you, the winner of the week (Monday morning) and a nudge when others in your group did today's daily challenge (`sk_push_groups`, `sk_players_passed`); for makers when a creation reaches 1, 5, 10, 25… players or likes (`sk_push_made`); on or off per topic (`sk_push_off`, `sk_push_prefs`, `sk_push_pref`); `sk_push_once` against sending twice; `sk_push_queue` gets `title`, `ref` and `num`, and `sk_push_take` returns them; `sk_growth` for `npm run growth`. Run after `2026-12-groups.sql` and `2026-12-creations.sql`, expose the new functions and deploy `turn-push` again | Yes | No |
 
 A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
@@ -345,6 +347,10 @@ Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_ra
   changeable and removable through `sk_game_vote`, at most 60 an hour and 400 games per player). Anyone can read the
   totals (`sk_game_votes()`); the app shows them as percentages on the game cards and, once you voted, in each thumb
   button. Game ids are only checked for their form: the app ignores ids it does not know.
+- **Games that go together.** `sk_game_related()` (also without a token) counts, for every two games, the players
+  who gave both a thumbs up, as a cosine (both / sqrt(likes of one × likes of the other)), only pairs at least 3 players
+  liked together and per game the 10 strongest. The home screen's 'You might like this too' (`js/shell/suggest.js`)
+  mixes it with your own taste and the totals.
 
 Games made with Build with AI are creations with `game = 'ai'` and `check_kind = 'tested'`; their HTML is in
 `sk_creation_html` (no direct access, read through `sk_ai_game`), `proof` holds what the app's tests found. Players

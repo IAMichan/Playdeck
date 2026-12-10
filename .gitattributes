@@ -7,5 +7,9 @@
 # git bij een lokale merge of rebase beide regels (tools/check.mjs vangt dubbele ids).
 js/games/registry.js merge=union
 
+# Twee branches zetten hun regel allebei bovenaan "Added": houd ze allebei. README.md en locales/en.json en nl.json
+# zijn gegenereerd; daarvoor lost npm run sync (tools/sync.mjs) het conflict op door ze opnieuw te bouwen.
+CHANGELOG.md merge=union
+
 # Lockfile: bij een conflict niet met de hand oplossen maar `npm install` opnieuw draaien.
 package-lock.json -diff linguist-generated

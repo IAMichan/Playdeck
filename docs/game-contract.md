@@ -66,7 +66,7 @@ App.register({
   tags: 'search words',
   badge: T('New', 'Nieuw'),
   order: 10,                    // position on the home screen (default: the order in js/games/registry.js)
-  featured: true,               // featured on the home screen; preview(el) can draw an illustration
+  preview() { … },              // optional illustration for the 'You might like this too' card on the home screen
   score: { unit: 'time' | 'points' | 'moves', better: 'min' | 'max' },  // → records, duels, leaderboards
   daily: true,                  // takes part in the daily challenge (requires score)
   duel: false,                  // turn duels off (on whenever there is a score)

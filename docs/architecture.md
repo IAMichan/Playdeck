@@ -115,7 +115,8 @@ js/shell/                  screens
   gameart.js               illustrated game icons (fallback for games without `art`)
   uiart.js                 illustrated icons for the shell, and the logo (written by tools/icons.mjs)
   chrome.js                brand mark, game icon and the top bar
-  home.js                  home screen: featured game, continue playing, filters, search, game grid
+  home.js                  home screen: suggestion from what you played, continue playing, filters, search, game grid
+  suggest.js               'You might like this too': taste, games liked together (sk_game_related), learns from thumbs (idle)
   view.js                  mounting, unmounting and restarting a game; the help dialog
   tutorial.js              offering, starting and remembering a game's tutorial (practice round)
   assist.js                Undo/Hint in the top bar (App.view), Zen mode, extra rows behind the gear

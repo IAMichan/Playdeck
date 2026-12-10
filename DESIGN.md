@@ -251,7 +251,7 @@ Category colours, one per game family, used for icon tiles, chip swatches and ti
 
 ### Hierarchy
 - **Display** (850, clamp(30px, 6vw, 44px), 1.05, -0.03em): the home greeting, two lines, second line in Logic Violet.
-- **Headline** (900, 24px, 1.1): the Vandaag card title; modal titles (850); the featured game title (850, 24 to 28px).
+- **Headline** (900, 24px, 1.1): the Vandaag card title; modal titles (850); the suggestion card title (850, 24 to 28px).
 - **Section** (850, 20px, 1.2): home section headings, sentence case. Shelf headings use 850 17px with a category swatch.
 - **Title** (800, 15 to 16.5px): game card names, mode card names, me-chip name. Together cards use 850 18px.
 - **Body** (400, 15px, 1.45): descriptions and running text in the system sans.
@@ -267,7 +267,7 @@ Category colours, one per game family, used for icon tiles, chip swatches and ti
 
 One centred column (max 1080px, 20px side gutter) on every width; a desktop is a bigger phone. Horizontal rows (shelves, mode row, chips) bleed to the screen edge with negative 20px margins, scroll-snap at `proximity`, hide their scrollbar, and get 30px square arrow buttons only for a fine pointer.
 
-Home order: greeting row (greeting left, who-is-playing chip right; stacked below 560px), the Vandaag card, Verder spelen, the featured game, the play modes, then category shelves. From 900px the Vandaag card and the side column sit in a 1.08 : 1 two-column grid, and the mode row becomes a three-column grid. Game grids use `auto-fill, minmax(232px, 1fr)`, two columns below 520px.
+Home order: greeting row (greeting left, who-is-playing chip right; stacked below 560px), the Vandaag card, Verder spelen, the suggestion card ('Misschien vind je deze ook leuk', picked from the games you played), the play modes, then category shelves. From 900px the Vandaag card and the side column sit in a 1.08 : 1 two-column grid, and the mode row becomes a three-column grid. Game grids use `auto-fill, minmax(232px, 1fr)`, two columns below 520px.
 
 Spacing rhythm: 6px between tiles and chips, 10 to 14px between cards and stacked blocks, 30px above a section heading with 12px below it. Screens with the tab bar reserve 84px plus the safe-area inset at the bottom.
 
@@ -310,7 +310,7 @@ Tactile, chunky and sinkable.
 - **State:** the active chip turns game-yellow. Press sinks 2px.
 
 ### Cards / Containers
-- **Corner Style:** 16px for game and featured cards; 22px for the Vandaag card.
+- **Corner Style:** 16px for game and suggestion cards; 22px for the Vandaag card.
 - **Background:** card-paper; mode cards are a 13% tint of their mode colour; together cards are 80% mode colour mixed with ink, with paper text and a soft white diagonal highlight.
 - **Shadow Strategy:** ledge at rest, raised ledge on hover, flat on press (see Elevation & Depth).
 - **Border:** 2px ink.

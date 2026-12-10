@@ -24,7 +24,7 @@
   const OPTIONAL = {
     help: 'string', css: 'string', tags: 'string', badge: 'string', order: 'number',
     bestLabel: 'function', // (records) => string|null, short line on the card
-    featured: 'boolean', preview: 'function', // featured on the home screen, with optional illustration
+    preview: 'function', // optional illustration for the home screen suggestion, used once the game file is loaded
     score: 'object', // { unit: 'time'|'points'|'moves', better: 'min'|'max' } → duels, records, leaderboards
     daily: 'boolean', // takes part in the daily challenge (requires score and ctx.rng)
     duel: 'boolean', // false = no duel codes (on by default when score exists)

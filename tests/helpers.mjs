@@ -6,11 +6,13 @@ export const gameIds = [...readFileSync(new URL('../js/games/registry.js', impor
 /** Collects page errors and console errors (without noise from external beacons or offline requests). */
 export function watchErrors(page) {
   const errors = [];
-  // WebKit reports a cross-origin request that a reload cuts off as "... due to access control checks"
-  const aborted = /due to access control checks/;
+  // WebKit reports a cross-origin request that a reload cuts off as "... due to access control checks". It also logs
+  // "Preflight response is not successful" when a call that no test fakes reaches the real Data API: that only allows
+  // the live site's origin, so from localhost the preflight is refused (403), as if offline.
+  const aborted = /due to access control checks|Preflight response is not successful/;
   page.on('pageerror', (e) => { if (!aborted.test(e.message)) errors.push(e.message); });
   page.on('console', (m) => {
-    if (m.type() === 'error' && !/cloudflareinsights|ERR_INTERNET_DISCONNECTED|Failed to load resource|due to access control checks/.test(m.text())) errors.push('console: ' + m.text());
+    if (m.type() === 'error' && !/cloudflareinsights|ERR_INTERNET_DISCONNECTED|Failed to load resource|due to access control checks|Preflight response is not successful/.test(m.text())) errors.push('console: ' + m.text());
   });
   return errors;
 }
@@ -19,7 +21,7 @@ export function watchErrors(page) {
     reaches the real server. Tests that fake the Data API register their own route later, which wins. skipIntros calls
     it; specs that set up the page themselves call it directly. */
 export async function stubVotes(page) {
-  await page.context().route(/\/rest\/v1\/rpc\/(sk_game_votes|sk_level_week)$/, (route) => route.request().method() === 'OPTIONS'
+  await page.context().route(/\/rest\/v1\/rpc\/(sk_game_votes|sk_game_related|sk_level_week)$/, (route) => route.request().method() === 'OPTIONS'
     ? route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type' } })
     : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: null }));
 }
