@@ -485,7 +485,6 @@
         const tickDt = 1 / tps;
         const fx = []; // splats, rings and floating texts (visual only)
         let bigLoop = 0, wasOut = false, ended = false;
-        const buffered = []; // guest: ticks from the host not run yet
         let lastSync = 0;
 
         /* ---------- input ---------- */
@@ -618,10 +617,9 @@
             if (from !== 0) return; // only the host runs the clock
             if (msg.t === 'k' && Number.isInteger(msg.n)) {
               if (state === 'count') { state = 'play'; hideOverlay(); }
-              buffered.push(msg);
+              if (!sim.over) { guestTick(msg); lastTick = performance.now(); } // at once: not tied to the frame rate
             } else if (msg.t === 'st' && msg.s && typeof msg.s.own === 'string' && msg.s.own.length === N * N && Array.isArray(msg.s.P)) {
               sim.load(msg.s);
-              while (buffered.length && buffered[0].n <= sim.tick) buffered.shift();
               lastTick = performance.now();
             }
           });
@@ -661,24 +659,23 @@
         function floatText(x, y, text, col) { fx.push({ k: 'text', x, y, text, col, t: 0 }); }
 
         /* ---------- the clock ---------- */
-        let lastBar = '';
+        let lastBar = '', lastFrame = performance.now();
         const stopLoop = ctx.loop((dt) => {
           if (!alive) return;
           t += dt;
+          // the clock follows real time, also when frames are slow (ctx.loop caps dt): other devices wait for this one
+          const now = performance.now(), real = Math.min(0.25, (now - lastFrame) / 1000);
+          lastFrame = now;
           if (state === 'count') {
-            countdown -= dt;
+            countdown -= real;
             if (countdown > 0) { const s = String(Math.ceil(countdown)); if (ov.textContent.indexOf(s) !== 0) showOverlay(s, T('Get ready', 'Maak je klaar'), true); }
             else if (host) { state = 'play'; hideOverlay(); lastTick = performance.now(); }
           }
           if (state === 'play' && !sim.over) {
             if (host) {
-              acc += dt;
+              acc += real;
               let n = 0;
-              while (acc >= tickDt && n < 4 && !sim.over) { acc -= tickDt; hostTick(); lastTick = performance.now(); n++; }
-            } else {
-              // guests run what the host sent; when they fall behind they catch up a little faster
-              let n = 0;
-              while (buffered.length && n < (buffered.length > 3 ? 4 : 1)) { guestTick(buffered.shift()); lastTick = performance.now(); n++; }
+              while (acc >= tickDt && n < 8 && !sim.over) { acc -= tickDt; hostTick(); lastTick = performance.now(); n++; }
             }
             const p = sim.P[mine];
             const out = p.alive && sim.own[p.y * N + p.x] !== p.id;

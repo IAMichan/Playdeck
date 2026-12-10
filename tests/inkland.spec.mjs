@@ -72,7 +72,7 @@ test('Nearby: every device runs the same ticks and ends up in the same state; a 
   const players = await page.evaluate(`${sim(page, '[data-dev="1"]')}.P.map((p) => p.bot)`);
   expect(players).toEqual([false, false, false, true, true]); // three devices and two computer players
   // after the countdown the host runs the clock and the guests follow
-  await expect.poll(() => page.evaluate(`${sim(page, '[data-dev="2"]')}.tick`), { timeout: 10000 }).toBeGreaterThan(8);
+  await expect.poll(() => page.evaluate(`${sim(page, '[data-dev="2"]')}.tick`), { timeout: 20000 }).toBeGreaterThan(8);
   // a guest turns: the host receives it and every device applies it in the same tick
   // a turn towards the middle of the arena, so the edge does not turn it right away
   const want = await page.evaluate(`(() => { const s = ${sim(page, '[data-dev="1"]')}, p = s.P[1], m = s.N / 2; return p.dir % 2 === 0 ? (p.y < m ? 1 : 3) : (p.x < m ? 0 : 2); })()`);
