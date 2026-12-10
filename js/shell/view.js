@@ -306,11 +306,19 @@
         ]),
         S.gameVote ? S.gameVote(game) : null, // what you and other players think of it (js/shell/votes.js)
         S.gameDisplay ? S.gameDisplay() : null,
-        S.gameCredits ? S.gameCredits(game) : null,
+        gameCredits(game),
         h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
       ];
     }, { wide: true });
   };
+
+  /** The makers and changes of a game (js/shell/credits.js, loaded on demand): filled in once it is there. */
+  function gameCredits(game) {
+    if (S.gameCredits) return S.gameCredits(game);
+    const slot = h('div');
+    if (S.lazy) S.lazy('credits').then((ok) => { if (ok && slot.isConnected) slot.replaceWith(S.gameCredits(game)); });
+    return slot;
+  }
 
   /** Bar above the game showing which mode you are playing in. */
   S.modeBanner = function (game, s, ctx) {

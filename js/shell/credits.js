@@ -1,7 +1,8 @@
 /* Changelog and credits: who added which game and when, who changed it later, and who else Playdeck builds on.
    All of it comes from the games themselves (by, added and changes in App.register), so no extra file is needed.
    #/changelog · #/credits, opened from Settings; the settings of every game show its makers and its changes
-   (S.gameCredits). */
+   (S.gameCredits). Not needed for the first screen: S.lazy('credits') in js/shell/party.js loads it with
+   css/credits.css. */
 (function (App) {
   'use strict';
   const { h, icon, T } = App;
@@ -209,4 +210,5 @@
           extBtn(REPO + '/blob/main/CONTRIBUTING.md', icon('plus'), T('Add a game', 'Spel toevoegen')))),
     ], { back });
   };
+  S.credits = { game: S.gameCredits }; // tells S.lazy that it loaded
 })(window.App);

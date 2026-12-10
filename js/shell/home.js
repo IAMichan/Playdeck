@@ -211,7 +211,8 @@
     row.addEventListener('scroll', sync, { passive: true });
     // off screen a row is not laid out (css/toy.css content-visibility)
     row.addEventListener('contentvisibilityautostatechange', (e) => { if (!e.skipped) sync(); });
-    if (window.ResizeObserver) new ResizeObserver(sync).observe(row); // fires once on observe()
+    // fires once on observe(); the buttons change in the next frame, not inside the observer (a "ResizeObserver loop")
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(sync)).observe(row);
     else requestAnimationFrame(sync);
     return h('span', { class: 'shelf-nav', onpointerenter: sync }, prev, next);
   }
