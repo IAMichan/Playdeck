@@ -72,11 +72,11 @@
     App.loadScript('js/core/social.js');
     if (App.loadWizard) App.loadWizard(); // ctx.wizard and ctx.cards for the setup of party games (js/core/wizard.js)
     // js/shell/votes.js draws with the shell (App.shell): only once every script of the page has run
-    const votes = () => ['votes', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); // grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
+    const votes = () => ['votes', 'suggest', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); // suggest.js: 'You might like this too' on the home screen; grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', votes, { once: true }); else votes();
   }, { timeout: 4000 });
 
-  /** Load some games ahead, one by one while the browser is idle (recently played, featured). */
+  /** Load some games ahead, one by one while the browser is idle (recently played). */
   App.preloadGames = function (ids) {
     const todo = ids.filter((id) => App.byId[id] && !App.loaded(App.byId[id]));
     const idle = self.requestIdleCallback || ((fn) => setTimeout(fn, 200));

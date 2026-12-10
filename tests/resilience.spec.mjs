@@ -88,12 +88,10 @@ test('the home screen starts without loading game files, and a game loads when i
   await expect(page.locator('.shelves .tile').first()).toBeVisible();
   expect(await page.evaluate(() => App.lazy)).toBe(true);
   expect(await page.evaluate(() => App.games.length)).toBeGreaterThan(40);
-  // only the featured game loads (for its illustration)
-  const featured = await page.evaluate(() => App.games.filter((g) => g.featured).map((g) => g.id));
-  expect(loaded.filter((id) => !featured.includes(id))).toEqual([]);
+  expect(loaded).toEqual([]);
   await page.goto('./#/sudoku');
   await expect(page.locator('.stage .choice').first()).toBeAttached();
-  expect(loaded.filter((id) => !featured.includes(id))).toEqual(['sudoku']);
+  expect(loaded).toEqual(['sudoku']);
 });
 
 test.describe('with the service worker', () => {

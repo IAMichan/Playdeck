@@ -40,7 +40,7 @@ No account, no ads, and no internet needed: everything works offline as a PWA, a
 ## Evidence on Hand
 
 - Illustrated game icons for every game (`js/shell/gameart.js`) and UI illustrations (`js/shell/uiart.js`).
-- Game previews (for example Murderdoku's `preview`) for featured blocks.
+- Game previews (for example Murderdoku's `preview`) for the home screen suggestion card.
 - No user counts, ratings or testimonials exist; don't invent them.
 
 ## Product Principles

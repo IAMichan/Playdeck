@@ -921,8 +921,7 @@
     name: T('Murderdoku', 'Moorddoku'),
     cat: 'logic',
     badge: T('New', 'Nieuw'),
-    featured: true,
-    /** Illustration for 'Featured': a small floor plan with rooms, suspects and the victim. */
+    /** Illustration for the home screen suggestion: a small floor plan with rooms, suspects and the victim. */
     preview() {
       const h = App.h;
       App.injectCss('murderdoku', css);
