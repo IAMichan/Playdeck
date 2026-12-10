@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
-/* Blob Arena (js/games/blob-arena.js): a solo round from start to end, two devices in one arena over
+/* Blob Arena (js/games/blob-arena.js): the setup wizard, a solo round from start to end, an endless round you end
+   yourself, two devices in one arena over
    App.room.loopback() (the same arena everywhere, the victim decides, the eater gets the mass, one end for all),
    and the rules of the engine itself: teams, the Royale zone and thorns. */
 const ID = 'blob-arena';
@@ -13,14 +14,24 @@ async function boot(page) {
   await loadGames(page, [ID]);
 }
 
+/** Through the setup wizard (mode, duration, opponents) with what is already chosen, and start. */
+async function playFromWizard(page) {
+  const wiz = page.locator('.wiz');
+  await expect(wiz.locator('.wiz-title')).toHaveText('What do you want to play?');
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await wiz.locator('.wiz-go').click();
+}
+
 test('solo: eat a dot, split, eject, and the round ends with a place and a score', async ({ page }) => {
   const errors = watchErrors(page);
   await boot(page);
   await page.goto('./#/' + ID);
   await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
-  await expect(page.locator('.ba-card h3')).toHaveText('Classic');
-  await page.locator('.ba-card .btn.primary').click();
+  await playFromWizard(page); // the defaults: Classic, 3 minutes, Normal
   const A = () => 'document.querySelector(".ba-wrap").ba';
+  expect(await page.evaluate(`${A()}.len`)).toBe(180);
   await expect.poll(() => page.evaluate(`${A()}.phase`), { timeout: 15000 }).toBe('play');
   expect(await page.evaluate(`${A()}.players.size`)).toBe(15); // you and 14 computer blobs
 
@@ -48,16 +59,58 @@ test('solo: eat a dot, split, eject, and the round ends with a place and a score
   expect(errors).toEqual([]);
 });
 
-test('the start card offers playing with friends, which opens the room screen', async ({ page }) => {
+test('endless: no clock, Royale has no Endless, and you end the round yourself', async ({ page }) => {
   const errors = watchErrors(page);
   await boot(page);
   await page.goto('./#/' + ID);
   await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
-  await page.locator('.ba-card').getByRole('button', { name: 'With friends' }).click();
+  const wiz = page.locator('.wiz');
+  await wiz.getByRole('radio', { name: /^Royale/ }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await expect(wiz.locator('.wiz-title')).toHaveText('How long does a round last?');
+  await expect(wiz.getByRole('radio', { name: /^Endless/ })).toHaveCount(0); // the last blob standing wins: always a clock
+  await wiz.getByRole('button', { name: 'Back' }).click();
+  await wiz.getByRole('radio', { name: /^Classic/ }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('radio', { name: /^Endless/ }).click();
+  await wiz.getByRole('button', { name: 'Next' }).click();
+  await wiz.getByRole('button', { name: 'Overview' }).click();
+  await expect(wiz.locator('.wiz-sum')).toContainText('Endless');
+  await wiz.locator('.wiz-go').click();
+
+  const A = () => 'document.querySelector(".ba-wrap").ba';
+  await expect.poll(() => page.evaluate(`${A()}.phase`), { timeout: 15000 }).toBe('play');
+  expect(await page.evaluate(`${A()}.len`)).toBe(Infinity);
+  await expect(page.locator('.g-row').getByRole('button', { name: /Classic · Endless · Normal/ })).toBeVisible();
+  // the clock counts up, and long after 3 or 8 minutes the round still goes on
+  await page.evaluate(`(() => { const A = ${A()}; A.me.safe = A.now + 999; A.me.peak = 432; A.time = 1200; })()`);
+  await expect(page.locator('.g-bar')).toContainText('Played');
+  await expect(page.locator('.g-bar')).toContainText('20:0');
+  expect(await page.evaluate(`${A()}.phase`)).toBe('play');
+
+  // end it: first a question (Play on keeps going), then the end screen with the time played
+  await page.getByRole('button', { name: 'End the round' }).click();
+  await page.locator('.ba-stop').getByRole('button', { name: 'Play on' }).click();
+  await expect(page.locator('.ba-stop')).toHaveCount(0);
+  expect(await page.evaluate(`${A()}.phase`)).toBe('play');
+  await page.getByRole('button', { name: 'End the round' }).click();
+  await page.locator('.ba-stop').getByRole('button', { name: 'End it' }).click();
+  await expect(page.locator('.modal')).toContainText('Biggest mass', { timeout: 8000 });
+  await expect(page.locator('.modal')).toContainText('432');
+  await expect(page.locator('.modal')).toContainText('Played');
+  expect(errors).toEqual([]);
+});
+
+test('the setup offers playing with friends, which opens the room screen', async ({ page }) => {
+  const errors = watchErrors(page);
+  await boot(page);
+  await page.goto('./#/' + ID);
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  await page.locator('.ba-setup').getByRole('button', { name: 'With friends' }).click();
   await expect(page.getByRole('button', { name: 'Nearby' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Play alone' })).toBeVisible();
   await page.getByRole('button', { name: 'Play alone' }).click();
-  await expect(page.locator('.ba-card h3')).toBeVisible();
+  await expect(page.locator('.wiz')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
