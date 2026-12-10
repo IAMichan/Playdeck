@@ -54,6 +54,14 @@ const mp = ctx.multiplayer({
 [`js/games/escape-room.js`](../js/games/escape-room.js) is a full real-world example of `ctx.multiplayer()` with 2–6
 players, secret roles, and real-time state sync.
 
+**Fast real-time games: Nearby only.** Online rooms pass every message through the database, which is fine for a move
+every few seconds but not for a game that sends several messages a second. Such a game declares
+`multiplayer: { min, max, nearbyOnly: true }`: the room screen then only offers Nearby, `#/online/<id>` sends players
+to `#/nearby/<id>`, the Online game list leaves it out and `App.netRange(game).nearbyOnly` is `true`.
+[`js/games/inkland.js`](../js/games/inkland.js) shows the pattern for an arena game in lockstep: the host runs the
+clock and sends each tick's turns (`{ t: 'k', n, i }`), every device runs the same deterministic simulation from the
+round's seed, a hash every 20 ticks catches a device that drifted, and that device asks the host for the full state.
+
 ### Room API
 
 The same object over Nearby, Online, legacy 2-player transports and the in-memory loopback:

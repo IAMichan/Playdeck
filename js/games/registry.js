@@ -75,5 +75,6 @@ self.PLAYDECK_GAMES = [
   'dominoes',
   'tile-match',
   'tile-rummy',
+  'inkland',
   'blob-arena',
 ];
