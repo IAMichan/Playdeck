@@ -227,7 +227,9 @@ test('makers see on the home screen how often their creations were played since 
   await expect(card).toContainText('12 new players and 4 new likes');
   await card.click();
   await expect(page).toHaveURL(/#\/make$/);
-  await expect(page.locator('.gw-push')).toContainText('News about my creations');
+  // the switch for notifications, where this browser can show them (not iPhone Safari outside the Home Screen)
+  if (await page.evaluate(() => App.shell.turns.can())) await expect(page.locator('.gw-push')).toContainText('News about my creations');
+  else await expect(page.locator('.gw-push')).toHaveCount(0);
   await page.goto('./#/');
   await expect(page.locator('.home-top')).toBeVisible();
   await expect(page.locator('.gw-maker')).toHaveCount(0);

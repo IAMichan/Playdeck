@@ -306,11 +306,18 @@
         ]),
         S.gameVote ? S.gameVote(game) : null, // what you and other players think of it (js/shell/votes.js)
         S.gameDisplay ? S.gameDisplay() : null,
-        S.gameCredits ? S.gameCredits(game) : null,
+        S.gameCredits ? S.gameCredits(game) : lateCredits(game), // js/shell/credits.js, loaded while idle
         h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: close }, T('Done', 'Klaar'))),
       ];
     }, { wide: true });
   };
+
+  /** The makers of a game when js/shell/credits.js is not there yet (it loads while idle): filled in once it is. */
+  function lateCredits(game) {
+    const slot = h('div');
+    App.loadScript('js/shell/credits.js').then((ok) => { if (ok && S.gameCredits) slot.replaceWith(S.gameCredits(game)); });
+    return slot;
+  }
 
   /** Bar above the game showing which mode you are playing in. */
   S.modeBanner = function (game, s, ctx) {
