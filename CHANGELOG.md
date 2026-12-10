@@ -16,6 +16,12 @@ places to see what changed:
 
 ### Added
 
+- 'You might like this too' on the home screen instead of a hand-picked featured game (`js/shell/suggest.js`): a game
+  you have not played yet, picked from your taste (the games you liked, played and starred, compared by category, tags
+  and how they are played), from games that players who liked yours also liked (`sk_game_related`), and from what
+  everyone thinks. It learns per player: a thumbs up or down on a suggested game, or playing it often or ignoring it,
+  moves the mix towards the signals that predicted it. The `featured` field is gone from the game contract.
+  **Self-hosting:** run `server/migrations/2026-12-suggestions.sql` and expose `sk_game_related` (anon, authenticated).
 - Game contract: `multiplayer: { nearbyOnly: true }` for fast real-time games that only work over a direct connection.
   The room screen then only offers Nearby, `#/online/<id>` goes to `#/nearby/<id>`, the Online game list leaves the
   game out, and `App.netRange(game).nearbyOnly` is `true` (also on the static game pages). See

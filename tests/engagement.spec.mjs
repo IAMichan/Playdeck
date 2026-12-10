@@ -1,6 +1,82 @@
 import { test, expect } from '@playwright/test';
 import { skipIntros, watchErrors } from './helpers.mjs';
 
+test('the home screen suggests an unplayed game like the ones you played', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/');
+  // nothing played yet: a game to try, without a reason (js/shell/suggest.js loads after the start)
+  await expect(page.locator('.feature.suggest .f-kicker')).toHaveText(/Try this one|Probeer deze eens/);
+  await expect(page.locator('.feature.suggest .f-why')).toHaveCount(0);
+  const pick = await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) App.shell.meta.played('sudoku', true);
+    App.shell.meta.touch('sudoku');
+    App.shell.render();
+    const s = App.shell.suggest.pick();
+    return { id: s.game.id, cat: s.game.cat, because: s.because && s.because.id };
+  });
+  expect(pick.id).not.toBe('sudoku'); // never a game you already play
+  expect(pick.because).toBe('sudoku');
+  expect(pick.cat).toBe('logic'); // the same kind of game as the one you play
+  await expect(page.locator('.feature.suggest .f-kicker')).toHaveText(/You might like this too|Misschien vind je deze ook leuk/);
+  await expect(page.locator('.feature.suggest .f-why')).toContainText('Sudoku');
+  await page.locator('.feature.suggest').click();
+  await expect(page).toHaveURL(new RegExp('#/' + pick.id + '$'));
+  expect(await page.evaluate((id) => !!App.profile.get('suggest').shown[id].opened, pick.id)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('suggestions follow your thumbs and games players like you liked', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./#/');
+  await page.waitForFunction(() => App.shell.suggest);
+  const r = await page.evaluate(() => {
+    const S = App.shell, top = () => S.suggest.rank().map((x) => x.game.id);
+    S.meta.played('sudoku', true); S.meta.played('chess', true);
+    App.profile.set('votes', { chess: 1, sudoku: -1 });
+    const liked = top().slice(0, 5).map((id) => App.byId[id].cat);
+    // a game you gave a thumbs down never comes back as a suggestion
+    App.profile.set('votes', { chess: 1, sudoku: -1, checkers: -1 });
+    const noDown = !top().includes('checkers');
+    // players who liked chess also liked word search: it rises to the top
+    const before = top().indexOf('word-search');
+    localStorage.setItem('playdeck-cache:related', JSON.stringify({ at: Date.now(), data: { chess: { 'word-search': 1 } } }));
+    const after = top().indexOf('word-search');
+    return { liked, noDown, before, after };
+  });
+  expect(r.liked.filter((c) => c === 'board').length).toBeGreaterThanOrEqual(3); // like chess, not like sudoku
+  expect(r.noDown).toBe(true);
+  expect(r.after).toBe(0);
+  expect(r.before).toBeGreaterThan(0);
+});
+
+test('a suggestion you liked or disliked becomes a lesson for the next one', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./#/');
+  await page.waitForFunction(() => App.shell.suggest);
+  const r = await page.evaluate(() => {
+    const S = App.shell;
+    S.meta.played('chess', true); App.profile.set('votes', { chess: 1 });
+    const w0 = S.suggest.stats().weights;
+    const a = S.suggest.pick().game.id;
+    App.profile.set('votes', { chess: 1, [a]: 1 }); // the suggestion was a hit
+    const s1 = S.suggest.stats();
+    // a suggestion nobody opened in two weeks counts as a miss
+    const l = App.profile.get('suggest');
+    l.shown.minesweeper = { at: Date.now() - 15 * 864e5, day: 'x', days: 5, x: [0.2, 0, 0.1], plays: 0 };
+    App.profile.set('suggest', l);
+    const s2 = S.suggest.stats();
+    // changing your mind: the thumbs down replaces the thumbs up
+    App.profile.set('votes', { chess: 1, [a]: -1 });
+    const s3 = S.suggest.stats();
+    return { w0, s1, s2, s3 };
+  });
+  expect(r.s1.good).toBe(1);
+  expect(r.s1.weights).not.toEqual(r.w0); // the mix learned from it
+  expect(r.s2.bad).toBe(1);
+  expect(r.s3).toMatchObject({ good: 0, bad: 2 });
+});
+
 test('Surprise me opens a random solo game with a one-time XP bonus', async ({ page }) => {
   const errors = watchErrors(page);
   await skipIntros(page);

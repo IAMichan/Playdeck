@@ -19,7 +19,7 @@ export function watchErrors(page) {
     reaches the real server. Tests that fake the Data API register their own route later, which wins. skipIntros calls
     it; specs that set up the page themselves call it directly. */
 export async function stubVotes(page) {
-  await page.context().route(/\/rest\/v1\/rpc\/(sk_game_votes|sk_level_week)$/, (route) => route.request().method() === 'OPTIONS'
+  await page.context().route(/\/rest\/v1\/rpc\/(sk_game_votes|sk_game_related|sk_level_week)$/, (route) => route.request().method() === 'OPTIONS'
     ? route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'apikey, authorization, content-type' } })
     : route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: null }));
 }

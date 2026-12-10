@@ -167,7 +167,7 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 [data-theme="dark"] .chip .n { background: rgba(255, 255, 255, .1); }
 .chip.active .n { background: color-mix(in srgb, var(--edge) 16%, transparent); }
 
-/* featured and game cards */
+/* suggestion and game cards */
 .feature .f-art { background: color-mix(in srgb, var(--c-logic) 16%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
 @media (max-width: 640px) { .feature .f-art { border-left: 0; border-top: 0; border-bottom: 2px solid var(--edge); } }
 .cat-tag { border: 2px solid var(--edge); font-family: var(--round); font-weight: 800; box-shadow: var(--toy-sm); }

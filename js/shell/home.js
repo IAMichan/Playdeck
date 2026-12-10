@@ -1,4 +1,4 @@
-/* Home screen: today (daily path and week tasks), continue playing, featured game, play modes, search and the games
+/* Home screen: today (daily path and week tasks), continue playing, a suggestion from what you played, play modes, search and the games
    by category. Everything comes from the registry and progress: not a single game name is hardcoded here. */
 (function (App) {
   'use strict';
@@ -72,17 +72,20 @@
     return !q || (g.name + ' ' + g.desc + ' ' + g.cat + ' ' + App.catLabel(g.cat) + ' ' + (g.tags || '')).toLowerCase().includes(q);
   }
 
-  function featuredCard(g) {
-    const art = h('div', { class: 'f-art' }, (typeof g.preview === 'function' && safe(g.preview)) || S.gameIcon(g));
-    // not loaded yet: the icon now, the game's own illustration as soon as the game file is in
-    if (!App.loaded(g)) App.loadGame(g).then((real) => { const p = real && typeof real.preview === 'function' && safe(real.preview); if (p && art.isConnected) art.replaceChildren(p); });
-    return h('button', { class: 'feature', onclick: () => S.go('#/' + g.id) },
+  /** 'You might like this too': the pick and how it learns are in js/shell/suggest.js. */
+  function suggestCard(pick) {
+    const g = pick.game;
+    // the game's own illustration only when its file is already in: the home screen loads no game files for it
+    const art = h('div', { class: 'f-art' }, (App.loaded(g) && typeof g.preview === 'function' && safe(g.preview)) || S.gameIcon(g));
+    return h('button', { class: 'feature suggest', dataset: { warm: g.id }, onclick: () => { S.suggest.opened(g.id); S.go('#/' + g.id); } },
       h('div', { class: 'f-body' },
+        h('small', { class: 'f-kicker' }, pick.because ? T('You might like this too', 'Misschien vind je deze ook leuk') : T('Try this one', 'Probeer deze eens')),
         h('div', { class: 'f-tags' },
           catTag(g.cat),
           g.badge ? h('span', { class: 'badge' }, g.badge) : null),
         h('h3', null, g.name),
         h('p', null, g.desc),
+        pick.because ? h('small', { class: 'f-why' }, T(`Because you played ${pick.because.name}`, `Omdat je ${pick.because.name} speelde`)) : null,
         h('div', { class: 'f-cta' }, h('span', { class: 'btn primary' }, T('Play now', 'Speel nu'), icon('arrowR')))),
       art);
   }
@@ -269,7 +272,7 @@
         App.CATS[c] ? h('span', { class: 'sw', style: { background: App.CATS[c].color } }) : c === 'party' ? h('span', { class: 'sw', style: { background: PARTY_COLOR } }) : c === 'liked' ? icon('thumbUp', 'chip-ic') : null, chipLabel(c), h('span', { class: 'n' }, counts[c] || 0))));
 
     const recent = games.filter((g) => meta[g.id] && meta[g.id].last).sort((a, b) => meta[b.id].last - meta[a.id].last).slice(0, 10);
-    const featured = games.find((g) => g.featured);
+    const suggestion = S.suggest ? S.suggest.pick(games, meta) : null;
     // the games you played last open instantly: load them while the browser has nothing else to do
     if (App.lazy && !preloaded) { preloaded = true; App.preloadGames(recent.slice(0, 6).map((g) => g.id)); }
     const hr = new Date().getHours();
@@ -304,7 +307,7 @@
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           S.tournamentAlert ? S.tournamentAlert() : null,
           recent.length ? (() => { const row = h('div', { class: 'shelf-row' }, recent.map((g) => tile(g, bestLabel(g)))); return h('section', { class: 'recent-box' }, head(T('Continue playing', 'Verder spelen'), scrollButtons(row)), row); })() : null,
-          featured ? featuredCard(featured) : null))) : null,
+          suggestion ? suggestCard(suggestion) : null))) : null, // you might like this too
       showExtras ? extra(partyShelf(games, setFilter)) : null,
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
       (() => { const my = showExtras && S.myGames && S.myGames.homeSection(); return my ? extra(my) : null; })(), // made with AI (js/shell/make.js)
