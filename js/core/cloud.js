@@ -317,7 +317,7 @@
     verifyCode,
     /** To the hosted login page of Infaris Auth (also for a new account or a second step). */
     async signInHosted() {
-      if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      if (!App.link.up()) { App.toast(T('You are offline', 'Je bent offline')); return; }
       const v = verifier();
       sessionStorage.setItem(PKCE, v);
       sessionStorage.setItem(BACK, location.hash || '');
@@ -335,7 +335,7 @@
     },
     /** Pull and push. Concurrent calls wait for each other. */
     async sync() {
-      if (!session || !navigator.onLine) return;
+      if (!session || !App.link.up()) return;
       if (running) { again = true; return running; }
       clearTimeout(timer);
       running = (async () => {

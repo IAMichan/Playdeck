@@ -58,7 +58,7 @@
       Promise.all(need.map(App.loadGame)).then((games) => {
         if (location.hash !== at) return;
         if (games.every(Boolean)) return route();
-        App.toast(navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+        App.toast(App.link.up() ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
         S.go('#/');
       });
       return;
@@ -144,7 +144,7 @@
   if (App.offline.supported()) {
     navigator.serviceWorker.ready.then(() => {
       if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      if (navigator.onLine) setTimeout(() => App.offline.ask('repair').catch(() => {}), 4000);
+      if (App.link.up()) setTimeout(() => App.offline.ask('repair').catch(() => {}), 4000);
     });
   }
 

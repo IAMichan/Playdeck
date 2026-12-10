@@ -50,7 +50,7 @@
     S.loadBuilder().then((ok) => {
       if (location.hash !== at) return;
       if (ok) return S.builder.screen(root, param);
-      App.toast(navigator.onLine ? T("Build with AI couldn't be loaded.", 'Bouwen met AI kon niet geladen worden.') : T('Connect to the internet once to use Build with AI.', 'Maak één keer verbinding met internet om Bouwen met AI te gebruiken.'));
+      App.toast(App.link.up() ? T("Build with AI couldn't be loaded.", 'Bouwen met AI kon niet geladen worden.') : T('Connect to the internet once to use Build with AI.', 'Maak één keer verbinding met internet om Bouwen met AI te gebruiken.'));
       S.go('#/make');
     });
   };
@@ -173,7 +173,7 @@
     Promise.all(need.map(App.loadGame)).then((games) => {
       if (location.hash !== at) return;
       if (games.every(Boolean)) return again();
-      App.toast(navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+      App.toast(App.link.up() ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
       S.go(at.startsWith('#/make') ? '#/' : '#/make');
     });
     return true;

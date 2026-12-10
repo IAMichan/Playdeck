@@ -13,7 +13,7 @@
 
   /** An error message that says what you can do; never whether an address exists. */
   function problem(e) {
-    if (!navigator.onLine || e instanceof TypeError) return T('No connection. Check your internet and try again.', 'Geen verbinding. Controleer je internet en probeer het opnieuw.');
+    if (!App.link.up() || e instanceof TypeError) return T('No connection. Check your internet and try again.', 'Geen verbinding. Controleer je internet en probeer het opnieuw.');
     if (e.status === 429 || e.code === 'rate_limited') return e.retryAfter ? T('Too many attempts. Try again in ', 'Te veel pogingen. Probeer het over ') + e.retryAfter + T(' seconds.', ' seconden opnieuw.') : T('Too many attempts. Wait a moment and try again.', 'Te veel pogingen. Wacht even en probeer het opnieuw.');
     if (e.code === 'bot_check_failed') return T('The security check did not succeed. Please try again.', 'De beveiligingscontrole lukte niet. Probeer het opnieuw.');
     if (e.code === 'invalid_code' || (e.status === 400 && e.code !== 'invalid_request')) return T('The code is wrong or has expired.', 'De code klopt niet of is verlopen.');
@@ -23,7 +23,7 @@
   const button = (label, extra) => h('button', { class: 'btn primary block lg', type: 'submit', dataset: { label } }, h('span', null, label), extra || null);
 
   C.login = function () {
-    if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
+    if (!App.link.up()) { App.toast(T('You are offline', 'Je bent offline')); return; }
     C.prepareBotCheck().catch(() => {});
     let timer = null;
     const body = h('div', { class: 'login' });

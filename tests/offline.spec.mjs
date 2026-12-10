@@ -117,3 +117,13 @@ test('a single failed request does not leave the app offline', async ({ page }) 
   expect(await page.evaluate(() => App.link.up())).toBe(false);
   await expect.poll(() => page.evaluate(() => App.link.up()), { timeout: 15_000 }).toBe(true);
 });
+
+/* Some computers make Chrome say navigator.onLine = false while the internet works (Windows that thinks there is
+   no internet, a VPN, a virtual network adapter). The app asks the network itself instead of believing that. */
+test('a browser that wrongly says it is offline does not make the app offline', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+  await skipIntros(page);
+  await page.goto('./');
+  await expect.poll(() => page.evaluate(() => App.link.up()), { timeout: 10_000 }).toBe(true);
+  await expect(page.locator('.topbar').getByText('Offline', { exact: true })).toHaveCount(0);
+});

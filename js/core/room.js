@@ -1210,7 +1210,7 @@
           h('div', { class: 'rm-joinrow' },
             h('button', { class: 'btn', type: 'button', onclick: scanToJoin }, icon('scan'), T('Scan code', 'Scan code')),
             online ? h('div', { class: 'rm-join' }, codeInput, h('button', { class: 'btn primary', type: 'button', onclick: doJoinCode }, T('Join', 'Doe mee'))) : null)),
-        !online || !navigator.onLine ? airplaneHelp(game, !navigator.onLine, closeAll) : null);
+        !online || !App.link.up() ? airplaneHelp(game, !App.link.up(), closeAll) : null);
     }
 
     /* ---------- Host flow ---------- */

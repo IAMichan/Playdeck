@@ -158,7 +158,7 @@
     const at = location.hash;
     App.loadGame(r.g).then((game) => {
       if (location.hash !== at) return;
-      if (!game) return showError(root, navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
+      if (!game) return showError(root, App.link.up() ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.'));
       const def = App.turnbased.def(game.id);
       if (!def || !game.async || r.p.length < game.players.min || r.p.length > game.players.max) return showError(root, T("This link doesn't hold a game that can be passed on.", 'Deze link bevat geen potje dat je kunt doorgeven.'));
       const pos = position(def, r);

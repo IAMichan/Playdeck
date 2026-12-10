@@ -259,7 +259,7 @@
           if (srflx) return done();
           // a moment for the other network interfaces, a bit longer when a STUN server may still answer
           clearTimeout(timer);
-          timer = setTimeout(done, navigator.onLine ? 400 : 250);
+          timer = setTimeout(done, App.link.up() ? 400 : 250);
         }
       };
       pc.addEventListener('icecandidate', onCand);
@@ -278,13 +278,13 @@
   function rtcConfig() {
     // Nearby works with local addresses; with internet, a STUN server helps on tricky networks.
     // The candidate pool starts gathering addresses as soon as the connection object exists.
-    return { iceServers: navigator.onLine ? [{ urls: 'stun:stun.l.google.com:19302' }] : [], iceCandidatePoolSize: 1 };
+    return { iceServers: App.link.up() ? [{ urls: 'stun:stun.l.google.com:19302' }] : [], iceCandidatePoolSize: 1 };
   }
 
   // A guest's connection object, made while the camera is still scanning, so its addresses are ready.
   let warmPc = null;
   function takePc() {
-    const pc = warmPc && warmPc.signalingState === 'stable' && warmPc.connectionState === 'new' && warmPc._online === navigator.onLine && Date.now() - warmPc._t < 60000 ? warmPc : null;
+    const pc = warmPc && warmPc.signalingState === 'stable' && warmPc.connectionState === 'new' && warmPc._online === App.link.up() && Date.now() - warmPc._t < 60000 ? warmPc : null;
     if (warmPc && !pc) { try { warmPc.close(); } catch (e) {} }
     warmPc = null;
     return pc || new RTCPeerConnection(rtcConfig());
@@ -431,7 +431,7 @@
       /** Guest: start preparing a connection now (call when the scanner opens); join() uses it. */
       warm() {
         if (!('RTCPeerConnection' in window) || warmPc) return;
-        try { warmPc = new RTCPeerConnection(rtcConfig()); warmPc._t = Date.now(); warmPc._online = navigator.onLine; } catch (e) { warmPc = null; }
+        try { warmPc = new RTCPeerConnection(rtcConfig()); warmPc._t = Date.now(); warmPc._online = App.link.up(); } catch (e) { warmPc = null; }
       },
       /** Drops a prepared connection that won't be used (scanning was cancelled). */
       cool() { if (warmPc) { try { warmPc.close(); } catch (e) {} warmPc = null; } },
