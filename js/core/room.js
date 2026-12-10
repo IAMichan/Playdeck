@@ -1174,7 +1174,9 @@
     function renderStart() {
       if (disposed) return;
       inGame = false;
-      const online = App.online && App.online.enabled();
+      // multiplayer.nearbyOnly: a real-time game that only works over a direct connection, never through the server
+      const nearbyOnly = !!(game.multiplayer && game.multiplayer.nearbyOnly);
+      const online = !nearbyOnly && App.online && App.online.enabled();
       const hero = cfg.hero
         ? (typeof cfg.hero === 'function' ? cfg.hero() : cfg.hero)
         : h('div', { class: 'rm-hero' },
@@ -1201,10 +1203,14 @@
         hero,
         h('div', { class: 'rm-sec' },
           h('h3', null, T('Host a game', 'Start een spel')),
-          h('div', { class: 'rm-two' },
-            h('button', { class: 'btn primary lg', type: 'button', onclick: () => startHost('nearby') }, icon('wifi'), T('Nearby', 'Dichtbij')),
-            h('button', { class: 'btn lg', type: 'button', disabled: !online, title: online ? null : T('Not connected', 'Niet verbonden'), onclick: () => startHost('online') }, icon('globe'), 'Online')),
-          h('p', { class: 'rm-note' }, T('Nearby works without internet: every player scans a QR code. Online: everyone enters a room code or scans the QR.', 'Dichtbij werkt zonder internet: elke speler scant een QR-code. Online: iedereen vult een kamercode in of scant de QR.'))),
+          nearbyOnly
+            ? h('button', { class: 'btn primary lg block', type: 'button', onclick: () => startHost('nearby') }, icon('wifi'), T('Nearby', 'Dichtbij'))
+            : h('div', { class: 'rm-two' },
+              h('button', { class: 'btn primary lg', type: 'button', onclick: () => startHost('nearby') }, icon('wifi'), T('Nearby', 'Dichtbij')),
+              h('button', { class: 'btn lg', type: 'button', disabled: !online, title: online ? null : T('Not connected', 'Niet verbonden'), onclick: () => startHost('online') }, icon('globe'), 'Online')),
+          h('p', { class: 'rm-note' }, nearbyOnly
+            ? T('Works without internet: every player scans a QR code. Put the devices on the same Wi-Fi network, or let one start a hotspot.', 'Werkt zonder internet: elke speler scant een QR-code. Zet de toestellen op hetzelfde wifi-netwerk, of laat er één een hotspot maken.')
+            : T('Nearby works without internet: every player scans a QR code. Online: everyone enters a room code or scans the QR.', 'Dichtbij werkt zonder internet: elke speler scant een QR-code. Online: iedereen vult een kamercode in of scant de QR.'))),
         h('div', { class: 'rm-sec' },
           h('h3', null, T('Join a game', 'Doe mee')),
           h('div', { class: 'rm-joinrow' },
@@ -1216,6 +1222,7 @@
     /* ---------- Host flow ---------- */
     async function startHost(via) {
       closeAll();
+      if (game.multiplayer && game.multiplayer.nearbyOnly) via = 'nearby';
       if (via === 'nearby') {
         if (!App.net.supported()) {
           App.toast(T("This browser doesn't support direct connections between devices.", 'Deze browser ondersteunt geen rechtstreekse verbindingen tussen toestellen.'));

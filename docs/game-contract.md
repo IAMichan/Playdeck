@@ -72,6 +72,7 @@ App.register({
   duel: false,                  // turn duels off (on whenever there is a score)
   players: { min: 2, max: 4 },  // players on one device; they are then in ctx.players
   multiplayer: { min: 2, max: 6, devicesOnly: true }, // custom 2–6p Online + Offline game using ctx.multiplayer()
+                                //   nearbyOnly: true → only over Nearby (real time that needs a direct connection)
   online: false,                // no Nearby/Online: on by default for board games and games with players.max >= 2
   computer: true,               // has its own computer opponent (board games always do); shown on the game's web page
   async: false,                 // turn off At your pace for a board game
