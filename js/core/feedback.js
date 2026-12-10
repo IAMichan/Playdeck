@@ -47,6 +47,7 @@
     bad: () => App.tone(180, 0.18, 'square', 0.03),
     win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => App.tone(f, 0.18, 'triangle', 0.07), i * 110)),
     lose: () => [392, 330, 262].forEach((f, i) => setTimeout(() => App.tone(f, 0.2, 'triangle', 0.06), i * 140)),
+    levelUp: () => [523, 659, 784, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => App.tone(f, i === 6 ? 0.32 : 0.12, 'triangle', 0.07), i * 85)),
   };
 
   App.confetti = function () {
@@ -57,7 +58,8 @@
     cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
     const g = cv.getContext('2d');
     g.scale(dpr, dpr);
-    const cols = ['#2B59FF', '#6E56CF', '#18945A', '#F5A524', '#E0383E', '#0891B2'];
+    // toy palette (css/app.css) with dark outlines
+    const cols = ['#D6453D', '#EE8E33', '#F2C641', '#4E9F5E', '#2E9C9A', '#3A78C9', '#7B5CC8', '#E0679A'];
     const ps = App.range(110).map(() => ({
       x: innerWidth / 2 + (Math.random() - 0.5) * 120, y: innerHeight * 0.35,
       vx: (Math.random() - 0.5) * 12, vy: -Math.random() * 12 - 4,
@@ -70,7 +72,11 @@
       ps.forEach((p) => {
         p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
         g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c;
-        g.globalAlpha = Math.max(0, 1 - f / 140); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); g.restore();
+        g.globalAlpha = Math.max(0, 1 - f / 140);
+        const ph = p.h * Math.abs(Math.cos(p.r * 2));
+        g.fillRect(-p.w / 2, -ph / 2, p.w, ph);
+        g.lineWidth = 1.2; g.strokeStyle = '#231F2A'; g.strokeRect(-p.w / 2, -ph / 2, p.w, ph);
+        g.restore();
       });
       if (++f < 140) requestAnimationFrame(loop);
       else cv.remove();

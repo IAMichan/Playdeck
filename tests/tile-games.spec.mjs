@@ -130,6 +130,21 @@ test.describe('Tile Match', () => {
     await expect(page.locator('.tm-shuffle')).toBeDisabled(); // Hard gives one shuffle
     expect(errors.list).toEqual([]);
   });
+
+  test('the tiles stay under a dialog', async ({ page }) => {
+    await skipIntros(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // the stage fades in, and while it does it hides the bug
+    await page.goto('./#/tile-match');
+    await expect(page.locator('.tm-t:not([hidden])')).toHaveCount(144);
+    await page.getByRole('button', { name: 'How to play' }).click();
+    await expect(page.locator('.modal-bg')).toBeVisible();
+    // tiles get a z-index of up to 144 for their draw order; none may poke through the dialog (z-index 100)
+    const onTop = await page.locator('.tm-t:not([hidden])').evaluateAll((els) => els.filter((t) => {
+      const r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y)?.closest('.tm-t');
+    }).length);
+    expect(onTop).toBe(0);
+  });
 });
 
 test.describe('Tile Rummy', () => {
