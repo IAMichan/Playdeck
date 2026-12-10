@@ -595,6 +595,11 @@
         let busy = false, panel = null, idleFns = [];
         const speed = () => ctx.tune('speed') || 1;
         const D = () => Math.round(520 / speed());
+        /** A computer player that lays the next card first takes a moment, like a person choosing a card; the
+            spread keeps it from ticking like a clock; the computer pace (Settings) scales it. Automated tests keep the
+            short pace. */
+        const botNext = () => { const n = queue[0]; return !!(n && n.k === 'card' && S.seats[n.s] < 0) && !navigator.webdriver; };
+        const think = () => (botNext() ? (0.5 + Math.random() * 0.9) * App.turnbased.pace.get() : 0);
 
         /* who sits where */
         const fixedPlayer = () => {
@@ -783,7 +788,7 @@
             handEl.querySelectorAll('.kj-card').forEach((x) => { x.disabled = true; x.classList.remove('ok'); if (x.dataset.c === e.c) x.parentNode.remove(); });
             note.textContent = describe(e);
             if (S.seats[e.s] < 0) App.sfx.tap();
-            ctx.timeout(step, D() * quick);
+            ctx.timeout(step, D() * quick * (1 + think()));
           } else if (e.k === 'trick') {
             shownTrick = e.t; shownTr = e.tr; winSeat = e.w;
             if (e.r) {
@@ -792,7 +797,7 @@
             }
             drawTrick(false);
             note.textContent = describe(e);
-            ctx.timeout(() => { burst = null; shownTrick = []; winSeat = -1; drawTrick(false); step(); }, D() * (e.r ? 2.8 : 1.7) * quick);
+            ctx.timeout(() => { burst = null; shownTrick = []; winSeat = -1; drawTrick(false); const t = think(); if (t) ctx.timeout(step, D() * quick * (t + 0.4)); else step(); }, D() * (e.r ? 2.8 : 1.7) * quick);
           } else if (e.k === 'trump' || e.k === 'pass') {
             note.textContent = describe(e);
             if (e.k === 'trump') App.toast(describe(e));
