@@ -241,7 +241,7 @@ places to see what changed:
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
 - The startup budget in `tools/check.mjs` is now 1104 kB (was 1100 kB): the faster home screen, games that load on
-  touch and the level-up moment on the results screen took startup to 1101 kB.
+  touch, the level-up moment on the results screen and later fixes took startup to about 1101 kB.
 - The startup budget in `tools/check.mjs` is now 1068 kB (was 1048 kB): explained hints and the loader for game votes
   and gallery ratings start with the app.
 - The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the

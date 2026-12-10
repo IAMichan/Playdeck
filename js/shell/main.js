@@ -31,7 +31,11 @@
     event: T('Weekly event', 'Weekevenement'), stats: T('Statistics', 'Statistieken'), tv: T('Big screen', 'Groot scherm'), watch: T('Watch', 'Meekijken') };
   Object.assign(TITLES, S.moreTitles); // screens that add their own routes (js/shell/packs.js)
   S.go = (hash) => { if (location.hash === hash) route(); else location.hash = hash; };
+  // redraw of the same screen: #app.redraw stops the entry animations replaying (a flicker), see css/app.css
+  let redraw = false;
   function route() {
+    root.classList.toggle('redraw', redraw);
+    redraw = false;
     routeTo();
     S.tabbar.update();
   }
@@ -89,6 +93,7 @@
   S.render = function () {
     if (S.current() || !/^#?\/?$/.test(location.hash)) return;
     const y = scrollY;
+    root.classList.add('redraw');
     root.replaceChildren(S.topbar(null), S.renderHome());
     S.tabbar.update();
     window.scrollTo(0, y);
@@ -96,7 +101,7 @@
   /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */
   S.refresh = function () {
     if (S.current() || document.querySelector('.modal-bg')) return;
-    if (/^#\/?(profile|groups$|group\/)/.test(location.hash) && !/^#\/?group\/join\//.test(location.hash)) { const y = scrollY; route(); window.scrollTo(0, y); return; }
+    if (/^#\/?(profile|groups$|group\/)/.test(location.hash) && !/^#\/?group\/join\//.test(location.hash)) { const y = scrollY; redraw = true; route(); window.scrollTo(0, y); return; }
     S.render();
   };
   App.go = S.go;
