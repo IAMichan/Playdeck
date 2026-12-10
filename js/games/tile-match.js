@@ -447,7 +447,8 @@
       background: radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1.4px) 0 0 / 14px 14px, color-mix(in srgb, var(--c-puzzle) 14%, var(--surface));
       overscroll-behavior: contain; position: relative; }
     .tm-scroll.zoomed { cursor: grab; }
-    .tm-board { position: relative; margin: 0 auto; }
+    /* isolate: tiles get z-index 1..n (n up to 144) for their draw order; keep that stacking inside the board so it never rises above dialogs (z-index 100) */
+    .tm-board { position: relative; margin: 0 auto; isolation: isolate; }
     .tm-t { position: absolute; padding: 0; margin: 0; border: 1.5px solid ${INK}; border-radius: calc(var(--u) * .3); background: ${CREAM}; color: ${INK}; cursor: pointer;
       box-shadow: var(--sd) var(--sd) 0 0 #E2CFA4, var(--sd) var(--sd) 0 1.5px ${INK}; transition: transform .12s var(--ease), filter .15s, background .12s; -webkit-tap-highlight-color: transparent; }
     .tm-t svg { width: 100%; height: 100%; display: block; pointer-events: none; }

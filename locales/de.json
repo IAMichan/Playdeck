@@ -193,7 +193,6 @@
   "All levels": "Alle Level",
   " passed · ": " geschafft · ",
   "Map": "Karte",
-  "Reached level {prog.after.level} · {prog.after.title}": "Level {prog.after.level} erreicht · {prog.after.title}",
   "Try again": "Nochmal versuchen",
   "Level {n} passed": "Level {n} geschafft",
   "Level {n} not passed": "Level {n} nicht geschafft",
