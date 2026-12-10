@@ -85,4 +85,5 @@ self.PLAYDECK_GAMES = [
   'spin-throw',
   'pipe-link',
   'blackjack',
+  'blob-arena',
 ];

@@ -57,6 +57,20 @@
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const AI_LEVELS = [['0', T('Easy', 'Makkelijk')], ['1', T('Normal', 'Normaal')], ['2', T('Hard', 'Moeilijk')]];
 
+  /* ---------- how long the computer takes over a move ----------
+     As long as a person would, so you see what it does: quick when forced, longer with many choices, faster in the
+     opening and on a second move in one turn, a little longer when hard, now and then a hesitation. u in [0, 1). */
+  function thinkMs({ moves = 1, level = 1, nth = 0, again = false, u = 0.5 } = {}) {
+    if (moves <= 1) return Math.round(380 + u * 220);
+    const ms = (560 + 240 * Math.log2(moves)) * ([0.85, 1, 1.15][+level] || 1) * (nth === 0 ? 0.55 : nth === 1 ? 0.75 : 1) * (again ? 0.55 : 1)
+      * (u > 0.9 ? 1.45 + (u - 0.9) * 3 : 0.75 + u * 0.5);
+    return Math.round(Math.max(420, Math.min(3400, ms)));
+  }
+  /* The player's pace for the computer (Settings, and beside its level); it never changes how well it plays. */
+  const PACES = [['fast', T('Fast', 'Snel'), 0.45], ['normal', T('Normal', 'Normaal'), 1], ['calm', T('Calm', 'Rustig'), 1.6]];
+  const paceOf = () => PACES.find((p) => p[0] === App.store.get('aiPace')) || PACES[1];
+  const pace = { get: () => paceOf()[2], key: () => paceOf()[0], set: (v) => App.store.set('aiPace', v), choices: PACES.map((p) => p.slice(0, 2)) };
+
   /* ---------- default AI: minimax with alpha-beta ---------- */
   function minimaxAI(rules, state, level, rng) {
     const ms = rules.moves(state);
@@ -199,7 +213,7 @@
         ? T(`Play with up to ${maxP} friends from afar`, `Speel met tot ${maxP} vrienden op afstand`)
         : T('Play a friend from afar', 'Speel tegen een vriend op afstand');
       root.append(h('div', { class: 'tb-setup' },
-        App.settingsCard([...optionControls(ctx), [T('Computer', 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')]]),
+        App.settingsCard([...optionControls(ctx), [T('Computer', 'Computer'), ctx.optionSeg('ai', AI_LEVELS, '1')], [T('Computer pace', 'Tempo computer'), ctx.choice(pace.choices, pace.key(), pace.set)]]),
         modeBtn('bolt', T('Against the computer', 'Tegen de computer'), T('Difficulty: ', 'Niveau ') + AI_LEVELS.find((l) => l[0] === level)[1].toLowerCase(), () => {
           root.replaceChildren();
           const lv = +level;
@@ -231,6 +245,8 @@
       // without the tune values, see js/shell/replay.js
       const rec = { g: game.id, s: seed, o: Object.fromEntries(Object.entries(options).filter(([k]) => k !== 'tune')), p: players.map((p) => ({ n: p.name, a: p.avatar, c: p.color })), m: [] }, at = [0];
       let over = false, last = null, busy = false, undos = 0, played = 0;
+      let lastMover = -1; // for thinkMs: who moved last, and how often each computer moved
+      const aiMoves = [];
       // a thinking AI (rules.ai returning a Promise) stops when the round is left or restarted
       const aiCtl = { cancelled: false };
       ctx.cleanup(() => (aiCtl.cancelled = true));
@@ -281,6 +297,7 @@
       }
       /** Apply a move plus automatic passing; returns the result (or null). */
       function step(m, quiet) {
+        lastMover = state.turn;
         state = rules.apply(state, m);
         last = m; played++;
         history.push(state); rec.m.push(m); at.push(rec.m.length);
@@ -310,18 +327,25 @@
         const p = players[state.turn];
         if (over || !p.ai) return;
         busy = true; render();
-        ctx.timeout(() => {
-          const from = state;
+        // a human-like pause (tests keep the old short one); searching counts towards it
+        const u = ctx.rand(1e6) / 1e6, seat = state.turn, from = state;
+        const target = navigator.webdriver ? 380 + u * 320
+          : Math.max(200, thinkMs({ moves: rules.valid ? 12 : rules.moves(state).length, level: cfg.level, nth: aiMoves[seat] | 0, again: lastMover === seat, u }) * pace.get());
+        const live = () => !aiCtl.cancelled && from === state && !over;
+        ctx.timeout(() => { // first let "thinking…" paint
+          if (!live()) return;
+          const t0 = performance.now();
           const m = rules.ai ? rules.ai(state, cfg.level, ctx.rng, aiCtl) : minimaxAI(rules, state, cfg.level, ctx.rng);
-          const done = (mv) => {
-            if (aiCtl.cancelled || from !== state || over) return;
+          const done = (mv) => live() && ctx.timeout(() => {
+            if (!live()) return;
             busy = false;
+            aiMoves[seat] = (aiMoves[seat] | 0) + 1;
             if (mv != null) play(mv, false); else render();
-          };
+          }, target - (performance.now() - t0));
           // an AI that thinks in small time slices returns a Promise (Go), so the page never freezes
           if (m && typeof m.then === 'function') m.then(done, (e) => { console.error(e); done(null); });
           else done(m);
-        }, 380 + ctx.rand(320));
+        }, 60);
       }
       function end(r, quiet) {
         over = true;
@@ -511,5 +535,5 @@
     return game;
   };
 
-  App.turnbased = { minimaxAI, has: (g) => !!(g && (g.board || boardGames.has(g.id))), def: (id) => defs[id] || null };
+  App.turnbased = { minimaxAI, thinkMs, pace, has: (g) => !!(g && (g.board || boardGames.has(g.id))), def: (id) => defs[id] || null };
 })(window.App);
