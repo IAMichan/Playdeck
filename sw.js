@@ -35,6 +35,7 @@ const SHELL = [
   'js/shell/tournament.js', 'js/shell/replay.js', 'js/shell/relay.js', 'css/tournament.css', 'css/replay.css', 'css/relay.css', // loaded on demand (party.js)
   'js/core/wizard.js', 'css/wizard.css', // ctx.wizard and ctx.cards: loaded while idle or on first use (App.loadWizard)
   'js/shell/votes.js', 'css/votes.css', // votes, ratings and the level of the week: loaded while idle after the start (js/core/loader.js)
+  'js/shell/grow.js', 'css/grow.css', // groups after playing together, notification switches, maker news: loaded while idle too
 ];
 const GAMES = (self.PLAYDECK_GAMES || []).map((id) => 'js/games/' + id + '.js');
 const DATA = (self.PLAYDECK_DATA || []).map((name) => 'js/data/' + name + '.js');

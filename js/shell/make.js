@@ -220,7 +220,7 @@
       paths(games),
       lotwBlock(),
       drafts.length ? section(T('Your drafts', 'Je concepten'), h('div', { class: 'mk-list' }, drafts.map((d) => draftRow(d)))) : null,
-      section(T('Published in the gallery', 'Gepubliceerd in de galerij'), mine),
+      section(T('Published in the gallery', 'Gepubliceerd in de galerij'), mine, C.online.canPublish() && S.makerPushRow ? S.makerPushRow() : null), // js/shell/grow.js
       h('section', { class: 'pg-sec', id: 'mk-pick' },
         h('h2', { class: 'pg-h' }, T('Your own version of a game', 'Je eigen versie van een spel')),
         h('p', { class: 'pg-note mk-pick-note' }, T('Pick a game and design your own puzzle, level or map for it. Playdeck checks that it works: logic puzzles must have exactly one solution, and maps must be beaten by you first.', 'Kies een spel en ontwerp er je eigen puzzel, level of kaart voor. Playdeck controleert of hij werkt: logicapuzzels moeten precies één oplossing hebben en kaarten moet je eerst zelf uitspelen.')),
@@ -724,6 +724,7 @@
       lotw ? h('p', { class: 'sub lotw-note' }, icon('trophy'), T(`Level of the week: includes a bonus of +${PR.LOTW_XP} XP`, `Level van de week: inclusief een bonus van +${PR.LOTW_XP} XP`)) : null,
       prog.newAch && prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
       rate,
+      win && c.data && C.has(game) ? h('button', { class: 'linkish gw-remix', onclick: () => { close(); S.go('#/edit/' + C.remix(game, c.data, c.title).id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')) : null,
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => { close(); S.remount(); } }, icon('restart'), T('Again', 'Opnieuw')),
         h('button', { class: 'btn primary', onclick: () => { close(); S.go(code ? '#/c/' + code : '#/gallery'); } }, code ? T('Like or share', 'Liken of delen') : T('Gallery', 'Galerij'))),

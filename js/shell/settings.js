@@ -227,7 +227,7 @@
       }
       input.disabled = false;
     } });
-    return row(T('Streak reminder', 'Reeksherinnering'), T('A notification in the evening if you have not played the daily challenge yet', "'s Avonds een melding als je de dagelijkse uitdaging nog niet gespeeld hebt"),
+    return row(T('Streak reminder', 'Reeksherinnering'), T('A notification in the evening if you have not played the daily challenge yet, or your group already has', "'s Avonds een melding als je de dagelijkse uitdaging nog niet gespeeld hebt, of je groep al wel"),
       h('div', { class: 'remind-ctrl' }, pickHour, h('label', { class: 'toggle' }, input, h('i'))));
   };
 

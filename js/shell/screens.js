@@ -416,9 +416,14 @@
         if (!n) { err.textContent = T('Give the group a name.', 'Geef de groep een naam.'); name.focus(); return; }
         const btn = ev.currentTarget.querySelector('[type=submit]');
         btn.disabled = true; err.textContent = '';
-        App.online.groups.create(n, iconName)
-          .then((g) => { close(); App.toast(T('Group created. Share the code so others can join.', 'Groep gemaakt. Deel de code zodat anderen mee kunnen doen.')); openGroup(g.id); })
-          .catch((e) => { btn.disabled = false; err.textContent = groupError(e); });
+        (S.askName ? S.askName() : Promise.resolve(true)).then((ok) => (ok ? App.online.groups.create(n, iconName) : Promise.reject(new Error('cancelled'))))
+          .then((g) => { // the group's page, with the code to scan on top of it (js/shell/grow.js)
+            close();
+            if (S.groupInvite) return S.groupInvite(g, { fresh: true, open: true });
+            App.toast(T('Group created. Share the code so others can join.', 'Groep gemaakt. Deel de code zodat anderen mee kunnen doen.'));
+            openGroup(g.id);
+          })
+          .catch((e) => { btn.disabled = false; if (e.message !== 'cancelled') err.textContent = groupError(e); });
       };
       return [
         h('h2', null, T('New group', 'Nieuwe groep')),
@@ -441,9 +446,9 @@
         if (c.length !== 6) { err.textContent = T('A group code has 6 characters.', 'Een groepscode heeft 6 tekens.'); code.focus(); return; }
         const btn = ev.currentTarget.querySelector('[type=submit]');
         btn.disabled = true; err.textContent = '';
-        App.online.groups.join(c)
+        (S.askName ? S.askName() : Promise.resolve(true)).then((ok) => (ok ? App.online.groups.join(c) : Promise.reject(new Error('cancelled'))))
           .then((g) => { close(); App.toast(T('You joined ', 'Je doet mee met ') + g.name); openGroup(g.id); })
-          .catch((e) => { btn.disabled = false; err.textContent = groupError(e); });
+          .catch((e) => { btn.disabled = false; if (e.message !== 'cancelled') err.textContent = groupError(e); });
       };
       return [
         h('h2', null, T('Join a group', 'Meedoen met een groep')),
@@ -501,9 +506,10 @@
           text: App.online.configured() ? T("You're offline. Open this link again once you're online to join the group.", 'Je bent offline. Open deze link opnieuw zodra je online bent om mee te doen met de groep.') : T("Online groups haven't been set up on this installation.", 'Online groepen zijn op deze installatie niet ingesteld.') })], { back });
       }
       S.page(root, T('Group', 'Groep'), null, [h('div', { class: 'empty' }, h('p', null, T('Joining the group…', 'Meedoen met de groep…')))], { back });
-      App.online.groups.join(code)
+      // first visit from an invite: pick the name the group will see (js/shell/grow.js loads on demand here)
+      App.loadScript('js/shell/grow.js').then(() => (S.askName ? S.askName() : true)).then((ok) => (ok ? App.online.groups.join(code) : Promise.reject(new Error('cancelled'))))
         .then((g) => { App.toast(T('You joined ', 'Je doet mee met ') + g.name); history.replaceState(null, '', location.pathname + location.search + '#/group/' + g.id); S.screens.group(root, g.id); })
-        .catch((e) => S.page(root, T('Group', 'Groep'), null, [S.placeholder({ big: true, alert: true, art: 'groups', text: groupError(e),
+        .catch((e) => S.page(root, T('Group', 'Groep'), null, [S.placeholder({ big: true, alert: e.message !== 'cancelled', art: 'groups', text: e.message === 'cancelled' ? T('Join whenever you like with the code.', 'Doe mee wanneer je wilt met de code.') : groupError(e),
           actions: h('button', { class: 'btn', onclick: () => joinGroup(code) }, T('Enter the code', 'Code invoeren')) })], { back }));
       return;
     }
@@ -554,8 +560,8 @@
       invite.replaceChildren(
         h('div', null, h('small', null, T('Invite code', 'Uitnodigingscode')), h('b', { class: 'fc' }, g.code)),
         h('div', { class: 'gr-inv-btns' },
-          h('button', { class: 'btn sm', onclick: () => App.share({ text: T(`Join our group "${g.name}" on Playdeck! Code: `, `Doe mee met onze groep "${g.name}" in Playdeck! Code: `) + g.code, url: App.online.groups.link(g.code) }) }, icon('share'), T('Invite', 'Uitnodigen'))));
-      foot.replaceChildren(h('button', { class: 'btn danger-text', onclick: () => {
+          h('button', { class: 'btn sm', onclick: () => (S.groupInvite ? S.groupInvite(g) : App.share({ text: T(`Join our group "${g.name}" on Playdeck! Code: `, `Doe mee met onze groep "${g.name}" in Playdeck! Code: `) + g.code, url: App.online.groups.link(g.code) })) }, icon('share'), T('Invite', 'Uitnodigen'))));
+      foot.replaceChildren(...[S.groupPushRow && S.groupPushRow(g.id)].filter(Boolean), h('button', { class: 'btn danger-text', onclick: () => { // notifications: js/shell/grow.js
         const last = g.members.length <= 1;
         if (!confirm(last ? T(`Leave "${g.name}"? You're the last member, so the group will be removed.`, `"${g.name}" verlaten? Je bent het laatste lid, dus de groep wordt verwijderd.`) : T(`Leave "${g.name}"?`, `"${g.name}" verlaten?`))) return;
         App.online.groups.leave(g.id).then(() => { App.toast(T('You left the group', 'Je hebt de groep verlaten')); back(); }).catch((e) => App.toast(groupError(e)));
