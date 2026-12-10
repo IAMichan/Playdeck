@@ -237,6 +237,7 @@ svg { display: block; }
   transition: transform .18s var(--ease), box-shadow .18s, border-color .18s;
   animation: rise .4s var(--ease) both;
 }
+#app.redraw :is(.card, .mk-card, .page-wrap, .stage) { animation: none; }
 .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--line-2); }
 .card:active { transform: scale(.985); }
 .card h3 { margin: 0; overflow-wrap: anywhere; hyphens: auto; font-size: 15.5px; font-weight: 620; letter-spacing: -.015em; }
