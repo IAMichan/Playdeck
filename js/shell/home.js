@@ -33,17 +33,19 @@
     const favBtn = h('button', { class: 'fav' + (fav ? ' on' : ''), 'aria-label': fav ? T('Remove from favourites', 'Verwijder uit favorieten') : T('Add to favourites', 'Voeg toe aan favorieten'),
       onclick: (e) => { e.stopPropagation(); S.favs.toggle(g.id); S.render(); } }, icon(fav ? 'starFill' : 'star'));
     const lt = App.levels.has(g) ? App.levels.totals(g) : null;
-    const metaLine = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
+    // The category always shows; once played, the record (levels, best or how often) sits next to it.
+    const rec = lt && lt.passed ? [h('span', null, 'Level'), h('b', null, lt.passed + '/' + lt.count), h('span', { class: 'lv-stars' }, icon('starFill', 'on')), h('b', null, lt.stars)]
       : best ? [h('span', null, T('Best', 'Beste')), h('b', null, best)]
       : m && m.plays ? [h('b', null, m.plays), h('span', null, T(m.plays === 1 ? 'play' : 'plays', 'keer gespeeld'))]
-      : catTag(g.cat);
+      : null;
+    const metaLine = [catTag(g.cat), rec ? h('span', { class: 'rec' }, rec) : null];
     // The card itself is no button: the favourite button may not sit inside another control.
     // The game name is the button; its ::after stretches over the whole card (css/app.css .card-link).
     return h('div', { class: 'card', style: { animationDelay: Math.min(i * 18, 300) + 'ms' } },
       favBtn,
       g.badge ? h('span', { class: 'badge' }, g.badge) : null,
       S.gameIcon(g),
-      h('div', null, h('h3', null, h('button', { class: 'card-link', onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
+      h('div', null, h('h3', null, h('button', { class: 'card-link', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine, S.gameVoteMini ? S.gameVoteMini(g) : null)); // what players think (js/shell/votes.js)
   }
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
@@ -86,7 +88,7 @@
   }
 
   /** A game as an illustrated tile with its name, for the shelves. */
-  const tile = (g, sub) => h('button', { class: 'tile', onclick: () => S.go('#/' + g.id) },
+  const tile = (g, sub) => h('button', { class: 'tile', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) },
     S.gameIcon(g), h('b', null, g.name), sub ? h('small', null, sub) : null,
     g.badge ? h('span', { class: 'badge' }, g.badge) : null);
   /** Heading of a home section, with an optional link or button on the right. */
@@ -118,7 +120,7 @@
     };
     let go;
     if (next) {
-      go = h('button', { class: 'btn lg block td-go', onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`));
+      go = h('button', { class: 'btn lg block td-go', dataset: { warm: next.id }, onclick: () => S.go('#/daily/' + next.id) }, icon('play'), T(`Play ${next.name} · ${nextI + 1} of ${daily.length}`, `Speel ${next.name} · ${nextI + 1} van ${daily.length}`));
     } else {
       const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
       const left = Math.max(1, Math.round((midnight - Date.now()) / 60000));
@@ -204,11 +206,16 @@
     const go = (dir) => row.scrollBy({ left: dir * Math.max(200, row.clientWidth * 0.8), behavior: App.reducedMotion() ? 'auto' : 'smooth' });
     const prev = h('button', { 'aria-label': T('Scroll back', 'Terug scrollen'), onclick: () => go(-1) }, icon('back'));
     const next = h('button', { 'aria-label': T('Scroll on', 'Verder scrollen'), onclick: () => go(1) }, icon('back'));
-    const sync = () => { prev.disabled = row.scrollLeft < 4; next.disabled = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
+    // writes only on a change: a write between two shelves' reads forces a layout per shelf
+    const set = (b, v) => { if (b.disabled !== v) b.disabled = v; };
+    const sync = () => { const l = row.scrollLeft, w = row.clientWidth, sw = row.scrollWidth; set(prev, l < 4); set(next, l + w > sw - 4); };
+    prev.disabled = true; // every row starts at the left
     row.addEventListener('scroll', sync, { passive: true });
-    requestAnimationFrame(sync);
-    if (window.ResizeObserver) new ResizeObserver(sync).observe(row);
-    return h('span', { class: 'shelf-nav' }, prev, next);
+    // off screen a row is not laid out (css/toy.css content-visibility)
+    row.addEventListener('contentvisibilityautostatechange', (e) => { if (!e.skipped) sync(); });
+    if (window.ResizeObserver) new ResizeObserver(sync).observe(row); // fires once on observe()
+    else requestAnimationFrame(sync);
+    return h('span', { class: 'shelf-nav', onpointerenter: sync }, prev, next);
   }
 
   /** 'Surprise me': a random game you can play alone, games you rarely play more often, never the one you just played.
@@ -291,6 +298,7 @@
         h('div', { class: 'home-side' },
           S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
           S.lotwCard ? S.lotwCard() : null, // level of the week from the gallery (js/shell/votes.js)
+          S.makerCard ? S.makerCard() : null, // your creations were played (js/shell/grow.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),
             h('div', null, h('b', null, T('Your move', 'Jij bent aan zet')), h('small', null, turns === 1 ? T('In 1 game at your pace', 'In 1 potje Op je gemak') : T(`In ${turns} games at your pace`, 'In ' + turns + ' potjes Op je gemak'))), icon('arrowR', 'chev')) : null,
           S.tournamentAlert ? S.tournamentAlert() : null,

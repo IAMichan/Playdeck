@@ -2,6 +2,7 @@
 /* Static pages for search engines, generated from the games themselves (tools/catalog.mjs):
    - /games/ and /games/<id>/            English: a hub with every game, and one page per game
    - /nl/spellen/ and /nl/spellen/<id>/  the same in Dutch
+   - /for/game-night/, /for/classroom/   a page per situation, and /nl/voor/spelavond/, /nl/voor/klas/ (USES)
    - /404.html (noindex), /sitemap.xml (every page with its hreflang alternates) and /llms.txt
    Every page is plain HTML: no JavaScript at all, the site CSP, its own title, description, canonical, hreflang pair,
    Open Graph and JSON-LD. The "Play" button opens the game in the app in the language of the page (/?lang=en#/<id>,
@@ -382,6 +383,121 @@ export function hubPage(L, C) {
   return page(L, { title, desc, path: R.hub, alt, ld, cta: { href: R.app, label: t(L, 'Play now', 'Speel nu') } }, main);
 }
 
+/* ---------- a page per situation: game night and the classroom ----------
+   For people who search for what they want to do rather than for a game. Each page explains the situation in a few
+   steps, lists the games that fit it and opens the right screen in the app (game night, or groups). */
+/** When the text of these pages last changed (the sitemap's lastmod): update it with the text. */
+const USES_UPDATED = '2026-12-10';
+export const USES = {
+  'game-night': {
+    path: { en: '/for/game-night/', nl: '/nl/voor/spelavond/' }, app: '#/party',
+    games: ['imposter', 'explain-it', 'quiz', 'who-am-i', 'werewolves', 'draw-guess', 'toepen', 'hot-potato'],
+    en: {
+      title: 'Free party games for game night, on one phone or the TV | Playdeck',
+      desc: 'Game night with 2 to 8 players on one phone, tablet or TV: Imposter, Explain It, Werewolves, Quiz and more, with rounds, points and a podium. Free, no account, no ads, works offline.',
+      h1: 'Game night with one phone', crumb: 'Game night',
+      lead: 'Playdeck turns one phone, tablet or TV into a box of party games. Pick the players, choose a few games, and play round after round with points and a podium at the end. No app store, no account, no ads, and it keeps working when the Wi-Fi gives up.',
+      steps: [
+        ['Pick the players', 'Add 2 to 8 names on one device. Everyone keeps their own avatar and score.'],
+        ['Play a series', 'Choose games or let Playdeck pick. After every round the winner gets 3 points, second 2, third 1.'],
+        ['Crown the champion', 'A podium, a shareable result, and a tournament (3 to 16 players) for a longer evening.'],
+        ['Keep the rivalry going', 'Make a group at the end: everyone joins on their own phone and you see who earns the most XP during the week.'],
+      ],
+      more: 'Big screen: put the board and the scores on a TV or laptop while the phones are the players, with private views for Quiz, Imposter and Explain It.',
+      games: 'Games for the table', cta: 'Start a game night', other: 'Playdeck in the classroom',
+    },
+    nl: {
+      title: 'Gratis partyspellen voor de spelavond, op één telefoon of de tv | Playdeck',
+      desc: 'Spelavond met 2 tot 8 spelers op één telefoon, tablet of tv: Imposter, Uitleggen, Weerwolven, Quiz en meer, met rondes, punten en een podium. Gratis, geen account, geen advertenties, werkt offline.',
+      h1: 'Spelavond met één telefoon', crumb: 'Spelavond',
+      lead: 'Playdeck maakt van één telefoon, tablet of tv een doos vol partyspellen. Kies de spelers, kies een paar spellen en speel ronde na ronde met punten en aan het eind een podium. Geen appwinkel, geen account, geen advertenties, en het blijft werken als de wifi het opgeeft.',
+      steps: [
+        ['Kies de spelers', 'Voeg 2 tot 8 namen toe op één toestel. Iedereen houdt een eigen avatar en score.'],
+        ['Speel een reeks', 'Kies de spellen of laat Playdeck kiezen. Na elke ronde krijgt de winnaar 3 punten, de tweede 2 en de derde 1.'],
+        ['Kroon de kampioen', 'Een podium, een uitslag om te delen, en een toernooi (3 tot 16 spelers) voor een langere avond.'],
+        ['Houd de strijd gaande', 'Maak aan het eind een groep: iedereen doet mee op zijn eigen telefoon en jullie zien wie de hele week de meeste XP verdient.'],
+      ],
+      more: 'Groot scherm: zet het bord en de scores op een tv of laptop terwijl de telefoons de spelers zijn, met eigen schermpjes voor Quiz, Imposter en Uitleggen.',
+      games: 'Spellen voor aan tafel', cta: 'Begin een spelavond', other: 'Playdeck in de klas',
+    },
+  },
+  classroom: {
+    path: { en: '/for/classroom/', nl: '/nl/voor/klas/' }, app: '#/groups',
+    games: ['word-hunt', 'letter-lock', 'sudoku', 'nonogram', 'codebreaker', 'quiz', 'word-search', 'know-each-other'],
+    en: {
+      title: 'Free puzzle and word games for the classroom, without accounts | Playdeck',
+      desc: 'A class group with its own leaderboard: pupils join with a 6-letter code on their own tablet or Chromebook, without email or an account. Daily puzzles, word games and a quiz on the big screen. No ads, no trackers.',
+      h1: 'Playdeck in the classroom', crumb: 'Classroom',
+      lead: 'Logic puzzles, word games and a quiz that pupils can start in seconds on a school tablet, Chromebook or phone. Make one group for your class and everyone shares a leaderboard, without email addresses, accounts or ads.',
+      steps: [
+        ['Make a class group', 'Open Groups, choose a name and an icon. You get a 6-letter code and a QR code.'],
+        ['Pupils join', 'They scan the QR code or type the code on their own device and pick a name and an avatar. Nothing else is asked.'],
+        ['Play the daily challenge', 'Every day the same puzzles for everyone, such as Sudoku, Word Hunt and Letter Lock, so the class can compare.'],
+        ['See who is on a roll', 'The group shows who earned the most XP this week. On Monday everyone starts at 0 again.'],
+      ],
+      more: 'Quiz on the board: the big screen mode shows the questions and the scores on the digital board while the pupils answer on their own devices.',
+      games: 'Good games for school', cta: 'Make a class group', other: 'Playdeck for game night',
+      privacy: 'No ads and no trackers. A pupil appears in the group with only the name and avatar they choose; their games stay on their own device. Playdeck is open source, so anyone can check this.',
+    },
+    nl: {
+      title: 'Gratis puzzel- en woordspellen voor in de klas, zonder accounts | Playdeck',
+      desc: 'Een klasgroep met een eigen ranglijst: leerlingen doen mee met een code van 6 tekens op hun eigen tablet of Chromebook, zonder e-mail of account. Dagelijkse puzzels, woordspellen en een quiz op het digibord. Geen advertenties, geen trackers.',
+      h1: 'Playdeck in de klas', crumb: 'Klas',
+      lead: 'Logicapuzzels, woordspellen en een quiz die leerlingen binnen een paar seconden starten op een schooltablet, Chromebook of telefoon. Maak één groep voor je klas en iedereen deelt een ranglijst, zonder e-mailadressen, accounts of advertenties.',
+      steps: [
+        ['Maak een klasgroep', 'Open Groepen en kies een naam en een icoon. Je krijgt een code van 6 tekens en een QR-code.'],
+        ['Leerlingen doen mee', 'Ze scannen de QR-code of typen de code op hun eigen toestel en kiezen een naam en een avatar. Meer wordt er niet gevraagd.'],
+        ['Speel de dagelijkse uitdaging', 'Elke dag dezelfde puzzels voor iedereen, zoals Sudoku, Woordjacht en Letterslot, zodat de klas kan vergelijken.'],
+        ['Zie wie goed bezig is', 'De groep laat zien wie deze week de meeste XP verdiende. Op maandag begint iedereen weer op 0.'],
+      ],
+      more: 'Quiz op het digibord: de grootscherm-modus toont de vragen en de scores op het bord terwijl de leerlingen antwoorden op hun eigen toestel.',
+      games: 'Goede spellen voor school', cta: 'Maak een klasgroep', other: 'Playdeck voor de spelavond',
+      privacy: 'Geen advertenties en geen trackers. Een leerling staat in de groep met alleen de naam en avatar die hij of zij kiest; de spellen blijven op het eigen toestel. Playdeck is open source, dus iedereen kan dit controleren.',
+    },
+  },
+};
+
+export function usePage(L, key, C) {
+  const u = USES[key], c = u[L], R = ROUTES[L], path = u.path[L], url = abs(path);
+  const alt = { en: u.path.en, nl: u.path.nl };
+  const app = `${R.app}${u.app}`;
+  const games = u.games.map((id) => C.games.find((g) => g.id === id)).filter(Boolean);
+  const otherKey = Object.keys(USES).find((k) => k !== key);
+  const items = [['Playdeck', HOME, SITE_URL], [c.crumb, path, url]];
+  const ld = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      SITE_NODE,
+      { '@type': 'WebPage', '@id': url + '#webpage', url, name: c.title, description: c.desc, inLanguage: L, isPartOf: { '@id': SITE_URL + '#website' }, breadcrumb: { '@id': url + '#breadcrumb' } },
+      {
+        '@type': 'HowTo', '@id': url + '#howto', name: c.h1, inLanguage: L,
+        step: c.steps.map(([name, text], i) => ({ '@type': 'HowToStep', position: i + 1, name, text })),
+      },
+      breadcrumbLd(url + '#breadcrumb', items),
+    ],
+  };
+  const main = `${crumbs(L, items)}
+    <section class="pg-intro">
+      <h1>${esc(c.h1)}</h1>
+      <p class="pg-lead">${esc(c.lead)}</p>
+      <div class="pg-cta"><a class="btn primary lg" href="${esc(app)}">${esc(c.cta)}</a></div>
+    </section>
+    <section class="pg-sec" aria-labelledby="h-how">
+      <h2 id="h-how">${t(L, 'How it works', 'Zo werkt het')}</h2>
+      <ol class="pg-steps">${c.steps.map(([name, text]) => `<li><b>${esc(name)}</b> ${esc(text)}</li>`).join('')}</ol>
+      <p>${esc(c.more)}</p>
+      ${c.privacy ? `<p>${esc(c.privacy)}</p>` : ''}
+    </section>
+    <section class="pg-sec" aria-labelledby="h-games">
+      <h2 id="h-games">${esc(c.games)}</h2>
+      <div class="grid">${games.map((g) => card(L, g)).join('')}</div>
+    </section>
+    <section class="pg-sec">
+      <div class="pg-cta"><a class="btn primary lg" href="${esc(app)}">${esc(c.cta)}</a><a class="btn lg" href="${esc(USES[otherKey].path[L])}">${esc(c.other)}</a><a class="btn lg" href="${esc(R.hub)}">${t(L, 'All games', 'Alle spellen')}</a></div>
+    </section>`;
+  return page(L, { title: c.title, desc: c.desc, path, alt, ld, cta: { href: app, label: c.cta } }, main);
+}
+
 /* ---------- 404 ---------- */
 export function notFoundPage() {
   const main = `<section class="pg-intro">
@@ -409,6 +525,10 @@ export function sitemapEntries(C = catalog()) {
     const p = pair(ROUTES.en.game(g.id), ROUTES.nl.game(g.id)), lastmod = lastChange(g);
     out.push({ loc: p.en, lastmod, alt: p }, { loc: p.nl, lastmod, alt: p });
   }
+  for (const u of Object.values(USES)) {
+    const p = pair(u.path.en, u.path.nl);
+    out.push({ loc: p.en, lastmod: USES_UPDATED, alt: p }, { loc: p.nl, lastmod: USES_UPDATED, alt: p });
+  }
   return out;
 }
 
@@ -431,6 +551,8 @@ export function llmsTxt(C = catalog()) {
     `- [Open the app](${SITE_URL})`,
     `- [All games, with rules](${abs(ROUTES.en.hub)})`,
     `- [Alle spellen, in het Nederlands](${abs(ROUTES.nl.hub)})`,
+    `- [Game night with one phone](${abs(USES['game-night'].path.en)}): party games for 2 to 8 players, with rounds and a podium`,
+    `- [Playdeck in the classroom](${abs(USES.classroom.path.en)}): a class group with its own leaderboard, without accounts`,
     `- [Source code on GitHub](${REPO})`,
     `- [README](${REPO}/blob/main/README.md): how it works, self-hosting`,
     `- [CONTRIBUTING](${REPO}/blob/main/CONTRIBUTING.md): add a game with a single file`, '',
@@ -450,6 +572,7 @@ export function staticFiles() {
     const R = ROUTES[L], list = C[L].games;
     files[R.hub.slice(1) + 'index.html'] = hubPage(L, C[L]);
     for (const g of list) files[R.game(g.id).slice(1) + 'index.html'] = gamePage(L, g, list);
+    for (const k of Object.keys(USES)) files[USES[k].path[L].slice(1) + 'index.html'] = usePage(L, k, C[L]);
   }
   files['404.html'] = notFoundPage();
   files['sitemap.xml'] = sitemapXml(C);

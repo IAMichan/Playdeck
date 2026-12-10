@@ -54,6 +54,31 @@ runs:
           sudo cp ~/.cache/playwright-debs/*.deb /var/cache/apt/archives/
           echo "$(ls ~/.cache/playwright-debs/*.deb | wc -l) cached packages"
         fi
+    # Runner image 20261207.23.1 (ubuntu-26.04) came without the Ubuntu archive in its apt sources: apt only knew
+    # packages.microsoft.com, so every WebKit package was "Unable to locate". Add the archive back when it is missing
+    # (on a good image this does nothing).
+    - name: Make sure apt knows the Ubuntu archive
+      shell: bash
+      run: |
+        if grep -rqsE 'archive\.ubuntu\.com|ports\.ubuntu\.com|apt-mirrors\.txt' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+          exit 0
+        fi
+        . /etc/os-release
+        echo "::warning::The runner's apt sources have no Ubuntu archive; adding it for $VERSION_CODENAME"
+        printf '%s\n' \
+          'Types: deb' \
+          'URIs: http://azure.archive.ubuntu.com/ubuntu/' \
+          "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports" \
+          'Components: main universe restricted multiverse' \
+          'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+          '' \
+          'Types: deb' \
+          'URIs: http://security.ubuntu.com/ubuntu/' \
+          "Suites: $VERSION_CODENAME-security" \
+          'Components: main universe restricted multiverse' \
+          'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' \
+          | sudo tee /etc/apt/sources.list.d/ubuntu-archive.sources > /dev/null
+        sudo apt-get update -qq
     - name: Install browser
       shell: bash
       env:

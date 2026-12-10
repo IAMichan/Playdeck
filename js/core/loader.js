@@ -64,14 +64,15 @@
     document.head.appendChild(s);
   }));
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
-     tools/check.mjs): reactions and spectators for rooms, the setup wizard of party games, and what players think
-     (votes per game, ratings and the level of the week). Everything that uses App.social or App.votes checks that it
+     tools/check.mjs): reactions and spectators for rooms, the setup wizard of party games, what players think
+     (votes per game, ratings and the level of the week), growing together (js/shell/grow.js) and the changelog and
+     credits (js/shell/credits.js). Everything that uses App.social or App.votes checks that it
      is there; ctx.wizard and ctx.cards give a placeholder until js/core/wizard.js is there. */
   (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => {
     App.loadScript('js/core/social.js');
     if (App.loadWizard) App.loadWizard(); // ctx.wizard and ctx.cards for the setup of party games (js/core/wizard.js)
     // js/shell/votes.js draws with the shell (App.shell): only once every script of the page has run
-    const votes = () => App.loadScript('js/shell/votes.js');
+    const votes = () => ['votes', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); // grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', votes, { once: true }); else votes();
   }, { timeout: 4000 });
 
@@ -82,6 +83,15 @@
     const next = () => { const id = todo.shift(); if (id) idle(() => App.loadGame(id).then(next), { timeout: 3000 }); };
     next();
   };
+
+  /* A finger, a resting mouse or focus on data-warm="<id>" (home tiles) loads that game before the tap ends. Once per game. */
+  const warmed = new Set();
+  const target = (e) => { const el = e.target && e.target.closest && e.target.closest('[data-warm]'); return el && App.byId[el.dataset.warm]; };
+  const warm = (g) => { if (g && !App.loaded(g) && !warmed.has(g.id)) { warmed.add(g.id); App.loadGame(g); } };
+  let hover = null;
+  document.addEventListener('pointerdown', (e) => warm(target(e)), { passive: true, capture: true });
+  document.addEventListener('focusin', (e) => warm(target(e)), { capture: true });
+  document.addEventListener('pointerover', (e) => { clearTimeout(hover); const g = e.pointerType === 'mouse' && target(e); if (g) hover = setTimeout(() => warm(g), 90); }, { passive: true });
 
   const rank = Object.fromEntries(list.map((id, i) => [id, i]));
   const sort = () => App.games.sort((a, b) => (a.order ?? rank[a.id] ?? 999) - (b.order ?? rank[b.id] ?? 999));

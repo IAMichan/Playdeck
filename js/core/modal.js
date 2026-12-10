@@ -10,7 +10,8 @@
       document.removeEventListener('keydown', onKey);
       opts.onClose && opts.onClose();
     };
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    // Escape closes only the dialog on top (an invite opened from a result screen leaves the result open)
+    const onKey = (e) => { if (e.key === 'Escape' && [...document.querySelectorAll('.modal-bg')].pop() === bg) close(); };
     const box = h('div', { class: 'modal' + (opts.wide ? ' wide' : ''), role: 'dialog', 'aria-modal': 'true' });
     const bg = h('div', { class: 'modal-bg', onclick: (e) => { if (e.target === bg && opts.dismiss !== false) close(); } }, box);
     // A close button in the corner, except on modals that wait for a choice (dismiss: false).

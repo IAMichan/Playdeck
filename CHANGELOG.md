@@ -21,6 +21,22 @@ places to see what changed:
   leaderboards, duels, ghost duels via `ctx.live`), and the daily challenge and duels play straight against the
   computer with the fixed seed and options, skipping the setup screen. Rounds with other players never get a score.
   Mill and Cannon Clash use it. See [docs/game-contract.md](docs/game-contract.md#board-games).
+- Growing together (`js/shell/grow.js`, `css/grow.css`, loaded while idle): after a game night, a tournament, a duel
+  or a Nearby game a card offers to make a group with the people you just played with, with a big QR code and the code
+  so everyone joins on their own phone ("Not now" hides it for two weeks). Making or joining a group with the default
+  name "Player" first asks for the name and avatar the group sees. The Invite button of a group shows the same QR code.
+- Notifications for groups and makers: someone in your group passed you this week, the winner of the week (Monday),
+  and in the evening when others in your group already did today's daily challenge; a creation reached its first 1,
+  5, 10, 25… players or likes. A switch per group and one for your creations (Make). The home screen shows how often
+  your creations were played and liked since you last opened Make, and solving someone's creation offers "Make your
+  own version". **Self-hosting:** run `server/migrations/2026-12-growth.sql`, expose `sk_push_prefs`, `sk_push_pref`
+  (authenticated) and `sk_push_groups` (anon), and deploy `turn-push` again.
+- `npm run growth` (`tools/growth.mjs`): anonymous weekly numbers from the server (new and returning players, daily
+  challenge players, groups and joins, online games, creations, plays and likes) through `sk_growth`, which only the
+  owner can run.
+- Pages per situation for search and sharing: Playdeck for a game night (`/for/game-night/`, `/nl/voor/spelavond/`)
+  and in the classroom (`/for/classroom/`, `/nl/voor/klas/`), with steps, fitting games and a button that opens the
+  right screen. The welcome page links to them and shows tiles for Groups and Make.
 - Setup wizard for games: `ctx.wizard({ steps, done, remember })` in `js/core/context.js` sets up a game one question
   per screen (progress track, Back/Next, an overview with Change and the start button), with `check()` per step to stop
   at a problem and `remember` to open on the overview for returning players. `ctx.cards()` gives big choice cards with a
@@ -40,7 +56,8 @@ places to see what changed:
   generated puzzles in `tests/hint-steps.spec.mjs`. `App.validateGame` accepts `hints.explain`. See
   [docs/game-contract.md](docs/game-contract.md#zen-mode-undo-and-hint).
 - What players think: a thumbs up or down per game after a round and in the game's settings, with the totals for
-  everyone from 10 votes on ("87% like it") and a "Most liked" chip on the home screen; 1 to 5 stars and up to 3
+  everyone from the first vote on as percentages (once you voted, in each thumb button; 👍 and 👎 on the game
+  cards) and a "Most liked" chip (games with 10 or more votes) on the home screen; 1 to 5 stars and up to 3
   quick tags for gallery creations (only after playing them), shown as average and count and sortable as "Best rated";
   and a level of the week picked by the server from the gallery, featured on the home screen and in Make and the
   gallery, with a +50 XP bonus the first time you finish it that week and a "Weekly regular" achievement. Votes cast
@@ -236,6 +253,8 @@ places to see what changed:
 
 ### Changed
 
+- Escape closes only the dialog on top: an invite opened from a result screen leaves the result open. A new group
+  opens its page with the invite on top.
 - The profile page is calmer: one header with your level and a one-tap switch between players on this device, and
   three tabs (Overview, Groups, Achievements) instead of one long page. The family leaderboard moved to Groups as
   "This device"; the less used stats sit behind "More stats". Leaderboards show places 1 to 3 as gold, silver and
@@ -244,6 +263,8 @@ places to see what changed:
   style of the game icons instead of shown as emoji, everywhere: profile, leaderboards, groups, friends, duels and the
   games. A player's choice is still stored as the same emoji, so existing profiles and older versions keep working.
   The drawings load after the first screen, so they don't slow down the start; until then the emoji shows.
+- The startup budget in `tools/check.mjs` is now 1104 kB (was 1100 kB): the faster home screen, games that load on
+  touch, the level-up moment on the results screen and later fixes took startup to about 1101 kB.
 - The startup budget in `tools/check.mjs` is now 1068 kB (was 1048 kB): explained hints and the loader for game votes
   and gallery ratings start with the app.
 - The startup budget in `tools/check.mjs` is now 1040 kB (was 900 kB): accessibility and display settings, the
@@ -275,5 +296,7 @@ migration once (see [server/README.md](server/README.md#migrations)):
 - `2026-12-creations.sql`: Make and the gallery.
 - `2026-12-leaderboards-signed-in.sql`: only signed-in players on leaderboards.
 - `2026-12-realtime-background-moves.sql`: Realtime and moves sent from the background.
+- `2026-12-growth.sql`: group and maker notifications, notification settings and `sk_growth` (run after the groups and
+  creations migrations).
 
 [Unreleased]: https://github.com/IAMichan/playdeck/commits/main

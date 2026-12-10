@@ -115,7 +115,6 @@
     const won = duelResult != null ? duelResult > 0 : res.win;
     const lost = duelResult != null ? duelResult < 0 : o.win === false;
     if (zen) { if (App.store.get('zenSound', false)) App.sfx.good(); } else if (won) { App.sfx.win(); App.confetti(); App.vibrate([10, 40, 10]); } else if (lost) { App.sfx.lose(); App.vibrate(30); } else App.sfx.good();
-    if (prog.after.level > prog.before.level) setTimeout(() => App.toast(T(`Reached level ${prog.after.level} · ${prog.after.title}`, 'Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title)), 900);
 
     const stats = (o.stats || []).slice();
     if (hasScore && prevBest != null && !stats.some((s) => s[0] === 'Record' || s[0] === T('Best', 'Record'))) stats.push([T('Best', 'Record'), PR.formatScore(game, record ? o.score : prevBest), record]);
@@ -132,6 +131,10 @@
       const extra = o.finishExtra ? [].concat(o.finishExtra(close) || []) : [];
       if (App.duel.canDuel(game) && hasScore && (mode === 'solo' || mode === 'daily'))
         extra.push(challengeBtn(T('Challenge someone', 'Daag iemand uit'), T('Same ' + (game.cat === 'arcade' ? 'game' : 'puzzle') + ', who does better?', (game.cat === 'arcade' ? 'Hetzelfde spel' : 'Dezelfde puzzel') + ', wie doet het beter?'), () => S.challenge(game, ctx.seed, o.options, res, o.ghost)));
+      // on to another game in one tap, with the surprise bonus
+      if ((mode === 'solo' || mode === 'daily') && S.surprise)
+        extra.push(h('button', { class: 'btn block surprise', onclick: () => { close(); S.surprise(); } },
+          S.art('dice', 'sb-art'), h('span', null, T('Surprise me', 'Verras me')), h('small', null, `+${PR.SURPRISE_XP} XP`)));
       if (mode === 'daily') {
         const r = PR.dailyResult(game.id);
         extra.push(h('button', { class: 'btn block', onclick: () => App.share({ text: dailyText(game, r), url: location.origin + location.pathname + '#/daily' }) }, icon('share'), T('Share your result', 'Deel je uitslag')));
@@ -139,6 +142,10 @@
       if (mode === 'daily' || mode === 'duel' || (mode === 'solo' && !zen && (res.win || hasScore)))
         extra.push(h('button', { class: 'btn block', onclick: () => S.shareResultCard(game, mode === 'daily' ? Object.assign({}, res, PR.dailyResult(game.id) || {}) : res, { mode, options: o.options, stats, record }) }, icon('image'), T('Share as image', 'Deel als plaatje')));
       if (o.replay && S.screens.replay) extra.push(h('button', { class: 'btn block', onclick: () => { close(); S.go('#/replay/local/' + o.replay); } }, icon('play'), T('Watch replay', 'Kijk de herhaling')));
+      // a duel or a game next to each other: keep playing as a group (js/shell/grow.js)
+      const pal = mode === 'duel' && session.duel ? session.duel.name : mode === 'nearby' ? session.opponent : null;
+      const gp = pal && S.groupPrompt ? S.groupPrompt({ source: mode, names: [pal] }) : null;
+      if (gp) extra.push(gp);
       if (mode === 'duel' && session.duel)
         extra.push(challengeBtn(T('Rematch', 'Revanche'), T(`Challenge ${session.duel.name} back`, 'Daag ' + session.duel.name + ' terug uit'), () => { close(); S.go('#/' + game.id); App.toast(T(`Play a round and challenge ${session.duel.name} back`, 'Speel een potje en daag ' + session.duel.name + ' terug uit')); }));
 
@@ -221,14 +228,39 @@
     }).catch(() => {});
   }
 
+  /** End screen XP: counts up; a new level gets 'Level up!', confetti and a fanfare in place (no layout shift). */
   S.xpBar = xpBar;
   function xpBar(prog) {
     const fill = h('i', { style: { width: Math.round(prog.before.pct * 100) + '%' } });
     const lvlUp = prog.after.level > prog.before.level;
-    setTimeout(() => (fill.style.width = (lvlUp ? 100 : Math.round(prog.after.pct * 100)) + '%'), 120);
-    if (lvlUp) setTimeout(() => { fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = Math.round(prog.after.pct * 100) + '%'; }, 900);
-    return h('div', { class: 'xp' },
-      h('div', { class: 'xp-top' }, h('b', null, '+' + prog.xp + ' XP'), h('span', null, T('Level ', 'Niveau ') + prog.after.level + ' · ' + prog.after.title)),
+    const calm = App.reducedMotion();
+    const levelText = (lv) => T('Level ', 'Niveau ') + lv.level + ' · ' + lv.title;
+    const gain = h('b', { 'aria-hidden': 'true' }, '+' + (calm ? prog.xp : 0) + ' XP');
+    const label = h('span', { 'aria-hidden': 'true' }, levelText(calm ? prog.after : prog.before));
+    const el = h('div', { class: 'xp' + (lvlUp && calm ? ' lvl-up' : '') },
+      h('div', { class: 'xp-top' }, gain, label,
+        h('span', { class: 'xp-sr' }, '+' + prog.xp + ' XP · ' + (lvlUp ? T('Level up! ', 'Nieuw niveau! ') : '') + levelText(prog.after))),
       h('div', { class: 'xp-bar' }, fill));
+    if (!calm && prog.xp > 0) {
+      const t0 = performance.now() + 120, dur = Math.min(900, 300 + prog.xp * 6);
+      const tick = (now) => {
+        if (!el.isConnected && now > t0 + 200) return; // closed
+        const k = Math.min(1, Math.max(0, (now - t0) / dur));
+        gain.textContent = '+' + Math.round(prog.xp * (1 - Math.pow(1 - k, 3))) + ' XP';
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    setTimeout(() => (fill.style.width = (lvlUp ? 100 : Math.round(prog.after.pct * 100)) + '%'), 120);
+    if (lvlUp) setTimeout(() => {
+      fill.style.transition = 'none'; fill.style.width = '0%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = Math.round(prog.after.pct * 100) + '%';
+      if (calm || !el.isConnected) return;
+      label.textContent = T('Level up! ', 'Nieuw niveau! ') + levelText(prog.after);
+      el.classList.add('lvl-up');
+      App.sfx.levelUp();
+      App.confetti();
+      App.vibrate([12, 30, 12, 30, 24]);
+    }, 900);
+    return el;
   }
 })(window.App);

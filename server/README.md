@@ -106,7 +106,8 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | At your pace without a token | `sk_async_inbox`, `sk_async_move_secret` (player id + secret) | anon, authenticated |
 | Cloud sync | `sk_cloud_info`, `sk_cloud_pull`, `sk_cloud_push`, `sk_cloud_reset` | authenticated |
 | Push and streak reminder | `sk_push_subscribe`, `sk_push_unsubscribe`, `sk_reminder_set` | authenticated |
-| Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind` (checked against the push token inside the function) | anon |
+| Notification settings (group news, news about your creations) | `sk_push_prefs`, `sk_push_pref` | authenticated |
+| Push, for `turn-push` only | `sk_push_take`, `sk_push_forget`, `sk_push_remind`, `sk_push_groups` (checked against the push token inside the function) | anon |
 | Make and gallery | `sk_creation_publish`, `sk_creation_update`, `sk_creation_me`, `sk_creation_play`, `sk_creation_finish`, `sk_creation_like`, `sk_creation_rate`, `sk_creation_report`, `sk_creations_mine` | authenticated |
 | Gallery for everyone | `sk_gallery`, `sk_creation_get`, `sk_ai_game`, `sk_level_week`, `sk_level_week_pick` (a read-only helper the level of the week's insert policy calls, exposed like `sk_me`) | anon, authenticated |
 | AI games in the gallery (with a ticket from `game-builder`) | `sk_ai_publish` (both: five arguments, and six with the icon `p_art`) | authenticated |
@@ -115,6 +116,9 @@ them) or the trigger functions (`sk_players_registered`, `sk_push_enqueue`, `sk_
 | Build with AI credits, for `game-builder` with the player's token | `sk_ai_quota`, `sk_ai_take` | authenticated |
 
 The grants in `schema.sql` already match this table; exposing is the Data API's own allow-list on top of them.
+
+Do **not** expose `sk_growth` (the anonymous growth numbers behind `npm run growth`): only the owner may run it, through
+`infaris-guard hosting db sql`.
 
 ## Migrations
 
@@ -143,6 +147,7 @@ them exposed in the Data API ([Functions to expose](#functions-to-expose)).
 | `2026-12-ai-gallery-icon.sql` | The icon of an AI game goes into the gallery with it: `sk_ai_publish` with a sixth argument `p_art` (an SVG drawn by the AI or an emoji, never a photo), covered by the ticket and kept in `data.art`; the version with five arguments stays for older apps. Run after `2026-12-ai-gallery.sql`, together with a new deploy of `game-builder` | Yes | No |
 | `2026-12-party-spectators.sql` | Spectators and the big screen: `sk_party_remove`, the host ends a removed player's or refused spectator's place in a party room | Yes | No |
 | `2026-12-ratings.sql` | Stars and quick tags for gallery creations (`sk_creation_ratings`, `sk_creation_rate`, a "Best rated" sort and rating columns in `sk_gallery`, which is dropped and created again), the level of the week (`sk_level_weeks`, `sk_level_week`, `sk_level_week_pick`) and thumbs up or down per game (`sk_game_votes`, `sk_game_vote`, `sk_game_votes()`). Run after `2026-12-creations.sql` | Yes | No |
+| `2026-12-growth.sql` | Growing together: notifications when someone in your group passes you, the winner of the week (Monday morning) and a nudge when others in your group did today's daily challenge (`sk_push_groups`, `sk_players_passed`); for makers when a creation reaches 1, 5, 10, 25… players or likes (`sk_push_made`); on or off per topic (`sk_push_off`, `sk_push_prefs`, `sk_push_pref`); `sk_push_once` against sending twice; `sk_push_queue` gets `title`, `ref` and `num`, and `sk_push_take` returns them; `sk_growth` for `npm run growth`. Run after `2026-12-groups.sql` and `2026-12-creations.sql`, expose the new functions and deploy `turn-push` again | Yes | No |
 
 A new migration: add the statements to `schema.sql` (idempotent: `if not exists`, `create or replace`,
 `drop … if exists`), put a copy in `migrations/YYYY-MM-<topic>.sql` with a header that says what it does and when to
@@ -173,8 +178,11 @@ infaris-guard hosting functions secrets set <function> <NAME> --value-stdin
 
 A trigger on `sk_async` queues messages in `sk_push_queue` when it becomes someone's turn; `sk_push_remind` queues one
 streak reminder per day for players who played yesterday but not yet today, after the hour they chose. Every minute
-`turn-push` calls `sk_push_remind`, then empties the queue with `sk_push_take` and sends one encrypted notification per
-device. Devices the push service no longer knows (404/410) are removed with `sk_push_forget`.
+`turn-push` calls `sk_push_remind`, then `sk_push_groups` (group news: the winner of the week on Monday from 07:00 UTC,
+and a nudge in the evening when others in your group already did today's daily challenge), then empties the queue with
+`sk_push_take` and sends one encrypted notification per device. Triggers queue the rest themselves: someone in your
+group passed you this week (at most once a day), and your creation reached a number of players or likes. Players turn
+each kind off with `sk_push_pref` (topics `groups`, `group:<id>` and `made`). Devices the push service no longer knows (404/410) are removed with `sk_push_forget`.
 
 1. **VAPID keys.** Generate a P-256 key pair once:
 
@@ -335,8 +343,8 @@ Tables `sk_creations`, `sk_creation_plays`, `sk_creation_likes`, `sk_creation_ra
   The app gives bonus XP the first time a player finishes it in its week, and an achievement after 5.
 - **Votes per game.** Thumbs up or down for each of the app's games (`sk_game_votes`, one row per player per game,
   changeable and removable through `sk_game_vote`, at most 60 an hour and 400 games per player). Anyone can read the
-  totals (`sk_game_votes()`); the app shows them from 10 votes on. Game ids are only checked for their form: the app
-  ignores ids it does not know.
+  totals (`sk_game_votes()`); the app shows them as percentages on the game cards and, once you voted, in each thumb
+  button. Game ids are only checked for their form: the app ignores ids it does not know.
 
 Games made with Build with AI are creations with `game = 'ai'` and `check_kind = 'tested'`; their HTML is in
 `sk_creation_html` (no direct access, read through `sk_ai_game`), `proof` holds what the app's tests found. Players
