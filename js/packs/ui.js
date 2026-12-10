@@ -316,7 +316,7 @@
     };
     const bootTimer = setTimeout(() => {
       if (booted || !frame) return;
-      stop(navigator.onLine ? T("The player for community games didn't start. Reload and try again.", 'De speler voor communityspellen startte niet. Laad opnieuw en probeer het nog eens.')
+      stop(App.link.up() ? T("The player for community games didn't start. Reload and try again.", 'De speler voor communityspellen startte niet. Laad opnieuw en probeer het nog eens.')
         : T('Connect to the internet once to play community games on this device.', 'Maak één keer verbinding met internet om communityspellen op dit toestel te spelen.'));
     }, 9000);
     function destroy() {

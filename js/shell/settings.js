@@ -28,10 +28,10 @@
           h('div', { class: 'cc-main' },
             h('b', null, T('Save your progress in the cloud', 'Bewaar je voortgang in de cloud')),
             h('small', null, T('Optional. Sign in or create an Infaris account to see the same players, records and achievements on all your devices.', 'Optioneel. Log in of maak een Infaris-account aan, dan zie je dezelfde spelers, records en prestaties op al je apparaten.'))),
-          h('button', { class: 'btn sm accent', disabled: !navigator.onLine, onclick: () => C.signIn() }, T('Sign in', 'Inloggen')));
+          h('button', { class: 'btn sm accent', disabled: !App.link.up(), onclick: () => C.signIn() }, T('Sign in', 'Inloggen')));
         return;
       }
-      const online = navigator.onLine;
+      const online = App.link.up();
       // the automatic sync runs every minute: keep the line steady then and only let the cloud pulse
       const mode = !online ? 'offline' : st.busy && (!st.last || st.error) ? 'busy' : st.error ? 'error' : 'ok';
       const auto = T('Automatic sync on', 'Automatisch synchroniseren aan');
@@ -44,7 +44,7 @@
         h('div', { class: 'cc-ic on ' + mode + (st.busy ? ' busy' : ''), role: 'img', 'aria-label': mode === 'ok' ? auto : line, title: mode === 'ok' ? auto : line }, icon('cloud'), badge ? h('span', { class: 'cc-badge' }, badge) : null),
         h('div', { class: 'cc-main' }, h('b', null, u.email || T('Signed in', 'Ingelogd')), h('small', { class: 'cc-line ' + mode }, line)),
         h('div', { class: 'cc-actions' },
-          h('button', { class: 'btn sm', disabled: st.busy || !navigator.onLine, onclick: () => C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet'))) }, T('Sync now', 'Nu synchroniseren')),
+          h('button', { class: 'btn sm', disabled: st.busy || !App.link.up(), onclick: () => C.sync().catch(() => App.toast(T('Syncing failed', 'Synchroniseren lukte niet'))) }, T('Sync now', 'Nu synchroniseren')),
           h('button', { class: 'btn sm danger', onclick: () => { C.signOut(); App.toast(T('Signed out. Your progress stays on this device.', 'Uitgelogd. Je voortgang blijft op dit toestel.')); } }, T('Sign out', 'Uitloggen'))));
     };
     const off = C.on(draw);
@@ -105,7 +105,7 @@
         if (!message) { fail(T('Write a few words first.', 'Schrijf eerst een paar woorden.')); msg.focus(); return; }
         const email = mail.value.trim();
         if (email && !mail.checkValidity()) { fail(T('That email address does not look right.', 'Dat e-mailadres klopt niet.')); mail.focus(); return; }
-        if (!navigator.onLine) { fail(T('You are offline. Try again once you are back online.', 'Je bent offline. Probeer het opnieuw zodra je weer online bent.')); return; }
+        if (!App.link.up()) { fail(T('You are offline. Try again once you are back online.', 'Je bent offline. Probeer het opnieuw zodra je weer online bent.')); return; }
         sending = true; send.disabled = true; err.textContent = '';
         const body = { type: kind === 'bug' ? 'Bug' : 'Idea', message, email, _gotcha: trap.value };
         if (kind === 'bug') {
@@ -162,12 +162,12 @@
       sub.textContent = ok
         ? T(`Ready: the app and all ${games} games are on this device. Nearby and game night work without internet too.`, `Klaar: de app en alle ${games} spellen staan op dit toestel. Dichtbij en spelavond werken ook zonder internet.`)
           + (ios ? T(' Tip: add Playdeck to your Home Screen, otherwise Safari may clear these files after a while.', ' Tip: zet Playdeck op je beginscherm, anders kan Safari deze bestanden na een tijdje wissen.') : '')
-        : (navigator.onLine
+        : (App.link.up()
           ? T(`${r.missing.length} of ${r.total} files are not on this device yet. Tap Download.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Tik op Downloaden.`)
           : T(`${r.missing.length} of ${r.total} files are not on this device yet. Download them once you are online.`, `${r.missing.length} van de ${r.total} bestanden staan nog niet op dit toestel. Download ze zodra je online bent.`));
       sub.classList.toggle('ok', ok);
       btn.hidden = ok;
-      btn.disabled = !navigator.onLine;
+      btn.disabled = !App.link.up();
     }
     run('status');
     return row(T('Offline', 'Offline'), sub, btn);
@@ -191,7 +191,7 @@
     let state = U.pending() ? 'new' : 'idle';
     btn.onclick = () => {
       if (state === 'new') { location.reload(); return; }
-      if (!navigator.onLine) { App.toast(T('You are offline', 'Je bent offline')); return; }
+      if (!App.link.up()) { App.toast(T('You are offline', 'Je bent offline')); return; }
       paint(state = 'busy');
       U.check().then((r) => {
         paint(state = r);

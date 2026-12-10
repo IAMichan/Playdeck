@@ -149,7 +149,7 @@
     }
     signal = roomSignal(room, 'room', poll);
     // back in the app or network restored: check right away instead of waiting for the slow timer
-    const wake = () => { if (!document.hidden && navigator.onLine) { active = Date.now(); poll(); } };
+    const wake = () => { if (!document.hidden && App.link.up()) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
     poll();
@@ -206,7 +206,7 @@
       timer = setTimeout(poll, delay);
     }
     signal = roomSignal(room, 'party', poll);
-    const wake = () => { if (!document.hidden && navigator.onLine) { active = Date.now(); poll(); } };
+    const wake = () => { if (!document.hidden && App.link.up()) { active = Date.now(); poll(); } };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
     poll();
@@ -245,7 +245,7 @@
   App.online = {
     /** Online play is set up on this installation (whether or not there is a connection right now). */
     configured: () => !!(cfg().url && cfg().key && App.cloud && App.cloud.available()),
-    enabled: () => App.online.configured() && navigator.onLine,
+    enabled: () => App.online.configured() && App.link.up(),
     rpc, account, call,
     friendCode: () => (P.get('online', null) || {}).friend_code || null,
 

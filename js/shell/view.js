@@ -20,7 +20,7 @@
       if (ticket !== waiting || current) return;
       if (real) return S.mount(real, root, session);
       root.querySelector('.loading-game')?.replaceChildren(S.gameIcon(game),
-        h('p', null, navigator.onLine ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.')),
+        h('p', null, App.link.up() ? T("This game couldn't be loaded.", 'Dit spel kon niet geladen worden.') : T("This game isn't on this device yet. Connect to the internet once to download it.", 'Dit spel staat nog niet op dit toestel. Maak één keer verbinding met internet om het te downloaden.')),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => mountLater(game, root, session) }, T('Try again', 'Opnieuw proberen')),
           h('button', { class: 'btn', onclick: () => S.go('#/') }, T('Back to menu', 'Terug naar menu'))));
     });

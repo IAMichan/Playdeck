@@ -249,7 +249,6 @@
     (async () => {
       try {
         if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
-        if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
         const q = fresh();
         const body = { lang: App.lang, title: q.title, html: (await currentHtml(q)) || '', messages: history(q), model: model() };
         if (image) body.messages[body.messages.length - 1].image = image;
@@ -408,7 +407,6 @@
       Returns { type: 'svg', data }; throws an Error whose code is one of errorInfo's. */
   async function drawIcon(p, hint) {
     if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
-    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
     const v = version(p);
     const text = (v && (await html.get(p.id, v.n))) || '';
     let res;
@@ -474,7 +472,6 @@
       { ok: false, problems: [{ kind, text }] }; throws an Error whose code is one of errorInfo's. */
   async function review(text, title, art) {
     if (!cfg().url) throw Object.assign(new Error('not_configured'), { code: 'not_configured' });
-    if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'offline' });
     let res;
     try {
       res = await App.fetch(cfg().url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: await authHeader() },

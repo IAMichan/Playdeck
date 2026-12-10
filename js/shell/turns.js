@@ -252,8 +252,8 @@
 
   /* ---------- overview ---------- */
   function offline(root) {
-    S.page(root, T('At your pace', 'Op je gemak'), null, [S.placeholder({ big: true, art: navigator.onLine ? 'clock' : 'wifi',
-      text: navigator.onLine ? T('Online play is not set up on this installation yet.', 'Online spelen is nog niet ingesteld op deze installatie.') : T('You\'re offline. Your games are stored on the server; you can carry on as soon as you\'re back online.', 'Je bent offline. Je potjes staan op de server; zodra je weer internet hebt, kun je verder.') })]);
+    S.page(root, T('At your pace', 'Op je gemak'), null, [S.placeholder({ big: true, art: App.link.up() ? 'clock' : 'wifi',
+      text: App.link.up() ? T('Online play is not set up on this installation yet.', 'Online spelen is nog niet ingesteld op deze installatie.') : T('You\'re offline. Your games are stored on the server; you can carry on as soon as you\'re back online.', 'Je bent offline. Je potjes staan op de server; zodra je weer internet hebt, kun je verder.') })]);
   }
 
   S.screens.turns = function (root, param) {

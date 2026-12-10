@@ -310,9 +310,9 @@
       destroy() { clearTimeout(timer); window.removeEventListener('message', onMsg); if (frame) frame.remove(); frame = null; },
     };
   }
-  const failNote = () => S.placeholder({ big: true, alert: true, cls: 'bd-empty', art: navigator.onLine ? 'x' : 'wifi',
+  const failNote = () => S.placeholder({ big: true, alert: true, cls: 'bd-empty', art: App.link.up() ? 'x' : 'wifi',
     title: T("The game player didn't start", 'De speler voor het spel startte niet'),
-    text: navigator.onLine ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
+    text: App.link.up() ? T('Reload the page and try again.', 'Laad de pagina opnieuw en probeer het nog eens.') : T('Connect to the internet once to open games made with AI.', 'Maak één keer verbinding met internet om spellen die met AI zijn gemaakt te openen.') });
 
   /* ---------- the width of a game on the whole screen ----------
      By default a game made with AI is as wide as the other games in the app (css: .bd-full.bd-narrow); the
@@ -1151,7 +1151,7 @@
     };
     const offQuota = B.onQuota(showQuota);
     showQuota(B.quota());
-    if (B.available() && navigator.onLine) B.fetchQuota().catch(() => {});
+    if (B.available() && App.link.up()) B.fetchQuota().catch(() => {});
 
     /* start */
     renderLog();

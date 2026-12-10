@@ -32,9 +32,11 @@
   App.cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
   /* ---------- connection ----------
-     navigator.onLine only says there is a network, not that it reaches the internet: on hotel or train Wi-Fi it is
-     true while every request hangs. App.link keeps what the last requests showed: up = the server answered,
-     down = a request failed or took too long. App.fetch is fetch with a time limit that keeps App.link up to date. */
+     navigator.onLine is no answer either way. On hotel or train Wi-Fi it is true while every request hangs, and on
+     some computers (Windows that thinks there is no internet, a VPN, a virtual network adapter) Chrome says false
+     while the internet works fine. App.link keeps what the network itself showed: up = the server answered,
+     down = a request failed or took too long. Use App.link.up(), not navigator.onLine.
+     App.fetch is fetch with a time limit that keeps App.link up to date. */
   const watchers = new Set();
   let up = navigator.onLine;
   const setUp = (v) => {
@@ -43,15 +45,14 @@
     if (up) { clearTimeout(probeTimer); probeWait = 5000; } else probeLater();
     watchers.forEach((fn) => { try { fn(up); } catch (e) {} });
   };
-  /* While down, keep asking whether the connection is back. Without this, one failed request (a time-out, an ad
-     blocker, a server that hiccuped) kept the app 'offline' until the next App.fetch succeeded, and when nobody is
-     signed in to the cloud there is no next App.fetch: the chip said Offline for the rest of the visit.
-     A HEAD request: the service worker only answers GET, so this really goes to the network. Any answer counts. */
+  /* While down, keep asking the network itself whether it is back: after one failed request (a time-out, an ad
+     blocker, a server that hiccuped) and whenever the browser says it is offline. A HEAD request to this page: the
+     service worker only answers GET, so it really goes to the network. Any answer counts. */
   let probeTimer = 0, probeWait = 5000;
   function probe() {
     clearTimeout(probeTimer);
-    if (up && navigator.onLine) return;
-    if (!navigator.onLine || document.hidden) { probeLater(); return; }
+    if (up) return;
+    if (document.hidden) { probeLater(); return; }
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
     fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: ctl.signal })
       .then(() => setUp(true), () => probeLater())
@@ -65,13 +66,15 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !up) { probeWait = 5000; probe(); } });
   App.link = {
     /** Can we reach the internet as far as we know? */
-    up: () => up && navigator.onLine,
+    up: () => up,
     on(fn) { watchers.add(fn); return () => watchers.delete(fn); },
     ok: () => setUp(true),
     fail: () => setUp(false),
   };
   addEventListener('online', () => setUp(true));
   addEventListener('offline', () => setUp(false));
+  // the browser says offline from the start: ask the network straight away
+  if (!up) setTimeout(probe, 0);
   /** fetch that gives up after ms (default 12 s, also while reading the body). A network failure or time-out throws
       an Error with .network = true and message 'timeout' or 'offline'; an HTTP error status is an answer, not a failure. */
   App.fetch = function (url, opts, ms) {

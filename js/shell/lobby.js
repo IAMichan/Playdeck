@@ -455,7 +455,7 @@
         h('div', { class: 'party-hero' }, S.art('nearby', 'ph-art'),
           h('div', null, h('b', null, T('Play with people next to you', 'Speel met mensen naast je')), h('small', null, T("Put your devices on the same Wi-Fi network, or let one start a hotspot. Connect by scanning QR codes. After that everything runs directly, without internet.", 'Zet jullie toestellen op hetzelfde wifi-netwerk, of laat er één een hotspot maken. Verbind door QR-codes te scannen. Daarna loopt alles rechtstreeks, zonder internet.')))),
         h('button', { class: 'btn accent block lg', onclick: () => joinNearby(root) }, icon('scan'), T("Join: scan the other player's code", 'Doe mee: scan de code van de ander')),
-        airplaneHelp(null, !navigator.onLine),
+        airplaneHelp(null, !App.link.up()),
         h('section', { class: 'pg-sec' }, h('h2', { class: 'pg-h' }, T('Or pick a game and start it yourself', 'Of kies een spel en start zelf')), gamePicker((g) => S.go('#/nearby/' + g.id))),
       ]);
     }
@@ -474,7 +474,7 @@
       h('button', { class: 'btn block lg', onclick: () => joinNearby(root) }, icon('scan'), T("I'll join: scan the code", 'Ik doe mee: scan de code')),
       S.tvButton ? S.tvButton(game, 'nearby') : null,
       h('p', { class: 'pg-note' }, T('Tip: not working? Check that all devices are on the same network. A hotspot from one device works too, also without mobile data or internet.', 'Tip: werkt het niet? Controleer of alle toestellen op hetzelfde netwerk zitten. Een hotspot van één toestel werkt ook, zonder mobiele data of internet.')),
-      airplaneHelp(game, !navigator.onLine),
+      airplaneHelp(game, !App.link.up()),
     ], { back: () => S.go('#/nearby') });
   };
 
@@ -566,8 +566,8 @@
 
   /* ---------- Online ---------- */
   function offlinePage(root) {
-    S.page(root, 'Online', null, [S.placeholder({ big: true, art: navigator.onLine ? 'online' : 'wifi',
-      text: navigator.onLine ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Play Nearby against people next to you; that works without internet.", 'Je bent offline. Speel Dichtbij tegen mensen naast je, dat werkt zonder internet.'),
+    S.page(root, 'Online', null, [S.placeholder({ big: true, art: App.link.up() ? 'online' : 'wifi',
+      text: App.link.up() ? T("Online play hasn't been set up on this installation yet.", 'Online spelen is nog niet ingesteld op deze installatie.') : T("You're offline. Play Nearby against people next to you; that works without internet.", 'Je bent offline. Speel Dichtbij tegen mensen naast je, dat werkt zonder internet.'),
       actions: h('button', { class: 'btn', onclick: () => S.go('#/nearby') }, icon('wifi'), T('Go to Nearby', 'Naar Dichtbij')) })]);
   }
 
