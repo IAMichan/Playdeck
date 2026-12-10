@@ -35,7 +35,8 @@ places to see what changed:
   generated puzzles in `tests/hint-steps.spec.mjs`. `App.validateGame` accepts `hints.explain`. See
   [docs/game-contract.md](docs/game-contract.md#zen-mode-undo-and-hint).
 - What players think: a thumbs up or down per game after a round and in the game's settings, with the totals for
-  everyone from 10 votes on ("87% like it") and a "Most liked" chip on the home screen; 1 to 5 stars and up to 3
+  everyone from the first vote on as percentages (once you voted, in each thumb button; 👍 and 👎 on the game
+  cards) and a "Most liked" chip (games with 10 or more votes) on the home screen; 1 to 5 stars and up to 3
   quick tags for gallery creations (only after playing them), shown as average and count and sortable as "Best rated";
   and a level of the week picked by the server from the gallery, featured on the home screen and in Make and the
   gallery, with a +50 XP bonus the first time you finish it that week and a "Weekly regular" achievement. Votes cast

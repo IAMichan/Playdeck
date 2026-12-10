@@ -14,7 +14,7 @@
   const T = App.T;
   const S = App.shell;
   const P = App.profile;
-  const MIN_VOTES = 10; // totals show from this many votes on
+  const MIN_VOTES = 10; // the percentage (and the 'Most liked' order) shows from this many votes on; the counts always
   const FRESH = 6 * 3600e3; // the totals and the level of the week are fetched again after this long
   const DAY = 864e5;
   /** The quick tags for a creation: a fixed list (no free text, nothing to moderate), the same as on the server. */
@@ -51,12 +51,25 @@
     available: () => configured() && !gone(read('votes')),
     /** Your vote on a game in this profile: 1, -1 or 0. */
     mine: (id) => (P.get('votes', null) || {})[id] || 0,
-    /** What players think of a game: { up, down, n, pct }, or null below MIN_VOTES votes. */
-    totals(id) {
+    /** How many players gave a game a thumbs up and down: { up, down, n }, or null before the first vote. */
+    counts(id) {
       const t = totalsCache().data[id];
       if (!Array.isArray(t)) return null;
-      const up = +t[0] || 0, down = +t[1] || 0, n = up + down;
-      return n >= MIN_VOTES ? { up, down, n, pct: Math.round((100 * up) / n) } : null;
+      const up = Math.max(0, +t[0] || 0), down = Math.max(0, +t[1] || 0), n = up + down;
+      return n ? { up, down, n } : null;
+    },
+    /** The share of thumbs up and down in percent, adding up to 100: { up, down }, or null before the first vote. */
+    shares(id) {
+      const c = votes.counts(id);
+      if (!c) return null;
+      const up = Math.round((100 * c.up) / c.n);
+      return { up, down: 100 - up };
+    },
+    /** What players think of a game: { up, down, n, pct }, or null below MIN_VOTES votes (a percentage of a few
+        votes says little, so it stays out of the 'Most liked' order). */
+    totals(id) {
+      const c = votes.counts(id);
+      return c && c.n >= MIN_VOTES ? Object.assign(c, { pct: Math.round((100 * c.up) / c.n) }) : null;
     },
     /** Vote (1 or -1) or take your vote back (0). Kept on the device at once, sent when there is a connection. */
     set(id, v) {
@@ -137,33 +150,45 @@
   App.votes = Object.assign(votes, { lotw, TAGS });
 
   /* ---------- pieces of screen ---------- */
-  /** "Did you like it?" with a thumbs up and a thumbs down (a second tap takes the vote back) and, from MIN_VOTES
-      votes on, what everyone thinks. For the end screen of a round and the game's settings. */
+  /** "Did you like it?" with a thumbs up and a thumbs down (a second tap takes the vote back). Once you voted, each
+      button shows the share of players that chose it ("87%" and "13%"), also below MIN_VOTES votes. For the end
+      screen of a round and the game's settings. */
   let gvN = 0;
   S.gameVote = function (game, opts) {
     if (!votes.available()) return null;
     const qid = 'gv-q-' + ++gvN;
-    const sum = h('small', { class: 'gv-sum', 'aria-live': 'polite' });
-    const btn = (v, ic, label) => h('button', { type: 'button', class: 'gv-btn ' + (v > 0 ? 'up' : 'down'), 'aria-label': label, title: label,
-      onclick: () => { votes.set(game.id, votes.mine(game.id) === v ? 0 : v).then(draw); draw(); if (App.sfx) App.sfx.tap(); } }, icon(ic));
-    const up = btn(1, 'thumbUp', T('I like it', 'Vind ik leuk')), down = btn(-1, 'thumbDown', T("I don't like it", 'Vind ik niet leuk'));
+    const btn = (v, ic) => {
+      const pct = h('span', { class: 'gv-pct' });
+      const b = h('button', { type: 'button', class: 'gv-btn ' + (v > 0 ? 'up' : 'down'),
+        onclick: () => { votes.set(game.id, votes.mine(game.id) === v ? 0 : v).then(draw); draw(); if (App.sfx) App.sfx.tap(); } }, icon(ic), pct);
+      b.pct = pct;
+      return b;
+    };
+    const up = btn(1, 'thumbUp'), down = btn(-1, 'thumbDown');
     function draw() {
-      const m = votes.mine(game.id), t = votes.totals(game.id);
-      up.setAttribute('aria-pressed', String(m === 1));
-      down.setAttribute('aria-pressed', String(m === -1));
-      sum.textContent = t ? T(`${t.pct}% like it · ${t.n} votes`, `${t.pct}% vindt het leuk · ${t.n} stemmen`) : m ? T('Thanks! Tap again to take it back.', 'Bedankt! Tik nog eens om het terug te nemen.') : '';
+      const m = votes.mine(game.id), p = m ? votes.shares(game.id) : null;
+      const upPct = p ? p.up : null, downPct = p ? p.down : null;
+      [[up, 1, T('I like it', 'Vind ik leuk'), upPct], [down, -1, T("I don't like it", 'Vind ik niet leuk'), downPct]].forEach(([b, v, label, pct]) => {
+        const shown = pct == null ? '' : pct + '%';
+        b.setAttribute('aria-pressed', String(m === v));
+        b.setAttribute('aria-label', shown ? label + ' · ' + shown : label);
+        b.title = label;
+        b.pct.textContent = shown;
+        b.classList.toggle('with-pct', !!shown);
+      });
     }
     draw();
     return h('div', { class: 'gv' + (opts && opts.compact ? ' compact' : ''), role: 'group', 'aria-labelledby': qid },
       h('span', { class: 'gv-q', id: qid }, T(`Did you like ${game.name}?`, `Vond je ${game.name} leuk?`)),
-      h('span', { class: 'gv-btns' }, up, down), sum);
+      h('span', { class: 'gv-btns' }, up, down));
   };
-  /** A small "👍 92%" for a game card on the home screen (only with enough votes). */
+  /** A small "👍 80% 👎 20%" for a game card on the home screen, from the first vote on. */
   S.gameVoteMini = function (game) {
-    const t = configured() ? votes.totals(game.id) : null;
-    if (!t) return null;
-    const label = T(`${t.pct}% of ${t.n} players like it`, `${t.pct}% van ${t.n} spelers vindt het leuk`);
-    return h('span', { class: 'gv-mini', title: label, role: 'img', 'aria-label': label }, icon('thumbUp'), t.pct + '%');
+    const p = configured() ? votes.shares(game.id) : null;
+    if (!p) return null;
+    const label = T(`${p.up}% like it, ${p.down}% don't`, `${p.up}% vindt het leuk, ${p.down}% niet`);
+    return h('span', { class: 'gv-mini', title: label, role: 'img', 'aria-label': label },
+      h('span', { class: 'gv-n up' }, icon('thumbUp'), p.up + '%'), h('span', { class: 'gv-n down' }, icon('thumbDown'), p.down + '%'));
   };
 
   /** Five stars as a radio group: arrows move (and choose), Home and End jump. onChange(stars) on every choice. */
