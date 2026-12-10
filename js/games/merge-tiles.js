@@ -126,11 +126,12 @@
   App.register({
     id: 'merge-tiles',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }],
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),
     tune: TUNE,
+    undo: true,
     tags: 'merge slide tiles numbers samenvoegen schuiven getallen bollen 2048',
     icon,
     art,
@@ -212,9 +213,8 @@
       const layer = h('div', { class: 'merge-tiles-layer', 'aria-hidden': 'true' });
       board.append(cellsEl, layer);
       const live = h('p', { class: 'merge-tiles-hint', 'aria-live': 'polite' }, T('Swipe or use the arrow keys.', 'Veeg of gebruik de pijltjestoetsen.'));
-      const undoBtn = canUndo ? ctx.btn(T('Undo', 'Ongedaan'), () => undo(), '', 'undo') : null;
       const goal = level ? h('p', { class: 'merge-tiles-goal' }, T('Goal: make a ', 'Doel: maak een bol van '), h('b', null, String(target)), T(' orb', '')) : null;
-      const wrap = h('div', { class: 'merge-tiles' }, goal, board, h('div', { class: 'merge-tiles-tools' }, sizeSeg, undoBtn), live);
+      const wrap = h('div', { class: 'merge-tiles' }, goal, board, h('div', { class: 'g-row merge-tiles-tools' }, sizeSeg), live);
       root.append(bar, wrap);
 
       /* ---------- tiles in the DOM ---------- */
@@ -238,7 +238,7 @@
         bar.set('score', App.fmtNum(st.score));
         bar.set('top', st.top || Math.max(...st.grid));
         bar.set('moves', st.moves);
-        if (undoBtn) undoBtn.disabled = !st.prev || over;
+        if (canUndo) ctx.canUndo(!!st.prev && !over); // Undo in the top bar (undo: true)
       }
 
       /* ---------- play ---------- */
@@ -324,6 +324,7 @@
         else if (canUndo && (e.key === 'z' || e.key === 'u' || e.key === 'Backspace')) { e.preventDefault(); undo(); }
       });
       ctx.swipe(board, (dir) => { if (dir) go(dir); });
+      if (canUndo) ctx.onUndo(undo);
     },
   });
 })(window.App);

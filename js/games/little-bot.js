@@ -545,23 +545,27 @@
     return { rx: nrx, ry: nry, rz: nrz, spos: nspos, sw, riding };
   }
 
-  /** Shortest walkable path from (rx,ry,rz) to (gx,gy,gz) given fixed slider positions. */
+  /** Shortest walkable path from (rx,ry,rz) to (gx,gy,gz) given fixed slider positions and switches.
+      A tap only walks: the route never presses a button on the way, or one tap on the flag would work every switch
+      and solve the puzzle by itself. A button can still be the tile tapped, so pressing it stays the player's choice. */
   function findWalkPath(w, rx, ry, rz, gx, gy, gz, spos, sw) {
     if (rx === gx && ry === gy && rz === gz) return [];
-    const key = (x, y, z, s) => `${x},${y},${z}|${s}`;
-    const startK = key(rx, ry, rz, sw);
+    const key = (x, y, z) => `${x},${y},${z}`;
+    const startK = key(rx, ry, rz);
     const prev = new Map([[startK, null]]);
-    const q = [{ x: rx, y: ry, z: rz, sw }];
+    const q = [{ x: rx, y: ry, z: rz }];
     let head = 0;
     while (head < q.length) {
       const cur = q[head++];
       for (let d = 0; d < 4; d++) {
-        const nxt = walkStep(w, cur.x, cur.y, cur.z, d, spos, cur.sw);
+        const nxt = walkStep(w, cur.x, cur.y, cur.z, d, spos, sw);
         if (!nxt) continue;
-        const k = key(nxt.rx, nxt.ry, nxt.rz, nxt.sw);
+        const isTarget = nxt.rx === gx && nxt.ry === gy && nxt.rz === gz;
+        if (nxt.sw !== sw && !isTarget) continue;
+        const k = key(nxt.rx, nxt.ry, nxt.rz);
         if (prev.has(k)) continue;
-        prev.set(k, { from: key(cur.x, cur.y, cur.z, cur.sw), step: nxt });
-        if (nxt.rx === gx && nxt.ry === gy && nxt.rz === gz) {
+        prev.set(k, { from: key(cur.x, cur.y, cur.z), step: nxt });
+        if (isTarget) {
           const out = [];
           let ck = k;
           while (ck && prev.get(ck)) {
@@ -572,7 +576,7 @@
           out.reverse();
           return out;
         }
-        q.push({ x: nxt.rx, y: nxt.ry, z: nxt.rz, sw: nxt.sw });
+        q.push({ x: nxt.rx, y: nxt.ry, z: nxt.rz });
       }
     }
     return null;
@@ -919,7 +923,8 @@
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with what steps and lift shifts cost and how far you can undo. Under the gear: animation speed and how far you swipe to turn the view.', 'Zandbak: speel met wat stappen en liftschuiven kosten en hoe ver je terug kunt. Onder het tandwiel: animatiesnelheid en hoe ver je veegt om het beeld te draaien.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with what steps and lift shifts cost and how far you can undo. Under the gear: animation speed and how far you swipe to turn the view.', 'Zandbak: speel met wat stappen en liftschuiven kosten en hoe ver je terug kunt. Onder het tandwiel: animatiesnelheid en hoe ver je veegt om het beeld te draaien.') },
+      { by: 'IAMichan', date: '2026-12-10', what: T('Tapping a tile only walks there: Little Bot no longer presses switches on the way, so one tap on the flag can no longer solve a puzzle by itself.', 'Tikken op een tegel laat Robotje er alleen heen lopen: onderweg drukt hij geen knoppen meer in, dus één tik op de vlag lost een puzzel niet meer vanzelf op.') }],
     desc: T('Guide a little robot across 3D dioramas with stairs, switches and sliding lifts.', 'Leid een robotje door 3D-diorama\'s met trappen, knoppen en schuifliften.'),
     tags: 'mekorama isometric 3d robot puzzle stairs lifts sliders bridges diorama robotje trappen liften schuiven',
     badge: T('New', 'Nieuw'),
@@ -967,7 +972,7 @@
     help: T(
       `<p>Guide Little Bot across miniature 3D islands to reach the waving <b>red goal flag</b> in as few moves as possible.</p>
       <h3>Controls</h3><ul>
-      <li><b>Walk</b>: tap or click any reachable tile and Little Bot automatically walks the shortest path, climbing stairs along the way.</li>
+      <li><b>Walk</b>: tap or click any reachable tile and Little Bot walks the shortest path there, climbing stairs along the way. It never presses a switch on the way: tap the button itself to press it.</li>
       <li><b>Rotate view</b>: tap <b>↺ / ↻</b>, drag horizontally on the sky, or press <b>Q / E</b> to peek behind towers and arches.</li>
       <li><b>Sliders &amp; lifts</b>: drag the striped orange blocks along their metal rails, or tap a side (or tap while standing on one) to step it. Little Bot rides right along!</li>
       <li><b>Switches</b>: step onto a teal or purple button to toggle matching bridges on or off.</li></ul>
@@ -975,7 +980,7 @@
       <p>In <b>levels</b> you explore 30 handcrafted dioramas across 3 worlds — finish close to par to earn 3 stars!</p>`,
       `<p>Leid Robotje over miniatuur-3D-eilanden naar de wapperende <b>rode doelvlag</b> in zo min mogelijk zetten.</p>
       <h3>Bediening</h3><ul>
-      <li><b>Lopen</b>: tik of klik op een bereikbare tegel en Robotje loopt automatisch de kortste route, inclusief trappen.</li>
+      <li><b>Lopen</b>: tik of klik op een bereikbare tegel en Robotje loopt de kortste route erheen, inclusief trappen. Onderweg drukt hij nooit een knop in: tik op de knop zelf om hem in te drukken.</li>
       <li><b>Draaien</b>: tik op <b>↺ / ↻</b>, sleep horizontaal over de lucht of druk op <b>Q / E</b> om achter torens en bogen te kijken.</li>
       <li><b>Schuiven &amp; liften</b>: sleep de oranje blokken langs hun metalen rails, of tik op de zijkant (of terwijl je erop staat) om ze te verplaatsen. Robotje rijdt gewoon mee!</li>
       <li><b>Knoppen</b>: stap op een groene of paarse knop om bijbehorende bruggen in of uit te schakelen.</li></ul>
@@ -1112,16 +1117,17 @@
       const rotRBtn = ctx.btn('↻', () => rotateCam(1), '', null);
       rotRBtn.setAttribute('aria-label', T('Rotate right', 'Rechtsom draaien'));
       rotRBtn.title = T('Rotate right (E)', 'Rechtsom draaien (E)');
-      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), () => doUndo(), 'ghost', 'undo');
+      const undoBtn = ctx.btn(T('Undo', 'Ongedaan'), () => doUndo(), '', 'undo');
       const resetBtn = ctx.btn(T('Reset', 'Opnieuw'), () => doReset(), 'ghost', 'restart');
-      const ctrlRow = h('div', { class: 'lb-ctrl' }, h('div', { class: 'lb-rot' }, rotLBtn, rotRBtn), undoBtn, resetBtn);
+      // like every game: the actions under the board; the difficulty lives behind the gear
+      const ctrlRow = h('div', { class: 'g-row lb-ctrl' }, diffSeg, h('div', { class: 'lb-rot' }, rotLBtn, rotRBtn), undoBtn, resetBtn, newBtn);
 
-      const topRow = (diffSeg || newBtn || titleBadge) ? h('div', { class: 'g-row' }, diffSeg, titleBadge, newBtn) : null;
+      const topRow = titleBadge ? h('div', { class: 'g-row' }, titleBadge) : null;
       const hintLine = h('div', { class: 'lb-keys' },
         T('Click tiles to walk · drag orange sliders · Q/E rotate · Arrows move · Space slides · Z undo',
           'Klik tegels om te lopen · sleep oranje schuiven · Q/E draaien · Pijltjes lopen · Spatie schuift · Z ongedaan'));
 
-      root.append(bar, topRow, stage, ctrlRow, hintLine);
+      root.append(bar, topRow || '', stage, ctrlRow, hintLine);
 
       // the undo history holds at most as many moves as the Undo steps value (60 in the normal game)
       const trimHist = () => { while (hist.length > ctx.tune('undo')) hist.shift(); };

@@ -83,6 +83,15 @@
     next();
   };
 
+  /* A finger, a resting mouse or focus on data-warm="<id>" (home tiles) loads that game before the tap ends. Once per game. */
+  const warmed = new Set();
+  const target = (e) => { const el = e.target && e.target.closest && e.target.closest('[data-warm]'); return el && App.byId[el.dataset.warm]; };
+  const warm = (g) => { if (g && !App.loaded(g) && !warmed.has(g.id)) { warmed.add(g.id); App.loadGame(g); } };
+  let hover = null;
+  document.addEventListener('pointerdown', (e) => warm(target(e)), { passive: true, capture: true });
+  document.addEventListener('focusin', (e) => warm(target(e)), { capture: true });
+  document.addEventListener('pointerover', (e) => { clearTimeout(hover); const g = e.pointerType === 'mouse' && target(e); if (g) hover = setTimeout(() => warm(g), 90); }, { passive: true });
+
   const rank = Object.fromEntries(list.map((id, i) => [id, i]));
   const sort = () => App.games.sort((a, b) => (a.order ?? rank[a.id] ?? 999) - (b.order ?? rank[b.id] ?? 999));
   const usable = meta && Array.isArray(meta.ids) && Array.isArray(meta.en) && meta.ids.length === list.length && meta.ids.every((id, i) => id === list[i]);

@@ -149,7 +149,7 @@ test('Merge: keyboard moves, and the same seed gives the same spawns', async ({ 
   expect(a).toEqual(b);
   expect(c.boards).not.toEqual(a.boards);
   expect(Number(a.moves)).toBeGreaterThan(0);
-  await expect(page.locator('.merge-tiles .btn', { hasText: 'Undo' })).toHaveCount(0); // no undo in a duel
+  await expect(page.locator('.game-top .tb-undo')).toBeHidden(); // no undo in a duel
   expect(errors).toEqual([]);
 });
 
@@ -166,7 +166,7 @@ test('Merge solo: undo restores the board and replays the same spawn; the game r
   }
   const after = await state();
   expect(after.moves).toBe(before.moves + 1);
-  await page.locator('.merge-tiles .btn', { hasText: 'Undo' }).click();
+  await page.locator('.game-top .tb-undo').click(); // Undo sits in the top bar
   expect((await state()).grid).toEqual(before.grid);
   await page.reload();
   await expect(page.locator('.merge-tiles-board')).toBeVisible();
