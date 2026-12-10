@@ -243,7 +243,16 @@ test('groups: make a group on the profile and see its leaderboards', async ({ pa
   await dialog.getByLabel('Name').fill('Familie Jansen');
   await dialog.getByRole('radio', { name: 'Dice' }).click();
   await dialog.getByRole('button', { name: 'Create group' }).click();
-  await expect(page).toHaveURL(/#\/group\/g1$/);
+  // still called "Player": first the name the group sees (js/shell/grow.js)
+  const ask = page.getByRole('dialog').filter({ hasText: 'What do the others call you?' });
+  await ask.getByLabel('Name').fill('Sam');
+  await ask.getByRole('button', { name: 'Continue' }).click();
+  // then a QR code and the code for everyone at the table
+  const invite = page.getByRole('dialog');
+  await expect(invite.getByRole('heading')).toHaveText('Group created!');
+  await expect(invite.locator('.gw-code .fc')).toHaveText('FAM123');
+  await expect(page).toHaveURL(/#\/group\/g1$/); // on the group's page already
+  await invite.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.gr-invite .fc')).toHaveText('FAM123');
   // this week: Daan (+260) above you (+120) above Oma (+40)
   const rows = page.locator('.gr-board .gr-member');
@@ -271,6 +280,9 @@ test('groups: join with an invite link, a wrong code says so', async ({ page, co
   const errors = watchErrors(page);
   await skipIntros(page);
   await page.goto('./#/group/join/WRONG1');
+  // still called "Player": first the name the group sees (js/shell/grow.js)
+  await page.getByRole('dialog').getByLabel('Name').fill('Sam');
+  await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('.placeholder')).toContainText('No group with this code');
   await page.getByRole('button', { name: 'Enter the code' }).click();
   await page.getByRole('dialog').getByLabel('Group code').fill('fam123');

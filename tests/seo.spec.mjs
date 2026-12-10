@@ -81,7 +81,8 @@ test('the sitemap lists every page with its language alternates, robots.txt poin
     expect(xml).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${SITE}${PAGES.en(id)}"/>`);
   }
   // a fixed date per page (the newest change), never the day of the build
-  expect([...xml.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].length).toBe(3 + 2 * gameIds.length);
+  // + the pages per situation in both languages (game night, classroom: tools/pages.mjs USES)
+  expect([...xml.matchAll(/<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].length).toBe(3 + 2 * gameIds.length + 4);
   expect(await (await request.get('./robots.txt')).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   const llms = await (await request.get('./llms.txt')).text();
   for (const id of gameIds) expect(llms).toContain(`${SITE}${PAGES.en(id)}`);

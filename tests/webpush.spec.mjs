@@ -61,6 +61,7 @@ test.describe('push service for turn notifications', () => {
     const fetchFake = async (url, o) => {
       const args = o.body && typeof o.body === 'string' ? JSON.parse(o.body) : null;
       if (url.endsWith('/rpc/sk_push_remind')) { expect(args.p_token).toBe('secret'); seen.push('remind'); return Response.json(1); }
+      if (url.endsWith('/rpc/sk_push_groups')) { expect(args.p_token).toBe('secret'); seen.push('groups'); return Response.json(2); }
       if (url.endsWith('/rpc/sk_push_take')) {
         expect(args.p_token).toBe('secret');
         const first = !seen.includes('take'); seen.push('take');
@@ -68,6 +69,8 @@ test.describe('push service for turn notifications', () => {
           { id: 1, game_id: 'g1', game: 'chess', kind: 'turn', from: 'Anna', endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
           { id: 2, game_id: 'g2', game: 'bke', kind: 'end', result: 1, from: 'Bram', endpoint: 'https://push.example/gone', p256dh: d.p256dh, auth: d.auth },
           { id: 3, game_id: null, game: 'daily', kind: 'streak', streak: 12, endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
+          { id: 4, game_id: '6a1f0c2e-0000-4000-8000-000000000001', game: 'group', kind: 'passed', from: 'Sanne', title: 'Familie', num: 420, endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
+          { id: 5, game_id: null, game: 'sudoku', kind: 'plays', title: 'Moeilijke zondag', ref: 'ab12cd3', num: 25, endpoint: 'https://push.example/ok', p256dh: d.p256dh, auth: d.auth },
         ] : []);
       }
       if (url.endsWith('/rpc/sk_push_forget')) { seen.push('forget ' + args.p_endpoint); return new Response(null, { status: 204 }); } // void: empty response, like the Data API
@@ -82,12 +85,15 @@ test.describe('push service for turn notifications', () => {
     globalThis.fetch = fetchFake;
     try {
       const r = await drain({ DATA_URL: 'https://data.example/rest/v1', DATA_KEY: 'pk', PUSH_TOKEN: 'secret', VAPID_PRIVATE_JWK: JSON.stringify(await vapidJwk()) });
-      expect(r).toEqual({ sent: 2, gone: 1, failed: 0, reminders: 1 });
+      expect(r).toEqual({ sent: 4, gone: 1, failed: 0, reminders: 1, groups: 2 });
     } finally { globalThis.fetch = realFetch; }
     expect(seen).toContainEqual({ title: 'Your move', body: 'Anna made a move in Chess.', url: '#/turn/g1', tag: 'turn-g1', nl: { title: 'Jij bent aan zet', body: 'Anna heeft gezet in Schaken.' } });
     expect(seen).toContainEqual({ title: 'Keep your streak alive', body: "Your 12-day streak ends at midnight. Today's daily challenge takes just a few minutes.", url: '#/daily', tag: 'streak', nl: { title: 'Houd je reeks vast', body: 'Je reeks van 12 dagen stopt om middernacht. De uitdaging van vandaag kost maar een paar minuten.' } });
     expect(seen).toContain('forget https://push.example/gone');
+    expect(seen).toContainEqual({ title: 'Sanne passed you', body: 'Sanne now has 420 XP this week in Familie. One round and you are back in front.', url: '#/group/6a1f0c2e-0000-4000-8000-000000000001', tag: 'passed-6a1f0c2e-0000-4000-8000-000000000001', nl: { title: 'Sanne is je voorbij', body: 'Sanne heeft deze week 420 XP in Familie. Eén potje en je staat weer voor.' } });
+    expect(seen).toContainEqual({ title: '25 players!', body: '25 people have played "Moeilijke zondag". Make another one?', url: '#/c/ab12cd3', tag: 'made-ab12cd3', nl: { title: '25 spelers!', body: '25 mensen speelden "Moeilijke zondag". Maak je er nog een?' } });
     expect(seen.indexOf('remind')).toBe(0); // reminders are queued before the queue is emptied
+    expect(seen.indexOf('groups')).toBe(1); // then the group news, also before the queue is emptied
   });
 
   test('notification texts', () => {
@@ -98,6 +104,15 @@ test.describe('push service for turn notifications', () => {
     expect(m('end', -1).body).toBe('Anna wins Word Board.');
     expect(m('end', 0).title).toBe('Draw');
     expect(message({ kind: 'turn', game: 'onbekend', game_id: 'x' }).body).toBe('Your opponent made a move in a game.');
+  });
+
+  test('notification texts for groups and makers', () => {
+    const g = { game_id: 'g1', game: 'group', title: 'Klas 6B', from: 'Daan', num: 840 };
+    expect(message({ ...g, kind: 'week', result: 0 })).toEqual({ title: 'Daan won the week', body: 'Daan earned the most XP in Klas 6B last week (840). Everyone starts at 0 again.', url: '#/group/g1' });
+    expect(message({ ...g, kind: 'week', result: 1 }, 'nl').title).toBe('Jij wint de week!');
+    expect(message({ ...g, kind: 'gdaily', num: 3 })).toEqual({ title: 'Your group is playing', body: "3 others in Klas 6B did today's daily challenge. Join in before midnight?", url: '#/daily' });
+    expect(message({ kind: 'likes', title: 'Doolhof', ref: 'x1', num: 1 }, 'nl')).toEqual({ title: 'Je eerste hartje!', body: 'Iemand vindt "Doolhof" leuk.', url: '#/c/x1' });
+    expect(message({ kind: 'plays', title: 'Doolhof', ref: 'x1', num: 1 }).body).toBe('"Doolhof" was played for the first time.');
   });
 
   test('notification texts in Dutch', () => {

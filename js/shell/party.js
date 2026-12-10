@@ -325,6 +325,7 @@
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => S.go('#/') }, 'Menu'),
         h('button', { class: 'btn primary', onclick: () => S.screens.party(root) }, T('New game night', 'Nieuwe spelavond'))),
+      S.groupPrompt ? S.groupPrompt({ source: 'party', names: st.map((r) => r.p.name) }) : null, // keep playing as a group (js/shell/grow.js)
       h('button', { class: 'btn block', onclick: () => App.share({ text: T('🏆 Game night in Playdeck\n', '🏆 Spelavond in Playdeck\n') + st.map((r, k) => (k + 1) + '. ' + r.p.avatar + ' ' + r.p.name + ' · ' + r.pts + T(' pts', ' pt')).join('\n'), url: location.origin + location.pathname }) }, icon('share'), T('Share the results', 'Deel de uitslag')),
     ]);
   }

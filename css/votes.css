@@ -1,7 +1,7 @@
 /* What players think (js/shell/votes.js, loaded with it after the start): thumbs per game, stars and quick tags for
    gallery creations, and the level of the week. In the toy look: 2px ink outlines, hard ink ledges. */
 .gv { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 12px 0 4px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
-.gv-q { flex: 1 1 140px; font: 800 14px var(--round); }
+.gv-q { flex: 1 1 0; min-width: 7.5em; font: 800 14px var(--round); } /* shrinks (and wraps) before the buttons drop to their own line */
 .gv-btns { display: inline-flex; gap: 8px; }
 .gv-btn { width: 46px; height: 40px; display: grid; place-items: center; border-radius: var(--r-sm); border: 2px solid var(--edge); background: var(--surface); color: var(--ink);
   box-shadow: var(--toy-sm); cursor: pointer; transition: transform .12s var(--ease), box-shadow .12s var(--ease), background .12s; }
@@ -11,10 +11,14 @@
 .gv-btn.up[aria-pressed="true"] { background: color-mix(in srgb, var(--ok) 32%, var(--surface)); }
 .gv-btn.down[aria-pressed="true"] { background: color-mix(in srgb, var(--bad) 26%, var(--surface)); }
 .gv-btn[aria-pressed="true"] svg path { fill: color-mix(in srgb, currentColor 18%, transparent); }
-.gv-sum { flex-basis: 100%; color: var(--ink-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.gv-sum:empty { display: none; }
+/* once you voted, each button shows the share of players that chose it */
+.gv-btn.with-pct { width: auto; min-width: 46px; padding: 0 9px; grid-auto-flow: column; gap: 5px; }
+.gv-pct { font: 800 13.5px var(--round); font-variant-numeric: tabular-nums; }
+.gv-pct:empty { display: none; }
 .gv.compact { margin: 10px 0 2px; }
-.gv-mini { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.gv-mini { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.card .meta:has(> .gv-mini) { flex-wrap: wrap; row-gap: 6px; } /* on a narrow card the percentages move to their own line */
+.gv-n { display: inline-flex; align-items: center; gap: 3px; }
 .gv-mini svg { width: 13px; height: 13px; }
 .chip .chip-ic { width: 14px; height: 14px; }
 
