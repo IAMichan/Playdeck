@@ -108,6 +108,9 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .btn.ghost:hover { transform: none; box-shadow: none; background: var(--surface-2); }
 .btn.sm { height: 34px; border-radius: 10px; box-shadow: var(--toy-sm); }
 .btn.sm:active { transform: translateY(2px); }
+/* a small ghost button stays flat: without this .btn.sm gave it a ledge under an invisible outline */
+.btn.sm.ghost, .btn.sm.ghost:active { box-shadow: none; }
+.btn.ghost:active { transform: none; background: var(--surface-3); }
 .btn.lg { height: 52px; border-radius: 15px; font-size: 16px; }
 .btn.lg svg { width: 20px; height: 20px; }
 .btn.danger { background: #CF3F37; color: #fff; /* white text at 4.5:1 or more */ border-color: var(--edge); }
@@ -193,6 +196,11 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .stat span { color: var(--muted); font-weight: 750; }
 .stat.hl { background: color-mix(in srgb, var(--hi) 30%, var(--surface)); }
 .stat.hl b { color: var(--ink); }
+/* The bar above every game: one row of equal tiles across the full width, whether it holds two values or four,
+   and every value on one line so the bar keeps the same height in every game. */
+.g-bar .stat { flex: 1 1 0; min-width: 64px; max-width: none; }
+.g-bar .stat span, .g-bar .stat b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-bar .stat b .stat-ic { vertical-align: top; }
 .mode-banner { background: var(--surface); border-radius: 13px; box-shadow: var(--toy-sm); padding: 7px 10px 7px 7px; }
 .mode-banner .ui-art { width: 28px; height: 28px; }
 .mode-banner .ui-art svg { filter: none; }
@@ -528,6 +536,8 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .my-badge { background: var(--p-yellow); color: #231F2A; border: 1.5px solid var(--edge, transparent); font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .tile:hover .my-gi, .tile:active .my-gi { transform: none; } }
 .shelves { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+/* drawn only near the screen; the row already clips (it scrolls sideways) */
+.shelves .shelf-row { content-visibility: auto; contain-intrinsic-size: auto 124px; }
 .shelf-h { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 2px; }
 .shelf-h h3 { display: flex; align-items: center; gap: 9px; margin: 0; font: 850 17px/1.2 var(--round); }
 .shelf-h .sw { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--edge); flex: none; }

@@ -1108,8 +1108,8 @@
         ctx.btn(T('Hint', 'Hint'), onHint, '', 'bulb'),
         ctx.btn(T('Recipes', 'Recepten'), openBook, '', 'star'),
         isTarget
-          ? ctx.btn(T('Restart', 'Opnieuw'), () => { ctx.clearSave(); ctx.restart(); }, '', 'restart')
-          : ctx.btn(T('Reset', 'Resetten'), confirmReset, '', 'restart'));
+          ? ctx.btn(T('Restart', 'Opnieuw'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart')
+          : ctx.btn(T('Reset', 'Resetten'), confirmReset, 'ghost', 'restart'));
 
       let targetCard = null;
       if (isTarget) {

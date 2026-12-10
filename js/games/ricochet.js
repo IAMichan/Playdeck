@@ -1318,7 +1318,7 @@
             saveProgress();
           }
         },
-        'ghost',
+        '',
         'bulb'
       );
 
@@ -1345,16 +1345,16 @@
                 ctx.restart();
               },
               'ghost',
-              'play'
+              'restart'
             );
-
-      root.appendChild(h('div', { class: 'g-row' }, diffSeg, hintBtn, cancelBtn, newBtn));
 
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('rc-wrap');
       const banner = h('div', { class: 'rc-banner' });
       wrap.appendChild(banner);
 
+      // like every game: the actions under the board (the difficulty lives behind the gear)
+      root.appendChild(h('div', { class: 'g-row' }, diffSeg, hintBtn, cancelBtn, newBtn));
       root.appendChild(
         h(
           'div',

@@ -92,10 +92,16 @@
   .dg-log .near { background: var(--surface-3); font-weight: 600; }
   .dg-log .ok { font-weight: 700; color: var(--ink); background: var(--surface-3); }
   .dg-modes { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 440px; }
-  .dg-mode { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; width: 100%; font: inherit; color: var(--ink); }
-  .dg-mode b { display: block; font-size: 15px; }
-  .dg-mode small { color: var(--muted); font-size: 13px; }
-  .dg-mode svg { width: 28px; height: 28px; flex: none; }
+  /* the same mode cards as the board games' start screen (.tb-mode) */
+  .dg-mode { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; border-radius: var(--r); border: 2px solid var(--edge); box-shadow: var(--toy, 0 3px 0 var(--edge)); background: var(--surface); cursor: pointer; text-align: left; font: inherit; color: var(--ink);
+    transition: transform .14s var(--ease), box-shadow .14s var(--ease); }
+  .dg-mode:hover { transform: translateY(-2px); box-shadow: var(--toy-up, 0 5px 0 var(--edge)); }
+  .dg-mode:active { transform: translateY(3px); box-shadow: none; }
+  .dg-mode .ui-art { width: 46px; height: 46px; flex: none; }
+  .dg-mode > div { flex: 1; min-width: 0; }
+  .dg-mode b { display: block; font: 800 15.5px var(--round, inherit); }
+  .dg-mode small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .dg-mode .chev { width: 18px; height: 18px; flex: none; color: var(--ink); stroke-width: 2.4; }
   `;
 
   const ART = '<rect x="1" y="1" width="46" height="46" rx="11" fill="#4E9F5E" stroke="#231F2A" stroke-width="2"/>' +
@@ -475,10 +481,10 @@
       // your own list: no word level, and rounds and time are a preference (session options are locked for a creation)
       const opt = (k, d) => (custom ? ctx.setting(k, d) : ctx.option(k, d));
       const optRow = (again) => custom
-        ? h('div', { class: 'g-row' },
+        ? h('div', { class: 'g-row setup-opts' },
           ctx.choice(ROUNDS, +opt('rounds', 2), (v) => { ctx.setSetting('rounds', +v); if (again) again(); }, 'rounds'),
           ctx.choice(TIMES, +opt('time', 80), (v) => { ctx.setSetting('time', +v); if (again) again(); }, 'time'))
-        : h('div', { class: 'g-row' }, ctx.optionSeg('rounds', ROUNDS, 2), ctx.optionSeg('time', TIMES, 80), ctx.optionSeg('level', LEVELS, 'mixed'));
+        : h('div', { class: 'g-row setup-opts' }, ctx.optionSeg('rounds', ROUNDS, 2), ctx.optionSeg('time', TIMES, 80), ctx.optionSeg('level', LEVELS, 'mixed'));
       const clear = () => { app.textContent = ''; };
 
       if (ctx.net) return network();
@@ -491,9 +497,9 @@
         app.append(
           h('div', { class: 'dg-modes' },
             h('button', { class: 'dg-mode', type: 'button', onclick: () => App.shell.pickPlayers(ctx.game, (pl) => party(pl)) },
-              ico('users'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players, pass one device around', '2 tot 8 spelers, geef één toestel door')))),
+              App.shell.art('friends'), h('div', null, h('b', null, T('Play together', 'Samen spelen')), h('small', null, T('2 to 8 players, pass one device around', '2 tot 8 spelers, geef één toestel door'))), App.icon('arrowR', 'chev')),
             h('button', { class: 'dg-mode', type: 'button', onclick: sketchpad },
-              ico('pen'), h('div', null, h('b', null, T('Sketchpad', 'Tekenblok')), h('small', null, T('Just draw, to practise', 'Gewoon tekenen, om te oefenen'))))),
+              App.shell.art('pencil', null, 'var(--c-puzzle)'), h('div', null, h('b', null, T('Sketchpad', 'Tekenblok')), h('small', null, T('Just draw, to practise', 'Gewoon tekenen, om te oefenen'))), App.icon('arrowR', 'chev'))),
           custom ? h('p', { class: 'g-msg' }, h('b', null, (ctx.session.creation && ctx.session.creation.title) || T('Your own words', 'Eigen woorden')), ' · ' + T(own.length + ' words', own.length + ' woorden'))
             : h('p', { class: 'g-msg' }, T('Two devices? Open Draw & Guess via Nearby or Online.', 'Twee toestellen? Open Teken & Raad via Dichtbij of Online.')));
       }

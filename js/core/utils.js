@@ -39,9 +39,11 @@
      App.fetch is fetch with a time limit that keeps App.link up to date. */
   const watchers = new Set();
   let up = navigator.onLine;
+  let drops = 0; // an answer to a request sent before the last drop says nothing about now
   const setUp = (v) => {
     if (v === up) return;
     up = v;
+    if (!up) drops++;
     if (up) { clearTimeout(probeTimer); probeWait = 5000; } else probeLater();
     watchers.forEach((fn) => { try { fn(up); } catch (e) {} });
   };
@@ -78,9 +80,9 @@
   /** fetch that gives up after ms (default 12 s, also while reading the body). A network failure or time-out throws
       an Error with .network = true and message 'timeout' or 'offline'; an HTTP error status is an answer, not a failure. */
   App.fetch = function (url, opts, ms) {
-    const ctl = new AbortController();
+    const ctl = new AbortController(), d = drops;
     setTimeout(() => ctl.abort(), ms || 12000);
-    return fetch(url, Object.assign({}, opts, { signal: ctl.signal })).then((res) => { App.link.ok(); return res; }, (e) => {
+    return fetch(url, Object.assign({}, opts, { signal: ctl.signal })).then((res) => { if (d === drops) App.link.ok(); return res; }, (e) => {
       App.link.fail();
       const err = new Error(e && e.name === 'AbortError' ? 'timeout' : 'offline');
       err.network = true;

@@ -246,7 +246,6 @@
     const prog = App.progress.record({ game: game.id, mode: 'level', win: g.pass, score: res.score, hints: res.hints, options: o.options, level: n, levelStars: g.stars, newStars: g.newStars, players: o.players, data: o.data });
     hooks.played(g.pass);
     if (g.pass) { App.sfx.win(); if (g.stars === 3) App.confetti(); App.vibrate([10, 40, 10]); } else { App.sfx.lose(); App.vibrate(30); }
-    if (prog.after.level > prog.before.level) setTimeout(() => App.toast(T(`Reached level ${prog.after.level} · ${prog.after.title}`, 'Niveau ' + prog.after.level + ' bereikt · ' + prog.after.title)), 900);
     const big = h('div', { class: 'lv-big' }, [0, 1, 2].map((i) => h('span', { class: i < g.stars ? 'on' : '', style: { animationDelay: 180 + i * 220 + 'ms' } }, icon('starFill'))));
     const stats = (o.stats || []).slice();
     App.modal((close) => {

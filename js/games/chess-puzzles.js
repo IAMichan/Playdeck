@@ -872,14 +872,14 @@
       const frame = h('div', { class: 'ch-frame cp-frame' }, grid, promo);
 
       const levelSeg = isLevel || custom ? null : ctx.optionSeg('level', MODE_OPTS, 'mix');
-      const hintBtn = ctx.btn(T('Hint', 'Hint'), () => useHint(), 'ghost cp-hint', 'bulb');
+      const hintBtn = ctx.btn(T('Hint', 'Hint'), () => useHint(), 'cp-hint', 'bulb');
       const newBtn = isLevel || custom || ctx.locked ? null : ctx.btn(T('New set', 'Nieuwe reeks'), () => { ctx.clearSave(); ctx.restart(); }, 'ghost', 'restart');
       const keysTip = h('div', { class: 'cp-keys' }, T('Arrows move · Enter selects · H for hint', 'Pijltjes verplaatsen · Enter kiest · H voor hint'));
 
       root.append(
         bar,
-        h('div', { class: 'g-row' }, levelSeg, hintBtn, newBtn),
-        h('div', { class: 'cp-wrap' }, head, frame, keysTip),
+        // like every game: the actions under the board (the puzzle mix lives behind the gear)
+        h('div', { class: 'cp-wrap' }, head, frame, h('div', { class: 'g-row' }, levelSeg, hintBtn, newBtn), keysTip),
       );
 
       /* ---------- coordinates & helpers ---------- */
