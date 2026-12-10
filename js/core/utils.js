@@ -37,7 +37,32 @@
      down = a request failed or took too long. App.fetch is fetch with a time limit that keeps App.link up to date. */
   const watchers = new Set();
   let up = navigator.onLine;
-  const setUp = (v) => { if (v === up) return; up = v; watchers.forEach((fn) => { try { fn(up); } catch (e) {} }); };
+  const setUp = (v) => {
+    if (v === up) return;
+    up = v;
+    if (up) { clearTimeout(probeTimer); probeWait = 5000; } else probeLater();
+    watchers.forEach((fn) => { try { fn(up); } catch (e) {} });
+  };
+  /* While down, keep asking whether the connection is back. Without this, one failed request (a time-out, an ad
+     blocker, a server that hiccuped) kept the app 'offline' until the next App.fetch succeeded, and when nobody is
+     signed in to the cloud there is no next App.fetch: the chip said Offline for the rest of the visit.
+     A HEAD request: the service worker only answers GET, so this really goes to the network. Any answer counts. */
+  let probeTimer = 0, probeWait = 5000;
+  function probe() {
+    clearTimeout(probeTimer);
+    if (up && navigator.onLine) return;
+    if (!navigator.onLine || document.hidden) { probeLater(); return; }
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 8000);
+    fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: ctl.signal })
+      .then(() => setUp(true), () => probeLater())
+      .finally(() => clearTimeout(t));
+  }
+  function probeLater() {
+    clearTimeout(probeTimer);
+    probeTimer = setTimeout(probe, probeWait);
+    probeWait = Math.min(probeWait * 2, 60000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !up) { probeWait = 5000; probe(); } });
   App.link = {
     /** Can we reach the internet as far as we know? */
     up: () => up && navigator.onLine,
