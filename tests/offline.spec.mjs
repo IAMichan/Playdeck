@@ -107,3 +107,13 @@ test.describe('airplane mode @local @chromium-only', () => {
     expect(n).toEqual([0, 1]);
   });
 });
+
+/* One failed request (a time-out, an ad blocker, a server hiccup) marks the connection as down. Without a signed-in
+   cloud account nothing else asks the network again, so the app has to check by itself that it is back. */
+test('a single failed request does not leave the app offline', async ({ page }) => {
+  await skipIntros(page);
+  await page.goto('./');
+  await page.evaluate(() => App.link.fail());
+  expect(await page.evaluate(() => App.link.up())).toBe(false);
+  await expect.poll(() => page.evaluate(() => App.link.up()), { timeout: 15_000 }).toBe(true);
+});
