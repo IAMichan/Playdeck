@@ -16,16 +16,25 @@
 
   App.injectCss('controls', `
   .ctl-help { margin-top: 4px; }
-  .ctl { display: grid; grid-template-columns: max-content max-content 1fr; gap: 7px 10px; align-items: center; font-size: 14px; color: var(--ink-2, var(--ink)); }
-  .ctl-k, .ctl-p { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .ctl { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; column-gap: 20px; font-size: 14px; color: var(--ink-2, var(--ink)); }
+  .ctl-row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ctl-row:first-child { border-top: 0; padding-top: 4px; }
+  .ctl-do { color: var(--ink); font-weight: 650; min-width: 0; }
+  .ctl-k, .ctl-p { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; }
+  .ctl-p { justify-content: flex-start; }
   .ctl-or { color: var(--muted); font-size: 12px; }
-  .ctl kbd, .ctl .pad { font: 800 12.5px/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 2px solid var(--edge, var(--ink));
-    border-bottom-width: 4px; border-radius: 8px; min-width: 26px; height: 26px; padding: 0 7px; display: inline-grid; place-items: center; white-space: nowrap; }
-  .ctl .pad { background: var(--surface-2, var(--surface)); }
-  .ctl .pad.round { border-radius: 50%; padding: 0; width: 26px; }
+  .ctl kbd, .ctl .ctl-pad { font: 800 12.5px/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 2px solid var(--edge, var(--ink));
+    border-bottom-width: 4px; border-radius: 8px; min-width: 28px; height: 28px; padding: 0 8px; display: inline-grid; place-items: center; white-space: nowrap; box-sizing: border-box; }
+  .ctl .ctl-pad { background: var(--surface-2, var(--surface)); }
+  .ctl .ctl-pad.round { border-radius: 50%; padding: 0; width: 28px; }
+  @media (max-width: 460px) {
+    .ctl { grid-template-columns: max-content minmax(0, 1fr); row-gap: 0; }
+    .ctl-row { grid-template-columns: subgrid; row-gap: 8px; }
+    .ctl-do { grid-column: 1 / -1; }
+    .ctl-k:empty, .ctl-p:empty { display: none; }
+  }
   .gm-list { display: grid; gap: 10px; margin-top: 14px; }
   .gm-list .btn { justify-content: flex-start; }
-  @media (max-width: 380px) { .ctl { grid-template-columns: max-content 1fr; } .ctl-p { display: none; } }
   `);
 
   /* ---------- the Controls section in the help ---------- */
@@ -33,9 +42,9 @@
     up: '↑', down: '↓', left: '←', right: '→' });
   const PAD_LABEL = () => ({ dpad: T('D-pad', 'D-pad'), stick: T('Stick', 'Stick') });
   const kbd = (k) => h('kbd', null, KEY_LABEL()[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k));
-  const padChip = (p) => h('span', { class: 'pad' + (/^[ABXY]$/.test(p) ? ' round' : ''), title: T('Controller', 'Controller') }, PAD_LABEL()[p] || p);
+  const padChip = (p) => h('span', { class: 'ctl-pad' + (/^[ABXY]$/.test(p) ? ' round' : ''), title: T('Controller', 'Controller') }, PAD_LABEL()[p] || p);
   const list = (items, make) => [].concat(items || []).flatMap((x, i) => (i ? [h('span', { class: 'ctl-or' }, '/'), make(x)] : [make(x)]));
-  const row = (c) => [h('span', { class: 'ctl-k' }, list(c.keys, kbd)), h('span', { class: 'ctl-p' }, list(c.pad, padChip)), h('span', { class: 'ctl-do' }, c.do)];
+  const row = (c) => h('div', { class: 'ctl-row' }, h('span', { class: 'ctl-do' }, c.do), h('span', { class: 'ctl-k' }, list(c.keys, kbd)), h('span', { class: 'ctl-p' }, list(c.pad, padChip)));
 
   /** The rows a game shows: its own `controls`, otherwise the general ones, plus Undo/Hint and the game menu. */
   S.controlsFor = function (game) {
