@@ -133,10 +133,10 @@
     },
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T(`Best ${v}`, `Record ${v}`) : null; },
     controls: [
-      { keys: ['Left', 'Right', 'A', 'D'], pad: 'dpad', do: T('Turn', 'Draaien') },
-      { keys: ['Up', 'W'], pad: 'dpad', do: T('Thrust', 'Gas geven') },
+      { keys: ['Left', 'Right', 'A', 'D'], pad: 'dpad', touch: T('Drag on the left half', 'Sleep op de linkerhelft'), do: T('Turn', 'Draaien') },
+      { keys: ['Up', 'W'], pad: 'dpad', touch: T('Drag further on the left half', 'Sleep verder op de linkerhelft'), do: T('Thrust', 'Gas geven') },
       { keys: ['Down', 'S'], pad: 'dpad', do: T('Brake', 'Remmen') },
-      { keys: 'Space', pad: 'A', do: T('Fire (hold to keep firing)', 'Vuren (vasthouden om te blijven vuren)') },
+      { keys: 'Space', pad: 'A', touch: T('Hold the right half', 'Houd de rechterhelft ingedrukt'), do: T('Fire (hold to keep firing)', 'Vuren (vasthouden om te blijven vuren)') },
       { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Fly your little rocket through a field of drifting rocks and blast them to gravel. A big rock breaks into two medium ones, a medium one into two small ones. Clear every rock and the next wave comes in: more rocks, and faster.</p>
