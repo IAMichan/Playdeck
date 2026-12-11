@@ -418,10 +418,10 @@
       + '<p>Tegen de computer, in de levels, samen op één toestel (tot 4 tanks), Dichtbij, Online of Op je gemak.</p>'
       + '<h3>Score</h3><p>Tegen de computer (en in de dagelijkse uitdaging en duels) levert winnen 100 punten op, plus je pantser dat over is in procenten, plus 10 voor elk schot onder de tien. Verlies je, dan scoor je de schade die je deed, in procenten.</p>'),
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Turn the barrel (Shift: faster)', 'Loop draaien (Shift: sneller)') },
-      { keys: ['Up', 'Down'], do: T('More or less power', 'Meer of minder kracht') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Fire', 'Vuren') },
-      { keys: ['W', 'Q', '1–4'], pad: 'X', do: T('Switch weapon', 'Ander wapen') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag back, or use the Angle slider', 'Terugslepen, of de schuif Hoek'), do: T('Turn the barrel (Shift: faster)', 'Loop draaien (Shift: sneller)') },
+      { keys: ['Up', 'Down'], touch: T('Drag back, or use the Power slider', 'Terugslepen, of de schuif Kracht'), do: T('More or less power', 'Meer of minder kracht') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap Fire!', 'Tik op Vuur!'), do: T('Fire', 'Vuren') },
+      { keys: ['W', 'Q', '1–4'], pad: 'X', touch: T('Tap a weapon', 'Tik op een wapen'), do: T('Switch weapon', 'Ander wapen') },
     ],
     players: { min: 2, max: 4 },
     options: [

@@ -218,7 +218,7 @@
     icon: '<path d="M4 21h9M7 21V3h9v3"/><circle cx="16" cy="9" r="2.5"/><path d="M16 11.5v5M13.5 14h5M16 16.5l-2 3M16 16.5l2 3"/>',
     bestLabel: (s) => { const w = s.get('stat:wins', 0); return w ? T(w + ' guessed', w + ' geraden') : null; },
     controls: [
-      { keys: 'A-Z', do: T('Guess a letter', 'Letter raden') },
+      { keys: 'A-Z', touch: T('Tap a letter', 'Tik op een letter'), do: T('Guess a letter', 'Letter raden') },
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a letter on the screen', 'Kies een letter op het scherm') },
       { keys: 'Enter', pad: 'A', do: T('Guess that letter', 'Die letter raden') },
     ],

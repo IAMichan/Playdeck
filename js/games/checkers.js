@@ -383,8 +383,8 @@
     art: ART,
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
-      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a piece, then a square', 'Tik op een stuk, dan op een vak'), do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'Esc', touch: T('Tap the piece again', 'Tik nog eens op het stuk'), do: T('Drop the piece', 'Stuk loslaten') },
     ],
     help: T('<p>Light moves first. Tap one of your pieces (they are ringed when they can move), then tap where it should go. With several jumps in one move, tap the square where the piece ends up; if there are several routes to it, tap the squares along the way. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Men</b> move one square diagonally forwards.</li><li><b>Capturing</b>: jump over an opposing piece to the empty square right behind it. If you can then jump again, you must: the whole series is one move. Capturing is <b>mandatory</b>.</li>'

@@ -506,8 +506,8 @@
     art: ART,
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
-      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a piece, then a square', 'Tik op een stuk, dan op een vak'), do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'Esc', touch: T('Tap the piece again', 'Tik nog eens op het stuk'), do: T('Drop the piece', 'Stuk loslaten') },
     ],
     help: T('<p>White moves first. Tap a piece, then tap one of the highlighted squares. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>King</b>: one square in any direction.</li><li><b>Queen</b>: as far as you like, straight and diagonally.</li><li><b>Rook</b>: straight.</li><li><b>Bishop</b>: diagonally.</li>'

@@ -1110,11 +1110,11 @@
       return w ? T(`${w} cleared`, `${w} opgelost`) : null;
     },
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Move the cannon', 'Kanon verplaatsen') },
-      { keys: ['A', 'D'], pad: ['LT', 'RT'], do: T('Turn (Shift: fine)', 'Draaien (Shift: fijn)') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Shoot', 'Schieten') },
-      { keys: 'R', pad: 'X', do: T('Reset', 'Opnieuw') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Press on an open spot', 'Druk op een open plek'), do: T('Move the cannon', 'Kanon verplaatsen') },
+      { keys: ['A', 'D'], pad: ['LT', 'RT'], touch: T('Drag', 'Slepen'), do: T('Turn (Shift: fine)', 'Draaien (Shift: fijn)') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Let go', 'Loslaten'), do: T('Shoot', 'Schieten') },
+      { keys: 'R', pad: 'X', touch: T('Tap the Reset button', 'Tik op Herstel'), do: T('Reset', 'Opnieuw') },
+      { keys: 'H', pad: 'RB', touch: T('Tap the Hint button', 'Tik op Hint'), do: T('Hint', 'Hint') },
     ],
     help: T(
       `<p>Place the ball anywhere in open space, drag to aim and release to shoot. Your goal is to clear <b>every coloured block in a single shot</b>.</p>

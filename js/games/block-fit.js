@@ -357,9 +357,9 @@
     icon: '<rect x="3.5" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="3.5" width="5.5" height="5.5" rx="1"/><rect x="3.5" y="9.25" width="5.5" height="5.5" rx="1"/><rect x="15" y="15" width="5.5" height="5.5" rx="1"/><rect x="9.25" y="15" width="5.5" height="5.5" rx="1"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
     controls: [
-      { keys: ['X', '1-3'], pad: 'X', do: T('Pick a block', 'Kies een blok') },
-      { keys: 'Arrows', pad: 'dpad', do: T('Choose where it goes', 'Kies waar het komt') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place the block', 'Blok neerzetten') },
+      { keys: ['X', '1-3'], pad: 'X', touch: T('Tap a block', 'Tik op een blok'), do: T('Pick a block', 'Kies een blok') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Drag the block over the board', 'Sleep het blok over het bord'), do: T('Choose where it goes', 'Kies waar het komt') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Let go, or tap a square', 'Loslaten, of tik op een vakje'), do: T('Place the block', 'Blok neerzetten') },
     ],
     help: T(`<p>Drag one of the three blocks onto the board. When a row or column is completely full, it disappears and you score points. When all three blocks are placed, you get three new ones.</p>
       <p>Blocks can't be rotated. The game is over when none of your blocks fits anywhere.</p>

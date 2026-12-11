@@ -1612,7 +1612,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     bestLabel: (s) => { const v = s.get('best:pts', null); return v != null ? T(`${v} points`, v + ' punten') : null; },
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose an answer', 'Kies een antwoord') },
-      { keys: 'Enter', pad: 'A', do: T('Answer, or go on', 'Antwoorden, of verder') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap an answer or Next', 'Tik op een antwoord of Volgende'), do: T('Answer, or go on', 'Antwoorden, of verder') },
     ],
     help: T(`<p>Answer ten multiple-choice questions from all kinds of categories. You have <b>15 seconds</b> per question.</p>
       <ul><li>Correct answer: 100 points plus a speed bonus of up to 100.</li><li>Several correct in a row: extra streak bonus.</li>

@@ -183,9 +183,17 @@ test('the help shows the controls of a game with keys and controller buttons', a
   await page.getByRole('button', { name: 'How to play' }).click();
   const ctl = page.locator('.modal .ctl-help');
   await expect(ctl).toContainText('Controls');
+  // one tab per device; the help opens on the one in use (Touch on a phone), each shows only its own controls
+  await ctl.getByRole('tab', { name: 'Keyboard' }).click();
   await expect(ctl.locator('kbd').first()).toBeVisible();
   await expect(ctl).toContainText('Place your piece');
   await expect(ctl).toContainText('Game menu');
+  await ctl.getByRole('tab', { name: 'Controller' }).click();
+  await expect(ctl.locator('kbd')).toHaveCount(0);
+  await expect(ctl.locator('.ctl-pad').first()).toBeVisible();
+  await ctl.getByRole('tab', { name: 'Touch' }).click();
+  await expect(ctl).toContainText('Tap a square');
+  await expect(ctl).not.toContainText('Game menu');
   expect(errors).toEqual([]);
 });
 
