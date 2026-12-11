@@ -67,6 +67,23 @@
   [[5, 128], [5, 128], [5, 256], [5, 256], [5, 512], [5, 512], [5, 512], [5, 1024], [5, 1024], [5, 2048], [4, 2048], [5, 4096]].forEach(([n, t]) => LEVELS.push({ n, t }));
   const par = (t) => Math.round(t / 2.2); // about 2.2 points of new orbs per move
 
+  /* Endless levels (after the fixed 24): 2048 or 4096 on 5×5 and 2048 on the cramped 4×4, with the share of 4×4 boards
+     rising from a quarter towards 60%, and the moves for three stars dropping from 1.2× par towards 1.1×. */
+  function endlessLevel(k) {
+    const G = App.levels, small = (k * 0.618034) % 1 < G.grow(k, 0.25, 0.6, 30);
+    return { n: small ? 4 : 5, t: small || k % 3 === 2 ? 2048 : 4096, f3: G.grow(k, 1.2, 1.1, 40), f2: G.grow(k, 1.5, 1.4, 40) };
+  }
+  function mergeLevel(L) {
+    const p = par(L.t), m3 = Math.round(p * (L.f3 || 1.2) + 6), m2 = Math.round(p * (L.f2 || 1.5) + 12);
+    return {
+      options: { size: L.n, target: L.t },
+      goal: T('Make a ' + L.t + ' orb on ' + L.n + '×' + L.n, 'Maak een bol van ' + L.t + ' op ' + L.n + '×' + L.n),
+      pass: (res) => res.win,
+      stars: (res) => { const m = (res.data && res.data.moves) || 1e9; return m <= m3 ? 3 : m <= m2 ? 2 : 1; },
+      starsText: T('Stars: 3★ ≤ ' + m3 + ' moves · 2★ ≤ ' + m2 + ' moves', 'Sterren: 3★ ≤ ' + m3 + ' zetten · 2★ ≤ ' + m2 + ' zetten'),
+    };
+  }
+
   const css = `
   .merge-tiles { width: min(100%, 440px); display: flex; flex-direction: column; gap: 12px; }
   .merge-tiles-board { --n: 4; --g: clamp(6px, 2.2vw, 10px); position: relative; width: 100%; aspect-ratio: 1; box-sizing: border-box; padding: var(--g); border-radius: 22px; touch-action: none; user-select: none; -webkit-user-select: none; container-type: inline-size; overflow: hidden; outline: none;
@@ -126,7 +143,7 @@
   App.register({
     id: 'merge-tiles',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new orbs per move and the starting orbs. The slide speed is under the gear.', 'Zandbak: speel met de kans op een 4, de nieuwe bollen per zet en de startbollen. De schuiftijd staat onder het tandwiel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }, { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     name: T('Merge', 'Samensmelten'),
     cat: 'puzzle',
     desc: T('Slide the board and melt equal orbs together into ever bigger numbers.', 'Schuif het bord en smelt gelijke bollen samen tot steeds grotere getallen.'),
@@ -158,15 +175,8 @@
     levels: {
       count: LEVELS.length,
       worlds: [[T('4×4', '4×4'), 1], [T('Wide board', 'Groot bord'), 13]],
-      get(k) {
-        const L = LEVELS[k - 1], p = par(L.t);
-        return {
-          options: { size: L.n, target: L.t },
-          goal: T('Make a ' + L.t + ' orb on ' + L.n + '×' + L.n, 'Maak een bol van ' + L.t + ' op ' + L.n + '×' + L.n),
-          pass: (res) => res.win,
-          stars: (res) => { const m = (res.data && res.data.moves) || 1e9; return m <= Math.round(p * 1.2 + 6) ? 3 : m <= Math.round(p * 1.5 + 12) ? 2 : 1; },
-        };
-      },
+      get: (k) => mergeLevel(LEVELS[k - 1]),
+      endless: (k) => mergeLevel(endlessLevel(k)),
     },
     css,
 

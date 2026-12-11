@@ -68,10 +68,33 @@
     [[6, 1024, 0], [4, 512, 1], [6, 1024, 2], [4, 1024, 0], [5, 1024, 4], [6, 2048, 0], [4, 1024, 1], [5, 2048, 2], [6, 2048, 3], [4, 2048, 0]].forEach(([n, g, k]) => add(n, g, k));
     return out;
   })();
+  /* Endless levels (after the fixed 60), four kinds in turn: 2048 on 6×6 among more and more boulders (from 2 to 4, all
+     always fit), 2048 on 5×5 among 2 to 3 boulders, 1024 on 4×4 with a move limit dropping from 1.5× par towards 1.3×,
+     and plain 2048 on 4×4. */
+  function endlessLevel(k) {
+    const G = App.levels;
+    return G.cycle(k, [
+      () => ({ n: 6, goal: 2048, stones: Math.round(G.grow(k, 2, 4.5, 30)), limit: 0 }),
+      () => ({ n: 5, goal: 2048, stones: Math.round(G.grow(k, 2, 3.5, 30)), limit: 0 }),
+      () => ({ n: 4, goal: 1024, stones: 0, limit: Math.round(par(1024) * G.grow(k, 1.5, 1.3, 40) + 12) }),
+      () => ({ n: 4, goal: 2048, stones: 0, limit: 0 }),
+    ])();
+  }
+  function doubleLevel(L) {
+    const p = par(L.goal), t3 = Math.round(p * 1.25 + 6), t2 = Math.round(p * 1.6 + 12);
+    const options = { n: L.n, goal: L.goal, stones: L.stones };
+    if (L.limit) options.limit = L.limit;
+    return {
+      options,
+      goal: T('Make a ' + L.goal + ' tile' + (L.limit ? ' in at most ' + L.limit + ' moves' : '') + (L.stones ? ' among ' + L.stones + (L.stones === 1 ? ' boulder' : ' boulders') : ''), 'Maak een tegel van ' + L.goal + (L.limit ? ' in hoogstens ' + L.limit + ' zetten' : '') + (L.stones ? ' tussen ' + L.stones + (L.stones === 1 ? ' kei' : ' keien') : '')),
+      stars: (r) => { const m = r.data && r.data.moves; return m <= t3 ? 3 : m <= t2 ? 2 : 1; },
+      starsText: T('Stars: 3★ ≤ ' + t3 + ' moves · 2★ ≤ ' + t2 + ' moves', 'Sterren: 3★ ≤ ' + t3 + ' zetten · 2★ ≤ ' + t2 + ' zetten'),
+    };
+  }
   App.register({
     id: 'double-up', name: T('Double Up', 'Verdubbel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the chance of a 4, the new tiles per move, the starting tiles and the goal tile.', 'Zandbak: speel met de kans op een 4, de nieuwe tegels per zet, de starttegels en de doeltegel.') }, { by: 'IAMichan', date: '2026-12-10', what: T('Undo sits in the top bar, as in the other games.', 'Ongedaan maken zit in de bovenbalk, zoals bij de andere spellen.') }, { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     desc: T('Slide matching tiles together until you reach 2048.', 'Schuif gelijke tegels samen tot je 2048 haalt.'),
     tune: TUNE,
     undo: true,
@@ -82,17 +105,8 @@
     bestLabel: (rec) => { const v = rec.get('rec:std', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], p = par(L.goal), t3 = Math.round(p * 1.25 + 6), t2 = Math.round(p * 1.6 + 12);
-        const options = { n: L.n, goal: L.goal, stones: L.stones };
-        if (L.limit) options.limit = L.limit;
-        return {
-          options,
-          goal: T('Make a ' + L.goal + ' tile' + (L.limit ? ' in at most ' + L.limit + ' moves' : '') + (L.stones ? ' among ' + L.stones + (L.stones === 1 ? ' boulder' : ' boulders') : ''), 'Maak een tegel van ' + L.goal + (L.limit ? ' in hoogstens ' + L.limit + ' zetten' : '') + (L.stones ? ' tussen ' + L.stones + (L.stones === 1 ? ' kei' : ' keien') : '')),
-          stars: (r) => { const m = r.data && r.data.moves; return m <= t3 ? 3 : m <= t2 ? 2 : 1; },
-          starsText: T('Stars: 3★ ≤ ' + t3 + ' moves · 2★ ≤ ' + t2 + ' moves', 'Sterren: 3★ ≤ ' + t3 + ' zetten · 2★ ≤ ' + t2 + ' zetten'),
-        };
-      },
+      get: (k) => doubleLevel(LEVELS[k - 1]),
+      endless: (k) => doubleLevel(endlessLevel(k)),
       worlds: [[T('First tiles', 'Eerste tegels'), 1], [T('Small board', 'Klein bord'), 11], [T('Room to move', 'Ruim baan'), 21], [T('Boulders', 'Keien'), 31], [T('Thrifty', 'Zuinig'), 41], [T('Grandmaster', 'Grootmeester'), 51]],
     },
     achievements: [
