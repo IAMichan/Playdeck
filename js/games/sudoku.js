@@ -114,6 +114,28 @@
     return out;
   })();
 
+  /* Endless levels (after the fixed 80): 9×9 with fewer givens each time, from 22 towards 19 (the generator never goes below a
+     single solution), and in turn a plain level, a race with less and less time, and one without mistakes. */
+  function endlessLevel(k) {
+    const G = App.levels, givens = Math.round(G.grow(k, 22, 19, 40)), L = { n: 9, givens };
+    if (k % 3 === 2) L.limit = Math.round(par(9, givens) * G.grow(k, 2, 1.3, 40) / 10) * 10;
+    if (k % 3 === 0) L.maxmis = 0;
+    return L;
+  }
+  function sudokuLevel(L) {
+    const t3 = par(L.n, L.givens), t2 = t3 * 2;
+    const options = { n: L.n, givens: L.givens, level: lvName(L.n, L.givens) };
+    if (L.limit) options.limit = L.limit;
+    if (L.maxmis === 0) options.maxmis = 0;
+    return {
+      options,
+      goal: T('Solve ' + (L.n === 6 ? 'a mini sudoku' : 'the sudoku') + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' without mistakes' : ''),
+        'Los ' + (L.n === 6 ? 'een mini-sudoku' : 'de sudoku') + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' zonder fouten' : '')),
+      stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
+
   /* ---------- Make: a sudoku of your own (js/core/creator.js) ----------
      data: { v: 1, n: 6 | 9, givens: [n×n digits, 0 = empty] }
      The check: no digit twice in a row, column or box, and the solver finds exactly one solution. */
@@ -521,19 +543,8 @@
     create: CREATE,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], t3 = par(L.n, L.givens), t2 = t3 * 2;
-        const options = { n: L.n, givens: L.givens, level: lvName(L.n, L.givens) };
-        if (L.limit) options.limit = L.limit;
-        if (L.maxmis === 0) options.maxmis = 0;
-        return {
-          options,
-          goal: T('Solve ' + (L.n === 6 ? 'a mini sudoku' : 'the sudoku') + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' without mistakes' : ''),
-            'Los ' + (L.n === 6 ? 'een mini-sudoku' : 'de sudoku') + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.maxmis === 0 ? ' zonder fouten' : '')),
-          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => sudokuLevel(LEVELS[k - 1]),
+      endless: (k) => sudokuLevel(endlessLevel(k)),
       worlds: [['Mini', 1], ['Mini plus', 11], [T('Classic', 'Klassiek'), 21], [T('Advanced', 'Gevorderd'), 36], [T('Tricky', 'Lastig'), 51], ['Expert', 66]],
     },
     achievements: [

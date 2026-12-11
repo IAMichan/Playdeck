@@ -57,6 +57,12 @@
     else { o.level = 'hard'; o.waves = 3 + Math.floor(i / 4); o.rocks = 4 + Math.floor(i / 3); o.speed = 1.25 + i * 0.02; o.saucer = i % 2 ? 2 : 1; o.armor = 1 + Math.floor(i / 3); o.lives = i >= 6 ? 2 : 3; }
     o.speed = Math.round(o.speed * 100) / 100;
     if (last) { o.boss = BOSS[w + 1]; o.waves = Math.max(o.waves, w + 1); }
+    if (n > 36) { // endless (after 36): more waves, rocks, armour and speed every level, towards a playable limit; a boss every 9th
+      const G = App.levels, k = n - 36;
+      Object.assign(o, { level: 'hard', saucer: k % 3 ? 2 : 1, waves: Math.round(G.grow(k, 4, 7, 30)), rocks: Math.round(G.grow(k, 5, 8, 30)),
+        armor: Math.round(G.grow(k, 2, 5, 30)), speed: Math.round(G.grow(k, 1.45, 1.8, 40) * 100) / 100, lives: k % 2 ? 3 : 2, boss: k % 9 === 0 ? 24 + 2 * G.tier(k, 9) : 0 });
+      o.boss = Math.min(o.boss, 40);
+    }
     const parts = [o.waves === 1 ? T('Clear the wave', 'Ruim de golf op') : T('Clear ' + o.waves + ' waves', 'Ruim ' + o.waves + ' golven op')];
     if (o.boss) parts.push(T('boss rock', 'reuzenrots'));
     else if (o.armor) parts.push(T('armoured rocks', 'gepantserde rotsen'));
@@ -129,6 +135,7 @@
     levels: {
       count: 36,
       get: rockLevel,
+      endless: (k, n) => rockLevel(n),
       worlds: [[T('Asteroid Belt', 'Planetoïdengordel'), 1], [T('Saucer Alley', 'Schotelsteeg'), 10], [T('Iron Field', 'IJzerveld'), 19], [T('Meteor Storm', 'Meteorenstorm'), 28]],
     },
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T(`Best ${v}`, `Record ${v}`) : null; },

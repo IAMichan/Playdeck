@@ -47,7 +47,7 @@ function strip(g) {
   const out = {};
   for (const [k, v] of Object.entries(g)) {
     if (!KEEP.has(k) || v === undefined || typeof v === 'function') continue;
-    if (k === 'levels') { if (v && v.count > 0) out.levels = { count: v.count, worlds: v.worlds || undefined }; continue; }
+    if (k === 'levels') { if (v && v.count > 0) out.levels = { count: v.count, worlds: v.worlds || undefined, endless: v.endless ? true : undefined }; continue; }
     if (k === 'create') { if (v && v.check) out.create = { check: v.check }; continue; } // Make: only which check; the editor stays in the game file
     if (k === 'tune') { out.tune = (v || []).map((t) => (t.feel ? { key: t.key, feel: true } : { key: t.key })); continue; } // which values; ranges stay in the game file
     if (k === 'achievements') { out.achievements = (v || []).map(({ test, ...a }) => a); continue; }

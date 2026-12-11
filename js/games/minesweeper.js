@@ -342,19 +342,21 @@
 
   // Levels: five worlds with growing fields, more mines, shapes and time races. Never any guessing.
   const WORLDS = [[T('Meadow', 'Weiland'), 1], [T('Orchard', 'Boomgaard'), 13], [T('Dunes', 'Duinen'), 25], [T('Swamp', 'Moeras'), 37], [T('Volcano', 'Vulkaan'), 49]];
+  /* Endless levels (after 60) keep the biggest field and every shape in turn; the mine density rises from 20.5% towards
+     22.5% (no-guess fields stay solvable) and every third level is a race with less and less time per safe square. */
   function levelCfg(n) {
-    const t = (n - 1) / 59;
+    const k = Math.max(0, n - 60), t = Math.min(1, (n - 1) / 59), G = App.levels;
     const size = Math.min(16, 8 + Math.round(t * 8 + (n % 3 === 0 ? 1 : 0)));
     const W = size, H = n % 4 === 2 && size > 9 ? size - 2 : size;
     const shapes = ['rect', 'rect', 'diamond', 'rect', 'cross', 'rect', 'donut', 'rect', 'grid'];
-    const shape = n <= 12 ? 'rect' : n <= 24 ? ['rect', 'diamond', 'cross'][n % 3] : shapes[n % shapes.length];
+    const shape = n <= 12 ? 'rect' : n <= 24 ? ['rect', 'diamond', 'cross'][n % 3] : k ? G.cycle(k, ['rect', 'diamond', 'cross', 'donut', 'grid']) : shapes[n % shapes.length];
     const mask = shapeMask(shape, W, H);
     const cells = W * H - mask.reduce((a, b) => a + b, 0);
-    const dens = 0.11 + t * 0.095 + (n % 5 === 0 ? 0.01 : 0);
+    const dens = k ? G.grow(k, 0.205, 0.225, 30) : 0.11 + t * 0.095 + (n % 5 === 0 ? 0.01 : 0);
     const mines = Math.max(6, Math.round(cells * dens));
     const safe = cells - mines;
-    const race = n >= 25 && n % 4 === 1;
-    const limit = race ? Math.ceil(safe * 1.1 / 5) * 5 : 0;
+    const race = k ? k % 3 === 0 : n >= 25 && n % 4 === 1;
+    const limit = race ? Math.ceil(safe * (k ? G.grow(k, 1.1, 0.85, 30) : 1.1) / 5) * 5 : 0;
     const t3 = Math.ceil(safe * 0.45), t2 = Math.ceil(safe * 0.9);
     const word = shape === 'rect' ? T('the field', 'het veld') : T('the ' + SHAPES[shape].toLowerCase() + ' field', 'het ' + SHAPES[shape].toLowerCase() + 'veld');
     return {
@@ -415,7 +417,7 @@
       <li><b>Vorm</b>: speel op een ruit, kruis, donut of rooster in plaats van een rechthoek.</li></ul>
       <h3>Levels</h3><p>Zestig levels in vijf werelden, van een klein weiland tot een vulkaan vol mijnen. Levels zijn altijd zonder gokken op te lossen. Snel klaar geeft meer sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: levelCfg, endless: (k, n) => levelCfg(n), worlds: WORLDS },
     achievements: [
       { id: 'fast', name: T('Lightning sweeper', 'Bliksemveger'), desc: T('Clear an easy field within 20 seconds.', 'Ruim een makkelijk veld binnen 20 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.level === 'easy' && e.score <= 20 },
       { id: 'hard', name: T('Mine master', 'Mijnenmeester'), desc: T('Clear a hard 16 by 16 field.', 'Ruim een moeilijk veld van 16 bij 16.'), icon: 'crown', test: (e) => e.win && e.options && e.options.level === 'hard' },

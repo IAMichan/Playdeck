@@ -74,7 +74,7 @@
     try {
       if (game && rest[0] === 'levels' && App.levels.has(game)) S.screens.levels(root, game);
       else if (game && rest[0] === 'level' && App.levels.has(game)) {
-        const n = Math.max(1, Math.min(game.levels.count, parseInt(rest[1], 10) || 1));
+        const n = Math.max(1, Math.min(App.levels.max(game), parseInt(rest[1], 10) || 1));
         if (n > App.levels.unlocked(game)) { App.toast(T('This level is still locked', 'Dit level is nog op slot')); S.go('#/' + game.id + '/levels'); }
         else S.mount(game, root, App.levels.session(game, n));
       } else if (game && rest[0] === 'sandbox') {
