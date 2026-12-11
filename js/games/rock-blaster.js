@@ -131,7 +131,8 @@
     daily: true,
     css,
     tune: TUNE,
-    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds, with saucers, armoured rocks and a boss rock at the end of every world.', '36 levels in vier werelden, met schotels, gepantserde rotsen en een reuzenrots aan het eind van elke wereld.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds, with saucers, armoured rocks and a boss rock at the end of every world.', '36 levels in vier werelden, met schotels, gepantserde rotsen en een reuzenrots aan het eind van elke wereld.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     levels: {
       count: 36,
       get: rockLevel,

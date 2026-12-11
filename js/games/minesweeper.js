@@ -371,7 +371,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the field size, the number of mines, the safe start and the race time.', 'Zandbak: speel met de veldgrootte, het aantal mijnen, de veilige start en de racetijd.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the field size, the number of mines, the safe start and the race time.', 'Zandbak: speel met de veldgrootte, het aantal mijnen, de veilige start en de racetijd.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { level: 'easy', mode: 'noguess', shape: 'rect' },
       seed: 909,

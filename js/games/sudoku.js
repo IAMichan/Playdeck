@@ -497,7 +497,8 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round on a mini sudoku.', 'Een begeleid eerste potje op een mini-sudoku.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the givens, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de gegeven cijfers, toegestane fouten, een tijdslimiet en rode markeringen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then why (from singles to X-wings), then the digit.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan waarom (van enkelingen tot X-wings), dan het cijfer.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then why (from singles to X-wings), then the digit.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan waarom (van enkelingen tot X-wings), dan het cijfer.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { level: 'easy', var: 'mini' },
       seed: 2026,

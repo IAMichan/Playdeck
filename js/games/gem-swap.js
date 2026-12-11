@@ -128,7 +128,8 @@
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: reach a score, collect gems and break ice in a set number of moves.', '40 levels in vier werelden: haal een score, verzamel stenen en breek ijs in een vast aantal zetten.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: reach a score, collect gems and break ice in a set number of moves.', '40 levels in vier werelden: haal een score, verzamel stenen en breek ijs in een vast aantal zetten.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     levels: {
       count: 40,
       get: gemLevel,

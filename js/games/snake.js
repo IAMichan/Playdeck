@@ -339,7 +339,8 @@
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     create: CREATE,
     levels: {
       count: 60,
