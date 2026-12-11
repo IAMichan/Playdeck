@@ -1,5 +1,6 @@
 /* Reversi (Othello): standard 8×8, outflank discs to flip them. Custom AI with iterative deepening.
    Variants: 6×6, 8×8 or 10×10 board, and the starting setup (cross, side by side or with holes in the board).
+   Goal: most discs (classic) or fewest discs (Anti-Reversi, s.a = 1).
    Board size lives in the state (s.S); a hole in the board is -1. */
 (function () {
   const T = App.T;
@@ -38,7 +39,7 @@
   const TD = Object.fromEntries(TUNE.map((t) => [t.key, t.def]));
   const tn = (s, k) => (s && s.tn && s.tn[k] != null ? s.tn[k] : TD[k]);
   const tuneOf = (o) => Object.fromEntries(TUNE.map((t) => [t.key, Number.isFinite(o && o.tune && o.tune[t.key]) ? o.tune[t.key] : t.def]));
-  const next = (s, b, turn) => (s.tn ? { b, turn, tn: s.tn } : { b, turn });
+  const next = (s, b, turn) => { const o = { b, turn }; if (s.a) o.a = 1; if (s.tn) o.tn = s.tn; return o; };
 
   function flips(b, i, p) {
     if (b[i] != null) return null;
@@ -64,7 +65,28 @@
   const legal = (b, p) => { const out = []; for (let i = 0; i < b.length; i++) if (canMove(b, i, p)) out.push(i); return out; };
   const count = (b, p) => { let n = 0; for (let i = 0; i < b.length; i++) if (b[i] === p) n++; return n; };
 
-  function evaluate(b, p) {
+  /** Anti-Reversi: fewest discs wins. Stable discs (corners, edges) are a burden, giving the other player corners is
+      good, few discs and many moves are good, and at the end every disc counts against you. */
+  function evaluateAnti(b, p) {
+    const { WEIGHTS, CORNERS } = geo(sz(b));
+    let pos = 0, empty = 0;
+    for (let i = 0; i < b.length; i++) {
+      const v = b[i];
+      if (v == null) { empty++; continue; }
+      if (v < 0) continue;
+      pos += v === p ? -WEIGHTS[i] : WEIGHTS[i];
+    }
+    const diff = count(b, p) - count(b, 1 - p);
+    if (empty === 0) return -diff * 1000;
+    const mm = legal(b, p).length, tm = legal(b, 1 - p).length;
+    const mob = mm + tm ? (100 * (mm - tm)) / (mm + tm + 2) : 0;
+    let corner = 0;
+    for (const c of CORNERS) if (b[c] === p) corner -= 30; else if (b[c] === 1 - p) corner += 30;
+    return pos * 0.6 + mob + corner - diff * (empty < 14 ? 14 - empty + 2 : 2);
+  }
+
+  function evaluate(b, p, anti) {
+    if (anti) return evaluateAnti(b, p);
     const { WEIGHTS, NEAR, CORNERS } = geo(sz(b));
     let pos = 0, empty = 0;
     for (let i = 0; i < b.length; i++) {
@@ -85,15 +107,16 @@
   }
 
   function search(state, maxDepth, budget) {
-    const t0 = performance.now(), me = state.turn, { WEIGHTS } = geo(sz(state.b));
+    const t0 = performance.now(), me = state.turn, { WEIGHTS } = geo(sz(state.b)), anti = !!state.a;
     let nodes = 0, aborted = false;
-    function order(b, p, ms) { return ms.map((i) => [i, WEIGHTS[i]]).sort((a, c) => c[1] - a[1]).map((x) => x[0]); }
+    // try the promising squares first: corners in the classic game, the quiet middle in Anti-Reversi
+    function order(b, p, ms) { return ms.map((i) => [i, anti ? -WEIGHTS[i] : WEIGHTS[i]]).sort((a, c) => c[1] - a[1]).map((x) => x[0]); }
     function negamax(b, p, depth, alpha, beta, passed) {
       if ((++nodes & 255) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
-      if (depth === 0) return evaluate(b, p);
+      if (depth === 0) return evaluate(b, p, anti);
       const ms = legal(b, p);
       if (!ms.length) {
-        if (passed) { const d = count(b, p) - count(b, 1 - p); return d > 0 ? 100000 + d : d < 0 ? -100000 + d : 0; }
+        if (passed) { const d = (count(b, p) - count(b, 1 - p)) * (anti ? -1 : 1); return d > 0 ? 100000 + d : d < 0 ? -100000 + d : 0; }
         return -negamax(b, 1 - p, depth, -beta, -alpha, true);
       }
       let best = -Infinity;
@@ -146,7 +169,9 @@
           b[i] = -1; b[j] = -1; made++;
         }
       }
-      return { b, turn: 0, tn: tune };
+      const s = { b, turn: 0, tn: tune };
+      if (o && o.goal === 'least') s.a = 1;
+      return s;
     },
     moves: (s) => legal(s.b, s.turn),
     apply: (s, i) => { const b = s.b.slice(); b[i] = s.turn; for (const f of flips(s.b, i, s.turn)) b[f] = s.turn; return next(s, b, 1 - s.turn); },
@@ -156,10 +181,11 @@
       const full = s.b.every((v) => v != null);
       if (!full && (legal(s.b, 0).length || legal(s.b, 1).length)) return null;
       const a = count(s.b, 0), c = count(s.b, 1);
+      if (s.a) return { winner: a < c ? 0 : c < a ? 1 : -1 }; // Anti-Reversi: fewest discs wins
       return { winner: a > c ? 0 : c > a ? 1 : -1 };
     },
     score: (s, i) => count(s.b, i),
-    evaluate: (s, p) => evaluate(s.b, p),
+    evaluate: (s, p) => evaluate(s.b, p, !!s.a),
     ai(s, level, rng) {
       const ms = legal(s.b, s.turn);
       if (!ms.length) return null;
@@ -168,9 +194,9 @@
       if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
       if (level === 0) {
         if (rng.chance(Math.min(1, 0.5 * e))) return rng.pick(ms);
-        // greedy: as many discs as possible
-        let best = ms[0], bn = -1;
-        for (const i of rng.shuffle(ms.slice())) { const n = flips(s.b, i, s.turn).length; if (n > bn) { bn = n; best = i; } }
+        // greedy: as many discs as possible (in Anti-Reversi as few as possible)
+        let best = ms[0], bn = -Infinity;
+        for (const i of rng.shuffle(ms.slice())) { const n = flips(s.b, i, s.turn).length * (s.a ? -1 : 1); if (n > bn) { bn = n; best = i; } }
         return best;
       }
       if (level === 1) return rng.chance(Math.min(1, 0.15 * e)) ? rng.pick(ms) : search(s, 2, 250 * th);
@@ -180,24 +206,28 @@
 
   /* ---------- levels ---------- */
   const LV = [];
-  const add = (n, size, start, ai) => { for (let i = 0; i < n; i++) LV.push([size, start, ai]); };
+  const add = (n, size, start, ai, goal) => { for (let i = 0; i < n; i++) LV.push([size, start, ai, goal || 'most']); };
   add(4, 6, 'cross', '0'); add(2, 6, 'side', '0'); add(4, 6, 'cross', '1');
   add(3, 8, 'cross', '0'); add(5, 8, 'cross', '1'); add(2, 8, 'side', '1'); add(2, 8, 'holes', '1');
   add(2, 6, 'holes', '1'); add(2, 10, 'holes', '1'); add(2, 6, 'cross', '2'); add(2, 6, 'holes', '2');
   add(2, 10, 'cross', '0'); add(4, 10, 'cross', '1'); add(2, 10, 'side', '1'); add(2, 10, 'cross', '2');
   add(3, 8, 'cross', '2'); add(2, 8, 'side', '2'); add(1, 8, 'holes', '2'); add(1, 10, 'holes', '2');
+  // Anti-Reversi (added later, at the end, so the levels before keep their number)
+  add(3, 6, 'cross', '0', 'least'); add(3, 8, 'cross', '0', 'least'); add(3, 6, 'cross', '1', 'least'); add(3, 8, 'cross', '1', 'least'); add(2, 8, 'cross', '2', 'least');
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const START_TXT = { cross: '', side: T(', side by side', ', naast elkaar'), holes: T(', with holes', ', met gaten') };
   const wideMargin = (size) => (size === 6 ? 6 : size === 8 ? 10 : 16);
   const levels = {
     count: LV.length,
-    worlds: [[T('Small board', 'Klein bord'), 1], [T('The real deal', 'Het echte werk'), 11], [T('Swiss cheese', 'Gatenkaas'), 23], [T('Wide field', 'Groot veld'), 31], [T('Master move', 'Meesterzet'), 41]],
+    worlds: [[T('Small board', 'Klein bord'), 1], [T('The real deal', 'Het echte werk'), 11], [T('Swiss cheese', 'Gatenkaas'), 23], [T('Wide field', 'Groot veld'), 31], [T('Master move', 'Meesterzet'), 41], [T('Fewest wins', 'Minste wint'), 48]],
     get(n) {
-      const [size, start, ai] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const need = wideMargin(size);
+      const [size, start, ai, goal] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const need = goal === 'least' ? Math.round(wideMargin(size) / 2) : wideMargin(size);
+      const options = { size, start, ai };
+      if (goal === 'least') options.goal = 'least';
       return {
-        options: { size, start, ai },
-        goal: T('Beat the ' + AI_TXT[ai] + ' computer (', 'Win van de ' + AI_TXT[ai] + ' computer (') + size + '×' + size + START_TXT[start] + ')',
+        options,
+        goal: T('Beat the ' + AI_TXT[ai] + ' computer (', 'Win van de ' + AI_TXT[ai] + ' computer (') + size + '×' + size + START_TXT[start] + (goal === 'least' ? T(', fewest discs wins', ', minste schijven wint') : '') + ')',
         stars: (r) => (r.hints ? 1 : r.data && r.data.margin >= need ? 3 : 2),
         starsText: T('Three stars: win without Undo by at least ' + need + ' discs.', 'Drie sterren: win zonder Ongedaan met minstens ' + need + ' schijven verschil.'),
       };
@@ -213,15 +243,16 @@
     const vsAI = info.players.some((p) => p.ai);
     if (me == null) return { vsAI, size: S };
     const mine = count(s.b, me), theirs = count(s.b, 1 - me);
-    return { vsAI, size: S, holes: s.b.some((v) => v === -1), won: r.winner === me, mine, theirs, margin: mine - theirs, corners: g.CORNERS.filter((c) => s.b[c] === me).length };
+    // margin: how far you won by (in Anti-Reversi you win with fewer discs)
+    return { vsAI, size: S, holes: s.b.some((v) => v === -1), anti: !!s.a, won: r.winner === me, mine, theirs, margin: s.a ? theirs - mine : mine - theirs, corners: g.CORNERS.filter((c) => s.b[c] === me).length };
   }
 
   const game = App.registerBoardGame({
     id: 'reversi', name: 'Reversi', cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with extra holes in the board and the computer\'s mistakes and thinking time.', 'Zandbak: speel met extra gaten in het bord en de fouten en bedenktijd van de computer.') }, { by: 'IAMichan', date: '2026-12-11', what: T('New variant Anti-Reversi: whoever has the fewest discs at the end wins. With its own levels and achievement.', 'Nieuwe variant Anti-reversi: wie aan het eind de minste schijven heeft, wint. Met eigen levels en prestatie.') }],
     desc: T('Trap discs and flip them to your colour.', 'Sluit schijven in en draai ze om naar jouw kleur.'),
-    tags: 'othello flip discs',
+    tags: 'othello flip discs anti reversi antireversi minste schijven',
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
       { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your disc', 'Leg je schijf') },
@@ -230,14 +261,17 @@
     help: T(
       '<p>Place a disc so that you trap one or more of your opponent\'s discs between your new disc and another of your discs, in a straight or diagonal line. The trapped discs become yours.</p><p>The dots show where you can move. If you can\'t move, you lose your turn. When nobody can move any more, whoever has the most discs wins.</p>'
       + '<h3>Variants</h3><ul><li><b>Board</b>: 6×6 for a quick game, classic 8×8, or 10×10 for a long battle.</li>'
-      + '<li><b>Start</b>: the classic cross, the four discs side by side (each colour in its own column), or a board with holes where nobody can play. You can\'t trap across a hole.</li></ul>',
+      + '<li><b>Start</b>: the classic cross, the four discs side by side (each colour in its own column), or a board with holes where nobody can play. You can\'t trap across a hole.</li>'
+      + '<li><b>Goal</b>: classic, where the most discs win, or Anti-Reversi, where whoever has the <i>fewest</i> discs at the end wins. The rules for placing and flipping stay the same; in Anti-Reversi corners and edges are a burden, because those discs never flip back.</li></ul>',
       '<p>Leg een schijf zo dat je een of meer schijven van de ander insluit tussen jouw nieuwe schijf en een andere schijf van jou, recht of schuin. Die ingesloten schijven worden van jou.</p><p>De stipjes tonen waar je mag zetten. Kun je niet, dan ben je de beurt kwijt. Als niemand meer kan, wint wie de meeste schijven heeft.</p>'
         + '<h3>Varianten</h3><ul><li><b>Bord</b>: 6×6 voor een snel potje, 8×8 klassiek of 10×10 voor een lange strijd.</li>'
-        + '<li><b>Start</b>: het klassieke kruis, de vier schijven naast elkaar (elke kleur in een eigen kolom), of een bord met gaten waar niemand mag liggen. Over een gat kun je niet insluiten.</li></ul>'),
+        + '<li><b>Start</b>: het klassieke kruis, de vier schijven naast elkaar (elke kleur in een eigen kolom), of een bord met gaten waar niemand mag liggen. Over een gat kun je niet insluiten.</li>'
+        + '<li><b>Doel</b>: klassiek, waarbij de meeste schijven winnen, of Anti-reversi, waarbij wie aan het eind de <i>minste</i> schijven heeft wint. Leggen en omdraaien gaan hetzelfde; bij Anti-reversi zijn hoeken en randen een last, want die schijven draaien nooit meer terug.</li></ul>'),
     players: { min: 2, max: 2 },
     options: [
       { key: 'size', label: T('Board', 'Bord'), choices: [[6, '6×6'], [8, '8×8'], [10, '10×10']], def: 8 },
       { key: 'start', label: T('Start', 'Start'), choices: [['cross', T('Cross', 'Kruis')], ['side', T('Side by side', 'Naast elkaar')], ['holes', T('With holes', 'Met gaten')]], def: 'cross' },
+      { key: 'goal', label: T('Goal', 'Doel'), choices: [['most', T('Most discs', 'Meeste schijven')], ['least', T('Fewest discs', 'Minste schijven')]], def: 'most' },
     ],
     levels,
     tune: TUNE,
@@ -248,7 +282,8 @@
       { id: 'close', name: T('By a whisker', 'Op het nippertje'), desc: T('Beat the computer by 2 discs or fewer.', 'Win van de computer met 2 schijven verschil of minder.'), icon: 'clock', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.margin <= 2) },
       { id: 'big', name: T('Landowner', 'Grootgrondbezitter'), desc: T('Beat the computer on 10×10.', 'Win op 10×10 van de computer.'), icon: 'globe', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 10) },
       { id: 'holes', name: T('Swiss cheese', 'Gatenkaas'), desc: T('Beat the computer in a game with holes.', 'Win een potje met gaten van de computer.'), icon: 'bulb', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.holes) },
-      { id: 'master', name: T('Flip master', 'Omdraaimeester'), desc: T('Beat the hard computer on 8×8.', 'Win op 8×8 van de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
+      { id: 'anti', name: T('Less is more', 'Minder is meer'), desc: T('Beat the computer at Anti-Reversi.', 'Win een potje Anti-reversi van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.anti) },
+      { id: 'master', name: T('Flip master', 'Omdraaimeester'), desc: T('Beat the hard computer on 8×8.', 'Win op 8×8 van de moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && !e.data.anti && e.data.size === 8 && String(e.options && e.options.ai) === '2') },
     ],
     rules,
     css: `

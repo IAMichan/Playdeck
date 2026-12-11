@@ -43,7 +43,14 @@
     COLORS, AVATARS,
     list,
     active() { const l = list(), id = store.get('activeProfile', l[0].id); return l.find((x) => x.id === id) || l[0]; },
-    setActive(id) { store.set('activeProfile', id); if (App.online) App.online.catchUp(); },
+    setActive(id) { store.set('activeProfile', id); if (App.online) App.online.catchUp(); App.profile.paint(); },
+    /** Sticker book reward (js/core/collection.js, loaded later) of the active profile: 'theme' or 'frame', or null.
+        Read here, at the start, so the app colour and the avatar frame are there before the first paint. */
+    look(kind) { const id = store.get('activeProfile', null), d = id && store.get('p:' + id + ':stickers', null); return (d && d[kind]) || null; },
+    /** The app colour: <html data-accent> (css/shell.css). */
+    paint() { const t = App.profile.look('theme'), el = document.documentElement; if (t) el.dataset.accent = t; else delete el.dataset.accent; },
+    /** Adds the chosen avatar frame (.fr-<id>, css/shell.css) to an avatar element. */
+    framed(el) { const f = App.profile.look('frame'); if (f) el.classList.add('fr-' + f); return el; },
     /** Key within the active profile. */
     key(k) { return 'p:' + App.profile.active().id + ':' + k; },
     get(k, d) { return store.get(App.profile.key(k), d); },
@@ -115,4 +122,6 @@
     set: (k, v) => App.profile.set('g:' + gameId + ':' + k, v),
     del: (k) => store.del(App.profile.key('g:' + gameId + ':' + k)),
   });
+  App.profile.paint();
+  store.ready.then(App.profile.paint);
 })(window.App);

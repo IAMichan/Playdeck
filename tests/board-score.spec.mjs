@@ -28,8 +28,10 @@ test('a board game with a score plays its daily challenge straight against the c
   await expect(page.locator('.tb-player')).toHaveCount(2);
   await expect(page.locator('.tb-player').nth(1)).toContainText('Computer');
   await page.locator('.ml-pt').first().click();
-  // 100 for the win + 10 × 9 pieces + 60 − 1 for a quick win
-  await expect.poll(() => page.evaluate(() => (App.progress.dailyResult('mill') || {}).score), { timeout: 10_000 }).toBe(249);
+  // 100 for the win + 10 per piece + 60 − 1 for a quick win; the daily picks the board per day (6, 9 or 12 pieces)
+  const variant = await page.evaluate(() => App.progress.dailyOptions(App.byId.mill).variant);
+  const men = { six: 6, nine: 9, twelve: 12 }[variant];
+  await expect.poll(() => page.evaluate(() => (App.progress.dailyResult('mill') || {}).score), { timeout: 10_000 }).toBe(100 + 10 * men + 59);
   expect(errors).toEqual([]);
 });
 

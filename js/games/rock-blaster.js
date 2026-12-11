@@ -11,7 +11,7 @@
   const SHIP_R = 10, VMAX = 360, TURN_KEY = 4.6, TURN_STICK = 10;
   const SHOT_V = 560, SHOT_LIFE = 0.58, ESHOT_V = 230;
   const EXTRA = 10000, COMBO_T = 1.3, COMBO_STEPS = [6, 14, 24, 36]; // extra rockets at 10,000, 30,000, 60,000 …; hits for ×2 … ×5
-  const SIZE = { 3: { r: 38, pts: 20, v: 1, drop: 1.5 }, 2: { r: 23, pts: 50, v: 1.45, drop: 1 }, 1: { r: 13, pts: 100, v: 1.95, drop: 0.6 } };
+  const SIZE = { 4: { r: 60, pts: 1000, v: 0.5, drop: 4 }, 3: { r: 38, pts: 20, v: 1, drop: 1.5 }, 2: { r: 23, pts: 50, v: 1.45, drop: 1 }, 1: { r: 13, pts: 100, v: 1.95, drop: 0.6 } }; // 4: the boss rock (levels)
   // difficulty: rock speed, rocks per wave, how badly the saucer aims and how long it reloads
   const DIFF = {
     easy: { speed: 0.78, rocks: -1, aim: 0.42, reload: 2.1 },
@@ -39,6 +39,36 @@
     { key: 'drop', name: T('Power-up chance', 'Kans op een power-up'), desc: T('How often a broken rock leaves a power-up behind.', 'Hoe vaak een kapotte rots een power-up achterlaat.'), min: 0, max: 0.5, step: 0.01, def: 0.05, fmt: (v) => `${Math.round(v * 100)}%` },
     { key: 'stick', name: T('Stick reach', 'Bereik van de stick'), desc: T('How far you drag your thumb for full thrust.', 'Hoe ver je je duim sleept voor vol gas.'), min: 30, max: 110, step: 2, def: 56, feel: true, fmt: pct(56) },
   ];
+
+  /* 36 levels in four worlds. Each level fixes the difficulty, the number of waves, the rocks per wave and their speed,
+     the saucers, armoured rocks (they take three hits; metal bands show how many are left) and the rockets you get.
+     The last level of every world ends with a boss rock: a giant that takes many hits and breaks into three big rocks.
+     Clear every wave to pass; the fewer rockets you lose, the more stars. Tuned with a bot that plays the real game with
+     a human's handicaps (it sees everything a quarter of a second late, aims a little off and fires at most four shots a
+     second): it passes every level of the first world, about 70 to 90% of the last levels of the middle worlds and 30 to
+     50% of the last levels of the fourth. */
+  const BOSS = [0, 8, 12, 16, 24];
+  function rockLevel(n) {
+    const w = Math.floor((n - 1) / 9), i = (n - 1) % 9, last = i === 8;
+    const o = { level: 'normal', waves: 1, rocks: 2, add: 1, speed: 1, saucer: 0, armor: 0, boss: 0, lives: 3 };
+    if (w === 0) { o.level = i < 3 ? 'easy' : 'normal'; o.waves = 1 + Math.floor(i / 3); o.rocks = 2 + Math.floor(i / 2); o.speed = 0.95 + i * 0.06; }
+    else if (w === 1) { o.saucer = i < 3 ? 1 : 2; o.waves = 2 + Math.floor(i / 3); o.rocks = 3 + Math.floor(i / 2); o.speed = 1.1 + i * 0.03; }
+    else if (w === 2) { o.level = last ? 'hard' : 'normal'; o.armor = 1 + Math.floor(i / 2); o.waves = 2 + Math.floor(i / 3); o.rocks = 4 + Math.floor(i / 3); o.speed = 1.15 + i * 0.025; o.saucer = i < 3 ? 0 : i % 3 === 2 ? 2 : 1; }
+    else { o.level = 'hard'; o.waves = 3 + Math.floor(i / 4); o.rocks = 4 + Math.floor(i / 3); o.speed = 1.25 + i * 0.02; o.saucer = i % 2 ? 2 : 1; o.armor = 1 + Math.floor(i / 3); o.lives = i >= 6 ? 2 : 3; }
+    o.speed = Math.round(o.speed * 100) / 100;
+    if (last) { o.boss = BOSS[w + 1]; o.waves = Math.max(o.waves, w + 1); }
+    const parts = [o.waves === 1 ? T('Clear the wave', 'Ruim de golf op') : T('Clear ' + o.waves + ' waves', 'Ruim ' + o.waves + ' golven op')];
+    if (o.boss) parts.push(T('boss rock', 'reuzenrots'));
+    else if (o.armor) parts.push(T('armoured rocks', 'gepantserde rotsen'));
+    else if (o.saucer) parts.push(T('saucers', 'schotels'));
+    if (o.lives < 3) parts.push(T(o.lives + ' rockets', o.lives + ' raketten'));
+    return {
+      options: o,
+      goal: parts.join(' · '),
+      stars: (r) => { const lost = r.data ? r.data.lost : 9; return lost === 0 ? 3 : lost <= 1 ? 2 : 1; },
+      starsText: T('Stars: 3★ without losing a rocket · 2★ losing one', 'Sterren: 3★ zonder een raket te verliezen · 2★ als je er één verliest'),
+    };
+  }
 
   const css = `
   .rkb-wrap { max-width: min(480px, calc((100vh - 240px) * ${W} / ${H} + 20px)); min-width: min(100%, 260px); border: 2px solid var(--ill-ink); border-radius: 14px; background: #1B2340; box-shadow: 0 4px 0 var(--rkb-sh); --rkb-sh: var(--ill-shadow); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -95,6 +125,12 @@
     daily: true,
     css,
     tune: TUNE,
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds, with saucers, armoured rocks and a boss rock at the end of every world.', '36 levels in vier werelden, met schotels, gepantserde rotsen en een reuzenrots aan het eind van elke wereld.') }],
+    levels: {
+      count: 36,
+      get: rockLevel,
+      worlds: [[T('Asteroid Belt', 'Planetoïdengordel'), 1], [T('Saucer Alley', 'Schotelsteeg'), 10], [T('Iron Field', 'IJzerveld'), 19], [T('Meteor Storm', 'Meteorenstorm'), 28]],
+    },
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T(`Best ${v}`, `Record ${v}`) : null; },
     controls: [
       { keys: ['Left', 'Right', 'A', 'D'], pad: 'dpad', do: T('Turn', 'Draaien') },
@@ -104,10 +140,10 @@
       { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Fly your little rocket through a field of drifting rocks and blast them to gravel. A big rock breaks into two medium ones, a medium one into two small ones. Clear every rock and the next wave comes in: more rocks, and faster.</p>
-      <ul><li><b>Phone</b>: put your left thumb anywhere on the left half and drag. The rocket turns that way, and the further you drag, the harder it thrusts. Hold your right thumb anywhere on the right half to fire.</li><li><b>Keyboard</b>: arrows or WASD to turn and thrust, down to brake, Space to fire, P to pause.</li><li>The rocket and the rocks wrap around the edges of the screen.</li><li>Quick hits in a row build a <b>combo</b>: up to five times the points.</li><li>Now and then a rock leaves a power-up behind: a <b>shield</b>, <b>triple shot</b> or <b>rapid fire</b>. Fly through it or shoot it to pick it up.</li><li>From wave 3 a <b>saucer</b> drops by now and then and shoots at you. It is worth 500 points.</li><li>You have 3 rockets and get an extra one at 10,000, 30,000 and 60,000 points, and so on (5 at most).</li></ul>
+      <ul><li><b>Phone</b>: put your left thumb anywhere on the left half and drag. The rocket turns that way, and the further you drag, the harder it thrusts. Hold your right thumb anywhere on the right half to fire.</li><li><b>Keyboard</b>: arrows or WASD to turn and thrust, down to brake, Space to fire, P to pause.</li><li>The rocket and the rocks wrap around the edges of the screen.</li><li>Quick hits in a row build a <b>combo</b>: up to five times the points.</li><li>Now and then a rock leaves a power-up behind: a <b>shield</b>, <b>triple shot</b> or <b>rapid fire</b>. Fly through it or shoot it to pick it up.</li><li>From wave 3 a <b>saucer</b> drops by now and then and shoots at you. It is worth 500 points.</li><li>You have 3 rockets and get an extra one at 10,000, 30,000 and 60,000 points, and so on (5 at most).</li><li>In the <b>levels</b> you clear a set number of waves. Some rocks are <b>armoured</b>: metal bands show the hits they still take. At the end of every world waits a <b>boss rock</b>.</li></ul>
       <p><b>Easy</b>: fewer and slower rocks and a saucer that aims badly. <b>Hard</b>: the other way round. Rather play with one thumb? Turn on auto-fire behind the gear.</p>`,
     `<p>Vlieg met je raketje door een veld vol zwevende rotsen en knal ze tot grind. Een grote rots breekt in twee middelgrote, een middelgrote in twee kleintjes. Ruim alle rotsen op en de volgende golf komt eraan: meer rotsen, en sneller.</p>
-      <ul><li><b>Telefoon</b>: zet je linkerduim ergens op de linkerhelft en sleep. De raket draait die kant op, en hoe verder je sleept, hoe harder hij gas geeft. Houd je rechterduim ergens op de rechterhelft om te vuren.</li><li><b>Toetsenbord</b>: pijltjes of WASD om te draaien en gas te geven, omlaag om te remmen, spatie om te vuren, P voor pauze.</li><li>De raket en de rotsen komen aan de andere kant van het scherm weer tevoorschijn.</li><li>Snelle treffers achter elkaar bouwen een <b>combo</b> op: tot vijf keer zoveel punten.</li><li>Soms laat een rots een power-up achter: een <b>schild</b>, een <b>drievoudig schot</b> of <b>snelvuur</b>. Vlieg erdoorheen of schiet erop om hem te pakken.</li><li>Vanaf golf 3 komt er af en toe een <b>schotel</b> langs die op je schiet. Die is 500 punten waard.</li><li>Je hebt 3 raketten en krijgt er eentje bij op 10.000, 30.000 en 60.000 punten, enzovoort (hooguit 5).</li></ul>
+      <ul><li><b>Telefoon</b>: zet je linkerduim ergens op de linkerhelft en sleep. De raket draait die kant op, en hoe verder je sleept, hoe harder hij gas geeft. Houd je rechterduim ergens op de rechterhelft om te vuren.</li><li><b>Toetsenbord</b>: pijltjes of WASD om te draaien en gas te geven, omlaag om te remmen, spatie om te vuren, P voor pauze.</li><li>De raket en de rotsen komen aan de andere kant van het scherm weer tevoorschijn.</li><li>Snelle treffers achter elkaar bouwen een <b>combo</b> op: tot vijf keer zoveel punten.</li><li>Soms laat een rots een power-up achter: een <b>schild</b>, een <b>drievoudig schot</b> of <b>snelvuur</b>. Vlieg erdoorheen of schiet erop om hem te pakken.</li><li>Vanaf golf 3 komt er af en toe een <b>schotel</b> langs die op je schiet. Die is 500 punten waard.</li><li>Je hebt 3 raketten en krijgt er eentje bij op 10.000, 30.000 en 60.000 punten, enzovoort (hooguit 5).</li><li>In de <b>levels</b> ruim je een vast aantal golven op. Sommige rotsen zijn <b>gepantserd</b>: metalen banden tonen hoeveel treffers ze nog kunnen hebben. Aan het eind van elke wereld wacht een <b>reuzenrots</b>.</li></ul>
       <p><b>Makkelijk</b>: minder en tragere rotsen en een schotel die slecht mikt. <b>Moeilijk</b>: andersom. Liever met één duim spelen? Zet automatisch vuren aan onder het tandwiel.</p>`),
     achievements: [
       { id: 'wave5', name: T('Rock Hopper', 'Rotsspringer'), desc: T('Reach wave 5.', 'Haal golf 5.'), icon: 'flag', test: (e) => e.data && e.data.wave >= 5 },
@@ -116,26 +152,31 @@
       { id: 'clean', name: T('Not a Scratch', 'Geen schrammetje'), desc: T('Clear a wave without being hit.', 'Ruim een golf op zonder geraakt te worden.'), icon: 'medal', test: (e) => e.data && e.data.clean >= 1 },
       { id: 'saucers', name: T('Saucer Smasher', 'Schotelbreker'), desc: T('Shoot down 3 saucers in one game.', 'Schiet 3 schotels neer in één potje.'), icon: 'bolt', test: (e) => e.data && e.data.saucers >= 3 },
       { id: 'combo', name: T('Chain Reaction', 'Kettingreactie'), desc: T('Reach a ×5 combo.', 'Haal een combo van ×5.'), icon: 'flame', test: (e) => e.data && e.data.mult >= 5 },
+      { id: 'boss', name: T('Giant Slayer', 'Reuzendoder'), desc: T('Break a boss rock.', 'Breek een reuzenrots.'), icon: 'crown', test: (e) => e.data && e.data.bosses >= 1 },
+      { id: 'storm', name: T('Eye of the Storm', 'Oog van de storm'), desc: T('Pass level 36.', 'Haal level 36.'), icon: 'trophy', test: (e) => e.mode === 'level' && e.win && e.level === 36 },
     ],
 
     mount(root, ctx) {
       const { h } = ctx;
+      const isLevel = ctx.mode === 'level';
       const lv = ctx.option('level', 'normal');
       const D = DIFF[lv] || DIFF.normal;
       const bestKey = lv === 'normal' ? 'score' : `score:${lv}`;
-      const best = ctx.best(bestKey) || 0;
-      const LIVES0 = ctx.tune('lives');
+      const best = isLevel ? 0 : ctx.best(bestKey) || 0;
+      // a level (rockLevel): fixed waves, rocks, saucers, armour, boss and rockets
+      const LV = isLevel ? { waves: +ctx.option('waves', 1), rocks: +ctx.option('rocks', 3), add: +ctx.option('add', 1), speed: +ctx.option('speed', 1), saucer: +ctx.option('saucer', 0), armor: +ctx.option('armor', 0), boss: +ctx.option('boss', 0), lives: +ctx.option('lives', 3) } : null;
+      const LIVES0 = isLevel ? LV.lives : ctx.tune('lives');
       const hearts = (n) => (n <= 0 ? '–' : `♥ ${n}`);
       const bar = ctx.bar([
         { key: 's', label: 'Score', value: 0, hl: true },
-        { key: 'w', label: T('Wave', 'Golf'), value: 1 },
+        { key: 'w', label: T('Wave', 'Golf'), value: isLevel ? '1/' + LV.waves : 1 },
         { key: 'l', label: T('Lives', 'Levens'), value: hearts(LIVES0) },
-        { key: 'b', label: T('Best', 'Record'), value: best || '–' },
-      ]);
+        isLevel ? null : { key: 'b', label: T('Best', 'Record'), value: best || '–' },
+      ].filter(Boolean));
       root.appendChild(bar);
       let autoFire = ctx.setting('fire', 'hold') === 'auto';
       const fireChoice = ctx.choice([['hold', T('Hold to fire', 'Vasthouden om te vuren')], ['auto', T('Auto-fire', 'Automatisch vuren')]], autoFire ? 'auto' : 'hold', (v) => { autoFire = v === 'auto'; ctx.setSetting('fire', v); }, T('Firing', 'Vuren'));
-      const levelSeg = !ctx.locked || 'level' in ctx.session.options ? ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal') : null;
+      const levelSeg = !isLevel && (!ctx.locked || 'level' in ctx.session.options) ? ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal') : null;
       root.appendChild(h('div', { class: 'g-row' }, levelSeg, fireChoice));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('rkb-wrap');
@@ -154,6 +195,7 @@
       let rocks = [], shots = [], eshots = [], parts = [], chunks = [], pups = [], pops = [], rings = [], saucer = null;
       let fireCD = 0, combo = 0, comboT = 0, mult = 1, bestMult = 1, hitInWave = false, cleanWaves = 0, saucers = 0, rocksHit = 0;
       let between = 0, waveT = 0, nextSaucer = 99, shake = 0, thrustSnd = 0, humSnd = 0, over = false;
+      let lost = 0, bosses = 0, cleared = 0;
       const banner = { text: '', sub: '', t: 0 };
       const power = { shield: 0, triple: 0, rapid: 0 };
       const ship = { x: W / 2, y: H / 2, a: -Math.PI / 2, vx: 0, vy: 0, alive: true, inv: 0, respawn: 0, wait: 0, thr: 0, flash: 0 };
@@ -167,39 +209,48 @@
       /* ---------- rocks ---------- */
       function makeRock(size, x, y, seed, f, base, col) {
         const r = App.makeRng(seed), S = SIZE[size];
-        const n = size === 3 ? 11 + r.int(3) : size === 2 ? 9 + r.int(3) : 7 + r.int(2);
+        const n = size === 4 ? 15 + r.int(3) : size === 3 ? 11 + r.int(3) : size === 2 ? 9 + r.int(3) : 7 + r.int(2);
         const pts = [];
         for (let i = 0; i < n; i++) { const a = (i / n) * TAU + (r.next() - 0.5) * (TAU / n) * 0.6; pts.push([Math.cos(a), Math.sin(a), 0.8 + r.next() * 0.24]); }
         const craters = [];
-        for (let i = 0, m = size === 1 ? 1 : size === 2 ? 2 : 3; i < m; i++) { const a = r.next() * TAU, d = r.next() * 0.42; craters.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.14 + r.next() * 0.11 }); }
+        for (let i = 0, m = size === 1 ? 1 : size === 2 ? 2 : size === 3 ? 3 : 5; i < m; i++) { const a = r.next() * TAU, d = r.next() * 0.42; craters.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, s: 0.14 + r.next() * 0.11 }); }
         const dir = r.next() * TAU, sp = (32 + r.next() * 30) * S.v * f;
         const c = r.int(ROCK.length);
         return {
           x, y, size, R: S.r, pts, craters, f,
           vx: (base ? base[0] * 0.4 : 0) + Math.cos(dir) * sp, vy: (base ? base[1] * 0.4 : 0) + Math.sin(dir) * sp,
           a: r.next() * TAU, va: (r.next() - 0.5) * (2.6 / size), col: col == null ? c : col,
-          kids: [r.int(2 ** 30), r.int(2 ** 30)], drop: r.next(), kind: KINDS[r.int(3)],
+          kids: size === 4 ? [r.int(2 ** 30), r.int(2 ** 30), r.int(2 ** 30)] : [r.int(2 ** 30), r.int(2 ** 30)], drop: r.next(), kind: KINDS[r.int(3)],
+          hp: 1, hp0: 1, hit: 0, cool: 0,
         };
       }
       function startWave() {
         wave++; waveT = 0; hitInWave = false;
-        bar.set('w', wave);
+        bar.set('w', isLevel ? wave + '/' + LV.waves : wave);
         const r = App.makeRng(layoutSeed + wave * 7919);
         waveR = App.makeRng(layoutSeed + wave * 104729);
-        const f = 1 + Math.min(1, (wave - 1) * 0.08);
-        const n = Math.max(2, Math.min(12, 3 + wave + D.rocks));
-        for (let i = 0; i < n; i++) {
+        const f = isLevel ? LV.speed : 1 + Math.min(1, (wave - 1) * 0.08);
+        const bossWave = isLevel && LV.boss > 0 && wave === LV.waves;
+        // levels: the rocks of the level, and on a boss wave the boss with two big rocks
+        const n = isLevel ? (bossWave ? 2 : Math.max(1, Math.min(12, LV.rocks + (wave - 1) * LV.add))) : Math.max(2, Math.min(12, 3 + wave + D.rocks));
+        for (let i = 0; i < n + (bossWave ? 1 : 0); i++) {
           const edge = r.int(4), t = r.next();
           const x = edge === 0 || edge === 2 ? t * W : edge === 1 ? W - 1 : 0;
           const y = edge === 1 || edge === 3 ? t * H : edge === 2 ? H - 1 : 0;
-          const rk = makeRock(3, x, y, r.int(2 ** 30), f);
-          if (ship.alive && dist2(rk, ship) < 170 * 170) { rk.x = wrapV((rk.x + W / 2) % W, W); rk.y = wrapV((rk.y + H / 2) % H, H); }
+          const boss = bossWave && i === 0;
+          const rk = makeRock(boss ? 4 : 3, x, y, r.int(2 ** 30), f);
+          if (boss) { rk.hp = rk.hp0 = LV.boss; rk.va *= 0.4; }
+          else if (isLevel && i < LV.armor) rk.hp = rk.hp0 = 3;
+          if (ship.alive && dist2(rk, ship) < (170 + (boss ? 40 : 0)) ** 2) { rk.x = wrapV((rk.x + W / 2) % W, W); rk.y = wrapV((rk.y + H / 2) % H, H); }
           rocks.push(rk);
         }
-        // a saucer drops by on every third wave and on the odd waves from 7; anyone who lingers gets one after 40 s
-        const planned = wave >= 3 && wave % 3 === 0 ? 4 + waveR.next() * 4 : wave >= 7 && wave % 2 === 1 ? 8 + waveR.next() * 6 : 0;
-        nextSaucer = planned || 40;
-        showBanner(T(`Wave ${wave}`, `Golf ${wave}`), planned ? T('Watch out: a saucer is coming', 'Pas op: er komt een schotel') : wave === 1 ? T('Blast every rock', 'Knal alle rotsen kapot') : '');
+        // a saucer drops by on every third wave and on the odd waves from 7; anyone who lingers gets one after 40 s.
+        // Levels: no saucer, one per wave, or one every 12 s.
+        const planned = isLevel ? (LV.saucer ? (LV.saucer === 2 ? 3 : 5) + waveR.next() * 3 : 0)
+          : wave >= 3 && wave % 3 === 0 ? 4 + waveR.next() * 4 : wave >= 7 && wave % 2 === 1 ? 8 + waveR.next() * 6 : 0;
+        nextSaucer = planned || (isLevel ? 1e9 : 40);
+        const sub = bossWave ? T('A boss rock! Keep hitting it', 'Een reuzenrots! Blijf raak schieten') : planned ? T('Watch out: a saucer is coming', 'Pas op: er komt een schotel') : isLevel && LV.armor && wave === 1 ? T('Armoured rocks take three hits', 'Gepantserde rotsen kunnen drie treffers hebben') : wave === 1 ? T('Blast every rock', 'Knal alle rotsen kapot') : '';
+        showBanner(isLevel ? T(`Wave ${wave} of ${LV.waves}`, `Golf ${wave} van ${LV.waves}`) : T(`Wave ${wave}`, `Golf ${wave}`), sub);
         [392, 523, 659].forEach((fq, i) => ctx.timeout(() => ctx.tone(fq, 0.1, 'triangle', 0.05), i * 90));
       }
       function waveClear() {
@@ -208,6 +259,10 @@
         if (clean) cleanWaves++;
         const bonus = 50 * wave + (clean ? 100 * wave : 0);
         addScore(bonus, W / 2, H / 2 + 34, true);
+        if (isLevel) {
+          cleared++;
+          if (cleared >= LV.waves) { levelDone(clean); return; }
+        }
         showBanner(T(`Wave ${wave} cleared`, `Golf ${wave} opgeruimd`), clean ? T(`Not a scratch: +${bonus}`, `Geen schrammetje: +${bonus}`) : T(`Bonus +${bonus}`, `Bonus +${bonus}`));
         ctx.sfx.good();
       }
@@ -250,21 +305,37 @@
       }
       const addShake = (v) => { shake = Math.min(14, shake + v); };
 
+      /** A hit on rock i: armour and the boss lose a band first (a short cooldown for the shield), then the rock breaks. */
+      function hitRock(i, viaShip) {
+        const rk = rocks[i];
+        if (rk.hp > 1) {
+          if (viaShip && rk.cool > 0) return;
+          rk.hp--; rk.hit = 0.15; rk.cool = 0.8;
+          hitCombo();
+          addScore(10 * mult, rk.x, rk.y);
+          burst(rk.x, rk.y, 6, ['#FBF6EA', '#CFC6B4', '#F2C641'], 120, 0.3, 2);
+          addShake(rk.size === 4 ? 2 : 1.2);
+          ctx.tone(rk.size === 4 ? 120 : 260, 0.07, 'square', 0.03);
+          return;
+        }
+        breakRock(i, viaShip);
+      }
       function breakRock(i, viaShip) {
         const rk = rocks[i];
         rocks.splice(i, 1);
+        if (rk.size === 4) { bosses++; addShake(14); ctx.sfx.good(); ctx.vibrate([20, 30, 40]); }
         rocksHit++;
         hitCombo();
         addScore(SIZE[rk.size].pts * mult, rk.x, rk.y);
         const col = ROCK[rk.col];
-        debris(rk.x, rk.y, rk.size * 3 + 2, col, 70 + rk.size * 25, rk.size === 3 ? 6 : rk.size === 2 ? 4.5 : 3.2);
+        debris(rk.x, rk.y, rk.size * 3 + 2, col, 70 + rk.size * 25, rk.size >= 3 ? 6 : rk.size === 2 ? 4.5 : 3.2);
         burst(rk.x, rk.y, rk.size * 6, [col.l, col.f, '#FBF6EA'], 90 + rk.size * 30, 0.5, 2.6);
         rings.push({ x: rk.x, y: rk.y, r: rk.R * 0.5, max: rk.R * 1.6, life: 0.35 });
         addShake(rk.size === 3 ? 5 : rk.size === 2 ? 2.5 : 1);
         ctx.tone(rk.size === 3 ? 95 : rk.size === 2 ? 140 : 210, 0.16, 'sawtooth', 0.045);
         ctx.tone(rk.size === 3 ? 150 : rk.size === 2 ? 230 : 330, 0.1, 'triangle', 0.05);
         if (rk.size === 3) ctx.vibrate(10);
-        if (rk.size > 1) for (let k = 0; k < 2; k++) {
+        if (rk.size > 1) for (let k = 0; k < rk.kids.length; k++) {
           const c = makeRock(rk.size - 1, rk.x, rk.y, rk.kids[k], rk.f, [rk.vx, rk.vy], rk.col);
           c.x = wrapV(rk.x + Math.cos(c.a) * rk.R * 0.35, W); c.y = wrapV(rk.y + Math.sin(c.a) * rk.R * 0.35, H);
           rocks.push(c);
@@ -295,7 +366,7 @@
       /* ---------- the rocket ---------- */
       function killShip() {
         if (!ship.alive || ship.inv > 0 || power.shield > 0) return;
-        ship.alive = false; lives--; hitInWave = true;
+        ship.alive = false; lives--; lost++; hitInWave = true;
         combo = 0; comboT = 0; mult = 1;
         for (const k of KINDS) power[k] = 0;
         bar.set('l', hearts(lives));
@@ -406,14 +477,42 @@
       const unhold = App.wake && App.wake.hold ? App.wake.hold() : null;
       if (unhold) ctx.cleanup(unhold);
 
+      function levelDone(clean) {
+        over = true;
+        showBanner(T('Level cleared!', 'Level gehaald!'), clean ? T('Not a scratch', 'Geen schrammetje') : '');
+        ctx.sfx.good();
+        ctx.timeout(() => {
+          state = 'over';
+          ctx.finish({
+            win: true, score,
+            data: { wave, clean: cleanWaves, saucers, mult: bestMult, rocks: rocksHit, lost, bosses },
+            title: T('Level cleared', 'Level gehaald'),
+            text: lost ? T(`You lost ${lost} ${lost === 1 ? 'rocket' : 'rockets'} on the way.`, `Je verloor onderweg ${lost} ${lost === 1 ? 'raket' : 'raketten'}.`) : T('Without losing a single rocket.', 'Zonder ook maar één raket te verliezen.'),
+            stats: [['Score', score], [T('Waves', 'Golven'), cleared], [T('Rocks', 'Rotsen'), rocksHit], [T('Rockets lost', 'Raketten kwijt'), lost]],
+          });
+        }, 1500);
+      }
       function gameOver() {
         over = true;
+        if (isLevel) {
+          ctx.timeout(() => {
+            state = 'over';
+            ctx.finish({
+              win: false, score,
+              data: { wave, clean: cleanWaves, saucers, mult: bestMult, rocks: rocksHit, lost, bosses },
+              title: T('Out of rockets', 'Geen raketten meer'),
+              text: T(`You cleared ${cleared} of ${LV.waves} ${LV.waves === 1 ? 'wave' : 'waves'}.`, `Je ruimde ${cleared} van ${LV.waves} ${LV.waves === 1 ? 'golf' : 'golven'} op.`),
+              stats: [['Score', score], [T('Waves', 'Golven'), cleared + '/' + LV.waves], [T('Rocks', 'Rotsen'), rocksHit]],
+            });
+          }, 1700);
+          return;
+        }
         ctx.setBest(bestKey, score, 'max');
         ctx.timeout(() => {
           state = 'over';
           ctx.finish({
             win: score > 0 ? true : undefined, score,
-            data: { wave, clean: cleanWaves, saucers, mult: bestMult, rocks: rocksHit },
+            data: { wave, clean: cleanWaves, saucers, mult: bestMult, rocks: rocksHit, lost, bosses },
             title: best && score > best ? T('New best', 'Nieuw record') : T('Out of rockets', 'Geen raketten meer'),
             text: T(`You reached wave ${wave} and blasted ${rocksHit} ${rocksHit === 1 ? 'rock' : 'rocks'}.`, `Je haalde golf ${wave} en knalde ${rocksHit} ${rocksHit === 1 ? 'rots' : 'rotsen'} kapot.`),
             stats: [['Score', score], [T('Wave', 'Golf'), wave], [T('Rocks', 'Rotsen'), rocksHit], [T('Saucers', 'Schotels'), saucers], [T('Best combo', 'Beste combo'), `×${bestMult}`]],
@@ -467,7 +566,7 @@
 
         // rocks: their speed is read every step, so the Sandbox slider applies at once
         const rs = ctx.tune('rock') * D.speed;
-        for (const rk of rocks) { rk.x = wrapV(rk.x + rk.vx * rs * dt, W); rk.y = wrapV(rk.y + rk.vy * rs * dt, H); rk.a += rk.va * dt; }
+        for (const rk of rocks) { rk.x = wrapV(rk.x + rk.vx * rs * dt, W); rk.y = wrapV(rk.y + rk.vy * rs * dt, H); rk.a += rk.va * dt; if (rk.hit > 0) rk.hit -= dt; if (rk.cool > 0) rk.cool -= dt; }
         for (const s of shots) { s.x = wrapV(s.x + s.vx * dt, W); s.y = wrapV(s.y + s.vy * dt, H); s.life -= dt; }
         for (const s of eshots) { s.x = wrapV(s.x + s.vx * dt, W); s.y = wrapV(s.y + s.vy * dt, H); s.life -= dt; }
         for (const p of pups) { p.x = wrapV(p.x + p.vx * dt, W); p.y = wrapV(p.y + p.vy * dt, H); p.life -= dt; }
@@ -478,7 +577,7 @@
           if (s.life <= 0) continue;
           for (let i = 0; i < rocks.length; i++) {
             const rk = rocks[i], rr = rk.R * 0.92 + 3;
-            if (dist2(s, rk) < rr * rr) { s.life = 0; breakRock(i); break; }
+            if (dist2(s, rk) < rr * rr) { s.life = 0; hitRock(i); break; }
           }
           if (s.life > 0 && saucer && dist2(s, saucer) < 18 * 18) { s.life = 0; killSaucer(); }
           if (s.life > 0) for (let i = 0; i < pups.length; i++) if (dist2(s, pups[i]) < 15 * 15) { s.life = 0; collect(i); break; }
@@ -493,7 +592,7 @@
           for (let i = 0; i < rocks.length; i++) {
             const rk = rocks[i], rr = rk.R * 0.86 + (shielded ? 18 : SHIP_R);
             if (dist2(ship, rk) < rr * rr) {
-              if (shielded) { breakRock(i, true); addShake(3); break; }
+              if (shielded) { hitRock(i, true); addShake(3); break; }
               if (ship.inv <= 0) { killShip(); break; }
             }
           }
@@ -509,7 +608,7 @@
           if (between > 0) { between -= dt; if (between <= 0) startWave(); }
           else if (wave > 0) {
             waveT += dt;
-            if (!saucer && waveT >= nextSaucer) { spawnSaucer(); nextSaucer = waveT + 25; }
+            if (!saucer && waveT >= nextSaucer) { spawnSaucer(); nextSaucer = waveT + (isLevel ? (LV.saucer === 2 ? 12 : 1e9) : 25); }
             if (!rocks.length) waveClear();
           }
         }
@@ -599,6 +698,26 @@
         g.strokeStyle = K; g.lineWidth = rk.size === 1 ? 2 : 2.5; g.lineJoin = 'round'; g.stroke();
         g.strokeStyle = 'rgba(255, 255, 255, .5)'; g.lineWidth = rk.size === 1 ? 1.6 : 2.2; g.lineCap = 'round';
         g.beginPath(); g.arc(x - R * 0.1, y - R * 0.1, R * 0.58, Math.PI * 1.08, Math.PI * 1.38); g.stroke();
+        if (rk.hp0 > 1 && rk.size < 4) {
+          // armour: one metal band with rivets per hit it still takes (a shape, not only a colour)
+          for (let b = 0; b < rk.hp - 1; b++) {
+            const a = rk.a + b * (Math.PI / 2), ca = Math.cos(a), sa = Math.sin(a), L = R * 0.78;
+            g.strokeStyle = K; g.lineWidth = 7; g.beginPath(); g.moveTo(x - ca * L, y - sa * L); g.lineTo(x + ca * L, y + sa * L); g.stroke();
+            g.strokeStyle = '#C9CED8'; g.lineWidth = 4; g.beginPath(); g.moveTo(x - ca * L, y - sa * L); g.lineTo(x + ca * L, y + sa * L); g.stroke();
+            g.fillStyle = K;
+            for (const t of [-0.5, 0, 0.5]) { circle(x + ca * L * t, y + sa * L * t, 1.6); g.fill(); }
+          }
+        }
+        if (rk.hit > 0) { g.globalAlpha = Math.min(1, rk.hit * 6) * 0.55; rockPath(rk, x, y); g.fillStyle = '#FBF6EA'; g.fill(); g.globalAlpha = 1; }
+      }
+      function drawBossBar() {
+        const b = rocks.find((rk) => rk.size === 4);
+        if (!b) return;
+        const w = 160, x = (W - w) / 2, y = H - 26;
+        g.fillStyle = 'rgba(12, 14, 28, .6)'; rrect(x - 6, y - 6, w + 12, 20, 10); g.fill();
+        g.fillStyle = 'rgba(255, 255, 255, .2)'; rrect(x, y, w, 8, 4); g.fill();
+        g.fillStyle = '#F2C641'; rrect(x, y, Math.max(4, (w * b.hp) / b.hp0), 8, 4); g.fill();
+        g.font = '800 11px system-ui, sans-serif'; g.textAlign = 'center'; g.fillStyle = '#FBF6EA'; g.fillText(T(`Boss rock ${b.hp}/${b.hp0}`, `Reuzenrots ${b.hp}/${b.hp0}`), W / 2, y - 9);
       }
       function drawShip(x, y) {
         const blink = ship.inv > 0 ? (rm() ? 0.6 : 0.4 + 0.6 * (Math.floor(ship.inv * 10) % 2)) : 1;
@@ -760,6 +879,7 @@
         g.restore();
         drawGuides();
         drawHud();
+        drawBossBar();
       }
       draw();
     },

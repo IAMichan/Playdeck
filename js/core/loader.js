@@ -63,16 +63,19 @@
     s.onerror = () => { s.remove(); delete scripts[src]; resolve(false); };
     document.head.appendChild(s);
   }));
+  /** The sticker book: its model (js/core/collection.js) once the stored values are in memory (it reads and writes the
+      profile), then its screens (js/shell/stickers.js). Resolves to true when both are in. */
+  App.loadStickers = () => App.store.ready.then(() => App.loadScript('js/core/collection.js')).then((ok) => ok && App.loadScript('js/shell/stickers.js'));
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
      tools/check.mjs): reactions and spectators for rooms, the setup wizard of party games, what players think
-     (votes per game, ratings and the level of the week), growing together (js/shell/grow.js) and the changelog and
-     credits (js/shell/credits.js). Everything that uses App.social or App.votes checks that it
+     (votes per game, ratings and the level of the week), growing together (js/shell/grow.js), the changelog and
+     credits (js/shell/credits.js) and the sticker book (App.loadStickers). Everything that uses App.social or App.votes checks that it
      is there; ctx.wizard and ctx.cards give a placeholder until js/core/wizard.js is there. */
   (self.requestIdleCallback || ((fn) => setTimeout(fn, 1200)))(() => {
     App.loadScript('js/core/social.js');
     if (App.loadWizard) App.loadWizard(); // ctx.wizard and ctx.cards for the setup of party games (js/core/wizard.js)
     // js/shell/votes.js draws with the shell (App.shell): only once every script of the page has run
-    const votes = () => ['votes', 'suggest', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); // suggest.js: 'You might like this too' on the home screen; grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
+    const votes = () => { ['votes', 'suggest', 'grow', 'credits'].forEach((n) => App.loadScript('js/shell/' + n + '.js')); App.loadStickers(); }; // suggest.js: 'You might like this too' on the home screen; grow.js: groups after playing together, maker news; credits.js: #/changelog, #/credits and the makers of a game
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', votes, { once: true }); else votes();
   }, { timeout: 4000 });
 

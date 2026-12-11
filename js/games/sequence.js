@@ -40,6 +40,20 @@
   .sq.six .sq-pad::before, .sq.six .sq-pad::after { top: 18%; }
   .sq.six .sq-pad::before { left: 22%; } .sq.six .sq-pad::after { left: 55%; }
   .sq.six .sq-hub { width: 24%; }
+  .sq.eight { grid-template-columns: repeat(4, 1fr); aspect-ratio: 2 / 1; width: min(100%, 560px); gap: 10px; padding: 12px 12px 16px; }
+  .sq.eight .sq-pad { border-radius: 18px; }
+  .sq.eight .sq-pad:nth-child(1) { border-top-left-radius: 56% 56%; }
+  .sq.eight .sq-pad:nth-child(4) { border-top-right-radius: 56% 56%; }
+  .sq.eight .sq-pad:nth-child(5) { border-bottom-left-radius: 56% 56%; }
+  .sq.eight .sq-pad:nth-child(8) { border-bottom-right-radius: 56% 56%; }
+  .sq.eight .sq-pad::before, .sq.eight .sq-pad::after { top: 16%; }
+  .sq.eight .sq-pad::before { left: 20%; } .sq.eight .sq-pad::after { left: 56%; }
+  .sq.eight .sq-hub { width: 19%; }
+  .sq.eight .sq-hub b { font-size: clamp(18px, 5vw, 28px); }
+  .sq.eight .sq-hub span { font-size: 9px; margin-top: 2px; }
+  .sq.eight .sq-hub.go b { font-size: clamp(13px, 3.6vw, 17px); }
+  :root[data-cb="on"] .sq-pad:nth-child(7) { --cb: var(--cb-6); } :root[data-cb="on"] .sq-pad:nth-child(8) { --cb: var(--cb-7); }
+  :root[data-cb="on"] .sq.eight:not(.six) .sq-pad:nth-child(n) { background-position: center !important; background-size: 40% !important; }
   .sq-opts { flex-wrap: wrap; justify-content: center; gap: 8px; }
   .sq-lives { letter-spacing: 2px; }
   `;
@@ -47,6 +61,11 @@
   const COLORS6 = ['--p-teal', '--p-orange', '--p-purple', '--p-yellow', '--p-red', '--p-blue'];
   const FREQ = [329.6, 392, 493.9, 587.3];
   const FREQ6 = [329.6, 392, 493.9, 587.3, 659.3, 784];
+  const COLORS8 = ['--p-teal', '--p-orange', '--p-purple', '--p-yellow', '--p-red', '--p-blue', '--p-green', '--p-pink'];
+  const FREQ8 = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3, 659.3];
+  const KEYS8 = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, q: 0, w: 1, e: 2, r: 3, a: 4, s: 5, d: 6, f: 7, Q: 0, W: 1, E: 2, R: 3, A: 4, S: 5, D: 6, F: 7 };
+  // Mirror: the pad on the other side of the same row (2, 3 or 4 columns)
+  const MIRROR = { 4: [1, 0, 3, 2], 6: [2, 1, 0, 5, 4, 3], 8: [3, 2, 1, 0, 7, 6, 5, 4] };
   const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, q: 0, w: 1, a: 2, s: 3, Q: 0, W: 1, A: 2, S: 3 };
   const KEYS6 = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, q: 0, w: 1, e: 2, a: 3, s: 4, d: 5, Q: 0, W: 1, E: 2, A: 3, S: 4, D: 5 };
   const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
@@ -60,16 +79,19 @@
     { key: 'lives', name: T('Chances', 'Kansen'), desc: T('How many mistakes end the game. After a mistake you see the same sequence again.', 'Na hoeveel fouten het spel voorbij is. Na een fout zie je dezelfde reeks nog een keer.'), min: 1, max: 5, step: 1, def: 1, restart: true },
   ];
 
-  /* 50 levels: reach a target length. Later faster, with six buttons and in reverse. You get three tries per level. */
+  /* 60 levels: reach a target length. Later faster, with six buttons and in reverse, and in the last world with eight
+     buttons, a new sequence every round (fresh) or mirrored. You get three tries per level. */
+  const TWISTS = [[8, '', 6, 1], [4, 'fresh', 5, 1], [4, 'mirror', 5, 1], [8, '', 7, 1.05], [4, 'fresh', 6, 1.05], [6, 'mirror', 6, 1], [8, 'fresh', 5, 1], [4, 'mirror', 7, 1.2], [8, '', 9, 1.15], [4, 'both', 6, 1]];
   function rkLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { pads: 4, rev: 0, speed: 1, target: 4, lives: 3 };
+    if (w >= 5) { const [p, tw, t, sp] = TWISTS[i]; o.pads = p; o.target = t; o.speed = sp; if (tw) o.tw = tw; }
     if (w === 0) { o.target = 4 + i; o.speed = 1; }
     else if (w === 1) { o.target = 7 + Math.floor(i * 0.8); o.speed = Math.round((1.15 + i * 0.05) * 100) / 100; }
     else if (w === 2) { o.pads = 6; o.target = 5 + Math.floor(i * 0.7); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
     else if (w === 3) { o.rev = 1; o.target = 4 + Math.floor(i * 0.6); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
-    else { o.pads = i % 2 ? 6 : 4; o.rev = i % 3 === 2 ? 1 : 0; o.target = (o.rev ? 8 : 10) + Math.floor(i / 2); o.speed = Math.round((1.2 + i * 0.04) * 100) / 100; }
-    const extra = [o.pads === 6 ? T('six buttons', 'zes knoppen') : '', o.rev ? T('backwards', 'achterstevoren') : '', o.speed >= 1.3 ? T('fast', 'snel') : ''].filter(Boolean);
+    else if (w === 4) { o.pads = i % 2 ? 6 : 4; o.rev = i % 3 === 2 ? 1 : 0; o.target = (o.rev ? 8 : 10) + Math.floor(i / 2); o.speed = Math.round((1.2 + i * 0.04) * 100) / 100; }
+    const extra = [o.pads === 6 ? T('six buttons', 'zes knoppen') : o.pads === 8 ? T('eight buttons', 'acht knoppen') : '', o.rev ? T('backwards', 'achterstevoren') : '', o.tw === 'fresh' || o.tw === 'both' ? T('new every round', 'elke ronde nieuw') : '', o.tw === 'mirror' || o.tw === 'both' ? T('mirrored', 'gespiegeld') : '', o.speed >= 1.3 ? T('fast', 'snel') : ''].filter(Boolean);
     return {
       options: o,
       goal: T('Reach a sequence of ' + o.target, 'Haal een reeks van ' + o.target) + (extra.length ? ' · ' + extra.join(', ') : ''),
@@ -82,7 +104,8 @@
     id: 'sequence', name: T('Sequence', 'Reeks'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') }],
     tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
@@ -97,16 +120,16 @@
     ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
       <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D.</li><li>The daily challenge has the same sequence for everyone.</li></ul>
-      <p><b>Variants</b>: <b>6 buttons</b> (more colours and tones), <b>Backwards</b> (tap the sequence back from last to first) and <b>Fast</b> (everything goes at a higher tempo).</p>
+      <p><b>Variants</b>: <b>6 buttons</b> and <b>8 buttons</b> (more colours and tones), <b>Backwards</b> (tap the sequence back from last to first), <b>Fast</b> (everything goes at a higher tempo), <b>Fresh</b> (every round a whole new sequence, one longer), <b>Mirror</b> (tap the pad on the other side of the same row) and <b>Second chance</b> (one mistake is allowed).</p>
       <p>In the <b>levels</b> you need to reach a set length. You get three chances: after a mistake you see the same sequence again.</p>`, `<p>Kijk en luister: de vlakken lichten één voor één op. Tik daarna dezelfde reeks na. Elke ronde komt er één bij en gaat het iets sneller.</p>
       <ul><li>Eén fout en het is voorbij. Je score is de langste reeks die je foutloos nadeed.</li><li>Op een toetsenbord: 1 tot 4, of Q, W, A en S. Met zes knoppen: 1 tot 6, of Q, W, E, A, S en D.</li><li>De dagelijkse uitdaging heeft voor iedereen dezelfde reeks.</li></ul>
-      <p><b>Varianten</b>: <b>6 knoppen</b> (meer kleuren en tonen), <b>Achterstevoren</b> (tik de reeks van achter naar voren na) en <b>Snel</b> (alles gaat in een hoger tempo).</p>
+      <p><b>Varianten</b>: <b>6 knoppen</b> en <b>8 knoppen</b> (meer kleuren en tonen), <b>Achterstevoren</b> (tik de reeks van achter naar voren na), <b>Snel</b> (alles gaat in een hoger tempo), <b>Steeds nieuw</b> (elke ronde een hele nieuwe reeks, één langer), <b>Spiegel</b> (tik het vlak aan de andere kant van dezelfde rij) en <b>Tweede kans</b> (één fout mag).</p>
       <p>In de <b>levels</b> haal je een vaste lengte. Je hebt drie kansen: na een fout zie je dezelfde reeks nog een keer.</p>`),
     css,
     levels: {
-      count: 50,
+      count: 60,
       get: rkLevel,
-      worlds: [[T('Warm-up', 'Opwarmen'), 1], ['Tempo', 11], [T('Six Buttons', 'Zes knoppen'), 21], [T('Backwards', 'Achterstevoren'), 31], [T('Memory Master', 'Geheugenmeester'), 41]],
+      worlds: [[T('Warm-up', 'Opwarmen'), 1], ['Tempo', 11], [T('Six Buttons', 'Zes knoppen'), 21], [T('Backwards', 'Achterstevoren'), 31], [T('Memory Master', 'Geheugenmeester'), 41], [T('Twists', 'Kronkels'), 51]],
     },
     achievements: [
       { id: 'r10', name: T('Ten in a Row', 'Tien op een rij'), desc: T('Repeat a sequence of 10 without a mistake.', 'Doe een reeks van 10 foutloos na.'), icon: 'star', test: (e) => e.score >= 10 },
@@ -114,26 +137,34 @@
       { id: 'six12', name: T('Six Shooter', 'Zesklapper'), desc: T('Reach a sequence of 12 with six buttons.', 'Haal een reeks van 12 met zes knoppen.'), icon: 'starFill', test: (e) => e.data && e.data.pads === 6 && e.score >= 12 },
       { id: 'rev10', name: T('Rear-view Mirror', 'Achteruitkijker'), desc: T('Reach a sequence of 10 backwards.', 'Haal een reeks van 10 achterstevoren.'), icon: 'undo', test: (e) => e.data && e.data.rev && e.score >= 10 },
       { id: 'fast15', name: T('Lightning Memory', 'Bliksemgeheugen'), desc: T('Reach a sequence of 15 in Fast.', 'Haal een reeks van 15 bij Snel.'), icon: 'bolt', test: (e) => e.options && e.options.var === 'fast' && e.score >= 15 },
+      { id: 'eight10', name: T('Octopus', 'Octopus'), desc: T('Reach a sequence of 10 with eight buttons.', 'Haal een reeks van 10 met acht knoppen.'), icon: 'starFill', test: (e) => e.data && e.data.pads === 8 && e.score >= 10 },
+      { id: 'fresh8', name: T('Clean Slate', 'Schone lei'), desc: T('Reach a sequence of 8 in Fresh.', 'Haal een reeks van 8 bij Steeds nieuw.'), icon: 'sparkle', test: (e) => e.data && e.data.fresh && e.score >= 8 },
+      { id: 'mirror8', name: T('Looking Glass', 'Spiegelbeeld'), desc: T('Reach a sequence of 8 in Mirror.', 'Haal een reeks van 8 bij Spiegel.'), icon: 'undo', test: (e) => e.data && e.data.mirror && e.score >= 8 },
       { id: 'taps1000', name: T('Light Show', 'Lichtshow'), desc: T('Tap 1,000 pads correctly in total.', 'Tik in totaal 1.000 vlakken goed.'), icon: 'flame', test: () => App.records('sequence').get('stat:taps', 0) >= 1000 },
     ],
     mount(root, ctx) {
       const { h } = ctx;
-      const best = ctx.best('score') || 0;
       const lvl = ctx.mode === 'level';
       const opt = (k, d) => (ctx.locked && !(k in ctx.session.options) ? d : ctx.option(k, d));
       const variant = lvl ? 'level' : opt('var', 'classic');
-      const NP = lvl ? opt('pads', 4) : variant === 'six' ? 6 : 4;
+      const NP = lvl ? opt('pads', 4) : variant === 'six' ? 6 : variant === 'eight' ? 8 : 4;
       const rev = lvl ? !!opt('rev', 0) : variant === 'reverse';
       const tempo = lvl ? opt('speed', 1) : variant === 'fast' ? 1.6 : 1;
       const target = lvl ? opt('target', 8) : 0;
-      let lives = lvl ? opt('lives', 3) : ctx.tune('lives'), misses = 0, taps = 0;
+      const tw = lvl ? opt('tw', '') : variant;
+      // fresh: a whole new sequence every round; mirror: tap the pad on the other side of the row
+      const fresh = tw === 'fresh' || tw === 'both', mirror = tw === 'mirror' || tw === 'both';
+      // the new variants keep their own record, so the classic record means the same as before
+      const bestKey = ['eight', 'fresh', 'mirror', 'spare'].includes(variant) ? 'score:' + variant : 'score';
+      const best = ctx.best(bestKey) || 0;
+      let lives = lvl ? opt('lives', 3) : variant === 'spare' ? Math.max(2, ctx.tune('lives')) : ctx.tune('lives'), misses = 0, taps = 0;
       const tries = lvl || lives > 1; // chances in the bar: in levels, and in the Sandbox when it gives extra ones
-      const COLS = NP === 6 ? COLORS6 : COLORS, FRQ = NP === 6 ? FREQ6 : FREQ, KMAP = NP === 6 ? KEYS6 : KEYS;
+      const COLS = NP === 8 ? COLORS8 : NP === 6 ? COLORS6 : COLORS, FRQ = NP === 8 ? FREQ8 : NP === 6 ? FREQ6 : FREQ, KMAP = NP === 8 ? KEYS8 : NP === 6 ? KEYS6 : KEYS;
       const items = [{ key: 'l', label: T('Sequence', 'Reeks'), value: target ? '0/' + target : 0, hl: true }];
       if (tries) items.push({ key: 'k', label: T('Chances', 'Kansen'), value: '●'.repeat(lives) });
       if (!lvl) items.push({ key: 'b', label: T('Best', 'Record'), value: best || '–' });
       const bar = ctx.bar(items);
-      const msg = h('div', { class: 'g-msg' }, rev ? T('Tap Start. Then tap the sequence back in reverse.', 'Tik op Start. Daarna tik je de reeks achterstevoren na.') : T('Tap Start and watch closely.', 'Tik op Start en kijk goed.'));
+      const msg = h('div', { class: 'g-msg' }, rev ? T('Tap Start. Then tap the sequence back in reverse.', 'Tik op Start. Daarna tik je de reeks achterstevoren na.') : mirror ? T('Tap Start. Then tap each pad on the other side of its row.', 'Tik op Start. Daarna tik je steeds het vlak aan de andere kant van de rij.') : fresh ? T('Tap Start. Every round is a whole new sequence.', 'Tik op Start. Elke ronde is een hele nieuwe reeks.') : T('Tap Start and watch closely.', 'Tik op Start en kijk goed.'));
       const hub = h('div', { class: 'sq-hub go' }, h('div', null, h('b', null, 'Start'), h('span', null, T('tap here', 'tik hier'))));
       const pads = COLS.map((c, i) => {
         const b = h('button', { class: 'sq-pad', 'aria-label': T('Pad ', 'Vlak ') + (i + 1) });
@@ -141,9 +172,9 @@
         ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); press(i); });
         return b;
       });
-      const board = h('div', { class: 'sq' + (NP === 6 ? ' six' : '') }, pads, hub);
+      const board = h('div', { class: 'sq' + (NP === 6 ? ' six' : NP === 8 ? ' eight' : '') }, pads, hub);
       root.appendChild(bar);
-      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row sq-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['six', T('6 buttons', '6 knoppen')], ['reverse', T('Backwards', 'Achterstevoren')], ['fast', T('Fast', 'Snel')]], 'classic')));
+      if (!lvl && (!ctx.locked || 'var' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row sq-opts' }, ctx.optionSeg('var', [['classic', T('Classic', 'Klassiek')], ['six', T('6 buttons', '6 knoppen')], ['eight', T('8 buttons', '8 knoppen')], ['reverse', T('Backwards', 'Achterstevoren')], ['fast', T('Fast', 'Snel')], ['fresh', T('Fresh', 'Steeds nieuw')], ['mirror', T('Mirror', 'Spiegel')], ['spare', T('Second chance', 'Tweede kans')]], 'classic')));
       root.append(board, msg);
 
       const seq = [];
@@ -153,7 +184,7 @@
         const n = seq.length, fl = ctx.tune('flash'), r = ctx.tune('ramp'), t = tempo * ctx.tune('tempo');
         return { on: Math.max(Math.min(0.2, fl), fl - n * r) / t, gap: Math.max(0.07, 0.16 - n * r * 0.3125) / t };
       };
-      const expected = () => (rev ? seq[seq.length - 1 - pos] : seq[pos]);
+      const expected = () => { const i = rev ? seq[seq.length - 1 - pos] : seq[pos]; return mirror ? MIRROR[NP][i] : i; };
       const showLen = () => bar.set('l', target ? Math.min(done, target) + '/' + target : done);
 
       const setHub = (big, small, go) => { hub.className = 'sq-hub' + (go ? ' go' : ''); hub.replaceChildren(h('div', null, h('b', null, big), h('span', null, small))); };
@@ -162,7 +193,11 @@
       ctx.on(hub, 'click', () => { if (state === 'ready') { ctx.sfx.tap(); nextRound(); } });
 
       function nextRound(again) {
-        if (!again) do seq.push(ctx.rand(NP)); while (seq.length < ctx.tune('start'));
+        if (!again) {
+          const len = Math.max(seq.length + 1, ctx.tune('start'));
+          if (fresh) seq.length = 0;
+          while (seq.length < len) seq.push(ctx.rand(NP));
+        }
         pos = 0; state = 'show';
         board.classList.remove('sq-in');
         setHub(seq.length, T('watch', 'kijk'));
@@ -170,7 +205,7 @@
         const { on, gap } = timing();
         let t = 550;
         seq.forEach((i) => { ctx.timeout(() => light(i, on * 1000), t); t += (on + gap) * 1000; });
-        ctx.timeout(() => { state = 'input'; board.classList.add('sq-in'); setHub(seq.length, rev ? T('backwards', 'achteruit') : T('your turn', 'jouw beurt')); msg.textContent = rev ? T('Tap the sequence back in reverse.', 'Tik de reeks achterstevoren na.') : T('Tap the sequence back.', 'Tik de reeks na.'); }, t);
+        ctx.timeout(() => { state = 'input'; board.classList.add('sq-in'); setHub(seq.length, rev ? T('backwards', 'achteruit') : mirror ? T('mirrored', 'gespiegeld') : T('your turn', 'jouw beurt')); msg.textContent = rev ? T('Tap the sequence back in reverse.', 'Tik de reeks achterstevoren na.') : mirror ? T('Tap the mirrored pads.', 'Tik de gespiegelde vlakken.') : T('Tap the sequence back.', 'Tik de reeks na.'); }, t);
       }
 
       function press(i) {
@@ -220,7 +255,7 @@
         state = 'over';
         board.classList.remove('sq-in');
         ctx.setStat('taps', ctx.stat('taps', 0) + taps);
-        const data = { pads: NP, rev, misses };
+        const data = { pads: NP, rev, misses, fresh, mirror, var: variant };
         if (lvl) {
           setHub(done, won ? T('done', 'gehaald') : T('reached', 'bereikt'));
           return ctx.timeout(() => ctx.finish({
@@ -230,7 +265,7 @@
             stats: [[T('Sequence', 'Reeks'), done], [T('Mistakes', 'Fouten'), misses]],
           }), won ? 600 : 0);
         }
-        ctx.setBest('score', done, 'max');
+        ctx.setBest(bestKey, done, 'max');
         ctx.finish({
           win: done > 0, score: done, data,
           title: done > best && best ? T('New best', 'Nieuw record') : done ? T('Sequence of ' + done, 'Reeks van ' + done) : T('Better luck next time', 'Volgende keer beter'),

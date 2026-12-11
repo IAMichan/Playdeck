@@ -16,6 +16,17 @@ places to see what changed:
 
 ### Added
 
+- Sticker book (`#/stickers`, `js/core/collection.js` and `js/shell/stickers.js`): every game has a sticker in three
+  tiers: bronze for playing a round, silver for a win or a cleared level, gold for 10 wins (or 15 cleared levels in a
+  game with levels). Stickers come from the stats and level stars a profile already has, so returning players keep
+  what they earned, and a new game gets its sticker automatically. Collecting unlocks avatar frames and app colours
+  (cosmetic only, per profile, synced and backed up with the rest of the profile), and four achievements. A card on
+  the home screen and the profile shows the count and the next reward; the end screen names a new or better sticker
+  and celebrates an unlock. Rounds now return `stickers` from `App.progress.record` (see
+  [docs/game-contract.md](docs/game-contract.md#sticker-book)). The sticker code loads while idle after the start
+  (`App.loadStickers` in `js/core/loader.js`), so the startup stays within its 1104 kB budget; only the chosen colour
+  and frame are applied at the start (`js/core/profile.js`), and rounds finished before the code is in still earn their
+  stickers and are announced once it loads.
 - Board games can have a score and a daily challenge: `App.registerBoardGame` now takes `score`, `daily`, `duel` and
   `bestLabel`, plus `rules.points(state, seat)`. Rounds against the computer then finish with a score (records,
   leaderboards, duels, ghost duels via `ctx.live`), and the daily challenge and duels play straight against the

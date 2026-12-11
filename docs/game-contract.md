@@ -445,6 +445,27 @@ under `event:<YYYY-Www>`. Completed events and goals fill the **season** track (
 shown on the event screen and the profile; seasons give titles and badges only. The home screen shows the event card
 with a countdown to Monday; `#/event` has the details.
 
+## Sticker book
+
+Every game gets a sticker without doing anything (`js/core/collection.js`, `App.collection`): it is derived from
+`App.games`, the profile's stats and its level stars, so there is nothing to add to a game file. Tiers: **bronze**
+for a finished round, **silver** for a win (`ctx.finish({ win: true })`) or a cleared level, **gold** for 10 wins, or
+for 15 cleared levels (all of them, with fewer) in a game with `levels`. A game that never reports a win can only
+get bronze, so finish with `win` where winning makes sense. Players who played before get their stickers at once
+(backfill from the stats), without announcements.
+
+`App.progress.record` returns `stickers` (null when nothing changed): `{ got: [{ game, tier, was }], unlocks,
+count, total, next }`. The end screen shows it (`S.stickerLine` in `js/shell/results.js`); screens without an end
+screen of their own get a toast through `S.weekToast`. Sticker counts unlock cosmetic rewards only
+(`App.collection.UNLOCKS`): avatar frames (`.avatar.fr-<id>`) and app colours (`<html data-accent>`, which swaps
+`--hi`; every colour keeps its ink at 7:1 or more in light and dark). Four achievements count stickers, full category
+sets and gold. Stored per profile under `stickers` (`{ seen, n, frame, theme }`), so cloud sync and backups carry
+it. None of it is in the startup: `js/core/collection.js` and then `js/shell/stickers.js` with `css/stickers.css` (the
+screen `#/stickers`, the home card, the end-screen note) load while idle (`App.loadStickers()`), and only the chosen colour
+and frame are applied at the start (`App.profile.look` in `js/core/profile.js`). Check `App.collection` before using it.
+A round finished before it loaded has no `stickers` in its result; it still earns them (they come from the stats), and
+they are announced in a toast once the code is in (`App.collection.catchUp`).
+
 ## Weekly tasks, family leaderboard and share images
 
 - **Weekly tasks** (`App.progress.weeklyQuests`, `weekState` in `js/core/progress.js`): every Monday three tasks,

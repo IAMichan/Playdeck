@@ -156,6 +156,7 @@
     const p = App.profile.active(), PR = App.progress;
     const lv = PR.levelInfo(PR.stats().xp);
     const avatar = App.profile.avatar(p, 34);
+    App.profile.framed(avatar); // a frame from the sticker book (js/core/profile.js)
     avatar.setAttribute('aria-hidden', 'true');
     // named by its visible text (WCAG 2.5.3, label in name), "Your profile" as its description
     return h('button', { class: 'me-chip', onclick: () => S.go('#/profile'), title: T('Your profile', 'Je profiel') },
@@ -301,6 +302,7 @@
         todayCard(),
         h('div', { class: 'home-side' },
           S.eventCard ? S.eventCard() : null, // weekly event (js/shell/event.js)
+          S.stickerCard ? S.stickerCard() : null, // sticker book (js/shell/stickers.js, loaded while idle)
           S.lotwCard ? S.lotwCard() : null, // level of the week from the gallery (js/shell/votes.js)
           S.makerCard ? S.makerCard() : null, // your creations were played (js/shell/grow.js)
           turns ? h('button', { class: 'turn-alert', onclick: () => S.go('#/turns') }, S.art('bell', 'mt-art', '#F2C641'),

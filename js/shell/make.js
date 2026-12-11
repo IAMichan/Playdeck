@@ -723,6 +723,7 @@
       S.xpBar ? S.xpBar(prog) : null,
       lotw ? h('p', { class: 'sub lotw-note' }, icon('trophy'), T(`Level of the week: includes a bonus of +${PR.LOTW_XP} XP`, `Level van de week: inclusief een bonus van +${PR.LOTW_XP} XP`)) : null,
       prog.newAch && prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
+      S.stickerLine ? S.stickerLine(prog) : null, // sticker book (js/shell/results.js)
       rate,
       win && c.data && C.has(game) ? h('button', { class: 'linkish gw-remix', onclick: () => { close(); S.go('#/edit/' + C.remix(game, c.data, c.title).id); } }, icon('copy'), T('Make your own version', 'Maak je eigen versie')) : null,
       h('div', { class: 'actions' },
