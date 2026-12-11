@@ -1,6 +1,7 @@
 /* Tic-tac-toe: reference implementation of a board game via App.registerBoardGame.
-   Variants: 3×3 board (three in a row), 4×4 and 5×5 (four in a row), and the rules
-   Classic, Reverse (whoever makes a row loses) and Vanishing (your oldest piece disappears). */
+   Variants: 3×3 board (three in a row), 4×4 and 5×5 (four in a row), Ultimate (nine small boards, your move sends
+   the other player to a board), and the rules Classic, Reverse (whoever makes a row loses) and Vanishing (your oldest
+   piece disappears). */
 (function () {
   const T = App.T;
   const GEO = {};
@@ -37,19 +38,96 @@
   const cap = (s) => tn(s, 'cap'); // Vanishing: after this many moves it's a draw (40)
   const WORD = { 3: ['three', 'drie'], 4: ['four', 'vier'], 5: ['five', 'vijf'] };
 
+  /* ---------- Ultimate: nine small 3×3 boards on a big 3×3 board ----------
+     s.u = 1, s.b has 81 cells board by board (cell m = board * 9 + square), s.w[board] = null (open), 0/1 (won by that
+     player) or -1 (full without a winner), s.nx = the board the player to move must play in, or -1 for a free choice.
+     Playing square q sends the other player to board q; when that board is already decided, they may play in any open
+     board. Three won boards in a row win; when no open board is left, it's a draw. */
+  const UL = linesFor(3, 3);
+  const UW = [1.2, 1, 1.2, 1, 1.5, 1, 1.2, 1, 1.2]; // the centre board, then the corners, are worth most
+  function smallWinner(b, bi) {
+    const o = bi * 9;
+    for (const l of UL) { const v = b[o + l[0]]; if (v != null && b[o + l[1]] === v && b[o + l[2]] === v) return v; }
+    for (let i = 0; i < 9; i++) if (b[o + i] == null) return null;
+    return -1;
+  }
+  const metaLine = (s) => UL.find((l) => (s.w[l[0]] === 0 || s.w[l[0]] === 1) && s.w[l[1]] === s.w[l[0]] && s.w[l[2]] === s.w[l[0]]);
+  const ultimate = {
+    setup: (tune) => ({ n: 9, k: 3, rule: 'ultimate', u: 1, b: Array(81).fill(null), w: Array(9).fill(null), nx: -1, turn: 0, ply: 0, tn: tune }),
+    /** The boards the player to move may play in. */
+    open(s) {
+      if (metaLine(s)) return [];
+      if (s.nx >= 0 && s.w[s.nx] == null) return [s.nx];
+      const out = [];
+      for (let i = 0; i < 9; i++) if (s.w[i] == null) out.push(i);
+      return out;
+    },
+    moves(s) {
+      const out = [];
+      for (const bi of ultimate.open(s)) for (let q = 0; q < 9; q++) if (s.b[bi * 9 + q] == null) out.push(bi * 9 + q);
+      return out;
+    },
+    apply(s, m) {
+      const b = s.b.slice(), w = s.w.slice(), bi = Math.floor(m / 9), q = m % 9;
+      b[m] = s.turn;
+      w[bi] = smallWinner(b, bi);
+      const out = { n: 9, k: 3, rule: 'ultimate', u: 1, b, w, nx: w[q] == null ? q : -1, turn: 1 - s.turn, ply: (s.ply || 0) + 1 };
+      if (s.tn) out.tn = s.tn;
+      return out;
+    },
+    /** line: the three boards of the winning row. */
+    result(s) {
+      const l = metaLine(s);
+      if (l) return { winner: s.w[l[0]], line: l, boards: true };
+      return s.w.every((v) => v != null) ? { winner: -1 } : null;
+    },
+    evaluate(s, p) {
+      // how promising each board is for p: won 1, lost -1, dead 0, open: its own lines
+      const pv = s.w.map((v, bi) => {
+        if (v === p) return 1;
+        if (v === 1 - p) return -1;
+        if (v === -1) return 0;
+        let x = 0;
+        for (const l of UL) {
+          let mine = 0, theirs = 0;
+          for (const i of l) { const c = s.b[bi * 9 + i]; if (c === p) mine++; else if (c != null) theirs++; }
+          if (mine && theirs) continue;
+          x += (mine === 2 ? 0.25 : mine * 0.06) - (theirs === 2 ? 0.25 : theirs * 0.06);
+        }
+        return Math.max(-0.7, Math.min(0.7, x));
+      });
+      let v = 0;
+      pv.forEach((x, bi) => (v += x * UW[bi] * 20));
+      for (const l of UL) {
+        if (l.some((bi) => s.w[bi] === -1)) continue;
+        let mine = 0, theirs = 0, pot = 0;
+        for (const bi of l) { if (s.w[bi] === p) mine++; else if (s.w[bi] === 1 - p) theirs++; else pot += pv[bi]; }
+        if (mine && theirs) continue;
+        if (mine) v += mine === 2 ? 70 + Math.max(0, pot) * 60 : 10 + Math.max(0, pot) * 8;
+        if (theirs) v -= theirs === 2 ? 70 + Math.max(0, -pot) * 60 : 10 + Math.max(0, -pot) * 8;
+      }
+      // a free choice is worth something for whoever has it
+      if (s.nx < 0 || s.w[s.nx] != null) v += s.turn === p ? 8 : -8;
+      return v;
+    },
+  };
+
   const rules = {
     setup(rng, o) {
+      if (+(o && o.size) === 9) return ultimate.setup(tuneOf(o));
       const n = [3, 4, 5].includes(+(o && o.size)) ? +o.size : 3;
       const rule = ['classic', 'reverse', 'vanish'].includes(o && o.rule) ? o.rule : 'classic';
       const tune = tuneOf(o);
       return { n, k: n <= 3 ? 3 : Math.min(n, tune.row), rule, b: Array(n * n).fill(null), turn: 0, q: [[], []], ply: 0, tn: tune };
     },
     moves(s) {
+      if (s.u) return ultimate.moves(s);
       if (lineOf(s)) return [];
       if (s.rule === 'vanish' && s.ply >= cap(s)) return [];
       return s.b.map((v, i) => (v == null ? i : -1)).filter((i) => i >= 0);
     },
     apply(s, m) {
+      if (s.u) return ultimate.apply(s, m);
       const b = s.b.slice(), q = [(s.q || [[], []])[0].slice(), (s.q || [[], []])[1].slice()];
       if (s.rule === 'vanish') {
         if (q[s.turn].length >= (s.k || 3)) b[q[s.turn].shift()] = null;
@@ -61,12 +139,14 @@
       return out;
     },
     result(s) {
+      if (s.u) return ultimate.result(s);
       const l = lineOf(s);
       if (l) { const who = s.b[l[0]]; return { winner: s.rule === 'reverse' ? 1 - who : who, line: l }; }
       if (s.rule === 'vanish') return s.ply >= cap(s) ? { winner: -1 } : null;
       return s.b.every((v) => v != null) ? { winner: -1 } : null;
     },
     evaluate(s, p) {
+      if (s.u) return ultimate.evaluate(s, p);
       const g = geo(s);
       let v = 0;
       for (const l of linesFor(g.n, g.k)) {
@@ -139,14 +219,16 @@
   add(3, 3, 'vanish', '0', 'win'); add(2, 3, 'vanish', '1', 'win'); add(3, 3, 'vanish', '2', 'hold');
   add(3, 4, 'classic', '0', 'win'); add(3, 4, 'classic', '1', 'hold'); add(1, 4, 'reverse', '1', 'hold'); add(1, 4, 'vanish', '1', 'win'); add(2, 4, 'classic', '2', 'hold');
   add(2, 5, 'classic', '0', 'win'); add(2, 5, 'classic', '1', 'win'); add(1, 5, 'vanish', '1', 'win'); add(1, 5, 'reverse', '1', 'hold'); add(1, 5, 'vanish', '2', 'hold'); add(2, 5, 'classic', '2', 'hold');
+  // Ultimate (added later, at the end, so the levels before keep their number)
+  add(3, 9, 'classic', '0', 'win'); add(3, 9, 'classic', '1', 'win'); add(2, 9, 'classic', '1', 'hold'); add(2, 9, 'classic', '2', 'hold');
   const RULE_TXT = { classic: '', reverse: T(', reversed', ', omgekeerd'), vanish: T(', vanishing', ', verdwijnen') };
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const levels = {
     count: LV.length,
-    worlds: [[T('Playground', 'Speelplein'), 1], [T('Upside down', 'Omgekeerde wereld'), 11], [T('Vanishing acts', 'Goochelstukken'), 19], [T('Big board', 'Groot bord'), 27], [T('Grandmaster', 'Grootmeester'), 37]],
+    worlds: [[T('Playground', 'Speelplein'), 1], [T('Upside down', 'Omgekeerde wereld'), 11], [T('Vanishing acts', 'Goochelstukken'), 19], [T('Big board', 'Groot bord'), 27], [T('Grandmaster', 'Grootmeester'), 37], [T('Ultimate', 'Ultiem'), 46]],
     get(n) {
       const [size, rule, ai, need] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
-      const where = ' (' + size + '×' + size + RULE_TXT[rule] + ')';
+      const where = size === 9 ? T(' (Ultimate)', ' (Ultiem)') : ' (' + size + '×' + size + RULE_TXT[rule] + ')';
       if (need === 'win') return { options: { size, rule, ai }, goal: T('Beat the ' + AI_TXT[ai] + ' computer' + where, 'Win van de ' + AI_TXT[ai] + ' computer' + where) };
       return {
         options: { size, rule, ai },
@@ -173,20 +255,22 @@
   const game = App.registerBoardGame({
     id: 'tic-tac-toe', name: T('Tic-Tac-Toe', 'Boter, kaas en eieren'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the row length on big boards, the Vanishing draw, and the computer\'s mistakes and thinking time.', 'Zandbak: speel met de rij op grote borden, het gelijkspel bij Verdwijnen en de fouten en bedenktijd van de computer.') }, { by: 'IAMichan', date: '2026-12-11', what: T('New variant Ultimate: nine small boards, and your move decides where the other player goes. With its own levels and achievement.', 'Nieuwe variant Ultiem: negen kleine borden, en jouw zet bepaalt waar de ander moet spelen. Met eigen levels en prestatie.') }],
     desc: T('Three in a row. Against the computer or together.', 'Drie op een rij. Tegen de computer of samen.'),
-    tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed',
+    tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed ultimate ultiem super',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
     help: T(
       '<p>Take turns placing a cross or a circle. The first to get three in a row (horizontally, vertically or diagonally) wins.</p>'
       + '<h3>Variants</h3><ul><li><b>4×4 and 5×5</b>: a bigger board, and you need four in a row.</li>'
       + '<li><b>Reversed</b>: whoever makes a row first loses. Force the other player to make a row.</li>'
-      + '<li><b>Vanishing</b>: you have at most three pieces (four on bigger boards). Place another one and your oldest piece disappears; that piece is already blinking. After 40 moves it\'s a draw.</li></ul>'
+      + '<li><b>Vanishing</b>: you have at most three pieces (four on bigger boards). Place another one and your oldest piece disappears; that piece is already blinking. After 40 moves it\'s a draw.</li>'
+      + '<li><b>Ultimate</b>: nine small boards make up one big board. Win a small board with three in a row. The square you pick sends the other player to the matching small board: play the top right square and they must play in the top right board. If that board is already won or full, they may play in any open board. Win three small boards in a row to win the game. Ultimate always uses the classic rules.</li></ul>'
       + '<p>In the levels you play against an ever smarter computer. Against the hard computer, a draw often counts as a pass too.</p>',
       '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>'
         + '<h3>Varianten</h3><ul><li><b>4×4 en 5×5</b>: een groter bord, en je hebt vier op een rij nodig.</li>'
         + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
-        + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li></ul>'
+        + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li>'
+        + '<li><b>Ultiem</b>: negen kleine borden vormen samen een groot bord. Een klein bord win je met drie op een rij. Het vak dat je kiest, stuurt de ander naar het kleine bord op dezelfde plek: zet je rechtsboven, dan moet de ander in het bord rechtsboven spelen. Is dat bord al gewonnen of vol, dan mag de ander in elk open bord. Win drie kleine borden op een rij en je wint het spel. Ultiem speelt altijd met de klassieke regels.</li></ul>'
         + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
@@ -194,7 +278,7 @@
     ],
     players: { min: 2, max: 2 },
     options: [
-      { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5']], def: 3 },
+      { key: 'size', label: T('Board', 'Bord'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [9, T('Ultimate', 'Ultiem')]], def: 3 },
       { key: 'rule', label: T('Rules', 'Regels'), choices: [['classic', T('Classic', 'Klassiek')], ['reverse', T('Reversed', 'Omgekeerd')], ['vanish', T('Vanishing', 'Verdwijnen')]], def: 'classic' },
     ],
     levels,
@@ -206,6 +290,7 @@
       { id: 'reversed', name: T('Topsy-turvy', 'Andersom'), desc: T('Beat the computer in a game of Reversed.', 'Win een potje Omgekeerd van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'reverse') },
       { id: 'vanishing', name: T('Magician', 'Goochelaar'), desc: T('Beat the computer in a game of Vanishing.', 'Win een potje Verdwijnen van de computer.'), icon: 'bolt', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'vanish') },
       { id: 'lightning', name: T('Lightning', 'Bliksem'), desc: T('Beat the computer on your third move.', 'Win van de computer met je derde zet.'), icon: 'flame', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.myMoves === 3 && e.data.rule === 'classic') },
+      { id: 'ultimate', name: T('Board of boards', 'Bord der borden'), desc: T('Beat the computer at Ultimate.', 'Win een potje Ultiem van de computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.rule === 'ultimate') },
       { id: 'streak', name: T('Unbeatable', 'Onverslaanbaar'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'starFill', test: () => App.records('tic-tac-toe').get('stat:streak', 0) >= 5 },
     ],
     rules,
@@ -232,7 +317,21 @@
     .ttt .old svg { opacity: .42; animation: ttt-fade 1.4s ease-in-out infinite; }
     .ttt-rule { font-size: 13px; color: var(--muted); text-align: center; max-width: 420px; margin: -4px 0 4px; }
     @keyframes ttt-fade { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
-    @media (prefers-reduced-motion: reduce) { .ttt .win svg, .ttt .old svg { animation: none; } }
+    .ttt.u { grid-template-columns: repeat(3, 1fr) 5px repeat(3, 1fr) 5px repeat(3, 1fr); grid-template-rows: repeat(3, 1fr) 5px repeat(3, 1fr) 5px repeat(3, 1fr);
+      gap: 2px; width: min(100%, 460px); padding: 8px; }
+    .ttt.u button { border-width: 1.5px; border-radius: 5px; }
+    .ttt.u svg { width: 78%; height: 78%; }
+    .ttt.u button.act { background: var(--p-yellow); border-color: var(--ill-ink); }
+    .ttt.u.done button svg { opacity: .45; }
+    .ttt-big { display: grid; place-items: center; z-index: 1; pointer-events: none; border-radius: 8px; border: 2px solid var(--ill-ink);
+      background: color-mix(in srgb, var(--p-wood) 78%, transparent); }
+    .ttt-big[hidden] { display: none; }
+    .ttt-big svg { width: 84%; height: 84%; }
+    .ttt-big.draw { background: color-mix(in srgb, var(--p-wood-d) 70%, transparent); }
+    .ttt-big.draw::after { content: ""; width: 46%; height: 9%; border-radius: 4px; background: var(--ill-ink); opacity: .55; }
+    .ttt-big.win { background: color-mix(in srgb, var(--p-yellow) 85%, transparent); }
+    .ttt-big.win svg { animation: ttt-hop .9s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .ttt .win svg, .ttt .old svg, .ttt-big svg, .ttt-big.win svg, .ttt.u svg { animation: none; } }
     `,
     view: {
       mount(el, api) {
@@ -247,6 +346,7 @@
           + '<path d="M7.4 9.6a5.4 5.4 0 0 1 3.4-3" stroke="#fff" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>';
         const piece = (v) => { const s = api.ctx.svg(v === 0 ? X : O); s.setAttribute('stroke-width', '0'); return s; };
         final = null;
+        if (api.state.u) return mountUltimate(el, api, piece);
         const s0 = api.state, n = s0.n || 3;
         const board = h('div', { class: 'ttt board n' + n, style: { gridTemplateColumns: 'repeat(' + n + ', 1fr)' } });
         const cells = api.ctx.range(n * n).map((i) => { const b = h('button', { onclick: () => api.move(i), 'aria-label': T('square ', 'vak ') + (i + 1) }); board.appendChild(b); return b; });
@@ -277,6 +377,58 @@
       },
     },
   });
+
+  /* ---------- view of Ultimate: one 9×9 grid in reading order (so the arrow keys walk it), with the boards as
+     blocks of 3×3 and a big piece over every decided board ---------- */
+  const BOARD_NAME = [T('top left', 'linksboven'), T('top', 'boven'), T('top right', 'rechtsboven'), T('left', 'links'), T('centre', 'midden'), T('right', 'rechts'), T('bottom left', 'linksonder'), T('bottom', 'onder'), T('bottom right', 'rechtsonder')];
+  function mountUltimate(el, api, piece) {
+    const { h } = api.ctx;
+    const track = (i) => i + Math.floor(i / 3) + 1; // grid line of row or column i (0..8), with a gap track between the boards
+    const board = h('div', { class: 'ttt board u' });
+    const cells = Array(81);
+    for (let r = 0; r < 9; r++) for (let c = 0; c < 9; c++) {
+      const bi = Math.floor(r / 3) * 3 + Math.floor(c / 3), q = (r % 3) * 3 + (c % 3), m = bi * 9 + q;
+      const b = h('button', { class: 'ttt-c', onclick: () => api.move(m), style: { gridRow: String(track(r)), gridColumn: String(track(c)) } });
+      board.appendChild(b);
+      cells[m] = b;
+    }
+    const bigs = api.ctx.range(9).map((bi) => {
+      const d = h('div', { class: 'ttt-big', style: { gridRow: track(Math.floor(bi / 3) * 3) + ' / span 3', gridColumn: track((bi % 3) * 3) + ' / span 3' } });
+      board.appendChild(d);
+      return d;
+    });
+    const sub = h('p', { class: 'ttt-rule', 'aria-live': 'polite' });
+    el.appendChild(sub);
+    el.appendChild(board);
+    if (api.ctx.input) api.ctx.input.grid(board, '.ttt-c', { cols: 9, start: (list) => Math.max(0, list.findIndex((x) => !x.disabled)) });
+    return {
+      render(s, info) {
+        const res = info.result, line = res && res.line;
+        if (info.over) final = { s, info };
+        board.classList.toggle('done', !!line);
+        const open = info.over ? [] : ultimate.open(s);
+        const free = open.length > 1;
+        sub.textContent = info.over ? '' : free ? T('Play in any open board.', 'Speel in een open bord naar keuze.') : T('Play in the ' + BOARD_NAME[open[0]] + ' board.', 'Speel in het bord ' + BOARD_NAME[open[0]] + '.');
+        cells.forEach((c, m) => {
+          const v = s.b[m], bi = Math.floor(m / 9);
+          if (c._v !== v) { c.replaceChildren(v == null ? '' : piece(v)); c._v = v; }
+          if (v != null) c.firstChild.style.color = info.players[v].color;
+          const playable = v == null && open.includes(bi);
+          c.disabled = !playable || !info.myTurn;
+          c.classList.toggle('act', playable && !free);
+          c.setAttribute('aria-label', T('board ', 'bord ') + BOARD_NAME[bi] + T(', square ', ', vak ') + ((m % 9) + 1) + (v == null ? '' : v === 0 ? T(', cross', ', kruisje') : T(', circle', ', rondje')));
+        });
+        bigs.forEach((d, bi) => {
+          const w = s.w[bi];
+          d.hidden = w == null;
+          if (d._w !== w) { d.replaceChildren(w === 0 || w === 1 ? piece(w) : ''); d._w = w; }
+          if (w === 0 || w === 1) d.firstChild.style.color = info.players[w].color;
+          d.classList.toggle('draw', w === -1);
+          d.classList.toggle('win', !!line && line.includes(bi));
+        });
+      },
+    };
+  }
 
   /* Pass extra facts to the game on finish (levels and achievements read them as data). */
   const mount0 = game.mount;

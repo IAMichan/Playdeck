@@ -1,5 +1,6 @@
 /* Connect Four: standard 7 columns, 6 rows. Custom AI with iterative deepening (negamax + alpha-beta).
-   Variants: board size (7×6, 8×7, 5×5, 9×7) and five in a row. Width, height and line length live in the state. */
+   Variants: board size (7×6, 8×7, 5×5, 9×7), five in a row and Pop out (you may also push one of your own discs out of
+   the bottom row). Width, height, line length and s.pop live in the state. */
 (function () {
   const T = App.T;
   const GEOS = {};
@@ -55,6 +56,85 @@
     return s;
   }
 
+  /* ---------- Pop out ----------
+     A move is a column c (drop a disc) or -(c + 1) (push your own disc out of the bottom of column c; the discs above
+     slide down). After a pop both players can have a row at once: then the other player wins, because you gave them
+     theirs. A full rack is no draw, since you may still pop; with no move left, or after POP_CAP moves, it's a draw. */
+  const POP_CAP = 150;
+  const popOf = (m) => -m - 1;
+  function popMoves(g, b, p) {
+    const out = g.ORDER.filter((c) => b[c] == null);
+    for (const c of g.ORDER) if (b[(g.H - 1) * g.W + c] === p) out.push(-c - 1);
+    return out;
+  }
+  function popApply(g, b, m, p) {
+    const nb = b.slice();
+    if (m >= 0) { nb[dropRow(g, nb, m) * g.W + m] = p; return nb; }
+    const c = popOf(m);
+    for (let r = g.H - 1; r > 0; r--) nb[r * g.W + c] = nb[(r - 1) * g.W + c];
+    nb[c] = null;
+    return nb;
+  }
+  /** Who has a row: { line, owners: Set }. */
+  function rows(g, b) {
+    let line = null;
+    const owners = new Set();
+    for (const win of g.WINDOWS) {
+      const v = b[win[0]];
+      if (v == null || owners.has(v)) continue;
+      if (win.every((i) => b[i] === v)) { owners.add(v); if (!line) line = win; if (owners.size === 2) break; }
+    }
+    return { line, owners };
+  }
+  function popResult(s) {
+    const g = G(s), { owners } = rows(g, s.b);
+    if (owners.size) {
+      // both at once (only after a pop): whoever popped (the player not to move) loses
+      const winner = owners.size === 2 ? s.turn : [...owners][0];
+      return { winner, line: g.WINDOWS.find((win) => win.every((i) => s.b[i] === winner)) };
+    }
+    if ((s.ply || 0) >= POP_CAP || !popMoves(g, s.b, s.turn).length) return { winner: -1 };
+    return null;
+  }
+  /** Negamax over Pop out positions (immutable boards: pops shift whole columns). */
+  function popSearch(state, maxDepth, budget) {
+    const g = G(state), me = state.turn, t0 = performance.now();
+    let nodes = 0, aborted = false;
+    const term = (st, ply) => { const r = popResult(st); return r ? (r.winner === -1 ? 0 : r.winner === st.turn ? 100000 - ply : -100000 + ply) : null; };
+    function negamax(st, depth, alpha, beta, ply) {
+      if ((++nodes & 255) === 0 && performance.now() - t0 > budget) { aborted = true; return 0; }
+      const t = term(st, ply);
+      if (t != null) return t;
+      if (depth === 0) return evaluate(g, st.b, st.turn);
+      let best = -Infinity;
+      for (const m of popMoves(g, st.b, st.turn)) {
+        const v = -negamax({ b: popApply(g, st.b, m, st.turn), turn: 1 - st.turn, ply: st.ply + 1, w: st.w, h: st.h, k: st.k, pop: 1 }, depth - 1, -beta, -alpha, ply + 1);
+        if (aborted) return 0;
+        if (v > best) best = v;
+        if (v > alpha) alpha = v;
+        if (alpha >= beta) break;
+      }
+      return best;
+    }
+    let order = popMoves(g, state.b, me), bestMove = order[0];
+    const ply0 = state.ply || 0;
+    for (let d = 1; d <= maxDepth; d++) {
+      let alpha = -Infinity, bm = null;
+      const sc = {};
+      for (const m of order) {
+        const v = -negamax({ b: popApply(g, state.b, m, me), turn: 1 - me, ply: ply0 + 1, w: state.w, h: state.h, k: state.k, pop: 1 }, d - 1, -Infinity, -alpha, 1);
+        if (aborted) break;
+        sc[m] = v;
+        if (v > alpha) { alpha = v; bm = m; }
+      }
+      if (aborted || bm == null) break;
+      bestMove = bm;
+      order = order.slice().sort((x, y) => sc[y] - sc[x]);
+      if (Math.abs(alpha) >= 90000) break;
+    }
+    return bestMove;
+  }
+
   /* ---------- fast search on a mutable board ---------- */
   function search(state, maxDepth, budget) {
     const g = G(state), { W, N, ORDER, BY_CELL, K } = g;
@@ -104,23 +184,26 @@
   }
 
   /* ---------- levels ---------- */
-  // [board, line length, computer, extra] with extra: null, or { moves: n } = win within n own moves
+  // [board, line length, computer, extra, rule] with extra: null, or { moves: n } = win within n own moves
   const LV = [];
-  const add = (n, board, k, ai, extra) => { for (let i = 0; i < n; i++) LV.push([board, k, ai, extra || null]); };
+  const add = (n, board, k, ai, extra, rule) => { for (let i = 0; i < n; i++) LV.push([board, k, ai, extra || null, rule || 'drop']); };
   add(4, '76', '4', '0'); add(2, '55', '4', '0'); add(2, '76', '4', '0', { moves: 12 });
   add(4, '76', '4', '1'); add(2, '55', '4', '1'); add(2, '87', '4', '1');
   add(3, '87', '5', '0'); add(2, '97', '5', '0'); add(3, '87', '5', '1'); add(2, '97', '5', '1');
   add(2, '76', '4', '1', { moves: 14 }); add(2, '87', '4', '1', { moves: 14 }); add(2, '55', '4', '2'); add(2, '97', '5', '2');
   add(3, '76', '4', '2'); add(3, '87', '4', '2'); add(2, '87', '5', '2'); add(1, '97', '4', '2');
+  // Pop out (added later, at the end, so the levels before keep their number)
+  add(3, '76', '4', '0', null, 'pop'); add(3, '76', '4', '1', null, 'pop'); add(2, '87', '4', '1', null, 'pop'); add(2, '76', '4', '2', null, 'pop');
   const BNAME = { '76': '7×6', '87': '8×7', '55': '5×5', '97': '9×7' };
   const AI_TXT = { 0: T('easy', 'makkelijke'), 1: T('normal', 'normale'), 2: T('hard', 'moeilijke') };
   const levels = {
     count: LV.length,
-    worlds: [[T('First discs', 'Eerste schijven'), 1], [T('Rack work', 'Rekwerk'), 9], [T('Five in a row', 'Vijf op een rij'), 17], [T('Tempo and tactics', 'Tempo en tactiek'), 27], [T('Master of the rack', 'Meester van het rek'), 35]],
+    worlds: [[T('First discs', 'Eerste schijven'), 1], [T('Rack work', 'Rekwerk'), 9], [T('Five in a row', 'Vijf op een rij'), 17], [T('Tempo and tactics', 'Tempo en tactiek'), 27], [T('Master of the rack', 'Meester van het rek'), 35], [T('Pop out', 'Uitduwen'), 44]],
     get(n) {
-      const [board, k, ai, extra] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
+      const [board, k, ai, extra, rule] = LV[Math.max(0, Math.min(LV.length - 1, n - 1))];
       const opts = { board, line: k, ai };
-      const where = ' (' + BNAME[board] + (k === '5' ? T(', five in a row', ', vijf op een rij') : '') + ')';
+      if (rule === 'pop') opts.rule = 'pop';
+      const where = ' (' + BNAME[board] + (k === '5' ? T(', five in a row', ', vijf op een rij') : '') + (rule === 'pop' ? T(', pop out', ', uitduwen') : '') + ')';
       if (extra && extra.moves) {
         return {
           options: opts, goal: T('Beat the ' + AI_TXT[ai] + ' computer within ' + extra.moves + ' moves' + where, 'Win binnen ' + extra.moves + ' zetten van de ' + AI_TXT[ai] + ' computer' + where),
@@ -131,8 +214,8 @@
       }
       return {
         options: opts, goal: T('Beat the ' + AI_TXT[ai] + ' computer' + where, 'Win van de ' + AI_TXT[ai] + ' computer' + where),
-        stars: (r) => (r.hints ? 1 : r.data && r.data.myMoves <= (k === '5' ? 16 : 13) ? 3 : 2),
-        starsText: T('Three stars: win without Undo within ' + (k === '5' ? 16 : 13) + ' moves.', 'Drie sterren: win zonder Ongedaan binnen ' + (k === '5' ? 16 : 13) + ' zetten.'),
+        stars: (r) => (r.hints ? 1 : r.data && r.data.myMoves <= (k === '5' || rule === 'pop' ? 16 : 13) ? 3 : 2),
+        starsText: T('Three stars: win without Undo within ' + (k === '5' || rule === 'pop' ? 16 : 13) + ' moves.', 'Drie sterren: win zonder Ongedaan binnen ' + (k === '5' || rule === 'pop' ? 16 : 13) + ' zetten.'),
       };
     },
   };
@@ -144,10 +227,11 @@
     if (!final) return {};
     const { s, info } = final, r = info.result || {}, me = seatOf(info), g = G(s);
     const vsAI = info.players.some((p) => p.ai);
-    const mine = me == null ? 0 : s.b.filter((v) => v === me).length;
+    // with Pop out discs leave the rack again, so count the moves instead
+    const mine = me == null ? 0 : s.pop ? Math.ceil(((s.ply || 0) - me) / 2) : s.b.filter((v) => v === me).length;
     const line = r.line || [];
     const dirs = line.length > 1 ? line[1] - line[0] : 0;
-    const d = { vsAI, w: g.W, h: g.H, k: g.K, won: me != null && r.winner === me, draw: r.winner === -1, myMoves: mine, full: s.b.every((v) => v != null), diag: dirs === g.W + 1 || dirs === g.W - 1 };
+    const d = { vsAI, w: g.W, h: g.H, k: g.K, pop: !!s.pop, won: me != null && r.winner === me, draw: r.winner === -1, myMoves: mine, full: s.b.every((v) => v != null), diag: dirs === g.W + 1 || dirs === g.W - 1 };
     if (vsAI) ctx.setStat('streak', d.won ? ctx.stat('streak', 0) + 1 : 0);
     return d;
   }
@@ -155,27 +239,31 @@
   const game = App.registerBoardGame({
     id: 'four-in-a-row', name: T('Four in a Row', 'Vier op een rij'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the computer\'s mistakes and thinking time. Under the gear: how fast the discs drop.', 'Zandbak: speel met de fouten en bedenktijd van de computer. Onder het tandwiel: hoe snel de schijven vallen.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the computer\'s mistakes and thinking time. Under the gear: how fast the discs drop.', 'Zandbak: speel met de fouten en bedenktijd van de computer. Onder het tandwiel: hoe snel de schijven vallen.') }, { by: 'IAMichan', date: '2026-12-11', what: T('New variant Pop out: you may also push one of your own discs out of the bottom row. With its own levels and achievement.', 'Nieuwe variant Uitduwen: je mag ook een eigen schijf uit de onderste rij duwen. Met eigen levels en prestatie.') }],
     desc: T('Drop discs and get four in a row.', 'Laat schijven vallen en maak er vier op een rij.'),
-    tags: 'connect four 4 in a row op een rij',
+    tags: 'connect four 4 in a row op een rij pop out uitduwen',
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
     controls: [
       { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a column', 'Kies een kolom') },
       { keys: ['Enter', 'Space', 'Down'], pad: 'A', do: T('Drop your disc', 'Schijf laten vallen') },
+      { keys: ['P', 'Up'], pad: 'X', do: T('Pop out: push your disc out of the bottom', 'Uitduwen: duw je schijf er onderaan uit') },
     ],
     help: T(
       '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins.</p><p>Tap a column to drop your disc.</p>'
       + '<h3>Variants</h3><ul><li><b>Rack</b>: play on the classic 7×6 rack, a big 8×7 or 9×7 rack, or a small 5×5 rack that fills up fast.</li>'
-      + '<li><b>Five in a row</b>: you need five discs in a row. That takes more patience and works best on a big rack.</li></ul>'
+      + '<li><b>Five in a row</b>: you need five discs in a row. That takes more patience and works best on a big rack.</li>'
+      + '<li><b>Pop out</b>: instead of dropping a disc you may push one of your own discs out of the bottom row; the discs above it slide down one place. Tap the button under the column to pop your disc out. If a pop gives both players a row at once, the other player wins. A full rack is no draw here, because you can still pop; after 150 moves it is a draw.</li></ul>'
       + '<p>The levels also include speed challenges: win within a set number of moves.</p>',
       '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
         + '<h3>Varianten</h3><ul><li><b>Rek</b>: speel op het klassieke rek van 7×6, een groot rek van 8×7 of 9×7, of een klein rek van 5×5 waar alles snel vol zit.</li>'
-        + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li></ul>'
+        + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li>'
+        + '<li><b>Uitduwen</b>: in plaats van een schijf te laten vallen mag je een eigen schijf uit de onderste rij duwen; de schijven erboven zakken een plek. Tik op de knop onder de kolom om je schijf eruit te duwen. Krijgen door het uitduwen allebei de spelers tegelijk een rij, dan wint de ander. Een vol rek is hier geen gelijkspel, want je kunt nog uitduwen; na 150 zetten is het gelijkspel.</li></ul>'
         + '<p>In de levels zijn er ook snelheidsopdrachten: win binnen een aantal zetten.</p>'),
     players: { min: 2, max: 2 },
     options: [
       { key: 'board', label: T('Rack', 'Rek'), choices: [['76', '7×6'], ['87', '8×7'], ['97', '9×7'], ['55', '5×5']], def: '76' },
       { key: 'line', label: T('In a row', 'Op een rij'), choices: [['4', T('Four', 'Vier')], ['5', T('Five', 'Vijf')]], def: '4' },
+      { key: 'rule', label: T('Rules', 'Regels'), choices: [['drop', T('Classic', 'Klassiek')], ['pop', T('Pop out', 'Uitduwen')]], def: 'drop' },
     ],
     levels,
     tune: TUNE,
@@ -187,27 +275,35 @@
       { id: 'small', name: T('Tight squeeze', 'Krap behuisd'), desc: T('Beat the normal or hard computer on the 5×5 rack.', 'Win op het rek van 5×5 van de normale of moeilijke computer.'), icon: 'medal', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.w === 5 && String(e.options && e.options.ai) !== '0') },
       { id: 'master', name: T('Rack master', 'Rekmeester'), desc: T('Beat the hard computer.', 'Win van de moeilijke computer.'), icon: 'crown', test: (e) => !!(e.data && e.data.vsAI && e.data.won && String(e.options && e.options.ai) === '2') },
       { id: 'streak', name: T('Unstoppable', 'Niet te stoppen'), desc: T('Beat the computer five times in a row.', 'Win vijf keer op rij van de computer.'), icon: 'flag', test: () => App.records('four-in-a-row').get('stat:streak', 0) >= 5 },
+      { id: 'pop', name: T('Pop star', 'Uitduwer'), desc: T('Beat the computer at Pop out.', 'Win een potje Uitduwen van de computer.'), icon: 'restart', test: (e) => !!(e.data && e.data.vsAI && e.data.won && e.data.pop) },
       { id: 'full', name: T('To the brim', 'Tot de rand'), desc: T('Play a game until the rack is completely full.', 'Speel een potje tot het rek helemaal vol is.'), icon: 'clock', test: (e) => !!(e.data && e.data.full && e.data.draw) },
     ],
     rules: {
       setup(rng, o) {
         const bd = BOARDS[o && o.board] || BOARDS['76'];
         const k = String(o && o.line) === '5' ? 5 : 4;
-        return { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0, tn: tuneOf(o) };
+        const s = { w: bd[0], h: bd[1], k, b: Array(bd[0] * bd[1]).fill(null), turn: 0, tn: tuneOf(o) };
+        if (o && o.rule === 'pop') { s.pop = 1; s.ply = 0; }
+        return s;
       },
-      moves: (s) => { const g = G(s); return winLine(g, s.b) ? [] : g.ORDER.filter((c) => s.b[c] == null); },
-      apply: (s, c) => { const g = G(s), b = s.b.slice(); b[dropRow(g, b, c) * g.W + c] = s.turn; const o = { w: s.w, h: s.h, k: s.k, b, turn: 1 - s.turn }; if (s.tn) o.tn = s.tn; return o; },
-      result: (s) => { const l = winLine(G(s), s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
+      moves: (s) => { const g = G(s); if (s.pop) return popResult(s) ? [] : popMoves(g, s.b, s.turn); return winLine(g, s.b) ? [] : g.ORDER.filter((c) => s.b[c] == null); },
+      apply: (s, c) => {
+        const g = G(s);
+        if (s.pop) { const o = { w: s.w, h: s.h, k: s.k, b: popApply(g, s.b, c, s.turn), turn: 1 - s.turn, pop: 1, ply: (s.ply || 0) + 1 }; if (s.tn) o.tn = s.tn; return o; }
+        const b = s.b.slice(); b[dropRow(g, b, c) * g.W + c] = s.turn; const o = { w: s.w, h: s.h, k: s.k, b, turn: 1 - s.turn }; if (s.tn) o.tn = s.tn; return o;
+      },
+      result: (s) => { if (s.pop) return popResult(s); const l = winLine(G(s), s.b); return l ? { winner: s.b[l[0]], line: l } : s.b.every((v) => v != null) ? { winner: -1 } : null; },
       evaluate: (s, p) => evaluate(G(s), s.b, p),
       ai(s, level, rng) {
-        const ms = G(s).ORDER.filter((c) => s.b[c] == null);
+        const ms = s.pop ? popMoves(G(s), s.b, s.turn) : G(s).ORDER.filter((c) => s.b[c] == null);
         if (!ms.length) return null;
         // Sandbox: err scales the chance of a careless move, think the time budget (both 1 in the real game: same draws)
         const e = tn(s, 'err'), th = tn(s, 'think');
         if (e > 1 && rng.chance((e - 1) / 4)) return rng.pick(ms);
-        if (level === 0) return rng.chance(Math.min(1, 0.45 * e)) ? rng.pick(ms) : search(s, 2, 200 * th);
-        if (level === 1) return rng.chance(Math.min(1, 0.1 * e)) ? search(s, 2, 200 * th) : search(s, 4, 300 * th);
-        return search(s, 42, 560 * th);
+        const find = s.pop ? popSearch : search;
+        if (level === 0) return rng.chance(Math.min(1, 0.45 * e)) ? rng.pick(ms) : find(s, 2, 200 * th);
+        if (level === 1) return rng.chance(Math.min(1, 0.1 * e)) ? find(s, 2, 200 * th) : find(s, 4, 300 * th);
+        return find(s, 42, 560 * th);
       },
     },
     css: `
@@ -241,6 +337,13 @@
     @keyframes v4-win { 0%, 100% { transform: scale(1); } 50% { transform: scale(.9); } }
     .v4.wide { width: min(100%, 520px); }
     .v4-rule { font-size: 13px; color: var(--muted); text-align: center; margin: -4px 0 0; }
+    .v4-pops { display: grid; gap: 0; padding: 0 8px; margin-top: 14px; }
+    .v4-pop { justify-self: center; width: 86%; max-width: 46px; min-height: 30px; padding: 0; border-radius: 8px; border: 2px solid var(--ill-ink); background: var(--surface); color: var(--ink);
+      display: grid; place-items: center; cursor: pointer; }
+    .v4-pop svg { width: 18px; height: 18px; }
+    .v4-pop:disabled { opacity: .3; cursor: default; }
+    .v4-pop:not(:disabled):hover, .v4-pop.focus { background: var(--p-yellow); }
+    .v4-disc.popme { box-shadow: inset 0 0 0 2px var(--ill-ink), inset 0 0 0 6px rgba(0,0,0,.14), inset 0 0 0 7.5px rgba(255,255,255,.2), 0 0 0 3px var(--p-yellow); }
     @media (prefers-reduced-motion: reduce) { .v4-disc.win { animation: none; } }
     `,
     view: {
@@ -266,17 +369,32 @@
         });
         const s0 = api.state;
         if ((s0.k || 4) !== 4 || W !== 7 || H !== 6) el.appendChild(h('p', { class: 'v4-rule' }, T(W + '×' + H + ' rack' + ((s0.k || 4) === 5 ? ', five in a row wins.' : ', four in a row wins.'), 'Rek van ' + W + '×' + H + ((s0.k || 4) === 5 ? ', vijf op een rij wint.' : ', vier op een rij wint.'))));
-        el.appendChild(h('div', { class: 'v4' + (W > 7 ? ' wide' : '') }, head, grid));
+        if (s0.pop) el.appendChild(h('p', { class: 'v4-rule' }, T('Pop out: the buttons under the rack push your own disc out of the bottom row.', 'Uitduwen: met de knoppen onder het rek duw je een eigen schijf uit de onderste rij.')));
+        // Pop out: a button under every column (move -(c + 1))
+        const pops = s0.pop ? api.ctx.range(W).map((c) => {
+          const b = h('button', { class: 'v4-pop', 'aria-label': T('Pop out column ', 'Uitduwen kolom ') + (c + 1), onclick: () => api.move(-c - 1),
+            onpointerenter: () => { hover = c; paintHead(); }, onpointerleave: () => { if (hover === c) hover = -1; paintHead(); } });
+          b.appendChild(api.ctx.svg('<path d="M12 5v13M6 12l6 6 6-6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'));
+          return b;
+        }) : null;
+        const popRow = pops ? h('div', { class: 'v4-pops', style: { gridTemplateColumns: 'repeat(' + W + ', 1fr)' } }, pops) : null;
+        el.appendChild(h('div', { class: 'v4' + (W > 7 ? ' wide' : '') }, head, grid, popRow));
         api.ctx.keys((e) => {
           if (e.key === 'ArrowLeft') { focusCol = Math.max(0, focusCol - 1); hover = focusCol; paintHead(); }
           else if (e.key === 'ArrowRight') { focusCol = Math.min(W - 1, focusCol + 1); hover = focusCol; paintHead(); }
           else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') { if (e.target.tagName === 'BUTTON' && e.key !== 'ArrowDown') return; e.preventDefault(); api.move(focusCol); }
           else if (/^[1-9]$/.test(e.key) && +e.key <= W) api.move(+e.key - 1);
+          else if (pops && (e.key === 'p' || e.key === 'P' || e.key === 'ArrowUp')) { e.preventDefault(); api.move(-focusCol - 1); }
         });
         function paintHead() {
           const s = api.state, can = info0 && info0.myTurn;
           if (info0) { head.style.setProperty('--c', info0.players[s.turn].color); head.dataset.sym = s.turn; } // data-sym: colour-blind symbol (css/a11y.css)
           arrows.forEach((a, c) => a.classList.toggle('on', !!can && c === hover && s.b[c] == null));
+          if (pops) pops.forEach((b, c) => {
+            const own = s.b[(H - 1) * W + c] === s.turn, d = cols[c]._cells[H - 1].firstChild;
+            b.classList.toggle('focus', !!can && own && c === hover);
+            if (d) d.classList.toggle('popme', !!can && own && c === hover); // the disc a pop would push out
+          });
         }
         return {
           render(s, info) {
@@ -308,6 +426,7 @@
                 d.classList.toggle('dim', !!line && !line.includes(i));
               }
             }
+            if (pops) pops.forEach((b, c) => (b.disabled = !info.myTurn || s.b[(H - 1) * W + c] !== s.turn));
             lastB = s.b.slice();
             paintHead();
           },
