@@ -154,7 +154,7 @@
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }, { by: 'IAMichan', date: '2026-12-11', what: T('The cards no longer show through the game menu and dialogs.', 'De kaarten schijnen niet meer door het spelmenu en vensters heen.') }],
     tutorial: {
       options: { kind: 'klondike', draw: 1 },
       seed: 2026,
