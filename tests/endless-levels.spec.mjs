@@ -65,7 +65,7 @@ test('snake: the map, the bar and the routes keep going after level 60', async (
   await expect(page.locator('.lv-tile', { hasText: /^80/ })).toHaveClass(/locked/);
   await expect(page.locator('.lv-tile', { hasText: /^90/ })).toHaveClass(/locked/); // the chapter after yours, locked
   await expect(page.locator('.lv-tile', { hasText: /^91/ })).toHaveCount(0); // and no further
-  await page.locator('.lv-tile.cur').click();
+  await page.locator('.lv-tile.cur').dispatchEvent('click'); // the current tile pulses, so it is never "stable"
   await expect(page.locator('.mode-banner.level')).toContainText(/Level 74 · (endless|eindeloos) 14/);
   // a locked endless level sends you back to the map
   await page.goto('./#/snake/level/200');
