@@ -141,11 +141,11 @@
     },
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T(`Best ${v}`, `Record ${v}`) : null; },
     controls: [
-      { keys: ['Left', 'Right', 'A', 'D'], pad: 'dpad', do: T('Turn', 'Draaien') },
-      { keys: ['Up', 'W'], pad: 'dpad', do: T('Thrust', 'Gas geven') },
+      { keys: ['Left', 'Right', 'A', 'D'], pad: 'dpad', touch: T('Drag on the left half', 'Sleep op de linkerhelft'), do: T('Turn', 'Draaien') },
+      { keys: ['Up', 'W'], pad: 'dpad', touch: T('Drag further on the left half', 'Sleep verder op de linkerhelft'), do: T('Thrust', 'Gas geven') },
       { keys: ['Down', 'S'], pad: 'dpad', do: T('Brake', 'Remmen') },
-      { keys: 'Space', pad: 'A', do: T('Fire (hold to keep firing)', 'Vuren (vasthouden om te blijven vuren)') },
-      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
+      { keys: 'Space', pad: 'A', touch: T('Hold the right half', 'Houd de rechterhelft ingedrukt'), do: T('Fire (hold to keep firing)', 'Vuren (vasthouden om te blijven vuren)') },
+      { keys: 'P', pad: 'X', touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Fly your little rocket through a field of drifting rocks and blast them to gravel. A big rock breaks into two medium ones, a medium one into two small ones. Clear every rock and the next wave comes in: more rocks, and faster.</p>
       <ul><li><b>Phone</b>: put your left thumb anywhere on the left half and drag. The rocket turns that way, and the further you drag, the harder it thrusts. Hold your right thumb anywhere on the right half to fire.</li><li><b>Keyboard</b>: arrows or WASD to turn and thrust, down to brake, Space to fire, P to pause.</li><li>The rocket and the rocks wrap around the edges of the screen.</li><li>Quick hits in a row build a <b>combo</b>: up to five times the points.</li><li>Now and then a rock leaves a power-up behind: a <b>shield</b>, <b>triple shot</b> or <b>rapid fire</b>. Fly through it or shoot it to pick it up.</li><li>From wave 3 a <b>saucer</b> drops by now and then and shoots at you. It is worth 500 points.</li><li>You have 3 rockets and get an extra one at 10,000, 30,000 and 60,000 points, and so on (5 at most).</li><li>In the <b>levels</b> you clear a set number of waves. Some rocks are <b>armoured</b>: metal bands show the hits they still take. At the end of every world waits a <b>boss rock</b>.</li></ul>

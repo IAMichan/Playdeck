@@ -119,8 +119,8 @@
     icon: '<circle cx="9" cy="15" r="5"/><path d="M4.5 13.5c3 1 6 1 9 0M9 10c-1.5 2-1.5 8 0 10"/><path d="M14 6h7M15 6l1 4h3l1-4M21 3v8"/>',
     art: ART,
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Aim', 'Richten') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Hold to charge, let go to shoot', 'Vasthouden om op te laden, loslaten om te gooien') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Touch and pull down', 'Druk en trek naar beneden'), do: T('Aim', 'Richten') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Pull further, then let go', 'Verder trekken, dan loslaten'), do: T('Hold to charge, let go to shoot', 'Vasthouden om op te laden, loslaten om te gooien') },
     ],
     help: T(`<p>Score as many points as you can in <b>60 seconds</b>.</p>
       <ul><li><b>Slingshot</b>: put your finger down anywhere (best: high up on the court) and pull down and away from the basket, like a slingshot. Let go to throw. The further you pull, the harder the throw.</li>

@@ -426,7 +426,7 @@
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Change the square', 'Vak wisselen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a square', 'Tik op een vak'), do: T('Change the square', 'Vak wisselen') },
     ],
     help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
       <li>Never more than two identical circles next to or below each other.</li>

@@ -151,9 +151,9 @@
     art,
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between the dice and the score rows', 'Tussen de stenen en de scorerijen bewegen') },
-      { keys: 'Enter', pad: 'A', do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
-      { keys: '1-5', do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
-      { keys: ['R', 'Space'], pad: 'X', do: T('Roll', 'Gooien') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a die or a score row', 'Tik op een steen of een scorerij'), do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
+      { keys: '1-5', touch: T('Tap a die', 'Tik op een steen'), do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
+      { keys: ['R', 'Space'], pad: 'X', touch: T('Tap Roll', 'Tik op Gooi'), do: T('Roll', 'Gooien') },
     ],
     help: T(
       `<p>Each turn you roll five dice up to <b>three times</b>. Tap a die (or press 1–5) to <b>hold</b> it; held dice stay put on the next roll. Then pick one open row on the score sheet. Every row is used exactly once, so after 13 turns the game is over.</p>

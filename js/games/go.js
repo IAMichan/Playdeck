@@ -697,9 +697,9 @@
         + '<p>Laat op elk moment de <b>gebiedsschatting</b> van de computer zien; het gele stipje is de laatste zet. Levels 1 tot 12 zijn puzzels.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a point', 'Kies een punt') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place a stone, or mark a group dead', 'Leg een steen, of markeer een groep als dood') },
-      { keys: 'P', pad: 'Y', do: T('Pass', 'Passen') },
-      { keys: 'T', pad: 'X', do: T('Show or hide the territory estimate', 'Gebiedsschatting tonen of verbergen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a point (twice on big boards)', 'Tik op een punt (2× op groot bord)'), do: T('Place a stone, or mark a group dead', 'Leg een steen, of markeer een groep als dood') },
+      { keys: 'P', pad: 'Y', touch: T('Tap Pass', 'Tik op Passen'), do: T('Pass', 'Passen') },
+      { keys: 'T', pad: 'X', touch: T('Tap the Territory switch', 'Tik op de schakelaar Gebied'), do: T('Show or hide the territory estimate', 'Gebiedsschatting tonen of verbergen') },
     ],
     players: { min: 2, max: 2 },
     options: [

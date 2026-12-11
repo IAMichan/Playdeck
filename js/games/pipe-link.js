@@ -224,11 +224,11 @@
       <p><b>Hint</b> draait één tegel goed en pint hem vast, maar kost tijd. In de <b>levels</b> groeit het bord van 4×4 naar 9×9, en aan het eind lopen de randen rond; wees snel voor drie sterren.</p>`),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a tile', 'Kies een tegel') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Turn clockwise', 'Met de klok mee draaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a tile', 'Tik op een tegel'), do: T('Turn clockwise', 'Met de klok mee draaien') },
       { keys: 'X', pad: 'X', do: T('Turn back (anticlockwise)', 'Terugdraaien (tegen de klok in)') },
-      { keys: 'F', pad: 'Y', do: T('Pin or unpin the tile', 'Tegel vastpinnen of losmaken') },
-      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'F', pad: 'Y', touch: T('Tap and hold a tile', 'Tik en houd een tegel vast'), do: T('Pin or unpin the tile', 'Tegel vastpinnen of losmaken') },
+      { keys: 'Ctrl+Z', pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
+      { keys: 'H', pad: 'RB', touch: T('Tap the Hint button', 'Tik op Hint'), do: T('Hint', 'Hint') },
     ],
     tutorial: {
       options: { lvl: 'easy' },

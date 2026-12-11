@@ -362,7 +362,7 @@
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M3.5 12h17M12 3.5V12"/><path d="M14.5 16.2h3M16 14.7l1.5 1.5-1.5 1.5"/>',
     bestLabel: (rec) => { const v = rec.get('rec:size=4', null) ?? rec.get('rec:size=3', null); return v != null ? T(v + (v === 1 ? ' move' : ' moves'), v + ' zetten') : null; },
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Slide a tile into the gap', 'Tegel in het gat schuiven') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Tap a tile', 'Tik op een tegel'), do: T('Slide a tile into the gap', 'Tegel in het gat schuiven') },
     ],
     help: T(`<p>Put the tiles in order from 1 at the top left to the highest number, with the empty space at the bottom right.</p>
       <h3>Controls</h3><ul><li>Tap a tile in the same row or column as the empty space: all the tiles in between slide along.</li>

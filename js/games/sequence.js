@@ -124,8 +124,8 @@
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('sequence of ' + v, 'reeks van ' + v) : null; },
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a button', 'Kies een knop') },
-      { keys: 'Enter', pad: 'A', do: T('Press it', 'Indrukken') },
-      { keys: 'Space', do: T('Next round', 'Volgende ronde') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a pad', 'Tik op een vlak'), do: T('Press a button', 'Knop indrukken') },
+      { keys: 'Space', touch: T('Tap Start in the middle', 'Tik op Start in het midden'), do: T('Next round', 'Volgende ronde') },
     ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
       <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D.</li><li>The daily challenge has the same sequence for everyone.</li></ul>

@@ -372,7 +372,7 @@
     icon: '<circle cx="11" cy="14" r="5"/><path d="M11 9V6M6 6h10M16 14h4M18 12v4"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     controls: [
-      { keys: ['Space', 'Up', 'W'], pad: 'A', do: T('Flap', 'Fladderen') },
+      { keys: ['Space', 'Up', 'W'], pad: 'A', touch: T('Tap', 'Tikken'), do: T('Flap', 'Fladderen') },
     ],
     help: T(`<p>Tap (or press space) to give your copter a little boost upward. Let go and it drops. Fly through the gaps between the posts without touching anything.</p>
       <ul><li>Every gap you pass is worth 1 point.</li><li>Grab the <b>stars</b> for 2 extra points.</li><li>The further you get, the narrower the gaps and the faster the wind.</li></ul>

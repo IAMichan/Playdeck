@@ -658,8 +658,8 @@
     icon: '<circle cx="8" cy="15" r="4.5"/><path d="M8 19.5v1.5M11 12.5l7-7"/><path d="M16 3.5l4.5 4.5"/>',
     bestLabel: (rec) => { const v = rec.get('best:height', null); return v ? T('Best ', 'Record ') + v + ' m' : null; },
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Swing the plunger', 'De ontstopper zwaaien') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Start or carry on', 'Starten of verder gaan') },
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', touch: T('Drag anywhere', 'Sleep ergens over het scherm'), do: T('Swing the plunger', 'De ontstopper zwaaien') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap the screen', 'Tik op het scherm'), do: T('Start or carry on', 'Starten of verder gaan') },
     ],
     help: T(`<p>Your robot has no legs, only a wheel and an arm with a plunger. Move the mouse, or drag your finger anywhere on the screen: the plunger moves along with it, around the robot. Push it against the junk to lift yourself, hook it over edges to pull yourself up, and swing to fling yourself forward.</p>
       <p>Reach the golden platform at the top. It's tricky and falling is part of the fun, so take a breath and try again.</p>

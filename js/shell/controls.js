@@ -16,16 +16,19 @@
 
   App.injectCss('controls', `
   .ctl-help { margin-top: 4px; }
-  .ctl { display: grid; grid-template-columns: max-content max-content 1fr; gap: 7px 10px; align-items: center; font-size: 14px; color: var(--ink-2, var(--ink)); }
-  .ctl-k, .ctl-p { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .ctl-help .seg { margin-bottom: 6px; }
+  .ctl-help .seg svg { width: 17px; height: 17px; flex: none; }
+  .ctl-row { display: grid; grid-template-columns: minmax(7em, 2fr) 3fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; font-weight: 650; }
+  .ctl-row:first-child { border: 0; }
+  .ctl-do { color: var(--ink); }
+  .ctl-in { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .ctl-or { color: var(--muted); font-size: 12px; }
-  .ctl kbd, .ctl .pad { font: 800 12.5px/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 2px solid var(--edge, var(--ink));
-    border-bottom-width: 4px; border-radius: 8px; min-width: 26px; height: 26px; padding: 0 7px; display: inline-grid; place-items: center; white-space: nowrap; }
-  .ctl .pad { background: var(--surface-2, var(--surface)); }
-  .ctl .pad.round { border-radius: 50%; padding: 0; width: 26px; }
+  .ctl kbd, .ctl-pad { font: 800 12.5px/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 2px solid var(--edge, var(--ink));
+    border-bottom-width: 4px; border-radius: 6px; min-width: 28px; height: 28px; padding: 0 8px; display: inline-grid; place-items: center; white-space: nowrap; box-sizing: border-box; }
+  .ctl-pad { border-radius: 99px; background: var(--surface-2, var(--surface)); }
+  .ctl .round { padding: 0; width: 28px; }
   .gm-list { display: grid; gap: 10px; margin-top: 14px; }
   .gm-list .btn { justify-content: flex-start; }
-  @media (max-width: 380px) { .ctl { grid-template-columns: max-content 1fr; } .ctl-p { display: none; } }
   `);
 
   /* ---------- the Controls section in the help ---------- */
@@ -33,27 +36,40 @@
     up: '↑', down: '↓', left: '←', right: '→' });
   const PAD_LABEL = () => ({ dpad: T('D-pad', 'D-pad'), stick: T('Stick', 'Stick') });
   const kbd = (k) => h('kbd', null, KEY_LABEL()[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k));
-  const padChip = (p) => h('span', { class: 'pad' + (/^[ABXY]$/.test(p) ? ' round' : ''), title: T('Controller', 'Controller') }, PAD_LABEL()[p] || p);
+  const padChip = (p) => h('span', { class: 'ctl-pad' + (/^[ABXY]$/.test(p) ? ' round' : '') }, PAD_LABEL()[p] || p);
   const list = (items, make) => [].concat(items || []).flatMap((x, i) => (i ? [h('span', { class: 'ctl-or' }, '/'), make(x)] : [make(x)]));
-  const row = (c) => [h('span', { class: 'ctl-k' }, list(c.keys, kbd)), h('span', { class: 'ctl-p' }, list(c.pad, padChip)), h('span', { class: 'ctl-do' }, c.do)];
+  const DEVICES = () => [['k', 'keyboard', T('Keyboard', 'Toetsenbord')], ['p', 'gamepad', 'Controller'], ['t', 'phone', T('Touch', 'Aanraken')]];
+  const cell = (k, c) => (k === 'k' ? list(c.keys, kbd) : k === 'p' ? list(c.pad, padChip) : c.touch ? [c.touch] : []);
+  // the device the help opens on: the one picked before, else the controller just used, else a touch screen, else the keyboard
+  const guess = (ks) => [App.store.get('ctlDevice', null), I.lastSource === 'pad' && 'p', matchMedia('(pointer: coarse)').matches && 't', 'k'].find((k) => ks.includes(k)) || ks[0];
 
   /** The rows a game shows: its own `controls`, otherwise the general ones, plus Undo/Hint and the game menu. */
   S.controlsFor = function (game) {
     const own = Array.isArray(game.controls) ? game.controls : null;
     const rows = own ? own.slice() : [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
-      { keys: 'Enter', pad: 'A', do: T('Press the button', 'Knop indrukken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap', 'Tikken'), do: T('Press the button', 'Knop indrukken') },
     ];
     const pads = new Set(rows.flatMap((c) => [].concat(c.pad || [])));
     const stage = S.current && S.current() && S.current().game === game ? document.querySelector('.game-main .stage') : null;
     // the game's own buttons, or the shell's Undo and Hint in the top bar (contract fields undo and hints, js/shell/assist.js)
-    if (!pads.has('LB') && (game.undo || (stage && stage.querySelector('[data-icon="undo"]')))) rows.push({ pad: 'LB', do: T('Undo', 'Ongedaan maken') });
-    if (!pads.has('RB') && (game.hints || (stage && stage.querySelector('[data-icon="bulb"]')))) rows.push({ pad: 'RB', do: T('Hint', 'Hint') });
+    if (!pads.has('LB') && (game.undo || (stage && stage.querySelector('[data-icon="undo"]')))) rows.push({ pad: 'LB', touch: T('Undo button', 'Knop Ongedaan'), do: T('Undo', 'Ongedaan maken') });
+    if (!pads.has('RB') && (game.hints || (stage && stage.querySelector('[data-icon="bulb"]')))) rows.push({ pad: 'RB', touch: T('Hint button', 'Hintknop'), do: T('Hint', 'Hint') });
     rows.push({ keys: 'Esc', pad: ['Start', 'B'], do: T('Game menu', 'Spelmenu') });
     return rows;
   };
   S.controlsHelp = function (game) {
-    return h('div', { class: 'help ctl-help' }, h('h3', null, T('Controls', 'Besturing')), h('div', { class: 'ctl' }, S.controlsFor(game).map(row)));
+    const rows = S.controlsFor(game);
+    const own = Array.isArray(game.controls) ? game.controls : null;
+    // Touch only once the game says how its own controls work on a touch screen
+    const devs = DEVICES().filter(([k]) => (k === 't' ? !own || own.some((c) => c.touch) : rows.some((c) => cell(k, c).length)));
+    const box = h('div', { class: 'ctl', role: 'tabpanel' });
+    const show = (k) => box.replaceChildren(...rows.filter((c) => cell(k, c).length).map((c) =>
+      h('div', { class: 'ctl-row' }, h('span', { class: 'ctl-do' }, c.do), h('span', { class: 'ctl-in' }, cell(k, c)))));
+    const first = guess(devs.map((d) => d[0]));
+    show(first);
+    return h('div', { class: 'help ctl-help' }, h('h3', null, T('Controls', 'Besturing')),
+      devs.length > 1 ? S.tabs(devs.map(([k, ic, name]) => [k, [icon(ic), name]]), first, (k) => { App.store.set('ctlDevice', k); show(k); }, T('Controls for', 'Besturing voor')) : null, box);
   };
 
   /* ---------- the game menu (Escape, B or Start in a game) ---------- */

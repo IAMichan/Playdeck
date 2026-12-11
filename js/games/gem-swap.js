@@ -145,8 +145,8 @@
     bestLabel: (rec) => { const v = rec.get('best:moves', null); return v != null ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move the cursor', 'Cursor verplaatsen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick up the gem; the next arrow swaps it', 'Steen oppakken; de volgende pijl wisselt hem') },
-      { keys: 'Shift+Arrows', do: T('Swap right away', 'Meteen wisselen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a gem, then a neighbour', 'Tik op een steen, dan op een buur'), do: T('Pick up the gem; the next arrow swaps it', 'Steen oppakken; de volgende pijl wisselt hem') },
+      { keys: 'Shift+Arrows', touch: T('Swipe a gem', 'Veeg een steen'), do: T('Swap right away', 'Meteen wisselen') },
     ],
     help: T(`<p>Swap two neighbouring gems by swiping, or by tapping one gem and then the other. A swap only counts when it makes a row or column of <b>three or more</b> of the same gem.</p>
       <p>Matched gems disappear, the rest fall down and new gems drop in. Chain reactions score more and more points.</p>

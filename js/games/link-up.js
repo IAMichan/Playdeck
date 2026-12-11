@@ -462,9 +462,9 @@
     })(),
     bestLabel: (rec) => { const v = rec.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Move, or draw the line', 'Bewegen, of de lijn trekken') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Start or finish a line', 'Lijn beginnen of afmaken') },
-      { keys: 'Esc', do: T('Stop drawing', 'Stoppen met tekenen') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move, or draw the line', 'Bewegen, of de lijn trekken') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Touch a dot, then let go', 'Stip aanraken, dan loslaten'), do: T('Start or finish a line', 'Lijn beginnen of afmaken') },
+      { keys: 'Esc', touch: T('Let go', 'Loslaten'), do: T('Stop drawing', 'Stoppen met tekenen') },
     ],
     help: T(`<p>Every coloured dot has a twin with the same number. Drag from a dot to draw a line through neighbouring cells (up, down, left or right) to its twin.</p>
       <ul><li>Lines can't cross. Draw over another line and you cut it; back off and it comes back.</li>

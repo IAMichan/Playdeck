@@ -182,10 +182,11 @@ keyboard works with a controller.
   made with `ctx.btn(…, 'undo' | 'bulb')`, and in games without arrow keys of their own the arrows move the focus
   between buttons.
 - Nothing reacts while a field has focus or a dialog is open.
-- `controls`: one row per control, `{ keys, pad, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
+- `controls`: one row per control, `{ keys, pad, touch, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
   `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Start`, `Select`), `do` says what it does. A pad button in a row presses
-  that row's first key (or, with as many buttons as keys, each button its own key). Without `controls` the help shows
-  general controls.
+  that row's first key (or, with as many buttons as keys, each button its own key). `touch` is a short text for phones
+  and tablets (for example `T('Drag', 'Sleep')`, at most 48 characters); a row may have only `touch`. The help shows a Touch tab once a row
+  has one. Without `controls` the help shows general controls.
 
 ## Tune: feel settings and the Sandbox
 

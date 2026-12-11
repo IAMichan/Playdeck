@@ -265,7 +265,7 @@
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Toggle the light', 'Lamp omzetten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a light', 'Tik op een lamp'), do: T('Toggle the light', 'Lamp omzetten') },
     ],
     help: T(`<p>Tap a light to toggle it and the lights above, below, left and right of it. Turn all the lights off in as few moves as possible.</p>
       <h3>Variants</h3><ul>

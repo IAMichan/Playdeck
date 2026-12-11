@@ -394,8 +394,8 @@
     bestLabel: (rec) => { const v = rec.get('best:cash', null); return v ? T('Best €', 'Record €') + App.fmtNum(v) : null; },
     controls: [
       { keys: ['Tab', 'Arrows'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Press the button', 'Op de knop drukken') },
-      { keys: 'O', pad: 'Y', do: T('Open for the day', 'Open de zaak voor vandaag') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a button', 'Tik op een knop'), do: T('Press the button', 'Op de knop drukken') },
+      { keys: 'O', pad: 'Y', touch: T('Tap the Open for day button', 'Tik op Open voor dag'), do: T('Open for the day', 'Open de zaak voor vandaag') },
     ],
     help: T(`<p>You start with one lemonade stand and a little cash. The season lasts <b>20 days</b>; the cash you have at the end is your score. Reach the goal to win.</p>
       <p>Every morning you see today's <b>weather and news</b>, plus the next two days. Lemonade and ice cream sell best in the sun, fries and pizza when it rains.</p>

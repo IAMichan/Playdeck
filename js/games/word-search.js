@@ -330,7 +330,7 @@
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a letter', 'Kies een letter') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Mark the first letter, then the last', 'Eerste letter aanwijzen, daarna de laatste') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Drag, or tap the first and last letter', 'Sleep, of tik eerste en laatste letter'), do: T('Mark the first letter, then the last', 'Eerste letter aanwijzen, daarna de laatste') },
     ],
     help: T(`<p>Find all the words from the list in the grid. Words run horizontally, vertically or diagonally, and in bigger grids also backwards.</p>
       <ul><li><b>Drag</b> across the letters from the first to the last letter of a word.</li><li>Or <b>tap</b> the first letter and then the last.</li>
