@@ -78,7 +78,14 @@
     const n = Math.max(1, Math.min(20, left - (dbl ? 2 : 1)));
     return { n, mult: 1, pts: n };
   }
-  App.dartsRules = { W, H, hitAt, aimPoint, aiTarget };
+  /** One dart in 301/501: left before the dart, hit from hitAt, dbl: double out. Returns { left, bust, out }; on a
+      bust left is null (the caller puts back the score from the start of the turn). The bullseye counts as a double. */
+  function x01(left, hit, dbl) {
+    const rest = left - hit.pts;
+    if (rest < 0 || (dbl && rest === 1) || (dbl && rest === 0 && hit.mult !== 2)) return { left: null, bust: true, out: false };
+    return { left: rest, bust: false, out: rest === 0 };
+  }
+  App.dartsRules = { W, H, hitAt, aimPoint, aiTarget, x01 };
 
   /* ---------- levels: 40 in four worlds ----------
      var 'hit': hit a target `need` times ({ n, mult }: n 0 = any number, 25 = bull; mult 0 = any ring), 'score': score
@@ -184,14 +191,14 @@
       { keys: ['Space', 'Enter'], pad: 'A', do: T('Aim, then throw', 'Richten, dan gooien') },
     ],
     help: T(`<p>Press and hold on the board: a sight appears and starts to wobble. Steer it to where you want to hit and let go to throw. The longer you hold, the more it wobbles.</p>
-      <ul><li><b>301 / 501</b>: count down to exactly 0. Going below 0 (or to 1 with <b>Double out</b>) is a bust: your turn ends and its score doesn't count.</li>
+      <ul><li><b>301 / 501</b>: count down to exactly 0. With <b>Double out</b> the last dart must be a double (the bullseye counts as a double). Going below 0, or with Double out reaching 1 or reaching 0 without a double, is a bust: your turn ends and the score goes back to what it was at the start of the turn.</li>
       <li><b>Around the clock</b>: hit 1, 2, 3 … up to 20 and finish on the bull. Doubles and trebles of the right number count too.</li>
       <li>Treble ring = 3×, double ring (outer) = 2×, outer bull 25, bullseye 50.</li>
       <li>Keyboard: arrow keys to aim, space to throw.</li></ul>
       <p>In the <b>levels</b> you hit set targets (outlined on the board), score points, go around the clock or finish, always within a number of darts. In the garden the wind blows your darts sideways (the arrow shows which way and how hard).</p>
       <p><b>Practice</b>: finish in as few darts as possible. <b>Vs computer</b>: take turns of 3 darts against an easy, normal or hard computer. <b>Together</b> on one device (up to 4) or on two devices via Nearby or Online: each player throws 3 darts per turn, first one out wins.</p>`,
     `<p>Houd je vinger of muis op het bord: er verschijnt een vizier dat gaat wiebelen. Stuur het naar waar je wilt raken en laat los om te gooien. Hoe langer je vasthoudt, hoe meer het wiebelt.</p>
-      <ul><li><b>301 / 501</b>: tel af tot precies 0. Onder 0 (of op 1 met <b>Dubbel uit</b>) is bust: je beurt stopt en telt niet mee.</li>
+      <ul><li><b>301 / 501</b>: tel af tot precies 0. Met <b>Dubbel uit</b> moet de laatste pijl een dubbel zijn (de roos telt als dubbel). Onder 0, of met Dubbel uit op 1 of op 0 zonder dubbel, is bust: je beurt stopt en de score gaat terug naar die aan het begin van de beurt.</li>
       <li><b>Klok rond</b>: raak 1, 2, 3 … tot 20 en eindig op de bull. Dubbel en triple van het goede getal tellen ook.</li>
       <li>Triple-ring = 3×, dubbelring (buitenste) = 2×, buitenbull 25, roos 50.</li>
       <li>Toetsenbord: pijltjes om te mikken, spatie om te gooien.</li></ul>
@@ -410,10 +417,10 @@
           if (hit.n === want) { s.target++; ctx.sfx.good(); if (s.target > CLOCK_TO) out = true; } else if (!hit.pts) ctx.sfx.bad();
           turnThrows.push({ label: hit.label, pts: hit.n === want ? 1 : 0 });
         } else {
-          const rest = s.left - hit.pts;
+          const r = x01(s.left, hit, dbl);
           turnThrows.push(hit);
-          if (rest < 0 || (dbl && rest === 1) || (dbl && rest === 0 && hit.mult !== 2)) { bust = true; s.left = turnStart; note = T('Bust!', 'Bust!'); ctx.sfx.bad(); }
-          else { s.left = rest; if (rest === 0) out = true; if (hit.pts) ctx.sfx.good(); }
+          if (r.bust) { bust = true; s.left = turnStart; note = T('Bust!', 'Bust!'); ctx.sfx.bad(); }
+          else { s.left = r.left; out = r.out; if (hit.pts) ctx.sfx.good(); }
           if (isMine(cur) && !bust) maxTurn = Math.max(maxTurn, turnThrows.reduce((a, t) => a + t.pts, 0));
         }
         popup = { x: to.x, y: to.y, text: note, t: 0 };

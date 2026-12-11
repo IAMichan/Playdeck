@@ -258,6 +258,8 @@
       const p = load(s), us = s.turn;
       const im = encode(p, m);
       const cap = p.make(im);
+      // repetition (FIDE 9.2.2): an en passant square only counts when the capture is actually legal (not pinned)
+      if (p.ep >= 0 && !p.legal().some((x) => (x >> 15) & F_EP)) { p.z1 ^= ZE1[p.ep & 7]; p.z2 ^= ZE2[p.ep & 7]; p.ep = -1; }
       const pr = (s.pr || [0, 0]).slice();
       if ((im >> 12) & 7) pr[us]++;
       const key = p.key();

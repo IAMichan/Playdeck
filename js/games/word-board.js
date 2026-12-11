@@ -59,7 +59,7 @@
   const dict = (code) => lang(code).set;
 
   /* ---------- board ---------- */
-  const N = 11, MID = 5, CENTER = MID * N + MID, RACK = 7, BINGO = 40, MAXW = 7, IDLE_END = 4;
+  const N = 11, MID = 5, CENTER = MID * N + MID, RACK = 7, BINGO = 50, MAXW = 7, IDLE_END = 6;
   /* Sandbox values (docs/game-contract.md). The rules are pure, so setup() copies them into the state (options.tune, see
      js/core/turnbased.js); a state without them (an older saved match) plays with the defaults. */
   const pct = (v) => v + '%';
@@ -153,7 +153,9 @@
     const L = lang(s.lang);
     s.over = true;
     s.rest = s.racks.map((r) => rackVal(L, r));
-    s.sc = s.sc.map((v, i) => v - s.rest[i]);
+    // whoever went out (empty rack, empty bag) also gets the value of the letters the others have left
+    const total = s.rest.reduce((a, v) => a + v, 0);
+    s.sc = s.sc.map((v, i) => v - s.rest[i] + (!s.racks[i].length && !s.bag.length ? total : 0));
   }
   const okTile = (t) => Array.isArray(t) && t.length === 3 && Number.isInteger(t[0]) && Number.isInteger(t[1]) && t[0] >= 0 && t[0] < N && t[1] >= 0 && t[1] < N && typeof t[2] === 'string' && /^[a-zA-Z]$/.test(t[2]);
 
@@ -416,7 +418,7 @@
       + '<li>The small number on a tile is its value: ' + valueText() + '. The bag holds ' + TOTAL + ' letters, ' + HELP_L.bag['?'] + ' of them blank. A blank can be any letter you choose, but scores 0 points.</li>'
       + '<li>Coloured squares only count in the turn you place a letter on them: <b>2L</b> and <b>3L</b> count that letter 2 or 3 times, <b>2W</b> and <b>3W</b> the whole word. The star counts as 2W.</li>'
       + '<li>Place all seven letters in one turn and you get <b>' + BINGO + ' bonus points</b>.</li></ul>'
-      + '<h3>The end</h3><p>The game ends when the bag is empty and someone has played all their letters, or after four turns in a row without a word (passes or swaps). The value of your leftover letters is subtracted from your score.</p>'
+      + '<h3>The end</h3><p>The game ends when the bag is empty and someone has played all their letters, or after six turns in a row without a word (passes or swaps). The value of your leftover letters is subtracted from your score; a player who played all their letters gets the value of the opponent\'s leftover letters added.</p>'
       + '<h3>Controls</h3><p>Tap a letter in your rack and then a square, or drag it there. Tap a placed letter to take it back. With the keyboard: use the arrow keys to go to a square and type a letter; Backspace takes back the last one, Escape all of them.</p>'
       + '<p>Playing together on one device, you pass the device on after your turn; your letters stay hidden until you show them yourself.</p>'
       + '<p>The language of the words is the language of the player who starts the game.</p>',
@@ -430,7 +432,7 @@
       + '<li>Het cijfertje op een tegel is de waarde: ' + valueText() + '. De zak heeft ' + TOTAL + ' letters, waarvan ' + HELP_L.bag['?'] + ' blanco. Een blanco is elke letter die je kiest, maar telt 0 punten.</li>'
       + '<li>Gekleurde vakjes tellen alleen in de beurt dat je er een letter op legt: <b>2L</b> en <b>3L</b> tellen die letter 2 of 3 keer, <b>2W</b> en <b>3W</b> het hele woord. De ster telt als 2W.</li>'
       + '<li>Leg je alle zeven letters in één beurt, dan krijg je <b>' + BINGO + ' punten</b> extra.</li></ul>'
-      + '<h3>Einde</h3><p>Het spel stopt als de zak leeg is en iemand al zijn letters heeft gelegd, of na vier beurten op rij zonder woord (passen of ruilen). De waarde van je overgebleven letters gaat van je score af.</p>'
+      + '<h3>Einde</h3><p>Het spel stopt als de zak leeg is en iemand al zijn letters heeft gelegd, of na zes beurten op rij zonder woord (passen of ruilen). De waarde van je overgebleven letters gaat van je score af; wie al zijn letters heeft gelegd, krijgt de waarde van de restletters van de tegenstander erbij.</p>'
       + '<h3>Bediening</h3><p>Tik een letter in je rek en dan een vakje, of sleep hem erheen. Tik een neergelegde letter om hem terug te nemen. Met het toetsenbord: ga met de pijltjes naar een vakje en typ een letter; Backspace neemt de laatste terug, Escape alles.</p>'
       + '<p>Samen op één toestel geef je het toestel na je beurt door; je letters blijven verborgen tot je ze zelf toont.</p>'
       + '<p>De taal van de woorden is die van de speler die het potje begint.</p>'),
@@ -677,7 +679,8 @@
           // explanation below the board
           if (over) {
             const r = s.rest || [0, 0];
-            note.replaceChildren(T('Leftover letters: ', 'Restletters: '), ...[0, 1].flatMap((i) => [i ? ', ' : '', h('b', null, name(i)), ' −' + r[i]]), '.');
+            const out = [0, 1].find((i) => !s.racks[i].length && !s.bag.length), gain = r[0] + r[1];
+            note.replaceChildren(T('Leftover letters: ', 'Restletters: '), ...[0, 1].flatMap((i) => [i ? ', ' : '', h('b', null, name(i)), i === out ? ' +' + gain : ' −' + r[i]]), '.');
           } else if (swap) note.replaceChildren(T('Tap the letters you want to swap.', 'Tik de letters die je wilt ruilen.'));
           else if (act) {
             const pv = preview();

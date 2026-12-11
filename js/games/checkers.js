@@ -5,7 +5,7 @@
    - 'eng': English checkers on 8×8. Men move and capture forwards only, kings move and capture one square
      in any direction, capturing is mandatory (any sequence, but it must be completed), and a man that reaches
      the far row during a capture is crowned and its move ends.
-   Light (player 0) starts at the bottom and moves first. Squares: i = row * n + col, row 0 at the top.
+   Light (player 0) starts at the bottom. Light moves first in the international game, dark in English checkers (WCDF). Squares: i = row * n + col, row 0 at the top.
    A move is the list of squares the piece stands on: [from, landing, landing, ...], e.g. [61, 50] or [61, 39, 17].
    State (JSON): n, v, b (0 empty, 1 light man, 2 light king, -1 dark man, -2 dark king), turn, hm (half-moves
    without a capture or a man moving), h (position keys since the last irreversible move), ply,
@@ -277,7 +277,9 @@
         if (r < R) b[sq] = -1;
         else if (r >= n - R) b[sq] = 1;
       }
-      return { n, v, b, turn: 0, hm: 0, h: [key(b, 0)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0], eg: [0, 0], tn: tuneOf(o) };
+      // international (FMJD): light (white) moves first; English (WCDF): dark (black) moves first
+      const turn = v === 'eng' ? 1 : 0;
+      return { n, v, b, turn, hm: 0, h: [key(b, turn)], ply: 0, cap: [0, 0], kg: [0, 0], mx: [0, 0], eg: [0, 0], tn: tuneOf(o) };
     },
     moves: (s) => legalOf(s).list.map((m) => m.p),
     apply(s, path) {
@@ -386,7 +388,7 @@
       { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
       { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
     ],
-    help: T('<p>Light moves first. Tap one of your pieces (they are ringed when they can move), then tap where it should go. With several jumps in one move, tap the square where the piece ends up; if there are several routes to it, tap the squares along the way. You can also use the arrow keys and Enter or Space.</p>'
+    help: T('<p>Light moves first on 10×10, dark on 8×8. Tap one of your pieces (they are ringed when they can move), then tap where it should go. With several jumps in one move, tap the square where the piece ends up; if there are several routes to it, tap the squares along the way. You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Men</b> move one square diagonally forwards.</li><li><b>Capturing</b>: jump over an opposing piece to the empty square right behind it. If you can then jump again, you must: the whole series is one move. Capturing is <b>mandatory</b>.</li>'
       + '<li>A man that ends its move on the far row becomes a <b>king</b> (with a crown).</li></ul>'
       + '<h3>International (10×10)</h3><ul><li>Men may also capture backwards.</li><li>Kings <b>fly</b>: they move and capture along a whole diagonal and may land on any empty square behind the piece they take.</li>'
@@ -394,7 +396,7 @@
       + '<h3>English (8×8)</h3><ul><li>Men only move and capture forwards.</li><li>Kings move and capture one square at a time, in any direction.</li><li>You may choose which capture to make, but must finish it. A man that is crowned during a capture stops there.</li></ul>'
       + '<h3>The end</h3><p>You win when your opponent has no pieces left or can\'t move. It is a draw when the same position appears three times, or after 25 (10×10) or 40 (8×8) moves each without a capture or a man moving.</p>'
       + '<p>10×10 endgames against a lone king: with three kings, two kings and a man, or a king and two men it is a draw after 16 more moves each; with two kings, a king and a man, or one king after 5 more moves each.</p>',
-      '<p>Wit begint. Tik een eigen stuk aan (stukken die kunnen zetten hebben een ring) en tik daarna waar het heen moet. Sla je meerdere stukken in één zet, tik dan het veld waar je stuk eindigt; kan dat via verschillende routes, tik dan de velden onderweg aan. Met de pijltjes en Enter of Spatie gaat het ook.</p>'
+      '<p>Op 10×10 begint wit, op 8×8 zwart. Tik een eigen stuk aan (stukken die kunnen zetten hebben een ring) en tik daarna waar het heen moet. Sla je meerdere stukken in één zet, tik dan het veld waar je stuk eindigt; kan dat via verschillende routes, tik dan de velden onderweg aan. Met de pijltjes en Enter of Spatie gaat het ook.</p>'
       + '<ul><li><b>Schijven</b> zetten één veld schuin vooruit.</li><li><b>Slaan</b>: spring over een stuk van de ander naar het lege veld er direct achter. Kun je daarna weer slaan, dan moet dat: de hele reeks is één zet. Slaan is <b>verplicht</b>.</li>'
       + '<li>Een schijf die zijn zet op de overkant eindigt, wordt een <b>dam</b> (met kroon).</li></ul>'
       + '<h3>Internationaal (10×10)</h3><ul><li>Schijven mogen ook achteruit slaan.</li><li>Dammen <b>vliegen</b>: ze zetten en slaan over een hele diagonaal en mogen op elk leeg veld achter het geslagen stuk landen.</li>'

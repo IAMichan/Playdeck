@@ -282,7 +282,7 @@
           return;
         }
         ctx.sfx.soft();
-        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, data, title: T('Not cracked', 'Niet gekraakt'), text: T('The code is shown below the board.', 'De code staat hieronder het spelbord.') }); return; }
+        if (rows.length >= tries) { over = true; render(); ctx.finish({ win: false, score: tries + 1, data, title: T('Not cracked', 'Niet gekraakt'), text: T('The code is shown below the board.', 'De code staat onder het spelbord.') }); return; }
         render();
       }
       function pegs(g, editable) {

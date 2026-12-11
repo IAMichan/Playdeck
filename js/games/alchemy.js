@@ -956,13 +956,13 @@
       { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
       { keys: 'Esc', do: T('Clear your choice', 'Keuze wissen') },
     ],
-    help: T(`<p>Start with the four classic elements — <b>Water</b>, <b>Fire</b>, <b>Earth</b> and <b>Air</b> — and combine any two to discover new creations. You can also combine an element with itself!</p>
+    help: T(`<p>Start with the four classic elements (<b>Water</b>, <b>Fire</b>, <b>Earth</b> and <b>Air</b>) and combine any two to discover new creations. You can also combine an element with itself!</p>
       <ul><li><b>Tap or click</b> an element to place it in the workbench, then tap a second element to mix them. Tap the result card to keep chaining!</li>
       <li>On desktop you can also <b>drag &amp; drop</b> elements onto the workbench or directly onto another element.</li>
       <li><b>Free play</b>: build your full 120-element encyclopedia. Your discoveries stay saved between sessions.</li>
       <li><b>Challenge, Daily &amp; Levels</b>: craft a specific target element in as few combinations as possible.</li></ul>
       <p>Use <b>Hint</b> for a nudge, or open <b>Recipes</b> to review everything you have discovered. On a keyboard: press <b>H</b> for a hint and <b>Esc</b> to clear the slot.</p>`,
-    `<p>Begin met de vier basiselementen — <b>Water</b>, <b>Vuur</b>, <b>Aarde</b> en <b>Lucht</b> — en combineer er twee om nieuwe dingen te ontdekken. Je kunt een element ook met zichzelf combineren!</p>
+    `<p>Begin met de vier basiselementen (<b>Water</b>, <b>Vuur</b>, <b>Aarde</b> en <b>Lucht</b>) en combineer er twee om nieuwe dingen te ontdekken. Je kunt een element ook met zichzelf combineren!</p>
       <ul><li><b>Tik of klik</b> op een element om het op de werkbank te zetten en tik op een tweede element om te mengen. Tik op het resultaat om direct door te bouwen!</li>
       <li>Op een computer kun je elementen ook <b>slepen</b> naar de werkbank of rechtstreeks op een ander element.</li>
       <li><b>Vrij spel</b>: vul je eigen encyclopedie met alle 120 elementen. Je ontdekkingen blijven bewaard.</li>

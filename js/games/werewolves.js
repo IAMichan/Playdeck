@@ -3,7 +3,7 @@
    - Setup: names (from Play together, or typed here and remembered), roles with a recommended mix per player count,
      a balance hint, and options (reveal roles on death, discussion timer, spoken narration).
    - Roles: pass the phone; tap to see your role, tap to hide it, pass it on.
-   - Night: a step-by-step script (cupid on night 1, werewolves, seer, witch), read aloud with speechSynthesis if wanted.
+   - Night: a step-by-step script (cupid on night 1, seer, werewolves, witch, as in the official game), read aloud with speechSynthesis if wanted.
      Narrator 'gm': a game master holds the phone and doesn't play (the default, simplest).
      Narrator 'middle': the phone lies in the middle and every role taps its own step; roles that are out still get a
      silent fake turn, so nobody learns anything from a skipped step.
@@ -283,8 +283,8 @@
       <li>Enter the names. The roles get a recommended mix for your group; change it if you like.</li>
       <li>Pass the phone around. Tap to see your role, tap to hide it, pass it on. Keep your role secret!</li></ul>
       <h3>Night and day</h3>
-      <ul><li><b>Night:</b> everyone closes their eyes. The phone calls the roles one by one: the werewolves pick a victim, the seer looks at someone's role, the witch may heal the victim or poison someone (each potion once).</li>
-      <li><b>Day:</b> the phone tells who died. Discuss, accuse and bluff, then vote someone out.</li>
+      <ul><li><b>Night:</b> everyone closes their eyes. The phone calls the roles one by one: the seer looks at someone's role, the werewolves pick a victim, the witch may heal the victim or poison someone (each potion once).</li>
+      <li><b>Day:</b> the phone tells who died. Discuss, accuse and bluff, then vote: the player with the most votes is out. On a tie, nobody is voted out that day.</li>
       <li>The <b>hunter</b> shoots someone when they die. <b>Cupid</b> makes two players fall in love on the first night: if one dies, so does the other.</li></ul>
       <h3>Who wins?</h3>
       <ul><li>The <b>village</b> wins when all werewolves are gone.</li>
@@ -297,8 +297,8 @@
       <li>Vul de namen in. De rollen krijgen een aanbevolen mix voor jullie groep; pas hem aan als je wilt.</li>
       <li>Geef de telefoon rond. Tik om je rol te zien, tik om hem te verbergen en geef door. Houd je rol geheim!</li></ul>
       <h3>Nacht en dag</h3>
-      <ul><li><b>Nacht:</b> iedereen doet de ogen dicht. De telefoon roept de rollen één voor één: de weerwolven kiezen een slachtoffer, de ziener bekijkt iemands rol, de heks kan het slachtoffer redden of iemand vergiftigen (elk drankje één keer).</li>
-      <li><b>Dag:</b> de telefoon vertelt wie er gestorven is. Overleg, beschuldig en bluf, en stem dan iemand weg.</li>
+      <ul><li><b>Nacht:</b> iedereen doet de ogen dicht. De telefoon roept de rollen één voor één: de ziener bekijkt iemands rol, de weerwolven kiezen een slachtoffer, de heks kan het slachtoffer redden of iemand vergiftigen (elk drankje één keer).</li>
+      <li><b>Dag:</b> de telefoon vertelt wie er gestorven is. Overleg, beschuldig en bluf, en stem dan: wie de meeste stemmen krijgt, is af. Bij een gelijke stand gaat die dag niemand weg.</li>
       <li>De <b>jager</b> schiet iemand neer als hij sterft. <b>Cupido</b> laat in de eerste nacht twee spelers verliefd worden: sterft de een, dan sterft de ander ook.</li></ul>
       <h3>Wie wint?</h3>
       <ul><li>Het <b>dorp</b> wint als alle weerwolven weg zijn.</li>
@@ -661,8 +661,8 @@
         phase('night');
         const steps = [stepSleep];
         if (G.night === 1 && has('cupid')) steps.push(stepCupid, stepLovers);
-        steps.push(stepWolves);
         if (has('seer')) steps.push(stepSeer);
+        steps.push(stepWolves);
         if (has('witch')) steps.push(stepWitch);
         run(steps, dawn);
       }
@@ -898,7 +898,7 @@
         const txt = T('Time to vote. Who will the village vote out?', 'Tijd om te stemmen. Wie stemt het dorp weg?');
         say(txt);
         show(h('h2', { class: 'ww-say' }, txt),
-          h('p', null, T('Count to three and everyone points at a player. Tap who gets the most votes.', 'Tel tot drie en iedereen wijst iemand aan. Tik aan wie de meeste stemmen krijgt.')),
+          h('p', null, T('Count to three and everyone points at a player. Tap who gets the most votes. A tie? Then nobody goes today.', 'Tel tot drie en iedereen wijst iemand aan. Tik aan wie de meeste stemmen krijgt. Gelijke stand? Dan gaat er vandaag niemand weg.')),
           ...picker(alive(), { label: (s) => T('Vote out ', 'Stem weg: ') + nm(s[0]),
             extra: btn(T('Nobody today', 'Vandaag niemand'), () => { ctx.sfx.soft(); log(T('The village voted out nobody', 'Het dorp stemde niemand weg')); nightStart(); }, 'ghost'),
             done: ([v]) => {

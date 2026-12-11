@@ -1124,7 +1124,7 @@
         <li><b>Riveted blocks</b> take two hits (cracking on the first). <b>Dark steel</b> bars and 45° wedges never break. <b>Portals</b> teleport the ball while keeping its direction.</li>
         <li>Tap anywhere (or press <b>R</b>) while the ball is flying to cancel early. On a keyboard, arrows move your launch point, <b>A/D</b> or <b>[/]</b> rotate your aim (hold <b>Shift</b> for fine control) and <b>Space</b> shoots.</li>
       </ul>
-      <p>In <b>Solo, Daily and Duel</b> you play a 5-stage course — fewest total shots wins. In the <b>40 levels</b> you solve one puzzle at a time: 3★ for 1 shot, 2★ for 2 shots.</p>`,
+      <p>In <b>Solo, Daily and Duel</b> you play a 5-stage course: fewest total shots wins. In the <b>40 levels</b> you solve one puzzle at a time: 3★ for 1 shot, 2★ for 2 shots.</p>`,
       `<p>Plaats de bal ergens in de open ruimte, sleep om te richten en laat los om te schieten. Je doel is om <b>alle gekleurde blokken in één schot</b> op te ruimen.</p>
       <ul>
         <li><b>Sleep vooruit</b> vanaf je startpunt om te richten; sleep terug naar het begin om te annuleren zonder een schot te verbruiken.</li>
@@ -1132,7 +1132,7 @@
         <li><b>Blokken met klinknagels</b> hebben twee treffers nodig (ze barsten bij de eerste). <b>Donker staal</b> en 45°-wiggen breken nooit. <b>Portalen</b> teleporteren de bal in dezelfde richting.</li>
         <li>Tik ergens (of druk op <b>R</b>) terwijl de bal vliegt om eerder te stoppen. Op een toetsenbord verplaatsen de pijltjes het startpunt, draaien <b>A/D</b> of <b>[/]</b> de richting (houd <b>Shift</b> ingedrukt voor fijn afstellen) en schiet <b>Spatie</b>.</li>
       </ul>
-      <p>In <b>Solo, Dagelijks en Duel</b> speel je een reeks van 5 puzzels — zo min mogelijk schoten wint. In de <b>40 levels</b> los je één puzzel per keer op: 3★ voor 1 schot, 2★ voor 2 schoten.</p>`
+      <p>In <b>Solo, Dagelijks en Duel</b> speel je een reeks van 5 puzzels: zo min mogelijk schoten wint. In de <b>40 levels</b> los je één puzzel per keer op: 3★ voor 1 schot, 2★ voor 2 schoten.</p>`
     ),
     css,
     levels: {
@@ -1143,8 +1143,8 @@
         return {
           options: { stage: k },
           goal: T(
-            `${L.n[0]} — clear all ${cnt} blocks in 1 shot`,
-            `${L.n[0]} — ruim alle ${cnt} blokken in 1 schot`
+            `${L.n[0]}: clear all ${cnt} blocks in 1 shot`,
+            `${L.n[0]}: ruim alle ${cnt} blokken in 1 schot`
           ),
           stars: (r) => (r.score <= 1 ? 3 : r.score <= 2 ? 2 : 1),
           starsText: T('Stars: 3★ = 1 shot · 2★ ≤ 2 shots', 'Sterren: 3★ = 1 schot · 2★ ≤ 2 schoten'),

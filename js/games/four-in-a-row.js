@@ -249,12 +249,12 @@
       { keys: ['P', 'Up'], pad: 'X', do: T('Pop out: push your disc out of the bottom', 'Uitduwen: duw je schijf er onderaan uit') },
     ],
     help: T(
-      '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins.</p><p>Tap a column to drop your disc.</p>'
+      '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins. A full rack without a row is a draw.</p><p>Tap a column to drop your disc.</p>'
       + '<h3>Variants</h3><ul><li><b>Rack</b>: play on the classic 7×6 rack, a big 8×7 or 9×7 rack, or a small 5×5 rack that fills up fast.</li>'
       + '<li><b>Five in a row</b>: you need five discs in a row. That takes more patience and works best on a big rack.</li>'
       + '<li><b>Pop out</b>: instead of dropping a disc you may push one of your own discs out of the bottom row; the discs above it slide down one place. Tap the button under the column to pop your disc out. If a pop gives both players a row at once, the other player wins. A full rack is no draw here, because you can still pop; after 150 moves it is a draw.</li></ul>'
       + '<p>The levels also include speed challenges: win within a set number of moves.</p>',
-      '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
+      '<p>Om de beurt laat je een schijf in een kolom vallen; hij zakt naar het laagste vrije vak. Wie als eerste vier schijven op een rij heeft (horizontaal, verticaal of diagonaal) wint. Is het rek vol zonder rij, dan is het gelijkspel.</p><p>Tik op een kolom om je schijf te laten vallen.</p>'
         + '<h3>Varianten</h3><ul><li><b>Rek</b>: speel op het klassieke rek van 7×6, een groot rek van 8×7 of 9×7, of een klein rek van 5×5 waar alles snel vol zit.</li>'
         + '<li><b>Vijf op een rij</b>: je hebt vijf schijven op een rij nodig. Dat vraagt meer geduld en werkt het best op een groot rek.</li>'
         + '<li><b>Uitduwen</b>: in plaats van een schijf te laten vallen mag je een eigen schijf uit de onderste rij duwen; de schijven erboven zakken een plek. Tik op de knop onder de kolom om je schijf eruit te duwen. Krijgen door het uitduwen allebei de spelers tegelijk een rij, dan wint de ander. Een vol rek is hier geen gelijkspel, want je kunt nog uitduwen; na 150 zetten is het gelijkspel.</li></ul>'

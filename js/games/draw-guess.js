@@ -603,7 +603,7 @@
           const w = order[0];
           const tie = N > 1 && pts[order[1]] === pts[w];
           ctx.finish({
-            win: true, winner: tie && pts[w] === 0 ? -1 : w, ranking: order, points: pts.slice(),
+            win: true, winner: tie ? -1 : w, ranking: order, points: pts.slice(),
             data: { n: N, rounds: R },
             title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(players[w].name + ' wins', players[w].name + ' wint'),
             text: T(R + (R === 1 ? ' round' : ' rounds') + ' with ' + N + ' players.', R + (R === 1 ? ' ronde' : ' rondes') + ' met ' + N + ' spelers.'),

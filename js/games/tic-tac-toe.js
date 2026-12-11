@@ -260,13 +260,13 @@
     tags: 'tic tac toe noughts crosses kruisje rondje vier op een rij omgekeerd reversed ultimate ultiem super',
     icon: '<path d="M9 3.5v17M15 3.5v17M3.5 9h17M3.5 15h17"/>',
     help: T(
-      '<p>Take turns placing a cross or a circle. The first to get three in a row (horizontally, vertically or diagonally) wins.</p>'
+      '<p>Take turns placing a cross or a circle. The first to get three in a row (horizontally, vertically or diagonally) wins. A full board without a row is a draw.</p>'
       + '<h3>Variants</h3><ul><li><b>4×4 and 5×5</b>: a bigger board, and you need four in a row.</li>'
       + '<li><b>Reversed</b>: whoever makes a row first loses. Force the other player to make a row.</li>'
       + '<li><b>Vanishing</b>: you have at most three pieces (four on bigger boards). Place another one and your oldest piece disappears; that piece is already blinking. After 40 moves it\'s a draw.</li>'
       + '<li><b>Ultimate</b>: nine small boards make up one big board. Win a small board with three in a row. The square you pick sends the other player to the matching small board: play the top right square and they must play in the top right board. If that board is already won or full, they may play in any open board. Win three small boards in a row to win the game. Ultimate always uses the classic rules.</li></ul>'
       + '<p>In the levels you play against an ever smarter computer. Against the hard computer, a draw often counts as a pass too.</p>',
-      '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint.</p>'
+      '<p>Om de beurt zet je een kruis of een rondje. Wie als eerste drie op een rij heeft (horizontaal, verticaal of diagonaal) wint. Is het bord vol zonder rij, dan is het gelijkspel.</p>'
         + '<h3>Varianten</h3><ul><li><b>4×4 en 5×5</b>: een groter bord, en je hebt vier op een rij nodig.</li>'
         + '<li><b>Omgekeerd</b>: wie als eerste een rij maakt, verliest. Dwing de ander om een rij te maken.</li>'
         + '<li><b>Verdwijnen</b>: je hebt maximaal drie stuks (op grotere borden vier). Zet je er een bij, dan verdwijnt je oudste stuk; dat stuk knippert al. Na 40 zetten is het gelijkspel.</li>'

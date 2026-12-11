@@ -292,7 +292,7 @@
           setTask(TASKS[t].title);
           if (t === 'green') {
             setCard(stimGreen(false));
-            ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500 * ctx.tune('late')); }, 1300 + ctx.rng.next() * ctx.tune('wait'));
+            ctx.timeout(() => { if (my !== token || phase !== 'live') return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500 * ctx.tune('late')); }, 1300 + ctx.rng.next() * ctx.tune('wait'));
             return;
           }
           const make = STIM[t] || stimStroop;
@@ -301,7 +301,7 @@
           const gap = ctx.tune('gap') + (t === 'stars' || t === 'arrows' || t === 'sum' ? 200 : 0);
           let k = 0;
           const show = () => {
-            if (my !== token) return;
+            if (my !== token || phase !== 'live') return; // everyone was out already: keep the message up
             const isT = k === hit;
             target = isT;
             setCard(make(isT));

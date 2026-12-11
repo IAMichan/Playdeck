@@ -245,15 +245,15 @@
     tags: 'domino dominoes tiles stenen double six dubbel zes',
     icon: '<rect x="3" y="7.5" width="18" height="9" rx="2"/><path d="M12 7.5v9"/><circle cx="7.5" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/>',
     help: T(
-      '<p>A double-six set has 28 tiles, each with two ends of 0 to 6 pips. Everyone gets a hand of tiles. The highest double starts the first hand; after that the winner of the last hand starts.</p>'
+      '<p>A double-six set has 28 tiles, each with two ends of 0 to 6 pips. Everyone gets a hand of tiles. The highest double starts the first hand by playing it (without any double in play, the heaviest tile); after that the winner of the last hand starts with any tile.</p>'
       + '<p>Take turns adding a tile to one end of the line. The touching ends must show the same number. A double is laid crosswise.</p>'
       + '<p><b>Draw game</b>: if nothing fits, draw from the boneyard until something does. When the boneyard is empty, pass. Two players get 7 tiles, three or four get 5.<br><b>Block game</b>: there is no drawing; if nothing fits, you pass. Everyone gets 7 tiles.</p>'
-      + '<p>The hand ends when someone plays their last tile, or when nobody can play (blocked); then the lowest pip count wins it. The winner of a hand scores all the pips left in the other hands. The first to reach the target wins the game.</p>'
+      + '<p>The hand ends when someone plays their last tile, or when nobody can play (blocked); then the lowest pip count wins it (on a tie nobody scores). The winner of a hand scores all the pips left in the other hands. The first to reach the target wins the game.</p>'
       + '<p>Playing together on one device, hand the device over after your turn so nobody sees anyone else\'s tiles.</p>',
-      '<p>Een dubbel-zes-spel heeft 28 stenen, elk met twee helften van 0 tot 6 ogen. Iedereen krijgt een hand stenen. De hoogste dubbele begint de eerste hand; daarna begint de winnaar van de vorige hand.</p>'
+      '<p>Een dubbel-zes-spel heeft 28 stenen, elk met twee helften van 0 tot 6 ogen. Iedereen krijgt een hand stenen. De hoogste dubbele begint de eerste hand door die te spelen (is er geen dubbele in het spel, dan de zwaarste steen); daarna begint de winnaar van de vorige hand met een steen naar keuze.</p>'
         + '<p>Leg om de beurt een steen aan een van de uiteinden van de lijn. De helften die elkaar raken, moeten hetzelfde aantal ogen hebben. Een dubbele leg je dwars.</p>'
         + '<p><b>Koopspel</b>: past er niets, koop dan stenen uit de pot tot er iets past. Is de pot leeg, dan pas je. Met z\'n tweeën krijg je 7 stenen, met drie of vier 5.<br><b>Blokspel</b>: kopen kan niet; past er niets, dan pas je. Iedereen krijgt 7 stenen.</p>'
-        + '<p>De hand is voorbij als iemand zijn laatste steen speelt, of als niemand meer kan (geblokkeerd); dan wint wie de minste ogen over heeft. De winnaar van een hand krijgt alle ogen die de anderen nog hebben. Wie als eerste het doel haalt, wint het spel.</p>'
+        + '<p>De hand is voorbij als iemand zijn laatste steen speelt, of als niemand meer kan (geblokkeerd); dan wint wie de minste ogen over heeft (bij gelijkspel scoort niemand). De winnaar van een hand krijgt alle ogen die de anderen nog hebben. Wie als eerste het doel haalt, wint het spel.</p>'
         + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat niemand elkaars stenen ziet.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a tile or an end of the line', 'Kies een steen of een uiteinde van de lijn') },

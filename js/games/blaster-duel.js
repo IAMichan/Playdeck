@@ -364,7 +364,9 @@
           fire(local && (e.key === 'w' || e.key === 'W') ? 1 : 0);
           return;
         }
-        if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); pause(); return; }
+        if (e.key === 'p' || e.key === 'P') { e.preventDefault(); pause(); return; }
+        // Escape pauses a running round; otherwise (or on two devices, which never pause) it opens the game menu
+        if (e.key === 'Escape' && !net && state === 'play') { e.preventDefault(); pause(); return; }
         const m = keymap(e.key);
         if (m) { e.preventDefault(); if (solo && m[0] === 1) return; fields[m[0]][m[1]] = true; fields[m[0]].target = null; }
       });

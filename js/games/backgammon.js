@@ -406,6 +406,7 @@
     ],
     help: T(`<p>Both players have fifteen checkers. You move yours around the board towards your <b>home board</b> (the bottom right quarter) and then <b>bear them off</b>. The first to bear off all fifteen wins.</p>
       <ul><li>Roll two dice and move one checker per die, the number of points shown. A <b>double</b> lets you play that number four times.</li>
+      <li>To start, each player rolls one die: the higher one begins and plays those two numbers. If you can't move at all, your turn passes.</li>
       <li>You may not land on a point with two or more of your opponent's checkers. A point with one opposing checker (a <b>blot</b>) you may <b>hit</b>: it goes to the <b>bar</b> in the middle.</li>
       <li>Checkers on the bar must come back in first, in your opponent's home board, before you move anything else.</li>
       <li>You must use both dice if you can. If only one can be played, you must play the higher one when possible.</li>
@@ -415,6 +416,7 @@
       <p>Tap a checker to see where it can go, then tap a destination; a checker with one destination moves at once. Undo takes a step back, Done ends your turn.</p>`,
     `<p>Beide spelers hebben vijftien stenen. Je verplaatst ze rond het bord naar je <b>thuisbord</b> (het kwart rechtsonder) en speelt ze daarna <b>uit</b>. Wie als eerste alle vijftien uitgespeeld heeft, wint.</p>
       <ul><li>Gooi twee dobbelstenen en verplaats per steen één schijf, zoveel punten als de worp. Met een <b>dubbele worp</b> speel je dat getal vier keer.</li>
+      <li>Aan het begin gooit iedereen één dobbelsteen: de hoogste begint en speelt die twee getallen. Kun je helemaal niet zetten, dan gaat de beurt over.</li>
       <li>Je mag niet landen op een punt met twee of meer stenen van de ander. Een punt met één steen van de ander (een <b>blot</b>) mag je <b>slaan</b>: die gaat naar de <b>bar</b> in het midden.</li>
       <li>Stenen op de bar moeten eerst weer binnenkomen, in het thuisbord van de ander, voor je iets anders verplaatst.</li>
       <li>Je moet beide dobbelstenen gebruiken als dat kan. Kan er maar één, dan moet je de hoogste spelen als dat mogelijk is.</li>

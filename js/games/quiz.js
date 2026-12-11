@@ -1615,20 +1615,20 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       { keys: 'Enter', pad: 'A', do: T('Answer, or go on', 'Antwoorden, of verder') },
     ],
     help: T(`<p>Answer ten multiple-choice questions from all kinds of categories. You have <b>15 seconds</b> per question.</p>
-      <ul><li>Correct answer: 100 points plus a speed bonus of up to 100.</li><li>Several correct in a row: extra streak bonus.</li>
+      <ul><li>Correct answer: 100 points plus a speed bonus of up to 100.</li><li>Several correct in a row: a streak bonus of 25 for the second, 50 for the third and so on, up to 100.</li>
       <li>Choose with a tap or with the keys 1 to 4.</li>
-      <li>Play together: take turns answering, with a screen in between showing whose turn it is.</li></ul>
+      <li>Play together: take turns answering, 5 questions each, with a screen in between showing whose turn it is. Most points wins.</li></ul>
       <h3>Variants</h3><ul>
       <li><b>Sudden death</b>: keep going until your first mistake. How far can you get?</li>
-      <li><b>Time race</b>: 60 seconds in total. Answer as many questions correctly as you can.</li></ul>
+      <li><b>Time race</b>: 60 seconds in total. Answer as many questions correctly as you can (no speed bonus).</li></ul>
       <p>Nearly 600 questions in 16 categories, from geography and sport to space, animals and art.</p>
       <h3>Levels</h3><p>Sixty levels by category and mixed: get enough answers right. All correct earns three stars.</p>`, `<p>Beantwoord tien meerkeuzevragen uit allerlei categorieën. Je hebt <b>15 seconden</b> per vraag.</p>
-      <ul><li>Goed antwoord: 100 punten plus een snelheidsbonus tot 100.</li><li>Meerdere goed op rij: extra reeksbonus.</li>
+      <ul><li>Goed antwoord: 100 punten plus een snelheidsbonus tot 100.</li><li>Meerdere goed op rij: een reeksbonus van 25 voor de tweede, 50 voor de derde enzovoort, tot 100.</li>
       <li>Kies met een tik of met de toetsen 1 tot en met 4.</li>
-      <li>Samen spelen: om de beurt een vraag, met een tussenscherm wie er aan de beurt is.</li></ul>
+      <li>Samen spelen: om de beurt een vraag, 5 vragen per speler, met een tussenscherm wie er aan de beurt is. De meeste punten wint.</li></ul>
       <h3>Varianten</h3><ul>
       <li><b>Sudden death</b>: vragen tot je eerste fout. Hoe ver kom je?</li>
-      <li><b>Tijdrace</b>: 60 seconden in totaal. Beantwoord zoveel mogelijk vragen goed.</li></ul>
+      <li><b>Tijdrace</b>: 60 seconden in totaal. Beantwoord zoveel mogelijk vragen goed (zonder snelheidsbonus).</li></ul>
       <p>Bijna 600 vragen in 16 categorieën, van aardrijkskunde en sport tot ruimte, dieren en kunst.</p>
       <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`),
     css,

@@ -305,9 +305,10 @@
           if (phase === 'done') return reset();
           const sticky = [...fingers.values()].filter((f) => f.sticky).pop();
           if (sticky) remove(sticky.id);
-        } else if (e.key === 'Enter' && phase === 'wait' && fingers.size >= need) {
+        } else if (e.key === 'Enter' && (phase === 'wait' || phase === 'arming') && fingers.size >= need) {
           e.preventDefault();
           token++;
+          count.textContent = '';
           decide(token);
         } else if (e.key === 'Escape' && fingers.size) {
           e.preventDefault();

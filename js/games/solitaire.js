@@ -182,7 +182,7 @@
     help: T(
       `<p>Move all the cards onto the four piles at the top right, one suit per pile, in order from ace to king.</p>
       <h3>Rules</h3><ul>
-      <li>In the seven columns you build down in alternating red and black. You can also move a whole face-up run.</li>
+      <li>In the seven columns you build down in alternating red and black. You can also move a whole face-up run that is built that way, and take a card back from the foundations.</li>
       <li>Only a king (K) can go on an empty column.</li>
       <li>Tap the face-down pile at the top left to draw cards. When it's empty, tap to start over.</li></ul>
       <h3>Variants</h3><ul>
@@ -192,11 +192,11 @@
       <h3>Controls</h3><ul>
       <li><b>Tap</b> a card to move it to the best spot automatically.</li>
       <li>Or <b>drag</b> a card or run to where you want it.</li>
-      <li>You can always undo. Once every card is face up, Klondike finishes itself.</li></ul>
+      <li>You can always undo. Once the pile is used up and every card in the columns is face up and in order, Klondike finishes itself.</li></ul>
       <p>In the levels you play fixed deals with a goal, such as moving a number of cards to the foundations, a points target in Vegas, a time limit or a maximum number of moves.</p>`,
       `<p>Leg alle kaarten op de vier stapels rechtsboven, per kleur oplopend van aas tot heer.</p>
         <h3>Regels</h3><ul>
-        <li>In de zeven kolommen leg je kaarten aflopend en om en om rood en zwart. Je mag ook een hele open reeks verplaatsen.</li>
+        <li>In de zeven kolommen leg je kaarten aflopend en om en om rood en zwart. Je mag ook een hele open reeks verplaatsen die zo is opgebouwd, en een kaart van de stapels rechtsboven terugleggen.</li>
         <li>Op een lege kolom mag alleen een heer (H).</li>
         <li>Tik op de dichte stapel linksboven om kaarten te trekken. Is hij leeg, tik dan om opnieuw te beginnen.</li></ul>
         <h3>Varianten</h3><ul>
@@ -206,7 +206,7 @@
         <h3>Bediening</h3><ul>
         <li><b>Tik</b> op een kaart om hem automatisch naar de beste plek te verplaatsen.</li>
         <li>Of <b>sleep</b> een kaart of reeks naar de gewenste plek.</li>
-        <li>Ongedaan maken kan altijd. Zodra alles open ligt, rondt Klondike zichzelf af.</li></ul>
+        <li>Ongedaan maken kan altijd. Zodra de stapel op is en alle kaarten in de kolommen open en op volgorde liggen, rondt Klondike zichzelf af.</li></ul>
         <p>In de levels speel je vaste spellen met een doel, zoals een aantal kaarten afleggen, een puntendoel in Vegas, een tijdlimiet of een maximum aantal zetten.</p>`),
     css,
     levels,
@@ -387,12 +387,15 @@
         const t = col[col.length - 1];
         return S.up[t] && (spider || red(t) !== red(id)) && rankOf(t) === rankOf(id) + 1;
       };
-      /** Spider: a run may only move as a whole if it is descending and of one suit. */
+      /** A run may only move as a whole if it is a valid build: in Klondike descending in alternating colours (which
+          matters when the columns are dealt face up), in Spider descending and of one suit. */
       function movable(c, i) {
         const col = S.tab[c];
         if (!S.up[col[i]]) return false;
-        if (!spider) return true;
-        for (let j = i + 1; j < col.length; j++) if (suitOf(col[j]) !== suitOf(col[i]) || rankOf(col[j]) !== rankOf(col[j - 1]) - 1) return false;
+        for (let j = i + 1; j < col.length; j++) {
+          if (rankOf(col[j]) !== rankOf(col[j - 1]) - 1) return false;
+          if (spider ? suitOf(col[j]) !== suitOf(col[i]) : red(col[j]) === red(col[j - 1])) return false;
+        }
         return true;
       }
       function foundFor(id) { for (let f = 0; f < NF; f++) if (S.found[f].length && canFound(id, f)) return f; for (let f = 0; f < NF; f++) if (canFound(id, f)) return f; return -1; }
@@ -511,7 +514,8 @@
         layout();
         if (full()) return win();
         if (reached()) return win();
-        if (!spider && !S.stock.length && !S.waste.length && S.tab.every((col) => col.every((id) => S.up[id]))) autoFinish();
+        // every card face up and every column in order (with an open deal that is not the case by itself): it finishes itself
+        if (!spider && !S.stock.length && !S.waste.length && S.tab.every((col, c) => !col.length || movable(c, 0))) autoFinish();
       }
       function autoFinish() {
         if (busy) return;

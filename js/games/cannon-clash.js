@@ -343,7 +343,7 @@
         options: { ai, land, wind },
         goal: who,
         stars: (r) => (r.data && r.data.hp >= 70 ? 3 : r.data && r.data.hp >= 35 ? 2 : 1),
-        starsText: T('Win with more than a third of your health left for 2 stars, more than 70% for 3 stars.', 'Win met meer dan een derde van je pantser over voor 2 sterren, meer dan 70% voor 3 sterren.'),
+        starsText: T('Win with at least 35% of your health left for 2 stars, at least 70% for 3 stars.', 'Win met minstens 35% van je pantser over voor 2 sterren, minstens 70% voor 3 sterren.'),
       };
     },
   };
