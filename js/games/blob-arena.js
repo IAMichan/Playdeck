@@ -1825,9 +1825,9 @@
     multiplayer: { min: 2, max: 6 },
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('Biggest ' + fmt(v), 'Grootste ' + fmt(v)) : null; },
     controls: [
-      { keys: ['Mouse', 'Arrows'], pad: 'stick', do: T('Steer', 'Sturen') },
-      { keys: 'Space', pad: 'A', do: T('Split (and start)', 'Splitsen (en starten)') },
-      { keys: 'E', pad: 'X', do: T('Eject mass (hold to keep going)', 'Massa uitstoten (vasthouden om door te gaan)') },
+      { keys: ['Mouse', 'Arrows'], pad: 'stick', touch: T('Drag anywhere', 'Overal slepen'), do: T('Steer', 'Sturen') },
+      { keys: 'Space', pad: 'A', touch: T('Tap the yellow button', 'Tik op de gele knop'), do: T('Split (and start)', 'Splitsen (en starten)') },
+      { keys: 'E', pad: 'X', touch: T('Hold the small button', 'Houd de kleine knop vast'), do: T('Eject mass (hold to keep going)', 'Massa uitstoten (vasthouden om door te gaan)') },
       { keys: 'P', do: T('Pause (alone)', 'Pauze (alleen)') },
     ],
     help: T(`<p>You are a blob in a big arena. <b>Eat the dots</b> to grow, and <b>eat every blob that is clearly smaller than you</b> by rolling over it. Bigger blobs eat you, and the bigger you get, the slower you move.</p>

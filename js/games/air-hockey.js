@@ -75,9 +75,9 @@
       '<path d="M15.6 16.6a3.2 3.2 0 0 1 2.2-2.2M9.6 26.4a9 4 0 0 1 4.4-2" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="1.6" stroke-linecap="round"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     controls: [
-      { keys: ['Up', 'Down', 'Left', 'Right'], pad: ['dpad', 'stick'], do: T('Move your mallet', 'Je pusher bewegen') },
+      { keys: ['Up', 'Down', 'Left', 'Right'], pad: ['dpad', 'stick'], touch: T('Drag on your half', 'Sleep over je helft'), do: T('Move your mallet', 'Je pusher bewegen') },
       { keys: ['W', 'A', 'S', 'D'], do: T('Also moves your mallet; together on one device the first player uses these', 'Beweegt ook je pusher; samen op één toestel gebruikt de eerste speler deze') },
-      { keys: 'Space', pad: 'A', do: T('Start or pause', 'Starten of pauze') },
+      { keys: 'Space', pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or pause', 'Starten of pauze') },
     ],
     help: T(`<p>Knock the puck into the slot at the far end. First to ${GOAL} goals wins (or choose 5 or 11).</p>
       <ul><li>Your mallet follows your finger or mouse but stays on your own half. Hit the puck while you move: the faster your mallet, the harder the shot.</li><li>Bounce the puck off the side rails to get past a defender.</li><li>After a goal, the puck goes to the player who let it in.</li><li>Together: put the device between you. Each player drags on their own half, or uses W A S D and the arrow keys.</li></ul>
