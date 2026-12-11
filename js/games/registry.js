@@ -91,4 +91,5 @@ self.PLAYDECK_GAMES = [
   'color-sort',
   'rooftop-run',
   'pyramid',
+  'rope-rider',
 ];

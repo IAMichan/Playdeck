@@ -367,6 +367,18 @@
     line('M18 16.6v-3', K, 1.8) + `<rect x="10.5" y="11.4" width="15" height="2.6" rx="1.3" fill="${K}" ${N}/>` +
     `<path d="${star(24, 36, 5, 2.2)}" fill="${C.yellow}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>`;
 
+  /* Rope Rider: a round little rider with a scarf, swinging from a hook over the water. */
+  A['rope-rider'] = tile('arcade') +
+    `<path d="M4 38.5c4-2 8 2 12 0s8 2 12 0 8 2 12 0 4 1.4 4 1.4V44a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="${C.blue}" ${O}/>` +
+    dbl('M33 10L19 28', '#E8D3A6', 1.6) +
+    `<circle cx="33" cy="10" r="4.2" fill="${C.yellow}" ${O}/><circle cx="33" cy="10" r="1.6" fill="#5E7FA8" ${T}/>` +
+    dbl('M17 31.5c-3 .6-6 2.6-8.5 2', C.red, 2.2) +
+    `<circle cx="18.5" cy="29" r="6.2" fill="#4FA3C7" ${O}/>` +
+    `<circle cx="20.6" cy="27.6" r="2" fill="${C.paper}" ${T}/><circle cx="23.6" cy="27.6" r="1.7" fill="${C.paper}" ${T}/>` +
+    `<circle cx="21" cy="27.6" r=".9" fill="${K}" ${N}/><circle cx="24" cy="27.6" r=".8" fill="${K}" ${N}/>` +
+    glint('M15 26.5l1.4-1.4') +
+    `<path d="${star(11, 13, 4.6, 2)}" fill="${C.yellow}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>`;
+
   /* Transit: a little metro map with two lines, three station shapes and a train. */
   A.transit = tile('logic') + shadow(24, 41, 16) +
     `<rect x="6.5" y="8.5" width="35" height="29" rx="4" fill="${C.paper}" ${O}/>` +
