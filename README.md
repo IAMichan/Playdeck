@@ -43,7 +43,7 @@ friends.**
   runs without a connection.
 - **Daily challenge**: the same puzzle for everyone each day (50 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 2,500 fixed levels with stars and unlocking, in 56 games.
+- **Levels**: over 2,800 fixed levels with stars and unlocking, in 64 games.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -102,7 +102,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Minesweeper](js/games/minesweeper.js) | Avoid the mines, using the numbers as clues. | daily · 60 levels · Make |
 | [Werewolves](js/games/werewolves.js) | The phone narrates, the werewolves hunt at night. Unmask them before the village is gone. | 5–16 players |
 | [Pipe Link](js/games/pipe-link.js) | Turn the pipe tiles until water from the pump reaches every pipe. | daily · 60 levels |
-| [Snack Tycoon](js/games/snack-tycoon.js) | Grow a lemonade stand into a snack empire: read the forecast, set your prices and expand in time. | daily |
+| [Snack Tycoon](js/games/snack-tycoon.js) | Grow a lemonade stand into a snack empire: read the forecast, set your prices and expand in time. | daily · 30 levels |
 
 ### Puzzle (11)
 
@@ -110,9 +110,9 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 |---|---|---|
 | [Link Up](js/games/link-up.js) | Join every pair of dots and fill the whole board with lines. | daily · 60 levels · Make |
 | [Double Up](js/games/double-up.js) | Slide matching tiles together until you reach 2048. | daily · 60 levels |
-| [Block Fit](js/games/block-fit.js) | Drop blocks on the board and clear full rows and columns. | daily · Make |
+| [Block Fit](js/games/block-fit.js) | Drop blocks on the board and clear full rows and columns. | daily · 36 levels · Make |
 | [Merge](js/games/merge-tiles.js) | Slide the board and melt equal orbs together into ever bigger numbers. | daily · 24 levels |
-| [Gem Swap](js/games/gem-swap.js) | Swap gems to make rows of three and set off chain reactions. | daily |
+| [Gem Swap](js/games/gem-swap.js) | Swap gems to make rows of three and set off chain reactions. | daily · 40 levels |
 | [Sliding Puzzle](js/games/sliding-puzzle.js) | Slide the tiles back into order. | daily · 60 levels · Make |
 | [Little Bot](js/games/little-bot.js) | Guide a little robot across 3D dioramas with stairs, switches and sliding lifts. | daily · 30 levels · Make |
 | [Memory](js/games/memory.js) | Turn over cards and find all the pairs. | daily · 60 levels · 1–4 players · Make |
@@ -141,20 +141,20 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | Game | What it is | Also |
 |---|---|---|
 | [Snake](js/games/snake.js) | Eat, grow and don't hit yourself. Faster and faster. | daily · 60 levels · Make |
-| [Tower Stack](js/games/tower-stack.js) | Tap at the right moment and stack your tower to the clouds. | daily |
-| [Sky Hopper](js/games/sky-hopper.js) | Tap to stay in the air and fly through the gaps. | daily · Make |
+| [Tower Stack](js/games/tower-stack.js) | Tap at the right moment and stack your tower to the clouds. | daily · 36 levels |
+| [Sky Hopper](js/games/sky-hopper.js) | Tap to stay in the air and fly through the gaps. | daily · 40 levels · Make |
 | [Brick Breaker](js/games/brick-breaker.js) | Bounce the ball off the bricks and clear every level. | daily · 60 levels · Make |
 | [Scrap Climb](js/games/scrap-climb.js) | Climb a wobbly tower of junk with nothing but a plunger on a stick. | Make |
 | [Ricochet](js/games/ricochet.js) | Clear every block in a single shot with clever angled bounces. | daily · 40 levels · Make |
 | [Table Tennis](js/games/table-tennis.js) | Fast back and forth. Against the computer or together on one screen. | 50 levels · 2 players · vs computer |
-| [Hoops](js/games/hoops.js) | Flick the ball into the basket. As many points as you can in 60 seconds. | daily · vs computer |
-| [Darts](js/games/darts.js) | Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online. | daily · 1–4 players · vs computer |
+| [Hoops](js/games/hoops.js) | Flick the ball into the basket. As many points as you can in 60 seconds. | daily · 40 levels · vs computer |
+| [Darts](js/games/darts.js) | Steady hand, sharp aim. Play 301, 501 or Around the clock, against the computer, together or online. | daily · 40 levels · 1–4 players · vs computer |
 | [Blaster Duel](js/games/blaster-duel.js) | Two screens face to face: your shots fly off your screen and onto theirs. | 2 players · vs computer |
-| [Sequence](js/games/sequence.js) | Remember the sequence of lights and tones. One longer every round. | daily · 50 levels |
-| [Reflex](js/games/reflex.js) | Wait for green and tap as fast as you can. | daily · 50 levels |
+| [Sequence](js/games/sequence.js) | Remember the sequence of lights and tones. One longer every round. | daily · 60 levels |
+| [Reflex](js/games/reflex.js) | Wait for green and tap as fast as you can. | daily · 60 levels |
 | [Reaction Duel](js/games/reaction-duel.js) | 2 to 4 players around one screen: who taps right first? | 50 levels · 2–4 players |
 | [Schwazi](js/games/schwazi.js) | Everyone puts a finger on the screen: who gets picked? |  |
-| [Rock Blaster](js/games/rock-blaster.js) | Steer a little rocket through drifting rocks and blast them to gravel, wave after wave. | daily |
+| [Rock Blaster](js/games/rock-blaster.js) | Steer a little rocket through drifting rocks and blast them to gravel, wave after wave. | daily · 36 levels |
 | [Mini Golf](js/games/mini-golf.js) | Putt past windmills, bumpers, sand and water on 18 cheerful holes, alone or with up to 4 players. | daily · 18 levels · 1–4 players |
 | [Air Hockey](js/games/air-hockey.js) | Smash the puck into the slot. Against the computer or together on one screen. | daily · 30 levels · 2 players · vs computer |
 | [Spin Throw](js/games/spin-throw.js) | Throw darts into a spinning target, but never hit a dart that is already there. | daily |
@@ -165,9 +165,9 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 
 | Game | What it is | Also |
 |---|---|---|
-| [Tic-Tac-Toe](js/games/tic-tac-toe.js) | Three in a row. Against the computer or together. | 45 levels · vs computer · Nearby & Online · At your pace |
-| [Four in a Row](js/games/four-in-a-row.js) | Drop discs and get four in a row. | 43 levels · vs computer · Nearby & Online · At your pace |
-| [Reversi](js/games/reversi.js) | Trap discs and flip them to your colour. | 47 levels · vs computer · Nearby & Online · At your pace |
+| [Tic-Tac-Toe](js/games/tic-tac-toe.js) | Three in a row. Against the computer or together. | 55 levels · vs computer · Nearby & Online · At your pace |
+| [Four in a Row](js/games/four-in-a-row.js) | Drop discs and get four in a row. | 53 levels · vs computer · Nearby & Online · At your pace |
+| [Reversi](js/games/reversi.js) | Trap discs and flip them to your colour. | 61 levels · vs computer · Nearby & Online · At your pace |
 | [Chess](js/games/chess.js) | The classic strategy game: checkmate the other king. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Checkers](js/games/checkers.js) | Jump diagonally over your opponent's pieces and crown your own. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Mancala](js/games/mancala.js) | Sow seeds around the board and fill your store. | 30 levels · vs computer · Nearby & Online · At your pace |
