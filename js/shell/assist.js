@@ -191,7 +191,7 @@
       hb.disabled = !can.hint(x);
       const n = x ? left(x) : Infinity, badge = hb.querySelector('.tb-n');
       badge.hidden = n === Infinity;
-      if (n !== Infinity) { badge.textContent = n; hb.setAttribute('aria-label', 'Hint' + T(` (${n} left)`, ` (nog ${n})`)); }
+      if (n !== Infinity) { badge.textContent = n; hb.setAttribute('aria-label', 'Hint' + T(`, ${n} left`, `, nog ${n}`)); }
     }
   };
   /** Ctrl/Cmd+Z and H, for every game with the fields; never while typing or with a dialog open. */
