@@ -390,8 +390,8 @@
     bestLabel: (rec) => { const v = rec.get('rec:level=normal', null) ?? rec.get('rec:level=easy', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Open it', 'Openen') },
-      { keys: 'F', pad: 'X', do: T('Place or remove a flag', 'Vlag zetten of weghalen') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap a square', 'Tik op een vakje'), do: T('Open it', 'Openen') },
+      { keys: 'F', pad: 'X', touch: T('Tap and hold, or Flag then tap', 'Tik en houd vast, of Vlag en tik'), do: T('Place or remove a flag', 'Vlag zetten of weghalen') },
     ],
     help: T(`<p>Open every square without a mine. A number tells you how many mines are in the eight squares around it. Your first square is always safe.</p>
       <h3>Controls</h3><ul>
