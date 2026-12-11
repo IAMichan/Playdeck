@@ -101,9 +101,7 @@
     window.scrollTo(0, y);
     focus();
   };
-  /** A redraw replaces every element, also the one with the focus. Parts of the home screen load late and redraw it
-      (suggestions, stickers, your own games): without this, a keyboard or controller player loses their place and
-      the focus ring right after the page opens. Finds the same button in the new screen and gives it the focus back. */
+  /** A redraw replaces the focused button too (late parts of home redraw it): give the same button the focus back. */
   function keepFocus() {
     const old = document.activeElement;
     if (!old || old === document.body || !root.contains(old)) return () => {};
