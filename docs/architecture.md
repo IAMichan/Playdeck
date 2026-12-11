@@ -179,6 +179,7 @@ documents whose Play button opens the matching route in the app:
 | `#/daily` | daily challenge |
 | `#/event` | weekly event and season track |
 | `#/stats`, `#/stats/<game>` | statistics: every game you played, one game |
+| `#/stickers` | sticker book: a sticker per game, the rewards it unlocks ([game-contract.md](game-contract.md#sticker-book)) |
 | `#/duel/<code>` | receive a duel |
 | `#/profile`, `#/achievements`, `#/friends`, `#/friends/<code>` | profile, achievements, friends, add a friend by link |
 | `#/party` | game night |
@@ -222,6 +223,15 @@ Parts of the shell that the first screen does not need load later too, so they s
   the name a group sees, notification switches, news for makers) load while idle. Code that uses `S.groupPrompt`,
   `S.groupInvite`, `S.askName`, `S.pushRow` or `S.makerCard` checks that it is there; an invite link loads `grow.js`
   itself before joining.
+- The sticker book loads while idle and at the latest when `#/stickers` opens (a stub in `js/shell/screens.js`), through
+  `App.loadStickers()` (`js/core/loader.js`): first its model `js/core/collection.js` (once `App.store.ready`, since it
+  reads and writes the profile; it hooks into `App.progress.record`), then `js/shell/stickers.js` with
+  `css/stickers.css` (the screen, the card on the home screen and the profile, the end-screen note and toast). The home
+  card appears once that is in. Only the chosen app colour and avatar frame are in the startup: `App.profile.look`,
+  `paint` and `framed` in `js/core/profile.js` read them from the store and set `<html data-accent>` and `.fr-<id>`
+  (styles in `css/shell.css`) before the first paint, also on a profile switch. Rounds finished before the model is in
+  are listed in `App.progress.early`; when it loads, `App.collection.catchUp()` counts them (stickers come from the
+  stats anyway), gives the collecting achievements they earned and `js/shell/stickers.js` announces them in a toast.
 - `js/vendor/qrcode.js` loads on the first QR code or while idle. Until then `App.qr.svg()` returns a placeholder of the
   same size that becomes the code once the library is there; `await App.qr.ready()` waits for it.
 

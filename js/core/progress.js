@@ -105,7 +105,8 @@
       autoAchievements(g).forEach((a) => extra.push(Object.assign({ game: g.id }, a, { id: g.id + ':' + a.id })));
       (g.achievements || []).forEach((a) => extra.push(Object.assign({ icon: 'star', game: g.id }, a, { id: g.id + ':' + a.id })));
     });
-    return ACH.concat(App.events ? App.events.achievements() : [], extra); // weekly event and season badges: js/core/events.js
+    // weekly event and season badges (js/core/events.js), collecting stickers (js/core/collection.js)
+    return ACH.concat(App.events ? App.events.achievements() : [], App.collection ? App.collection.achievements() : [], extra);
   }
 
   /* ---------- stats ---------- */
@@ -257,6 +258,7 @@
         if (ok) { got[a.id] = Date.now(); newAch.push(a); }
       });
       P.set('ach', got);
+      if (!App.collection) (App.progress.early = App.progress.early || []).push(ev.game); // stickers, once js/core/collection.js is in
       return { xp, before, after: levelInfo(s.xp), newAch, streak: s.streak, streakUp, week, event };
     },
     /** Current streak; 0 if no daily challenge was played yesterday or today. */

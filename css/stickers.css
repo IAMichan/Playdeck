@@ -1,0 +1,80 @@
+/* Sticker book (#/stickers, js/shell/stickers.js) and its note on the end screen. Loaded with js/shell/stickers.js.
+   The app colours and avatar frames themselves are in css/shell.css (they show from the first screen).
+   A tier is always pips plus its name; the tier colour is only an extra. */
+:root { --stk-bronze: #D08A4E; --stk-silver: #B9C3CF; --stk-gold: #F2C641; }
+
+.stk-head { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); }
+.stk-head .ach-sum-n b { font-size: 30px; }
+.stk-head .ach-sum-n span, .stk-head .ach-sum-n small { color: var(--ink-2); font-weight: 700; }
+.stk-head .progress { height: 10px; }
+.stk-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.stk-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.stk-next { margin: 0; font-weight: 700; }
+
+/* a tier: three pips and the name */
+.stk-tier { display: inline-flex; align-items: center; gap: 5px; font: 800 12.5px var(--round); color: var(--ink); }
+.stk-tier.t0 { color: var(--ink-2); }
+.stk-tier.t0 svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.stk-pips { display: inline-flex; gap: 2px; }
+.stk-pips i { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.stk-tier.t1 .stk-pips i.on { background: var(--stk-bronze); box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
+.stk-tier.t2 .stk-pips i.on { background: var(--stk-silver); box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
+.stk-tier.t3 .stk-pips i.on { background: var(--stk-gold); box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
+
+/* rewards */
+.stk-rewards .pg-note { margin-bottom: 4px; }
+.stk-group h3 { margin: 12px 0 8px; font: 800 15px var(--round); }
+.stk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.stk-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--surface);
+  box-shadow: var(--toy-sm); color: var(--ink); cursor: pointer; text-align: center; font: inherit; transition: transform .1s, box-shadow .1s; }
+.stk-opt:active { transform: translateY(2px); box-shadow: none; }
+.stk-opt.on { background: color-mix(in srgb, var(--hi) 28%, var(--surface)); box-shadow: var(--toy); }
+.stk-opt.locked { background: var(--surface-2); border-style: dashed; cursor: default; }
+.stk-opt.locked .stk-prev, .stk-opt.locked .stk-swatch { filter: grayscale(1); opacity: .55; }
+.stk-opt b { font: 800 13.5px var(--round); }
+.stk-opt small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; }
+.stk-opt small svg { width: 13px; height: 13px; stroke-width: 2.4; }
+.stk-opt:focus-visible, .stk-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.stk-prev { display: grid; place-items: center; width: 52px; height: 52px; }
+.stk-swatch { display: grid; place-items: center; width: 40px; height: 40px; margin: 6px 0; border-radius: 12px; border: 2px solid var(--edge); color: var(--hi-ink); box-shadow: var(--toy-sm); }
+.stk-swatch svg { width: 20px; height: 20px; stroke-width: 2.2; }
+
+/* the stickers per category */
+.stk-cat-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+.stk-cat-h .pg-h { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.stk-sw { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 2px var(--edge); }
+.stk-cat-n { font: 800 14px var(--round); color: var(--ink-2); }
+.stk-set { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--hi) 30%, var(--surface));
+  font: 800 12px var(--round); color: var(--ink); }
+.stk-set svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.stk { display: flex; }
+.stk-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 10px 6px; border: 2px solid var(--edge); border-radius: var(--r-md);
+  background: var(--surface); box-shadow: var(--toy-sm); color: var(--ink); cursor: pointer; text-align: center; font: inherit; transition: transform .1s, box-shadow .1s; }
+.stk-btn:hover { transform: translateY(-1px); box-shadow: var(--toy); }
+.stk-btn:active { transform: translateY(2px); box-shadow: none; }
+.stk.off .stk-btn { background: var(--surface-2); border-style: dashed; box-shadow: none; }
+.stk-art { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; padding: 3px; }
+.stk-art .gi { width: 48px; height: 48px; }
+.stk.t1 .stk-art { box-shadow: 0 0 0 3px var(--stk-bronze), 0 0 0 5px var(--edge); }
+.stk.t2 .stk-art { box-shadow: 0 0 0 3px var(--stk-silver), 0 0 0 5px var(--edge); }
+.stk.t3 .stk-art { box-shadow: 0 0 0 3px var(--stk-gold), 0 0 0 5px var(--edge); }
+.stk.off .stk-art { filter: grayscale(1); opacity: .5; }
+.stk-name { font: 800 13px/1.2 var(--round); overflow-wrap: anywhere; }
+.stk-hint { color: var(--ink-2); font-size: 11.5px; line-height: 1.3; }
+
+/* end screen */
+.stk-note { flex-wrap: wrap; background: color-mix(in srgb, var(--hi) 16%, var(--surface)); border-color: color-mix(in srgb, var(--hi) 55%, var(--line)); }
+.stk-note > div { flex: 1; }
+.stk-note-art { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; }
+.stk-note-art .gi { width: 38px; height: 38px; }
+.stk-note-art.t1 { box-shadow: 0 0 0 3px var(--stk-bronze); }
+.stk-note-art.t2 { box-shadow: 0 0 0 3px var(--stk-silver); }
+.stk-note-art.t3 { box-shadow: 0 0 0 3px var(--stk-gold); }
+.stk-note-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.stk-note.unlock { border: 2px solid var(--edge); box-shadow: var(--toy-sm); animation: stk-pop .5s var(--ease) 1s both; }
+@keyframes stk-pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .stk-note.unlock { animation: none; }
+  .stk-btn, .stk-opt { transition: none; }
+}

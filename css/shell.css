@@ -1040,3 +1040,19 @@ button.mk-row { cursor: pointer; }
 }
 @media (max-width: 380px) { .sb-title small { display: none; } }
 .sandbox-note { font-size: 13px; }
+
+/* ---------- sticker book rewards: app colours and avatar frames, set before the first paint (js/core/profile.js) ----------
+   An app colour only swaps the accent (--hi, buttons and highlights); its ink stays --hi-ink (#231F2A), which keeps
+   at least 7:1 on every one of them, in light and dark. The rest of the sticker book is in css/stickers.css. */
+:root { --acc-sun: #F2C641; --acc-mint: #5FD3A5; --acc-sky: #7DBBF0; --acc-coral: #F7987A; --acc-lilac: #C4A8F5; }
+:root[data-accent="mint"] { --hi: var(--acc-mint); }
+:root[data-accent="sky"] { --hi: var(--acc-sky); }
+:root[data-accent="coral"] { --hi: var(--acc-coral); }
+:root[data-accent="lilac"] { --hi: var(--acc-lilac); }
+:root[data-accent] { --accent-soft: color-mix(in srgb, var(--hi) 24%, transparent); }
+[data-theme="dark"][data-accent] { --accent-soft: color-mix(in srgb, var(--hi) 16%, transparent); }
+.avatar.fr-ring { box-shadow: 0 0 0 2px var(--edge), 0 0 0 5px var(--hi), 0 0 0 7px var(--edge); }
+.avatar.fr-dots { outline: 3px dotted var(--ink); outline-offset: 3px; }
+.avatar.fr-gold { box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--p-yellow), 0 0 0 6px var(--p-orange), 0 0 0 7.5px var(--edge); }
+.avatar.fr-rainbow { box-shadow: 0 0 0 2px var(--edge), 0 0 0 3.5px var(--p-red), 0 0 0 5px var(--p-yellow), 0 0 0 6.5px var(--p-green), 0 0 0 8px var(--p-blue); }
+.me-chip .avatar[class*="fr-"] { margin: 4px; }

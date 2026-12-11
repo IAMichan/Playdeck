@@ -284,7 +284,7 @@
     draw();
     S.page(root, T('Profile', 'Profiel'), null, [
       h('div', { class: 'pf-head' },
-        h('button', { class: 'pf-av', onclick: () => editProfile(p, again), 'aria-label': T('Edit profile', 'Profiel bewerken') }, App.profile.avatar(p, 64)),
+        h('button', { class: 'pf-av', onclick: () => editProfile(p, again), 'aria-label': T('Edit profile', 'Profiel bewerken') }, App.profile.framed(App.profile.avatar(p, 64))),
         h('div', { class: 'pf-main' },
           h('div', { class: 'pf-name' }, h('h1', null, p.name),
             h('button', { class: 'icon-btn pf-edit', onclick: () => editProfile(p, again), 'aria-label': T('Edit name and avatar', 'Naam en avatar bewerken'), title: T('Edit', 'Bewerken') }, icon('pencil'))),
@@ -325,6 +325,7 @@
         h('div', { class: 'pf-row-main' }, h('b', null, App.byId[id].name), h('small', null, x.wins + T(' won', ' gewonnen'))),
         h('span', { class: 'pf-row-n' }, x.played + '×'))),
         h('button', { class: 'btn sm st-all', onclick: () => { S.statsBack = '#/profile'; S.go('#/stats'); } }, icon('chart'), T('Statistics for every game', 'Statistieken van elk spel')))) : null,
+      stickerSec(), // js/shell/stickers.js
       S.seasonCard ? section(T('Season', 'Seizoen'), S.seasonCard()) : null, // js/shell/event.js
       App.cloud && App.cloud.available() ? section('Account', S.cloudCard()) : null,
     ];
@@ -339,6 +340,24 @@
         h('b', null, name), h('span', { class: 'rv-score ' + (r.w > r.l ? 'win' : r.w < r.l ? 'lose' : '') }, r.w + ' – ' + r.l), h('small', null, Object.keys(r.games).map((g) => (App.byId[g] || {}).name).filter(Boolean).join(', ')))))) : null,
     ];
   }
+
+  /** The sticker book on the profile: its card, filled in once js/shell/stickers.js is in (loaded while idle). */
+  function stickerSec() {
+    if (S.stickerCard) return section(T('Sticker book', 'Stickerboek'), S.stickerCard());
+    const sec = section(null);
+    sec.hidden = true;
+    App.loadStickers().then((ok) => { if (ok && S.stickerCard && sec.isConnected) { sec.replaceWith(section(T('Sticker book', 'Stickerboek'), S.stickerCard())); } });
+    return sec;
+  }
+
+  /* #/stickers is js/shell/stickers.js (loaded while idle, with js/core/collection.js): until it is there, load it first. */
+  S.screens.stickers = function (root) {
+    const stub = S.screens.stickers, at = location.hash;
+    root.replaceChildren(S.topbar(null));
+    App.loadStickers().then((ok) => {
+      if (location.hash === at) ok && S.screens.stickers !== stub ? S.screens.stickers(root) : S.go('#/');
+    });
+  };
 
   /* ---------- groups ----------
      "This device": everyone who plays on this phone or tablet, ranked by XP (no internet needed).

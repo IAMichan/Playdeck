@@ -32,7 +32,7 @@ async function open(page, hash, scheme = 'light') {
   await page.waitForTimeout(400); // screens draw in a frame or two after the route
 }
 
-const SCREENS = ['', 'profile', 'daily', 'achievements', 'party', 'together', 'settings', 'changelog', 'credits', 'make'];
+const SCREENS = ['', 'profile', 'daily', 'achievements', 'party', 'together', 'settings', 'changelog', 'credits', 'make', 'stickers'];
 
 test.describe('accessibility @local @chromium-only', () => {
   for (const scheme of ['light', 'dark']) {

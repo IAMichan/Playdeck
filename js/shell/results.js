@@ -32,6 +32,16 @@
   S.weekToast = function (prog) {
     const w = prog && prog.week;
     if (w && w.done.length) setTimeout(() => App.toast(T('Weekly task done: ', 'Weektaak voltooid: ') + w.done.map((q) => q.label).join(', ') + ' · +' + w.xp + ' XP'), 1200);
+    if (prog && prog.stickers) App.loadStickers().then(() => S.stickerToast && S.stickerToast(prog)); // js/shell/stickers.js
+  };
+
+  /** New stickers and rewards from this round (js/core/collection.js): the note from js/shell/stickers.js, or a toast
+      once that file is in when it was not loaded yet. A round finished before js/core/collection.js was in has no
+      .stickers: they are announced when it loads (App.collection.catchUp). */
+  S.stickerLine = function (prog) {
+    if (S.stickerNote) return S.stickerNote(prog);
+    if (prog && prog.stickers) App.loadStickers().then(() => S.stickerToast && S.stickerToast(prog));
+    return null;
   };
 
   /** Note about weekly tasks completed in this round. */
@@ -165,6 +175,7 @@
         prog.newAch.length ? h('div', { class: 'ach-new' }, prog.newAch.map((a) => h('div', { class: 'ach-chip' }, S.medal(a.icon || 'medal'), h('div', null, h('b', null, a.name), h('small', null, a.desc))))) : null,
         S.weekNote(prog),
         S.eventNote ? S.eventNote(prog) : null,
+        S.stickerLine(prog), // sticker book
         S.gameVote ? S.gameVote(game, { compact: true }) : null, // thumbs up or down (js/shell/votes.js)
         zen ? h('p', { class: 'sub zen-note' }, T('Zen round: XP counts, your records stay as they were.', 'Zen-potje: XP telt, je records blijven zoals ze waren.')) : null,
         mode === 'daily' && dailyFirst ? (friendsEl = h('button', { type: 'button', class: 'streak-note friends-note', hidden: true, onclick: () => { App.store.set('dailyScope', 'friends'); close(); S.go('#/daily'); } })) : null,
