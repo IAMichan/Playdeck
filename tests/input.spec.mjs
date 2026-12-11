@@ -121,6 +121,19 @@ test('Escape in a game opens the game menu, Escape again closes it', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('a late redraw of the home screen keeps the focus and the ring', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, '#/');
+  await page.locator('#app .topbar').waitFor();
+  const before = await page.evaluate(() => { App.input.nav('down'); return document.activeElement.outerHTML.slice(0, 80); });
+  await expect(page.locator('.kb-ring')).toBeVisible();
+  // what the suggestions, the sticker book and your own games do once their file is in
+  await page.evaluate(() => App.shell.render());
+  await expect(page.locator('.kb-ring')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80))).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('a controller moves the focus, presses buttons and plays a grid game', async ({ page }) => {
   const errors = watchErrors(page);
   await fakePad(page);

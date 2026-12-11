@@ -94,4 +94,5 @@ self.PLAYDECK_GAMES = [
   'timeline',
   'higher-lower',
   'pyramid',
+  'rope-rider',
 ];
