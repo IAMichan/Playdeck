@@ -115,7 +115,7 @@
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('sequence of ' + v, 'reeks van ' + v) : null; },
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a button', 'Kies een knop') },
-      { keys: 'Enter', pad: 'A', touch: T('Tap a pad', 'Tik op een vlak'), do: T('Press it', 'Indrukken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a pad', 'Tik op een vlak'), do: T('Press a button', 'Knop indrukken') },
       { keys: 'Space', touch: T('Tap Start in the middle', 'Tik op Start in het midden'), do: T('Next round', 'Volgende ronde') },
     ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>

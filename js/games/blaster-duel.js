@@ -71,7 +71,7 @@
     controls: [
       { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move', 'Bewegen') },
       { keys: ['Space', 'Up'], pad: 'A', touch: T('Tap', 'Tikken'), do: T('Fire (and start)', 'Schieten (en starten)') },
-      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
+      { keys: 'P', pad: 'X', touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
       { keys: ['A', 'D', 'W'], touch: T('Drag and tap on the top half', 'Slepen en tikken op de bovenste helft'), do: T('Second player on this device', 'Tweede speler op dit toestel') },
     ],
     help: T(`<p>Two screens face each other. Your cannon sits at the bottom of your screen; every shot that leaves the top of your screen drops onto your opponent's screen, and theirs onto yours.</p>
@@ -427,6 +427,7 @@
       }
 
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (state === 'count') {
           const before = Math.ceil(count);
           count -= dt;

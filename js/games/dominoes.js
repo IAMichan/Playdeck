@@ -258,7 +258,7 @@
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a tile or an end of the line', 'Kies een steen of een uiteinde van de lijn') },
       { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a tile, then Here if asked', 'Tik op een steen, zo nodig op Hier'), do: T('Play the tile', 'Speel de steen') },
-      { keys: 'D', pad: 'Y', touch: T('Tap Draw a tile, Pass or Next hand', 'Tik op Koop, Passen of Volgende hand'), do: T('Draw, pass or deal the next hand', 'Kopen, passen of de volgende hand delen') },
+      { keys: 'D', pad: 'Y', touch: T('Tap Draw a tile, Pass or Next hand', 'Tik op Koop een steen, Passen of Volgende hand'), do: T('Draw, pass or deal the next hand', 'Kopen, passen of de volgende hand delen') },
     ],
     players: { min: 2, max: 4 },
     options: [

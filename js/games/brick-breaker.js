@@ -307,7 +307,7 @@
     controls: [
       { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move the paddle', 'Batje bewegen') },
       { keys: ['Space', 'Up'], pad: 'A', touch: T('Tap', 'Tikken'), do: T('Launch the ball', 'Bal afschieten') },
-      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
+      { keys: 'P', pad: 'X', touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Move the paddle and keep the ball in play. Every brick you break scores points; bricks with rivets need two hits. Grey steel bricks never break.</p>
       <ul><li>Drag across the field or use the arrow keys. Tap or space launches the ball.</li><li>Catch falling capsules: <b>W</b> makes the paddle wider, <b>3</b> gives three balls, <b>S</b> slows the ball down, <b>F</b> is a fireball that smashes straight through bricks and <b>+</b> gives an extra life.</li><li>You have three lives. The further the level, the more points per brick.</li></ul>
@@ -563,6 +563,7 @@
       if (fixed) bar.set('b', left());
 
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (state === 'play') update(dt);
         for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; p.t -= dt; p.a += (p.va || 0) * dt; }
         parts = parts.filter((p) => p.t > 0);

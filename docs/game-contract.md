@@ -185,8 +185,8 @@ keyboard works with a controller.
 - `controls`: one row per control, `{ keys, pad, touch, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
   `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Start`, `Select`), `do` says what it does. A pad button in a row presses
   that row's first key (or, with as many buttons as keys, each button its own key). `touch` is a short text for phones
-  and tablets (for example `T('Drag', 'Sleep')`, at most 40 characters); the help shows a Touch column once a row has
-  one. Without `controls` the help shows general controls.
+  and tablets (for example `T('Drag', 'Sleep')`, at most 48 characters); a row may have only `touch`. The help shows a Touch tab once a row
+  has one. Without `controls` the help shows general controls.
 
 ## Tune: feel settings and the Sandbox
 

@@ -58,7 +58,8 @@
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     controls: [
       { keys: ['Up', 'Down'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move your bat', 'Batje bewegen') },
-      { keys: 'Space', pad: 'A', touch: T('Tap to start', 'Tik om te starten'), do: T('Start or pause', 'Starten of pauze') },
+      { keys: 'Space', pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or pause', 'Starten of pauze') },
+      { touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
       { keys: ['W', 'S'], touch: T('Drag on the left half', 'Sleep op de linkerhelft'), do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
     ],
     help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>
@@ -265,6 +266,7 @@
       serve();
 
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (state === 'play') update(dt);
         flash[0] = Math.max(0, flash[0] - dt * 5); flash[1] = Math.max(0, flash[1] - dt * 5);
         draw();

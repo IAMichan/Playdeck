@@ -78,6 +78,7 @@
       { keys: ['Up', 'Down', 'Left', 'Right'], pad: ['dpad', 'stick'], touch: T('Drag on your half', 'Sleep over je helft'), do: T('Move your mallet', 'Je pusher bewegen') },
       { keys: ['W', 'A', 'S', 'D'], do: T('Also moves your mallet; together on one device the first player uses these', 'Beweegt ook je pusher; samen op één toestel gebruikt de eerste speler deze') },
       { keys: 'Space', pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or pause', 'Starten of pauze') },
+      { touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Knock the puck into the slot at the far end. First to ${GOAL} goals wins (or choose 5 or 11).</p>
       <ul><li>Your mallet follows your finger or mouse but stays on your own half. Hit the puck while you move: the faster your mallet, the harder the shot.</li><li>Bounce the puck off the side rails to get past a defender.</li><li>After a goal, the puck goes to the player who let it in.</li><li>Together: put the device between you. Each player drags on their own half, or uses W A S D and the arrow keys.</li></ul>
@@ -465,6 +466,7 @@
 
       let frames = 0;
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (++frames % 30 === 1) fit(); // the bars above may still change size after the first frame
         if (state === 'play' || state === 'goal') {
           step(dt);

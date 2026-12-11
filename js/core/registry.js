@@ -65,10 +65,10 @@
       const at = `"controls"[${i}]`;
       if (!c || typeof c !== 'object') { errors.push(`${at} must be { keys?, pad?, touch?, do }`); return; }
       if (typeof c.do !== 'string' || !c.do.trim()) errors.push(`${at}.do must say what the keys do`);
-      if (c.keys == null && c.pad == null) errors.push(`${at} needs keys or pad`);
+      if (c.keys == null && c.pad == null && c.touch == null) errors.push(`${at} needs keys, pad or touch`);
       if (!strs(c.keys)) errors.push(`${at}.keys must be a key name or a list of them`);
       if (!strs(c.pad) || ![].concat(c.pad || []).every((p) => App.PAD_BUTTONS.includes(p))) errors.push(`${at}.pad must be one or more of ${App.PAD_BUTTONS.join(', ')}`);
-      if (c.touch != null && (typeof c.touch !== 'string' || !c.touch.trim() || c.touch.length > 40)) errors.push(`${at}.touch must be a text of at most 40 characters`);
+      if (c.touch != null && (typeof c.touch !== 'string' || !c.touch.trim() || c.touch.length > 48)) errors.push(`${at}.touch must be a text of at most 48 characters`);
       for (const k of Object.keys(c)) if (!['keys', 'pad', 'touch', 'do'].includes(k)) errors.push(`${at} has an unknown field "${k}"`);
     });
     return errors;

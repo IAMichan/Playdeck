@@ -317,7 +317,8 @@
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? v + T(v === 1 ? ' point' : ' points', ' punten') : null; },
     controls: [
       { keys: ['Arrows', 'WASD'], pad: 'dpad', touch: T('Swipe or tap the arrows', 'Vegen of tik op de pijlen'), do: T('Steer', 'Sturen') },
-      { keys: ['Space', 'P'], pad: 'A', touch: T('Tap to start', 'Tik om te starten'), do: T('Start or pause', 'Starten of pauze') },
+      { keys: ['Space', 'P'], pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or pause', 'Starten of pauze') },
+      { touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
     ],
     help: T(`<p>Steer the snake to the food. Every bite scores a point and makes the snake longer and faster.</p>
       <ul><li>Swipe across the field, or use the arrow keys or WASD.</li><li>With <b>Walls</b> you're out if you hit the edge; with <b>Wrap</b> you come out on the other side. <b>Maze</b> puts stone walls in the field.</li><li>Space or P pauses.</li></ul>
@@ -569,6 +570,7 @@
 
       let lastSec = -1;
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         t += dt;
         if (state === 'play') {
           playT += dt;
