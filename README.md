@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-82-E5382B)](#games)
+[![Games](https://img.shields.io/badge/games-83-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 82 puzzle, word, party, arcade, board and card games in one
+**Free, open-source browser games that work offline: 83 puzzle, word, party, arcade, board and card games in one
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,13 +37,13 @@ friends.**
 
 ## Features
 
-- **82 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+- **83 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
-- **Daily challenge**: the same puzzle for everyone each day (50 games), with a streak and a shareable result.
+- **Daily challenge**: the same puzzle for everyone each day (51 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 2,800 fixed levels with stars and unlocking, in 64 games.
+- **Levels**: over 2,800 fixed levels with stars and unlocking, in 65 games.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -136,7 +136,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato blows! | 2–12 players |
 | [Explain It](js/games/explain-it.js) | Teams race the clock: explain five words without saying them, your team shouts the answers. | 4–16 players |
 
-### Arcade (20)
+### Arcade (21)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -160,6 +160,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Spin Throw](js/games/spin-throw.js) | Throw darts into a spinning target, but never hit a dart that is already there. | daily |
 | [Inkland](js/games/inkland.js) | Leave your land, draw a loop and claim everything inside. Cut the others off before they cut you. | daily · 2 players · vs computer |
 | [Blob Arena](js/games/blob-arena.js) | Eat, grow and outsmart: a big blob arena, alone against computer blobs or with friends on their own phones. | daily · 15 levels · vs computer |
+| [Spiral Bounce](js/games/spiral-bounce.js) | Turn the tower and let the ball bounce down through the gaps. Stay off the red! | daily · 24 levels |
 
 ### Board (18)
 
