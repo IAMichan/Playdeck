@@ -136,6 +136,7 @@ js/shell/                  screens
   backup.js                the Settings row "Backup and transfer"; loads backup-ui.js on demand
   backup-ui.js             backup sheet: save, share, restore with preview, undo, device-to-device transfer
   display-settings.js      Settings group Accessibility and display, fullscreen and keep-screen-on buttons, wake lock in games
+  fit.js                   a game on a short screen (phone on its side, full screen): side-by-side layout; loaded with the first game
   credits.js               changelog (#/changelog) and credits (#/credits), built from the games' by/added/changes
   make.js                  Make and the gallery: editor, test, publish, play; loads Build with AI on demand
   login.js                 sign-in with an emailed code

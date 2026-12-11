@@ -1198,7 +1198,9 @@
       const top = wrap.getBoundingClientRect().top + window.scrollY;
       const w = wrap.clientWidth || 360;
       const avail = window.innerHeight - Math.min(top, window.innerHeight * 0.45) - (S.tools || fsBtn || stopBtn ? 64 : 20);
-      wrap.style.height = Math.round(clamp(avail, 320, Math.min(900, w * 1.55))) + 'px';
+      // at least 320px, or less on a phone on its side (a short screen), so the arena still fits without scrolling
+      const least = Math.min(320, Math.max(200, window.innerHeight - 64));
+      wrap.style.height = Math.round(clamp(avail, least, Math.min(900, w * 1.55))) + 'px';
     }
     function fitCanvas() {
       cw = wrap.clientWidth; ch = wrap.clientHeight;

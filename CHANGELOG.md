@@ -16,6 +16,11 @@ places to see what changed:
 
 ### Added
 
+- Full screen in every game on every device, also Safari on iPhone: the fullscreen button now always shows and puts
+  the page into a game-only mode (`html[data-fs]`, a small button in the corner to come back), plus the Fullscreen API
+  where the browser has it. A phone on its side fits the game to the screen (`js/shell/fit.js`, loaded with the first
+  game): the play area beside its bars and buttons, a slimmer top bar, nothing under the notch. See
+  [docs/accessibility.md](docs/accessibility.md).
 - Sticker book (`#/stickers`, `js/core/collection.js` and `js/shell/stickers.js`): every game has a sticker in three
   tiers: bronze for playing a round, silver for a win or a cleared level, gold for 10 wins (or 15 cleared levels in a
   game with levels). Stickers come from the stats and level stars a profile already has, so returning players keep

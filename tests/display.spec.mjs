@@ -167,7 +167,7 @@ test.describe('largest text on a 360 px phone', () => {
   }
 });
 
-// @chromium-only: the iPhone emulation has no Fullscreen API to stub (and correctly shows no button, see the next test)
+// @chromium-only: the iPhone emulation has no Fullscreen API to stub (there the button works without it, see the next test)
 test('the fullscreen button asks for full screen, and is only in a game @chromium-only', async ({ page }) => {
   await skipIntros(page);
   await page.addInitScript(() => {
@@ -186,12 +186,44 @@ test('the fullscreen button asks for full screen, and is only in a game @chromiu
   await expect(page.locator('.fs-btn')).toHaveCount(0);
 });
 
-test('no fullscreen button where the browser cannot go full screen', async ({ page }) => {
+test('without the Fullscreen API (Safari on iPhone) full screen still gives the game the whole page', async ({ page }) => {
   await skipIntros(page);
   await page.addInitScript(() => ['fullscreenEnabled', 'webkitFullscreenEnabled'].forEach((k) => Object.defineProperty(Document.prototype, k, { configurable: true, get: () => false })));
   await page.goto('./#/sudoku');
-  await expect(page.locator('.game-top .icon-btn[aria-label="How to play"]')).toBeVisible();
-  await expect(page.locator('.fs-btn')).toHaveCount(0);
+  const btn = page.locator('.game-top .fs-btn');
+  await expect(btn).toBeVisible();
+  await btn.click();
+  // the top bar steps aside; one button in the corner brings it back
+  await expect(page.locator('html')).toHaveAttribute('data-fs', '');
+  await expect(page.locator('.game-top')).toBeHidden();
+  const exit = page.locator('.fs-exit');
+  await expect(exit).toBeVisible();
+  await expect(exit).toHaveAttribute('aria-label', 'Exit full screen');
+  await exit.click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-fs', '');
+  await expect(page.locator('.game-top')).toBeVisible();
+  // Esc leaves it too, and so does leaving the game
+  await btn.click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('html')).not.toHaveAttribute('data-fs', '');
+  await btn.click();
+  await page.goto('./#/');
+  await expect(page.locator('html')).not.toHaveAttribute('data-fs', '');
+  await expect(page.locator('.fs-exit')).toBeHidden();
+});
+
+test('a phone on its side puts the board beside the rest, so the game fits without scrolling', async ({ page }) => {
+  await skipIntros(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto('./#/sudoku');
+  const stage = page.locator('.game-main > .stage');
+  await expect(stage).toHaveAttribute('data-split', '');
+  await expect(stage.locator(':scope > .sd[data-main]')).toBeVisible();
+  const box = await page.locator('.sd').boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(390);
+  // upright again: one column, as before
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(stage).not.toHaveAttribute('data-split', '');
 });
 
 test('keep screen on holds one wake lock during a game and lets go after it', async ({ page }) => {
