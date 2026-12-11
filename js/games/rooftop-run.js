@@ -59,6 +59,7 @@
     tags: 'runner endless jump platform rooftop city rennen springen daken stad',
     badge: T('New', 'Nieuw'),
     icon: '<path d="M2 20h6v-7H2M14 20h8v-9h-8z"/><circle cx="11" cy="5" r="2"/><path d="M9 9l2 1 2-2M11 10l-1 3"/>',
+    art: '<g stroke-linejoin="round" stroke-linecap="round"><rect x="1" y="1" width="46" height="46" rx="11" fill="#D6453D" stroke="#231F2A" stroke-width="2"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)" stroke="none"/><ellipse cx="24" cy="42" rx="16" ry="2.6" fill="rgba(35,31,42,.24)" stroke="none"/><circle cx="36" cy="11" r="4.6" fill="#F2C641" stroke="#231F2A" stroke-width="2"/><rect x="7" y="29" width="12" height="11" fill="#3A78C9" stroke="#231F2A" stroke-width="2"/><rect x="5.5" y="27" width="15" height="3.2" rx="1" fill="#F6EBD3" stroke="#231F2A" stroke-width="2"/><rect x="29" y="25" width="12" height="15" fill="#7B5CC8" stroke="#231F2A" stroke-width="2"/><rect x="27.5" y="23" width="15" height="3.2" rx="1" fill="#F6EBD3" stroke="#231F2A" stroke-width="2"/><rect x="10" y="32.5" width="2.6" height="3.4" fill="#F2C641" stroke="none"/><rect x="14.4" y="32.5" width="2.6" height="3.4" fill="rgba(35,31,42,.35)" stroke="none"/><rect x="32" y="29" width="2.6" height="3.4" fill="#F2C641" stroke="none"/><rect x="36.4" y="29" width="2.6" height="3.4" fill="#F2C641" stroke="none"/><path d="M17.5 15.5l-6.5-1.6 1 4.2z" fill="#D6453D" stroke="#231F2A" stroke-width="1.5"/><rect x="17" y="10" width="10" height="11" rx="4.2" fill="#F2C641" stroke="#231F2A" stroke-width="2"/><circle cx="22" cy="14.4" r=".95" fill="#231F2A" stroke="none"/><circle cx="24.4" cy="14.4" r=".95" fill="#231F2A" stroke="none"/><path d="M19.5 21l-2.2 3.2M24 21l3 2.2" fill="none" stroke="#231F2A" stroke-width="1.8"/><path d="M19.3 12.4h2.2" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/></g>',
     score: { unit: 'points', better: 'max' },
     daily: true,
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
@@ -180,7 +181,7 @@
         ctx.timeout(() => ctx.finish({
           win: lvl ? false : sc > 0 ? true : undefined, score: sc,
           data: { dist: dist(), coins: coinsGot, doubles },
-          title: lvl ? T('Not quite', 'Niet gehaald') : sc > best && best ? T('New best', 'Nieuw record') : T('Splat!', 'Au!'),
+          title: lvl ? T('Not quite', 'Niet gehaald') : sc > best && best ? T('New best', 'Nieuw record') : T('Nice run', 'Mooie run'),
           text: lvl ? T('You got to ' + Math.min(progress(), target) + ' of ' + target + '.', 'Je kwam tot ' + Math.min(progress(), target) + ' van de ' + target + '.')
             : T(dist() + ' m and ' + coinsGot + (coinsGot === 1 ? ' coin.' : ' coins.'), dist() + ' m en ' + coinsGot + (coinsGot === 1 ? ' munt.' : ' munten.')),
           stats: [[T('Distance', 'Afstand'), dist() + ' m'], [T('Coins', 'Munten'), coinsGot], [T('Points', 'Punten'), sc]],

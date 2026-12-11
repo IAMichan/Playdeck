@@ -408,34 +408,5 @@
     rot(14, 30, 25, `<rect x="23" y="10" width="14" height="28" rx="3" fill="${C.cream}" ${O}/>` + line('M25.5 24h9', K, 1.6) +
       dpip([[26.6, 13.6], [30, 17], [33.4, 20.4], [26.6, 27.6], [33.4, 27.6], [30, 31], [26.6, 34.4], [33.4, 34.4]]));
 
-  /* Color Sort: three glass tubes with stacked balls, the middle one sorted. */
-  const ball = (x, y, col) => `<circle cx="${x}" cy="${y}" r="3.5" fill="${col}" ${T}/><circle cx="${x - 1.2}" cy="${y - 1.2}" r=".9" fill="#fff" ${N}/>`;
-  const tube = (x) => `<path d="M${x - 5} 11v22.5a5 5 0 0 0 10 0V11z" fill="rgba(255,255,255,.3)" ${O}/><rect x="${x - 6.4}" y="8.5" width="12.8" height="3.2" rx="1.4" fill="${C.cream}" ${O}/>`;
-  A['color-sort'] = tile('puzzle') + shadow(24, 42.5, 17) +
-    tube(11) + ball(11, 34, C.red) + ball(11, 26.8, C.yellow) + ball(11, 19.6, C.red) +
-    tube(24) + ball(24, 34, C.green) + ball(24, 26.8, C.green) + ball(24, 19.6, C.green) +
-    tube(37) + ball(37, 34, C.yellow) + ball(37, 26.8, C.red) +
-    glint('M21 14.5v4');
-
-  /* Rooftop Run: a little runner with a red scarf leaping between two roofs under the sun. */
-  A['rooftop-run'] = tile('arcade') + shadow(24, 42, 16) +
-    `<circle cx="36" cy="11" r="4.6" fill="${C.yellow}" ${O}/>` +
-    `<rect x="7" y="29" width="12" height="11" fill="${C.blue}" ${O}/><rect x="5.5" y="27" width="15" height="3.2" rx="1" fill="${C.cream}" ${O}/>` +
-    `<rect x="29" y="25" width="12" height="15" fill="${C.purple}" ${O}/><rect x="27.5" y="23" width="15" height="3.2" rx="1" fill="${C.cream}" ${O}/>` +
-    `<rect x="10" y="32.5" width="2.6" height="3.4" fill="${C.yellow}" ${N}/><rect x="14.4" y="32.5" width="2.6" height="3.4" fill="rgba(35,31,42,.35)" ${N}/>` +
-    `<rect x="32" y="29" width="2.6" height="3.4" fill="${C.yellow}" ${N}/><rect x="36.4" y="29" width="2.6" height="3.4" fill="${C.yellow}" ${N}/>` +
-    `<path d="M17.5 15.5l-6.5-1.6 1 4.2z" fill="${C.red}" ${T}/>` +
-    `<rect x="17" y="10" width="10" height="11" rx="4.2" fill="${C.yellow}" ${O}/>` +
-    `<circle cx="22" cy="14.4" r=".95" fill="${K}" ${N}/><circle cx="24.4" cy="14.4" r=".95" fill="${K}" ${N}/>` +
-    line('M19.5 21l-2.2 3.2M24 21l3 2.2', K, 1.8) + glint('M19.3 12.4h2.2');
-
-  /* Pyramid: three rows of cards, a king's crown on top. */
-  const pc = (x, y, col, suit) => card(x, y, 10, 13.5, C.paper) + `<g transform="translate(${x + 5} ${y + 7}) scale(.62) translate(${-x - 5} ${-y - 7})"><path d="${suit(x + 5, y + 7)}" fill="${col}" ${N}/></g>`;
-  A.pyramid = tile('cards') + shadow(24, 42.5, 16) +
-    `<path d="M19.5 9.5l1.2-4 2.1 2.1L24 4.6l1.2 3 2.1-2.1 1.2 3.9z" fill="${C.yellow}" ${T}/>` +
-    pc(19, 10, C.red, heart) +
-    pc(13.5, 18, K, spade) + pc(24.5, 18, C.red, diamond) +
-    pc(8, 26, C.red, diamond) + pc(19, 26, K, spade) + pc(30, 26, C.red, heart);
-
   App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);

@@ -44,7 +44,7 @@
   .sl-felt { width: min(100%, 664px); padding: 12px; border-radius: 18px; border: 8px solid var(--p-wood-d);
     background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.08), transparent 70%), radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-felt);
     box-shadow: 0 0 0 2px var(--ill-ink), inset 0 0 0 2px var(--ill-ink), inset 0 4px 0 2px rgba(0,0,0,.18), 0 6px 0 2px var(--ill-shadow); }
-  .sl { --gap: clamp(4px, 1.2vw, 10px); --sl-face: #FFFCF3; --sl-black: #231F2A; --sl-red: var(--p-red); position: relative; width: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .sl { --gap: clamp(4px, 1.2vw, 10px); --sl-face: #FFFCF3; --sl-black: #231F2A; --sl-red: var(--p-red); position: relative; isolation: isolate; width: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
   .sl-slot { position: absolute; border-radius: calc(var(--cw) * .1); border: 2px dashed rgba(246, 235, 211, .35); background: rgba(0,0,0,.1); display: grid; place-items: center; color: rgba(246, 235, 211, .45); font-size: calc(var(--cw) * .4); font-weight: 800; }
   .sl-slot svg { width: 42%; height: 42%; }
   .sl-slot.stock { cursor: pointer; color: var(--p-cream); }
