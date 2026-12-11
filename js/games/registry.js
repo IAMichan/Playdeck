@@ -93,4 +93,5 @@ self.PLAYDECK_GAMES = [
   'estimate',
   'timeline',
   'higher-lower',
+  'pyramid',
 ];
