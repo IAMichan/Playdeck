@@ -2,24 +2,25 @@
 (function () {
   const T = App.T;
   const css = `
-  .sb-wrap { max-width: min(420px, calc((100vh - 230px) * 360 / 560 + 20px)); min-width: min(100%, 260px); padding: 8px; border: 2px solid var(--ill-ink); border-radius: 18px; background: var(--p-navy); box-shadow: 0 4px 0 var(--sb-sh); --sb-sh: var(--ill-shadow); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .sb-wrap { max-width: min(420px, calc((100vh - 230px) * 360 / 560)); min-width: min(100%, 260px); border: 2px solid var(--ill-ink); border-radius: 18px; overflow: hidden; background: var(--p-navy); box-shadow: 0 4px 0 var(--sb-sh); --sb-sh: var(--ill-shadow); cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
   .sb-wrap.drag { cursor: grabbing; }
   [data-theme="dark"] .sb-wrap { --sb-sh: rgba(0, 0, 0, .6); }
-  .sb-wrap canvas { border: 2px solid var(--ill-ink); border-radius: 10px; touch-action: none; }
-  .sb-wrap .overlay { inset: 8px; border-radius: 10px; background: rgba(35, 31, 42, .25); backdrop-filter: none; }
-  .sb-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 14px 22px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); animation: pop .3s; }
+  .sb-wrap canvas { display: block; width: 100%; touch-action: none; }
+  .sb-wrap .overlay { inset: 0; border-radius: 0; background: rgba(35, 31, 42, .3); backdrop-filter: none; }
+  .sb-wrap .overlay > div { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); border-radius: 16px; padding: 16px 24px; box-shadow: 0 4px 0 rgba(0, 0, 0, .35); animation: pop .3s; text-align: center; }
+  .sb-wrap .overlay h3 { font-family: var(--round, var(--font)); font-weight: 900; }
   .sb-wrap .overlay p { color: #5b5560; }
   .sb-hint { font-size: 13px; color: var(--muted); text-align: center; }
   `;
   const W = 360, H = 560, CX = W / 2;
-  const R_OUT = 122, R_IN = 32, TILT = 0.33, TH = 14, D = 124, N = 12, BR = 11;
+  const R_OUT = 124, R_IN = 30, TH = 20, D = 124, N = 12, BR = 12;
   const RB = (R_IN + R_OUT) / 2 + 4; // the ball's distance from the middle of the tower
   const S = (Math.PI * 2) / N, TAU = Math.PI * 2;
   const GAP = 0, SOLID = 1, HAZ = 2;
   const K = '#231F2A', PAPER = '#FBF6EA', RED = '#D6453D', BALL = '#EE8E33';
   // the colour of the rings per stage: [top, side]
   const THEMES = [['#F2C641', '#C99A1F'], ['#2E9C9A', '#1F7472'], ['#3A78C9', '#285A9C'], ['#7B5CC8', '#5B419C'], ['#4E9F5E', '#387A45'], ['#F6EBD3', '#CDBF9F']];
-  const SKIES = [['#22324F', '#3D5A80'], ['#2A2440', '#4B3F72'], ['#1D3B3A', '#2F6B5E'], ['#3A2633', '#6B3F55'], ['#1F2A44', '#35508A'], ['#2B2F3A', '#4F5666']];
+  const SKIES = [['#1E2C47', '#46679A'], ['#2A2142', '#5E4A8C'], ['#16393A', '#2F7A70'], ['#3A2233', '#8A4A62'], ['#1B2944', '#3F63A8'], ['#262A36', '#5C6478']];
   const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
   /* Sandbox values (docs/game-contract.md). The ball falls at most 1100 px/s, so it moves at most 55 px in a frame of
      0.05 s: less than the 124 px between two rings, so it can never skip a ring. Bouncing higher than a ring is no
@@ -159,7 +160,7 @@
       const grav = () => ctx.tune('grav'), bounceV = () => Math.sqrt(2 * grav() * ctx.tune('bounce'));
       let rot = 0, next = 0, state = 'ready', score = 0, stage = 1, fall = 0, bestFall = 0, smashes = 0, bounces = 0, passedInStage = 0;
       const ball = { y: rings[0].y, vy: -bounceV(), sq: 0 };
-      let cam = rings[0].y - 250, shake = 0, pop = null, bits = [], trail = [], stageT = 0;
+      let cam = rings[0].y - 240, shake = 0, pop = null, bits = [], trail = [], floats = [], stageT = 0;
       const segAt = (r) => { const a = (((-(rot + r.off)) % TAU) + TAU) % TAU; return Math.floor(a / S) % N; };
       const smashing = () => fall >= ctx.tune('smash');
 
@@ -179,8 +180,8 @@
         const th = THEMES[(r.stage - 1) % THEMES.length];
         r.segs.forEach((s, k) => {
           if (s === GAP && !r.goal) return;
-          const a = rot + r.off + (k + 0.5) * S, out = 160 + fx() * 160;
-          bits.push({ x: CX + Math.sin(a) * (RB + 10), y: r.y + Math.cos(a) * RB * TILT, vx: Math.sin(a) * out, vy: -120 - fx() * 160 + Math.cos(a) * 60, r: fx() * 6, vr: (fx() - 0.5) * 12, life: 0.9, col: r.goal ? (k % 2 ? K : PAPER) : s === HAZ ? RED : th[0] });
+          const a = rot + r.off + (k + 0.5) * S, out = 160 + fx() * 160, sy = r.y - cam, sc = scaleAt(sy);
+          bits.push({ x: CX + Math.sin(a) * (RB + 10) * sc, y: r.y + Math.cos(a) * RB * sc * tiltAt(sy), s: sc, vx: Math.sin(a) * out, vy: -120 - fx() * 160 + Math.cos(a) * 60, r: fx() * 6, vr: (fx() - 0.5) * 12, life: 0.9, col: r.goal ? (k % 2 ? K : PAPER) : s === HAZ ? RED : th[0] });
         });
       }
       function pass(r, broke) {
@@ -191,6 +192,7 @@
         const pts = (lvl ? 1 : stage) + (broke ? stage * 2 : Math.max(0, fall - 1));
         score += pts;
         bar.set('s', score);
+        if (!calm) floats.push({ text: '+' + pts, y: ball.y, t: 1, x: (fx() - 0.5) * 30 });
         if (lvl) bar.set('g', Math.min(next, lvN) + '/' + lvN);
         else if (best && score > best) bar.set('b', score);
         ctx.tone(440 + Math.min(fall, 10) * 70, 0.07, 'triangle', 0.06);
@@ -309,127 +311,289 @@
         shake = Math.max(0, shake - dt * 4);
         stageT = Math.max(0, stageT - dt);
         if (pop) { pop.t -= dt * 1.3; if (pop.t <= 0) pop = null; }
-        const camT = ball.y - 200;
+        for (const f of floats) f.t -= dt * 1.4;
+        floats = floats.filter((f) => f.t > 0);
+        const camT = ball.y - 190;
         if (camT > cam) cam = calm ? camT : cam + (camT - cam) * Math.min(1, dt * 7);
         draw();
       });
 
       /* ---------- drawing ---------- */
-      const px = (a, r) => CX + Math.sin(a) * r;
-      const py = (y, a, r) => y + Math.cos(a) * r * TILT;
-      function arc(y, a0, a1, r, rev, dy) {
-        const steps = 5;
-        for (let i = 0; i <= steps; i++) { const a = rev ? a1 - (a1 - a0) * i / steps : a0 + (a1 - a0) * i / steps; g.lineTo(px(a, r), py(y, a, r) + (dy || 0)); }
-      }
-      function wedgePath(y, a0, a1) { g.beginPath(); arc(y, a0, a1, R_OUT); arc(y, a0, a1, R_IN + 1, true); g.closePath(); }
-      function hatch(y, a0, a1) {
-        g.save(); wedgePath(y, a0, a1); g.clip();
-        g.strokeStyle = 'rgba(35,31,42,.55)'; g.lineWidth = 3;
-        const x0 = Math.min(px(a0, R_OUT), px(a1, R_OUT), px(a0, R_IN), px(a1, R_IN)) - 20, x1 = Math.max(px(a0, R_OUT), px(a1, R_OUT), px(a0, R_IN), px(a1, R_IN)) + 20;
-        g.beginPath();
-        for (let x = x0 - 60; x < x1; x += 10) { g.moveTo(x, y + 60); g.lineTo(x + 60, y - 60); }
-        g.stroke(); g.restore();
-      }
-      // one ring, back half (behind the pillar) or front half
-      function ring(r, sy, front) {
-        const th = THEMES[(r.stage - 1) % THEMES.length];
-        for (let k = 0; k < N; k++) {
-          const s = r.segs[k];
-          if (s === GAP && !r.goal) continue;
-          const a0 = rot + r.off + k * S, a1 = a0 + S;
-          if ((Math.cos((a0 + a1) / 2) > 0) !== front) continue;
-          const top = r.goal ? (k % 2 ? K : PAPER) : s === HAZ ? RED : th[0];
-          const side = r.goal ? (k % 2 ? '#000' : '#CDBF9F') : s === HAZ ? '#9E2F29' : th[1];
-          if (front) {
-            g.beginPath(); arc(sy, a0, a1, R_OUT); arc(sy, a0, a1, R_OUT, true, TH); g.closePath();
-            g.fillStyle = side; g.fill(); g.strokeStyle = K; g.lineWidth = 2; g.stroke();
-          }
-          wedgePath(sy, a0, a1);
-          g.fillStyle = top; g.fill();
-          g.strokeStyle = K; g.lineWidth = 2; g.stroke();
-          if (s === HAZ && !r.goal) hatch(sy, a0, a1);
+      const FONT = '"Nunito", ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+      /* Perspective: the camera looks down on the tower, so a ring lower on the screen is farther away (smaller) and
+         seen more from above (a rounder ellipse). Both change linearly with the height on the screen, so the pillar is
+         a straight, tapering column. */
+      const depth = (sy) => Math.max(-0.5, Math.min(1.4, (sy - 150) / H));
+      function scaleAt(sy) { return 1.05 - 0.2 * depth(sy); }
+      function tiltAt(sy) { return 0.26 + 0.2 * depth(sy); }
+      // colours: mix towards white ('w') or ink ('k'), remembered because they are asked for every frame
+      const mixes = new Map();
+      function mix(c, to, f) {
+        const key = c + to + f;
+        let v = mixes.get(key);
+        if (!v) {
+          const a = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)), b = to === 'w' ? [255, 255, 255] : [35, 31, 42];
+          v = `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * f)).join(',')})`;
+          mixes.set(key, v);
         }
+        return v;
+      }
+      const P = (sy, a, r, sc, tl, dy) => [CX + Math.sin(a) * r * sc, sy + Math.cos(a) * r * sc * tl + (dy || 0)];
+      function arcTo(sy, a0, a1, r, sc, tl, dy, first) {
+        const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 0.1));
+        for (let i = 0; i <= n; i++) { const p = P(sy, a0 + (a1 - a0) * i / n, r, sc, tl, dy); if (i === 0 && first) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); }
+      }
+      const seg = (sy, a, r0, r1, sc, tl, dy0, dy1) => { const p = P(sy, a, r0, sc, tl, dy0), q = P(sy, a, r1, sc, tl, dy1); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); };
+      // a ring as runs of equal parts, so a solid stretch is one smooth piece instead of twelve tiles
+      function runs(r) {
+        const kind = (k) => (r.goal ? 10 : r.segs[k]);
+        let s = 0;
+        while (s < N && kind((s + N - 1) % N) === kind(s)) s++;
+        if (s === N) return [{ k0: 0, len: N, t: kind(0), full: true }];
+        const out = [];
+        for (let i = 0; i < N;) {
+          const k = (s + i) % N, t = kind(k);
+          let len = 1;
+          while (i + len < N && kind((k + len) % N) === t) len++;
+          out.push({ k0: k, len, t });
+          i += len;
+        }
+        return out;
+      }
+      const colOf = (r, t) => (t === 10 ? PAPER : t === HAZ ? RED : THEMES[(r.stage - 1) % THEMES.length][0]);
+      let grads = new Map();
+      function grad(kind, col, sc) {
+        const key = kind + col + sc.toFixed(2);
+        let v = grads.get(key);
+        if (!v) {
+          v = g.createLinearGradient(CX - R_OUT * sc, 0, CX + R_OUT * sc, 0);
+          if (kind === 't') { v.addColorStop(0, mix(col, 'w', 0.3)); v.addColorStop(0.42, col); v.addColorStop(1, mix(col, 'k', 0.22)); }
+          else { v.addColorStop(0, mix(col, 'k', 0.12)); v.addColorStop(0.3, mix(col, 'k', 0.26)); v.addColorStop(1, mix(col, 'k', 0.55)); }
+          grads.set(key, v);
+        }
+        return v;
+      }
+      function ringDraw(r, phase) {
+        const front = phase !== 'back';
+        const sy = r.y - cam, sc = scaleAt(sy), tl = tiltAt(sy), th = TH * sc;
+        const base = rot + r.off;
+        if (!r.runs) r.runs = runs(r);
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        for (const run of r.runs) {
+          if (run.t === GAP) continue;
+          const col = colOf(r, run.t);
+          const A0 = base + run.k0 * S, A1 = A0 + run.len * S;
+          const cuts = [A0];
+          for (let b = Math.PI / 2 + Math.ceil((A0 - Math.PI / 2) / Math.PI) * Math.PI; b < A1 - 1e-6; b += Math.PI) if (b > A0 + 1e-6) cuts.push(b);
+          cuts.push(A1);
+          for (let i = 0; i < cuts.length - 1; i++) {
+            const a0 = cuts[i], a1 = cuts[i + 1];
+            if ((Math.cos((a0 + a1) / 2) > 0) !== front) continue;
+            const start = !run.full && i === 0, end = !run.full && i === cuts.length - 2;
+            // a cut face only shows next to a gap, on the side that faces you
+            const capS = start && r.segs[(run.k0 + N - 1) % N] === GAP && Math.sin(a0) > 0;
+            const capE = end && r.segs[(run.k0 + run.len) % N] === GAP && Math.sin(a1) < 0;
+            // where a piece is only split for drawing order, overlap a little so no seam shows
+            const f0 = start ? a0 : a0 - 0.04, f1 = end ? a1 : a1 + 0.04;
+            if (phase === 'side') {
+              // the cut faces where the ring opens, then the outer side
+              for (const [on, a] of [[capS, a0], [capE, a1]]) {
+                if (!on) continue;
+                g.beginPath(); arcTo(sy, a, a, R_IN, sc, tl, 0, true);
+                const q = [P(sy, a, R_OUT, sc, tl), P(sy, a, R_OUT, sc, tl, th), P(sy, a, R_IN, sc, tl, th)];
+                q.forEach((p) => g.lineTo(p[0], p[1]));
+                g.closePath(); g.fillStyle = mix(col, 'k', 0.38); g.fill(); g.strokeStyle = K; g.lineWidth = 1.6; g.stroke();
+              }
+              g.beginPath(); arcTo(sy, f0, f1, R_OUT, sc, tl, 0, true); arcTo(sy, f1, f0, R_OUT, sc, tl, th);
+              g.closePath(); g.fillStyle = grad('s', col, sc); g.fill();
+              // a soft band of light along the middle of the side
+              g.beginPath(); arcTo(sy, a0, a1, R_OUT, sc, tl, th * 0.3, true); arcTo(sy, a1, a0, R_OUT, sc, tl, th * 0.45);
+              g.closePath(); g.fillStyle = 'rgba(255,255,255,.08)'; g.fill();
+              g.beginPath(); arcTo(sy, a0, a1, R_OUT, sc, tl, th, true);
+              if (start) seg(sy, a0, R_OUT, R_OUT, sc, tl, 0, th);
+              if (end) seg(sy, a1, R_OUT, R_OUT, sc, tl, 0, th);
+              g.strokeStyle = K; g.lineWidth = 2; g.stroke();
+              continue;
+            }
+            // the top, with a shadow where it meets the pillar
+            g.beginPath(); arcTo(sy, f0, f1, R_OUT, sc, tl, 0, true); arcTo(sy, f1, f0, R_IN, sc, tl, 0); g.closePath();
+            g.fillStyle = grad('t', col, sc); g.fill();
+            g.save(); g.clip();
+            if (r.goal) {
+              // the finish: a checkered ring
+              g.fillStyle = 'rgba(35,31,42,.78)';
+              for (let k = 1; k < N; k += 2) for (let band = 0; band < 2; band++) {
+                const b0 = base + k * S - band * S, q0 = band ? R_IN + (R_OUT - R_IN) / 2 : R_IN, q1 = band ? R_OUT : R_IN + (R_OUT - R_IN) / 2;
+                g.beginPath(); arcTo(sy, b0, b0 + S, q1, sc, tl, 0, true); arcTo(sy, b0 + S, b0, q0, sc, tl, 0); g.closePath(); g.fill();
+              }
+            }
+            if (run.t === HAZ) {
+              g.strokeStyle = 'rgba(35,31,42,.3)'; g.lineWidth = 4 * sc;
+              g.beginPath();
+              for (let x = CX - R_OUT * sc - 60; x < CX + R_OUT * sc; x += 11 * sc) { g.moveTo(x, sy + 60); g.lineTo(x + 60, sy - 60); }
+              g.stroke();
+            }
+            g.translate(CX, sy); g.scale(1, tl);
+            const rg = g.createRadialGradient(0, 0, R_IN * sc, 0, 0, (R_IN + 30) * sc);
+            rg.addColorStop(0, 'rgba(35,31,42,.3)'); rg.addColorStop(1, 'rgba(35,31,42,0)');
+            g.fillStyle = rg; g.fillRect(-R_OUT * sc, -R_OUT * sc, R_OUT * 2 * sc, R_OUT * 2 * sc);
+            g.restore();
+            if (front) { g.beginPath(); arcTo(sy, a0 + 0.04, a1 - 0.04, R_OUT - 5, sc, tl, 0, true); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 2.2 * sc; g.stroke(); }
+            g.beginPath(); arcTo(sy, a0, a1, R_OUT, sc, tl, 0, true);
+            if (start) seg(sy, a0, R_IN, R_OUT, sc, tl, 0, 0);
+            if (end) seg(sy, a1, R_IN, R_OUT, sc, tl, 0, 0);
+            g.strokeStyle = K; g.lineWidth = 2; g.stroke();
+          }
+        }
+        if (phase === 'side') return;
         // the ball's paint marks
         for (const p of r.splats) {
           const a = p.a + rot + r.off;
-          if ((Math.cos(a) > 0) !== front || r.segs[((Math.floor(((p.a % TAU) + TAU) % TAU / S)) % N)] === GAP) continue;
-          g.fillStyle = p.bad ? 'rgba(35,31,42,.75)' : BALL;
-          g.beginPath(); g.ellipse(px(a, p.d), py(sy, a, p.d), 9 * p.s, 9 * p.s * TILT * 1.3, 0, 0, TAU); g.fill();
-          g.beginPath(); g.arc(px(a + 0.12, p.d + 12), py(sy, a + 0.12, p.d + 12), 2.4 * p.s, 0, TAU); g.fill();
+          if ((Math.cos(a) > 0) !== front || r.segs[Math.floor((((p.a % TAU) + TAU) % TAU) / S) % N] === GAP) continue;
+          const [x, y] = P(sy, a, p.d, sc, tl);
+          g.fillStyle = p.bad ? 'rgba(35,31,42,.75)' : mix(BALL, 'k', 0.08);
+          g.beginPath(); g.ellipse(x, y, 10 * p.s * sc, 10 * p.s * sc * tl * 1.2, 0, 0, TAU); g.fill();
+          for (let k = 0; k < 3; k++) {
+            const [dx, dy] = P(sy, a + (k - 1) * 0.16, p.d + (k === 1 ? 16 : 10), sc, tl);
+            g.beginPath(); g.ellipse(dx, dy, (2 + k) * p.s * sc * 0.8, (2 + k) * p.s * sc * tl, 0, 0, TAU); g.fill();
+          }
         }
       }
-      const outlined = (text, x, y, size, fill) => { g.font = '800 ' + size + 'px system-ui, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = Math.max(4, size / 7); g.strokeStyle = K; g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y); };
-      function draw() {
-        const sk = SKIES[(stage - 1) % SKIES.length];
-        const grad = g.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, sk[0]); grad.addColorStop(1, sk[1]);
-        g.fillStyle = grad; g.fillRect(0, 0, W, H);
-        // floating dots in the background, slower than the tower
-        g.fillStyle = 'rgba(251,246,234,.08)';
-        for (let i = 0; i < 14; i++) { const y = ((i * 97 - cam * 0.3) % (H + 80) + H + 80) % (H + 80) - 40; g.beginPath(); g.arc((i * 71) % W, y, 4 + (i % 4) * 3, 0, TAU); g.fill(); }
-        g.save();
-        const sh = shake > 0 ? Math.sin(shake * 40) * shake * 5 : 0;
-        g.translate(sh, -cam);
-        const vis = [];
-        for (let i = next; i < rings.length; i++) { const r = rings[i]; if (r.y - cam > H + 60) break; if (r.y - cam > -60) vis.push(r); }
-        for (let i = vis.length - 1; i >= 0; i--) ring(vis[i], vis[i].y, false);
-        // the pillar
-        const top = cam - 10, bottom = cam + H + 10;
-        g.fillStyle = PAPER; g.fillRect(CX - R_IN, top, R_IN * 2, bottom - top);
-        g.fillStyle = 'rgba(35,31,42,.12)'; g.fillRect(CX + R_IN * 0.35, top, R_IN * 0.65, bottom - top);
-        g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(CX - R_IN * 0.7, top, 5, bottom - top);
+      const SKY_SEED = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 64 + fx() * 30, w: 10 + fx() * 14, o: fx() * 300 }));
+      function pillar() {
+        const y0 = -20, y1 = H + 20, w0 = R_IN * scaleAt(y0), w1 = R_IN * scaleAt(y1);
+        const pg = g.createLinearGradient(CX - R_IN, 0, CX + R_IN, 0);
+        pg.addColorStop(0, '#E4D8BE'); pg.addColorStop(0.28, '#FFFDF6'); pg.addColorStop(0.6, PAPER); pg.addColorStop(1, '#B9AB8C');
+        g.beginPath(); g.moveTo(CX - w0, y0); g.lineTo(CX + w0, y0); g.lineTo(CX + w1, y1); g.lineTo(CX - w1, y1); g.closePath();
+        g.fillStyle = pg; g.fill();
         g.strokeStyle = K; g.lineWidth = 2;
-        g.beginPath(); g.moveTo(CX - R_IN, top); g.lineTo(CX - R_IN, bottom); g.moveTo(CX + R_IN, top); g.lineTo(CX + R_IN, bottom); g.stroke();
-        // front halves from the bottom up, with the ball between the ring below it and the ring above it
-        const by = ball.y + RB * TILT;
-        let drawn = false;
-        for (let i = vis.length - 1; i >= 0; i--) {
-          if (!drawn && vis[i].y < ball.y - 1) { drawBall(by); drawn = true; }
-          ring(vis[i], vis[i].y, true);
+        g.beginPath(); g.moveTo(CX - w0, y0); g.lineTo(CX - w1, y1); g.moveTo(CX + w0, y0); g.lineTo(CX + w1, y1); g.stroke();
+      }
+      const outlined = (text, x, y, size, fill, weight) => {
+        g.font = (weight || 900) + ' ' + size + 'px ' + FONT; g.textAlign = 'center'; g.lineJoin = 'round';
+        g.lineWidth = Math.max(4, size / 6); g.strokeStyle = K;
+        g.fillStyle = 'rgba(35,31,42,.35)'; g.fillText(text, x, y + Math.max(2, size / 14));
+        g.strokeText(text, x, y); g.fillStyle = fill; g.fillText(text, x, y);
+      };
+      function rrect(x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+      function draw() {
+        grads = grads.size > 400 ? new Map() : grads;
+        const sk = SKIES[(stage - 1) % SKIES.length];
+        const bg = g.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, sk[0]); bg.addColorStop(1, sk[1]);
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        // a soft light behind the tower
+        const glow = g.createRadialGradient(CX, H * 0.38, 20, CX, H * 0.38, 300);
+        glow.addColorStop(0, 'rgba(255,240,210,.22)'); glow.addColorStop(1, 'rgba(255,240,210,0)');
+        g.fillStyle = glow; g.fillRect(0, 0, W, H);
+        // far-away towers, moving slower than ours
+        for (const t of SKY_SEED) {
+          if (Math.abs(t.x - CX) < 70) continue;
+          g.fillStyle = 'rgba(251,246,234,.05)';
+          g.fillRect(t.x - t.w / 2, 0, t.w, H);
+          for (let y = ((t.o - cam * 0.35) % 90 + 90) % 90 - 20; y < H; y += 90) { g.beginPath(); g.ellipse(t.x, y, t.w * 2.2, t.w * 0.55, 0, 0, TAU); g.fill(); }
         }
-        if (!drawn) drawBall(by);
+        g.save();
+        if (shake > 0) g.translate(Math.sin(shake * 40) * shake * 5, 0);
+        const vis = [];
+        for (let i = next; i < rings.length; i++) { const r = rings[i]; if (r.y - cam > H + 80) break; if (r.y - cam > -80) vis.push(r); }
+        for (let i = vis.length - 1; i >= 0; i--) ringDraw(vis[i], 'back');
+        pillar();
+        // each ring casts a shadow on the pillar just below it
+        for (const r of vis) {
+          const sy = r.y - cam, sc = scaleAt(sy), w = R_IN * sc;
+          const sg = g.createLinearGradient(0, sy, 0, sy + 44 * sc);
+          sg.addColorStop(0, 'rgba(35,31,42,.4)'); sg.addColorStop(1, 'rgba(35,31,42,0)');
+          g.fillStyle = sg; g.fillRect(CX - w + 1, sy, w * 2 - 2, 44 * sc);
+        }
+        for (let i = vis.length - 1; i >= 0; i--) { ringDraw(vis[i], 'side'); ringDraw(vis[i], 'top'); }
+        drawBall();
         for (const b of bits) {
-          g.save(); g.translate(b.x, b.y); g.rotate(b.r); g.globalAlpha = Math.min(1, b.life * 2);
-          g.fillStyle = b.col; g.strokeStyle = K; g.lineWidth = 1.5;
-          g.beginPath(); g.rect(-9, -4, 18, 8); g.fill(); g.stroke();
+          g.save(); g.translate(b.x, b.y - cam); g.rotate(b.r); g.globalAlpha = Math.min(1, b.life * 2);
+          const w = 20 * b.s, hh = 8 * b.s;
+          g.fillStyle = mix(b.col, 'k', 0.35); g.fillRect(-w / 2, -hh / 2 + 4 * b.s, w, hh);
+          g.fillStyle = b.col; g.fillRect(-w / 2, -hh / 2, w, hh);
+          g.strokeStyle = K; g.lineWidth = 1.5; g.strokeRect(-w / 2, -hh / 2, w, hh + 4 * b.s);
           g.restore();
         }
+        for (const f of floats) { g.globalAlpha = Math.min(1, f.t * 2); outlined(f.text, CX + 46 + f.x, f.y - cam - 30 - (1 - f.t) * 40, 18, '#F2C641', 900); g.globalAlpha = 1; }
         g.restore();
+        // fog at the bottom: the tower fades into the depth
+        const fog = g.createLinearGradient(0, H * 0.62, 0, H);
+        fog.addColorStop(0, 'rgba(0,0,0,0)'); fog.addColorStop(1, sk[1]);
+        g.globalAlpha = 0.75; g.fillStyle = fog; g.fillRect(0, H * 0.62, W, H * 0.38); g.globalAlpha = 1;
         // the score, the stage and how far down you are
-        if (state !== 'ready') {
-          outlined(String(score), W / 2, 74, 42, PAPER);
-          if (state === 'play' && fall >= 2) outlined((smashing() ? T('Smash ×', 'Doorbraak ×') : T('Fall ×', 'Val ×')) + fall, W / 2, 98, 15, smashing() ? '#F2C641' : '#9FD8F2');
+        hud();
+        if (pop) outlined(pop.text, W / 2, 158 - (calm ? 0 : (1 - pop.t) * 20), 26, '#F2C641');
+        if (stageT > 0) { g.globalAlpha = Math.min(1, stageT); outlined(T('Stage ', 'Etappe ') + stage, W / 2, H / 2 - 70, 34, PAPER); g.globalAlpha = 1; }
+      }
+      function drawBall() {
+        const bsy = ball.y - cam, sc = scaleAt(bsy), tl = tiltAt(bsy), br = BR * sc;
+        const fy = bsy + RB * sc * tl;
+        const glowing = state === 'play' && smashing();
+        // the shadow on the ring below, smaller and lighter the higher the ball is
+        const r = rings[next];
+        if (r && !r.gone && r.segs[segAt(r)] !== GAP || (r && r.goal)) {
+          const rsy = r.y - cam, rsc = scaleAt(rsy), k = Math.max(0, 1 - (r.y - ball.y) / 260);
+          const [x, y] = P(rsy, 0, RB, rsc, tiltAt(rsy));
+          g.fillStyle = `rgba(35,31,42,${0.12 + 0.3 * k})`;
+          g.beginPath(); g.ellipse(x, y, br * (0.5 + 0.5 * k), br * (0.5 + 0.5 * k) * tiltAt(rsy) * 1.3, 0, 0, TAU); g.fill();
         }
-        progressBar();
-        if (pop) outlined(pop.text, W / 2, 150 - (calm ? 0 : (1 - pop.t) * 20), 22, '#F2C641');
-        if (stageT > 0) { g.globalAlpha = Math.min(1, stageT); outlined(T('Stage ', 'Etappe ') + stage, W / 2, H / 2 - 60, 30, PAPER); g.globalAlpha = 1; }
-      }
-      function drawBall(by) {
-        const glow = state === 'play' && smashing();
-        for (const t of trail) { g.fillStyle = `rgba(242,198,65,${t.life * 2})`; g.beginPath(); g.arc(CX, t.y + RB * TILT - BR, BR * (0.5 + t.life * 2), 0, TAU); g.fill(); }
+        for (const t of trail) {
+          const s2 = t.y - cam, c2 = scaleAt(s2);
+          g.fillStyle = `rgba(242,198,65,${t.life * 1.6})`;
+          g.beginPath(); g.arc(CX, s2 + RB * c2 * tiltAt(s2) - BR * c2, BR * c2 * (0.4 + t.life * 2.4), 0, TAU); g.fill();
+        }
         const sq = ball.sq * 0.35;
-        const cy = by - BR * (1 - sq);
-        g.fillStyle = 'rgba(35,31,42,.25)';
-        g.beginPath(); g.ellipse(CX, rings[next] && !rings[next].gone ? rings[next].y + RB * TILT : by, BR * 0.9, BR * 0.3, 0, 0, TAU); g.fill();
-        if (glow) { g.fillStyle = 'rgba(242,198,65,.45)'; g.beginPath(); g.arc(CX, cy, BR + 7, 0, TAU); g.fill(); }
-        g.fillStyle = glow ? '#F2C641' : BALL;
-        g.beginPath(); g.ellipse(CX, cy, BR * (1 + sq), BR * (1 - sq), 0, 0, TAU); g.fill();
+        const cy = fy - br * (1 - sq);
+        if (glowing) {
+          const gg = g.createRadialGradient(CX, cy, br, CX, cy, br * 2.4);
+          gg.addColorStop(0, 'rgba(242,198,65,.6)'); gg.addColorStop(1, 'rgba(242,198,65,0)');
+          g.fillStyle = gg; g.beginPath(); g.arc(CX, cy, br * 2.4, 0, TAU); g.fill();
+        }
+        const col = glowing ? '#F2C641' : BALL;
+        const bg = g.createRadialGradient(CX - br * 0.4, cy - br * 0.45, br * 0.1, CX, cy, br * 1.1);
+        bg.addColorStop(0, mix(col, 'w', 0.65)); bg.addColorStop(0.45, col); bg.addColorStop(1, mix(col, 'k', 0.35));
+        g.fillStyle = bg;
+        g.beginPath(); g.ellipse(CX, cy, br * (1 + sq), br * (1 - sq), 0, 0, TAU); g.fill();
         g.strokeStyle = K; g.lineWidth = 2; g.stroke();
-        g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.arc(CX - 3.5, cy - 4, 3, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(CX - br * 0.38, cy - br * 0.42, br * 0.28, br * 0.18, -0.6, 0, TAU); g.fill();
       }
-      function progressBar() {
-        const x0 = 58, x1 = W - 58, y = 22, cur = rings[next] || rings[rings.length - 1];
+      function hud() {
+        const cur = rings[next] || rings[rings.length - 1];
         const len = lvl ? lvN : stageLen(stage), done = lvl ? Math.min(next, lvN) : Math.min(passedInStage, len - 1);
         const f = Math.max(0, Math.min(1, done / Math.max(1, len - 1)));
-        g.fillStyle = 'rgba(251,246,234,.25)'; g.fillRect(x0, y - 4, x1 - x0, 8);
-        g.fillStyle = THEMES[((cur ? cur.stage : stage) - 1) % THEMES.length][0]; g.fillRect(x0, y - 4, (x1 - x0) * f, 8);
-        g.strokeStyle = K; g.lineWidth = 2; g.strokeRect(x0, y - 4, x1 - x0, 8);
+        const x0 = 64, x1 = W - 64, y = 26, bh = 14;
+        // the progress track: a pill in the house style
+        g.fillStyle = 'rgba(35,31,42,.35)'; rrect(x0, y - bh / 2 + 3, x1 - x0, bh, bh / 2); g.fill();
+        g.fillStyle = 'rgba(251,246,234,.9)'; rrect(x0, y - bh / 2, x1 - x0, bh, bh / 2); g.fill();
+        if (f > 0) {
+          g.save(); rrect(x0, y - bh / 2, x1 - x0, bh, bh / 2); g.clip();
+          g.fillStyle = THEMES[((cur ? cur.stage : stage) - 1) % THEMES.length][0]; g.fillRect(x0, y - bh / 2, (x1 - x0) * f, bh);
+          g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x0, y - bh / 2 + 2, (x1 - x0) * f, 3);
+          g.restore();
+        }
+        g.strokeStyle = K; g.lineWidth = 2; rrect(x0, y - bh / 2, x1 - x0, bh, bh / 2); g.stroke();
         const badge = (x, text, on) => {
-          g.fillStyle = on ? '#F2C641' : PAPER; g.beginPath(); g.arc(x, y, 14, 0, TAU); g.fill(); g.stroke();
-          g.fillStyle = K; g.font = '800 13px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(text, x, y + 4.5);
+          const s = 32;
+          g.fillStyle = 'rgba(35,31,42,.35)'; rrect(x - s / 2, y - s / 2 + 3, s, s, 10); g.fill();
+          g.fillStyle = on ? '#F2C641' : PAPER; rrect(x - s / 2, y - s / 2, s, s, 10); g.fill();
+          g.strokeStyle = K; g.lineWidth = 2; g.stroke();
+          g.fillStyle = K; g.font = '900 15px ' + FONT; g.textAlign = 'center'; g.fillText(text, x, y + 5.5);
         };
-        if (lvl) { badge(x0 - 18, String(ctx.session.level || 1), true); badge(x1 + 18, '★', false); }
-        else { badge(x0 - 18, String(stage), true); badge(x1 + 18, String(stage + 1), false); }
+        if (lvl) { badge(x0 - 24, String(ctx.session.level || 1), true); badge(x1 + 24, '★', false); }
+        else { badge(x0 - 24, String(stage), true); badge(x1 + 24, String(stage + 1), false); }
+        if (state === 'ready') return;
+        outlined(String(score), W / 2, 92, 46, PAPER);
+        if (state === 'play' && fall >= 2) {
+          const text = (smashing() ? T('Smash ×', 'Doorbraak ×') : T('Fall ×', 'Val ×')) + fall;
+          g.font = '900 14px ' + FONT;
+          const w = g.measureText(text).width + 22;
+          g.fillStyle = 'rgba(35,31,42,.35)'; rrect(W / 2 - w / 2, 106 + 3, w, 24, 12); g.fill();
+          g.fillStyle = smashing() ? '#F2C641' : PAPER; rrect(W / 2 - w / 2, 106, w, 24, 12); g.fill();
+          g.strokeStyle = K; g.lineWidth = 2; g.stroke();
+          g.fillStyle = K; g.textAlign = 'center'; g.fillText(text, W / 2, 123);
+        }
       }
       draw();
     },
