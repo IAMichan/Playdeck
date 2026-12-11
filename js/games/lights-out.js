@@ -39,6 +39,25 @@
     [[5, 8, 'std'], [6, 8, 'diag'], [6, 6, 'tri'], [6, 11, 'std'], [7, 10, 'diag'], [6, 8, 'tri'], [7, 14, 'std'], [7, 12, 'diag'], [7, 9, 'tri'], [7, 16, 'std']].forEach(([n, p, v]) => add(n, p, v, { limit: Math.round(p * 1.5) + 2 }));
     return out;
   })();
+  function lightsLevel(L) {
+    const options = { n: L.n, presses: L.presses, var: L.var };
+    if (L.limit) options.limit = L.limit;
+    const par = L.presses;
+    return {
+      options,
+      goal: L.limit ? T('All off in at most ' + L.limit + ' moves', 'Alles uit in hoogstens ' + L.limit + ' zetten') : T('All off' + VNAME[L.var] + ', target ' + par + (par === 1 ? ' move' : ' moves'), 'Alles uit' + VNAME[L.var] + ', doel ' + par + ' zetten'),
+      pass: (r) => r.win && (!L.limit || r.score <= L.limit),
+      stars: [L.limit || par * 3, Math.round(par * 1.5), par],
+    };
+  }
+  /* Endless levels (after the fixed 60): the three variants in turn, the board from 7×7 rising towards 8×8 and the scramble
+     from 12 taps towards 22; every fourth level has a move limit. */
+  function endlessLevel(k) {
+    const G = App.levels, n = Math.round(G.grow(k, 7, 8.4, 30)), p = Math.round(G.grow(k, 12, 22, 40));
+    const L = { n, presses: Math.min(p, n * n - 4), var: G.cycle(k, ['std', 'diag', 'tri']) };
+    if (k % 4 === 0) L.limit = Math.round(L.presses * 1.5) + 2;
+    return L;
+  }
   /* Sandbox values (docs/game-contract.md, "Tune"). The size is an offset on the variant's board (5×5, or 7×7 for the big
      one), kept between 3×3 and 9×9 so it fits a phone. The scramble is made by taps, so every board stays solvable. */
   const sign = (v) => (v > 0 ? '+' + v : String(v));
@@ -234,7 +253,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the scramble, a move limit and lights that wrap around.', 'Zandbak: speel met de bordgrootte, het husselen, een zettenlimiet en lampen die rondom doorlopen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the scramble, a move limit and lights that wrap around.', 'Zandbak: speel met de bordgrootte, het husselen, een zettenlimiet en lampen die rondom doorlopen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Each tap toggles a light and its neighbours. Turn them all off.', 'Elke tik schakelt een lamp en zijn buren. Doe ze allemaal uit.'),
     tags: 'lights out',
@@ -263,18 +283,8 @@
     css,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1];
-        const options = { n: L.n, presses: L.presses, var: L.var };
-        if (L.limit) options.limit = L.limit;
-        const par = L.presses;
-        return {
-          options,
-          goal: L.limit ? T('All off in at most ' + L.limit + ' moves', 'Alles uit in hoogstens ' + L.limit + ' zetten') : T('All off' + VNAME[L.var] + ', target ' + par + (par === 1 ? ' move' : ' moves'), 'Alles uit' + VNAME[L.var] + ', doel ' + par + ' zetten'),
-          pass: (r) => r.win && (!L.limit || r.score <= L.limit),
-          stars: [L.limit || par * 3, Math.round(par * 1.5), par],
-        };
-      },
+      get: (k) => lightsLevel(LEVELS[k - 1]),
+      endless: (k) => lightsLevel(endlessLevel(k)),
       worlds: [[T('Pilot light', 'Waakvlam'), 1], [T('Candlelight', 'Kaarslicht'), 11], [T('Slanted shadow', 'Schuine schaduw'), 21], [T('Three states', 'Drie standen'), 31], [T('Great hall', 'Grote zaal'), 41], [T('Fireworks', 'Vuurwerk'), 51]],
     },
     achievements: [

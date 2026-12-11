@@ -1201,20 +1201,42 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
   // Levels: first a round of everything, then theme worlds, and finally more questions, less time and fewer mistakes.
   const WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Globetrotter', 'Wereldburger'), 13], [T('Nature Buff', 'Natuurkenner'), 25], [T('Free Time', 'Vrije tijd'), 37], [T('Quiz Champion', 'Quizkampioen'), 49]];
   const LV_CATS = ['L', 'A', 'N', 'S', 'M', 'F', 'W', 'T', 'E', 'B', 'D', 'K'];
-  function levelCfg(n) {
+  /* Endless levels (after the fixed 60): mixed questions dealt from one shuffled deck of the whole pool, so no question
+     comes back until the deck (about 580 questions, some 45 levels) is used up. The questions per level rise from 10
+     towards 15 and the time per question shrinks from 9 towards 7 seconds; one or two mistakes are allowed in turn. */
+  const endQ = (k) => Math.round(App.levels.grow(k, 10, 15.4, 40));
+  function endlessCfg(k) {
+    let deal = 0;
+    for (let i = 1; i < k; i++) deal += endQ(i);
+    const q = endQ(k);
+    return { q, need: q - App.levels.cycle(k, [2, 1]), secs: Math.round(App.levels.grow(k, 9, 6.6, 40)), deal };
+  }
+  /** The endless questions: from position deal on in a deck of all questions, reshuffled (fixed) for every pass. */
+  function dealt(src, deal, n) {
+    const out = [], L = src.length, decks = {};
+    const deck = (pass) => decks[pass] || (decks[pass] = App.makeRng(App.hash('quiz:deck:' + pass)).shuffle(src.slice()));
+    for (let p = deal; out.length < n && p < deal + n + L; p++) {
+      const q = deck(Math.floor(p / L))[p % L];
+      if (!out.includes(q)) out.push(q);
+    }
+    return out;
+  }
+  function levelCfg(n, ek) {
     const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
-    let cat, q, need, secs;
-    if (w === 0) { cat = LV_CATS[k]; q = 6; need = k < 6 ? 4 : 5; secs = 15; }
+    let cat, q, need, secs, deal;
+    if (ek) { cat = 'mix'; ({ q, need, secs, deal } = endlessCfg(ek)); }
+    else if (w === 0) { cat = LV_CATS[k]; q = 6; need = k < 6 ? 4 : 5; secs = 15; }
     else if (w === 1) { cat = ['A', 'G', 'B', 'K'][k % 4]; q = 8; need = k < 6 ? 5 : 6; secs = k < 6 ? 15 : 12; }
     else if (w === 2) { cat = ['N', 'D', 'R', 'Z', 'W', 'V'][k % 6]; q = 8; need = 6; secs = 12; }
     else if (w === 3) { cat = ['S', 'M', 'F', 'E', 'T', 'L'][k % 6]; q = 10; need = k < 6 ? 7 : 8; secs = k < 6 ? 12 : 10; }
     else { cat = 'mix'; q = 10; need = k < 4 ? 8 : 9; secs = k < 6 ? 10 : 8; }
     const name = cat === 'mix' ? T('mixed questions', 'gemengde vragen') : CATS[cat];
     return {
-      options: { cat, n: q, need, secs },
+      options: Object.assign({ cat, n: q, need, secs }, ek ? { deal } : {}),
       goal: T(`${need} of ${q} correct · ${name} · ${secs} s per question`, need + ' van de ' + q + ' goed · ' + name + ' · ' + secs + ' s per vraag'),
       pass: (r) => !!r.data && r.data.right >= need,
       stars: (r) => (r.data.right >= q ? 3 : r.data.right >= need + Math.ceil((q - need) / 2) ? 2 : 1),
+      ...(ek ? { starsText: T('Stars: 3★ all ' + q + ' correct · 2★ ' + (need + Math.ceil((q - need) / 2)) + ' correct', 'Sterren: 3★ alle ' + q + ' goed · 2★ ' + (need + Math.ceil((q - need) / 2)) + ' goed') } : {}),
     };
   }
 
@@ -1600,7 +1622,8 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Big screen: the questions on a TV, everyone answers on their own phone.', 'Groot scherm: de vragen op een tv, iedereen antwoordt op de eigen telefoon.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per question, the number of questions, the time race, lives, jokers and the speed bonus.', 'Zandbak: speel met de tijd per vraag, het aantal vragen, de tijdrace, levens, jokers en de snelheidsbonus.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per question, the number of questions, the time race, lives, jokers and the speed bonus.', 'Zandbak: speel met de tijd per vraag, het aantal vragen, de tijdrace, levens, jokers en de snelheidsbonus.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Ten questions, fifteen seconds each. Fast and right = lots of points.', 'Tien vragen, vijftien seconden per vraag. Snel en goed = veel punten.'),
     tags: T('quiz trivia knowledge questions party game', 'quiz trivia kennis vragen partyspel'),
@@ -1632,7 +1655,7 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       <p>Bijna 600 vragen in 16 categorieën, van aardrijkskunde en sport tot ruimte, dieren en kunst.</p>
       <h3>Levels</h3><p>Zestig levels per categorie en gemengd: haal genoeg goede antwoorden. Alles goed geeft drie sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: (n) => levelCfg(n), endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     tv: TV,
     achievements: [
@@ -1663,7 +1686,8 @@ D|What is a female pig called?|Sow|Ewe|Mare|Hind`;
       const src = custom ? customQuestions(custom) : questions().filter((q) => cat === 'mix' || q.c === cat);
       const total = custom ? src.length : local ? players.length * PER_PLAYER : isLevel ? Math.min(src.length, ctx.option('n', PER_ROUND)) : endless ? src.length : Math.min(src.length, ctx.tune('count'));
       // pick questions: random, never the same category twice in a row (your own quiz: in its order, or shuffled)
-      const pool = custom && custom.mix === false ? src.slice() : ctx.shuffle(src.slice());
+      const deal = isLevel && 'deal' in (ctx.session.options || {}) ? ctx.option('deal', 0) : -1; // endless levels: dealt from a deck
+      const pool = deal >= 0 ? dealt(src, deal, total) : custom && custom.mix === false ? src.slice() : ctx.shuffle(src.slice());
       const set = [];
       if (custom) set.push(...pool.splice(0));
       while (set.length < total && pool.length) {

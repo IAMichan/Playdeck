@@ -203,6 +203,23 @@
   const PAR = { 5: 75, 6: 120, 7: 180, 8: 300, 9: 420 };
   const LEVELS = [5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9];
   const sizeName = (n) => (n <= 6 ? 'easy' : n <= 8 ? 'normal' : 'hard');
+  function kakuroLevel(n, t3, limit) {
+    const t2 = t3 * 2, options = { n, level: sizeName(n) };
+    if (limit) options.limit = limit;
+    return {
+      options,
+      goal: limit ? T('Solve ' + (n === 8 ? 'an ' : 'a ') + n + '×' + n + ' Kakuro within ' + App.fmtTime(limit), 'Los een kakuro van ' + n + '×' + n + ' op binnen ' + App.fmtTime(limit))
+        : T('Solve ' + (n === 8 ? 'an ' : 'a ') + n + '×' + n + ' Kakuro', 'Los een kakuro van ' + n + '×' + n + ' op'),
+      stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
+  /* Endless levels (after the fixed 40): 9×9 with now and then an 8×8, the three-star time shrinking from the fixed levels'
+     par towards two thirds of it, and every other level a time limit that shrinks from 3 towards 2 times that par. */
+  function endlessLevel(k) {
+    const G = App.levels, n = k % 4 === 0 ? 8 : 9, t3 = Math.round(G.grow(k, PAR[n], PAR[n] * 2 / 3, 40) / 5) * 5;
+    return [n, t3, k % 2 === 0 ? Math.round(G.grow(k, PAR[n] * 3, PAR[n] * 2, 40) / 15) * 15 : 0];
+  }
 
   /* Sandbox values (docs/game-contract.md, "Tune"). The size is an offset on the level, kept within the 5×5 to 9×9 the
      generator is tuned for (the levels use all of them), so generating stays fast and every puzzle has one solution. */
@@ -647,7 +664,8 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail. Undo in the top bar.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen. Ongedaan maken in de bovenbalk.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the grid size, a head start, mistakes allowed, a time limit and red marks.', 'Zandbak: speel met de roostergrootte, een voorsprong, toegestane fouten, een tijdslimiet en rode markeringen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then why (from the last square of a sum to crossing sums), then the digit.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan waarom (van het laatste vakje van een som tot kruisende sommen), dan het cijfer.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then why (from the last square of a sum to crossing sums), then the digit.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan waarom (van het laatste vakje van een som tot kruisende sommen), dan het cijfer.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     name: T('Kakuro', 'Kakuro'),
     cat: 'logic',
@@ -704,15 +722,8 @@
     levels: {
       count: LEVELS.length,
       worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Getting there', 'Op dreef'), 7], [T('Classic', 'Klassiek'), 13], [T('Advanced', 'Gevorderd'), 21], ['Expert', 29]],
-      get(k) {
-        const n = LEVELS[k - 1], t3 = PAR[n], t2 = t3 * 2;
-        return {
-          options: { n, level: sizeName(n) },
-          goal: T('Solve a ' + n + '×' + n + ' Kakuro', 'Los een kakuro van ' + n + '×' + n + ' op'),
-          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => kakuroLevel(LEVELS[k - 1], PAR[LEVELS[k - 1]], 0),
+      endless: (k) => kakuroLevel(...endlessLevel(k)),
     },
     achievements: [
       { id: 'clean', name: T('Clean sums', 'Zuivere sommen'), desc: T('Solve a 9×9 Kakuro without mistakes and without hints.', 'Los een kakuro van 9×9 op zonder fouten en zonder hints.'), icon: 'check', test: (e) => e.win && e.hints === 0 && e.data && e.data.n === 9 && e.data.mistakes === 0 },
@@ -729,7 +740,7 @@
       const level = custom ? sizeName(custom.n) : isLevel ? ctx.option('level', 'easy') : ctx.option('level', 'normal');
       const free = !custom && !isLevel; // the Sandbox values only change a normal round
       const n = custom ? custom.n : isLevel ? ctx.option('n', 5) : Math.min(9, Math.max(5, (LV[level] ? LV[level][0] : 7) + ctx.tune('size')));
-      const reveal = free ? ctx.tune('reveal') : 0, limit = free ? ctx.tune('limit') : 0;
+      const reveal = free ? ctx.tune('reveal') : 0, limit = free ? ctx.tune('limit') : isLevel && !ctx.zen && 'limit' in (ctx.session.options || {}) ? ctx.option('limit', 0) : 0; // endless levels can have a time limit
       let st = ctx.load();
       if (custom) st = { seed: ctx.seed, n, level, B: custom.B, white: custom.white, solution: custom.solution, runs: custom.runs, grid: Array(custom.B * custom.B).fill(0), notes: Array(custom.B * custom.B).fill(0), mistakes: 0, hints: 0, time: 0, combos: false };
       else if (!st || st.done || st.n !== n || st.level !== level || st.seed !== ctx.seed || (ctx.sandbox && st.tk !== reveal + ':' + limit)) {
