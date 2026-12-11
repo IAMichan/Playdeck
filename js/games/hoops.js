@@ -30,6 +30,47 @@
     hard: { front: 266, move: 55, preview: 0.22 },
   };
 
+  /* ---------- levels: 40 in four worlds ----------
+     goal: 'points' (score target points before the clock runs out) or, with a fixed number of balls (balls > 0, no clock),
+     'baskets', 'swish' or 'threes' (make target of them). zone 'three': every shot from behind the line. move: how far the
+     hoop moves up and down, rim: its size, wind: a steady push on the ball in the air (px/s², + towards the hoop). */
+  const HOOPS_WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Sharpshooter', 'Scherpschutter'), 11], [T('Moving Hoop', 'Bewegende basket'), 21], [T('Street Court', 'Straatveld'), 31]];
+  // [goal, target, time or balls, move, wind, rim, zone]
+  const HOOPS_LV = [
+    ['points', 6, 60], ['points', 8, 60], ['points', 10, 60], ['points', 12, 60], ['points', 14, 60],
+    ['points', 14, 45], ['points', 16, 50], ['points', 18, 55], ['points', 20, 60], ['points', 24, 60],
+    ['baskets', 3, 6], ['baskets', 4, 7], ['threes', 2, 6, 0, 0, 1, 'three'], ['baskets', 5, 8], ['swish', 2, 8],
+    ['threes', 3, 7, 0, 0, 1, 'three'], ['baskets', 6, 9], ['swish', 3, 8], ['threes', 4, 8, 0, 0, 1, 'three'], ['baskets', 8, 10],
+    ['points', 12, 60, 20], ['baskets', 4, 8, 25], ['points', 16, 60, 30], ['swish', 2, 8, 30], ['points', 18, 50, 35],
+    ['baskets', 5, 8, 40], ['threes', 3, 8, 40, 0, 1, 'three'], ['points', 22, 60, 45], ['baskets', 6, 9, 50], ['points', 24, 50, 55],
+    ['points', 12, 60, 0, 50], ['baskets', 4, 8, 0, -50], ['points', 14, 60, 0, 70, 0.9], ['swish', 2, 8, 0, -40, 0.9], ['baskets', 5, 8, 20, 80],
+    ['threes', 3, 8, 0, -70, 1, 'three'], ['points', 18, 60, 25, 90, 0.85], ['baskets', 6, 9, 0, -90, 0.85], ['swish', 3, 9, 35, 60, 0.9], ['points', 24, 60, 40, -100, 0.8],
+  ];
+  function hoopsOptions(n) {
+    const [goal, target, amount, move = 0, wind = 0, rim = 1, zone = 'any'] = HOOPS_LV[Math.max(0, Math.min(HOOPS_LV.length - 1, n - 1))];
+    const timed = goal === 'points';
+    return { level: n <= 5 ? 'easy' : 'normal', goal, target, time: timed ? amount : 0, balls: timed ? 0 : amount, move, wind, rim, zone };
+  }
+  /** Star thresholds: points for a timed level, baskets (of the goal's kind) for a level with a fixed number of balls. */
+  const hoopsStars = (o) => (o.balls ? [o.target, Math.min(o.balls, o.target + 1), Math.min(o.balls, o.target + 2)] : [o.target, Math.round(o.target * 1.4), Math.round(o.target * 1.8)]);
+  const HOOPS_GOAL = {
+    baskets: (k) => T(k + ' baskets', k + ' baskets'),
+    swish: (k) => T(k + ' swishes', k + ' swishes'),
+    threes: (k) => T(k + ' three-pointers', k + ' driepunters'),
+  };
+  function hoopsLevel(n) {
+    const o = hoopsOptions(n), st = hoopsStars(o);
+    const extra = [o.move ? T('moving hoop', 'bewegende basket') : '', o.wind ? T('wind', 'wind') : '', o.rim < 1 ? T('small rim', 'kleine ring') : ''].filter(Boolean).join(', ');
+    const goal = (o.balls ? T('Make ' + HOOPS_GOAL[o.goal](o.target) + ' with ' + o.balls + ' balls', 'Maak ' + HOOPS_GOAL[o.goal](o.target) + ' met ' + o.balls + ' ballen')
+      : T('Score ' + o.target + ' points in ' + o.time + ' s', 'Scoor ' + o.target + ' punten in ' + o.time + ' s')) + (extra ? ' · ' + extra : '');
+    return {
+      options: o, goal,
+      pass: (r) => !!r.win && !!r.data && r.data.count >= o.target,
+      stars: (r) => { const c = (r.data && r.data.count) || 0; return c >= st[2] ? 3 : c >= st[1] ? 2 : 1; },
+      starsText: o.balls ? T('Stars: 2★ ' + st[1] + ' · 3★ ' + st[2], 'Sterren: 2★ ' + st[1] + ' · 3★ ' + st[2]) : T('Stars: 2★ ' + st[1] + ' points · 3★ ' + st[2] + ' points', 'Sterren: 2★ ' + st[1] + ' punten · 3★ ' + st[2] + ' punten'),
+    };
+  }
+
   const css = `
   .hoops-wrap { max-width: 420px; border: 2px solid var(--ill-ink); border-radius: 10px; box-shadow: 0 5px 0 var(--ill-shadow); touch-action: none; }
   .hoops-wrap canvas { touch-action: none; cursor: crosshair; }
@@ -54,7 +95,9 @@
   App.register({
     id: 'hoops',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: point targets, a limited number of balls, swishes and threes, a moving hoop, wind and a smaller rim.', '40 levels in vier werelden: puntendoelen, een beperkt aantal ballen, swishes en driepunters, een bewegende basket, wind en een kleinere ring.') }],
+    levels: { count: 40, get: hoopsLevel, worlds: HOOPS_WORLDS },
     name: T('Hoops', 'Basketbal'),
     cat: 'arcade',
     desc: T('Flick the ball into the basket. As many points as you can in 60 seconds.', 'Flick de bal in de basket. Zoveel mogelijk punten in 60 seconden.'),
@@ -72,6 +115,7 @@
       <li>Score in a row for a <b>streak</b>: from the 2nd basket in a row you get +1, up to +3.</li>
       <li>After every basket you shoot from a new spot. A shot in the air when time runs out still counts.</li></ul>
       <p><b>Hard</b>: the basket moves up and down.</p>
+      <p>In the <b>levels</b> you score a set number of points, or make a number of baskets, swishes or threes with a fixed number of balls. Later on the hoop moves, the rim gets smaller and the wind blows (the arrow shows which way).</p>
       <p><b>Against the computer</b>: pick an opponent and score more than it in the same 60 seconds. In a <b>race</b> (Nearby or Online) you see your opponent's score live; the clock starts when you are both ready.</p>`, `<p>Scoor zoveel mogelijk punten in <b>60 seconden</b>.</p>
       <ul><li><b>Katapult</b>: zet je vinger ergens neer (het liefst hoog in het veld) en trek naar beneden, weg van de basket, alsof je een katapult aanspant. Laat los om te gooien. Hoe verder je trekt, hoe harder de worp.</li>
       <li><b>Toetsenbord</b>: pijltjes links/rechts om te richten, houd <b>spatie</b> ingedrukt om kracht op te bouwen en laat los om te gooien.</li>
@@ -79,6 +123,7 @@
       <li>Scoor achter elkaar voor een <b>reeks</b>: vanaf de 2e basket op rij krijg je +1, tot +3.</li>
       <li>Na elke basket gooi je vanaf een nieuwe plek. Een worp die in de lucht is als de tijd op is, telt nog mee.</li></ul>
       <p><b>Moeilijk</b>: de basket beweegt op en neer.</p>
+      <p>In de <b>levels</b> scoor je een vast aantal punten, of maak je een aantal baskets, swishes of driepunters met een vast aantal ballen. Later beweegt de basket, wordt de ring kleiner en waait het (de pijl wijst de richting aan).</p>
       <p><b>Tegen de computer</b>: kies een tegenstander en scoor in dezelfde 60 seconden meer dan hij. In een <b>race</b> (Dichtbij of Online) zie je de score van je tegenstander live; de klok start zodra jullie allebei klaar zijn.</p>`),
     score: { unit: 'points', better: 'max' },
     daily: true,
@@ -91,17 +136,23 @@
       { id: 'p60', name: T('Sharpshooter', 'Scherpschutter'), desc: T('Score 60 points in one round.', 'Scoor 60 punten in één ronde.'), icon: 'trophy', test: (e) => e.score >= 60 },
       { id: 'aihard', name: T('Beat the Machine', 'Sterker dan de machine'), desc: T('Beat the computer on Hard.', 'Versla de computer op Moeilijk.'), icon: 'crown', test: (e) => e.win && e.data && e.data.ai === 'hard' },
       { id: 'hard30', name: T('Moving Target', 'Bewegend doel'), desc: T('Score 30 points on Hard.', 'Scoor 30 punten op Moeilijk.'), icon: 'medal', test: (e) => e.score >= 30 && e.options && e.options.level === 'hard' },
+      { id: 'lvperfect', name: T('Perfect Aim', 'Zuiver gemikt'), desc: T('Make every ball in a level with a fixed number of balls.', 'Maak elke bal in een level met een vast aantal ballen.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.balls > 0 && e.data.made >= e.data.balls },
+      { id: 'lvstreet', name: T('Street Legend', 'Straatlegende'), desc: T('Pass the last Street Court level.', 'Haal het laatste level op het Straatveld.'), icon: 'crown', test: (e) => e.mode === 'level' && e.win && e.level === 40 },
     ],
 
     mount(root, ctx) {
       const { h } = ctx;
       const level = ctx.option('level', 'normal');
-      const L = LEVELS[level] || LEVELS.normal;
+      // a level (see hoopsOptions): a goal, and maybe a fixed number of balls, a moving hoop, wind and a smaller rim
+      const LV = ctx.mode === 'level' ? Object.assign(hoopsOptions(ctx.session.level || 1), ctx.session.options) : null;
+      const BALLS = LV ? LV.balls : 0; // > 0: no clock, a fixed number of balls
+      const L = LV ? Object.assign({}, LEVELS[level] || LEVELS.normal, { move: LV.move }) : LEVELS[level] || LEVELS.normal;
+      const WIND = LV ? LV.wind : 0, RIM = LV ? LV.rim : 1;
       // Sandbox values, read where they are used so the sliders apply at once
-      const ROUND_N = ctx.tune('time'), grav = () => ctx.tune('grav'), power = () => ctx.tune('power');
+      const ROUND_N = LV ? LV.time || ROUND : ctx.tune('time'), grav = () => ctx.tune('grav'), power = () => ctx.tune('power');
       // the hardest throw: with more gravity it may be harder, so the basket stays within reach at every setting
       const maxV = () => MAX_V * power() * Math.max(1, Math.sqrt(grav() / G));
-      const front = () => RIM_BACK - (RIM_BACK - L.front) * ctx.tune('rim');
+      const front = () => RIM_BACK - (RIM_BACK - L.front) * ctx.tune('rim') * RIM;
 
       // race (Nearby/Online): same seed on both devices, the opponent's score live in the bar
       const net = (ctx.mode === 'nearby' || ctx.mode === 'online') && ctx.net ? ctx.net : null;
@@ -110,12 +161,14 @@
       const AIP = AI[aiLevel] || null;
       const rival = net ? { name: ctx.session.opponent || T('Opponent', 'Tegenstander'), avatar: ctx.session.opponentAvatar || '🙂' } : AIP ? { name: T('Computer', 'Computer'), avatar: '🤖' } : null;
 
-      const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true }, { key: 't', label: T('Time', 'Tijd'), value: ROUND_N },
-        rival ? { key: 'o', label: rival.name, value: 0 } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
+      const goalLabel = LV && { baskets: T('Baskets', 'Baskets'), swish: T('Swishes', 'Swishes'), threes: T('Threes', 'Driepunters') }[LV.goal];
+      const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: LV && !BALLS ? '0/' + LV.target : 0, hl: true },
+        BALLS ? { key: 't', label: T('Balls', 'Ballen'), value: BALLS } : { key: 't', label: T('Time', 'Tijd'), value: ROUND_N },
+        rival ? { key: 'o', label: rival.name, value: 0 } : goalLabel ? { key: 'g', label: goalLabel, value: '0/' + LV.target } : { key: 's', label: T('Streak', 'Reeks'), value: 0 }]);
       root.appendChild(bar);
       const opts = [ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')];
       if (ctx.mode === 'solo') opts.push(ctx.optionSeg('ai', [['off', T('Alone', 'Alleen')], ['easy', T('vs computer: easy', 'Tegen computer: makkelijk')], ['normal', T('vs computer: normal', 'Tegen computer: normaal')], ['hard', T('vs computer: hard', 'Tegen computer: moeilijk')]], 'off'));
-      root.appendChild(h('div', { class: 'g-row hoops-opts' }, opts));
+      if (!LV) root.appendChild(h('div', { class: 'g-row hoops-opts' }, opts));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
       wrap.classList.add('hoops-wrap');
       const touch = matchMedia('(pointer: coarse)').matches;
@@ -134,7 +187,8 @@
       /* ---------- state ---------- */
       let points = 0, streak = 0, bestStreak = 0, swishes = 0, made = 0, shots = 0;
       let left = ROUND_N, clock = 0, state = 'ready';
-      let spotX = 150; // first spot is fixed, later ones come from ctx.rng
+      let spotX = LV && LV.zone === 'three' ? 80 : 150; // first spot is fixed, later ones come from ctx.rng
+      let count = 0; // a level: the baskets, swishes or threes that count towards the goal
       let ball = null, resetT = 0;
       let drag = null; // { sx, sy, x, y, id }
       let aim = 62, charging = false, charge = 0, chargeT = 0;
@@ -152,7 +206,7 @@
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(T('Tap to start', 'Tik om te starten'), net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in ' + ROUND_N + ' seconds.', 'Scoor in ' + ROUND_N + ' seconden meer dan de computer.') : T(ROUND_N + ' seconds. Every basket counts.', ROUND_N + ' seconden. Elke basket telt.'));
+      showOverlay(T('Tap to start', 'Tik om te starten'), LV ? ctx.session.goal || '' : net ? T('The clock starts when ' + rival.name + ' is ready too.', 'De klok start zodra ' + rival.name + ' ook klaar is.') : AIP ? T('Score more than the computer in ' + ROUND_N + ' seconds.', 'Scoor in ' + ROUND_N + ' seconden meer dan de computer.') : T(ROUND_N + ' seconds. Every basket counts.', ROUND_N + ' seconden. Elke basket telt.'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function go() { if (state === 'play') return; state = 'play'; t0 = performance.now(); ov.remove(); }
       function start() {
@@ -195,13 +249,15 @@
       ctx.on(window, 'blur', pause);
 
       /* ---------- throwing ---------- */
-      const canShoot = () => state === 'play' && left > 0 && !ball.live && resetT <= 0;
+      const ballsLeft = () => BALLS - shots;
+      const canShoot = () => state === 'play' && left > 0 && !ball.live && resetT <= 0 && (!BALLS || ballsLeft() > 0);
       function shoot(vx, vy) {
         const s = Math.hypot(vx, vy);
         const max = maxV();
         if (s > max) { vx *= max / s; vy *= max / s; }
         ball.vx = vx; ball.vy = vy; ball.live = true; ball.spin = -vx / 60;
         shots++;
+        if (BALLS) bar.set('t', ballsLeft());
         ctx.sfx.tap();
       }
       const dragVel = (d) => ({ vx: (d.sx - d.x) * POW * power(), vy: (d.sy - d.y) * POW * power() }); // slingshot: pull back (down) to throw up
@@ -257,6 +313,7 @@
         for (let k = 0; k < n; k++) {
           const py = ball.y;
           ball.vy += grav() * sdt;
+          ball.vx += WIND * sdt;
           ball.x += ball.vx * sdt; ball.y += ball.vy * sdt;
           // backboard
           const top = hy - 78, bot = hy + 24;
@@ -289,7 +346,12 @@
         if (swish) swishes++;
         const base = three() ? 3 : 2, bonus = Math.min(3, streak - 1), add = base + (swish ? 1 : 0) + bonus;
         points += add;
-        bar.set('p', points); bar.set('s', streak);
+        if (LV) {
+          if (LV.goal === 'baskets' || (LV.goal === 'swish' && swish) || (LV.goal === 'threes' && three())) count++;
+          if (LV.goal === 'points') count = points;
+          bar.set('p', BALLS ? points : points + '/' + LV.target);
+          if (goalLabel) bar.set('g', count + '/' + LV.target); else bar.set('s', streak);
+        } else { bar.set('p', points); bar.set('s', streak); }
         sendScore();
         const label = '+' + add + (swish ? ' ' + T('Swish!', 'Swish!') : '') + (streak >= 3 ? ' 🔥' : '');
         popups.push({ x: (front() + RIM_BACK) / 2, y: hoopY() - 30, text: label, t: 1.1 });
@@ -301,7 +363,8 @@
         if (ball.scored) {
           // new spot from the seeded rng: the same series for everyone
           let x = spotX;
-          while (Math.abs(x - spotX) < 30) x = 40 + ctx.rand(171);
+          // a level with only threes: every spot behind the line
+          while (Math.abs(x - spotX) < 30) x = LV && LV.zone === 'three' ? 30 + ctx.rand(71) : 40 + ctx.rand(171);
           spotX = x;
         } else {
           if (streak > 0) ctx.sfx.bad();
@@ -309,6 +372,12 @@
         }
         resetT = 0.25;
         if (left <= 0) end();
+        else if (BALLS) {
+          // a level with a fixed number of balls: over when they are used, when the goal can no longer be reached,
+          // or when every star is in (nothing more to win)
+          const top = hoopsStars(LV)[2];
+          if (ballsLeft() <= 0 || count + ballsLeft() < LV.target || count >= top) end();
+        }
       }
       function end() {
         if (state === 'over') return;
@@ -318,6 +387,16 @@
         sendScore();
         const vsAi = !!AIP, won = !vsAi || points > oppPoints;
         if (vsAi && won) ctx.setStat('aiwins', ctx.stat('aiwins', 0) + 1);
+        if (LV) {
+          const ok = count >= LV.target;
+          ctx.timeout(() => ctx.finish({
+            win: ok, score: points,
+            title: ok ? T('Goal reached', 'Doel gehaald') : BALLS ? T('Out of balls', 'Ballen op') : T('Time is up', 'De tijd is op'),
+            text: (goalLabel ? goalLabel + ': ' + count + '/' + LV.target + '. ' : '') + T(made + ' of ' + shots + ' shots in, ' + points + ' points.', made + ' van de ' + shots + ' worpen raak, ' + points + ' punten.'),
+            data: { swishes, bestStreak, made, shots, count, balls: BALLS, ai: null, opp: null },
+          }), 500);
+          return;
+        }
         ctx.timeout(() => ctx.finish({
           win: won, score: points,
           title: vsAi ? (points > oppPoints ? T('You beat the computer', 'Je wint van de computer') : points === oppPoints ? T('A draw', 'Gelijkspel') : T('The computer wins', 'De computer wint')) : points ? T(points + ' points', points + ' punten') : T('Time is up', 'De tijd is op'),
@@ -343,7 +422,7 @@
 
       function update(dt) {
         clock += dt;
-        if (left > 0) {
+        if (left > 0 && !BALLS) {
           left = net ? Math.max(0, ROUND_N - (performance.now() - t0) / 1000) : Math.max(0, left - dt);
           bar.set('t', Math.ceil(left));
           if (left <= 0) { drag = null; charging = false; if (!ball.live) end(); }
@@ -368,7 +447,7 @@
         const steps = Math.round(len / 0.04);
         for (let i = 1; i <= steps; i++) {
           const t = i * 0.04;
-          x = ball.x + vx * t; y = ball.y + vy * t + 0.5 * grav() * t * t;
+          x = ball.x + vx * t + 0.5 * WIND * t * t; y = ball.y + vy * t + 0.5 * grav() * t * t;
           g.globalAlpha = 1 - i / (steps + 1);
           g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
         }
@@ -388,6 +467,18 @@
         g.restore();
         g.fillStyle = 'rgba(255, 255, 255, .55)'; g.beginPath(); g.arc(b.x - 4, b.y - 4, 2.4, 0, Math.PI * 2); g.fill();
       }
+      /** The wind: an arrow along the top that points the way it blows, longer when it blows harder. */
+      function drawWind(P) {
+        const dir = WIND > 0 ? 1 : -1, len = 22 + Math.min(1, Math.abs(WIND) / 100) * 40, x = 150, y = 30;
+        const x0 = x - (dir * len) / 2, x1 = x + (dir * len) / 2;
+        g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.moveTo(x1 - dir * 9, y - 8); g.lineTo(x1, y); g.lineTo(x1 - dir * 9, y + 8);
+        g.strokeStyle = P.ink; g.lineWidth = 7; g.stroke();
+        g.strokeStyle = P.paper; g.lineWidth = 3.5; g.stroke();
+        g.fillStyle = P.paper; g.font = '800 12px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(T('Wind', 'Wind'), x, y + 20);
+        g.restore();
+      }
       function draw() {
         const P = colors();
         const hy = hoopY();
@@ -396,7 +487,8 @@
         g.fillStyle = 'rgba(255, 255, 255, .05)';
         for (let y = 20; y < FLOOR; y += 44) g.fillRect(0, y, W, 22);
         g.fillStyle = 'rgba(255, 255, 255, .12)'; g.font = '800 92px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText(String(Math.ceil(left)), 130, 150);
+        g.fillText(String(BALLS ? Math.max(0, ballsLeft()) : Math.ceil(left)), 130, 150);
+        if (WIND) drawWind(P);
         // floor
         g.fillStyle = P.wood; g.fillRect(0, FLOOR, W, H - FLOOR);
         g.fillStyle = P.woodD; for (let x = 0; x < W; x += 48) g.fillRect(x, FLOOR, 2, H - FLOOR);

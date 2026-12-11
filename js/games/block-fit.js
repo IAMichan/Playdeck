@@ -31,6 +31,11 @@
   @keyframes bfup { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); } 100% { opacity: 0; transform: translate(-50%, -140%) scale(1); } }
   .bf-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
   .bf-goal { font-size: 14px; font-weight: 700; color: var(--ink); text-align: center; }
+  .bf-c.cr { background: var(--p-wood); }
+  .bf-c.cr::after { content: ""; position: absolute; inset: 18%; border: 2px solid var(--ill-ink); border-radius: 3px;
+    background: linear-gradient(45deg, transparent 44%, var(--ill-ink) 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, var(--ill-ink) 44% 56%, transparent 56%); opacity: .75; }
+  .bf-c.st { background: color-mix(in srgb, var(--ill-ink) 42%, var(--p-paper)); border: 2px solid var(--ill-ink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .28), inset 0 3px 0 rgba(255, 255, 255, .18); }
+  .bf-c.st::after { content: ""; position: absolute; left: 22%; right: 22%; top: 46%; height: 3px; border-radius: 2px; background: var(--ill-ink); opacity: .55; box-shadow: 0 -7px 0 -0.5px rgba(35, 31, 42, .35); }
   `;
   const COLORS = ['var(--p-red)', 'var(--p-orange)', 'var(--p-yellow)', 'var(--p-green)', 'var(--p-teal)', 'var(--p-blue)', 'var(--p-purple)', 'var(--p-pink)'];
   /* Shapes as lists of [row, col]. Weight = how often they come up. */
@@ -286,12 +291,54 @@
     `,
   };
 
+  /* 36 levels in four worlds. Each level fixes the goal, the blocks you get and what lies on the board at the start;
+     where those squares go comes from the level's fixed ctx.rng. Rubble: loose squares that clear like any other.
+     Crates (a cross on wood): clear every one by filling its row or column. Stones (grey bars): never clear, but count
+     towards a full row or column. Stars: the fewer blocks you use, the more.
+     FIT_LIMITS per level: [rubble, blocks (0 = no limit), 3★ with at most, 2★ with at most]. Tuned with bots that play
+     the real game: a bot that plans each set of three blocks passes every level with blocks to spare (at least one in
+     eight), and a greedy bot passes nearly every level of the first world and fewer and fewer after that. The blocks come in a
+     fixed order per level, so a change to the rubble also changes the blocks: measure again after any change. */
+  const FIT_LIMITS = [
+    [0, 0, 8, 10], [0, 0, 8, 10], [0, 0, 12, 16], [3, 0, 14, 17], [6, 0, 16, 20], [9, 0, 19, 23], [15, 30, 19, 26], [15, 32, 21, 26], [17, 32, 22, 26],
+    [9, 18, 13, 16], [13, 23, 14, 18], [12, 22, 16, 20], [12, 25, 19, 23], [15, 26, 20, 23], [18, 33, 22, 28], [21, 33, 24, 30], [27, 29, 22, 26], [26, 37, 27, 32],
+    [5, 19, 10, 15], [3, 13, 6, 8], [2, 20, 13, 18], [10, 24, 12, 18], [6, 20, 10, 13], [5, 28, 14, 18], [9, 23, 12, 21], [13, 20, 10, 12], [11, 27, 16, 23],
+    [5, 19, 9, 11], [4, 25, 17, 23], [5, 16, 10, 14], [5, 31, 22, 29], [6, 31, 14, 20], [9, 36, 28, 33], [11, 36, 12, 17], [9, 35, 27, 32], [10, 27, 15, 25],
+  ];
+  function fitLevel(n) {
+    const w = Math.floor((n - 1) / 9), i = (n - 1) % 9;
+    const o = { goal: 'lines', target: 0, blocks: 0, rubble: 0, crates: 0, stones: 0 };
+    if (w === 0) o.target = 3 + i;
+    else if (w === 1) o.target = 6 + i;
+    else if (w === 2) { o.goal = 'crates'; o.crates = 4 + Math.round(i * 0.75); }
+    else {
+      o.stones = 2 + Math.floor(i / 3);
+      if (i % 2) o.target = 8 + i; else { o.goal = 'crates'; o.crates = 5 + i / 2; }
+    }
+    const [rubble, blocks, par, p2] = FIT_LIMITS[n - 1];
+    o.rubble = rubble; o.blocks = blocks;
+    o.target = o.goal === 'crates' ? o.crates : o.target;
+    const what = o.goal === 'crates' ? T('Clear ' + o.crates + ' crates', 'Ruim ' + o.crates + ' kratten op') : T('Clear ' + o.target + ' lines', 'Speel ' + o.target + ' lijnen weg');
+    return {
+      options: o,
+      goal: what + (o.blocks ? T(' with ' + o.blocks + ' blocks', ' met ' + o.blocks + ' blokken') : ''),
+      stars: (r) => { const u = (r.data && r.data.used) || 1e9; return u <= par ? 3 : u <= p2 ? 2 : 1; },
+      starsText: T('Stars: 3★ with ' + par + ' blocks or fewer · 2★ with ' + p2 + ' or fewer', 'Sterren: 3★ met ' + par + ' blokken of minder · 2★ met ' + p2 + ' of minder'),
+    };
+  }
+
   App.register({
     id: 'block-fit', name: T('Block Fit', 'Blokpassen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the blocks per round and the points for lines and a clean slate.', 'Zandbak: speel met de bordgrootte, de blokken per ronde en de punten voor lijnen en een schone lei.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the blocks per round and the points for lines and a clean slate.', 'Zandbak: speel met de bordgrootte, de blokken per ronde en de punten voor lijnen en een schone lei.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds: clear lines and crates on boards with rubble and stones, with a limited number of blocks.', '36 levels in vier werelden: speel lijnen en kratten weg op borden met puin en stenen, met een beperkt aantal blokken.') }],
+    levels: {
+      count: 36,
+      get: fitLevel,
+      worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Rubble Yard', 'Puinplaats'), 10], [T('Crate Stack', 'Kratten'), 19], [T('Stone Quarry', 'Steengroeve'), 28]],
+    },
     tutorial: {
       seed: 2026,
       steps: [
@@ -317,37 +364,65 @@
     help: T(`<p>Drag one of the three blocks onto the board. When a row or column is completely full, it disappears and you score points. When all three blocks are placed, you get three new ones.</p>
       <p>Blocks can't be rotated. The game is over when none of your blocks fits anywhere.</p>
       <h3>Points</h3><ul><li>1 point for every square you place.</li><li>Clearing lines gives 10 points per line, and more when you clear several at once.</li><li><b>Combo</b>: clear lines on consecutive turns and the bonus keeps growing.</li></ul>
-      <p>You can also tap a block and then tap the square on the board where its top left corner should go.</p>`,
+      <p>You can also tap a block and then tap the square on the board where its top left corner should go.</p>
+      <h3>Levels</h3><p>Each level has a goal: clear a number of lines, or clear every <b>crate</b> (a square with a cross) by filling its row or column. Some boards start with rubble, and <b>stones</b> (grey with a bar) never go away but do count towards a full line. Often you only get a set number of blocks: the fewer you use, the more stars.</p>`,
     `<p>Sleep een van de drie blokken naar het bord. Is een rij of kolom helemaal vol, dan verdwijnt die en krijg je punten. Heb je alle drie de blokken geplaatst, dan krijg je drie nieuwe.</p>
       <p>Blokken kun je niet draaien. Het spel is voorbij als geen van je blokken nog ergens past.</p>
       <h3>Punten</h3><ul><li>1 punt voor elk vakje dat je neerzet.</li><li>Lijnen wegspelen geeft 10 punten per lijn, en meer als je er meerdere tegelijk weghaalt.</li><li><b>Combo</b>: speel beurten achter elkaar lijnen weg en de bonus blijft groeien.</li></ul>
-      <p>Je kunt ook op een blok tikken en daarna op het vakje van het bord waar de linkerbovenhoek moet komen.</p>`),
+      <p>Je kunt ook op een blok tikken en daarna op het vakje van het bord waar de linkerbovenhoek moet komen.</p>
+      <h3>Levels</h3><p>Elk level heeft een doel: speel een aantal lijnen weg, of ruim elke <b>krat</b> (een vakje met een kruis) op door zijn rij of kolom vol te maken. Sommige borden beginnen met puin, en <b>stenen</b> (grijs met een streep) gaan nooit weg maar tellen wel mee voor een volle lijn. Vaak krijg je een vast aantal blokken: hoe minder je er gebruikt, hoe meer sterren.</p>`),
     achievements: [
       { id: 'lines4', name: T('Clean sweep', 'Grote schoonmaak'), desc: T('Clear 4 lines with one block.', 'Speel met één blok 4 lijnen tegelijk weg.'), icon: 'bolt', test: (e) => e.data && e.data.maxLines >= 4 },
       { id: 'combo5', name: T('On a roll', 'Op dreef'), desc: T('Reach a combo of 5.', 'Haal een combo van 5.'), icon: 'flame', test: (e) => e.data && e.data.maxCombo >= 5 },
       { id: 'p1000', name: T('Thousand blocks', 'Duizend blokken'), desc: T('Score 1,000 points in one game.', 'Scoor 1.000 punten in één potje.'), icon: 'star', test: (e) => e.score >= 1000 },
       { id: 'p3000', name: T('Block master', 'Blokmeester'), desc: T('Score 3,000 points in one game.', 'Scoor 3.000 punten in één potje.'), icon: 'crown', test: (e) => e.score >= 3000 },
       { id: 'empty', name: T('Clean slate', 'Schone lei'), desc: T('Empty the whole board.', 'Maak het hele bord leeg.'), icon: 'trophy', test: (e) => e.data && e.data.wipes > 0 },
+      { id: 'crates', name: T('Crate crusher', 'Krattenkraker'), desc: T('Pass a crate level with 5 or more blocks to spare.', 'Haal een kratlevel met 5 of meer blokken over.'), icon: 'medal', test: (e) => e.mode === 'level' && e.win && e.data && e.data.crates > 0 && e.data.spare >= 5 },
+      { id: 'quarry', name: T('Quarry master', 'Steenhouwer'), desc: T('Pass level 36.', 'Haal level 36.'), icon: 'crown', test: (e) => e.mode === 'level' && e.win && e.level === 36 },
     ],
     css,
     create: CREATE,
     mount(root, ctx) {
       const { h } = ctx;
       // the board size and the blocks per round of this game (shadows the module's N: made puzzles stay 8×8 with three blocks)
-      const N = ctx.custom ? 8 : ctx.tune('size'), K = ctx.custom ? 3 : ctx.tune('tray'), TRAY = ctx.range(K);
+      const lvl = ctx.mode === 'level' && !ctx.custom;
+      const N = ctx.custom || lvl ? 8 : ctx.tune('size'), K = ctx.custom || lvl ? 3 : ctx.tune('tray'), TRAY = ctx.range(K);
+      // a level (fitLevel): a goal, a block limit and a board with rubble, crates and stones
+      const L = lvl ? { goal: ctx.option('goal', 'lines'), target: +ctx.option('target', 5), blocks: +ctx.option('blocks', 0), rubble: +ctx.option('rubble', 0), crates: +ctx.option('crates', 0), stones: +ctx.option('stones', 0) } : null;
       // Make: a puzzle someone made (fixed board, fixed blocks and a goal) instead of an endless game
       const damaged = (d) => !d || !Array.isArray(d.grid) || d.grid.length !== N * N || !Array.isArray(d.pieces) || !d.pieces.length || d.pieces.some((p) => !SHAPES[p]);
       const custom = ctx.custom && !damaged(ctx.custom) ? ctx.custom : null;
-      let st = custom ? null : ctx.load();
+      let st = custom || lvl ? null : ctx.load();
       const fresh = !st || !Array.isArray(st.grid) || st.grid.length !== N * N || !Array.isArray(st.tray) || (st.tray.length && st.tray.length !== K);
       if (fresh) st = { grid: custom ? custom.grid.map((v) => (v >= 1 && v <= COLORS.length ? v : 0)) : Array(N * N).fill(0), tray: [], score: 0, combo: 0, maxCombo: 0, maxLines: 0, lines: 0, wipes: 0, draws: 0 };
+      // levels: what kind of square lies where (0 normal, 1 crate, 2 stone), laid out with the level's fixed rng.
+      // No row or column gets more than N - 2 squares, so nothing is full at the start and a block always fits.
+      const kind = Array(N * N).fill(0);
+      let cratesLeft = 0, cratesDone = 0;
+      if (lvl) {
+        const rows = Array(N).fill(0), cols = Array(N).fill(0), order = ctx.shuffle(ctx.range(N * N));
+        let at = 0;
+        const put = (count, k) => {
+          for (let done = 0; done < count && at < order.length; at++) {
+            const i = order[at], r = (i / N) | 0, c = i % N;
+            if (rows[r] >= N - 2 || cols[c] >= N - 2) continue;
+            rows[r]++; cols[c]++; done++;
+            kind[i] = k; st.grid[i] = k === 2 ? 1 : 1 + ctx.rand(COLORS.length);
+          }
+        };
+        put(L.stones, 2); put(L.crates, 1); put(L.rubble, 0);
+        cratesLeft = kind.filter((k) => k === 1).length;
+      }
       // a fixed draw sequence, so the same seed always gives the same blocks
       const draws = [];
       const draw = (i) => { while (draws.length <= i) draws.push([BAG[ctx.rand(BAG.length)], 1 + ctx.rand(COLORS.length)]); return draws[i]; };
       const best = ctx.best('score') || 0;
       let over = false, sel = -1, drag = null;
 
-      const bar = custom
+      const goalLabel = lvl ? (L.goal === 'crates' ? T('Crates', 'Kratten') : T('Lines', 'Lijnen')) : '';
+      const bar = lvl
+        ? ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'g', label: goalLabel, value: '0/' + L.target }, { key: 'b', label: T('Blocks', 'Blokken'), value: L.blocks || 0 }])
+        : custom
         ? ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Blocks left', 'Blokken over'), value: custom.pieces.length }])
         : ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'c', label: 'Combo', value: '–' }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
       const cells = ctx.range(N * N).map(() => h('div', { class: 'bf-c' }));
@@ -355,9 +430,10 @@
       const board = h('div', { class: 'bf-board', role: 'grid', 'aria-label': T('Board', 'Speelbord') }, grid);
       const slots = TRAY.map((i) => h('div', { class: 'bf-slot', role: 'button', tabindex: 0, 'aria-label': T('Block ' + (i + 1), 'Blok ' + (i + 1)) }));
       const tray = h('div', { class: 'bf-tray', style: { gridTemplateColumns: `repeat(${K}, 1fr)` } }, slots);
-      const newBtn = custom ? ctx.btn(T('Start over', 'Opnieuw'), () => { if (!over) ctx.restart(); }, 'ghost', 'restart')
+      const newBtn = custom || lvl ? ctx.btn(T('Start over', 'Opnieuw'), () => { if (!over) ctx.restart(); }, 'ghost', 'restart')
         : ctx.btn(T('New game', 'Nieuw spel'), () => { if (st.score && !over) end(T('Stopped', 'Gestopt')); else { ctx.clearSave(); ctx.restart(); } }, 'ghost', 'restart');
-      const goalEl = custom ? h('div', { class: 'bf-goal' }, custom.goal === 'place' ? T('Goal: place every block', 'Doel: plaats elk blok') : T('Goal: clear the whole board', 'Doel: maak het hele bord leeg')) : null;
+      const goalEl = custom ? h('div', { class: 'bf-goal' }, custom.goal === 'place' ? T('Goal: place every block', 'Doel: plaats elk blok') : T('Goal: clear the whole board', 'Doel: maak het hele bord leeg'))
+        : lvl ? h('div', { class: 'bf-goal' }, (L.goal === 'crates' ? T('Goal: clear every crate', 'Doel: ruim elke krat op') : T('Goal: clear ' + L.target + ' lines', 'Doel: speel ' + L.target + ' lijnen weg')) + (L.stones ? T(' · stones stay', ' · stenen blijven liggen') : '')) : null;
       root.append(bar, h('div', { class: 'bf-wrap' }, goalEl, board, tray, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'bf-hint' }, T('Drag a block onto the board, or tap a block and then a square', 'Sleep een blok naar het bord, of tik een blok en daarna een vakje'))));
 
       const shapeOf = (p) => SHAPES[p.s][0];
@@ -380,15 +456,18 @@
           st.draws = Math.min(custom.pieces.length, st.draws + 3);
           return;
         }
+        if (lvl && L.blocks) { st.tray = TRAY.map(() => { if (st.draws >= L.blocks) return null; const [s, col] = draw(st.draws++); return { s, col }; }); return; }
         st.tray = TRAY.map(() => { const [s, col] = draw(st.draws++); return { s, col }; });
       }
-      const piecesLeft = () => (custom ? custom.pieces.length - st.draws + st.tray.filter(Boolean).length : 0);
+      const piecesLeft = () => (custom ? custom.pieces.length - st.draws + st.tray.filter(Boolean).length : lvl && L.blocks ? L.blocks - st.draws + st.tray.filter(Boolean).length : 0);
+      const used = () => st.draws - st.tray.filter(Boolean).length;
+      const levelWon = () => (L.goal === 'crates' ? !cratesLeft : st.lines >= L.target);
 
       function renderBoard() {
         st.grid.forEach((v, i) => {
           const el = cells[i];
-          el.className = 'bf-c' + (v ? ' f' : '');
-          el.style.setProperty('--bc', v ? COLORS[v - 1] : '');
+          el.className = 'bf-c' + (kind[i] === 2 ? ' st' : v ? ' f' : '') + (kind[i] === 1 && v ? ' cr' : '');
+          el.style.setProperty('--bc', v && kind[i] !== 2 ? COLORS[v - 1] : '');
         });
       }
       function pieceEl(p, size) {
@@ -409,7 +488,8 @@
       function update() {
         bar.set('s', App.fmtNum(st.score));
         bar.set('c', st.combo > 1 ? '×' + st.combo : '–');
-        if (custom) bar.set('b', piecesLeft());
+        if (lvl) { bar.set('g', (L.goal === 'crates' ? cratesDone : Math.min(st.lines, L.target)) + '/' + L.target); bar.set('b', L.blocks ? piecesLeft() : used()); }
+        else if (custom) bar.set('b', piecesLeft());
         else if (st.score > best) bar.set('b', App.fmtNum(st.score));
       }
 
@@ -459,7 +539,11 @@
           const pts = ctx.tune('pts'), gain = pts * lines * lines + (st.combo > 1 ? pts * (st.combo - 1) * lines : 0);
           st.score += gain; st.lines += lines;
           st.maxCombo = Math.max(st.maxCombo, st.combo); st.maxLines = Math.max(st.maxLines, lines);
-          full.forEach((k) => { st.grid[k] = 0; cells[k].classList.add('clr'); });
+          full.forEach((k) => {
+            if (kind[k] === 2) return; // stones stay
+            if (kind[k] === 1) { kind[k] = 0; cratesLeft--; cratesDone++; }
+            st.grid[k] = 0; cells[k].classList.add('clr');
+          });
           const wipe = st.grid.every((v) => !v);
           const bonus = ctx.tune('wipe');
           if (wipe) { st.wipes++; st.score += bonus; }
@@ -476,6 +560,11 @@
         }
         if (st.tray.every((x) => !x)) refill();
         update(); renderTray();
+        if (lvl) {
+          if (levelWon()) { over = true; ctx.timeout(() => end(T('Goal reached', 'Doel gehaald'), true), 600); }
+          else if (!st.tray.some((x) => x && anyFit(x))) { over = true; ctx.timeout(() => end(L.blocks && !piecesLeft() ? T('Out of blocks', 'Geen blokken meer') : T('No room left', 'Geen ruimte meer'), false), 700); }
+          return true;
+        }
         if (custom) {
           const won = custom.goal === 'clear' ? st.grid.every((v) => !v) : !piecesLeft();
           if (won) { over = true; ctx.timeout(() => end(T('Solved!', 'Gelukt!'), true), 600); }
@@ -489,6 +578,19 @@
 
       function end(title, won) {
         over = true;
+        if (lvl) {
+          if (!won) ctx.sfx.lose();
+          const n = used(), left = L.goal === 'crates' ? cratesLeft : Math.max(0, L.target - st.lines);
+          ctx.finish({
+            win: !!won, score: st.score,
+            data: { lines: st.lines, maxCombo: st.maxCombo, maxLines: st.maxLines, wipes: st.wipes, used: n, spare: L.blocks ? L.blocks - n : 0, crates: L.crates },
+            title,
+            text: won ? T('You did it with ' + n + (n === 1 ? ' block.' : ' blocks.'), 'Gelukt met ' + n + (n === 1 ? ' blok.' : ' blokken.'))
+              : L.goal === 'crates' ? T(left + (left === 1 ? ' crate' : ' crates') + ' still to go.', 'Nog ' + left + (left === 1 ? ' krat' : ' kratten') + ' te gaan.') : T(left + (left === 1 ? ' line' : ' lines') + ' still to go.', 'Nog ' + left + (left === 1 ? ' lijn' : ' lijnen') + ' te gaan.'),
+            stats: [['Score', App.fmtNum(st.score)], [T('Lines', 'Lijnen'), st.lines], [T('Blocks used', 'Blokken gebruikt'), n]],
+          });
+          return;
+        }
         if (custom) {
           if (!won) ctx.sfx.lose();
           ctx.finish({
@@ -592,7 +694,7 @@
       renderBoard(); update();
       requestAnimationFrame(renderTray);
       renderTray();
-      ctx.save(st);
+      if (!lvl) ctx.save(st);
       if (!st.tray.some((x) => x && anyFit(x))) { over = true; ctx.timeout(() => end(T('No room left', 'Geen ruimte meer')), 300); }
     },
   });

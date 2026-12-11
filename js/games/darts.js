@@ -80,6 +80,69 @@
   }
   App.dartsRules = { W, H, hitAt, aimPoint, aiTarget };
 
+  /* ---------- levels: 40 in four worlds ----------
+     var 'hit': hit a target `need` times ({ n, mult }: n 0 = any number, 25 = bull; mult 0 = any ring), 'score': score
+     at least `need` points with all your darts, 'clock': around the clock from 1 up to `to` (21 = finish on the bull),
+     'x01': count down from `start` to exactly 0, '301'/'501' as in the normal game. Always within `limit` darts.
+     aim: how steady the sight is; wind (mm): every turn the wind blows the dart sideways by up to that much. */
+  const DARTS_WORLDS = [[T('Pub Practice', 'Kroegoefening'), 1], [T('Steady Hand', 'Vaste hand'), 11], [T('Shaky Night', 'Wiebelavond'), 21], [T('Windy Garden', 'Winderige tuin'), 31]];
+  const HIT = (n, mult, need, limit) => ({ var: 'hit', n, mult, need, limit });
+  const SCORE = (need, limit) => ({ var: 'score', need, limit });
+  const CLOCK = (to, limit) => ({ var: 'clock', to, limit });
+  const X01 = (start, limit, out) => ({ var: 'x01', start, limit, out: out || 'single' });
+  const DARTS_LV = [
+    HIT(20, 0, 3, 9), HIT(25, 0, 2, 9), CLOCK(5, 15), SCORE(100, 6), HIT(0, 2, 3, 12), CLOCK(8, 18), HIT(0, 3, 2, 12), X01(40, 6), SCORE(150, 9), X01(101, 15),
+    HIT(19, 0, 4, 12), HIT(25, 0, 3, 12), CLOCK(10, 20), HIT(0, 3, 3, 15), SCORE(180, 9), X01(50, 9, 'double'), HIT(0, 2, 3, 12), CLOCK(20, 45), HIT(25, 2, 1, 9), { var: '301', limit: 30 },
+    HIT(20, 0, 4, 12), HIT(25, 0, 2, 12), SCORE(150, 9), CLOCK(10, 24), HIT(0, 3, 2, 12), X01(32, 9, 'double'), HIT(20, 3, 1, 12), SCORE(200, 12), CLOCK(21, 60), { var: '301', limit: 36, out: 'double' },
+    HIT(20, 0, 3, 9), HIT(25, 0, 2, 12), CLOCK(8, 18), SCORE(150, 9), HIT(0, 2, 3, 15), X01(60, 9), HIT(0, 3, 2, 12), HIT(25, 2, 1, 12), CLOCK(21, 60), { var: '501', limit: 45, out: 'double' },
+  ];
+  const DARTS_WIND = [10, 12, 14, 14, 16, 16, 18, 18, 20, 20];
+  function dartsOptions(n) {
+    const i = Math.max(0, Math.min(DARTS_LV.length - 1, n - 1)), w = Math.floor(i / 10);
+    const o = Object.assign({ out: 'single' }, DARTS_LV[i]);
+    o.aim = w === 0 ? 'easy' : w === 2 || i === 36 ? 'hard' : 'normal';
+    o.wind = w === 3 ? DARTS_WIND[i % 10] : 0;
+    return o;
+  }
+  /** The name of a target: 'the 20', 'a treble', 'a bull', 'the bullseye', 'treble 20'. */
+  function targetName(o, k) {
+    const many = k !== 1;
+    if (o.n === 25) return o.mult === 2 ? T(many ? 'bullseyes' : 'the bullseye', many ? 'rozen' : 'de roos') : T(many ? 'bulls' : 'a bull', many ? 'bulls' : 'een bull');
+    if (!o.n) return o.mult === 3 ? T(many ? 'trebles' : 'a treble', many ? 'triples' : 'een triple') : T(many ? 'doubles' : 'a double', many ? 'dubbels' : 'een dubbel');
+    if (o.mult === 3) return T('treble ' + o.n, 'triple ' + o.n);
+    if (o.mult === 2) return T('double ' + o.n, 'dubbel ' + o.n);
+    return T('the ' + o.n, 'de ' + o.n);
+  }
+  function dartsGoal(o) {
+    const d = o.limit;
+    if (o.var === 'hit') {
+      if (o.need === 1) return T('Hit ' + targetName(o, 1) + ' within ' + d + ' darts', 'Raak ' + targetName(o, 1) + ' binnen ' + d + ' pijlen');
+      // a kind of target (doubles, trebles, bulls) is counted; one number is hit so many times
+      if (!o.n || o.n === 25) return T('Hit ' + o.need + ' ' + targetName(o, o.need) + ' in ' + d + ' darts', 'Raak ' + o.need + ' ' + targetName(o, o.need) + ' in ' + d + ' pijlen');
+      return T('Hit ' + targetName(o, o.need) + ' ' + ['', 'once', 'twice', 'three times', 'four times', 'five times'][o.need] + ' in ' + d + ' darts', 'Raak ' + o.need + ' keer ' + targetName(o, o.need) + ' in ' + d + ' pijlen');
+    }
+    if (o.var === 'score') return T('Score ' + o.need + ' points with ' + d + ' darts', 'Gooi ' + o.need + ' punten met ' + d + ' pijlen');
+    if (o.var === 'clock') return o.to > 20 ? T('Around the clock and the bull in ' + d + ' darts', 'De klok rond en de bull in ' + d + ' pijlen') : T('Hit 1 to ' + o.to + ' in order in ' + d + ' darts', 'Raak 1 tot ' + o.to + ' op volgorde in ' + d + ' pijlen');
+    const start = o.var === 'x01' ? o.start : +o.var;
+    return T('Finish ' + start + ' in ' + d + ' darts', 'Gooi ' + start + ' uit in ' + d + ' pijlen') + (o.out === 'double' ? T(' (double out)', ' (dubbel uit)') : '');
+  }
+  function dartsLevel(n) {
+    const o = dartsOptions(n), lim = o.limit;
+    const extra = o.wind ? T(' · wind', ' · wind') : '';
+    if (o.var === 'score') {
+      // every dart is thrown: the stars go by the points
+      const st = [o.need, Math.round(o.need * 1.25), Math.round(o.need * 1.5)];
+      return {
+        options: o, goal: dartsGoal(o) + extra,
+        pass: (r) => !!r.win && !!r.data && r.data.total >= o.need,
+        stars: (r) => { const t = (r.data && r.data.total) || 0; return t >= st[2] ? 3 : t >= st[1] ? 2 : 1; },
+        starsText: T('Stars: 2★ ' + st[1] + ' points · 3★ ' + st[2] + ' points', 'Sterren: 2★ ' + st[1] + ' punten · 3★ ' + st[2] + ' punten'),
+      };
+    }
+    // the stars go by the darts used (fewer is better)
+    return { options: o, goal: dartsGoal(o) + extra, pass: (r) => !!r.win && r.score != null && r.score <= lim, stars: [lim, Math.round(lim * 0.75), Math.round(lim * 0.55)] };
+  }
+
   const css = `
   .dt-wrap { max-width: 440px; }
   .dt-wrap canvas { cursor: crosshair; }
@@ -99,7 +162,9 @@
     id: 'darts',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: hit set targets, score points, go around the clock and finish within a number of darts, with a shaky hand or in the wind.', '40 levels in vier werelden: raak vaste doelen, gooi punten, ga de klok rond en gooi uit binnen een aantal pijlen, met een wiebelige hand of in de wind.') }],
+    levels: { count: 40, get: dartsLevel, worlds: DARTS_WORLDS },
     tune: TUNE,
     name: T('Darts', 'Darts'),
     cat: 'arcade',
@@ -123,12 +188,14 @@
       <li><b>Around the clock</b>: hit 1, 2, 3 … up to 20 and finish on the bull. Doubles and trebles of the right number count too.</li>
       <li>Treble ring = 3×, double ring (outer) = 2×, outer bull 25, bullseye 50.</li>
       <li>Keyboard: arrow keys to aim, space to throw.</li></ul>
+      <p>In the <b>levels</b> you hit set targets (outlined on the board), score points, go around the clock or finish, always within a number of darts. In the garden the wind blows your darts sideways (the arrow shows which way and how hard).</p>
       <p><b>Practice</b>: finish in as few darts as possible. <b>Vs computer</b>: take turns of 3 darts against an easy, normal or hard computer. <b>Together</b> on one device (up to 4) or on two devices via Nearby or Online: each player throws 3 darts per turn, first one out wins.</p>`,
     `<p>Houd je vinger of muis op het bord: er verschijnt een vizier dat gaat wiebelen. Stuur het naar waar je wilt raken en laat los om te gooien. Hoe langer je vasthoudt, hoe meer het wiebelt.</p>
       <ul><li><b>301 / 501</b>: tel af tot precies 0. Onder 0 (of op 1 met <b>Dubbel uit</b>) is bust: je beurt stopt en telt niet mee.</li>
       <li><b>Klok rond</b>: raak 1, 2, 3 … tot 20 en eindig op de bull. Dubbel en triple van het goede getal tellen ook.</li>
       <li>Triple-ring = 3×, dubbelring (buitenste) = 2×, buitenbull 25, roos 50.</li>
       <li>Toetsenbord: pijltjes om te mikken, spatie om te gooien.</li></ul>
+      <p>In de <b>levels</b> raak je vaste doelen (omlijnd op het bord), gooi je punten, ga je de klok rond of gooi je uit, altijd binnen een aantal pijlen. In de tuin blaast de wind je pijlen opzij (de pijl toont de richting en hoe hard).</p>
       <p><b>Oefenen</b>: gooi uit in zo weinig mogelijk pijlen. <b>Tegen de computer</b>: om de beurt 3 pijlen tegen een makkelijke, normale of moeilijke computer. <b>Samen</b> op één toestel (tot 4) of op twee toestellen via Dichtbij of Online: iedereen gooit 3 pijlen per beurt, wie het eerst uit is, wint.</p>`),
     score: { unit: 'moves', better: 'min' },
     daily: true,
@@ -141,6 +208,8 @@
       { id: 'quick301', name: T('Quick Finish', 'Snel uit'), desc: T('Finish 301 solo in 15 darts or fewer.', 'Gooi 301 alleen uit in 15 pijlen of minder.'), icon: 'bolt', test: (e) => e.mode !== 'local' && e.win && e.score != null && e.options && e.options.var === '301' && e.score <= 15 },
       { id: 'clock', name: T('Clockwork', 'Als een klok'), desc: T('Go around the clock solo in 40 darts or fewer.', 'Ga alleen de klok rond in 40 pijlen of minder.'), icon: 'clock', test: (e) => e.mode !== 'local' && e.win && e.score != null && e.options && e.options.var === 'clock' && e.score <= 40 },
       { id: 'pro', name: T('Pub Champion', 'Kroegkampioen'), desc: T('Beat the computer on Hard.', 'Versla de computer op Moeilijk.'), icon: 'trophy', test: (e) => e.mode === 'solo' && e.win && e.data && e.data.vs === 'ai' && e.options && e.options.ai === 'hard' },
+      { id: 'lvclean', name: T('Dead Eye', 'Zuiver oog'), desc: T('Pass a target level without a single dart off target.', 'Haal een doellevel zonder één pijl naast het doel.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.goal === 'hit' && e.data.misses === 0 },
+      { id: 'lvwind', name: T('Wind Reader', 'Windlezer'), desc: T('Pass a windy level with three stars.', 'Haal een level met wind met drie sterren.'), icon: 'bolt', test: (e) => e.mode === 'level' && e.levelStars === 3 && e.data && e.data.wind > 0 },
       { id: 'remote', name: T('Across the Room', 'Door de kamer'), desc: T('Win a match on two devices.', 'Win een potje op twee toestellen.'), icon: 'medal', test: (e) => (e.mode === 'nearby' || e.mode === 'online') && e.win },
     ],
     css,
@@ -152,13 +221,19 @@
       const me = App.profile.active();
       // on two devices the host's options count; without them both use the defaults
       const opt = (k, d) => (net && !ctx.locked ? d : ctx.option(k, d));
-      const vsAi = !net && !local && ctx.option('play', 'practice') === 'ai';
+      // a level (see dartsOptions): a goal within a number of darts, maybe with wind
+      const LV = !net && !local && ctx.mode === 'level' ? Object.assign(dartsOptions(ctx.session.level || 1), ctx.session.options) : null;
+      const vsAi = !net && !local && !LV && ctx.option('play', 'practice') === 'ai';
       const aiLevel = vsAi ? ctx.option('ai', 'normal') : null;
       const variant = opt('var', '301');
       const clock = variant === 'clock';
-      const dbl = !clock && opt('out', 'single') === 'double';
+      const hitGoal = LV && variant === 'hit', scoreGoal = LV && variant === 'score', tally = hitGoal || scoreGoal;
+      const dbl = !clock && !tally && opt('out', 'single') === 'double';
       const aim = AIM[opt('aim', 'normal')] || AIM.normal;
-      const START = variant === '501' ? 501 : 301;
+      const START = LV && variant === 'x01' ? LV.start : variant === '501' ? 501 : 301;
+      const CLOCK_TO = LV && clock ? LV.to : 21; // around the clock: done after this target (21 = the bull)
+      const LIMIT = LV ? LV.limit : 0;
+      const isTarget = (hit) => hit.pts > 0 && (!LV.n || hit.n === LV.n) && (!LV.mult || hit.mult === LV.mult);
       const myIdx = net && !ctx.session.host ? 1 : 0;
 
       let players;
@@ -173,7 +248,7 @@
       const isMine = (i) => !players[i].ai && !players[i].remote;
 
       /* ---------- UI ---------- */
-      if (!net) {
+      if (!net && !LV) {
         const segs = [];
         if (!local && !ctx.locked) segs.push(ctx.optionSeg('play', [['practice', T('Practice', 'Oefenen')], ['ai', T('Vs computer', 'Tegen de computer')]], 'practice'));
         if (vsAi) segs.push(ctx.optionSeg('ai', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal'));
@@ -184,9 +259,11 @@
       }
       const chips = h('div', { class: 'dt-players' });
       const bar = ctx.bar([
-        { key: 'left', label: clock ? T('Target', 'Doel') : T('Left', 'Over'), value: clock ? 1 : START, hl: true },
+        hitGoal ? { key: 'left', label: T('Hits', 'Raak'), value: '0/' + LV.need, hl: true }
+          : scoreGoal ? { key: 'left', label: T('Points', 'Punten'), value: '0/' + LV.need, hl: true }
+            : { key: 'left', label: clock ? T('Target', 'Doel') : T('Left', 'Over'), value: clock ? 1 : START, hl: true },
         { key: 'turn', label: T('This turn', 'Deze beurt'), value: 0 },
-        { key: 'darts', label: T('Darts', 'Pijlen'), value: 0 },
+        { key: 'darts', label: T('Darts', 'Pijlen'), value: LIMIT ? '0/' + LIMIT : 0 },
       ]);
       root.appendChild(N > 1 ? chips : bar);
       const throwsEl = h('div', { class: 'dt-throws' });
@@ -200,6 +277,9 @@
 
       /* ---------- state ---------- */
       let st, cur, turnStart, turnThrows, marks, over, busy, bulls, maxTurn, round = 0, pendingTurn = false, aiPending = false;
+      let hits = 0, total = 0, misses = 0, wind = 0; // a level: target hits, points scored, darts off target, wind now (mm)
+      // the wind changes every turn (from ctx.rng, so the same for everyone); + blows to the right
+      const newWind = () => { wind = LV && LV.wind ? Math.round(LV.wind * (0.4 + 0.6 * ctx.rng.next())) * (ctx.rng.next() < 0.5 ? -1 : 1) : 0; };
       const incoming = [];
       let aiming = false, aimT = 0, base = { x: CX, y: CY - 40 }, offY = 0, kb = false;
       let ph = [ctx.rng.next() * 6.28, ctx.rng.next() * 6.28];
@@ -208,6 +288,7 @@
         st = players.map(() => ({ left: START, target: 1, darts: 0 }));
         cur = starter; turnStart = START; turnThrows = []; marks = []; over = false; busy = false;
         bulls = 0; maxTurn = 0; pendingTurn = false; aiPending = false; incoming.length = 0;
+        hits = 0; total = 0; misses = 0; newWind();
         flying = null; popup = null; aiming = false;
         ov.remove();
         renderUI();
@@ -222,14 +303,16 @@
             h('span', null, h('i', { style: { background: p.color } }), p.avatar ? App.profile.who(p) : p.name),
             h('b', null, clock ? targetText(st[i]) : st[i].left))));
         } else {
-          bar.set('left', clock ? targetText(s) : s.left);
+          bar.set('left', hitGoal ? hits + '/' + LV.need : scoreGoal ? total + '/' + LV.need : clock ? targetText(s) : s.left);
           bar.set('turn', turnThrows.reduce((a, t) => a + t.pts, 0));
-          bar.set('darts', s.darts);
+          bar.set('darts', LIMIT ? s.darts + '/' + LIMIT : s.darts);
         }
         throwsEl.replaceChildren(...[0, 1, 2].map((k) => h('span', { class: turnThrows[k] ? 'done' : '' }, turnThrows[k] ? turnThrows[k].label : '·')));
         if (over) return;
         msg.replaceChildren();
         if (!isMine(cur)) msg.append(players[cur].name + T(' is throwing…', ' gooit…'));
+        else if (hitGoal) msg.append(T('aim for ', 'mik op '), h('b', null, targetName(LV, 1)));
+        else if (scoreGoal) msg.append(T('to go ', 'nog '), h('b', null, String(Math.max(0, LV.need - total))));
         else msg.append(N > 1 ? players[cur].name + ': ' : '', clock ? T('aim for ', 'mik op ') : T('to go ', 'nog '), h('b', null, clock ? targetText(s) : String(s.left)));
       }
 
@@ -275,7 +358,7 @@
         // a little scatter on every throw (seeded, so daily and duels stay fair)
         const sp = aim.spread * ctx.tune('scatter') * MM, a = ctx.rng.next() * Math.PI * 2, d = Math.sqrt(ctx.rng.next()) * sp;
         ph = [ctx.rng.next() * 6.28, ctx.rng.next() * 6.28];
-        launch({ x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d }, true);
+        launch({ x: s.x + Math.cos(a) * d + wind * MM, y: s.y + Math.sin(a) * d }, true);
       }
       /** A dart on its way. Positions are rounded to what goes over the network, so both devices score the same. */
       function launch(to, mine) {
@@ -313,9 +396,18 @@
         if (isMine(cur)) { if (ctx.vibrate) ctx.vibrate(12); if (hit.pts === 50) bulls++; }
         s.darts++;
         let note = hit.label + (hit.pts ? ' · ' + hit.pts : ''), bust = false, out = false;
-        if (clock) {
+        if (hitGoal) {
+          const ok = isTarget(hit);
+          if (ok) { hits++; ctx.sfx.good(); if (hits >= LV.need) out = true; } else { misses++; if (!hit.pts) ctx.sfx.bad(); }
+          turnThrows.push({ label: hit.label, pts: ok ? 1 : 0 });
+        } else if (scoreGoal) {
+          total += hit.pts;
+          if (hit.pts) ctx.sfx.good(); else ctx.sfx.bad();
+          turnThrows.push(hit);
+          maxTurn = Math.max(maxTurn, turnThrows.reduce((a, t) => a + t.pts, 0));
+        } else if (clock) {
           const want = s.target > 20 ? 25 : s.target;
-          if (hit.n === want) { s.target++; ctx.sfx.good(); if (s.target > 21) out = true; } else if (!hit.pts) ctx.sfx.bad();
+          if (hit.n === want) { s.target++; ctx.sfx.good(); if (s.target > CLOCK_TO) out = true; } else if (!hit.pts) ctx.sfx.bad();
           turnThrows.push({ label: hit.label, pts: hit.n === want ? 1 : 0 });
         } else {
           const rest = s.left - hit.pts;
@@ -327,7 +419,7 @@
         popup = { x: to.x, y: to.y, text: note, t: 0 };
         renderUI();
         if (out) { over = true; return ctx.timeout(() => end(cur), 700); }
-        if (N === 1 && s.darts >= ctx.tune('darts')) { over = true; return ctx.timeout(() => end(-1), 700); }
+        if (N === 1 && s.darts >= (LIMIT || ctx.tune('darts'))) { over = true; return ctx.timeout(() => end(scoreGoal && total >= LV.need ? 0 : -1), 700); }
         if (bust || turnThrows.length >= 3) {
           // on two devices the thrower's device passes the turn ('turn'); the other one waits for it
           if (net && !isMine(cur)) { if (pendingTurn) { pendingTurn = false; nextTurn(); } return; }
@@ -342,6 +434,7 @@
         const was = cur;
         cur = (cur + 1) % N;
         turnThrows = []; marks = []; turnStart = st[cur].left; busy = false;
+        if (LV) newWind();
         if (net && isMine(was)) net.send({ t: 'turn', p: cur, r: round });
         if (N > 1 && isMine(cur) && !(vsAi || net)) ctx.toast(players[cur].name + T(', your turn', ', jouw beurt'));
         else if ((vsAi || net) && isMine(cur)) ctx.toast(T('Your turn', 'Jouw beurt'));
@@ -355,7 +448,17 @@
         renderUI();
         msg.replaceChildren(w >= 0 ? T(players[w].name + ' wins', players[w].name + ' wint') : T('Out of darts', 'Pijlen op'));
         const mine = st[myIdx];
-        const data = { bulls, maxTurn, n: N, vs: net ? 'net' : vsAi ? 'ai' : local ? 'local' : 'practice' };
+        const data = { bulls, maxTurn, n: N, vs: net ? 'net' : vsAi ? 'ai' : local ? 'local' : LV ? 'level' : 'practice' };
+        if (LV) {
+          const win = w === 0;
+          Object.assign(data, { goal: variant, hits, total, misses, wind: LV.wind });
+          return ctx.finish({
+            win, score: mine.darts, data,
+            title: win ? T('Goal reached', 'Doel gehaald') : T('Out of darts', 'Pijlen op'),
+            text: (hitGoal ? T('Hits: ' + hits + '/' + LV.need + '. ', 'Raak: ' + hits + '/' + LV.need + '. ') : scoreGoal ? T('Points: ' + total + '/' + LV.need + '. ', 'Punten: ' + total + '/' + LV.need + '. ') : '') + T('You used ' + mine.darts + ' of ' + LIMIT + ' darts.', 'Je gebruikte ' + mine.darts + ' van de ' + LIMIT + ' pijlen.'),
+            stats: [[T('Darts', 'Pijlen'), mine.darts + '/' + LIMIT], [T('Best turn', 'Beste beurt'), clock || hitGoal ? '–' : maxTurn], [T('Bullseyes', 'Rozen'), bulls]],
+          });
+        }
         const left = (i) => (clock ? T('at ', 'bij ') + targetText(st[i]) : st[i].left + T(' left', ' over'));
         if (N === 1) {
           const win = w === 0;
@@ -462,12 +565,46 @@
         g.beginPath(); g.moveTo(8, 14); g.lineTo(16, 20); g.lineTo(11, 23); g.closePath(); g.fill(); g.stroke();
         g.restore();
       }
+      /** A level: a dashed outline around what to hit, and the wind as an arrow (longer when it blows harder). */
+      function ring(r0, r1, i) {
+        if (i == null) { g.beginPath(); g.arc(CX, CY, r1 * MM, 0, Math.PI * 2); if (r0) { g.moveTo(CX + r0 * MM, CY); g.arc(CX, CY, r0 * MM, 0, Math.PI * 2, true); } return; }
+        const a0 = ((i * 18 - 9 - 90) * Math.PI) / 180, a1 = a0 + (18 * Math.PI) / 180;
+        g.beginPath(); g.arc(CX, CY, r1 * MM, a0, a1); g.arc(CX, CY, r0 * MM, a1, a0, true); g.closePath();
+      }
+      function drawGoal() {
+        let t = null;
+        if (hitGoal) t = { n: LV.n, mult: LV.mult };
+        else if (clock && !over) { const want = st[0].target > 20 ? 25 : st[0].target; t = { n: want, mult: 0 }; }
+        if (t) {
+          const band = t.mult === 3 ? [RINGS.tIn, RINGS.tOut] : t.mult === 2 ? [RINGS.dIn, RINGS.dOut] : [RINGS.outer, RINGS.dOut];
+          if (t.n === 25) ring(0, t.mult === 2 ? RINGS.bull : RINGS.outer);
+          else if (!t.n) ring(band[0], band[1]);
+          else ring(t.mult === 0 ? RINGS.outer : band[0], band[1], ORDER.indexOf(t.n));
+          g.save(); g.lineJoin = 'round';
+          g.strokeStyle = ink; g.lineWidth = 4.5; g.stroke();
+          g.setLineDash([5, 4]); g.strokeStyle = '#FBF6EA'; g.lineWidth = 2.2; g.stroke();
+          g.restore();
+        }
+        if (wind) {
+          const dir = wind > 0 ? 1 : -1, len = 16 + Math.min(1, Math.abs(wind) / 20) * 34, x = 52, y = 24;
+          g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath(); g.moveTo(x - (dir * len) / 2, y); g.lineTo(x + (dir * len) / 2, y);
+          g.moveTo(x + (dir * len) / 2 - dir * 8, y - 7); g.lineTo(x + (dir * len) / 2, y); g.lineTo(x + (dir * len) / 2 - dir * 8, y + 7);
+          g.strokeStyle = ink; g.lineWidth = 6; g.stroke();
+          g.strokeStyle = '#FBF6EA'; g.lineWidth = 3; g.stroke();
+          g.font = '700 12px ' + (ctx.css('--font') || 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.lineWidth = 3.5; g.strokeStyle = ink; const label = T('Wind ', 'Wind ') + Math.abs(wind);
+          g.strokeText(label, x, y + 18); g.fillStyle = '#FBF6EA'; g.fillText(label, x, y + 18);
+          g.restore();
+        }
+      }
       function draw() {
         const key = document.documentElement.dataset.theme || '';
         if (!boardImg || key !== boardKey) {
           boardKey = key; drawBoard();
           boardImg = g.getImageData(0, 0, cv.width, cv.height);
         } else g.putImageData(boardImg, 0, 0);
+        if (LV) drawGoal();
         marks.forEach((m) => dart(m.x, m.y, m.color, 1));
         if (flying) {
           const k = flying.t, e = 1 - (1 - k) * (1 - k);

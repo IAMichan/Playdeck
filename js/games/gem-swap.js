@@ -29,6 +29,17 @@
   .gs-fx.big { font-size: clamp(22px, 7vw, 32px); color: var(--p-yellow); }
   @keyframes gsup { 0% { opacity: 0; margin-top: 8px; } 20% { opacity: 1; } 100% { opacity: 0; margin-top: -40px; } }
   .gs-hint { font-size: 12.5px; color: var(--muted); text-align: center; }
+  .gs-ice { position: absolute; left: 0; top: 0; width: calc(100% / var(--gs-n, ${N})); height: calc(100% / var(--gs-n, ${N})); transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)); box-sizing: border-box; pointer-events: none;
+    border: 2px solid rgba(255, 255, 255, .7); border-radius: 18%; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .34) 0 3px, rgba(190, 227, 242, .12) 3px 8px); }
+  .gs-ice.thick { border-width: 3px; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .34) 0 3px, transparent 3px 8px), repeating-linear-gradient(-45deg, rgba(255, 255, 255, .34) 0 3px, rgba(190, 227, 242, .16) 3px 8px); }
+  .gs-ice.melt { animation: gsmelt .3s ease-out forwards; }
+  @keyframes gsmelt { 100% { opacity: 0; transform: translate(calc(var(--x) * 100%), calc(var(--y) * 100%)) scale(1.25); } }
+  .gs-goal { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font: 800 14px var(--round); color: var(--ink); }
+  .gs-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 99px; border: 2px solid var(--line-2); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+  .gs-chip.done { border-color: var(--ok); }
+  .gs-chip svg { width: 22px; height: 22px; }
+  .gs-chip .gs-ico { width: 20px; height: 20px; border-radius: 5px; border: 2px solid var(--ill-ink); background: repeating-linear-gradient(45deg, var(--surface) 0 3px, var(--line-2) 3px 6px); }
+  @media (prefers-reduced-motion: reduce) { .gs-ice.melt { animation: none; opacity: 0; } }
   `;
   /* Six gems, each with its own colour and shape (also clear without colour vision). */
   const K = '#231F2A';
@@ -59,10 +70,57 @@
     { key: 'hint', name: T('Hint after', 'Hint na'), desc: T('Seconds without a move before a swap lights up.', 'Seconden zonder zet voordat een wissel oplicht.'), min: 2, max: 30, step: 1, def: 7, fmt: (v) => v + ' s' },
   ];
 
+  /* 40 levels in four worlds. Everything is fixed per level: the moves, the kinds of gems and the goal; the board itself
+     comes from the level's fixed ctx.rng. Goals: a score, gems of one or two kinds to collect, or ice to break (one hit,
+     or two for thick ice). The last world mixes ice and collecting with fewer moves. */
+  const GEM_NAME = [T('diamonds', 'ruiten'), T('circles', 'rondjes'), T('squares', 'vierkantjes'), T('triangles', 'driehoekjes'), T('hexagons', 'zeshoeken'), T('stars', 'sterren')];
+  const GEM_NAME1 = [T('Diamonds', 'Ruiten'), T('Circles', 'Rondjes'), T('Squares', 'Vierkantjes'), T('Triangles', 'Driehoekjes'), T('Hexagons', 'Zeshoeken'), T('Stars', 'Sterren')];
+  function gemLevel(n) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
+    const o = { mode: 'moves', kinds: w === 0 ? 5 : 6, moves: 25 };
+    if (w === 0) {
+      // Gem Garden: a score, then one kind to collect
+      if (i < 5) { o.moves = 20 + i; o.score = 2000 + i * 400; } else { o.moves = 22 - (i - 5); o.col = [[(i * 2) % 5, 20 + (i - 5) * 4]]; }
+    } else if (w === 1) {
+      // Frozen Cave: ice under the gems, thick ice from level 16
+      o.moves = 20 + Math.floor(i / 2) + (i >= 5 ? 2 : 0); o.ice = 8 + i * 2; if (i >= 5) o.thick = 2 + (i - 5) * 2;
+      if (i < 3) o.kinds = 5;
+    } else if (w === 2) {
+      // Crystal Mine: two kinds at once, or a big score with few moves
+      if (i % 3 === 2) { o.moves = 20; o.score = 2200 + i * 100; } else { o.moves = 22 + Math.floor(i / 3); const a = i % 6, b = (i + 3) % 6; o.col = [[a, 14 + i], [b, 14 + i]]; }
+    } else {
+      // Treasure Vault: ice and gems to collect together, fewer moves
+      o.moves = 26 - Math.floor(i / 2); o.ice = 6 + i; o.thick = 2 + Math.floor(i / 2); o.col = [[(i * 5) % 6, 12 + i]];
+      if (i === 9) o.col.push([(i * 5 + 3) % 6, 15]);
+    }
+    const parts = [];
+    if (o.score) parts.push(T('Score ' + App.fmtNum(o.score), 'Scoor ' + App.fmtNum(o.score)));
+    if (o.col) parts.push(T('Collect ', 'Verzamel ') + o.col.map(([c, k]) => k + ' ' + GEM_NAME[c]).join(T(' and ', ' en ')));
+    if (o.ice) parts.push(o.thick ? T('Break all ' + (o.ice + o.thick) + ' ice', 'Breek al het ijs (' + (o.ice + o.thick) + ')') : T('Break all ' + o.ice + ' ice', 'Breek al het ijs (' + o.ice + ')'));
+    const goal = parts.join(' · ') + T(' in ' + o.moves + ' moves', ' in ' + o.moves + ' zetten');
+    if (o.score && !o.col && !o.ice) {
+      const s2 = Math.round((o.score * 1.35) / 50) * 50, s3 = Math.round((o.score * 1.7) / 50) * 50;
+      return { options: o, goal, stars: [o.score, s2, s3] };
+    }
+    // the goal ends the level at once: the more moves left over, the more stars
+    const t3 = Math.max(2, Math.round(o.moves * 0.3)), t2 = Math.max(1, Math.round(o.moves * 0.12));
+    return {
+      options: o, goal,
+      stars: (r) => { const left = (r.data && r.data.left) || 0; return left >= t3 ? 3 : left >= t2 ? 2 : 1; },
+      starsText: T('Stars: 3★ with ' + t3 + ' moves left · 2★ with ' + t2 + ' left', 'Sterren: 3★ met ' + t3 + ' zetten over · 2★ met ' + t2 + ' over'),
+    };
+  }
+
   App.register({
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: reach a score, collect gems and break ice in a set number of moves.', '40 levels in vier werelden: haal een score, verzamel stenen en breek ijs in een vast aantal zetten.') }],
+    levels: {
+      count: 40,
+      get: gemLevel,
+      worlds: [[T('Gem Garden', 'Edelsteentuin'), 1], [T('Frozen Cave', 'IJsgrot'), 11], [T('Crystal Mine', 'Kristalmijn'), 21], [T('Treasure Vault', 'Schatkamer'), 31]],
+    },
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),
     tune: TUNE,
     tags: 'match 3 drie op een rij edelstenen wisselen gems swap combo cascade',
@@ -78,34 +136,50 @@
     help: T(`<p>Swap two neighbouring gems by swiping, or by tapping one gem and then the other. A swap only counts when it makes a row or column of <b>three or more</b> of the same gem.</p>
       <p>Matched gems disappear, the rest fall down and new gems drop in. Chain reactions score more and more points.</p>
       <h3>Special gems</h3><ul><li><b>Four in a row</b> makes a striped gem. When it goes, it clears its whole row or column.</li><li><b>Five in a row</b>, or an <b>L or T shape</b>, makes a bomb. It blows up everything around it, and you can swap a bomb with any gem to set it off.</li></ul>
-      <h3>Variants</h3><ul><li><b>25 moves</b>: score as much as you can in 25 swaps.</li><li><b>Blitz</b>: as many points as you can in 60 seconds.</li></ul>`,
+      <h3>Variants</h3><ul><li><b>25 moves</b>: score as much as you can in 25 swaps.</li><li><b>Blitz</b>: as many points as you can in 60 seconds.</li></ul>
+      <h3>Levels</h3><p>Each level has a goal and a fixed number of moves: reach a score, collect a number of gems of one kind, or break all the <b>ice</b>. Ice sits under a gem and breaks when that gem is matched; <b>thick ice</b> (cross-hatched) needs two matches. The more moves you have left, the more stars.</p>`,
     `<p>Wissel twee stenen die naast elkaar liggen door te vegen, of door eerst de ene en dan de andere aan te tikken. Een wissel telt alleen als er een rij of kolom van <b>drie of meer</b> dezelfde stenen ontstaat.</p>
       <p>Die stenen verdwijnen, de rest valt naar beneden en er vallen nieuwe stenen bij. Kettingreacties leveren steeds meer punten op.</p>
       <h3>Speciale stenen</h3><ul><li><b>Vier op een rij</b> maakt een gestreepte steen. Verdwijnt die, dan gaat zijn hele rij of kolom mee.</li><li><b>Vijf op een rij</b>, of een <b>L- of T-vorm</b>, maakt een bom. Die blaast alles eromheen weg, en je kunt een bom met elke steen wisselen om hem te laten ontploffen.</li></ul>
-      <h3>Varianten</h3><ul><li><b>25 zetten</b>: scoor zoveel mogelijk in 25 wissels.</li><li><b>Blitz</b>: zoveel mogelijk punten in 60 seconden.</li></ul>`),
+      <h3>Varianten</h3><ul><li><b>25 zetten</b>: scoor zoveel mogelijk in 25 wissels.</li><li><b>Blitz</b>: zoveel mogelijk punten in 60 seconden.</li></ul>
+      <h3>Levels</h3><p>Elk level heeft een doel en een vast aantal zetten: haal een score, verzamel een aantal stenen van één soort, of breek al het <b>ijs</b>. IJs ligt onder een steen en breekt als die steen wegvalt in een rij; <b>dik ijs</b> (dubbel gestreept) heeft er twee nodig. Hoe meer zetten je overhoudt, hoe meer sterren.</p>`),
     achievements: [
       { id: 'cascade5', name: T('Chain reaction', 'Kettingreactie'), desc: T('Get a cascade of 5 in one move.', 'Haal een kettingreactie van 5 in één zet.'), icon: 'bolt', test: (e) => e.data && e.data.maxCascade >= 5 },
       { id: 'bomb', name: T('Kaboom', 'Kaboem'), desc: T('Set off 5 bombs in one game.', 'Laat 5 bommen ontploffen in één potje.'), icon: 'flame', test: (e) => e.data && e.data.bombs >= 5 },
       { id: 'p5000', name: T('Treasure hunter', 'Schattenjager'), desc: T('Score 5,000 points in 25 moves.', 'Scoor 5.000 punten in 25 zetten.'), icon: 'star', test: (e) => e.data && e.data.mode === 'moves' && e.score >= 5000 },
       { id: 'p10000', name: T('Crown jewels', 'Kroonjuwelen'), desc: T('Score 10,000 points in one game.', 'Scoor 10.000 punten in één potje.'), icon: 'crown', test: (e) => e.score >= 10000 },
       { id: 'blitz', name: T('Lightning hands', 'Bliksemhanden'), desc: T('Score 4,000 points in Blitz.', 'Scoor 4.000 punten in Blitz.'), icon: 'clock', test: (e) => e.data && e.data.mode === 'blitz' && e.score >= 4000 },
+      { id: 'icebreaker', name: T('Icebreaker', 'IJsbreker'), desc: T('Pass a level with ice with 8 or more moves left.', 'Haal een level met ijs met 8 of meer zetten over.'), icon: 'bolt', test: (e) => e.mode === 'level' && e.win && e.data && e.data.ice > 0 && e.data.left >= 8 },
+      { id: 'vault', name: T('Vault cracker', 'Kluiskraker'), desc: T('Pass level 40.', 'Haal level 40.'), icon: 'trophy', test: (e) => e.mode === 'level' && e.win && e.level === 40 },
     ],
     css,
     mount(root, ctx) {
       const { h } = ctx;
-      const mode = ctx.option('mode', 'moves');
-      const best = ctx.best(mode) || 0;
+      // a level: a fixed board size, kinds and moves, and a goal (gemLevel); otherwise the endless modes
+      const lvl = ctx.mode === 'level';
+      const mode = lvl ? 'moves' : ctx.option('mode', 'moves');
+      const best = lvl ? 0 : ctx.best(mode) || 0;
       // this game's board and gems (N and COLS shadow the module's 8 and 6)
-      const N = ctx.tune('size'), COLS = ctx.tune('cols');
-      let used = 0, moves = ctx.tune('moves'), timeLeft = ctx.tune('time'), score = 0, busy = false, over = false, sel = null, nextId = 1;
+      const N = lvl ? 8 : ctx.tune('size'), COLS = lvl ? Math.max(3, Math.min(6, +ctx.option('kinds', 6))) : ctx.tune('cols');
+      const goalScore = lvl ? +ctx.option('score', 0) : 0;
+      const goalCol = lvl ? (ctx.option('col', []) || []).filter((g) => Array.isArray(g) && g[0] < COLS) : [];
+      const iceN = lvl ? +ctx.option('ice', 0) : 0, thickN = lvl ? +ctx.option('thick', 0) : 0;
+      const totalMoves = () => (lvl ? +ctx.option('moves', 25) : ctx.tune('moves'));
+      let used = 0, moves = totalMoves(), timeLeft = ctx.tune('time'), score = 0, busy = false, over = false, sel = null, nextId = 1;
       let maxCascade = 0, bombs = 0, stripes = 0, started = false, idleT = 0, hinted = false;
+      const got = goalCol.map(() => 0); // gems collected per goal kind
+      const ice = new Map(); // cell → { hp, el }
 
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'm', label: mode === 'blitz' ? T('Time', 'Tijd') : T('Moves', 'Zetten'), value: mode === 'blitz' ? timeLeft + ' s' : moves }, { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }]);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'm', label: mode === 'blitz' ? T('Time', 'Tijd') : T('Moves', 'Zetten'), value: mode === 'blitz' ? timeLeft + ' s' : moves },
+        lvl ? (goalScore ? { key: 'b', label: T('Goal', 'Doel'), value: App.fmtNum(goalScore) } : null) : { key: 'b', label: T('Best', 'Record'), value: best ? App.fmtNum(best) : '–' }].filter(Boolean));
       const inner = h('div', { class: 'gs-in' });
       const board = h('div', { class: 'gs board', role: 'grid', 'aria-label': T('Gems', 'Edelstenen'), style: { '--gs-n': N } }, inner);
-      const newBtn = ctx.btn(T('New game', 'Nieuw spel'), () => { if (score && !over) finish(T('Stopped', 'Gestopt')); else ctx.restart(); }, 'ghost', 'restart');
-      root.append(bar, h('div', { class: 'g-row' }, ctx.optionSeg('mode', [['moves', T('25 moves', '25 zetten')], ['blitz', T('Blitz · 60 s', 'Blitz · 60 s')]], 'moves')),
-        h('div', { class: 'gs-wrap' }, board, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'gs-hint' }, T('Swipe a gem, or tap two neighbours to swap them', 'Veeg een steen, of tik twee buren aan om ze te wisselen'))));
+      const newBtn = lvl ? ctx.btn(T('Start over', 'Opnieuw'), () => { if (!over) ctx.restart(); }, 'ghost', 'restart')
+        : ctx.btn(T('New game', 'Nieuw spel'), () => { if (score && !over) finish(T('Stopped', 'Gestopt')); else ctx.restart(); }, 'ghost', 'restart');
+      const goalRow = lvl && (goalCol.length || iceN) ? h('div', { class: 'gs-goal', 'aria-live': 'polite' }) : null;
+      if (!lvl) root.append(bar, h('div', { class: 'g-row' }, ctx.optionSeg('mode', [['moves', T('25 moves', '25 zetten')], ['blitz', T('Blitz · 60 s', 'Blitz · 60 s')]], 'moves')));
+      else root.append(bar);
+      root.append(h('div', { class: 'gs-wrap' }, goalRow, board, h('div', { class: 'g-row' }, newBtn), h('div', { class: 'gs-hint' }, T('Swipe a gem, or tap two neighbours to swap them', 'Veeg een steen, of tik twee buren aan om ze te wisselen'))));
 
       /* grid[y][x] = { c, sp, el } or null */
       const grid = ctx.range(N).map(() => Array(N).fill(null));
@@ -132,6 +206,34 @@
         }
       }
       fill(false);
+      // levels: ice under some gems (thick ice takes two matches), on cells from the level's fixed rng
+      if (iceN + thickN) {
+        const cells = ctx.shuffle(ctx.range(N * N)).slice(0, Math.min(N * N, iceN + thickN));
+        cells.forEach((k, j) => {
+          const x = k % N, y = (k - x) / N, hp = j < thickN ? 2 : 1;
+          const el = h('div', { class: 'gs-ice' + (hp > 1 ? ' thick' : ''), style: { '--x': x, '--y': y } });
+          inner.insertBefore(el, inner.firstChild);
+          ice.set(k, { hp, el });
+        });
+      }
+      function crack(k) {
+        const c = ice.get(k);
+        if (!c) return;
+        c.hp--;
+        if (c.hp > 0) { c.el.classList.remove('thick'); return; }
+        ice.delete(k);
+        c.el.classList.add('melt');
+        ctx.timeout(() => c.el.remove(), 320);
+      }
+      /** Gems collected and ice broken (levels with a score goal play every move and are judged at the end). */
+      const goalMet = () => goalCol.every(([, k], j) => got[j] >= k) && !ice.size;
+      function renderGoal() {
+        if (!goalRow) return;
+        const chips = goalCol.map(([c, k], j) => h('span', { class: 'gs-chip' + (got[j] >= k ? ' done' : ''), title: GEM_NAME1[c] + '' }, h('span', { html: gemSvg(c, null) }), Math.min(got[j], k) + '/' + k));
+        if (iceN + thickN) chips.push(h('span', { class: 'gs-chip' + (!ice.size ? ' done' : ''), title: T('Ice left', 'IJs over') }, h('span', { class: 'gs-ico' }), T(ice.size + ' ice', ice.size + ' ijs')));
+        goalRow.replaceChildren(...chips);
+        goalRow.setAttribute('aria-label', T('Goal', 'Doel') + ': ' + goalCol.map(([c, k], j) => GEM_NAME1[c] + ' ' + Math.min(got[j], k) + '/' + k).concat(iceN + thickN ? [T('ice left ', 'ijs over ') + ice.size] : []).join(', '));
+      }
 
       /** All runs of 3+ in rows and columns. */
       function runs() {
@@ -221,6 +323,7 @@
             else { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(x + dx, y + dy)) extra.push([x + dx, y + dy]); boom(x, y); bombs++; ctx.vibrate(25); }
             for (const [ex, ey] of extra) if (!clear.has(key(ex, ey))) { clear.set(key(ex, ey), [ex, ey]); queue.push([ex, ey]); }
           }
+          renderGoal();
           // points
           const gain = clear.size * 10 * level + create.length * 30;
           score += gain;
@@ -232,8 +335,10 @@
           update();
           // pop
           for (const [x, y] of clear.values()) {
+            crack(key(x, y));
             const gm = grid[y][x];
             if (!gm) continue;
+            goalCol.forEach(([c], j) => { if (gm.c === c) got[j]++; });
             const keep = create.find((c) => c[0] === x && c[1] === y);
             if (keep) { setSpecial(gm, keep[3]); gm.c = keep[2]; continue; }
             gm.el.classList.add('pop');
@@ -289,7 +394,8 @@
         const forced = bombsIn.map((g) => [g.x, g.y]);
         await resolve([a, b], forced.length ? forced : null);
         if (over) return;
-        if (mode === 'moves' && moves <= 0) return finish(T('Out of moves', 'Zetten op'));
+        if (lvl && (goalCol.length || iceN + thickN) && goalMet()) return finish(T('Goal reached', 'Doel gehaald'), true);
+        if (mode === 'moves' && moves <= 0) return finish(T('Out of moves', 'Zetten op'), lvl && !goalCol.length && !(iceN + thickN) && score >= goalScore);
         if (mode === 'blitz' && timeLeft <= 0) return finish(T("Time's up", 'Tijd op'));
         if (!findMove()) await reshuffle();
         busy = false;
@@ -311,10 +417,10 @@
       }
 
       function update() {
-        if (mode === 'moves') moves = Math.max(0, ctx.tune('moves') - used); // the Sandbox slider works at once
+        if (mode === 'moves') moves = Math.max(0, totalMoves() - used); // the Sandbox slider works at once
         bar.set('s', App.fmtNum(score));
         bar.set('m', mode === 'blitz' ? Math.max(0, Math.ceil(timeLeft)) + ' s' : moves);
-        if (score > best && best) bar.set('b', App.fmtNum(score));
+        if (!lvl && score > best && best) bar.set('b', App.fmtNum(score));
       }
       function startClock() {
         const t0 = performance.now();
@@ -326,9 +432,23 @@
           if (timeLeft <= 0 && !busy) { clearInterval(id); finish(T("Time's up", 'Tijd op')); }
         }, 250);
       }
-      function finish(title) {
+      function finish(title, won) {
         if (over) return;
         over = true; busy = true;
+        if (lvl) {
+          if (!won) ctx.sfx.lose();
+          const short = goalCol.map(([c, k], j) => (got[j] < k ? (k - got[j]) + ' ' + GEM_NAME[c] : '')).filter(Boolean);
+          ctx.finish({
+            win: !!won, score,
+            data: { mode, maxCascade, bombs, stripes, left: moves, ice: iceN + thickN, collected: got.reduce((a, b) => a + b, 0) },
+            title: won ? T('Goal reached', 'Doel gehaald') : title,
+            text: won ? (moves ? T('With ' + moves + (moves === 1 ? ' move' : ' moves') + ' to spare.', 'Met ' + moves + (moves === 1 ? ' zet' : ' zetten') + ' over.') : T('On the very last move.', 'Op de allerlaatste zet.'))
+              : goalScore && !goalCol.length && !(iceN + thickN) ? T('You scored ' + App.fmtNum(score) + ' of ' + App.fmtNum(goalScore) + '.', 'Je scoorde ' + App.fmtNum(score) + ' van de ' + App.fmtNum(goalScore) + '.')
+                : T('Still to go: ', 'Nog te gaan: ') + short.concat(ice.size ? [T(ice.size + ' ice', ice.size + ' ijs')] : []).join(', ') + '.',
+            stats: [['Score', App.fmtNum(score)], [T('Moves left', 'Zetten over'), moves], [T('Best chain', 'Langste ketting'), maxCascade ? '×' + maxCascade : '–']],
+          });
+          return;
+        }
         ctx.setBest(mode, score, 'max');
         ctx.finish({
           win: score > 0 ? true : undefined, score,
@@ -392,7 +512,7 @@
       });
 
       if (!findMove()) reshuffle();
-      update();
+      update(); renderGoal();
     },
   });
 })();

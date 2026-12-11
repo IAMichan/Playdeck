@@ -317,6 +317,39 @@
     `,
   };
 
+  /* ---------- levels: 40 fixed courses in four worlds ----------
+     Each level is a course with a finish line after the last gate. The posts come from ctx.rng (fixed per level); the
+     rest is in the options: gates, gap height, wind speed, distance between posts, a star on every `star`-th gate,
+     stars needed (`need`), how far the posts sway up and down (`move`) and how hard the gusts push (`gust`). */
+  const SH_WORLDS = [[T('First Flight', 'Eerste vlucht'), 1], [T('Star Trail', 'Sterrenpad'), 11], [T('Swaying Posts', 'Wiebelpalen'), 21], [T('Storm Front', 'Stormfront'), 31]];
+  function skyOptions(n) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
+    const o = { gates: 8, gap: 190, wind: 140, spacing: 225, star: 3, need: 0, move: 0, gust: 0 };
+    if (w === 0) { o.gates = 6 + Math.round(i * 1.4); o.gap = 196 - i * 4; o.wind = 132 + i * 3; o.spacing = 230 - i * 2; }
+    else if (w === 1) { o.gates = 10 + i; o.gap = 176 - i * 3; o.wind = 145 + i * 3; o.spacing = 215; o.star = i < 5 ? 2 : 1; }
+    else if (w === 2) { o.gates = 10 + i; o.gap = 180 - Math.round(i * 2.5); o.wind = 145 + i * 3; o.spacing = 220; o.move = 14 + i * 4; o.star = 3; }
+    else { o.gates = 12 + i; o.gap = 168 - i * 3; o.wind = 160 + i * 4; o.spacing = 215 - i * 3; o.gust = 160 + i * 20; o.move = i >= 4 ? 15 + (i - 4) * 5 : 0; o.star = 2; }
+    const max = Math.floor(o.gates / o.star);
+    if (w === 1) o.need = Math.ceil(max * (0.4 + i * 0.05));
+    else if (w === 2) o.need = i < 5 ? 0 : Math.ceil(max * 0.3);
+    else if (w === 3) o.need = Math.ceil(max * (0.25 + i * 0.03));
+    return o;
+  }
+  const starsMaxOf = (o) => Math.floor(o.gates / o.star);
+  function skyLevel(n) {
+    const o = skyOptions(n), max = starsMaxOf(o);
+    const two = Math.max(o.need, Math.ceil(max * 0.6));
+    return {
+      options: o,
+      goal: o.need
+        ? T(`Fly through ${o.gates} gates and catch ${o.need} stars`, `Vlieg door ${o.gates} poorten en vang ${o.need} sterren`)
+        : T(`Fly through all ${o.gates} gates`, `Vlieg door alle ${o.gates} poorten`),
+      pass: (r) => !!r.win && (!o.need || (r.data && r.data.stars >= o.need)),
+      // score = gates + 2 per star: more stars caught, more level stars
+      stars: [o.gates + 2 * o.need, o.gates + 2 * two, o.gates + 2 * max],
+    };
+  }
+
   App.register({
     id: 'sky-hopper', name: 'Sky Hopper', cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
@@ -331,35 +364,46 @@
     ],
     help: T(`<p>Tap (or press space) to give your copter a little boost upward. Let go and it drops. Fly through the gaps between the posts without touching anything.</p>
       <ul><li>Every gap you pass is worth 1 point.</li><li>Grab the <b>stars</b> for 2 extra points.</li><li>The further you get, the narrower the gaps and the faster the wind.</li></ul>
-      <p><b>Easy</b>: wider gaps and less wind. <b>Hard</b>: narrower gaps and more wind.</p>`,
+      <p><b>Easy</b>: wider gaps and less wind. <b>Hard</b>: narrower gaps and more wind.</p>
+      <p>In the <b>levels</b> you fly a fixed course to the finish. Later levels ask for stars, have posts that sway up and down, and gusts that push you up or down (the arrow shows which way).</p>`,
     `<p>Tik (of druk op spatie) om je helikoptertje een zetje omhoog te geven. Laat je los, dan zakt het. Vlieg door de openingen tussen de palen zonder iets te raken.</p>
       <ul><li>Elke opening levert 1 punt op.</li><li>Pak de <b>sterren</b> voor 2 extra punten.</li><li>Hoe verder je komt, hoe smaller de openingen en hoe harder de wind.</li></ul>
-      <p><b>Makkelijk</b>: bredere openingen en minder wind. <b>Moeilijk</b>: smallere openingen en meer wind.</p>`),
+      <p><b>Makkelijk</b>: bredere openingen en minder wind. <b>Moeilijk</b>: smallere openingen en meer wind.</p>
+      <p>In de <b>levels</b> vlieg je een vaste baan naar de finish. Latere levels vragen om sterren, hebben palen die op en neer wiebelen en windstoten die je omhoog of omlaag duwen (de pijl wijst de richting aan).</p>`),
     achievements: [
       { id: 's10', name: T('Take-off', 'Opgestegen'), desc: T('Score 10 points.', 'Haal 10 punten.'), icon: 'flag', test: (e) => e.score >= 10 },
       { id: 's50', name: T('Ace pilot', 'Topvlieger'), desc: T('Score 50 points.', 'Haal 50 punten.'), icon: 'star', test: (e) => e.score >= 50 },
       { id: 's100', name: T('Sky king', 'Koning van de lucht'), desc: T('Score 100 points.', 'Haal 100 punten.'), icon: 'crown', test: (e) => e.score >= 100 },
       { id: 'stars10', name: T('Stargazer', 'Sterrenvanger'), desc: T('Catch 10 stars in one flight.', 'Vang 10 sterren in één vlucht.'), icon: 'bolt', test: (e) => e.data && e.data.stars >= 10 },
+      { id: 'lvall', name: T('Star Collector', 'Sterrenverzamelaar'), desc: T('Catch every star in a level.', 'Vang alle sterren in een level.'), icon: 'starFill', test: (e) => e.mode === 'level' && e.win && e.data && e.data.starsMax > 0 && e.data.stars >= e.data.starsMax },
+      { id: 'lvstorm', name: T('Storm Chaser', 'Stormjager'), desc: T('Pass a Storm Front level.', 'Haal een level in de Stormfront.'), icon: 'flame', test: (e) => e.mode === 'level' && e.win && e.level >= 31 },
     ],
     css,
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with gravity, the boost, the wind, the gaps and the distance between posts.', 'Zandbak: speel met de zwaartekracht, het duwtje omhoog, de wind, de openingen en de afstand tussen de palen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with gravity, the boost, the wind, the gaps and the distance between posts.', 'Zandbak: speel met de zwaartekracht, het duwtje omhoog, de wind, de openingen en de afstand tussen de palen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: fly to the finish, catch stars, dodge swaying posts and ride out the gusts.', '40 levels in vier werelden: vlieg naar de finish, vang sterren, ontwijk wiebelende palen en trotseer de windstoten.') }],
     create: CREATE,
+    levels: { count: 40, get: skyLevel, worlds: SH_WORLDS },
     mount(root, ctx) {
       const { h } = ctx;
       // Make: a course someone built themselves (checked again here: it can come from a link)
       const custom = ctx.custom ? (validateCourse(ctx.custom).length ? false : ctx.custom) : null;
       if (custom === false) { root.append(ctx.placeholder({ big: true, alert: true, art: 'x', text: T('This course is damaged and cannot be played.', 'Deze baan is beschadigd en kan niet gespeeld worden.') })); return; }
+      // a level: a fixed course to the finish (see skyOptions)
+      const LV = ctx.mode === 'level' && !custom ? Object.assign(skyOptions(ctx.session.level || 1), ctx.session.options) : null;
+      const course = !!(custom || LV); // a course with a finish instead of an endless flight
+      const goalGates = custom ? custom.gates.length : LV ? LV.gates : 0;
       // difficulty: width of the gaps and speed of the wind (daily/duel without it: normal)
-      const lv = custom ? 'normal' : ctx.option('level', 'normal');
+      const lv = course ? 'normal' : ctx.option('level', 'normal');
       const DIFF = { easy: { gap: 26, speed: 0.85 }, normal: { gap: 0, speed: 1 }, hard: { gap: -18, speed: 1.15 } }[lv] || { gap: 0, speed: 1 };
       const bestKey = lv === 'normal' ? 'score' : 'score:' + lv;
-      const best = custom ? 0 : ctx.best(bestKey) || 0;
-      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'st', label: T('Stars', 'Sterren'), value: 0 }, custom ? { key: 'b', label: T('Gates', 'Poorten'), value: '0/' + custom.gates.length } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
+      const best = course ? 0 : ctx.best(bestKey) || 0;
+      const starText = () => (LV && LV.need ? stars + '/' + LV.need : stars);
+      const bar = ctx.bar([{ key: 's', label: 'Score', value: 0, hl: true }, { key: 'st', label: T('Stars', 'Sterren'), value: LV && LV.need ? '0/' + LV.need : 0 }, course ? { key: 'b', label: T('Gates', 'Poorten'), value: '0/' + goalGates } : { key: 'b', label: T('Best', 'Record'), value: best || '–' }]);
       root.appendChild(bar);
-      if (!custom && (!ctx.locked || 'level' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
+      if (!course && (!ctx.locked || 'level' in ctx.session.options)) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       const { wrap, g } = ctx.canvas(W, H);
       wrap.classList.add('sh-wrap');
       root.appendChild(h('div', { class: 'sh-hint' }, T('Tap the sky or press space to fly', 'Tik in de lucht of druk op spatie om te vliegen')));
@@ -371,11 +415,24 @@
       let nextX = W + 120;
       // Make: every gate is known from the start, and the finish comes after the last one
       if (custom) posts = custom.gates.map(([x, top, gap, st]) => ({ x, top, gap, passed: false, star: st ? { got: false, dy: gap / 2 } : null }));
-      let finishX = custom ? finishOf(custom) : Infinity, won = false;
+      // a level: the posts come from ctx.rng, each one within reach of the one before (also while they sway)
+      if (LV) {
+        const gap = LV.gap, mv = LV.move, minY = 70 + mv, maxY = H - GROUND - 70 - gap - mv;
+        const reach = Math.max(40, Math.min(150, ((LV.spacing - PW) / LV.wind) * 200 * 0.75) - mv);
+        let x = 480, prev = (H - GROUND) / 2 - gap / 2;
+        for (let i = 0; i < LV.gates; i++) {
+          const lo = Math.max(minY, prev - reach), hi = Math.min(maxY, prev + reach);
+          const top = Math.round(lo + ctx.rng.next() * (hi - lo));
+          posts.push({ x, top, base: top, ph: ctx.rng.next() * Math.PI * 2, gap, passed: false, star: (i + 1) % LV.star === 0 ? { got: false, dy: gap / 2 } : null });
+          prev = top; x += LV.spacing;
+        }
+      }
+      const starsMax = LV ? posts.filter((p) => p.star).length : 0;
+      let finishX = custom ? finishOf(custom) : LV ? posts[posts.length - 1].x + PW + FINISH : Infinity, won = false, flyT = 0;
 
       // the tune values are read where they are used, so the Sandbox sliders apply at once
       const gapFor = () => Math.max(ctx.tune('gapMin'), ctx.tune('gap') - gates * 1.4) + DIFF.gap;
-      const speedFor = () => (custom ? WINDS[custom.wind] : Math.min(235, 150 + gates * 2) * DIFF.speed * ctx.tune('wind'));
+      const speedFor = () => (custom ? WINDS[custom.wind] : LV ? LV.wind : Math.min(235, 150 + gates * 2) * DIFF.speed * ctx.tune('wind'));
       function addPost() {
         const gap = gapFor();
         const minY = 70, maxY = H - GROUND - 70 - gap;
@@ -391,11 +448,11 @@
 
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(T('Tap to fly', 'Tik om te vliegen'), T('Keep tapping to stay up', 'Blijf tikken om in de lucht te blijven'));
+      showOverlay(T('Tap to fly', 'Tik om te vliegen'), LV ? ctx.session.goal || T('Fly to the finish', 'Vlieg naar de finish') : T('Keep tapping to stay up', 'Blijf tikken om in de lucht te blijven'));
 
       function flap() {
         if (state === 'dead' || state === 'won') return;
-        if (state === 'ready' || state === 'paused') { if (state === 'ready' && !custom) { while (nextX < W + ctx.tune('spacing') * 3) addPost(); } state = 'play'; ov.remove(); }
+        if (state === 'ready' || state === 'paused') { if (state === 'ready' && !course) { while (nextX < W + ctx.tune('spacing') * 3) addPost(); } state = 'play'; ov.remove(); }
         vy = -ctx.tune('flap');
         ctx.tone(700, 0.04, 'sine', 0.03);
       }
@@ -403,12 +460,12 @@
         if (state !== 'play') return;
         state = 'dead';
         ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
-        if (custom) {
+        if (course) {
           ctx.timeout(() => ctx.finish({
-            win: false, score, data: { stars, gates },
+            win: false, score, data: { stars, gates, starsMax },
             title: T('Crash landing', 'Noodlanding'),
-            text: T('You flew through ' + gates + ' of the ' + custom.gates.length + ' gates.', 'Je vloog door ' + gates + ' van de ' + custom.gates.length + ' poorten.'),
-            stats: [['Score', score], [T('Gates', 'Poorten'), gates + '/' + custom.gates.length], [T('Stars', 'Sterren'), stars]],
+            text: T('You flew through ' + gates + ' of the ' + goalGates + ' gates.', 'Je vloog door ' + gates + ' van de ' + goalGates + ' poorten.'),
+            stats: [['Score', score], [T('Gates', 'Poorten'), gates + '/' + goalGates], [T('Stars', 'Sterren'), stars]],
           }), 1000);
           return;
         }
@@ -425,12 +482,16 @@
       function finishLine() {
         if (won) return;
         won = true; state = 'won';
-        ctx.sfx.win(); ctx.vibrate([20, 40, 20, 40, 60]);
+        // a level that asks for stars is only passed with enough of them
+        const short = LV && stars < LV.need;
+        if (short) ctx.sfx.bad(); else ctx.sfx.win();
+        ctx.vibrate([20, 40, 20, 40, 60]);
         ctx.timeout(() => ctx.finish({
-          win: true, score, data: { stars, gates },
-          title: T('Made it to the finish!', 'De finish gehaald!'),
-          text: T('You flew through all ' + gates + ' gates and caught ' + stars + (stars === 1 ? ' star.' : ' stars.'), 'Je vloog door alle ' + gates + ' poorten en ving ' + stars + (stars === 1 ? ' ster.' : ' sterren.')),
-          stats: [['Score', score], [T('Gates', 'Poorten'), gates], [T('Stars', 'Sterren'), stars]],
+          win: !short, score, data: { stars, gates, starsMax },
+          title: short ? T('Not enough stars', 'Te weinig sterren') : T('Made it to the finish!', 'De finish gehaald!'),
+          text: short ? T('You caught ' + stars + ' of the ' + LV.need + ' stars you needed.', 'Je ving ' + stars + ' van de ' + LV.need + ' sterren die nodig waren.')
+            : T('You flew through all ' + gates + ' gates and caught ' + stars + (stars === 1 ? ' star.' : ' stars.'), 'Je vloog door alle ' + gates + ' poorten en ving ' + stars + (stars === 1 ? ' ster.' : ' sterren.')),
+          stats: [['Score', score], [T('Gates', 'Poorten'), gates], [T('Stars', 'Sterren'), LV ? stars + '/' + starsMax : stars]],
         }), 900);
       }
 
@@ -438,6 +499,8 @@
       ctx.keys((e) => { if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') && !e.repeat) { e.preventDefault(); flap(); } });
       ctx.on(document, 'visibilitychange', () => { if (document.hidden && state === 'play') { state = 'paused'; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } });
 
+      // Storm Front: a gust that slowly turns from down to up and back (positive pushes down)
+      const gust = () => (LV && LV.gust ? LV.gust * Math.sin(flyT * 0.9) : 0);
       const hit = (cx, cy, rx, ry, rw, rh) => { const nx = Math.max(rx, Math.min(cx, rx + rw)), ny = Math.max(ry, Math.min(cy, ry + rh)); return (cx - nx) ** 2 + (cy - ny) ** 2 < (R - 2) ** 2; };
 
       ctx.loop((dt) => {
@@ -447,15 +510,17 @@
         if (state === 'play') {
           const v = speedFor() * dt;
           dist += v;
-          vy = Math.min(620, vy + ctx.tune('grav') * dt);
+          flyT += dt;
+          vy = Math.min(620, vy + (ctx.tune('grav') + gust()) * dt);
           y += vy * dt;
           for (const p of posts) p.x -= v;
           nextX -= v; finishX -= v;
           for (const c of clouds) { c.x -= v * 0.2; if (c.x < -80) c.x = W + 60; }
           for (const hl of hills) { hl.x -= v * 0.45; if (hl.x < -120) hl.x = W + 60; }
           if (posts.length && posts[0].x < -PW - 10) posts.shift();
-          if (!custom) while (nextX < W + ctx.tune('spacing') * 2) addPost();
+          if (!course) while (nextX < W + ctx.tune('spacing') * 2) addPost();
           if (y < R) { y = R; vy = 0; }
+          if (LV && LV.move) for (const p of posts) p.top = p.base + Math.sin(flyT * 1.3 + p.ph) * LV.move;
           for (const p of posts) {
             if (!p.passed && p.x + PW < PX - R) { p.passed = true; gates++; score++; ctx.tone(880, 0.05, 'triangle', 0.04); }
             if (p.star && !p.star.got && Math.hypot(p.x + PW / 2 - PX, p.top + p.star.dy - y) < R + 12) {
@@ -466,8 +531,8 @@
             if (hit(PX, y, p.x, -10, PW, p.top + 10) || hit(PX, y, p.x, p.top + p.gap, PW, H)) crash();
           }
           if (y > H - GROUND - R) { y = H - GROUND - R; crash(); }
-          bar.set('s', score); bar.set('st', stars);
-          if (custom) { bar.set('b', gates + '/' + custom.gates.length); if (state === 'play' && finishX + 14 < PX) finishLine(); }
+          bar.set('s', score); bar.set('st', starText());
+          if (course) { bar.set('b', gates + '/' + goalGates); if (state === 'play' && finishX + 14 < PX) finishLine(); }
           else if (score > best && best) bar.set('b', score);
         } else if (state === 'won') {
           // glide on past the finish
@@ -501,6 +566,7 @@
         for (const p of pops) { g.globalAlpha = p.life / 0.6; g.font = '800 18px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#231F2A'; g.strokeText('+2', p.x, p.y); g.fillStyle = '#F2C641'; g.fillText('+2', p.x, p.y); g.globalAlpha = 1; }
         // ground with scrolling stripes
         drawGround(g, dist);
+        if (LV && LV.gust) drawGust();
         // the copter, tilted with its speed
         drawCopter(g, y, Math.max(-0.45, Math.min(state === 'dead' ? 1.4 : 0.9, vy / 900)), prop);
         if (state !== 'ready') {
@@ -508,6 +574,21 @@
           g.lineWidth = 6; g.strokeStyle = '#231F2A'; g.strokeText(String(score), W / 2, 66);
           g.fillStyle = '#FBF6EA'; g.fillText(String(score), W / 2, 66);
         }
+      }
+      /** The gust: an arrow that points the way it pushes, longer when it pushes harder. */
+      function drawGust() {
+        const f = gust() / LV.gust, x = 34, y = 92, len = 10 + Math.abs(f) * 26, dir = f >= 0 ? 1 : -1;
+        if (Math.abs(f) < 0.08) return;
+        g.save();
+        g.lineJoin = 'round'; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(x, y - (dir * len) / 2); g.lineTo(x, y + (dir * len) / 2);
+        g.moveTo(x - 9, y + (dir * len) / 2 - dir * 9); g.lineTo(x, y + (dir * len) / 2); g.lineTo(x + 9, y + (dir * len) / 2 - dir * 9);
+        g.strokeStyle = '#231F2A'; g.lineWidth = 7; g.stroke();
+        g.strokeStyle = '#FBF6EA'; g.lineWidth = 3.5; g.stroke();
+        g.font = '800 12px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#231F2A';
+        const label = T('Gust', 'Windstoot');
+        g.strokeText(label, x + 4, y - 30); g.fillStyle = '#FBF6EA'; g.fillText(label, x + 4, y - 30);
+        g.restore();
       }
       draw();
     },
