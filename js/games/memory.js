@@ -228,18 +228,20 @@
 
   // Levels: five worlds, each with its own theme. Ever larger boards, fewer moves, triples and shuffling cards.
   const WORLDS = [[T('Fruit basket', 'Fruitmand'), 1], [T('Zoo', 'Dierentuin'), 13], [T('Kitchen', 'Keuken'), 25], [T('Observatory', 'Sterrenwacht'), 37], [T('Rush hour', 'Spitsuur'), 49]];
-  function levelCfg(n) {
-    const w = Math.min(4, Math.floor((n - 1) / 12)), k = (n - 1) % 12;
-    const theme = THEME_ORDER[w];
+  /* Endless (e): the big boards, the three modes and the five themes in turn, and the move limit tightening from
+     0.82 towards 0.76 of the base (perfect memory needs about 1.6 moves per pair, so it stays within reach). */
+  function levelCfg(n, e) {
+    const w = Math.min(4, Math.floor((n - 1) / 12)), k = (n - 1) % 12, L = App.levels;
+    const theme = e ? L.cycle(e, THEME_ORDER) : THEME_ORDER[w];
     const sizes = ['3x4', '3x4', '4x4', '4x4', '4x5', '4x5', '4x6', '4x6', '5x6', '5x6', '6x6', '6x6'];
-    let size = sizes[Math.min(11, k + Math.min(2, w))];
-    let mode = 'classic';
-    if (w >= 1 && k % 4 === 3) mode = 'shuffle';
-    if (w >= 2 && k % 4 === 1) mode = 'trio';
+    let size = e ? L.cycle(e, ['6x6', '5x6', '6x6', '4x6']) : sizes[Math.min(11, k + Math.min(2, w))];
+    let mode = e ? L.cycle(e, ['shuffle', 'classic', 'trio']) : 'classic';
+    if (!e && w >= 1 && k % 4 === 3) mode = 'shuffle';
+    if (!e && w >= 2 && k % 4 === 1) mode = 'trio';
     if (mode === 'trio') size = TRIO[size];
     const [c, r] = SIZES[size];
     const G = (c * r) / (mode === 'trio' ? 3 : 2);
-    const tight = 1 - (n - 1) / 59 * 0.18;
+    const tight = e ? L.grow(e, 0.82, 0.76, 40) : 1 - (n - 1) / 59 * 0.18;
     const base = mode === 'trio' ? 3.4 : mode === 'shuffle' ? 2.5 : 2.3;
     const limit = Math.ceil(G * base * tight);
     const t2 = Math.min(limit - 1, Math.ceil(G * (mode === 'trio' ? 2.7 : 1.8))), t3 = Math.min(t2 - 1, Math.ceil(G * (mode === 'trio' ? 2.2 : 1.45)));
@@ -525,7 +527,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the look time, the move limit and how often and how much the cards shuffle.', 'Zandbak: speel met de kijktijd, de zettenlimiet en hoe vaak en hoeveel de kaarten schuiven.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the look time, the move limit and how often and how much the cards shuffle.', 'Zandbak: speel met de kijktijd, de zettenlimiet en hoe vaak en hoeveel de kaarten schuiven.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Turn over cards and find all the pairs.', 'Draai kaarten om en vind alle paren.'),
     tags: 'geheugen paren kaarten pairs cards concentration',
@@ -556,7 +559,7 @@
       <li><b>Schuiven</b>: na elke tweede misser wisselen twee dichte kaarten van plek. Let goed op welke.</li></ul>
       <h3>Levels</h3><p>Zestig levels in vijf themawerelden. Blijf binnen het aantal zetten; met minder zetten haal je meer sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: levelCfg, endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     achievements: [
       { id: 'flawless', name: T('Photographic memory', 'Fotografisch geheugen'), desc: T('Find all pairs on a 4×4 board without a single miss.', 'Vind alle paren van een 4×4-bord zonder één misser.'), icon: 'bulb', test: (e) => e.win && e.data && e.data.perfect && e.data.cards >= 16 },

@@ -24,9 +24,15 @@
 
   // Levels: longer words, fewer lives, no category hint and finally against the clock.
   const WORLDS = [[T('Practice', 'Oefenen'), 1], [T('Advanced', 'Gevorderd'), 13], [T('Long words', 'Lange woorden'), 25], [T('Blind', 'Blind'), 37], [T('Against the clock', 'Tegen de klok'), 49]];
-  function levelCfg(n) {
+  /* Endless (e): lives drop from 7 towards 5 and the clock from 45 towards 30 s; the word lengths and the category
+     hint rotate. Every length range keeps 200+ words per language, and each level's seed picks its own word. */
+  const endless = (e) => {
+    const G = App.levels, [min, max] = G.cycle(e, [[7, 12], [9, 12], [6, 10], [8, 13]]);
+    return { min, max, lives: Math.round(G.grow(e, 7, 5, 40)), time: Math.round(G.grow(e, 45, 30, 40) / 5) * 5, blind: G.cycle(e, [1, 0, 1]) };
+  };
+  function levelCfg(n, e) {
     const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
-    const o = [
+    const o = e ? endless(e) : [
       { min: 6, max: 7, lives: k < 6 ? 10 : 9 },
       { min: 7, max: 9, lives: k < 6 ? 9 : 8 },
       { min: 9, max: 12, lives: k < 4 ? 8 : k < 8 ? 7 : 6 },
@@ -208,7 +214,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with lives, the time race and word lengths.', 'Zandbak: speel met levens, de tijdrace en woordlengtes.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with lives, the time race and word lengths.', 'Zandbak: speel met levens, de tijdrace en woordlengtes.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Guess the word letter by letter before the gallows is finished.', 'Raad het woord letter voor letter voordat de galg af is.'),
     tags: 'hangman woord raden',
@@ -240,7 +247,7 @@
       <p>Ruim 800 woorden in 21 categorieën, van dieren en sport tot sprookjes en gereedschap.</p>
       <h3>Levels</h3><p>Zestig levels: langere woorden, minder levens, geen hint en tot slot tegen de klok. Minder fouten geeft meer sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: levelCfg, endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     achievements: [
       { id: 'flawless', name: T('Flawless and long', 'Foutloos lang'), desc: T('Guess a word of 10 letters or more without a mistake.', 'Raad een woord van 10 letters of meer zonder fout.'), icon: 'bulb', test: (e) => e.win && e.score === 0 && e.data && e.data.len >= 10 },
