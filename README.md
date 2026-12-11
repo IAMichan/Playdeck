@@ -43,7 +43,7 @@ friends.**
   runs without a connection.
 - **Daily challenge**: the same puzzle for everyone each day (51 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 2,800 fixed levels with stars and unlocking, in 64 games.
+- **Levels**: over 2,800 fixed levels with stars and unlocking, in 65 games.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -160,7 +160,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Spin Throw](js/games/spin-throw.js) | Throw darts into a spinning target, but never hit a dart that is already there. | daily |
 | [Inkland](js/games/inkland.js) | Leave your land, draw a loop and claim everything inside. Cut the others off before they cut you. | daily · 2 players · vs computer |
 | [Blob Arena](js/games/blob-arena.js) | Eat, grow and outsmart: a big blob arena, alone against computer blobs or with friends on their own phones. | daily · 15 levels · vs computer |
-| [Food Chain](js/games/food-chain.js) | Start as a tiny ant and eat your way up the food chain to the owl, before something bigger eats you. | daily |
+| [Food Chain](js/games/food-chain.js) | Start as a tiny ant and eat your way up the food chain to the owl, with a power for every animal. | daily · 24 levels |
 
 ### Board (18)
 
