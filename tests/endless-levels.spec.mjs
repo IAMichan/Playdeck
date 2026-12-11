@@ -3,7 +3,11 @@ import { watchErrors, skipIntros, loadGames } from './helpers.mjs';
 
 /* Endless levels (levels.endless in js/core/levels.js): after the fixed levels the levels never run out, every endless
    level is the same twice, has a goal and stars, and the map, the bar and the routes keep going past the last fixed level. */
-const GAMES = ['sequence', 'snake', 'reflex', 'brick-breaker', 'rock-blaster', 'gem-swap', 'minesweeper', 'sudoku'];
+const GAMES = ['air-hockey', 'binairo', 'block-fit', 'brick-breaker', 'bubble-pop', 'codebreaker', 'darts',
+  'double-up', 'gem-swap', 'hangman', 'hoops', 'kakuro', 'lights-out', 'link-up', 'memory', 'merge-tiles',
+  'minesweeper', 'murderdoku', 'nonogram', 'pipe-link', 'planet-drop', 'quiz', 'reaction-duel', 'reflex',
+  'rock-blaster', 'sequence', 'sky-hopper', 'sliding-puzzle', 'snack-tycoon', 'snake', 'sudoku', 'table-tennis',
+  'tower-stack', 'word-duel', 'word-hunt', 'word-search'];
 
 test('the helpers rise towards a limit, rotate and count rings', async ({ page }) => {
   await skipIntros(page);

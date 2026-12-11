@@ -305,17 +305,29 @@
     [5, 19, 10, 15], [3, 13, 6, 8], [2, 20, 13, 18], [10, 24, 12, 18], [6, 20, 10, 13], [5, 28, 14, 18], [9, 23, 12, 21], [13, 20, 10, 12], [11, 27, 16, 23],
     [5, 19, 9, 11], [4, 25, 17, 23], [5, 16, 10, 14], [5, 31, 22, 29], [6, 31, 14, 20], [9, 36, 28, 33], [11, 36, 12, 17], [9, 35, 27, 32], [10, 27, 15, 25],
   ];
-  function fitLevel(n) {
+  /* Endless level k (after 36): lines and crates in turn, stones on two of every three boards (rising towards 5), rubble
+     rising towards 12, line targets towards 18 and crates towards 11. No bot measures these boards, so the block limit
+     and the par come from a formula with more room than the tuned quarry levels (3 blocks a line, 4 a crate, plus 6). */
+  function fitEndless(k) {
+    const G = App.levels, up = (a, b) => Math.round(G.grow(k, a, b, 30));
+    const o = { goal: k % 2 ? 'lines' : 'crates', target: 0, blocks: 0, rubble: up(5, 12), crates: 0, stones: k % 3 ? up(2, 5) : 0 };
+    if (o.goal === 'crates') o.crates = o.target = up(6, 11); else o.target = up(10, 18);
+    const lines = o.goal === 'lines';
+    o.blocks = lines ? o.target * 3 + 6 : o.crates * 4 + 6;
+    return { o, par: lines ? Math.round(o.target * 1.9) : Math.round(o.crates * 1.7) + 1, p2: lines ? Math.round(o.target * 2.4) : Math.round(o.crates * 2.5) + 2 };
+  }
+  function fitLevel(n, k) {
     const w = Math.floor((n - 1) / 9), i = (n - 1) % 9;
-    const o = { goal: 'lines', target: 0, blocks: 0, rubble: 0, crates: 0, stones: 0 };
-    if (w === 0) o.target = 3 + i;
+    let o = { goal: 'lines', target: 0, blocks: 0, rubble: 0, crates: 0, stones: 0 }, lim = null;
+    if (k) { const e = fitEndless(k); o = e.o; lim = [o.rubble, o.blocks, e.par, e.p2]; }
+    else if (w === 0) o.target = 3 + i;
     else if (w === 1) o.target = 6 + i;
     else if (w === 2) { o.goal = 'crates'; o.crates = 4 + Math.round(i * 0.75); }
     else {
       o.stones = 2 + Math.floor(i / 3);
       if (i % 2) o.target = 8 + i; else { o.goal = 'crates'; o.crates = 5 + i / 2; }
     }
-    const [rubble, blocks, par, p2] = FIT_LIMITS[n - 1];
+    const [rubble, blocks, par, p2] = lim || FIT_LIMITS[n - 1];
     o.rubble = rubble; o.blocks = blocks;
     o.target = o.goal === 'crates' ? o.crates : o.target;
     const what = o.goal === 'crates' ? T('Clear ' + o.crates + ' crates', 'Ruim ' + o.crates + ' kratten op') : T('Clear ' + o.target + ' lines', 'Speel ' + o.target + ' lijnen weg');
@@ -333,10 +345,12 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own levels in the editor and share them in the gallery.', 'Maak je eigen levels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the blocks per round and the points for lines and a clean slate.', 'Zandbak: speel met de bordgrootte, de blokken per ronde en de punten voor lijnen en een schone lei.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds: clear lines and crates on boards with rubble and stones, with a limited number of blocks.', '36 levels in vier werelden: speel lijnen en kratten weg op borden met puin en stenen, met een beperkt aantal blokken.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds: clear lines and crates on boards with rubble and stones, with a limited number of blocks.', '36 levels in vier werelden: speel lijnen en kratten weg op borden met puin en stenen, met een beperkt aantal blokken.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     levels: {
       count: 36,
-      get: fitLevel,
+      get: (n) => fitLevel(n),
+      endless: (k, n) => fitLevel(n, k),
       worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Rubble Yard', 'Puinplaats'), 10], [T('Crate Stack', 'Kratten'), 19], [T('Stone Quarry', 'Steengroeve'), 28]],
     },
     tutorial: {

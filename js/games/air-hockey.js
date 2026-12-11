@@ -38,11 +38,13 @@
   const SKILL = { easy: 0.12, normal: 0.45, hard: 0.82 };
 
   /* 30 levels: an ever stronger computer, longer matches, and later wide goals and a fast puck. */
-  function ahLevel(n) {
-    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
-    const skill = Math.round((0.04 + ((n - 1) / 29) * 0.96) * 100) / 100;
-    const goal = [3, 3, 4, 4, 5, 5, 5, 6, 6, 7][i];
-    const v = w === 0 ? 'classic' : w === 1 ? (i % 2 ? 'wide' : 'classic') : ['fast', 'classic', 'wide'][i % 3];
+  /* Endless level k (after 30): the computer of the last level and a little better (skill towards 1.1: aiParams stays
+     positive up to about 1.18), longer matches (towards first to 9) and the three variants in turn. */
+  function ahLevel(n, k) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, G = App.levels;
+    const skill = Math.round((k ? G.grow(k, 1, 1.1, 30) : 0.04 + ((n - 1) / 29) * 0.96) * 100) / 100;
+    const goal = k ? G.cycle(k, [5, 6, 7]) + Math.round(G.grow(k, 0, 2, 30)) : [3, 3, 4, 4, 5, 5, 5, 6, 6, 7][i];
+    const v = k ? G.cycle(k, ['fast', 'classic', 'wide', 'classic']) : w === 0 ? 'classic' : w === 1 ? (i % 2 ? 'wide' : 'classic') : ['fast', 'classic', 'wide'][i % 3];
     const text = v === 'wide' ? T(`First to ${goal}, with wide goals`, `Als eerste ${goal}, met brede doelen`)
       : v === 'fast' ? T(`First to ${goal}, with a fast puck`, `Als eerste ${goal}, met een snelle puck`)
         : T(`First to ${goal} goals`, `Als eerste ${goal} goals`);
@@ -52,6 +54,7 @@
   App.register({
     id: 'air-hockey', name: T('Air Hockey', 'Airhockey'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-10', badge: T('New', 'Nieuw'),
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     desc: T('Smash the puck into the slot. Against the computer or together on one screen.', 'Knal de puck in het doel. Tegen de computer of samen op één scherm.'),
     tags: 'air hockey puck mallet table arcade two players airhockey tafel pusher schijf samen twee spelers',
     score: { unit: 'points', better: 'max' },
@@ -90,7 +93,8 @@
     tune: TUNE,
     levels: {
       count: 30,
-      get: ahLevel,
+      get: (n) => ahLevel(n),
+      endless: (k, n) => ahLevel(n, k),
       worlds: [[T('Arcade Hall', 'Speelhal'), 1, 'hall'], [T('Ice Rink', 'IJsbaan'), 11, 'club'], [T('Neon League', 'Neonliga'), 21, 'arena']],
     },
     achievements: [

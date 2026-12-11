@@ -336,8 +336,20 @@
     return o;
   }
   const starsMaxOf = (o) => Math.floor(o.gates / o.star);
-  function skyLevel(n) {
-    const o = skyOptions(n), max = starsMaxOf(o);
+  /* Endless level k (after 40): longer courses (towards 36 gates), narrower gaps (towards 132), more wind (towards 225)
+     and posts closer together (towards 188), with stars, swaying posts, gusts or all of it in turn. The posts stay within
+     reach (see mount) and the gaps fit with the sway at every k. */
+  function skyEndless(k) {
+    const G = App.levels, up = (a, b) => Math.round(G.grow(k, a, b, 40)), kind = G.cycle(k, ['stars', 'sway', 'storm', 'mix']);
+    const o = { gates: up(20, 36), gap: up(150, 132), wind: up(180, 225), spacing: up(205, 188), star: 2, need: 0, move: 0, gust: 0 };
+    if (kind === 'stars') { o.star = 1; o.gap += 10; }
+    if (kind === 'sway' || kind === 'mix') { o.move = kind === 'sway' ? up(25, 50) : up(15, 35); o.star = 3; }
+    if (kind === 'storm' || kind === 'mix') o.gust = kind === 'storm' ? up(200, 360) : up(160, 300);
+    o.need = Math.ceil(starsMaxOf(o) * (kind === 'sway' || kind === 'mix' ? 0.3 : G.grow(k, 0.35, 0.55, 40)));
+    return o;
+  }
+  function skyLevel(n, k) {
+    const o = k ? skyEndless(k) : skyOptions(n), max = starsMaxOf(o);
     const two = Math.max(o.need, Math.ceil(max * 0.6));
     return {
       options: o,
@@ -383,9 +395,10 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with gravity, the boost, the wind, the gaps and the distance between posts.', 'Zandbak: speel met de zwaartekracht, het duwtje omhoog, de wind, de openingen en de afstand tussen de palen.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: fly to the finish, catch stars, dodge swaying posts and ride out the gusts.', '40 levels in vier werelden: vlieg naar de finish, vang sterren, ontwijk wiebelende palen en trotseer de windstoten.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: fly to the finish, catch stars, dodge swaying posts and ride out the gusts.', '40 levels in vier werelden: vlieg naar de finish, vang sterren, ontwijk wiebelende palen en trotseer de windstoten.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     create: CREATE,
-    levels: { count: 40, get: skyLevel, worlds: SH_WORLDS },
+    levels: { count: 40, get: (n) => skyLevel(n), endless: (k, n) => skyLevel(n, k), worlds: SH_WORLDS },
     mount(root, ctx) {
       const { h } = ctx;
       // Make: a course someone built themselves (checked again here: it can come from a link)
