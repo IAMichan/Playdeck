@@ -88,4 +88,5 @@ self.PLAYDECK_GAMES = [
   'snack-tycoon',
   'inkland',
   'blob-arena',
+  'food-chain',
 ];
