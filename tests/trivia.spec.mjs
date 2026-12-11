@@ -48,4 +48,13 @@ test.describe('trivia', () => {
     if (SHOTS) await page.screenshot({ path: SHOTS + '/higher-lower-a.png' });
     expect(errors).toEqual([]);
   });
+
+  test('on a phone screen (360 px) nothing sticks out sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    for (const id of ['estimate', 'timeline', 'higher-lower']) {
+      await open(page, id);
+      await page.waitForTimeout(400);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), id).toBeLessThanOrEqual(360);
+    }
+  });
 });
