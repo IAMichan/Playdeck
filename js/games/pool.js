@@ -257,9 +257,9 @@
     tags: 'pool billiards biljart eight ball 8-ball snooker keu cue',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M11 10.6h2l-1 3"/>',
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Aim', 'Richten') },
-      { keys: ['Up', 'Down'], do: T('Shot power', 'Stootkracht') },
-      { keys: 'Space', pad: 'A', do: T('Shoot', 'Stoten') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Tap or drag on the table', 'Tik of sleep op de tafel'), do: T('Aim', 'Richten') },
+      { keys: ['Up', 'Down'], touch: T('Drag the Power slider', 'Sleep de schuif Kracht'), do: T('Shot power', 'Stootkracht') },
+      { keys: 'Space', pad: 'A', touch: T('Tap the Shoot button', 'Tik op Stoot'), do: T('Shoot', 'Stoten') },
     ],
     help: T(
       '<p>Pocket all balls of your group (<b>solids</b> 1 to 7 or <b>stripes</b> 9 to 15), then the black 8.</p>'

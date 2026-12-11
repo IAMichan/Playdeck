@@ -295,8 +295,8 @@
     async: false,
     surprise: false, // needs a group: not for 'Surprise me'
     controls: [
-      { keys: ['Space', 'Enter', 'Right'], pad: 'A', do: T('Pass the potato', 'Aardappel doorgeven') },
-      { keys: 'Esc', do: T('Stop the round', 'Ronde stoppen') },
+      { keys: ['Space', 'Enter', 'Right'], pad: 'A', touch: T('Tap Pass!', 'Tik op Geef door!'), do: T('Pass the potato', 'Aardappel doorgeven') },
+      { keys: 'Esc', touch: T('Tap the ×', 'Tik op het kruisje'), do: T('Stop the round', 'Ronde stoppen') },
     ],
     help: T(`<p>A loud party game for 2 to 12 players and one phone. Sit in a circle in the order the players are listed.</p>
       <ul><li>Every round shows a <b>card</b>: a category (<i>something yellow</i>), a first letter or a letter combination (<i>…ER…</i>).</li>

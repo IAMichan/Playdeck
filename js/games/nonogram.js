@@ -443,8 +443,8 @@
     bestLabel: (s) => { const v = s.get('best:10', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Fill the square (or cross it in Cross mode)', 'Vak kleuren (of een kruisje in Kruisje-stand)') },
-      { keys: 'X', pad: 'X', do: T('Put a cross', 'Kruisje zetten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap or drag', 'Tikken of slepen'), do: T('Fill the square (or cross it in Cross mode)', 'Vak kleuren (of een kruisje in Kruisje-stand)') },
+      { keys: 'X', pad: 'X', touch: T('Tap Cross, then a square', 'Tik op Kruisje, dan op een vak'), do: T('Put a cross', 'Kruisje zetten') },
     ],
     help: T(`<p>The numbers tell you how many consecutive squares in that row or column are filled, in that order. There is at least one empty square between two groups.</p>
       <h3>Controls</h3><ul><li>Tap or drag to fill squares.</li><li>Choose <b>Cross</b> to mark squares as empty.</li><li>Every puzzle has one solution that can be found without guessing.</li></ul>

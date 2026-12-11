@@ -274,7 +274,7 @@
         + '<p>In de levels speel je tegen een steeds slimmere computer. Tegen de moeilijke computer telt een gelijkspel vaak ook als gehaald.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place your piece', 'Zet je stuk') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a square', 'Tik op een vak'), do: T('Place your piece', 'Zet je stuk') },
     ],
     players: { min: 2, max: 2 },
     options: [

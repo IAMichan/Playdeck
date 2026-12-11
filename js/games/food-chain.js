@@ -615,10 +615,10 @@
     tune: TUNE,
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T(`Best ${v}`, `Record ${v}`) : null; },
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: 'stick', do: T('Move', 'Bewegen') },
-      { keys: 'E', pad: 'X', do: T("Your animal's power", 'De kracht van je dier') },
-      { keys: 'Space', pad: 'A', do: T('Dash', 'Sprinten') },
-      { keys: 'P', pad: 'Y', do: T('Pause', 'Pauze') },
+      { keys: ['Arrows', 'WASD'], pad: 'stick', touch: T('Hold your finger where to go', 'Houd je vinger waar je heen wilt'), do: T('Move', 'Bewegen') },
+      { keys: 'E', pad: 'X', touch: T('Tap the big round button', 'Tik op de grote ronde knop'), do: T("Your animal's power", 'De kracht van je dier') },
+      { keys: 'Space', pad: 'A', touch: T('Tap Dash', 'Tik op Sprint'), do: T('Dash', 'Sprinten') },
+      { keys: 'P', pad: 'Y', touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
     ],
     levels: {
       count: LV.length,

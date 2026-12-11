@@ -398,11 +398,11 @@
     art: ART,
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move over the points', 'Over de punten bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a checker, then where it goes', 'Kies een steen, dan waar hij heen gaat') },
-      { keys: 'R', pad: 'X', do: T('Roll the dice', 'Dobbelen') },
-      { keys: 'Backspace', pad: 'LB', do: T('Take back a step of this turn', 'Een stap van deze beurt terugnemen') },
-      { keys: 'C', pad: 'Y', do: T('Confirm the move', 'Zet bevestigen') },
-      { keys: 'D', do: T('Offer a double', 'Verdubbeling aanbieden') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a checker, then where it goes', 'Tik op een steen, dan waar hij heen gaat'), do: T('Pick a checker, then where it goes', 'Kies een steen, dan waar hij heen gaat') },
+      { keys: 'R', pad: 'X', touch: T('Tap Roll', 'Tik op Gooi'), do: T('Roll the dice', 'Dobbelen') },
+      { keys: 'Backspace', pad: 'LB', touch: T('Tap Undo', 'Tik op Ongedaan'), do: T('Take back a step of this turn', 'Een stap van deze beurt terugnemen') },
+      { keys: 'C', pad: 'Y', touch: T('Tap Done', 'Tik op Klaar'), do: T('Confirm the move', 'Zet bevestigen') },
+      { keys: 'D', touch: T('Tap Double to …', 'Tik op Verdubbel naar …'), do: T('Offer a double', 'Verdubbeling aanbieden') },
     ],
     help: T(`<p>Both players have fifteen checkers. You move yours around the board towards your <b>home board</b> (the bottom right quarter) and then <b>bear them off</b>. The first to bear off all fifteen wins.</p>
       <ul><li>Roll two dice and move one checker per die, the number of points shown. A <b>double</b> lets you play that number four times.</li>

@@ -136,8 +136,8 @@
     icon,
     art,
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Slide the board', 'Bord schuiven') },
-      { keys: ['Z', 'U', 'Backspace'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', touch: T('Swipe', 'Vegen'), do: T('Slide the board', 'Bord schuiven') },
+      { keys: ['Z', 'U', 'Backspace'], pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(
       `<p>Swipe (or use the arrow keys or WASD) to slide <b>every orb</b> on the board as far as it goes. Two orbs with the same number that bump into each other <b>melt into one</b> with double the value, and those points go on your score.</p>

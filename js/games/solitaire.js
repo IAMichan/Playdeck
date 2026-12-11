@@ -175,9 +175,9 @@
     bestLabel: (rec) => { const v = rec.get('rec:draw=1', null) ?? rec.get('rec:draw=3', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card', 'Kies een kaart') },
-      { keys: 'Enter', pad: 'A', do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
-      { keys: ['Space', 'D'], pad: 'X', do: T('Draw from the stock', 'Van de stapel pakken') },
-      { keys: ['U', 'Ctrl+Z'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the card', 'Tik op de kaart'), do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
+      { keys: ['Space', 'D'], pad: 'X', touch: T('Tap the face-down pile', 'Tik op de dichte stapel'), do: T('Draw from the stock', 'Van de stapel pakken') },
+      { keys: ['U', 'Ctrl+Z'], pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(
       `<p>Move all the cards onto the four piles at the top right, one suit per pile, in order from ace to king.</p>

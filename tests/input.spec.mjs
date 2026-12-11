@@ -121,6 +121,19 @@ test('Escape in a game opens the game menu, Escape again closes it', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('a late redraw of the home screen keeps the focus and the ring', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page, '#/');
+  await page.locator('#app .topbar').waitFor();
+  const before = await page.evaluate(() => { App.input.nav('down'); return document.activeElement.outerHTML.slice(0, 80); });
+  await expect(page.locator('.kb-ring')).toBeVisible();
+  // what the suggestions, the sticker book and your own games do once their file is in
+  await page.evaluate(() => App.shell.render());
+  await expect(page.locator('.kb-ring')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80))).toBe(before);
+  expect(errors).toEqual([]);
+});
+
 test('a controller moves the focus, presses buttons and plays a grid game', async ({ page }) => {
   const errors = watchErrors(page);
   await fakePad(page);
@@ -170,9 +183,17 @@ test('the help shows the controls of a game with keys and controller buttons', a
   await page.getByRole('button', { name: 'How to play' }).click();
   const ctl = page.locator('.modal .ctl-help');
   await expect(ctl).toContainText('Controls');
+  // one tab per device; the help opens on the one in use (Touch on a phone), each shows only its own controls
+  await ctl.getByRole('tab', { name: 'Keyboard' }).click();
   await expect(ctl.locator('kbd').first()).toBeVisible();
   await expect(ctl).toContainText('Place your piece');
   await expect(ctl).toContainText('Game menu');
+  await ctl.getByRole('tab', { name: 'Controller' }).click();
+  await expect(ctl.locator('kbd')).toHaveCount(0);
+  await expect(ctl.locator('.ctl-pad').first()).toBeVisible();
+  await ctl.getByRole('tab', { name: 'Touch' }).click();
+  await expect(ctl).toContainText('Tap a square');
+  await expect(ctl).not.toContainText('Game menu');
   expect(errors).toEqual([]);
 });
 

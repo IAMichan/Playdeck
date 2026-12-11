@@ -296,9 +296,9 @@
     daily: true,
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + App.fmtNum(v) : null; },
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Aim (hold to turn faster)', 'Richten (vasthouden draait sneller)') },
-      { keys: ['Space', 'Enter', 'Up'], pad: 'A', do: T('Shoot', 'Schieten') },
-      { keys: ['X', 'Down'], pad: 'X', do: T('Swap with the next bubble', 'Wisselen met de volgende bel') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Aim (hold to turn faster)', 'Richten (vasthouden draait sneller)') },
+      { keys: ['Space', 'Enter', 'Up'], pad: 'A', touch: T('Let go', 'Loslaten'), do: T('Shoot', 'Schieten') },
+      { keys: ['X', 'Down'], pad: 'X', touch: T('Tap the small bubble', 'Tik op de kleine bel'), do: T('Swap with the next bubble', 'Wisselen met de volgende bel') },
     ],
     help: T(`<p>Shoot bubbles into the field that hangs from the ceiling. Drag (or point) to aim and let go to shoot. Bubbles bounce off the side walls, and the dotted line shows the way.</p>
       <p>Make a group of <b>three or more</b> of the same colour to pop it. Bubbles that no longer hang from the ceiling fall off for bonus points. Pop with several shots in a row for a <b>chain</b> bonus.</p>
