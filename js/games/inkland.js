@@ -356,10 +356,10 @@
     ],
     bestLabel: (rec) => { const v = rec.get('best:land', 0); return v ? T('Best ' + fmtPct(v) + ' of the arena', 'Record ' + fmtPct(v) + ' van de arena') : null; },
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: ['dpad', 'stick'], do: T('Steer', 'Sturen') },
-      { keys: ['Space', 'P'], pad: 'A', do: T('Start and pause', 'Starten en pauzeren') },
-      { keys: 'WASD', do: T('Player 1, together on one device', 'Speler 1, samen op één toestel') },
-      { keys: 'Arrows', do: T('Player 2, together on one device', 'Speler 2, samen op één toestel') },
+      { keys: ['Arrows', 'WASD'], pad: ['dpad', 'stick'], touch: T('Swipe', 'Vegen'), do: T('Steer', 'Sturen') },
+      { keys: ['Space', 'P'], pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start and pause', 'Starten en pauzeren') },
+      { keys: 'WASD', touch: T('Swipe on the left half', 'Vegen op de linkerhelft'), do: T('Player 1, together on one device', 'Speler 1, samen op één toestel') },
+      { keys: 'Arrows', touch: T('Swipe on the right half', 'Vegen op de rechterhelft'), do: T('Player 2, together on one device', 'Speler 2, samen op één toestel') },
     ],
     help: T(`<p>Paint the arena in your colour.</p>
       <ul><li><b>Steer</b> by swiping or with the arrow keys. You never stop moving.</li>

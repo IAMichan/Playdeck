@@ -674,14 +674,14 @@
       '<path d="M35.6 32v6M33.2 36h3.8M33.3 36l2.3-4" fill="none" stroke="#3A78C9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
     bestLabel: (s) => { const v = s.get('best:normal', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Choose a cell', 'Kies een vakje') },
-      { keys: '1-9', do: T('Write a digit', 'Cijfer invullen') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Tap a cell', 'Tik op een vakje'), do: T('Choose a cell', 'Kies een vakje') },
+      { keys: '1-9', touch: T('Tap a digit', 'Tik op een cijfer'), do: T('Write a digit', 'Cijfer invullen') },
       { pad: ['LT', 'RT'], do: T('Choose a digit on the pad', 'Kies een cijfer op het toetsenblok') },
       { pad: 'A', do: T('Write that digit', 'Dat cijfer invullen') },
-      { keys: ['Backspace', '0'], pad: 'X', do: T('Erase', 'Wissen') },
-      { keys: 'N', pad: 'Y', do: T('Notes on or off', 'Notities aan of uit') },
-      { keys: 'C', do: T('Show the combinations', 'Combinaties tonen') },
-      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: ['Backspace', '0'], pad: 'X', touch: T('Tap Erase', 'Tik op Wis'), do: T('Erase', 'Wissen') },
+      { keys: 'N', pad: 'Y', touch: T('Tap Notes', 'Tik op Notities'), do: T('Notes on or off', 'Notities aan of uit') },
+      { keys: 'C', touch: T('Tap Combos', 'Tik op Combi’s'), do: T('Show the combinations', 'Combinaties tonen') },
+      { keys: 'Ctrl+Z', pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(`<p>Fill every white cell with a digit from 1 to 9. The number in a dark cell is a clue: the digits in the run to its <b>right</b> (top number) or <b>below</b> it (bottom number) must add up to it.</p>
       <p>A digit can appear only once in each run. Every puzzle has exactly one solution.</p>
