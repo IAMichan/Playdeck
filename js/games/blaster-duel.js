@@ -69,10 +69,10 @@
     css,
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Move', 'Bewegen') },
-      { keys: ['Space', 'Up'], pad: 'A', do: T('Fire (and start)', 'Schieten (en starten)') },
-      { keys: 'P', pad: 'X', do: T('Pause', 'Pauze') },
-      { keys: ['A', 'D', 'W'], do: T('Second player on this device', 'Tweede speler op dit toestel') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move', 'Bewegen') },
+      { keys: ['Space', 'Up'], pad: 'A', touch: T('Tap', 'Tikken'), do: T('Fire (and start)', 'Schieten (en starten)') },
+      { keys: 'P', pad: 'X', touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
+      { keys: ['A', 'D', 'W'], touch: T('Drag and tap on the top half', 'Slepen en tikken op de bovenste helft'), do: T('Second player on this device', 'Tweede speler op dit toestel') },
     ],
     help: T(`<p>Two screens face each other. Your cannon sits at the bottom of your screen; every shot that leaves the top of your screen drops onto your opponent's screen, and theirs onto yours.</p>
       <ul><li><b>Move</b>: drag left and right, or use the arrow keys.</li><li><b>Shoot</b>: tap, or press Space or the up arrow. You have ${CHARGES} charges that refill slowly.</li><li>Moving while you shoot sends the shot at an angle; shots bounce off the side walls.</li><li>Dodge incoming shots or shoot them down. Every hit costs a life; whoever loses all ${LIVES} first loses.</li></ul>
@@ -427,6 +427,7 @@
       }
 
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (state === 'count') {
           const before = Math.ceil(count);
           count -= dt;

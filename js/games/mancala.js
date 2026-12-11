@@ -203,7 +203,7 @@
     art: ART,
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a pit', 'Kies een kuiltje') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Sow its stones', 'Stenen zaaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a pit', 'Tik op een kuiltje'), do: T('Sow the stones of a pit', 'Stenen van een kuiltje zaaien') },
     ],
     help: T('<p>Each player has the six pits on their side of the board and the store on their right. Tap one of your pits: its seeds are sown one by one, counter-clockwise, into the next pits and your own store (never your opponent\'s store). You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Extra turn</b>: if your last seed lands in your own store, you go again.</li>'

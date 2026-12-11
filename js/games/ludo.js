@@ -234,8 +234,8 @@
     art: ART,
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between the tokens that can go', 'Tussen de pionnen die kunnen bewegen') },
-      { keys: 'Enter', pad: 'A', do: T('Move the token', 'Pion zetten') },
-      { keys: ['R', 'Space'], pad: 'X', do: T('Roll the die', 'Dobbelen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a glowing token', 'Tik op een oplichtende pion'), do: T('Move the token', 'Pion zetten') },
+      { keys: ['R', 'Space'], pad: 'X', touch: T('Tap Roll', 'Tik op Gooi'), do: T('Roll the die', 'Dobbelen') },
     ],
     help: T(`<p>Each player has four tokens in their <b>yard</b>. Take turns rolling the die and race all your tokens once around the board, up your own coloured <b>home column</b> and into the middle. The first to bring all four home wins.</p>
       <ul><li>Roll a <b>6</b> to bring a token out of the yard onto your start square.</li>

@@ -952,9 +952,9 @@
     },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between your elements', 'Tussen je elementen bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick an element', 'Element kiezen') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
-      { keys: 'Esc', do: T('Clear your choice', 'Keuze wissen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap an element', 'Tik op een element'), do: T('Pick an element', 'Element kiezen') },
+      { keys: 'H', pad: 'RB', touch: T('Tap Hint', 'Tik op Hint'), do: T('Hint', 'Hint') },
+      { keys: 'Esc', touch: T('Tap the first slot', 'Tik op het eerste vak'), do: T('Clear your choice', 'Keuze wissen') },
     ],
     help: T(`<p>Start with the four classic elements — <b>Water</b>, <b>Fire</b>, <b>Earth</b> and <b>Air</b> — and combine any two to discover new creations. You can also combine an element with itself!</p>
       <ul><li><b>Tap or click</b> an element to place it in the workbench, then tap a second element to mix them. Tap the result card to keep chaining!</li>
