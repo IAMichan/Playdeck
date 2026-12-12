@@ -279,7 +279,7 @@
     btns.forEach((b, i) => { b.id = 'pf-tab-' + TABS[i][0]; b.setAttribute('aria-controls', 'pf-panel'); });
     const draw = () => {
       body.setAttribute('aria-labelledby', 'pf-tab-' + pfTab);
-      body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()));
+      body.replaceChildren(...(pfTab === 'groups' ? groupsTab(root) : pfTab === 'achievements' ? achTab() : overviewTab()).filter((k) => k != null && k !== false));
     };
     draw();
     S.page(root, T('Profile', 'Profiel'), null, [
