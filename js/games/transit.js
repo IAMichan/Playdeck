@@ -217,6 +217,13 @@
       <li><b>Lijn weghalen</b>: tik op het gekleurde knopje onder de kaart.</li></ul>
       <p>Reizigers stappen zelf over waar lijnen elkaar raken. Wachten er te veel mensen op een station, dan loopt er een rode ring vol. Is die helemaal vol, dan is het spel voorbij.</p>
       <p>Elke week (50 seconden) krijg je een nieuwe lijn of een extra trein. Er komen steeds meer stations bij, dus blijf je netwerk verbeteren.</p>`),
+    controls: [
+      { touch: T('Drag from a station across other stations', 'Sleep van een station over andere stations'), do: T('Draw a line', 'Lijn tekenen') },
+      { touch: T('Drag the round handle at the end of a line', 'Sleep het rondje aan het eind van een lijn'), do: T('Extend a line', 'Lijn verlengen') },
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap its coloured button under the map', 'Tik op het gekleurde knopje onder de kaart'), do: T('Remove a line', 'Lijn weghalen') },
+      { touch: T('Tap the map', 'Tik op de kaart'), do: T('Start or continue after a pause', 'Starten of verder na een pauze') },
+    ],
     achievements: [
       { id: 'd100', name: T('Commuter', 'Forens'), desc: T('Deliver 100 passengers.', 'Breng 100 reizigers weg.'), icon: 'flag', test: (e) => e.score >= 100 },
       { id: 'd300', name: T('Rush hour', 'Spitsuur'), desc: T('Deliver 300 passengers.', 'Breng 300 reizigers weg.'), icon: 'star', test: (e) => e.score >= 300 },

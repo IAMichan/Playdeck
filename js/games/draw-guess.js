@@ -462,6 +462,14 @@
       <li><b>Op twee toestellen</b> (Dichtbij of Online): jullie tekenen om de beurt; de ander typt wat het is. Eén letter fout? Dan zie je dat je dichtbij bent. Staat het andere toestel in een andere taal? Dan zien jullie het woord allebei in je eigen taal, en telt een gok in beide talen.</li>
       <li>Snel geraden levert tot 100 punten op, de tekenaar krijgt er ${DRAWER_PTS} als het woord geraden wordt. Wie na alle rondes de meeste punten heeft, wint.</li>
       <li>Geen letters of cijfers tekenen!</li></ul>`),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap one of the three words', 'Tik op een van de drie woorden'), do: T('Choose a word to draw', 'Kies een woord om te tekenen') },
+      { touch: T('Draw with your finger', 'Teken met je vinger'), do: T('Draw the word', 'Het woord tekenen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Someone guessed it!', 'Tik op Iemand heeft het!'), do: T('Stop the clock when the word is guessed', 'De klok stoppen als het woord geraden is') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap who got it first', 'Tik op wie het als eerste had'), do: T('Give the points to the guesser', 'De punten aan de rader geven') },
+      { keys: 'Enter', touch: T('Type a guess, then Guess', 'Typ een gok, dan op Raad'), do: T('Guess the word on two devices', 'Het woord raden op twee toestellen') },
+    ],
     css,
     create: CREATE,
 

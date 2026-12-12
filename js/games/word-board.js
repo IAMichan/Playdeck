@@ -434,6 +434,15 @@
       + '<h3>Bediening</h3><p>Tik een letter in je rek en dan een vakje, of sleep hem erheen. Tik een neergelegde letter om hem terug te nemen. Met het toetsenbord: ga met de pijltjes naar een vakje en typ een letter; Backspace neemt de laatste terug, Escape alles.</p>'
       + '<p>Samen op één toestel geef je het toestel na je beurt door; je letters blijven verborgen tot je ze zelf toont.</p>'
       + '<p>De taal van de woorden is die van de speler die het potje begint.</p>'),
+    controls: [
+      { keys: 'Arrows', do: T('Choose a square', 'Kies een vakje') },
+      { keys: 'A-Z', touch: T('Tap a letter and a square, or drag it', 'Tik op een letter en een vakje, of sleep hem'), do: T('Place a letter from your rack', 'Een letter uit je rek leggen') },
+      { keys: 'Backspace', touch: T('Tap a placed letter', 'Tik op een neergelegde letter'), do: T('Take back a placed letter', 'Een neergelegde letter terugnemen') },
+      { keys: 'Esc', touch: T('Tap Recall', 'Tik op Terug'), do: T('Take back all placed letters', 'Alle neergelegde letters terugnemen') },
+      { keys: 'Tab', do: T('Move to the buttons and the rack', 'Naar de knoppen en het rek') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Play', 'Tik op Leggen'), do: T('Play your word', 'Je woord leggen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Swap or Pass', 'Tik op Ruilen of Passen'), do: T('Swap letters or skip your turn', 'Letters ruilen of je beurt overslaan') },
+    ],
     achievements: [
       { id: 'fullrack', name: T('Full Rack', 'Volle rek'), desc: T('Play all seven letters in one turn.', 'Leg alle zeven letters in één beurt.'), icon: 'starFill', test: (e) => !!(e.data && e.data.bingos > 0) },
       { id: 'directhit', name: T('Direct Hit', 'Voltreffer'), desc: T('Score 50 points or more in one turn.', 'Scoor 50 punten of meer met één beurt.'), icon: 'bolt', test: (e) => !!(e.data && e.data.top >= 50) },
