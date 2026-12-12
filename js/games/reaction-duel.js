@@ -99,13 +99,16 @@
     { key: 'wait', name: T('Random wait for green', 'Willekeurige wachttijd op groen'), desc: T('Up to how much extra time the light may take to turn green.', 'Tot hoeveel extra tijd het lampje nodig mag hebben om groen te worden.'), min: 0, max: 8000, step: 100, def: 3200, fmt: secs },
     { key: 'foul', name: T('Penalty for a wrong tap', 'Straf voor fout tikken'), desc: T('Points lost for tapping too early or on the wrong one.', 'Punten die je kwijtraakt als je te vroeg of fout tikt.'), min: 0, max: 3, step: 1, def: 1 },
   ];
-  function rdLevel(n) {
-    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
-    const pool = LV_WORLDS[w];
-    const tasks = w === 4 ? pool : pool.slice(0, Math.min(pool.length, 1 + Math.ceil((i + 1) / 3)));
-    const rounds = [5, 6, 6, 7, 8][w] + (i >= 5 ? 1 : 0) + (w === 4 && i >= 8 ? 1 : 0);
-    const need = rounds - (w < 2 && i < 5 ? 2 : 1);
-    const limit = Math.round(([1500, 1200, 1400, 1000, 900][w] - i * [40, 30, 40, 25, 25][w]) / 50) * 50;
+  /* Endless (k): rounds rise from 10 towards 14 and the target time drops from 0.7 towards 0.6 s (a human limit);
+     the task mix rotates through the worlds and the full set. */
+  const LV_ENDLESS = [4, 3, 1, 2, 0].map((w) => LV_WORLDS[w]);
+  function rdLevel(n, k) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, G = App.levels;
+    const pool = k ? G.cycle(k, LV_ENDLESS) : LV_WORLDS[w];
+    const tasks = k || w === 4 ? pool : pool.slice(0, Math.min(pool.length, 1 + Math.ceil((i + 1) / 3)));
+    const rounds = k ? Math.round(G.grow(k, 10, 14, 30)) : [5, 6, 6, 7, 8][w] + (i >= 5 ? 1 : 0) + (w === 4 && i >= 8 ? 1 : 0);
+    const need = rounds - (!k && w < 2 && i < 5 ? 2 : 1);
+    const limit = Math.round((k ? G.grow(k, 700, 575, 40) : [1500, 1200, 1400, 1000, 900][w] - i * [40, 30, 40, 25, 25][w]) / 50) * 50;
     return {
       options: { tasks: tasks.join(','), rounds, need, limit },
       goal: T('Get ' + need + ' of ' + rounds + ' rounds, each within ' + sec(limit) + ' s', 'Haal ' + need + ' van ' + rounds + ' rondes, steeds binnen ' + sec(limit) + ' s'),
@@ -118,7 +121,8 @@
     id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') }, { by: 'IAMichan', date: '2026-12-12', what: T('The result stays on screen when everyone is out.', 'De uitslag blijft staan als iedereen eruit is.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('The result stays on screen when everyone is out.', 'De uitslag blijft staan als iedereen eruit is.') }],
     tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
@@ -147,6 +151,7 @@
     levels: {
       count: 50,
       get: rdLevel,
+      endless: (k, n) => rdLevel(n, k),
       worlds: [[T('Warm-up', 'Opwarmen'), 1], [T('Colours and Shapes', 'Kleuren en vormen'), 11], [T('Counting and Sums', 'Tellen en rekenen'), 21], [T('Arrow Storm', 'Pijlenregen'), 31], [T('Lightning', 'Bliksem'), 41]],
     },
     achievements: [

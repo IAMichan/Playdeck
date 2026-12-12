@@ -50,9 +50,12 @@
 
   // Levels: from four to seven letters, with fewer and fewer guesses and a clock at the end.
   const WORLDS = [[T('Four letters', 'Vier letters'), 1], [T('Five letters', 'Vijf letters'), 11], [T('Six letters', 'Zes letters'), 26], [T('Seven letters', 'Zeven letters'), 41], [T('Masterclass', 'Meesterklasse'), 53]];
-  function levelCfg(n) {
+  /* Endless (k): the four lengths in turn with four tries, the clock falling from 2:30 towards 1:30. Every length has
+     230+ answer words per language and each level's seed picks its own word. */
+  function levelCfg(n, k) {
     let len, tries, time = 0;
-    if (n <= 10) { len = 4; tries = n <= 4 ? 7 : n <= 8 ? 6 : 5; }
+    if (k) { len = App.levels.cycle(k, [5, 6, 7, 4]); tries = 4; time = Math.round(App.levels.grow(k, 150, 90, 40) / 10) * 10; }
+    else if (n <= 10) { len = 4; tries = n <= 4 ? 7 : n <= 8 ? 6 : 5; }
     else if (n <= 25) { len = 5; tries = n <= 15 ? 7 : n <= 21 ? 6 : 5; }
     else if (n <= 40) { len = 6; tries = n <= 30 ? 7 : n <= 36 ? 6 : 5; }
     else if (n <= 52) { len = 7; tries = n <= 45 ? 7 : n <= 49 ? 6 : 5; }
@@ -207,7 +210,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the reveal speed.', 'Zandbak: speel met het aantal pogingen, een klok en het omdraaitempo.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of tries, a clock and the reveal speed.', 'Zandbak: speel met het aantal pogingen, een klok en het omdraaitempo.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { len: 5 },
       seed: 4242,
@@ -247,7 +251,7 @@
       <h3>Varianten</h3><p>Kies boven het bord voor woorden van <b>4</b>, <b>5</b>, <b>6</b> of <b>7 letters</b>. Langere woorden geven meer informatie per poging, maar zijn lastiger te vinden.</p>
       <h3>Levels</h3><p>Zestig levels: van vier naar zeven letters, met steeds minder pogingen. In de meesterklasse loopt ook de klok. Hoe minder pogingen, hoe meer sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: levelCfg, endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     achievements: [
       { id: 'one', name: T('Mind reader', 'Gedachtelezer'), desc: T('Guess a word in one try.', 'Raad een woord in één poging.'), icon: 'bulb', test: (e) => e.win && e.score === 1 },

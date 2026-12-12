@@ -133,8 +133,20 @@
     const start = o.var === 'x01' ? o.start : +o.var;
     return T('Finish ' + start + ' in ' + d + ' darts', 'Gooi ' + start + ' uit in ' + d + ' pijlen') + (o.out === 'double' ? T(' (double out)', ' (dubbel uit)') : '');
   }
-  function dartsLevel(n) {
-    const o = dartsOptions(n), lim = o.limit;
+  /* Endless level k (after 40): the kinds of the fixed levels in turn, a steady or shaky hand, wind rising towards 24 mm,
+     fewer darts (towards 85% of the base limit) and a points target rising towards 125%. */
+  const DARTS_ENDLESS = [HIT(20, 0, 3, 9), CLOCK(10, 24), SCORE(150, 9), HIT(0, 2, 3, 15), X01(60, 9), HIT(25, 0, 2, 12),
+    HIT(0, 3, 2, 12), CLOCK(21, 60), X01(50, 9, 'double'), HIT(19, 0, 4, 12), HIT(25, 2, 1, 12), { var: '301', limit: 36, out: 'double' }];
+  function dartsEndless(k) {
+    const G = App.levels, o = Object.assign({ out: 'single' }, G.cycle(k, DARTS_ENDLESS));
+    if (o.var === 'score') o.need = Math.round(o.need * G.grow(k, 1, 1.25, 40) / 5) * 5;
+    else o.limit = Math.ceil(o.limit * G.grow(k, 1, 0.85, 40));
+    o.aim = k % 3 === 0 ? 'hard' : 'normal';
+    o.wind = Math.round(G.grow(k, 16, 24, 40));
+    return o;
+  }
+  function dartsLevel(n, k) {
+    const o = k ? dartsEndless(k) : dartsOptions(n), lim = o.limit;
     const extra = o.wind ? T(' · wind', ' · wind') : '';
     if (o.var === 'score') {
       // every dart is thrown: the stars go by the points
@@ -170,8 +182,9 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the wobble, the scatter, the computer\'s aim and the number of darts.', 'Zandbak: speel met het wiebelen, de spreiding, het mikken van de computer en het aantal pijlen.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: hit set targets, score points, go around the clock and finish within a number of darts, with a shaky hand or in the wind.', '40 levels in vier werelden: raak vaste doelen, gooi punten, ga de klok rond en gooi uit binnen een aantal pijlen, met een wiebelige hand of in de wind.') }],
-    levels: { count: 40, get: dartsLevel, worlds: DARTS_WORLDS },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: hit set targets, score points, go around the clock and finish within a number of darts, with a shaky hand or in the wind.', '40 levels in vier werelden: raak vaste doelen, gooi punten, ga de klok rond en gooi uit binnen een aantal pijlen, met een wiebelige hand of in de wind.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+    levels: { count: 40, get: (n) => dartsLevel(n), endless: (k, n) => dartsLevel(n, k), worlds: DARTS_WORLDS },
     tune: TUNE,
     name: T('Darts', 'Darts'),
     cat: 'arcade',

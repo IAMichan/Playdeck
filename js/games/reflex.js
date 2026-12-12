@@ -65,11 +65,19 @@
 
   /* 60 levels: reach a target average. Later with distractors, colour picking, targets in a grid, and at the end stop signs
      and several targets at once. */
-  function rfLevel(n) {
+  /* Endless level k (after 60): every variant in turn, more rounds and a sharper target every time. The targets rise
+     towards a human limit (FLOOR), never past it, so the levels get harder without becoming impossible. */
+  const START = { classic: 400, color: 470, grid: 560, nogo: 430, multi: 800 }, FLOOR = { classic: 300, color: 360, grid: 430, nogo: 340, multi: 620 };
+  function rfLevel(n, k) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { var: 'classic', rounds: 3 + Math.min(4, Math.floor(i / 2)), decoys: 0 };
     let t;
-    if (w === 0) t = 600 - i * 22;
+    if (k) {
+      const G = App.levels;
+      o.var = G.cycle(k, ['classic', 'color', 'grid', 'nogo', 'multi']);
+      o.rounds = Math.round(G.grow(k, 6, 10, 30)); o.decoys = o.var === 'nogo' || o.var === 'multi' ? (k > 20 ? 1 : 0) : 2;
+      t = G.grow(k, START[o.var], FLOOR[o.var], 35);
+    } else if (w === 0) t = 600 - i * 22;
     else if (w === 1) { o.decoys = 1 + Math.floor(i / 4); t = 560 - i * 18; }
     else if (w === 2) { o.var = 'color'; o.decoys = 2 + Math.floor(i / 4); t = 640 - i * 18; }
     else if (w === 3) { o.var = 'grid'; o.decoys = i < 5 ? 0 : 1; t = 760 - i * 22; }
@@ -90,7 +98,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('New variants Stop signs (don\'t tap when it says stop) and Multi targets (tap every green light), a reaction streak and ten new levels in the world Stop and Go.', 'Nieuwe varianten Stopborden (niet tikken bij stop) en Meerdere doelen (tik alle groene lampjes), een reactiereeks en tien nieuwe levels in de wereld Stop en ga.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A decoy from an earlier round no longer lights up in the next one.', 'Een afleider uit een vorige ronde licht niet meer op in de volgende.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('New variants Stop signs (don\'t tap when it says stop) and Multi targets (tap every green light), a reaction streak and ten new levels in the world Stop and Go.', 'Nieuwe varianten Stopborden (niet tikken bij stop) en Meerdere doelen (tik alle groene lampjes), een reactiereeks en tien nieuwe levels in de wereld Stop en ga.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A decoy from an earlier round no longer lights up in the next one.', 'Een afleider uit een vorige ronde licht niet meer op in de volgende.') }],
     tune: TUNE,
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
@@ -117,6 +126,7 @@
     levels: {
       count: 60,
       get: rfLevel,
+      endless: (k, n) => rfLevel(n, k),
       worlds: [[T('Waking Up', 'Wakker worden'), 1], [T('Distraction', 'Afleiding'), 11], [T('Colour Expert', 'Kleurenkenner'), 21], [T('Target Seeker', 'Doelzoeker'), 31], [T('Reflex King', 'Reflexkoning'), 41], [T('Stop and Go', 'Stop en ga'), 51]],
     },
     achievements: [

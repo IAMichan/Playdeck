@@ -37,15 +37,20 @@
   App.tableTennisRules = { server, won, GOAL };
   const AI = { easy: { speed: 210, err: 46, react: 0.5 }, normal: { speed: 320, err: 24, react: 0.75 }, hard: { speed: 470, err: 8, react: 1 } };
 
-  /* 50 levels: an ever better computer, longer matches and later two balls, a fast ball or shrinking paddles. */
-  function ttLevel(n) {
-    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, f = (n - 1) / 49;
-    const o = {
+  /* 50 levels: an ever better computer, longer matches and later two balls, a fast ball or shrinking paddles.
+     Endless (k): the computer's speed rises from 540 towards 620 and its mistakes shrink from 6 towards 4 px, matches
+     grow from 9 towards 13 points; the variants rotate. */
+  function ttLevel(n, k) {
+    const w = Math.floor((n - 1) / 10), i = (n - 1) % 10, f = (n - 1) / 49, G = App.levels;
+    const o = k ? {
+      aiSpeed: Math.round(G.grow(k, 540, 620, 30)), aiErr: Math.round(G.grow(k, 6, 4, 30)), aiReact: 1,
+      goal: Math.round(G.grow(k, 9, 13, 30)), var: G.cycle(k, ['classic', 'fast', 'two', 'shrink']),
+    } : {
       aiSpeed: Math.round(180 + f * 360), aiErr: Math.round(50 - f * 44), aiReact: Math.round((0.45 + f * 0.55) * 100) / 100,
       goal: [3, 3, 4, 4, 5, 5, 5, 6, 6, 7][i] + (w >= 3 ? 2 : w >= 1 ? 1 : 0),
       var: ['classic', 'fast', 'two', 'shrink', ['classic', 'two', 'fast', 'shrink', 'two'][i % 5]][w],
     };
-    if (w === 0) o.var = 'classic';
+    if (w === 0 && !k) o.var = 'classic';
     const third = Math.floor(o.goal / 3);
     const names = { classic: '', fast: T(', fast ball', ', snelle bal'), two: T(', two balls', ', twee ballen'), shrink: T(', shrinking bats', ', krimpende batjes') };
     return {
@@ -58,7 +63,8 @@
   App.register({
     id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official scoring: games to 11, win by 2, the serve changes every 2 points.', 'Officiële telling: games tot 11, winnen met 2 punten verschil, de service wisselt om de 2 punten.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official scoring: games to 11, win by 2, the serve changes every 2 points.', 'Officiële telling: games tot 11, winnen met 2 punten verschil, de service wisselt om de 2 punten.') }],
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
@@ -85,6 +91,7 @@
     levels: {
       count: 50,
       get: ttLevel,
+      endless: (k, n) => ttLevel(n, k),
       worlds: [[T('Attic', 'Zolder'), 1, 'attic'], [T('Community Centre', 'Buurthuis'), 11, 'hall'], [T('Club Championship', 'Clubkampioenschap'), 21, 'club'], [T('Regional', 'Regio'), 31, 'region'], [T('National', 'Nationaal'), 41, 'arena']],
     },
     achievements: [
