@@ -489,9 +489,9 @@
       + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat niemand elkaars stenen ziet.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between tiles and buttons', 'Ga naar stenen en knoppen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a tile or put the picked tiles on a set', 'Kies een steen of leg de gekozen stenen bij een combinatie') },
-      { keys: 'N', pad: 'X', do: T('New set from the picked tiles', 'Nieuwe combinatie met de gekozen stenen') },
-      { keys: 'E', pad: 'Y', do: T('Done, or draw a tile', 'Klaar, of pak een steen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a tile, then + on a set', 'Tik op een steen en dan op +'), do: T('Pick a tile or put the picked tiles on a set', 'Kies een steen of leg de gekozen stenen bij een combinatie') },
+      { keys: 'N', pad: 'X', touch: T('Tap + New set', 'Tik op + Nieuwe combinatie'), do: T('New set from the picked tiles', 'Nieuwe combinatie met de gekozen stenen') },
+      { keys: 'E', pad: 'Y', touch: T('Tap Done or Draw a tile', 'Tik op Klaar of Pak een steen'), do: T('Done, or draw a tile', 'Klaar, of pak een steen') },
     ],
     players: { min: 2, max: 4 },
     options: [

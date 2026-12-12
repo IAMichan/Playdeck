@@ -382,9 +382,9 @@
     setup: true,
     async: false,
     controls: [
-      { keys: ['Down', 'Space'], pad: 'A', do: T('Correct', 'Goed') },
-      { keys: ['Up', 'Backspace'], pad: 'X', do: T('Pass', 'Overslaan') },
-      { keys: 'Esc', do: T('End the round', 'Ronde beëindigen') },
+      { keys: ['Down', 'Space'], pad: 'A', touch: T('Tilt down or tap Correct', 'Kantel omlaag of tik op Goed'), do: T('Correct', 'Goed') },
+      { keys: ['Up', 'Backspace'], pad: 'X', touch: T('Tilt up or tap Pass', 'Kantel omhoog of tik op Pas'), do: T('Pass', 'Overslaan') },
+      { keys: 'Esc', touch: T('Tap the X button', 'Tik op het kruisje'), do: T('End the round', 'Ronde beëindigen') },
     ],
     help: T(`<p>A party game for one phone. Hold it against your forehead with the screen facing the others, so you can't see the word but they can.</p>
       <ul><li>The others give hints: describe it, act it out, hum it. Don't say the word itself!</li>

@@ -93,6 +93,9 @@ self.PLAYDECK_GAMES = [
   'estimate',
   'timeline',
   'higher-lower',
+  'color-sort',
+  'rooftop-run',
   'pyramid',
+  'spiral-bounce',
   'rope-rider',
 ];

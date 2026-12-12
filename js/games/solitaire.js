@@ -44,7 +44,7 @@
   .sl-felt { width: min(100%, 664px); padding: 12px; border-radius: 18px; border: 8px solid var(--p-wood-d);
     background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.08), transparent 70%), radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-felt);
     box-shadow: 0 0 0 2px var(--ill-ink), inset 0 0 0 2px var(--ill-ink), inset 0 4px 0 2px rgba(0,0,0,.18), 0 6px 0 2px var(--ill-shadow); }
-  .sl { --gap: clamp(4px, 1.2vw, 10px); --sl-face: #FFFCF3; --sl-black: #231F2A; --sl-red: var(--p-red); position: relative; width: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .sl { --gap: clamp(4px, 1.2vw, 10px); --sl-face: #FFFCF3; --sl-black: #231F2A; --sl-red: var(--p-red); position: relative; isolation: isolate; width: 100%; user-select: none; -webkit-user-select: none; touch-action: none; }
   .sl-slot { position: absolute; border-radius: calc(var(--cw) * .1); border: 2px dashed rgba(246, 235, 211, .35); background: rgba(0,0,0,.1); display: grid; place-items: center; color: rgba(246, 235, 211, .45); font-size: calc(var(--cw) * .4); font-weight: 800; }
   .sl-slot svg { width: 42%; height: 42%; }
   .sl-slot.stock { cursor: pointer; color: var(--p-cream); }
@@ -154,7 +154,7 @@
   App.register({
     id: 'solitaire', name: T('Solitaire', 'Patience'), cat: 'cards',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the passes through the pile, an open deal and the Vegas points.', 'Zandbak: speel met het aantal keren door de stapel, open delen en de Vegas-punten.') }, { by: 'IAMichan', date: '2026-12-11', what: T('The cards no longer show through the game menu and dialogs.', 'De kaarten schijnen niet meer door het spelmenu en vensters heen.') }],
     tutorial: {
       options: { kind: 'klondike', draw: 1 },
       seed: 2026,
@@ -175,9 +175,9 @@
     bestLabel: (rec) => { const v = rec.get('rec:draw=1', null) ?? rec.get('rec:draw=3', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card', 'Kies een kaart') },
-      { keys: 'Enter', pad: 'A', do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
-      { keys: ['Space', 'D'], pad: 'X', do: T('Draw from the stock', 'Van de stapel pakken') },
-      { keys: ['U', 'Ctrl+Z'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the card', 'Tik op de kaart'), do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
+      { keys: ['Space', 'D'], pad: 'X', touch: T('Tap the face-down pile', 'Tik op de dichte stapel'), do: T('Draw from the stock', 'Van de stapel pakken') },
+      { keys: ['U', 'Ctrl+Z'], pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(
       `<p>Move all the cards onto the four piles at the top right, one suit per pile, in order from ace to king.</p>

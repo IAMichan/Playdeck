@@ -43,11 +43,18 @@
     // The game name is the button; its ::after stretches over the whole card (css/app.css .card-link).
     return h('div', { class: 'card', style: { animationDelay: Math.min(i * 18, 300) + 'ms' } },
       favBtn,
-      g.badge ? h('span', { class: 'badge' }, g.badge) : null,
+      badge(g, meta),
       S.gameIcon(g),
       h('div', null, h('h3', null, h('button', { class: 'card-link', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) }, g.name)), h('p', null, g.desc)),
       h('div', { class: 'meta' }, metaLine, S.gameVoteMini ? S.gameVoteMini(g) : null)); // what players think (js/shell/votes.js)
   }
+  /** A game's badge. 'New' only shows until this player has played the game: after that it is no news to them
+      (other badges, such as a pack's or a built game's, always show). */
+  const badge = (g, meta) => {
+    if (!g.badge) return null;
+    const m = g.badge === T('New', 'Nieuw') ? (meta || S.meta.all())[g.id] : null;
+    return m && m.plays ? null : h('span', { class: 'badge' }, g.badge);
+  };
   /** Filter values ('all', 'favs', category keys) stay internal; this is the displayed text. */
   const chipLabel = (c) => (c === 'all' ? T('All', 'Alles') : c === 'favs' ? T('Favourites', 'Favorieten') : c === 'party' ? T('Party', 'Feest') : c === 'liked' ? T('Most liked', 'Meest geliefd') : App.catLabel(c));
   /** Games enough players voted on (js/shell/votes.js), the most liked first: the 'Most liked' chip. */
@@ -76,13 +83,13 @@
   function suggestCard(pick) {
     const g = pick.game;
     // the game's own illustration only when its file is already in: the home screen loads no game files for it
-    const art = h('div', { class: 'f-art' }, (App.loaded(g) && typeof g.preview === 'function' && safe(g.preview)) || S.gameIcon(g));
+    const art = h('div', { class: 'f-art', style: { '--f-c': `var(--c-${g.cat})` } }, (App.loaded(g) && typeof g.preview === 'function' && safe(g.preview)) || S.gameIcon(g));
     return h('button', { class: 'feature suggest', dataset: { warm: g.id }, onclick: () => { S.suggest.opened(g.id); S.go('#/' + g.id); } },
       h('div', { class: 'f-body' },
         h('small', { class: 'f-kicker' }, pick.because ? T('You might like this too', 'Misschien vind je deze ook leuk') : T('Try this one', 'Probeer deze eens')),
         h('div', { class: 'f-tags' },
           catTag(g.cat),
-          g.badge ? h('span', { class: 'badge' }, g.badge) : null),
+          badge(g)),
         h('h3', null, g.name),
         h('p', null, g.desc),
         pick.because ? h('small', { class: 'f-why' }, T(`Because you played ${pick.because.name}`, `Omdat je ${pick.because.name} speelde`)) : null,
@@ -93,7 +100,7 @@
   /** A game as an illustrated tile with its name, for the shelves. */
   const tile = (g, sub) => h('button', { class: 'tile', dataset: { warm: g.id }, onclick: () => S.go('#/' + g.id) },
     S.gameIcon(g), h('b', null, g.name), sub ? h('small', null, sub) : null,
-    g.badge ? h('span', { class: 'badge' }, g.badge) : null);
+    badge(g));
   /** Heading of a home section, with an optional link or button on the right. */
   const head = (title, side) => h('div', { class: 'section-h' }, h('h2', null, title), side || null);
   const more = (label, onclick) => h('button', { class: 'linkish more', onclick }, label, icon('arrowR'));

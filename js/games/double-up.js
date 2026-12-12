@@ -105,8 +105,8 @@
       { id: 'noundo', name: T('No way back', 'Geen weg terug'), desc: T('Make 2048 on 4×4 without using undo.', 'Maak 2048 op 4×4 zonder ongedaan maken.'), icon: 'flame', test: (e) => e.data && e.data.n === 4 && e.data.top >= 2048 && e.data.undos === 0 },
     ],
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Slide the tiles', 'Tegels schuiven') },
-      { keys: ['U', 'Backspace'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', touch: T('Swipe', 'Vegen'), do: T('Slide the tiles', 'Tegels schuiven') },
+      { keys: ['U', 'Backspace'], pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(`<p>Swipe or use the arrow keys to slide all the tiles at once. Two equal tiles that bump into each other become one tile with double the value, and you score that value in points.</p>
       <p>After every move a new tile appears (usually a 2, sometimes a 4). Reach the <b>2048</b> tile, or keep playing for the highest score you can. The game is over when no move is possible.</p>
