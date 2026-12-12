@@ -23,7 +23,7 @@ const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').repla
 export function also(g) {
   const out = [];
   if (g.daily) out.push('daily');
-  if (g.levels) out.push(`${g.levels} levels`);
+  if (g.levels) out.push(g.endless ? `${g.levels} levels + endless` : `${g.levels} levels`);
   if (!g.board && g.players && g.players.max > 1) out.push(`${range(g.players.min, g.players.max)} players`);
   if (g.multiplayer && g.multiplayer.devicesOnly) out.push(`${range(g.multiplayer.min || 2, g.multiplayer.max || 6)} devices`);
   if (g.computer) out.push('vs computer');
@@ -53,8 +53,9 @@ export function renderReadme(text) {
   sub(/(work offline: )\d+( puzzle, word)/, `$1${n}$2`);
   sub(/\*\*\d+ games in \w+ categories\*\*/, `**${n} games in ${WORDS[nCats] || nCats} categories**`);
   sub(/(the same puzzle for everyone each day \()\d+( games\))/, `$1${daily}$2`);
-  sub(/(\*\*Levels\*\*: over )[\d,]+( fixed levels with stars and unlocking, in )\d+( games)/,
-    `$1${(Math.floor(levels / 100) * 100).toLocaleString('en')}$2${withLevels.length}$3`);
+  const endless = withLevels.filter((g) => g.endless).length;
+  sub(/(\*\*Levels\*\*: over )[\d,]+( fixed levels with stars and unlocking, in )\d+( games)(, then endless levels that keep getting harder in \d+ of them)?/,
+    `$1${(Math.floor(levels / 100) * 100).toLocaleString('en')}$2${withLevels.length}$3` + (endless ? `, then endless levels that keep getting harder in ${endless} of them` : ''));
   sub(/(build puzzles, levels and maps in )\d+( games)/, `$1${make}$2`);
   const a = text.indexOf(START), b = text.indexOf(END);
   if (a >= 0 && b > a) text = text.slice(0, a + START.length) + '\n\n' + tables + '\n' + text.slice(b);

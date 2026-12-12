@@ -99,7 +99,7 @@ function facts(L, g) {
     [t(L, 'Nearby and Online', 'Dichtbij en Online'), together],
     [t(L, 'At your pace (take turns over days)', 'Op je gemak (om de beurt, over dagen)'), g.async ? yes : no],
     [t(L, 'Daily challenge', 'Dagelijkse uitdaging'), g.daily ? yes : no],
-    [t(L, 'Levels', 'Levels'), g.levels ? t(L, `${g.levels} levels with stars`, `${g.levels} levels met sterren`) : no],
+    [t(L, 'Levels', 'Levels'), g.levels ? (g.endless ? t(L, `${g.levels} levels with stars, then endless levels that keep getting harder`, `${g.levels} levels met sterren, daarna eindeloze levels die steeds moeilijker worden`) : t(L, `${g.levels} levels with stars`, `${g.levels} levels met sterren`)) : no],
     [t(L, 'Duels via link or QR code', 'Duels via link of QR-code'), g.duel ? yes : no],
     [t(L, 'Achievements', 'Prestaties'), g.achievements.length ? String(g.achievements.length) : no],
     [t(L, 'Works offline', 'Werkt offline'), net ? t(L, 'Yes (Online play needs internet)', 'Ja (Online spelen heeft internet nodig)') : yes],
@@ -126,7 +126,7 @@ export function gameDescription(L, g) {
   const n = playerCount(g);
   const feats = [];
   if (g.computer) feats.push(t(L, 'a computer opponent', 'een computertegenstander'));
-  if (g.levels) feats.push(t(L, `${g.levels} levels`, `${g.levels} levels`));
+  if (g.levels) feats.push(g.endless ? t(L, 'endless levels', 'eindeloze levels') : t(L, `${g.levels} levels`, `${g.levels} levels`));
   if (g.daily) feats.push(t(L, 'a daily challenge', 'een dagelijkse uitdaging'));
   if (g.net) feats.push(g.net.nearbyOnly ? t(L, 'Nearby play', 'spelen via Dichtbij') : t(L, 'Nearby and Online play', 'spelen via Dichtbij en Online'));
   else if (n.max > 1) feats.push(t(L, `${range(n.min, n.max)} players`, `${range(n.min, n.max)} spelers`));

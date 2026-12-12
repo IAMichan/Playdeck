@@ -247,6 +247,29 @@ levels: {
 }
 ```
 
+**Endless levels.** Add `endless(k, n)` and the levels never run out: after the `count` fixed levels, level `count + k`
+comes from `endless(k, n)` (same shape as `get`). Generate it from `k` alone, so it is the same for everyone, and make
+it a little harder as `k` grows, without a last level and without becoming impossible:
+
+```js
+levels: {
+  count: 60, get: snakeLevel,
+  endless: (k, n) => ({                                         // k = 1, 2, 3 … after level 60
+    options: {
+      var: App.levels.cycle(k, ['gold', 'portal', 'shrink']),  // variety: a rotation of variants
+      speed: Math.round(App.levels.grow(k, 4, 8, 25)),          // from 4, rising towards 8 (halfway after 25 levels)
+    },
+    goal: …, stars: …,
+  }),
+}
+```
+
+`App.levels.grow(k, from, to, half)` rises from `from` towards `to` and never reaches it, so a number keeps going up
+but stays playable; `App.levels.cycle(k, list)` rotates variants and `App.levels.tier(k, size)` counts rings of `size`
+levels (a boss every ring, for example). The level map shows the fixed worlds, then chapters of ten endless levels
+(*Endless 1*, *Endless 2* …, the last few only). Every game with its own levels has them except Mini Golf, Little Bot,
+Alchemy, Chess Puzzles, Ricochet and Blob Arena, whose levels are hand-made; board games keep their 30 standard levels.
+
 In a level `ctx.mode === 'level'`, `ctx.session.level` is the number, and `ctx.rng` and the options are fixed, so level
 n is the same for everyone. Board games get 30 standard levels against an ever stronger computer unless they pass their
 own `levels` (or `levels: false`).

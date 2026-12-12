@@ -31,6 +31,18 @@
     [7, 'normal'], [6, 'hard'], [8, 'easy'], [7, 'hard'], [8, 'normal'], [9, 'easy'],
     [8, 'hard'], [9, 'normal'], [10, 'easy'], [9, 'hard'], [10, 'normal'], [10, 'hard']];
   const par = (goal, lv) => Math.ceil((2 ** goal / AVG[lv]) * 2);
+  /* Endless (k): a sun or a ringed giant, mostly on hard, within a drop limit that falls from 2× towards 1.4× the
+     three-star par (so three stars always stay within the limit); two stars halfway between par and the limit. */
+  const LV_END = [[10, 'hard'], [9, 'hard'], [10, 'normal']];
+  function pdEndless(k) {
+    const [goal, lv] = App.levels.cycle(k, LV_END), p = par(goal, lv), max = Math.ceil(p * App.levels.grow(k, 2, 1.4, 30)), p2 = Math.round((p + max) / 2);
+    return {
+      options: { level: lv, goal, max }, goal: goalText(goal) + T(' within ' + max + ' drops', ' binnen ' + max + ' worpen'),
+      pass: (res) => !!res.win && !!res.data && res.data.drops <= max,
+      stars: (res) => { const d = res.data ? res.data.drops : Infinity; return d <= p ? 3 : d <= p2 ? 2 : 1; },
+      starsText: T('Stars: 3★ within ' + p + ' drops · 2★ within ' + p2, 'Sterren: 3★ binnen ' + p + ' worpen · 2★ binnen ' + p2),
+    };
+  }
 
   /* Sandbox values (docs/game-contract.md), tested at both ends. Gravity, bounce, friction, cooldown and danger time
      are read where they are used; the jar width is read once. Even at 3000 px/s² the speed cap keeps every substep
@@ -191,6 +203,7 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-10',
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     badge: T('New', 'Nieuw'),
     desc: T('Drop space pebbles into a jar and melt them together into moons, planets and finally a sun.', 'Laat ruimtekiezels in een pot vallen en smelt ze samen tot manen, planeten en uiteindelijk een zon.'),
     tags: 'planets merge drop physics space jar sun moon stars planeten samensmelten vallen ruimte pot zon maan sterren',
@@ -225,6 +238,7 @@
         const [goal, lv] = LV[n - 1] || LV[0], p = par(goal, lv);
         return { options: { level: lv, goal }, goal: goalText(goal), stars: (res) => { const d = res.data ? res.data.drops : Infinity; return d <= p ? 3 : d <= p * 1.5 ? 2 : 1; } };
       },
+      endless: (k) => pdEndless(k),
     },
     css,
     tune: TUNE,
@@ -235,6 +249,7 @@
       if (!DIFF[lvl]) lvl = 'normal';
       const D = DIFF[lvl];
       const goal = Math.max(0, Math.min(TOP, Math.round(+ctx.option('goal', 0) || 0)));
+      const maxDrops = goal ? Math.max(0, Math.round(+ctx.option('max', 0) || 0)) : 0; // endless levels: a drop limit
       const jw = Math.round(ctx.tune('width') * D.jar), L = (W - jw) / 2, R = L + jw;
       const bestKey = lvl === 'normal' ? 'score' : 'score:' + lvl;
       const best = ctx.best(bestKey) || 0;
@@ -244,7 +259,8 @@
       const bar = ctx.bar([{ key: 'p', label: T('Points', 'Punten'), value: 0, hl: true },
         goal ? null : { key: 'b', label: T('Best', 'Record'), value: best || '–' },
         { key: 'd', label: T('Dropped', 'Losgelaten'), value: 0 },
-        goal ? { key: 's', label: T('3 stars', '3 sterren'), value: '≤ ' + par(goal, lvl) } : null]);
+        goal ? { key: 's', label: T('3 stars', '3 sterren'), value: '≤ ' + par(goal, lvl) } : null,
+        maxDrops ? { key: 'm', label: T('Limit', 'Limiet'), value: maxDrops } : null]);
       root.appendChild(bar);
       if (!ctx.locked || 'level' in ctx.session.options) root.appendChild(h('div', { class: 'g-row' }, ctx.optionSeg('level', [['easy', T('Easy', 'Makkelijk')], ['normal', T('Normal', 'Normaal')], ['hard', T('Hard', 'Moeilijk')]], 'normal')));
       const { wrap, cv, g, pt } = ctx.canvas(W, H);
@@ -330,6 +346,7 @@
 
       function drop() {
         if (state !== 'play' || cur < 0) return;
+        if (maxDrops && drops >= maxDrops) return endGame(false, true);
         const r = STAGES[cur].r;
         const x = Math.max(L + r + 0.5, Math.min(R - r - 0.5, aimX));
         addBody(cur, x, dropY(r), 0, 40);
@@ -496,7 +513,7 @@
         } else { dangerT = 0; tick = 0; }
       }
 
-      function endGame(win) {
+      function endGame(win, out) {
         if (state !== 'play') return;
         state = win ? 'won' : 'over';
         const score = points, name = STAGES[Math.max(0, maxStage)].name;
@@ -508,7 +525,7 @@
           win: win ? true : goal ? false : score > 0 ? true : undefined,
           score,
           data: { maxStage, bestChain, novas, drops, merges },
-          title: win ? T('Goal reached', 'Doel gehaald') : score > best && best && !goal ? T('New best', 'Nieuw record') : T('The jar is full', 'De pot is vol'),
+          title: win ? T('Goal reached', 'Doel gehaald') : score > best && best && !goal ? T('New best', 'Nieuw record') : out ? T('Out of drops', 'Geen worpen meer') : T('The jar is full', 'De pot is vol'),
           text: win ? T('You made ' + aEn(STAGES[goal].en) + ' in ' + drops + ' drops.', 'Je maakte een ' + STAGES[goal].nl.toLowerCase() + ' met ' + drops + ' hemellichamen.')
             : T('You scored ' + score + ' points. Your biggest body: ' + name + '.', 'Je haalde ' + score + ' punten. Je grootste hemellichaam: ' + name + '.'),
           stats,

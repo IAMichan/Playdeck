@@ -39,8 +39,20 @@
     // Space
     { k: 'h', t: 25, sp: 1.15 }, { k: 's', t: 5 }, { k: 'pt', t: 60, pw: 1, sp: 1.1 }, { k: 'h', t: 30, b: 130 }, { k: 'p', t: 8, sp: 1.2 }, { k: 'g', t: 4, pw: 1, sp: 1.15 }, { k: 'h', t: 35, sp: 1.25 }, { k: 's', t: 6, sp: 1.2 }, { k: 'h', t: 45, pw: 1, sp: 1.3 },
   ];
-  function tsLevel(n) {
-    const L = LV[n - 1] || LV[0], t = L.t;
+  /* Endless level k (after 36): the five goals in turn, power blocks on every other level and for golden blocks and
+     points, blocks rising towards 1.4× speed, a base narrowing towards 110 on every third level, and targets rising
+     towards 60 floors, 12 perfects, 8 in a row, 6 golden blocks or 90 points. */
+  function tsEndless(k) {
+    const G = App.levels, up = (a, b) => Math.round(G.grow(k, a, b, 40));
+    const kind = G.cycle(k, ['h', 's', 'pt', 'p', 'g', 'h']);
+    const t = { h: up(30, 60), p: up(8, 12), s: up(5, 8), g: up(4, 6), pt: up(55, 90) }[kind];
+    const L = { k: kind, t, sp: Math.round(G.grow(k, 1.15, 1.4, 40) * 100) / 100 };
+    if (kind === 'g' || kind === 'pt' || k % 2 === 0) L.pw = 1;
+    if (k % 3 === 0) L.b = up(150, 110);
+    return L;
+  }
+  function tsLevel(n, k) {
+    const L = k ? tsEndless(k) : LV[n - 1] || LV[0], t = L.t;
     const extra = [L.b ? T('narrow base', 'smalle basis') : '', L.sp ? T('fast', 'snel') : '', L.pw && L.k !== 'g' && L.k !== 'pt' ? T('power blocks', 'powerblokken') : ''].filter(Boolean);
     const goal = {
       h: T('Reach ' + t + ' floors', 'Bouw ' + t + ' verdiepingen'),
@@ -75,7 +87,8 @@
     id: 'tower-stack', name: T('Tower Stack', 'Torenbouwer'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed of the blocks, the margin for a perfect, the growth and the width of the base.', 'Zandbak: speel met de snelheid van de blokken, de marge voor een perfect, de groei en de breedte van de basis.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds, the Power blocks variant (golden, wide and fast blocks, slow motion after a combo) and sky zones from the city to space.', '36 levels in vier werelden, de variant Powerblokken (gouden, brede en snelle blokken, slowmotion na een combo) en luchtzones van de stad tot de ruimte.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('36 levels in four worlds, the Power blocks variant (golden, wide and fast blocks, slow motion after a combo) and sky zones from the city to space.', '36 levels in vier werelden, de variant Powerblokken (gouden, brede en snelle blokken, slowmotion na een combo) en luchtzones van de stad tot de ruimte.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     desc: T('Tap at the right moment and stack your tower to the clouds.', 'Tik op het goede moment en bouw je toren tot in de wolken.'),
     tags: 'toren stapelen timing tik tower stack tap timing blocks',
     daily: true,
@@ -99,7 +112,8 @@
       <p>In de <b>levels</b> bouw je naar een doel: een hoogte, een aantal perfects, gouden blokken of punten.</p>`),
     levels: {
       count: LV.length,
-      get: tsLevel,
+      get: (n) => tsLevel(n),
+      endless: (k, n) => tsLevel(n, k),
       worlds: [[T('City', 'Stad'), 1], [T('Clouds', 'Wolken'), 10], [T('Power Blocks', 'Powerblokken'), 19], [T('Space', 'Ruimte'), 28]],
     },
     achievements: [

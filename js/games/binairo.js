@@ -123,6 +123,30 @@
     return out;
   })();
 
+  function binairoLevel(L) {
+    const options = { size: L.size, extra: L.extra };
+    if (L.limit) options.limit = L.limit;
+    if (L.blind) options.blind = 1;
+    const t3 = L.t3 || Math.round(BASE[L.size] * (1 - L.extra * 0.6)), t2 = t3 * 2;
+    return {
+      options,
+      goal: T('Solve ' + L.size + '×' + L.size + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.blind ? ', with no safety net' : ''),
+        'Los ' + L.size + '×' + L.size + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.blind ? ', zonder vangnet' : '')),
+      stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
+  /* Endless levels (after the fixed 60): mostly 10×10 with no free squares, in a rotation of plain, time race and no
+     safety net, with now and then an 8×8 sprint. The time limits shrink towards 4:00 (10×10) and 2:00 (8×8),
+     the three-star time towards 70% of the fixed levels' one. */
+  function endlessLevel(k) {
+    const G = App.levels, kind = G.cycle(k, ['plain', 'race', 'blind', 'sprint', 'race', 'both']);
+    const size = kind === 'sprint' ? 8 : 10, t3 = Math.round(G.grow(k, BASE[size], BASE[size] * 0.7, 40) / 5) * 5;
+    if (kind === 'sprint') return { size, extra: 0, limit: Math.round(G.grow(k, 170, 120, 30) / 5) * 5, blind: true, t3 };
+    const limit = kind === 'race' || kind === 'both' ? Math.round(G.grow(k, 330, 240, 30) / 5) * 5 : 0;
+    return { size, extra: 0, limit, blind: kind === 'blind' || kind === 'both', t3 };
+  }
+
   /* ---------- Make: a binairo of your own (js/core/creator.js) ----------
      data: { v: 1, n: 4 | 6 | 8 | 10, givens: [n×n of -1 (empty), 0 (open) or 1 (filled)] }
      The check: the givens break no rule, and the solver finds exactly one solution. */
@@ -390,7 +414,8 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
@@ -420,20 +445,8 @@
     create: CREATE,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1];
-        const options = { size: L.size, extra: L.extra };
-        if (L.limit) options.limit = L.limit;
-        if (L.blind) options.blind = 1;
-        const t3 = Math.round(BASE[L.size] * (1 - L.extra * 0.6)), t2 = t3 * 2;
-        return {
-          options,
-          goal: T('Solve ' + L.size + '×' + L.size + (L.limit ? ' within ' + App.fmtTime(L.limit) : '') + (L.blind ? ', with no safety net' : ''),
-            'Los ' + L.size + '×' + L.size + ' op' + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '') + (L.blind ? ', zonder vangnet' : '')),
-          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => binairoLevel(LEVELS[k - 1]),
+      endless: (k) => binairoLevel(endlessLevel(k)),
       worlds: [[T('First circles', 'Eerste rondjes'), 1], [T('Six by six', 'Zes bij zes'), 11], [T('Eight by eight', 'Acht bij acht'), 21], [T('Under pressure', 'Onder druk'), 31], [T('Ten by ten', 'Tien bij tien'), 41], [T('Master', 'Meester'), 51]],
     },
     achievements: [

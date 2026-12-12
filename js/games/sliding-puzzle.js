@@ -321,12 +321,38 @@
     return out;
   })();
 
+  /* Endless levels (after the fixed 60): 5×5 numbers, pictures and colour patterns in turn, shuffled further each time
+     (from 200 towards 800 random moves, a full shuffle), and every fourth a 4×4 race with a move limit that drops from
+     220 towards 180. */
+  function endlessLevel(k) {
+    const G = App.levels, steps = Math.round(G.grow(k, 200, 800, 30) / 10) * 10;
+    if (k % 4 === 0) return { size: 4, steps: 400, kind: 'num', limit: Math.round(G.grow(k, 220, 180, 40)) };
+    if (k % 4 === 2) return { size: 5, steps, kind: 'pic', pic: (k >> 2) % PICS.length };
+    if (k % 4 === 3) return { size: 5, steps, kind: 'col', pat: G.cycle(Math.ceil(k / 4), Object.keys(PATS)) };
+    return { size: 5, steps, kind: 'num' };
+  }
+  function slideLevel(L) {
+    const options = { size: L.size, steps: L.steps, kind: L.kind };
+    if (L.pat) options.pat = L.pat;
+    if (L.pic != null) options.pic = L.pic;
+    if (L.limit) options.limit = L.limit;
+    const t3 = Math.round(Math.min(L.steps, FAIR[L.size]) * 1.25), t2 = Math.round(t3 * 1.6);
+    const what = L.kind === 'pic' ? T('Complete the picture', 'Maak het plaatje heel') : L.kind === 'col' ? T('Recreate the colour pattern', 'Leg het kleurpatroon') : T('Slide into order', 'Schuif op volgorde');
+    return {
+      options,
+      goal: what + T(L.limit ? ' in at most ' + L.limit + ' moves' : ', 3 stars at ≤ ' + t3 + ' moves', L.limit ? ' in hoogstens ' + L.limit + ' zetten' : ', 3 sterren bij ≤ ' + t3 + ' zetten'),
+      pass: (r) => r.win && (!L.limit || r.score <= L.limit),
+      stars: [L.limit || t2 * 3, Math.min(L.limit || 1e9, t2), t3],
+    };
+  }
+
   App.register({
     id: 'sliding-puzzle', name: T('Sliding Puzzle', 'Schuifpuzzel'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how far the puzzle is shuffled and the move limit. The slide speed is under the gear.', 'Zandbak: speel met hoe ver de puzzel geschud is en de zettenlimiet. De schuiftijd staat onder het tandwiel.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how far the puzzle is shuffled and the move limit. The slide speed is under the gear.', 'Zandbak: speel met hoe ver de puzzel geschud is en de zettenlimiet. De schuiftijd staat onder het tandwiel.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Slide the tiles back into order.', 'Schuif de tegels terug op volgorde.'),
     tags: 'vijftien 15 puzzle schuiven fifteen sliding',
@@ -358,21 +384,8 @@
     css,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1];
-        const options = { size: L.size, steps: L.steps, kind: L.kind };
-        if (L.pat) options.pat = L.pat;
-        if (L.pic != null) options.pic = L.pic;
-        if (L.limit) options.limit = L.limit;
-        const t3 = Math.round(Math.min(L.steps, FAIR[L.size]) * 1.25), t2 = Math.round(t3 * 1.6);
-        const what = L.kind === 'pic' ? T('Complete the picture', 'Maak het plaatje heel') : L.kind === 'col' ? T('Recreate the colour pattern', 'Leg het kleurpatroon') : T('Slide into order', 'Schuif op volgorde');
-        return {
-          options,
-          goal: what + T(L.limit ? ' in at most ' + L.limit + ' moves' : ', 3 stars at ≤ ' + t3 + ' moves', L.limit ? ' in hoogstens ' + L.limit + ' zetten' : ', 3 sterren bij ≤ ' + t3 + ' zetten'),
-          pass: (r) => r.win && (!L.limit || r.score <= L.limit),
-          stars: [L.limit || t2 * 3, Math.min(L.limit || 1e9, t2), t3],
-        };
-      },
+      get: (k) => slideLevel(LEVELS[k - 1]),
+      endless: (k) => slideLevel(endlessLevel(k)),
       worlds: [[T('First slides', 'Eerste schuifjes'), 1], [T('Colourful', 'Kleurrijk'), 11], [T('Pictures', 'Plaatjes'), 21], [T('Thrifty sliding', 'Zuinig schuiven'), 31], [T('Patterns', 'Patronen'), 41], [T('Master slider', 'Meesterschuiver'), 51]],
     },
     achievements: [

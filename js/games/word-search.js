@@ -33,9 +33,16 @@
 
   // Levels: bigger grids, more words, diagonal and backwards only, a secret list and finally against the clock.
   const WORLDS = [[T('Warm-up', 'Instap'), 1], [T('Criss-cross', 'Kriskras'), 13], [T('Mirror image', 'Spiegelbeeld'), 25], [T('Secret code', 'Geheimschrift'), 37], [T('Sprint', 'Sprint'), 49]];
-  function levelCfg(n) {
+  /* Endless levels (after the fixed 60): 12×12 and 13×13 grids (the largest the levels use), all directions or only
+     diagonal and backwards, a secret list every other level and a clock every third. The words rise from 12 towards 15
+     and the clock shrinks from 1.4 towards 1.0 times the par time. */
+  function endlessCfg(k) {
+    const G = App.levels;
+    return { size: G.cycle(k, [12, 13, 13]), count: Math.round(G.grow(k, 12, 15.4, 40)), dirs: G.cycle(k, ['all', 'diag', 'all', 'diag', 'fwd']), blind: k % 2 ? 0 : 1, race: k % 3 === 0 ? G.grow(k, 1.4, 1, 30) : 0 };
+  }
+  function levelCfg(n, ek) {
     const w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
-    const o = [
+    const o = ek ? endlessCfg(ek) : [
       { size: k < 6 ? 7 : 8, count: 5 + Math.floor(k / 3), dirs: k < 4 ? 'plus' : 'fwd' },
       { size: k < 6 ? 9 : 10, count: 8 + Math.floor(k / 4), dirs: 'all' },
       { size: k < 6 ? 10 : 11, count: 9 + Math.floor(k / 4), dirs: 'diag' },
@@ -43,7 +50,7 @@
       { size: k < 6 ? 12 : 13, count: 11 + Math.floor(k / 4), dirs: k % 2 ? 'diag' : 'all', blind: k >= 9 ? 1 : 0 },
     ][w];
     const per = (o.blind ? 16 : 10) + (o.dirs === 'diag' ? 4 : 0) + o.size - 8;
-    const time = w === 4 ? Math.round(o.count * per * (1.6 - k * 0.03) / 5) * 5 : 0;
+    const time = ek ? (o.race ? Math.round(o.count * per * o.race / 5) * 5 : 0) : w === 4 ? Math.round(o.count * per * (1.6 - k * 0.03) / 5) * 5 : 0;
     const t3 = o.count * per, t2 = Math.round(t3 * 1.8);
     const options = { size: o.size, count: o.count, dirs: o.dirs, blind: o.blind || 0, time };
     const what = { plus: T('straight', 'recht'), fwd: T('forwards and diagonal', 'vooruit en schuin'), all: T('in all directions', 'in alle richtingen'), diag: T('only diagonal and backwards', 'alleen schuin en achterstevoren') }[o.dirs];
@@ -311,7 +318,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of words, the shortest word and the time race.', 'Zandbak: speel met het aantal woorden, het kortste woord en de tijdrace.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of words, the shortest word and the time race.', 'Zandbak: speel met het aantal woorden, het kortste woord en de tijdrace.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Find all the hidden words around a theme.', 'Vind alle verstopte woorden rond een thema.'),
     tags: 'woordzoeker zoekwoorden puzzel thema word search wordsearch theme',
@@ -342,7 +350,7 @@
       <p>Met 27 thema's, van vogels en bloemen tot ruimte en gereedschap.</p>
       <h3>Levels</h3><p>Zestig levels met grotere rasters, meer woorden, lastigere richtingen en een geheime lijst. Sneller klaar geeft meer sterren.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: (n) => levelCfg(n), endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     achievements: [
       { id: 'fast', name: T('Eagle eye', 'Arendsoog'), desc: T('Find everything in a 10×10 grid within 90 seconds.', 'Vind alles in een 10×10-raster binnen 90 seconden.'), icon: 'bolt', test: (e) => e.win && e.mode !== 'level' && e.options && e.options.size === 10 && e.score <= 90 },

@@ -44,18 +44,35 @@
   const LSEEDS_EN = 'foreign.131.110 factory.115.88 acrobat.100.76 cluster.190.179 compass.102.89 crystal.127.110 courage.111.89 pattern.152.124 auction.126.108 tourist.127.116 bowling.129.108 predict.158.138 percent.105.94 ostrich.113.99 prosper.101.91 version.151.139 venture.105.92 receipt.118.101 against.114.101 message.101.93 gallery.184.166 reality.178.152 produce.152.126 picture.109.88 musical.101.92 setting.143.130 surgeon.179.160 deliver.185.170 promise.185.166 elegant.129.107 perhaps.167.147 release.106.97 trainer.149.129 fitness.105.91 address.102.92 seaside.106.98 vintage.128.104 slipper.149.135 surface.167.149 hearing.128.110 network.120.96 airline.100.89 isolate.173.152 emerald.163.144 pyramid.111.81 costume.123.108 stomach.180.161 hostile.197.177 airport.102.82 convert.147.129 station.111.95 witness.134.119 printer.119.102 twinkle.103.83 endless.103.97 sincere.121.113 caramel.117.102 fortune.133.106 general.188.171 florist.137.121'.split(' ').map((x) => x.split('.'));
   const LS = NL ? LSEEDS : LSEEDS_EN;
   const WORLDS = [[T('Warm-up', 'Opwarmen'), 1], [T('Speed writing', 'Snelschrift'), 13], [T('Long words', 'Lange woorden'), 25], ['Zen', 37], [T('Champion', 'Kampioen'), 49]];
-  function levelCfg(n) {
-    const [seed, max, max4] = LS[n - 1], w = Math.floor((n - 1) / 12), k = (n - 1) % 12;
+  /* Endless levels (after the fixed 60): fresh start words from the big list (stepping through it, so a word only comes
+     back after hundreds of levels), the five level kinds in turn, and a target that rises from where each kind ended in
+     the fixed levels towards a third more (at most 70% of all points). The maximum is counted once per word. */
+  const maxMemo = {};
+  function maxOf(seed) {
+    if (!maxMemo[seed]) {
+      const lm = count(seed), all = words().filter((w) => w.length >= 3 && fits(w, lm)), sum = (min) => all.filter((w) => w.length >= min).reduce((s, w) => s + points(w), 0);
+      maxMemo[seed] = [sum(3), sum(4)];
+    }
+    return maxMemo[seed];
+  }
+  function endlessCfg(k) {
+    const S = NL ? SEEDS : SEEDS_EN, seed = S[(k * 7919) % S.length], [max, max4] = maxOf(seed), G = App.levels;
+    const kind = G.cycle(k, [0, 1, 2, 3, 4]), end = [0.19, 0.2, 0.28, 0.59, 0.35][kind];
+    return [seed, max, max4, kind, G.grow(k, end, Math.min(0.7, end * 1.33), 40)];
+  }
+  function levelCfg(n, ek) {
+    const [seed, max, max4, ew, ef] = ek ? endlessCfg(ek) : LS[n - 1], w = ek ? ew : Math.floor((n - 1) / 12), k = ek ? 11 : (n - 1) % 12;
     let time = TIME, minLen = 3, f, base = +max;
     if (w === 0) f = 0.08 + k * 0.01;
     else if (w === 1) { time = 60; f = 0.1 + k * 0.009; }
     else if (w === 2) { minLen = 4; base = +max4; f = 0.15 + k * 0.012; }
     else if (w === 3) { time = 0; f = 0.35 + k * 0.022; }
     else { time = k < 6 ? 90 : 75; f = 0.22 + k * 0.012; }
+    if (ek) f = ef;
     const target = Math.max(5, Math.round(base * f));
     const goal = T('Score ' + target + ' points' + (time ? ' in ' + time + ' seconds' : ', no time limit') + (minLen > 3 ? ', only words of 4+ letters' : ''),
       'Haal ' + target + ' punten' + (time ? ' in ' + time + ' seconden' : ', zonder tijdslimiet') + (minLen > 3 ? ', alleen woorden vanaf 4 letters' : ''));
-    return { options: { seed, time, minLen, target }, goal, pass: (r) => r.score >= target, stars: [target, Math.round(target * 1.35), Math.round(target * 1.75)] };
+    return { options: { seed, time, minLen, target }, goal, pass: (r) => r.score >= target, stars: [target, Math.round(target * 1.35), Math.round(target * 1.75)].map((t) => (ek ? Math.min(t, base) : t)) };
   }
   const points = (w) => PTS[w.length] + (w.length === 7 ? BONUS : 0);
   const count = (s) => { const m = {}; for (const c of s) m[c] = (m[c] || 0) + 1; return m; };
@@ -242,7 +259,8 @@
     badge: T('New', 'Nieuw'),
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own word puzzles in the editor and share them in the gallery.', 'Maak je eigen woordpuzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time, the shortest word and the full rack bonus.', 'Zandbak: speel met de tijd, het kortste woord en de bonus voor een volle rek.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time, the shortest word and the full rack bonus.', 'Zandbak: speel met de tijd, het kortste woord en de bonus voor een volle rek.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     daily: true,
     score: { unit: 'points', better: 'max' },
@@ -275,7 +293,7 @@
       <li><b>Lang</b>: alleen woorden van vier letters of meer tellen.</li></ul>
       <h3>Levels</h3><p>Zestig levels met vaste letters en een doelscore. Haal het doel voor één ster; ruim erboven voor drie.</p>`),
     css,
-    levels: { count: 60, get: levelCfg, worlds: WORLDS },
+    levels: { count: 60, get: (n) => levelCfg(n), endless: (k, n) => levelCfg(n, k), worlds: WORLDS },
     create: CREATE,
     achievements: [
       { id: 'seven', name: T('Full rack', 'Volle rek'), desc: T('Find the word that uses all seven letters.', 'Vind het woord met alle zeven letters.'), icon: 'starFill', test: (e) => e.data && e.data.seven },
