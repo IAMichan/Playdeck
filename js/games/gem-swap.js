@@ -75,10 +75,23 @@
      or two for thick ice). The last world mixes ice and collecting with fewer moves. */
   const GEM_NAME = [T('diamonds', 'ruiten'), T('circles', 'rondjes'), T('squares', 'vierkantjes'), T('triangles', 'driehoekjes'), T('hexagons', 'zeshoeken'), T('stars', 'sterren')];
   const GEM_NAME1 = [T('Diamonds', 'Ruiten'), T('Circles', 'Rondjes'), T('Squares', 'Vierkantjes'), T('Triangles', 'Driehoekjes'), T('Hexagons', 'Zeshoeken'), T('Stars', 'Sterren')];
+  /* Endless level k (after 40): a score, two kinds to collect, ice, or ice with collecting, in turn. Every level asks a
+     little more in fewer moves, rising towards a limit that still fits the board. */
+  function gemEndless(o, k) {
+    const G = App.levels, r = (a, b, half) => Math.round(G.grow(k, a, b, half || 30)), a = (k * 5) % 6, b = (k * 5 + 3) % 6;
+    o.kinds = 6;
+    switch ((k - 1) % 4) {
+      case 0: o.moves = r(20, 14); o.score = Math.round(G.grow(k, 2600, 4400, 30) / 50) * 50; break;
+      case 1: o.moves = r(24, 17); o.col = [[a, r(16, 28)], [b, r(16, 28)]]; break;
+      case 2: o.moves = r(24, 17); o.ice = r(12, 26); o.thick = r(4, 14); break;
+      default: o.moves = r(25, 18); o.ice = r(8, 18); o.thick = r(3, 10); o.col = [[a, r(14, 24)]];
+    }
+  }
   function gemLevel(n) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { mode: 'moves', kinds: w === 0 ? 5 : 6, moves: 25 };
-    if (w === 0) {
+    if (n > 40) gemEndless(o, n - 40);
+    else if (w === 0) {
       // Gem Garden: a score, then one kind to collect
       if (i < 5) { o.moves = 20 + i; o.score = 2000 + i * 400; } else { o.moves = 22 - (i - 5); o.col = [[(i * 2) % 5, 20 + (i - 5) * 4]]; }
     } else if (w === 1) {
@@ -115,10 +128,12 @@
     id: 'gem-swap', name: T('Gem Swap', 'Edelstenen'), cat: 'puzzle',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the board size, the kinds of gems, the moves, the Blitz time and the hint.', 'Zandbak: speel met de bordgrootte, de soorten stenen, de zetten, de Blitztijd en de hint.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: reach a score, collect gems and break ice in a set number of moves.', '40 levels in vier werelden: haal een score, verzamel stenen en breek ijs in een vast aantal zetten.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: reach a score, collect gems and break ice in a set number of moves.', '40 levels in vier werelden: haal een score, verzamel stenen en breek ijs in een vast aantal zetten.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     levels: {
       count: 40,
       get: gemLevel,
+      endless: (k, n) => gemLevel(n),
       worlds: [[T('Gem Garden', 'Edelsteentuin'), 1], [T('Frozen Cave', 'IJsgrot'), 11], [T('Crystal Mine', 'Kristalmijn'), 21], [T('Treasure Vault', 'Schatkamer'), 31]],
     },
     desc: T('Swap gems to make rows of three and set off chain reactions.', 'Wissel stenen om rijen van drie te maken en kettingreacties te ontketenen.'),

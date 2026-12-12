@@ -184,7 +184,18 @@
   }
   /* 40 levels in four worlds: more colours and rows, the ceiling drops sooner, stones from world 3. */
   const LEVELS = 40;
+  /* Endless level k = n - 40: the deep-sea mix of shapes and layouts, with colours rising towards 7, rows towards 11,
+     stones towards 12% and the ceiling dropping after 4 misses instead of 5 (all within the Classic sandbox ranges). */
+  function endlessSpec(n) {
+    const G = App.levels, k = n - LEVELS, up = (a, b, half) => Math.round(G.grow(k, a, b, half));
+    return {
+      cols: up(6, 7, 20), rows: up(9.6, 11, 30), drop: up(5, 4, 30), special: 0.06,
+      stone: Math.round(G.grow(k, 0.08, 0.12, 30) * 100) / 100,
+      shape: SHAPE_KEYS[(n * 5 + 3) % SHAPE_KEYS.length], layout: LAYOUTS[(n * 3 + 3) % LAYOUTS.length],
+    };
+  }
   function levelSpec(n) {
+    if (n > LEVELS) return endlessSpec(n);
     const w = Math.min(3, Math.floor((n - 1) / 10)), i = (n - 1) % 10;
     return {
       cols: [3 + (i >= 5), 4 + (i >= 5), 5, 5 + (i >= 4)][w],
@@ -208,6 +219,15 @@
   const levelStars = (n) => { const t = STAR3[n - 1] || 2000; return [0, Math.round((t * 0.62) / 50) * 50, t]; };
   const clearBonus = (shots, par) => 400 + 150 * Math.max(0, 2 * par - shots); // every shot saved is worth more than the pop it would give
   const parOf = (b) => Math.ceil(b / 2.4);
+  /* An endless level has no simulated score, so its stars go by the shots against the field's par (as the clear bonus). */
+  function endlessLevel(n) {
+    const par = parOf(colourLeft(buildLevel(n).F)), a = Math.round(par * 1.2), b = Math.round(par * 1.6);
+    return {
+      options: { stage: n }, goal: T('Clear the field', 'Maak het veld leeg'),
+      stars: (r) => { const s = r.data && r.data.shots; return s == null ? 1 : s <= a ? 3 : s <= b ? 2 : 1; },
+      starsText: T('Stars: 3★ within ' + a + ' shots · 2★ within ' + b, 'Sterren: 3★ binnen ' + a + ' schoten · 2★ binnen ' + b),
+    };
+  }
 
   /* ---------- drawing bubbles ---------- */
   function symbol(g, k, s) {
@@ -275,6 +295,7 @@
     cat: 'puzzle',
     by: 'IAMichan',
     added: '2026-12-10',
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     badge: T('New', 'Nieuw'),
     desc: T('Bounce bubbles off the walls, pop three of a colour and drop whole clusters.', 'Kaats bellen via de wanden, knal drie van een kleur en laat hele trossen vallen.'),
     tags: 'bubble shooter bellen schieten knallen kleuren matchen pop bubbles aim bounce kaatsen puzzel arcade',
@@ -323,6 +344,7 @@
       count: LEVELS,
       worlds: [[T('Shallows', 'Ondiep water'), 1, 'fields'], [T('Coral reef', 'Koraalrif'), 11, 'club'], [T('Stone caves', 'Stenen grotten'), 21, 'attic'], [T('Deep sea', 'Diepzee'), 31, 'arena']],
       get: (n) => ({ options: { stage: n }, goal: T('Clear the field', 'Maak het veld leeg'), stars: levelStars(n) }),
+      endless: (k, n) => endlessLevel(n),
     },
     achievements: [
       { id: 'avalanche', name: T('Avalanche', 'Lawine'), desc: T('Drop 10 bubbles with one shot.', 'Laat 10 bellen vallen met één schot.'), icon: 'bolt', test: (e) => e.data && e.data.maxDrop >= 10 },
@@ -338,7 +360,7 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const lvN = isLevel ? Math.max(1, Math.min(LEVELS, ctx.option('stage', 1) | 0)) : 0;
+      const lvN = isLevel ? Math.max(1, ctx.option('stage', 1) | 0) : 0;
       const reduced = App.reducedMotion();
       const deco = mulberry(ctx.rand(1e9)); // effects only, so particles never change the game's own random numbers
       const best = ctx.best('score') || 0;

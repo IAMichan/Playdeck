@@ -58,8 +58,21 @@
     swish: (k) => T(k + ' swishes', k + ' swishes'),
     threes: (k) => T(k + ' three-pointers', k + ' driepunters'),
   };
-  function hoopsLevel(n) {
-    const o = hoopsOptions(n), st = hoopsStars(o);
+  /* Endless level k (after 40): the four goals in turn, with targets rising towards 26 points or 7 baskets, a hoop that
+     moves further on odd levels (towards 60 px), wind from either side rising towards 110 and a rim shrinking towards 78%. */
+  function hoopsEndless(k) {
+    const G = App.levels, goal = G.cycle(k, ['points', 'baskets', 'swish', 'threes', 'baskets', 'points']);
+    const up = (a, b) => Math.round(G.grow(k, a, b, 30));
+    const target = { points: up(18, 26), baskets: up(5, 7), swish: up(2, 4), threes: up(3, 5) }[goal];
+    const balls = { points: 0, baskets: target + 3, swish: target + 6, threes: target + 5 }[goal];
+    return {
+      level: 'normal', goal, target, time: balls ? 0 : 60, balls,
+      move: k % 2 ? up(25, 60) : 0, wind: (k % 4 < 2 ? 1 : -1) * up(50, 110),
+      rim: Math.round(G.grow(k, 0.9, 0.78, 40) * 100) / 100, zone: goal === 'threes' ? 'three' : 'any',
+    };
+  }
+  function hoopsLevel(n, k) {
+    const o = k ? hoopsEndless(k) : hoopsOptions(n), st = hoopsStars(o);
     const extra = [o.move ? T('moving hoop', 'bewegende basket') : '', o.wind ? T('wind', 'wind') : '', o.rim < 1 ? T('small rim', 'kleine ring') : ''].filter(Boolean).join(', ');
     const goal = (o.balls ? T('Make ' + HOOPS_GOAL[o.goal](o.target) + ' with ' + o.balls + ' balls', 'Maak ' + HOOPS_GOAL[o.goal](o.target) + ' met ' + o.balls + ' ballen')
       : T('Score ' + o.target + ' points in ' + o.time + ' s', 'Scoor ' + o.target + ' punten in ' + o.time + ' s')) + (extra ? ' · ' + extra : '');
@@ -96,8 +109,9 @@
     id: 'hoops',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the round time, gravity, throwing power, the rim and a moving hoop.', 'Zandbak: speel met de speeltijd, de zwaartekracht, de werpkracht, de ring en een bewegende basket.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: point targets, a limited number of balls, swishes and threes, a moving hoop, wind and a smaller rim.', '40 levels in vier werelden: puntendoelen, een beperkt aantal ballen, swishes en driepunters, een bewegende basket, wind en een kleinere ring.') }],
-    levels: { count: 40, get: hoopsLevel, worlds: HOOPS_WORLDS },
+      { by: 'IAMichan', date: '2026-12-11', what: T('40 levels in four worlds: point targets, a limited number of balls, swishes and threes, a moving hoop, wind and a smaller rim.', '40 levels in vier werelden: puntendoelen, een beperkt aantal ballen, swishes en driepunters, een bewegende basket, wind en een kleinere ring.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+    levels: { count: 40, get: (n) => hoopsLevel(n), endless: (k, n) => hoopsLevel(n, k), worlds: HOOPS_WORLDS },
     name: T('Hoops', 'Basketbal'),
     cat: 'arcade',
     desc: T('Flick the ball into the basket. As many points as you can in 60 seconds.', 'Flick de bal in de basket. Zoveel mogelijk punten in 60 seconden.'),

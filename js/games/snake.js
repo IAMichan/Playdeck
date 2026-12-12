@@ -55,17 +55,24 @@
   const PORTALS = [[{ x: 3, y: 3 }, { x: 13, y: 13 }], [{ x: 13, y: 3 }, { x: 3, y: 13 }]];
 
   /* 60 levels in six worlds. Everything is fixed per level: no randomness in the layout. */
-  function snakeLevel(n) {
+  /* Endless level k (after 60): every variant and maze in turn, a longer target and a faster snake every time, rising
+     towards 45 points and speed 8 without end; every third level against the clock. */
+  const G2 = (k) => App.levels.grow(k, 2, 1.5, 40); // endless: the time limit, from 2× par down towards 1.5×
+  function snakeLevel(n, k) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { walls: 1, var: 'classic', maze: '', speed: 1, target: 5 };
-    if (w === 0) { o.walls = i < 6 ? 1 : 0; o.target = 5 + i * 2; o.speed = 1 + Math.floor(i / 3); }
+    if (k) {
+      const G = App.levels;
+      o.var = G.cycle(k, ['gold', 'portal', 'shrink', 'classic']); o.maze = G.cycle(k, ['', ...MAZE_IDS]); o.walls = k % 2;
+      o.target = Math.round(G.grow(k, 18, 45, 30)); o.speed = Math.round(G.grow(k, 4, 8, 25));
+    } else if (w === 0) { o.walls = i < 6 ? 1 : 0; o.target = 5 + i * 2; o.speed = 1 + Math.floor(i / 3); }
     else if (w === 1) { o.maze = MAZE_IDS[i]; o.target = 8 + i; o.speed = 2 + Math.floor(i / 4); }
     else if (w === 2) { o.var = 'gold'; o.maze = i < 3 ? '' : MAZE_IDS[(i * 3) % 10]; o.target = 12 + i * 2; o.speed = 2 + Math.floor(i / 3); }
     else if (w === 3) { o.var = 'portal'; o.maze = i < 4 ? '' : ['pillars', 'planks', 'beams', 'corners', 'comb', 'rooms'][i - 4]; o.target = 10 + Math.round(i * 1.5); o.speed = 3 + Math.floor(i / 4); o.walls = i % 3 === 2 ? 0 : 1; }
     else if (w === 4) { o.var = 'shrink'; o.maze = i < 6 ? '' : ['pillars', 'cross', 'dots', 'rooms'][i - 6]; o.target = 10 + i * 2; o.speed = 2 + Math.floor(i / 3); }
     else { o.var = ['gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold', 'portal', 'shrink', 'gold'][i]; o.maze = ['frame', 'pillars', '', 'rooms', 'cross', 'dots', 'rings', 'comb', 'planks', 'beams'][i]; o.target = 15 + i * 2; o.speed = 4 + Math.floor(i / 4); o.walls = i % 2; }
     let par = Math.round(o.target * (2.4 - o.speed * 0.15) * (o.maze ? 1.25 : 1) * (o.var === 'gold' ? 0.8 : 1) + 3);
-    if (w === 5) o.limit = par * 2;
+    if (w === 5 || (k && k % 3 === 0)) o.limit = Math.round(par * (k ? G2(k) : 2));
     const parts = [T('Score ' + o.target + ' points', 'Haal ' + o.target + ' punten')];
     if (o.limit) parts.push(T('within ' + o.limit + ' s', 'binnen ' + o.limit + ' s'));
     return {
@@ -333,11 +340,13 @@
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the speed, speed-up, growth, golden apples and shrinking.', 'Zandbak: speel met de snelheid, versnelling, groei, gouden appels en het krimpen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     create: CREATE,
     levels: {
       count: 60,
       get: snakeLevel,
+      endless: (k, n) => snakeLevel(n, k),
       worlds: [[T('Vegetable Patch', 'Moestuin'), 1], [T('Hedge Maze', 'Heggendoolhof'), 11], [T('Gold Rush', 'Goudkoorts'), 21], [T('Portal Park', 'Portalenpark'), 31], [T('Shrinking Field', 'Krimpveld'), 41], [T('Master Snake', 'Meesterslang'), 51]],
     },
     achievements: [

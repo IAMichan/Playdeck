@@ -543,6 +543,27 @@
     return out;
   })();
 
+  /* Endless levels (after the fixed 100): the cases come from the level seed, like the fixed ones. In turn a manor case,
+     a hard case against the clock, a manor case without crosses and a manor case against the clock without crosses; the
+     time limits drop from 9:00 towards 7:00 on Hard and from 15:00 towards 12:00 in the manor. */
+  function endlessCase(k) {
+    const G = App.levels, lim = (from, to) => Math.round(G.grow(k, from, to, 40) / 30) * 30;
+    return G.cycle(k, [{ level: 'xl' }, { level: 'hard', limit: lim(540, 420) }, { level: 'xl', nocross: 1 }, { level: 'xl', limit: lim(900, 720), nocross: 1 }]);
+  }
+  function caseLevel(C) {
+    const t3 = PAR[C.level], t2 = t3 * 2;
+    const options = { level: C.level };
+    if (C.limit) options.limit = C.limit;
+    if (C.nocross) options.nocross = 1;
+    return {
+      options,
+      goal: T('Solve the case' + (C.level === 'xl' ? ' in the manor' : '') + (C.limit ? ' within ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', without crosses' : ''),
+        'Los de zaak op' + (C.level === 'xl' ? ' in het landhuis' : '') + (C.limit ? ' binnen ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', zonder kruisjes' : '')),
+      stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
+
   /* ---------- Make: a case of your own (js/core/creator.js) ----------
      data: { v: 1, N, reg: [room per cell], rooms: [room keys], furn: [furniture per cell or null],
              names: [N names, the last is the victim], sol: [cell per person, -1 = not placed], clues: [{ t, p, q?, k? }],
@@ -904,7 +925,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { level: 'easy', var: 'std' },
       seed: 1313,
@@ -982,19 +1004,8 @@
       <p>In de <b>levels</b> los je 100 vaste zaken op, elk met een eigen verhaal. Snel en zonder hints levert drie sterren op.</p>`),
     levels: {
       count: CASES.length,
-      get(k) {
-        const C = CASES[k - 1], t3 = PAR[C.level], t2 = t3 * 2;
-        const options = { level: C.level };
-        if (C.limit) options.limit = C.limit;
-        if (C.nocross) options.nocross = 1;
-        return {
-          options,
-          goal: T('Solve the case' + (C.level === 'xl' ? ' in the manor' : '') + (C.limit ? ' within ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', without crosses' : ''),
-            'Los de zaak op' + (C.level === 'xl' ? ' in het landhuis' : '') + (C.limit ? ' binnen ' + App.fmtTime(C.limit) : '') + (C.nocross ? ', zonder kruisjes' : '')),
-          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars without hints: ', 'Sterren zonder hints: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => caseLevel(CASES[k - 1]),
+      endless: (k) => caseLevel(endlessCase(k)),
       worlds: [[T('The summer house', 'Het tuinhuis'), 1], [T('The vicarage', 'De pastorie'), 21], [T('The castle', 'Het kasteel'), 46], [T('The grand manor', 'Het grote landhuis'), 71], [T('Chief inspector', 'Hoofdinspecteur'), 91]],
     },
     achievements: [
