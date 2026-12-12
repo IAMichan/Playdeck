@@ -325,6 +325,14 @@
         + '<li><b>Heer nog eens</b>: ook met een heer ben je nog een keer.</li>'
         + '<li><b>Meer computers</b>: speel met z\'n drieën of vieren aan tafel tegen 2 of 3 computers.</li></ul>'
         + '<p>Samen op één toestel geef je het toestel na je beurt door, zodat niemand elkaars kaarten ziet.</p>'),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between cards and buttons', 'Tussen kaarten en knoppen bewegen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a card that lights up', 'Tik op een kaart die oplicht'), do: T('Play the card', 'Kaart opleggen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a suit', 'Tik op een kleur'), do: T('Choose the suit after a jack', 'Kleur kiezen na een boer') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the face-down pile or Draw a card', 'Tik op de dichte stapel of Pak een kaart'), do: T('Draw a card', 'Een kaart pakken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Pass', 'Tik op Passen'), do: T('Pass after drawing', 'Passen na het pakken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Show my cards', 'Tik op Toon mijn kaarten'), do: T('Show your cards on a shared device', 'Je kaarten tonen op een gedeeld toestel') },
+    ],
     players: { min: 2, max: 4 },
     options: [
       { key: 'hand', label: T('Cards', 'Kaarten'), choices: [[7, T('7 cards', '7 kaarten')], [5, T('5 cards', '5 kaarten')]], def: 7 },

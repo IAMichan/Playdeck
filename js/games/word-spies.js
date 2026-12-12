@@ -376,6 +376,14 @@
       <ul><li>Om de beurt geef je een hint: typ één woord en kies een getal. De ander raadt op het eigen scherm, tegen de sleutel van de <b>hintgever</b>.</li>
       <li>Een agent: raad verder. Een omstander: de beurt is voorbij en het woord krijgt een streepje. Een verrader: jullie verliezen allebei.</li>
       <li>Vind alle 13 agenten binnen <b>9 hints</b> en jullie winnen. Zijn al je eigen agenten gevonden, dan geeft je partner de hints.</li></ul>`),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between words and buttons', 'Tussen woorden en knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a number', 'Tik op een getal'), do: T('Set the number for the hint', 'Het getal van de hint kiezen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a word twice', 'Tik twee keer op een woord'), do: T('Select a word, then reveal it', 'Woord kiezen en dan omdraaien') },
+      { keys: 'Esc', do: T('Deselect the word', 'Woord niet meer kiezen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap End turn or Stop guessing', 'Tik op Beurt klaar of Stoppen met raden'), do: T('Stop guessing and end the turn', 'Stoppen met raden en de beurt afsluiten') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Key for handlers', 'Tik op Sleutel voor contactpersonen'), do: T('Show the key to the handler', 'De sleutel aan de contactpersoon tonen') },
+    ],
     css,
     create: CREATE,
 
