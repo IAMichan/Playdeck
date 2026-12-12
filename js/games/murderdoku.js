@@ -992,7 +992,7 @@
     help: T(`<p>A murder has been committed in the manor. You see the floor plan from above: thick walls separate the rooms. Put every person on the right square using the clues.</p>
       <h3>Rules</h3><ul>
       <li>Every <b>row</b> and every <b>column</b> holds exactly one person.</li>
-      <li>Nobody can stand on a <b>table</b>, <b>plant</b> or <b>bookcase</b>. A <b>chair</b>, <b>rug</b> or <b>sofa</b> is fine.</li>
+      <li>Nobody can stand on a <b>table</b>, <b>plant</b>, <b>bookcase</b> or <b>piano</b>. A <b>chair</b>, <b>rug</b> or <b>sofa</b> is fine.</li>
       <li>"Next to" means directly above, below, left or right.</li>
       <li>All clues are true and there is exactly one solution.</li>
       <li>The <b>murderer</b> is the only suspect who was in the same room as the victim (†).</li></ul>
@@ -1007,7 +1007,7 @@
       <p>In the <b>levels</b> you solve 100 fixed cases, each with its own story. Fast and without hints earns three stars.</p>`, `<p>Er is een moord gepleegd in het landhuis. Je ziet de plattegrond van bovenaf: dikke muren scheiden de kamers. Zet iedere persoon op het juiste vakje met behulp van de aanwijzingen.</p>
       <h3>Regels</h3><ul>
       <li>In elke <b>rij</b> en elke <b>kolom</b> staat precies één persoon.</li>
-      <li>Op een <b>tafel</b>, <b>plant</b> of <b>kast</b> kan niemand staan. Op een <b>stoel</b> en een <b>tapijt</b> wel.</li>
+      <li>Op een <b>tafel</b>, <b>plant</b>, <b>kast</b> of <b>piano</b> kan niemand staan. Op een <b>stoel</b>, <b>tapijt</b> of <b>bank</b> wel.</li>
       <li>"Naast" betekent direct boven, onder, links of rechts.</li>
       <li>Alle aanwijzingen zijn waar en er is precies één oplossing.</li>
       <li>De <b>dader</b> is de enige verdachte die in dezelfde kamer stond als het slachtoffer (†).</li></ul>

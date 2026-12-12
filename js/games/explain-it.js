@@ -409,17 +409,17 @@
     duel: false,
     help: T(`<p>A team game for 4 to 16 people on one phone. Split into 2 to 4 teams; the teams take turns.</p>
       <ul><li>On your team's turn, one player is the <b>explainer</b> and gets the phone. The others in the team guess.</li>
-      <li>Tap <b>Ready</b>. After 3-2-1 a card with 5 words appears. Explain them in any order, but <b>never say the word or a part of it</b>. No "sounds like", no spelling, no other languages.</li>
+      <li>Tap <b>Ready</b>. After 3-2-1 a card with 5 words appears (4 or 6 if you choose so in the setup). Explain them in any order, but <b>never say the word or a part of it</b>. No "sounds like", no spelling, no other languages.</li>
       <li>Your team shouts the answers. Tap a word as soon as it is guessed (tap again to undo). All words guessed? A new card appears.</li>
       <li>When time is up, check the marks together. Every guessed word is <b>1 point</b>.</li>
-      <li>The explainer changes every turn. The first team to reach the target wins, after every team has had the same number of turns. Equal at the top? One more round.</li></ul>
+      <li>The explainer changes every turn. You play to a number of points or a number of rounds. The team with the most points when the target is reached wins, after every team has had the same number of turns. Equal at the top? One more round.</li></ul>
       <p>Keyboard: <kbd>1</kbd> to <kbd>6</kbd> tick off a word, <kbd>Esc</kbd> ends the turn.</p>`,
     `<p>Een teamspel voor 4 tot 16 mensen op één telefoon. Verdeel je in 2 tot 4 teams; de teams zijn om de beurt.</p>
       <ul><li>Is je team aan de beurt, dan is één speler de <b>uitlegger</b> en krijgt de telefoon. De rest van het team raadt.</li>
-      <li>Tik op <b>Klaar</b>. Na 3-2-1 verschijnt een kaart met 5 woorden. Leg ze uit in elke volgorde, maar <b>zeg nooit het woord of een deel ervan</b>. Geen "rijmt op", niet spellen, geen andere talen.</li>
+      <li>Tik op <b>Klaar</b>. Na 3-2-1 verschijnt een kaart met 5 woorden (of 4 of 6 als je dat bij het instellen kiest). Leg ze uit in elke volgorde, maar <b>zeg nooit het woord of een deel ervan</b>. Geen "rijmt op", niet spellen, geen andere talen.</li>
       <li>Je team roept de antwoorden. Tik een woord aan zodra het geraden is (nog een keer tikken maakt het ongedaan). Alles geraden? Dan komt er een nieuwe kaart.</li>
       <li>Is de tijd om, controleer dan samen de vinkjes. Elk geraden woord is <b>1 punt</b>.</li>
-      <li>De uitlegger wisselt elke beurt. Het eerste team dat het doel haalt wint, als elk team even vaak aan de beurt is geweest. Gelijk bovenaan? Dan nog een ronde.</li></ul>
+      <li>De uitlegger wisselt elke beurt. Je speelt tot een aantal punten of een aantal rondes. Het team met de meeste punten als het doel gehaald is wint, als elk team even vaak aan de beurt is geweest. Gelijk bovenaan? Dan nog een ronde.</li></ul>
       <p>Toetsenbord: <kbd>1</kbd> tot <kbd>6</kbd> vinken een woord aan, <kbd>Esc</kbd> stopt de beurt.</p>`),
     bestLabel: (rec) => { const v = rec.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game' : ' games'), v + (v === 1 ? ' potje' : ' potjes')) : null; },
     achievements: [

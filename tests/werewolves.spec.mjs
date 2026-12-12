@@ -73,17 +73,17 @@ test('game master: a full game the village wins, with the witch, the seer and th
   await expect(page.locator('.ww-phase')).toContainText('Night 1');
   await expect(page.locator('.ww-play')).toHaveClass(/night/);
   await tap(page, 'Continue');
-  // werewolves: the wolf is not on the list
-  await expect(page.locator('.ww-say')).toHaveText('Werewolves, open your eyes and choose a victim.');
-  await expect(page.locator('.ww-pick')).toHaveCount(5);
-  await pick(page, victim);
-  await tap(page, 'Choose ' + victim);
-  await tap(page, 'Next');
   // seer sees the werewolf
   await pick(page, wolf);
   await tap(page, 'Look at ' + wolf);
   await expect(page.locator('.ww-card-role')).toContainText('Werewolf');
   await tap(page, 'Done');
+  await tap(page, 'Next');
+  // werewolves: the wolf is not on the list
+  await expect(page.locator('.ww-say')).toHaveText('Werewolves, open your eyes and choose a victim.');
+  await expect(page.locator('.ww-pick')).toHaveCount(5);
+  await pick(page, victim);
+  await tap(page, 'Choose ' + victim);
   await tap(page, 'Next');
   // witch heals the victim
   await expect(page.locator('.ww-scr')).toContainText('Tonight the werewolves chose ' + victim);
@@ -163,14 +163,14 @@ test('own setup: cupid, the hunter and the poison, and the lovers win', async ({
   await tap(page, 'Next');
   await expect(page.locator('.ww-note')).toContainText('The lovers: ');
   await tap(page, 'Next');
-  // werewolves eat the hunter
-  await pick(page, hunter);
-  await tap(page, 'Choose ' + hunter);
-  await tap(page, 'Next');
   // seer
   await pick(page, w2);
   await tap(page, 'Look at ' + w2);
   await tap(page, 'Done');
+  await tap(page, 'Next');
+  // werewolves eat the hunter
+  await pick(page, hunter);
+  await tap(page, 'Choose ' + hunter);
   await tap(page, 'Next');
   // witch: no heal, poisons the other werewolf
   await tap(page, "Don't heal");
@@ -197,11 +197,11 @@ test('own setup: cupid, the hunter and the poison, and the lovers win', async ({
   await expect(page.locator('.ww-phase')).toContainText('Night 2');
   await expect(page.locator('.ww-phase')).toContainText('3 alive');
   await tap(page, 'Continue');
-  await pick(page, witch);
-  await tap(page, 'Choose ' + witch);
-  await tap(page, 'Next');
   await expect(page.locator('.ww-note')).toContainText('Nobody can act here now');
   await tap(page, 'Continue');
+  await tap(page, 'Next');
+  await pick(page, witch);
+  await tap(page, 'Choose ' + witch);
   await tap(page, 'Next');
   // the witch still has her healing potion, but lets herself go; the poison is used up
   await expect(page.locator('.ww-scr')).toContainText('Tonight the werewolves chose ' + witch);
@@ -238,18 +238,27 @@ test('phone in the middle: each role wakes itself, steps go on by themselves', a
   await expect(page.locator('.ww-scr p').first()).toContainText('Put the phone in the middle');
   await tap(page, 'Start the first night');
   await tap(page, 'Continue');
-  // the werewolves' choice is hidden until they tap
+  // the seer wakes first, as in the official game; the choice is hidden until they tap
+  await expect(page.locator('.ww-say')).toContainText('Seer, open your eyes');
   await expect(page.locator('.ww-pick')).toHaveCount(0);
   await tap(page, "I'm awake");
   await expect(page.locator('.ww-pick')).toHaveCount(4);
   // no role icons on the player buttons for everyone to see
   await expect(page.locator('.ww-pick svg')).toHaveCount(0);
+  const seer = names.find((n) => roles[n] === 'Seer');
+  const look = names.find((n) => n !== seer);
+  await pick(page, look);
+  await tap(page, 'Look at ' + look);
+  await tap(page, 'Done');
+  await expect(page.locator('.ww-say')).toHaveText('Seer, close your eyes.');
+  await page.clock.runFor(3600);
+  // then the werewolves
+  await expect(page.locator('.ww-say')).toContainText('Werewolves, open your eyes');
+  await tap(page, "I'm awake");
+  await expect(page.locator('.ww-pick')).toHaveCount(4);
   await pick(page, prey);
   await tap(page, 'Choose ' + prey);
   await expect(page.locator('.ww-say')).toHaveText('Werewolves, close your eyes.');
-  await page.clock.runFor(3600);
-  await expect(page.locator('.ww-say')).toContainText('Seer, open your eyes');
-  await expect(page.getByRole('button', { name: "I'm awake" })).toBeVisible();
   // the log in this mode keeps the roles secret
   await page.getByRole('button', { name: 'Log', exact: true }).click();
   await expect(page.locator('.modal .ww-tr small').first()).toHaveText('?');

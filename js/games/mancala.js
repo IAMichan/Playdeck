@@ -208,12 +208,12 @@
     help: T('<p>Each player has the six pits on their side of the board and the store on their right. Tap one of your pits: its seeds are sown one by one, counter-clockwise, into the next pits and your own store (never your opponent\'s store). You can also use the arrow keys and Enter or Space.</p>'
       + '<ul><li><b>Extra turn</b>: if your last seed lands in your own store, you go again.</li>'
       + '<li><b>Capture</b>: if your last seed lands in an empty pit on your side and the pit opposite has seeds, you take both your seed and all the seeds opposite into your store.</li>'
-      + '<li><b>The end</b>: as soon as one side has no seeds left in its pits, the other player puts all seeds from their pits into their own store. Most seeds in the store wins.</li></ul>'
+      + '<li><b>The end</b>: as soon as one side has no seeds left in its pits, the other player puts all seeds from their pits into their own store. Most seeds in the store wins; equal stores are a draw.</li></ul>'
       + '<p>Choose 3 to 6 seeds per pit: more seeds make a longer, more tactical game.</p>',
       '<p>Elke speler heeft de zes kuiltjes aan zijn kant van het bord en de schuur rechts van zich. Tik een van je kuiltjes aan: de zaadjes worden één voor één tegen de klok in gezaaid in de volgende kuiltjes en je eigen schuur (nooit in de schuur van de ander). Met de pijltjes en Enter of Spatie gaat het ook.</p>'
       + '<ul><li><b>Nog een beurt</b>: valt je laatste zaadje in je eigen schuur, dan ben je nog een keer aan de beurt.</li>'
       + '<li><b>Slaan</b>: valt je laatste zaadje in een leeg kuiltje aan jouw kant en liggen er zaadjes in het kuiltje ertegenover, dan gaan jouw zaadje en alle zaadjes van de overkant naar je schuur.</li>'
-      + '<li><b>Einde</b>: zodra één kant geen zaadjes meer in zijn kuiltjes heeft, doet de ander alle zaadjes uit zijn kuiltjes in zijn eigen schuur. Wie de meeste zaadjes in de schuur heeft, wint.</li></ul>'
+      + '<li><b>Einde</b>: zodra één kant geen zaadjes meer in zijn kuiltjes heeft, doet de ander alle zaadjes uit zijn kuiltjes in zijn eigen schuur. Wie de meeste zaadjes in de schuur heeft, wint; evenveel is gelijkspel.</li></ul>'
       + '<p>Kies 3 tot 6 zaadjes per kuiltje: meer zaadjes geeft een langer, tactischer potje.</p>'),
     players: { min: 2, max: 2 },
     options: [{ key: 'seeds', label: T('Seeds per pit', 'Zaadjes per kuiltje'), choices: [[3, '3'], [4, '4'], [5, '5'], [6, '6']], def: 4 }],

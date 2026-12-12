@@ -439,7 +439,7 @@
     id: 'draw-guess',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the words to choose from and the points, together on one device.', 'Zandbak: speel met de woorden om uit te kiezen en de punten, samen op één toestel.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the words to choose from and the points, together on one device.', 'Zandbak: speel met de woorden om uit te kiezen en de punten, samen op één toestel.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A tie at the top is a draw.', 'Gelijk bovenaan is gelijkspel.') }],
     tune: TUNE,
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',
@@ -603,7 +603,7 @@
           const w = order[0];
           const tie = N > 1 && pts[order[1]] === pts[w];
           ctx.finish({
-            win: true, winner: tie && pts[w] === 0 ? -1 : w, ranking: order, points: pts.slice(),
+            win: true, winner: tie ? -1 : w, ranking: order, points: pts.slice(),
             data: { n: N, rounds: R },
             title: tie ? T('A tie at the top', 'Gedeelde eerste plaats') : T(players[w].name + ' wins', players[w].name + ' wint'),
             text: T(R + (R === 1 ? ' round' : ' rounds') + ' with ' + N + ' players.', R + (R === 1 ? ' ronde' : ' rondes') + ' met ' + N + ' spelers.'),

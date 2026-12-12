@@ -270,17 +270,17 @@
       <p>Place your bet with the chips and deal. You get two cards, the dealer one face up and one face down. Then choose:</p>
       <ul><li><b>Hit</b>: take another card. Over 21 and you're bust: you lose your bet.</li><li><b>Stand</b>: keep your total.</li>
       <li><b>Double</b>: double your bet on your first two cards and get exactly one more card.</li>
-      <li><b>Split</b>: two cards of the same value become two hands, each with its own bet (up to 3 hands). Split aces get one card each.</li>
-      <li><b>Surrender</b>: give up on your first two cards and get half your bet back.</li></ul>
-      <p>The dealer draws to 16 and stands on every 17. Beat the dealer and you win your bet; a <b>blackjack</b> (an ace and a ten-card as your first two cards) pays 3 to 2. An equal total is a <b>push</b>: you get your bet back. With an ace or a ten-card face up the dealer checks for blackjack first.</p>
+      <li><b>Split</b>: two cards of the same value become two hands, each with its own bet (up to 3 hands). You may double after a split. Split aces get one card each and can't be split again, and 21 on a split hand is not a blackjack.</li>
+      <li><b>Surrender</b>: give up on your first two cards (not after a split) and get half your bet back.</li></ul>
+      <p>The dealer draws to 16 and stands on every 17. Beat the dealer and you win your bet; a <b>blackjack</b> (an ace and a ten-card as your first two cards) pays 3 to 2. An equal total is a <b>push</b>: you get your bet back. With an ace or a ten-card face up the dealer checks for blackjack first; if it's there, the hand ends at once (a push if you have blackjack too). There is no insurance.</p>
       <p>You start with 1000 chips and play a fixed number of hands. Your score is the number of chips you end with. Run out of chips and the session is over. In the daily challenge everyone gets the same cards.</p>`,
     `<p>Kom dichter bij <b>21</b> dan de bank, zonder eroverheen te gaan. Getallen tellen hun waarde, boer, vrouw en heer tellen 10 en een aas telt 1 of 11, wat jou het beste uitkomt. Een totaal met een aas die als 11 telt is <b>zacht</b> en toont beide waarden, zoals 7/17.</p>
       <p>Zet in met de fiches en deel. Jij krijgt twee kaarten, de bank één open en één dicht. Dan kies je:</p>
       <ul><li><b>Kaart</b>: neem nog een kaart. Boven 21 ben je dood en verlies je je inzet.</li><li><b>Pas</b>: houd je totaal.</li>
       <li><b>Verdubbel</b>: verdubbel je inzet op je eerste twee kaarten en krijg precies één kaart erbij.</li>
-      <li><b>Splits</b>: twee kaarten met dezelfde waarde worden twee handen, elk met een eigen inzet (tot 3 handen). Gesplitste azen krijgen elk één kaart.</li>
-      <li><b>Opgeven</b>: geef op na je eerste twee kaarten en krijg de helft van je inzet terug.</li></ul>
-      <p>De bank pakt tot en met 16 en past op elke 17. Versla je de bank, dan win je je inzet; een <b>blackjack</b> (een aas en een kaart van 10 als eerste twee kaarten) betaalt 3 op 2. Gelijk totaal is <b>gelijkspel</b>: je krijgt je inzet terug. Ligt er een aas of een kaart van 10 open, dan kijkt de bank eerst of hij blackjack heeft.</p>
+      <li><b>Splits</b>: twee kaarten met dezelfde waarde worden twee handen, elk met een eigen inzet (tot 3 handen). Na splitsen mag je verdubbelen. Gesplitste azen krijgen elk één kaart en splits je niet nog eens, en 21 op een gesplitste hand is geen blackjack.</li>
+      <li><b>Opgeven</b>: geef op na je eerste twee kaarten (niet na splitsen) en krijg de helft van je inzet terug.</li></ul>
+      <p>De bank pakt tot en met 16 en past op elke 17. Versla je de bank, dan win je je inzet; een <b>blackjack</b> (een aas en een kaart van 10 als eerste twee kaarten) betaalt 3 op 2. Gelijk totaal is <b>gelijkspel</b>: je krijgt je inzet terug. Ligt er een aas of een kaart van 10 open, dan kijkt de bank eerst of hij blackjack heeft; zo ja, dan is de hand meteen voorbij (gelijkspel als jij ook blackjack hebt). Verzekeren kan niet.</p>
       <p>Je begint met 1000 fiches en speelt een vast aantal handen. Je score is het aantal fiches waarmee je eindigt. Zijn je fiches op, dan is het spel voorbij. In de dagelijkse uitdaging krijgt iedereen dezelfde kaarten.</p>`),
     controls: [
       { keys: ['1', '2', '3', '4', '5'], touch: T('Tap a chip', 'Tik op een fiche'), do: T('Add a chip of 10, 25, 50, 100 or 500', 'Fiche van 10, 25, 50, 100 of 500 inzetten') },
