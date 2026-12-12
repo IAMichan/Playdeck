@@ -234,13 +234,18 @@
 
   /* ---------- bar in the game ---------- */
   /** Solo: progress and a button to the level map. Level: the number, the task and the stars so far. */
+  const bars = new WeakMap(); // session → its level bar
+  const toNext = (game, n, cls) => h('button', { class: 'btn primary ' + cls, onclick: () => S.go('#/' + game.id + '/level/' + n) }, 'Level ' + n, icon('arrowR'));
   S.levelBar = function (game, session) {
     if (session.mode === 'level') {
       const n = session.level, st = L.starsOf(game.id, n), k = n - game.levels.count;
-      return h('div', { class: 'mode-banner level' }, S.art('flag'),
+      const bar = h('div', { class: 'mode-banner level in-level' }, S.art('flag'),
         h('span', null, h('b', null, 'Level ' + n), k > 0 ? ' · ' + T('endless ', 'eindeloos ') + k : '', session.goal ? ' · ' + session.goal : ''),
         st ? starRow(st, 'sm') : null,
-        h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, T('All levels', 'Alle levels')));
+        h('div', { class: 'lv-acts' }, h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, T('All levels', 'Alle levels'))));
+      bars.set(session, bar);
+      if (st && n < L.max(game)) bar.lastChild.append(toNext(game, n + 1, 'sm lv-next')); // replaying a passed level
+      return bar;
     }
     const t = L.totals(game), top = L.unlocked(game);
     return h('div', { class: 'mode-banner level' }, S.art('flag'),
@@ -256,6 +261,14 @@
     const g = L.grade(game, n, res);
     const prog = App.progress.record({ game: game.id, mode: 'level', win: g.pass, score: res.score, hints: res.hints, options: o.options, level: n, levelStars: g.stars, newStars: g.newStars, players: o.players, data: o.data });
     hooks.played(g.pass);
+    if (g.pass && g.next) { // the way on stays once the end screen is closed, where a game often only has 'Play again'
+      const bar = bars.get(ctx.session), a = ctx.again;
+      if (bar && !bar.querySelector('.lv-next')) bar.lastChild.append(toNext(game, g.next, 'sm lv-next'));
+      if (a && a.isConnected && !(a.nextSibling && a.nextSibling.classList.contains('lv-next-in'))) {
+        a.classList.remove('primary'); a.classList.add('ghost');
+        a.after(toNext(game, g.next, 'lv-next-in' + (a.classList.contains('sm') ? ' sm' : '')));
+      }
+    }
     if (g.pass) { App.sfx.win(); if (g.stars === 3) App.confetti(); App.vibrate([10, 40, 10]); } else { App.sfx.lose(); App.vibrate(30); }
     const big = h('div', { class: 'lv-big' }, [0, 1, 2].map((i) => h('span', { class: i < g.stars ? 'on' : '', style: { animationDelay: 180 + i * 220 + 'ms' } }, icon('starFill'))));
     const stats = (o.stats || []).slice();

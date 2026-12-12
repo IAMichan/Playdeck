@@ -226,7 +226,7 @@
       const stuck = h('div', { class: 'fc-stuck', 'aria-live': 'polite' });
       ctx.onUndo(undo);
       ctx.onHint(hint);
-      const tools = h('div', { class: 'fc-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'));
+      const tools = h('div', { class: 'fc-tools' }, ctx.btn(ctx.locked ? T('Start over', 'Opnieuw') : T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'));
 
       // ----- geometry -----
       let G = null;

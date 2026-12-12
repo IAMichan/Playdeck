@@ -298,7 +298,7 @@
       ctx.onUndo(undo);
       const right = h('div', { class: 'g-row' });
       if (vegas) right.prepend(ctx.btn(T('Stop', 'Stoppen'), () => stopVegas(), 'ghost', 'flag'));
-      const tools = h('div', { class: 'sl-tools' }, ctx.btn(T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
+      const tools = h('div', { class: 'sl-tools' }, ctx.btn(ctx.locked ? T('Start over', 'Opnieuw') : T('New game', 'Nieuw spel'), () => ctx.restart(), 'ghost', 'restart'), right);
 
       // ----- geometry -----
       let G = null;

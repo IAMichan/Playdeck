@@ -356,7 +356,8 @@
         const resigned = r.resigned != null ? players[r.resigned] : null;
         msg.replaceChildren(resigned ? h('span', null, h('b', null, resigned.name), T(' resigned', ' heeft opgegeven')) : winner ? h('span', null, h('b', null, winner.name), T(' wins!', ' wint!')) : T('Draw', 'Gelijkspel'));
         if (cfg.kind === 'watch') { tools.replaceChildren(); return; } // watching: no result of your own, the players start the next round
-        tools.replaceChildren(h('button', { class: 'btn primary', onclick: fixed ? () => ctx.restart() : rematch }, icon('restart'), fixed ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje')));
+        tools.replaceChildren(ctx.btn(fixed ? T('Play again', 'Opnieuw') : T('Another round', 'Nog een potje'), fixed ? () => ctx.restart() : rematch, 'primary', 'restart'));
+        tools.firstChild.classList.remove('sm');
         if (quiet) return; // already finished earlier (At your pace: game reopened)
         const iWon = winner && (winner.local || cfg.kind === 'local') && !winner.ai;
         if (cfg.kind === 'ai' && winner && !winner.ai && !ctx.sandbox) App.records(game.id).set('stat:aiwins', App.records(game.id).get('stat:aiwins', 0) + 1);
