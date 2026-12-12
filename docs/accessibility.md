@@ -12,9 +12,27 @@ clear your progress. Sound and Vibration (haptics) have their own switches highe
 | Reduce motion | System / On / Off | System follows the device (`prefers-reduced-motion`); On and Off override it |
 | Keep screen on | off / on | The screen doesn't dim or lock while a game is open (only where the browser has the Screen Wake Lock API) |
 
-Every game also has a **fullscreen** button in its top bar (Fullscreen API, with the `webkit` names as a fallback).
-It is hidden where a page can't go fullscreen, such as Safari on iPhone; there, adding Playdeck to the Home Screen
-gives the same full-screen app. Leaving the games also leaves full screen. Next to it, a **keep screen on** button
+Every game also has a **fullscreen** button in its top bar. It works in every browser: the page goes into a game-only
+mode (`html[data-fs]`: no top bar, the stage gets the whole screen, a small button in the corner and Esc bring it back),
+and where the browser has the Fullscreen API (with the `webkit` names as a fallback) it also hides the browser's own
+bars. Safari on iPhone has no Fullscreen API for pages, so there only the game-only mode applies; adding Playdeck to
+the Home Screen hides Safari's bars too. Leaving the games also leaves full screen.
+
+**A phone on its side** (or any game in full screen) has little height, so the shell fits the game to the screen
+(`js/shell/fit.js`, loaded with the first game): the top bar gets slimmer, nothing sits under the notch, and when the
+game doesn't fit it puts the play area (the largest child of the stage, if it isn't a setup menu) on the left, as large
+as the height allows, with the bars, buttons and keyboards in a column beside it (`.stage[data-split]`). A game without
+one play area gets two balanced columns (`.stage[data-cols]`); upright in full screen, the widest stage that fits.
+When even the narrowest play area is too tall (a board with a smallest size, a card table), the play area is scaled
+down (`[data-scaled]`, `[data-shrunk]`, not below 0.55, or 0.7 with much text), and a stage with one wrapper is fitted
+inside that wrapper. A game with its own landscape layout (`@media (orientation: landscape) and (max-height: 600px)`)
+marks an element with `data-fit-self` and the shell leaves its stage alone: Murderdoku, Klaverjas, Reaction Duel and
+Snack Tycoon do so. The score tiles show label and number on one line on a phone on its side.
+Where none of this helps (a setup menu, a canvas that sets its own height) the page scrolls as before, and a layout
+that would push the game wider than the screen is dropped. Games need nothing for this: keep the play area a direct
+child of the stage and let it follow the stage's width.
+
+Next to the fullscreen button, a **keep screen on** button
 toggles the same Keep screen on setting (hidden on phones narrower than 420 px for lack of room, and where the browser
 has no Screen Wake Lock). A game's Settings dialog always has both as buttons.
 
@@ -46,7 +64,7 @@ The API, on `App` (available before any other script):
 | `App.display.get()` / `.set(patch)` / `.on(fn)` | read, change (saves and applies at once) and follow the settings |
 | `App.reducedMotion()` | the one check for motion in scripts: confetti, smooth scrolling, game animations |
 | `App.wake.hold()` | keeps the screen on until the returned `release()` is called; one shared lock for everyone, asked for again when the page becomes visible |
-| `App.fullscreen` | `supported()`, `active()`, `enter()`, `exit()`, `toggle()` |
+| `App.fullscreen` | `supported()` (always true), `active()`, `enter()`, `exit()`, `toggle()` |
 
 ## Colour-blind friendly mode, game by game
 
@@ -82,5 +100,5 @@ decoration only.
 `tests/display.spec.mjs` toggles every setting and checks the attributes and their effect across a reload, the motion
 override in CSS and for confetti, the symbols in Codebreaker and Four in a Row, the orange/blue keyboard, that the
 largest text doesn't scroll sideways at 360 px (home, Settings and a game, in English and Dutch), the fullscreen button
-(with a stubbed `requestFullscreen`), the keep-screen-on buttons and the shared wake lock (with a stubbed
+(with a stubbed `requestFullscreen`, and without the API), the side-by-side layout on a phone on its side, the keep-screen-on buttons and the shared wake lock (with a stubbed
 `navigator.wakeLock`), and the contrast of muted text with high contrast in light and dark.

@@ -204,6 +204,17 @@
   .ww-art-m { width: 84px; height: 84px; flex: none; }
   .ww-art-s { width: 30px; height: 30px; flex: none; }
   .ww-spacer { flex: 1; }
+  /* a phone on its side: smaller pictures and gaps, so the button stays on screen */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .ww-top { min-height: 36px; padding-bottom: 2px; }
+    .ww-scr { gap: 8px; padding-top: 2px; }
+    .ww-art-l { width: 76px; height: 76px; }
+    .ww-art-m { width: 56px; height: 56px; }
+    .ww-scr h2 { font-size: 21px; }
+    .ww-foot { padding-top: 6px; }
+    .ww-foot .btn { min-height: 46px; }
+    .ww-timer { font-size: 56px; }
+  }
   .ww-foot { position: sticky; bottom: 0; z-index: 1; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 6px; background: var(--ww-bg); }
   .ww-foot .btn { width: 100%; min-height: 54px; font-size: 17px; font-weight: 700; justify-content: center; }
   .ww-foot .btn:disabled { opacity: .5; }
@@ -259,7 +270,9 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+    ],
     desc: T('The phone narrates, the werewolves hunt at night. Unmask them before the village is gone.', 'De telefoon vertelt, de weerwolven jagen ’s nachts. Ontmasker ze voordat het dorp leeg is.'),
     icon: ICON,
     art: ART,

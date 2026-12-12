@@ -556,6 +556,13 @@
   .ke-tv .ke-guesses li { font-size: clamp(16px, 1.8vw, 24px); }
   @keyframes ke-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @media (prefers-reduced-motion: reduce) { .ke-card, .ke-stage { animation: none; } }
+  /* a phone on its side: tighter, so the button stays on screen */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .ke-play { gap: 4px; padding-top: calc(4px + var(--safe-t, 0px)); padding-bottom: calc(8px + var(--safe-b, 0px)); }
+    .ke-top { min-height: 32px; }
+    .ke-stage { gap: 8px; width: min(100%, 560px); }
+    .ke-stage h2 { font-size: 24px; }
+  }
   @media (max-width: 380px) { .ke-names, .ke-opts.many, .ke-row2 { grid-template-columns: 1fr; } .ke-stage h2 { font-size: 27px; } }`;
 
   App.register({
@@ -564,6 +571,7 @@
     cat: 'trivia',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }],
     desc: T('One player answers a question about themselves in secret, the others guess. Who knows who best?', 'Eén speler beantwoordt in het geheim een vraag over zichzelf, de anderen raden. Wie kent wie het best?'),
     tags: 'know each other ken elkaar couples stellen family familie friends vrienden colleagues collega team building teambuilding kids kinderen questions vragen guess raden party feest group groep pass phone doorgeven newlywed',
     badge: T('New', 'Nieuw'),
