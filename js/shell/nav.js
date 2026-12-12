@@ -56,21 +56,33 @@
     if (path === '') return TABS[0];
     return TABS.find((t) => t.hash === '#/' + path) || null;
   }
-  let bar = null;
+  /* One <nav> for the whole visit, filled again only when its contents change. A home redraw (late scores, votes)
+     calls update() while the page may still be gliding from a swipe; iOS places a fixed element that is new at that
+     moment at the old scroll position, so a fresh bar would float mid-screen and scroll along until the glide ends. */
+  let bar = null, drawn = '';
   S.tabbar = {
     update() {
       // a game owns the whole screen, also one mounted without its own route (a test, an embed)
       const tab = (S.welcome && S.welcome.active()) || (S.current && S.current()) ? null : tabFor(location.hash);
       document.body.classList.toggle('has-tabs', !!tab);
       if (!tab) { if (bar) bar.hidden = true; return; }
+      if (!bar) {
+        bar = h('nav', { class: 'tabbar' });
+        bar.addEventListener('click', (e) => {
+          const a = e.target.closest('a.on');
+          if (a) { e.preventDefault(); window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' }); }
+        });
+        document.body.appendChild(bar);
+      }
+      bar.hidden = false;
       const turns = S.turns ? S.turns.count() : 0;
-      const next = h('nav', { class: 'tabbar', 'aria-label': T('Main menu', 'Hoofdmenu') },
-        TABS.map((t) => h('a', { href: t.hash, class: t === tab ? 'on' : '', 'aria-current': t === tab ? 'page' : null,
-          onclick: (e) => { if (t === tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' }); } } },
+      const key = [tab.hash, T('Play', 'Spelen'), turns ? 1 : 0].join('|');
+      if (key === drawn) return;
+      drawn = key;
+      bar.setAttribute('aria-label', T('Main menu', 'Hoofdmenu'));
+      bar.replaceChildren(...TABS.map((t) => h('a', { href: t.hash, class: t === tab ? 'on' : '', 'aria-current': t === tab ? 'page' : null },
         icon(t.icon), h('span', null, t.label()),
         t.hash === '#/together' && turns ? h('i', { class: 'tab-dot', 'aria-label': T('Your move', 'Jij bent aan zet') }) : null)));
-      if (bar) bar.replaceWith(next); else document.body.appendChild(next);
-      bar = next;
     },
   };
 })(window.App);
