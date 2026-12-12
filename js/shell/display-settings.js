@@ -7,19 +7,44 @@
   const S = App.shell;
   const D = App.display;
 
-  /* ---------- fullscreen (Fullscreen API, with the webkit names for older Safari on iPad) ---------- */
+  /* ---------- full screen ----------
+     html[data-fs]: only the game, without the top bar (styles in js/shell/fit.js). Works everywhere, also on iPhone;
+     where the browser has the Fullscreen API (webkit names for older iPads) it also hides the browser's own bars. */
   const doc = document, html = document.documentElement;
-  const FS = {
-    /** False where a page can't go fullscreen, e.g. Safari on iPhone (a Home Screen app already fills the screen). */
+  let viaApi = false; // we asked the browser for full screen: leaving it there (Esc) ends the mode too
+  const api = {
     supported: () => !!((doc.fullscreenEnabled || doc.webkitFullscreenEnabled) && (html.requestFullscreen || html.webkitRequestFullscreen)),
     active: () => !!(doc.fullscreenElement || doc.webkitFullscreenElement),
+  };
+  function changed() {
+    repaint();
+    // games that size themselves from the window measure again
+    try { window.dispatchEvent(new Event('resize')); } catch { /* old browsers */ }
+  }
+  const FS = {
+    supported: () => true, // without the Fullscreen API the game still gets the whole page
+    active: () => html.hasAttribute('data-fs'),
     enter() {
+      if (FS.active()) return Promise.resolve();
+      html.setAttribute('data-fs', '');
+      App.loadScript('js/shell/fit.js');
+      exitBtn();
+      changed();
+      if (!api.supported() || api.active()) return Promise.resolve();
       const f = html.requestFullscreen || html.webkitRequestFullscreen;
-      try { return Promise.resolve(f && f.call(html, { navigationUI: 'hide' })).catch(() => {}); } catch { return Promise.resolve(); }
+      try {
+        return Promise.resolve(f && f.call(html, { navigationUI: 'hide' })).then(() => { viaApi = api.active() || viaApi; }, () => {});
+      } catch { return Promise.resolve(); }
     },
     exit() {
+      if (!FS.active()) return Promise.resolve();
+      html.removeAttribute('data-fs');
+      changed();
+      doc.querySelector('.fs-exit')?.remove();
+      const was = viaApi;
+      viaApi = false;
       const f = doc.exitFullscreen || doc.webkitExitFullscreen;
-      try { return Promise.resolve(FS.active() && f && f.call(doc)).catch(() => {}); } catch { return Promise.resolve(); }
+      try { return Promise.resolve(was && api.active() && f && f.call(doc)).catch(() => {}); } catch { return Promise.resolve(); }
     },
     toggle: () => (FS.active() ? FS.exit() : FS.enter()),
   };
@@ -34,16 +59,34 @@
     b.setAttribute('aria-pressed', String(on));
     b.replaceChildren(App.svg(on ? ICON_EXIT : ICON_ENTER));
   }
-  /** The button for the top bar of a game (js/shell/chrome.js); null where fullscreen isn't possible. */
+  /** The button for the top bar of a game (js/shell/chrome.js). */
   S.fullscreenBtn = function () {
-    if (!FS.supported()) return null;
     const b = h('button', { class: 'icon-btn fs-btn', onclick: () => FS.toggle() });
     paintFs(b);
     return b;
   };
+  /** One small button in the corner brings the top bar back. */
+  function exitBtn() {
+    if (doc.querySelector('.fs-exit')) return;
+    const b = h('button', { type: 'button', class: 'icon-btn fs-btn fs-exit', onclick: () => FS.exit() });
+    paintFs(b);
+    doc.body.appendChild(b);
+  }
   const repaint = () => document.querySelectorAll('.fs-btn').forEach(paintFs);
-  doc.addEventListener('fullscreenchange', repaint);
-  doc.addEventListener('webkitfullscreenchange', repaint);
+  function apiChange() {
+    if (api.active()) return repaint();
+    // the browser left full screen (Esc): leave the mode with it
+    if (viaApi) { viaApi = false; FS.exit(); }
+    else repaint();
+  }
+  doc.addEventListener('fullscreenchange', apiChange);
+  doc.addEventListener('webkitfullscreenchange', apiChange);
+  // Esc leaves it without the Fullscreen API too, unless a dialog is open
+  doc.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !FS.active() || api.active() || doc.querySelector('.modal-bg, .modal')) return;
+    e.preventDefault(); // used: the game menu (js/shell/controls.js) stays closed
+    FS.exit();
+  });
 
   /* ---------- keep the screen on during games ---------- */
   let unhold = null;
@@ -52,10 +95,12 @@
     if (want && !unhold) unhold = App.wake.hold();
     else if (!want && unhold) { unhold(); unhold = null; }
   }
+  // fitting a game to a short screen (a phone on its side, full screen): js/shell/fit.js, loaded with the first game
+  const fit = () => App.loadScript('js/shell/fit.js').then(() => { if (S.fitStage) { S.fitStage(); setTimeout(S.fitStage, 400); } });
   // mount and unmount (js/shell/view.js): hold the lock while a game is open; after leaving the games, also leave
   // full screen (the button to undo it lives in the game's top bar). A restart unmounts and mounts at once: both wait a tick.
   const mount = S.mount, unmount = S.unmount;
-  S.mount = function (...a) { const r = mount.apply(this, a); syncWake(); return r; };
+  S.mount = function (...a) { const r = mount.apply(this, a); syncWake(); fit(); return r; };
   S.unmount = function (...a) {
     const r = unmount.apply(this, a);
     setTimeout(() => { syncWake(); if (!S.current() && FS.active()) FS.exit(); }, 0);
@@ -92,10 +137,9 @@
   /** Full screen and Keep screen on in a game's Settings dialog (js/shell/view.js): on a narrow phone the top bar
       hides the keep-screen-on button (css/a11y.css), so both are always here too. */
   S.gameDisplay = function () {
-    const fs = FS.supported(), wk = App.wake.supported();
-    if (!fs && !wk) return null;
-    const fsBtn = fs ? S.gsRow({ icon: ICON_ENTER, cls: 'gd-fs', label: T('Full screen', 'Volledig scherm'), pressed: FS.active(),
-      onclick: () => { FS.toggle().then(() => fsBtn.setAttribute('aria-pressed', String(FS.active()))); } }) : null;
+    const wk = App.wake.supported();
+    const fsBtn = S.gsRow({ icon: ICON_ENTER, cls: 'gd-fs', label: T('Full screen', 'Volledig scherm'), pressed: FS.active(),
+      onclick: () => { FS.toggle(); fsBtn.setAttribute('aria-pressed', String(FS.active())); } });
     // the row says which it is: a steaming or a cold cup, and the state under the name (as the button in the top bar)
     const wkState = (on) => (on ? T('Screen stays on', 'Scherm blijft aan') : T('Screen may dim', 'Scherm mag dimmen'));
     const wkBtn = wk ? S.gsRow({ icon: wakeIcon(D.get().wake), cls: 'gd-wake', label: T('Keep screen on', 'Scherm aan houden'), pressed: D.get().wake,

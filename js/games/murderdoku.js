@@ -400,6 +400,22 @@
     .md-left { gap: 9px; }
     .md-boardwrap { width: min(100%, 500px, max(280px, 100vh - 390px)); width: min(100%, 500px, max(280px, 100dvh - 390px)); }
   }
+  /* a phone on its side (the shell's own fitting steps aside, data-fit-self): the board as tall as the screen
+     allows with suspects and buttons beside it, and the bars and case file in a column to the right */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .game-main > .stage:has(> .md) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; grid-auto-flow: row dense; align-items: start; max-width: none; column-gap: 16px; row-gap: 0; }
+    .game-main > .stage:has(> .md) > * { grid-column: 2; width: 100%; max-width: none; margin: 0 0 8px; }
+    .game-main > .stage > .md { display: contents; }
+    .md-left { grid-column: 1; grid-row: 1 / span 3; display: grid; grid-template-columns: auto 176px; gap: 8px 10px; align-items: start; }
+    .md-left > * { grid-column: 2; }
+    .md-left > .md-boardwrap { grid-column: 1; grid-row: 1 / span 4; width: max(220px, min(500px, 100dvh - 96px)); }
+    .md-roster { flex-wrap: wrap; justify-content: center; overflow: visible; gap: 2px; }
+    .md-roster .md-p { width: 56px; }
+    .md-left > .g-row { flex-wrap: wrap; gap: 6px; }
+    .md-left > .g-msg { min-height: 0; }
+    .md-dossier { display: none; }
+    .md .md-side { grid-column: 2; max-height: calc(100dvh - 170px); overflow-y: auto; overscroll-behavior: contain; }
+  }
   .md-lbl { display: grid; font-size: 11px; color: var(--muted); font-weight: 650; text-align: center; }
   .md-lbl span { display: grid; place-items: center; }
   .md-board { position: relative; display: grid; gap: 0; background: ${INK}; border: 6px solid ${INK}; border-radius: 8px; aspect-ratio: 1; box-shadow: 0 6px 0 var(--ill-shadow); }
@@ -926,7 +942,9 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+    ],
     tutorial: {
       options: { level: 'easy', var: 'std' },
       seed: 1313,
@@ -1279,7 +1297,7 @@
       root.append(
         bar,
         seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '',
-        h('div', { class: 'md' },
+        h('div', { class: 'md', dataset: { fitSelf: '' } },
           h('div', { class: 'md-left' },
             h('div', { class: 'md-boardwrap' }, h('span'), colLbl, rowLbl, boardEl),
             roster,

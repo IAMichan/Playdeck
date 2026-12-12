@@ -147,8 +147,10 @@ try {
    (js/shell/results.js, js/shell/screens.js; the rest is in js/shell/grow.js, loaded while idle); js/shell/credits.js
    now loads while idle too, which brings startup back to about 1089 kB. About 1104 kB after new games (each adds its
    tile icon to js/shell/gameart.js, about 1 kB) and keeping the focus on a home redraw (js/shell/main.js); 1112 kB
-   leaves room for the next few games. To win room back: load the level map (js/shell/levels.js) on demand. */
-const BUDGET = { startup: 1112 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
+   leaves room for the next few games. About 1112 kB after the full screen and phone-on-its-side settings
+   (js/shell/display-settings.js, css/app.css; fitting the game itself is in js/shell/fit.js, loaded later); 1120 kB
+   leaves room again. To win room back: load the level map (js/shell/levels.js) on demand. */
+const BUDGET = { startup: 1120 * 1024, gameFile: 300 * 1024, gameMeta: 8 * 1024 };
 const kb = (n) => (n / 1024).toFixed(0) + ' kB';
 const startup = refs.filter((r) => /\.(js|css)$/.test(r) && r !== META_FILE).reduce((n, r) => { try { return n + statSync(join(root, r)).size; } catch { return n; } }, 0);
 if (startup > BUDGET.startup) errors.push(`budget: index.html loads ${kb(startup)} of scripts and CSS before the first screen (budget ${kb(BUDGET.startup)})`);
