@@ -168,8 +168,17 @@ h1, h2, h3, .brand, .btn, .chip, .seg button, .stat b, .lv-tile b, .lv-nums b, .
 .chip.active .n { background: color-mix(in srgb, var(--edge) 16%, transparent); }
 
 /* suggestion and game cards */
-.feature .f-art { background: color-mix(in srgb, var(--c-logic) 16%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
-@media (max-width: 640px) { .feature .f-art { border-left: 0; border-top: 0; border-bottom: 2px solid var(--edge); } }
+.feature .f-art { background: color-mix(in srgb, var(--f-c, var(--c-logic)) 22%, var(--surface-2)) var(--dots); background-size: 14px 14px; border-left: 2px solid var(--edge); }
+/* a phone: the art as a coloured column beside the text instead of a tall block above it */
+@media (max-width: 640px) {
+  .feature { grid-template-columns: minmax(0, 1fr) 112px; }
+  .feature .f-art { order: 0; min-height: 0; padding: 12px; border-top: 0; border-left: 2px solid var(--edge); }
+  .feature .f-art .gi.art { width: 84px; height: 84px; }
+  .feature .f-art > * { max-width: 100%; }
+  .feature .f-body { padding: 18px 16px 18px 18px; gap: 8px; }
+  .feature h3 { font-size: 23px; }
+  .feature p { font-size: 14.5px; }
+}
 .cat-tag { border: 2px solid var(--edge); font-family: var(--round); font-weight: 800; box-shadow: var(--toy-sm); }
 .cat-tag .sw { width: 9px; height: 9px; box-shadow: 0 0 0 1.5px var(--edge); }
 .feature .cat-tag { height: 26px; font-size: 13px; }

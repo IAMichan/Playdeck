@@ -88,6 +88,9 @@ self.PLAYDECK_GAMES = [
   'snack-tycoon',
   'inkland',
   'blob-arena',
+  'color-sort',
+  'rooftop-run',
+  'pyramid',
   'spiral-bounce',
   'rope-rider',
 ];
