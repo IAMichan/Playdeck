@@ -101,13 +101,15 @@ test.describe('hearts', () => {
     await expect(page.locator('.ht-table')).toBeVisible();
     await expect(page.locator('.ht-seat')).toHaveCount(4);
     await expect(page.locator('.ht-hand .ht-card')).toHaveCount(13);
+    // on a phone the hand is a fan: the next card covers the middle of each card, so tap its visible left edge
+    const tap = (card) => card.click({ position: { x: 10, y: 30 } });
     const cards = page.locator('.ht-hand.pick .ht-card');
-    for (let i = 0; i < 3; i++) await cards.nth(i).click();
+    for (let i = 0; i < 3; i++) await tap(cards.nth(i));
     await page.locator('.ht-act .btn.primary').click();
     for (let i = 0; i < 13; i++) {
       const ok = page.locator('.ht-hand .ht-card.ok');
       await expect(ok.first()).toBeVisible({ timeout: 20_000 });
-      await ok.first().click();
+      await tap(ok.first());
       await expect(page.locator('.ht-hand .ht-card')).toHaveCount(12 - i, { timeout: 20_000 });
     }
     await expect(page.locator('.ht-panel .ht-sheet')).toBeVisible({ timeout: 30_000 });
