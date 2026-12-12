@@ -20,7 +20,9 @@
   }
   const plain = (w) => w.length >= 3 && w.length <= 7 && /^[a-zäöü]+$/.test(w);
   const memo = {};
-  /** Per content language: the answers (words that may go in the grid, common ones) and the extra accepted words. */
+  /** Per content language: the answers (words that may go in the grid), the extra accepted words, the common words
+      (js/data/words-common.js: the grid prefers them, other answers only fill it up when a grid would be too small; the
+      German dictionary is all common words) and the seeds (common words per length, whose letters make the wheel). */
   function dict(lang) {
     if (memo[lang]) return memo[lang];
     let ans, extra = [];
@@ -28,9 +30,11 @@
     else if (lang === 'de') ans = decode(DATA['dict-de'] || '');
     else { ans = decode(DATA['dict-en'] || ''); extra = decode(DATA['dict-en-x'] || ''); }
     ans = ans.filter(plain); extra = extra.filter(plain);
+    const all = new Set(ans), list = DATA['common-' + lang];
+    const common = new Set(list ? decode(list).filter((w) => all.has(w)) : ans);
     const byLen = {};
-    for (const w of ans) (byLen[w.length] = byLen[w.length] || []).push(w);
-    return (memo[lang] = { ans, extra, byLen });
+    for (const w of common) (byLen[w.length] = byLen[w.length] || []).push(w);
+    return (memo[lang] = { ans, extra, common, byLen });
   }
   const tally = (s) => { const m = {}; for (const c of s) m[c] = (m[c] || 0) + 1; return m; };
   const fits = (w, m) => { const k = {}; for (const c of w) { k[c] = (k[c] || 0) + 1; if (k[c] > (m[c] || 0)) return false; } return true; };
@@ -38,9 +42,10 @@
   /* Size of a puzzle per number of letters: [fewest words, most words, columns, rows]. */
   const SIZES = { 4: [3, 4, 7, 7], 5: [4, 6, 8, 8], 6: [5, 8, 9, 9], 7: [6, 10, 10, 10] };
 
-  /* Crossword layout: the longest word first, then the others crossing what is already there. A word never touches
-     another word except where they cross, so no accidental words appear. */
-  function layout(rng, subs, maxW, cols, rows) {
+  /* Crossword layout: the longest common word first, then the others crossing what is already there; rarer words (rare)
+     only while the grid has fewer than minW words. A word never touches another word except where they cross, so no
+     accidental words appear. */
+  function layout(rng, subs, rare, minW, maxW, cols, rows) {
     const cells = new Map(), placed = [];
     const K = (r, c) => (r + 64) * 256 + (c + 64);
     let r0 = 0, r1 = 0, c0 = 0, c1 = 0;
@@ -68,13 +73,15 @@
       if (nc1 - nc0 + 1 > cols || nr1 - nr0 + 1 > rows) return null;
       return { r, c, d, cross, area: (nc1 - nc0 + 1) * (nr1 - nr0 + 1) };
     };
-    const longest = Math.max(...subs.map((w) => w.length));
-    const tops = subs.filter((w) => w.length === longest), first = tops[Math.floor(rng() * tops.length)];
+    const pool = subs.length ? subs : rare, longest = Math.max(...pool.map((w) => w.length));
+    const tops = pool.filter((w) => w.length === longest), first = tops[Math.floor(rng() * tops.length)];
     put(first, 0, 0, rng() < 0.5 || first.length > rows ? 0 : 1);
-    const rest = subs.filter((w) => w !== first).map((w) => [w, w.length + rng() * 2.5]).sort((a, b) => b[1] - a[1]).map((x) => x[0]);
-    for (let pass = 0; pass < 2 && placed.length < maxW; pass++) {
-      for (const w of rest) {
-        if (placed.length >= maxW) break;
+    const order = (a) => a.filter((w) => w !== first).map((w) => [w, w.length + rng() * 2.5]).sort((x, y) => y[1] - x[1]).map((x) => x[0]);
+    const rest = order(subs), extra = order(rare);
+    for (let pass = 0; pass < 4 && placed.length < maxW; pass++) {
+      if (pass >= 2 && placed.length >= minW) break;
+      for (const w of pass < 2 ? rest : extra) {
+        if (placed.length >= (pass < 2 ? maxW : minW)) break;
         if (placed.some((p) => p.w === w)) continue;
         let best = null, bs = -Infinity;
         for (const [key, cell] of cells) {
@@ -92,26 +99,29 @@
         if (best) put(w, best.r, best.c, best.d);
       }
     }
-    return { cols: c1 - c0 + 1, rows: r1 - r0 + 1, words: placed.map((p) => ({ w: p.w, r: p.r - r0, c: p.c - c0, d: p.d })) };
+    const rareSet = new Set(rare);
+    return { cols: c1 - c0 + 1, rows: r1 - r0 + 1, rare: placed.filter((p) => rareSet.has(p.w)).length, words: placed.map((p) => ({ w: p.w, r: p.r - r0, c: p.c - c0, d: p.d })) };
   }
 
   /** A puzzle: the letters of a seed word and a crossword of words made from them. */
   function generate(rng, lang, n, minW, maxW, cols, rows) {
     const D = dict(lang);
     let best = null;
-    const better = (a, b) => !b || Math.min(a.words.length, maxW) > Math.min(b.words.length, maxW) || (a.words.length === b.words.length && a.cols * a.rows < b.cols * b.rows);
+    // more words (up to maxW), then fewer rare words, then a smaller grid
+    const cmp = (a, b) => Math.min(a.words.length, maxW) - Math.min(b.words.length, maxW) || b.rare - a.rare || b.cols * b.rows - a.cols * a.rows;
+    const better = (a, b) => !b || cmp(a, b) > 0;
     for (let len = n; len >= 3 && !(best && best.words.length >= minW); len--) {
       const seeds = D.byLen[len] || [];
       for (let a = 0; a < 60 && seeds.length; a++) {
         const seed = seeds[Math.floor(rng() * seeds.length)], pool = tally(seed);
-        const subs = D.ans.filter((w) => w.length <= len && fits(w, pool));
-        if (subs.length < minW && best) continue;
+        const fit = D.ans.filter((w) => w.length <= len && fits(w, pool)), subs = fit.filter((w) => D.common.has(w)), rare = fit.filter((w) => !D.common.has(w));
+        if (fit.length < minW && best) continue;
         for (let b = 0; b < 6; b++) {
-          const lay = layout(rng, subs, maxW, cols, rows);
+          const lay = layout(rng, subs, rare, minW, maxW, cols, rows);
           if (better(lay, best)) best = Object.assign(lay, { seed });
         }
-        // a full grid, or after a few seeds one that is big enough
-        if (best.words.length >= maxW || (a >= 6 && best.words.length >= minW)) break;
+        // a full grid of common words, or after a few seeds one that is big enough
+        if ((best.words.length >= maxW && !best.rare) || (a >= 8 && best.words.length >= minW)) break;
       }
     }
     if (!best) return null;
@@ -122,7 +132,7 @@
       if (!best.words.some((x) => x.w === letters.join(''))) break;
     }
     best.words.sort((a, b) => a.w.length - b.w.length || (a.w < b.w ? -1 : 1));
-    return { lang, letters, cols: best.cols, rows: best.rows, words: best.words };
+    return { lang, letters, rare: best.rare, cols: best.cols, rows: best.rows, words: best.words };
   }
   function shuffleWith(rng, a) {
     const b = a.slice();
@@ -209,26 +219,27 @@
       <li>Or <b>tap</b> the letters one by one and press the check mark. On a keyboard, just type the word and press Enter.</li>
       <li>A word from the crossword fills its squares. Found a real word that isn't in it? That's an <b>extra word</b>.</li>
       <li><b>Shuffle</b> mixes the letters, which often helps you see a new word. A <b>hint</b> shows one letter.</li></ul>
-      <p>The words come from the language you play Playdeck in: English, Dutch or German.</p>
+      <p>Play with English, Dutch or German words: choose the language above the game. At first it is the language you play Playdeck in.</p>
       <h3>Levels</h3><p>Sixty levels from four to seven letters, then endless levels. Three stars without hints.</p>`,
     `<p>Maak woorden met de letters in het wiel. Elk woord in het kruiswoordraadsel erboven is ervan gemaakt.</p>
       <ul><li><b>Swipe</b> over de letters, zonder je vinger op te tillen, en laat los om het woord te proberen.</li>
       <li>Of <b>tik</b> de letters een voor een aan en druk op het vinkje. Met een toetsenbord typ je het woord en druk je op Enter.</li>
       <li>Een woord uit het kruiswoordraadsel vult zijn vakjes. Een echt woord gevonden dat er niet in staat? Dat is een <b>extra woord</b>.</li>
       <li><b>Husselen</b> zet de letters anders neer, zo zie je vaak een nieuw woord. Een <b>hint</b> laat één letter zien.</li></ul>
-      <p>De woorden zijn in de taal waarin je Playdeck speelt: Nederlands, Engels of Duits.</p>
+      <p>Speel met Nederlandse, Engelse of Duitse woorden: kies de taal boven het spel. Eerst is dat de taal waarin je Playdeck speelt.</p>
       <h3>Levels</h3><p>Zestig levels van vier tot zeven letters, daarna eindeloze levels. Drie sterren zonder hints.</p>`),
     controls: [
       { keys: 'A–Z', touch: T('Swipe across the letters', 'Swipe over de letters'), do: T('Make a word', 'Maak een woord') },
       { keys: 'Enter', pad: 'A', touch: T('Let go, or tap the check mark', 'Loslaten, of tik op het vinkje'), do: T('Try the word', 'Probeer het woord') },
       { keys: 'Backspace', do: T('Remove the last letter', 'Laatste letter weghalen') },
       { keys: 'Space', pad: 'Y', touch: T('Tap the shuffle button', 'Tik op de husselknop'), do: T('Shuffle the letters', 'Letters husselen') },
+      { keys: '?', do: T('Hint (H also works when the wheel has no H)', 'Hint (H werkt ook als er geen H in het wiel staat)') },
     ],
     score: { unit: 'time', better: 'min' },
     daily: true,
     zen: { hide: ['t'] },
     hints: { cost: T('Shows one letter', 'Laat één letter zien') },
-    data: ['dict-en', 'dict-en-x', 'dict-nl', 'dict-de'],
+    data: ['dict-en', 'dict-en-x', 'dict-nl', 'dict-de', 'words-common'],
     credits: T('English words from the public-domain ENABLE list; Dutch words from wordfreq and OpenTaal.', 'Engelse woorden uit de ENABLE-lijst (publiek domein); Nederlandse woorden uit wordfreq en OpenTaal.'),
     tune: [
       { key: 'words', name: T('Words in the grid', 'Woorden in het rooster'), desc: T('Compared with the normal puzzle.', 'Vergeleken met de gewone puzzel.'), min: 50, max: 150, step: 10, def: 100, restart: true, fmt: (v) => v + '%' },
@@ -247,8 +258,15 @@
     mount(root, ctx) {
       const { h } = ctx;
       const isLevel = ctx.mode === 'level';
-      const lang = ctx.option('lang', LANGS.includes(App.lang) ? App.lang : 'en');
+      // the language of the words: chosen in the game (solo and levels), at first the app language; fixed in daily
+      // challenges and duels by the option 'lang', so everyone in a duel gets the same words
+      const appLang = LANGS.includes(App.lang) ? App.lang : 'en', chosen = ctx.setting('wlang', appLang);
+      const NAMES = [['en', 'English'], ['nl', 'Nederlands'], ['de', 'Deutsch']];
+      const langSeg = ctx.mode === 'solo' ? ctx.optionSeg('lang', NAMES, LANGS.includes(chosen) ? chosen : appLang) : null;
+      const lang = ctx.option('lang', LANGS.includes(chosen) ? chosen : appLang);
       const L = LANGS.includes(lang) ? lang : 'en';
+      if (ctx.mode === 'solo' && L !== chosen) ctx.setSetting('wlang', L);
+      const langPick = isLevel ? ctx.choice(NAMES, L, (v) => { ctx.setSetting('wlang', v); ctx.clearSave(); ctx.restart(); }, T('Word language', 'Taal van de woorden')) : null;
       const sizeSeg = isLevel ? null : ctx.optionSeg('size', [[5, T('5 letters', '5 letters')], [6, T('6 letters', '6 letters')], [7, T('7 letters', '7 letters')]], 6);
       const size = Math.max(4, Math.min(7, Number(ctx.option('size', 6)) || 6));
       const [lo, hi, cols, rows] = SIZES[size];
@@ -481,6 +499,7 @@
         if (done || e.metaKey || e.ctrlKey || e.altKey) return;
         const onBtn = e.target && e.target.tagName === 'BUTTON';
         if (e.key === 'Enter') { if (onBtn) return; e.preventDefault(); submit(); }
+        else if (e.key === '?') { e.preventDefault(); App.view.hint(); } // H types an h when the wheel has one
         else if (e.key === 'Backspace') { e.preventDefault(); if (sel.length) { sel.pop(); tapMode = sel.length > 0; render(); } }
         else if (e.key === 'Escape' && sel.length) { e.preventDefault(); sel = []; tapMode = false; render(); }
         else if ((e.key === ' ' && !onBtn) || e.key === 'GamepadY') { e.preventDefault(); shuffle(); }
@@ -496,8 +515,8 @@
 
       buildWheel();
       const play = h('div', { class: 'wsw-play' }, shuffleBtn, wheel, extBtn);
-      const wrap = h('div', { class: 'wsw' }, ...[sizeSeg ? h('div', { class: 'g-row' }, sizeSeg) : null, bar, board, cur, play, msg].filter(Boolean));
-      wrap.wsw = { words: () => P.words.map((x) => x.w), letters: () => letters.slice(), found, extras, valid }; // for the tests
+      const wrap = h('div', { class: 'wsw' }, ...[sizeSeg || langSeg || langPick ? h('div', { class: 'g-row' }, sizeSeg, langSeg, langPick) : null, bar, board, cur, play, msg].filter(Boolean));
+      wrap.wsw = { words: () => P.words.map((x) => x.w), letters: () => letters.slice(), found, extras, valid, lang: L }; // for the tests
       root.append(wrap);
       if (saved && P === saved.p && saved.t) timer.reset(saved.t);
       autoComplete(); render();

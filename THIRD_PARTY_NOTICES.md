@@ -18,7 +18,7 @@ The code files are included unmodified and are excluded from linting and code sc
 | File | Source | License |
 | --- | --- | --- |
 | `js/data/dict-en.js`, `js/data/dict-en-x.js` | The ENABLE word list | Public domain |
-| `js/data/dict-nl.js` and the Dutch word lists in the word games | Compiled from the [wordfreq](https://github.com/rspeer/wordfreq) frequency list (Robyn Speer) and checked against the [OpenTaal](https://www.opentaal.org) word list (Stichting OpenTaal) | wordfreq: MIT (code), CC BY-SA 4.0 (data); OpenTaal: BSD / CC BY 3.0 |
+| `js/data/dict-nl.js`, `js/data/words-common.js` and the Dutch word lists in the word games | Compiled from the [wordfreq](https://github.com/rspeer/wordfreq) frequency list (Robyn Speer) and checked against the [OpenTaal](https://www.opentaal.org) word list (Stichting OpenTaal) | wordfreq: MIT (code), CC BY-SA 4.0 (data); OpenTaal: BSD / CC BY 3.0 |
 
 A game that builds on someone else's work (inspiration, sounds, a word list) thanks them in its `credits` field, which
 the app shows with the game.

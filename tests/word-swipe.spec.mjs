@@ -35,11 +35,13 @@ for (const lang of ['en', 'nl', 'de']) {
     await page.keyboard.press('Enter');
     const extra = await page.evaluate(`(() => { const w = (${W})(); return [...w.valid].find((x) => !w.words().includes(x)) || null; })()`);
     if (extra) {
+      // the three letters above may already have made an extra word
+      const [before, had] = await page.evaluate(`(() => { const w = (${W})(); return [w.extras.size, w.extras.has('${extra}')]; })()`);
       await page.keyboard.type(extra); await page.keyboard.press('Enter');
-      await expect.poll(() => page.evaluate(`(${W})().extras.size`)).toBe(1);
+      await expect.poll(() => page.evaluate(`(${W})().extras.size`)).toBe(before + (had ? 0 : 1));
     }
 
-    // a hint shows a letter, then type every other word but one, (the hint key H types an h when the wheel has one)
+    // a hint shows a letter, then type the other words
     await page.evaluate(() => App.view.hint());
     await expect(page.locator('.wsw-cell.hint, .wsw-cell.on')).not.toHaveCount(first.length);
     const rest = words.slice(1);
@@ -81,4 +83,26 @@ test('Word Swipe generator: words fit the letters and come from the dictionary, 
     return out;
   });
   expect(bad).toEqual([]);
+});
+
+test('Word Swipe: German words in an English app, chosen in the game, and ? gives a hint', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./#/word-swipe');
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  await expect(page.locator('.wsw-wheel .wsw-l')).toHaveCount(6);
+  // the game has levels, so its options sit behind the gear
+  await page.getByRole('button', { name: 'Game settings' }).click();
+  await page.getByRole('button', { name: 'Deutsch' }).click();
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  await expect.poll(() => page.evaluate(() => document.querySelector('.wsw') && document.querySelector('.wsw').wsw.lang)).toBe('de');
+  const de = await page.evaluate(async () => {
+    const { dict } = App.byId['word-swipe']._ws, d = new Set(dict('de').ans);
+    return document.querySelector('.wsw').wsw.words().every((w) => d.has(w));
+  });
+  expect(de).toBe(true);
+  expect(await page.evaluate(() => App.lang)).toBe('en'); // the app stays English
+  await page.keyboard.press('?');
+  await expect(page.locator('.wsw-cell.hint')).toHaveCount(1);
+  expect(errors).toEqual([]);
 });
