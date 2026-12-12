@@ -66,7 +66,13 @@
       const turns = S.turns ? S.turns.count() : 0;
       const next = h('nav', { class: 'tabbar', 'aria-label': T('Main menu', 'Hoofdmenu') },
         TABS.map((t) => h('a', { href: t.hash, class: t === tab ? 'on' : '', 'aria-current': t === tab ? 'page' : null,
-          onclick: (e) => { if (t === tab) { e.preventDefault(); window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' }); } } },
+          // the tab you are on: back to its top; on Play also back from a category or search to every game
+          onclick: (e) => {
+            if (t !== tab) return;
+            e.preventDefault();
+            if (t === TABS[0] && S.homeReset && S.homeReset()) return;
+            window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' });
+          } },
         icon(t.icon), h('span', null, t.label()),
         t.hash === '#/together' && turns ? h('i', { class: 'tab-dot', 'aria-label': T('Your move', 'Jij bent aan zet') }) : null)));
       if (bar) bar.replaceWith(next); else document.body.appendChild(next);

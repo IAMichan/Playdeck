@@ -2,10 +2,11 @@
    by category. Everything comes from the registry and progress: not a single game name is hardcoded here. */
 (function (App) {
   'use strict';
-  const { h, icon, store } = App;
+  const { h, icon } = App;
   const S = App.shell;
   const T = App.T;
-  let filter = store.get('filter', 'all');
+  // every visit starts at 'All': a category kept from last time hid most of the home screen without saying so
+  let filter = 'all';
   let query = '';
   let preloaded = false;
 
@@ -260,7 +261,24 @@
     counts.liked = likedGames(games).length;
     const cats = ['all', ...(favs.length ? ['favs'] : []), ...(counts.party ? ['party'] : []), ...(counts.liked >= 3 ? ['liked'] : []), ...Object.keys(App.CATS).filter((c) => counts[c])];
     if (!cats.includes(filter)) filter = 'all';
-    const setFilter = (c) => { filter = c; store.set('filter', c); S.render(); const s = document.querySelector('.home .search'); if (s && c !== 'all') s.scrollIntoView({ block: 'start' }); };
+    const setFilter = (c) => {
+      filter = c;
+      S.render();
+      if (c === 'all') { window.scrollTo({ top: 0 }); return; }
+      // the category title with its back button at the top, the games right under it
+      const top = document.querySelector('.home .filtered-h');
+      if (top) top.scrollIntoView({ block: 'start' });
+      // the picked chip in view: on a phone it can sit far to the right in the row
+      const on = document.querySelector('.home .chip.active');
+      if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+    };
+    /** Back to the full home screen (no category, no search). True when there was something to undo. */
+    S.homeReset = () => {
+      if (filter === 'all' && !query) return false;
+      query = '';
+      setFilter('all');
+      return true;
+    };
 
     // Browsing: shelves per category. Searching or a category picked: the card grid with favourites and records.
     const gridEl = h('div', { class: 'grid' });
@@ -321,7 +339,13 @@
       showExtras ? extra(h('section', null, head(T('Play together', 'Samen spelen'), more(T('All', 'Alles'), () => S.go('#/together'))), modesRow())) : null,
       (() => { const my = showExtras && S.myGames && S.myGames.homeSection(); return my ? extra(my) : null; })(), // made with AI (js/shell/make.js)
       showExtras && S.packs ? extra(S.packs.homeSection()) : null,
-      head(T('All games', 'Alle spellen'), h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
+      // a category picked: its name as the title, with the way back to every game right beside it
+      h('div', { class: 'section-h' + (filter === 'all' ? '' : ' filtered-h') },
+        filter === 'all' ? h('h2', null, T('All games', 'Alle spellen'))
+          : h('div', { class: 'filtered-title' },
+            h('button', { class: 'btn sm back-all', onclick: () => S.homeReset() }, icon('back'), T('All games', 'Alle spellen')),
+            h('h2', null, chipLabel(filter))),
+        h('button', { class: 'btn sm surprise', onclick: () => S.surprise(), title: T(`A random game, +${App.progress.SURPRISE_XP} XP bonus`, `Een willekeurig spel, +${App.progress.SURPRISE_XP} XP bonus`) }, S.art('dice', 'sb-art'), T('Surprise me', 'Verras me'))),
       h('div', { class: 'search' }, icon('search'),
         h('input', { type: 'search', placeholder: T(`Search ${games.length} games…`, `Zoek in ${games.length} spellen…`), value: query, 'aria-label': T('Search for a game', 'Zoek een spel'), oninput: onSearch }),
         h('kbd', null, '/')),

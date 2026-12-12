@@ -566,6 +566,10 @@ section.pg-sec:nth-of-type(7n+7) { --w: var(--p-pink); }
 .mode small { font-size: 12px; color: var(--muted); white-space: nowrap; }
 [data-theme="dark"] .mode small { color: var(--ink-2); } /* --muted is just under 4.5:1 on the tinted cards */
 .mode .mt-badge { top: -7px; right: -5px; border: 2px solid var(--edge); }
+/* home with a category picked: 'All games' back button before the category name (js/shell/home.js) */
+.section-h.filtered-h { align-items: center; scroll-margin-top: 72px; }
+.filtered-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.btn.back-all { gap: 4px; padding-left: 8px; }
 .btn.surprise { gap: 6px; padding-left: 5px; }
 .btn.surprise .ui-art { width: 24px; height: 24px; }
 .btn.surprise .ui-art svg { filter: none; }
