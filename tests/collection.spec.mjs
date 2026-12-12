@@ -166,7 +166,11 @@ test('the sticker book renders per category, opens a game, and passes the access
     await ready(page);
     await expect(page.locator('.stk-cat').first()).toBeVisible();
     const cats = await page.evaluate(() => Object.keys(App.CATS).filter((c) => App.games.some((g) => g.cat === c)).length);
-    await expect(page.locator('.stk-cat')).toHaveCount(cats);
+    // a book: the cover, one page or more per category (nine stickers a page) and the rewards at the back
+    expect(await page.evaluate(() => new Set([...document.querySelectorAll('.stk-cat')].map((e) => e.dataset.cat)).size)).toBe(cats);
+    expect(await page.locator('.bk-page.stk-cat .stk').evaluateAll((l) => Math.max(...[...new Set(l.map((e) => e.closest('.bk-page')))].map((p) => p.querySelectorAll('.stk').length)))).toBeLessThanOrEqual(9);
+    await expect(page.locator('.bk-page').first()).toHaveClass(/bk-cover/);
+    await expect(page.locator('.bk-page').last()).toHaveClass(/stk-rewards/);
     await expect(page.locator('.stk')).toHaveCount(await page.evaluate(() => App.games.length));
     // a tier is a name next to its colour, a locked sticker says how to earn it
     await expect(page.locator('.stk.t3', { hasText: 'Sudoku' })).toContainText('Gold');
@@ -182,9 +186,24 @@ test('the sticker book renders per category, opens a game, and passes the access
   await page.goto('./#/stickers');
   await expect(page.locator('.stk').first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  // tapping a sticker opens the game
+  // the index tabs and the arrows turn the pages
+  await expect(page.locator('.bk-where')).toHaveText('Cover');
+  await page.locator('.bk-next').click();
+  await expect(page.locator('.bk-where')).toHaveText(/^Page 1 of \d+$/);
+  await page.locator('.bk-tab', { hasText: 'Rewards' }).click();
+  await expect(page.locator('.bk-tab', { hasText: 'Rewards' })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.bk-next')).toBeDisabled();
+  // tapping a sticker opens its card: what each tier takes, then Play opens the game
   await page.locator('.stk-btn[data-warm="chess"]').click();
+  const card = page.getByRole('dialog');
+  await expect(card).toContainText('Chess');
+  await expect(card.locator('.bk-steps li.done')).toHaveCount(2); // silver: bronze and silver ticked off
+  await expect(card).toContainText(/Gold(Clear 15 levels|Win 10 rounds)/);
+  await card.getByRole('button', { name: 'Play' }).click();
   await expect(page).toHaveURL(/#\/chess$/);
+  // back in the book: it opens on the page you left
+  await page.goto('./#/stickers');
+  await expect(page.locator('.bk-tab[aria-current]')).toContainText('Board');
   expect(errors).toEqual([]);
 });
 

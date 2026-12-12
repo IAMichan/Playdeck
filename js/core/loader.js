@@ -65,7 +65,18 @@
   }));
   /** The sticker book: its model (js/core/collection.js) once the stored values are in memory (it reads and writes the
       profile), then its screens (js/shell/stickers.js). Resolves to true when both are in. */
-  App.loadStickers = () => App.store.ready.then(() => App.loadScript('js/core/collection.js')).then((ok) => ok && App.loadScript('js/shell/stickers.js'));
+  /* The sticker book: its stylesheet loads alongside the scripts and the book draws only once it is in, so it never
+     shows unstyled. A stylesheet that fails does not stop the book. */
+  let stickerCss = null;
+  const loadStickerCss = () => stickerCss || (stickerCss = new Promise((resolve) => {
+    if (document.querySelector('link[data-stickers]')) return resolve(true);
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = 'css/stickers.css'; l.dataset.stickers = '';
+    l.onload = () => resolve(true);
+    l.onerror = () => { stickerCss = null; l.remove(); resolve(false); };
+    document.head.appendChild(l);
+  }));
+  App.loadStickers = () => Promise.all([loadStickerCss(), App.store.ready.then(() => App.loadScript('js/core/collection.js')).then((ok) => ok && App.loadScript('js/shell/stickers.js'))]).then((r) => r[1]);
   /* Loaded while the browser is idle after the start, not before the first screen (the startup budget in
      tools/check.mjs): reactions and spectators for rooms, the setup wizard of party games, what players think
      (votes per game, ratings and the level of the week), growing together (js/shell/grow.js), the changelog and

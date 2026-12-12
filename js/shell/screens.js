@@ -353,7 +353,8 @@
   /* #/stickers is js/shell/stickers.js (loaded while idle, with js/core/collection.js): until it is there, load it first. */
   S.screens.stickers = function (root) {
     const stub = S.screens.stickers, at = location.hash;
-    root.replaceChildren(S.topbar(null));
+    // a closed book while it loads (css/shell.css .bk-skel), not an empty screen
+    S.page(root, T('Sticker book', 'Stickerboek'), null, h('div', { class: 'bk-skel', role: 'status', 'aria-label': T('Opening the sticker book…', 'Stickerboek openen…') }, h('span', { class: 'bk-skel-t' }), h('span', { class: 'bk-skel-l' }), h('span', { class: 'bk-skel-l short' })), { back: () => S.go(S.stickersBack || '#/') });
     App.loadStickers().then((ok) => {
       if (location.hash === at) ok && S.screens.stickers !== stub ? S.screens.stickers(root) : S.go('#/');
     });
