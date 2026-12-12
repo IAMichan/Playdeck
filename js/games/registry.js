@@ -100,4 +100,5 @@ self.PLAYDECK_GAMES = [
   'pyramid',
   'spiral-bounce',
   'rope-rider',
+  'berry-maze',
 ];
