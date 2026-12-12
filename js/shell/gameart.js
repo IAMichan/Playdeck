@@ -379,6 +379,17 @@
     line('M18 16.6v-3', K, 1.8) + `<rect x="10.5" y="11.4" width="15" height="2.6" rx="1.3" fill="${K}" ${N}/>` +
     `<path d="${star(24, 36, 5, 2.2)}" fill="${C.yellow}" stroke="${K}" stroke-width="1.2" stroke-linejoin="round"/>`;
 
+  /* Berry Maze: a hedgehog in a hedge corridor, a row of berries ahead of it. */
+  A['berry-maze'] = tile('arcade') +
+    `<path d="M6 8h36v8H14v16h28v8H6z" fill="${C.green}" ${O}/>` +
+    `<circle cx="11" cy="12" r="1.6" fill="rgba(255,255,255,.3)" ${N}/><circle cx="30" cy="12" r="1.6" fill="rgba(255,255,255,.3)" ${N}/><circle cx="34" cy="36" r="1.6" fill="rgba(255,255,255,.3)" ${N}/>` +
+    shadow(22, 29.5, 8) +
+    `<path d="M24 20.5l-2.6-2.4-1.2 3-3-1.6-.4 3.2-3.2-.4.9 3-3 .9 2 2.4-2.2 2.2h12.2" fill="#6B4A2F" ${O}/>` +
+    `<path d="M23.4 20.6c4.2.6 6.6 3.4 6.6 4.9s-2.4 3.4-6.6 3.9z" fill="#E8CFA0" ${O}/>` +
+    `<circle cx="30" cy="25.5" r="1.3" fill="${K}" ${N}/><circle cx="25.6" cy="23.7" r="1" fill="${K}" ${N}/>` +
+    `<circle cx="35" cy="25" r="2.3" fill="#B8323F" ${T}/><circle cx="40.5" cy="25" r="2.3" fill="#B8323F" ${T}/>` +
+    glint('M34 24.2l.6-.6');
+
   /* Rope Rider: a round little rider with a scarf, swinging from a hook over the water. */
   A['rope-rider'] = tile('arcade') +
     `<path d="M4 38.5c4-2 8 2 12 0s8 2 12 0 8 2 12 0 4 1.4 4 1.4V44a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="${C.blue}" ${O}/>` +
