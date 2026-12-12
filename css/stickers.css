@@ -1,15 +1,144 @@
-/* Sticker book (#/stickers, js/shell/stickers.js) and its note on the end screen. Loaded with js/shell/stickers.js.
-   The app colours and avatar frames themselves are in css/shell.css (they show from the first screen).
+/* Sticker book (#/stickers, js/shell/stickers.js), the card of a sticker and the note on the end screen. Loaded with
+   js/shell/stickers.js (App.loadStickers waits for it, so the book never shows unstyled).
+   The app colours and avatar frames themselves are in css/shell.css (they show from the first screen), and so is the
+   closed book shown while this loads (.bk-skel).
+   The book: a cover in the app colour, then pages of paper that stay paper in light and dark (with their own ink, at
+   least 7:1), the stickers stuck on with a white edge and a slight tilt, a printed spot where one is still missing.
    A tier is always pips plus its name; the tier colour is only an extra. */
 :root { --stk-bronze: #D08A4E; --stk-silver: #B9C3CF; --stk-gold: #F2C641; }
+.stk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.stk-head { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 2px solid var(--edge); border-radius: var(--r); background: var(--surface); box-shadow: var(--toy); }
-.stk-head .ach-sum-n b { font-size: 30px; }
-.stk-head .ach-sum-n span, .stk-head .ach-sum-n small { color: var(--ink-2); font-weight: 700; }
-.stk-head .progress { height: 10px; }
-.stk-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
-.stk-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.stk-next { margin: 0; font-weight: 700; }
+/* ---------- the book ---------- */
+.page-wrap.bk-wrap { max-width: 980px; }
+.bk { --paper: #FBF6EA; --paper-2: #F1E8D3; --paper-ink: #231F2A; --paper-ink-2: #574E42; display: flex; flex-direction: column; gap: 12px; }
+[data-theme="dark"] .bk { --paper: #EEE5D0; --paper-2: #E2D7BE; --paper-ink-2: #4E4539; }
+
+/* the index: tabs that stick out above the book, one per category in its colour */
+.bk-tabs { display: flex; gap: 6px; margin: 0 -20px; padding: 2px 20px 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.bk-tabs::-webkit-scrollbar { display: none; }
+.bk-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 2px solid var(--edge); border-radius: 12px; background: var(--surface);
+  color: var(--ink); font: 800 13.5px var(--round); cursor: pointer; box-shadow: var(--toy-sm); transition: transform .12s, background .12s; }
+.bk-tab small { color: var(--ink-2); font: 800 12px var(--round); }
+.bk-tab[aria-current] { background: color-mix(in srgb, var(--c, var(--hi)) 26%, var(--surface)); transform: translateY(-2px); box-shadow: var(--toy); }
+.bk-tab:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.stk-sw { flex: none; width: 12px; height: 12px; border-radius: 4px; box-shadow: 0 0 0 2px var(--edge); }
+
+/* the book itself: a hard edge, stacked page edges on the right and below */
+.bk-book { position: relative; container: bk / inline-size; border: 2px solid var(--edge); border-radius: 6px 16px 16px 6px; background: var(--paper);
+  box-shadow: 3px 3px 0 -1px var(--paper-2), 3px 3px 0 1px var(--edge), 6px 6px 0 -1px var(--paper-2), 6px 6px 0 1px var(--edge); }
+.bk-pages { position: relative; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none;
+  border-radius: 4px 14px 14px 4px; perspective: 1600px; }
+.bk-pages::-webkit-scrollbar { display: none; }
+.bk-pages:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* a page: paper with a faint dot grid and the shadow of the spine on its left */
+.bk-page { --ink: var(--paper-ink); --ink-2: var(--paper-ink-2); --muted: var(--paper-ink-2); --surface: #FFFDF7; --surface-2: var(--paper-2); --edge: #231F2A; --line: #D9CDB4;
+  position: relative; flex: 0 0 100%; display: flex; flex-direction: column; gap: 12px; height: clamp(440px, calc(100dvh - 236px), 780px); padding: 18px 16px 10px 22px;
+  overflow-y: auto; scroll-snap-align: start; scroll-snap-stop: always; color: var(--ink);
+  background: linear-gradient(to right, rgba(35, 31, 42, .16), rgba(35, 31, 42, 0) 22px), radial-gradient(rgba(35, 31, 42, .08) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--paper); }
+.bk-folio { margin-top: auto; padding-top: 8px; text-align: center; font: italic 700 12px var(--round); color: var(--ink-2); }
+
+/* two pages at a time on a wide screen: a spread, with the spine between them */
+@container bk (min-width: 720px) {
+  .bk-page { flex-basis: 50%; padding: 22px 24px 12px; }
+  .bk-page:nth-child(even) { scroll-snap-align: none; background: linear-gradient(to left, rgba(35, 31, 42, .16), rgba(35, 31, 42, 0) 26px), radial-gradient(rgba(35, 31, 42, .08) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--paper); }
+  .bk-page:nth-child(odd) { background: linear-gradient(to right, rgba(35, 31, 42, .16), rgba(35, 31, 42, 0) 26px), radial-gradient(rgba(35, 31, 42, .08) 1px, transparent 1.4px) 0 0 / 18px 18px, var(--paper); }
+}
+
+/* turning a page: the page leaving folds away over the spine, the next one opens (where scroll-driven animations work) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .bk-page { animation: bk-turn linear both; animation-timeline: view(inline); }
+    @container bk (min-width: 720px) { .bk-page { animation: none; } }
+  }
+}
+@keyframes bk-turn {
+  0% { transform: rotateY(-38deg); transform-origin: 0 50%; filter: brightness(.86); }
+  50% { transform: none; transform-origin: 0 50%; filter: none; }
+  50.01% { transform-origin: 100% 50%; }
+  100% { transform: rotateY(38deg); transform-origin: 100% 50%; filter: brightness(.86); }
+}
+
+/* below the book: the arrows and where you are */
+.bk-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.bk-next svg { transform: scaleX(-1); }
+.bk-ctrl .icon-btn:disabled { opacity: .35; cursor: default; }
+.bk-where { font: 800 14px var(--round); color: var(--ink-2); text-align: center; }
+
+/* ---------- the cover: the app colour, stitched, with your name ---------- */
+.bk-page.bk-cover { padding: 14px; background: var(--hi); color: var(--hi-ink); --ink: var(--hi-ink); --ink-2: var(--hi-ink); }
+.bk-cover-in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 22px 18px; border: 2px dashed color-mix(in srgb, var(--hi-ink) 55%, transparent);
+  border-radius: 4px 12px 12px 4px; text-align: center; }
+.bk-cover-av { display: grid; place-items: center; min-width: 84px; min-height: 84px; border-radius: 50%; background: #FFFDF7; border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
+.bk-title { display: flex; flex-direction: column; margin: 0; font: 900 clamp(30px, 9vw, 40px)/1.05 var(--round); letter-spacing: -.01em; text-shadow: 0 2px 0 rgba(255, 255, 255, .45); }
+.bk-title small { font: 800 16px var(--round); text-shadow: none; }
+.bk-count b { font-size: 34px; }
+.bk-count span, .bk-count small { font-weight: 800; }
+.bk-cover .progress { width: min(280px, 100%); height: 12px; border: 2px solid var(--edge); background: #FFFDF7; }
+.bk-cover .progress i { background: var(--edge); }
+.stk-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+.stk-legend li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 2px solid var(--edge); border-radius: 99px; background: #FFFDF7; color: #231F2A; --ink: #231F2A; --ink-2: #574E42; }
+.stk-next { margin: 0; font-weight: 800; }
+.bk-rules { max-width: 36ch; margin: 0; font-size: 13px; line-height: 1.45; }
+.bk-open { margin-top: 4px; background: #FFFDF7; color: #231F2A; border: 2px solid var(--edge); box-shadow: var(--toy-sm); }
+.bk-open svg { width: 18px; height: 18px; }
+
+/* ---------- a category page: a strip of washi tape as heading ---------- */
+.bk-ph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.bk-tape { margin: 0 0 0 -4px; padding: 5px 16px 6px; font: 900 16px var(--round); letter-spacing: .02em; text-transform: uppercase; color: var(--paper-ink);
+  background: color-mix(in srgb, var(--c, var(--hi)) 42%, #FFFDF7); transform: rotate(-1.5deg);
+  clip-path: polygon(0 8%, 4% 0, 9% 10%, 15% 0, 100% 0, 97% 30%, 100% 55%, 97% 80%, 100% 100%, 0 100%, 3% 70%, 0 45%, 3% 22%); }
+.bk-tape small { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.bk-ph-n { font: 800 14px var(--round); color: var(--ink-2); }
+.stk-set { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--hi) 40%, #FFFDF7);
+  font: 800 12px var(--round); color: var(--ink); }
+.stk-set svg { width: 13px; height: 13px; stroke-width: 2.6; }
+.bk-note { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+
+/* the stickers: three across, stuck on with a white edge */
+.stk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; margin: 0; padding: 4px 0 0; list-style: none; }
+.stk { display: flex; min-width: 0; }
+.stk-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 6px 2px; border: 0; border-radius: 14px; background: none;
+  color: var(--ink); cursor: pointer; text-align: center; font: inherit; -webkit-tap-highlight-color: transparent; }
+.stk-btn:focus-visible, .stk-opt:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.stk-art { position: relative; display: grid; place-items: center; width: 68px; height: 68px; padding: 5px; border-radius: 20px; background: #fff; transform: rotate(var(--tilt, 0deg));
+  box-shadow: 0 0 0 1.5px rgba(35, 31, 42, .18), 0 2px 0 rgba(35, 31, 42, .18), 0 8px 14px -6px rgba(35, 31, 42, .45); transition: transform .18s var(--ease), box-shadow .18s; }
+.stk-art .gi { width: 100%; height: 100%; border-radius: 15px; }
+.stk-art .gi:not(.art) svg { width: 28px; height: 28px; }
+.stk-btn:hover .stk-art { transform: rotate(0deg) translateY(-3px) scale(1.04); box-shadow: 0 0 0 1.5px rgba(35, 31, 42, .18), 0 3px 0 rgba(35, 31, 42, .18), 0 14px 18px -8px rgba(35, 31, 42, .5); }
+.stk-btn:active .stk-art { transform: rotate(0deg) scale(.96); }
+/* the tier as a seal on the corner, in its colour (the name below says it too) */
+.stk-seal, .stk-lock { position: absolute; right: -7px; bottom: -7px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--paper-ink); }
+.stk-seal svg { width: 13px; height: 13px; color: var(--paper-ink); }
+.stk.t1 .stk-seal { background: var(--stk-bronze); }
+.stk.t2 .stk-seal { background: var(--stk-silver); }
+.stk.t3 .stk-seal { background: var(--stk-gold); }
+/* gold shines now and then */
+.stk.t3 .stk-art { overflow: hidden; }
+.stk.t3 .stk-art .stk-seal { display: none; }
+.stk.t3 .stk-art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--stk-gold); pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, .75) 48%, transparent 60%) -150% 0 / 250% 100% no-repeat; }
+@media (prefers-reduced-motion: no-preference) {
+  .stk.t3 .stk-art::after { animation: stk-shine 4.5s ease-in-out infinite; }
+}
+@keyframes stk-shine { 0%, 70% { background-position: -150% 0; } 100% { background-position: 150% 0; } }
+/* still to earn: a spot printed on the page, the art faint (opacity only: filters on many tiles made iOS drop them) */
+.stk.off .stk-art { background: transparent; transform: none; box-shadow: none; outline: 2px dashed rgba(35, 31, 42, .34); outline-offset: -2px; }
+.stk.off .stk-art .gi { opacity: .22; }
+.stk.off .stk-btn:hover .stk-art { transform: translateY(-2px); box-shadow: none; }
+.stk-lock { width: 22px; height: 22px; background: var(--paper); border-color: rgba(35, 31, 42, .45); }
+.stk-lock svg { width: 12px; height: 12px; stroke-width: 2.4; color: var(--paper-ink-2); }
+.stk-name { margin-top: 6px; font: 800 13px/1.2 var(--round); hyphens: auto; overflow-wrap: break-word; max-width: 100%; }
+/* a sticker just earned: stuck on with a bounce when the book opens on its page */
+.stk.fresh .stk-art { animation: stk-stick .7s var(--ease) .25s both; }
+@keyframes stk-stick { 0% { transform: translateY(-30px) rotate(-14deg) scale(1.5); opacity: 0; box-shadow: 0 30px 30px -10px rgba(35, 31, 42, .35); }
+  60% { transform: rotate(var(--tilt, 0deg)) scale(.92); opacity: 1; } 100% { transform: rotate(var(--tilt, 0deg)) scale(1); } }
+
+@container bk (max-width: 340px) {
+  .stk-art { width: 58px; height: 58px; border-radius: 17px; }
+  .stk-name { font-size: 12px; }
+}
+@container bk (min-width: 720px) { .stk-art { width: 74px; height: 74px; } }
 
 /* a tier: three pips and the name */
 .stk-tier { display: inline-flex; align-items: center; gap: 5px; font: 800 12.5px var(--round); color: var(--ink); }
@@ -21,49 +150,50 @@
 .stk-tier.t2 .stk-pips i.on { background: var(--stk-silver); box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
 .stk-tier.t3 .stk-pips i.on { background: var(--stk-gold); box-shadow: inset 0 0 0 1.5px var(--ill-ink); }
 
-/* rewards */
-.stk-rewards .pg-note { margin-bottom: 4px; }
-.stk-group h3 { margin: 12px 0 8px; font: 800 15px var(--round); }
-.stk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
-.stk-opt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--surface);
+/* ---------- the rewards, at the back of the book ---------- */
+.stk-group h3 { margin: 6px 0 8px; font: 800 15px var(--round); }
+.stk-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.stk-opt { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px 8px; border: 2px solid var(--edge); border-radius: var(--r-md); background: var(--surface);
   box-shadow: var(--toy-sm); color: var(--ink); cursor: pointer; text-align: center; font: inherit; transition: transform .1s, box-shadow .1s; }
 .stk-opt:active { transform: translateY(2px); box-shadow: none; }
-.stk-opt.on { background: color-mix(in srgb, var(--hi) 28%, var(--surface)); box-shadow: var(--toy); }
-.stk-opt.locked { background: var(--surface-2); border-style: dashed; cursor: default; }
-.stk-opt.locked .stk-prev, .stk-opt.locked .stk-swatch { filter: grayscale(1); opacity: .55; }
-.stk-opt b { font: 800 13.5px var(--round); }
-.stk-opt small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 12px; }
-.stk-opt small svg { width: 13px; height: 13px; stroke-width: 2.4; }
-.stk-opt:focus-visible, .stk-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.stk-prev { display: grid; place-items: center; width: 52px; height: 52px; }
-.stk-swatch { display: grid; place-items: center; width: 40px; height: 40px; margin: 6px 0; border-radius: 12px; border: 2px solid var(--edge); color: var(--hi-ink); box-shadow: var(--toy-sm); }
-.stk-swatch svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.stk-opt.on { background: color-mix(in srgb, var(--hi) 40%, #FFFDF7); box-shadow: var(--toy); }
+.stk-opt.locked { background: transparent; border-style: dashed; box-shadow: none; cursor: default; }
+.stk-opt.locked .stk-prev, .stk-opt.locked .stk-swatch { opacity: .45; }
+.stk-opt b { font: 800 13px var(--round); }
+.stk-opt small { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 11.5px; }
+.stk-opt small svg { width: 12px; height: 12px; stroke-width: 2.4; }
+.stk-prev { display: grid; place-items: center; width: 48px; height: 48px; }
+.stk-swatch { display: grid; place-items: center; width: 36px; height: 36px; margin: 6px 0; border-radius: 12px; border: 2px solid var(--edge); color: var(--hi-ink); box-shadow: var(--toy-sm); }
+.stk-swatch svg { width: 18px; height: 18px; stroke-width: 2.2; }
 
-/* the stickers per category */
-.stk-cat-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
-.stk-cat-h .pg-h { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
-.stk-sw { width: 14px; height: 14px; border-radius: 4px; box-shadow: 0 0 0 2px var(--edge); }
-.stk-cat-n { font: 800 14px var(--round); color: var(--ink-2); }
-.stk-set { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; border: 2px solid var(--edge); background: color-mix(in srgb, var(--hi) 30%, var(--surface));
-  font: 800 12px var(--round); color: var(--ink); }
-.stk-set svg { width: 13px; height: 13px; stroke-width: 2.6; }
-.stk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.stk { display: flex; }
-.stk-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 10px 6px; border: 2px solid var(--edge); border-radius: var(--r-md);
-  background: var(--surface); box-shadow: var(--toy-sm); color: var(--ink); cursor: pointer; text-align: center; font: inherit; transition: transform .1s, box-shadow .1s; }
-.stk-btn:hover { transform: translateY(-1px); box-shadow: var(--toy); }
-.stk-btn:active { transform: translateY(2px); box-shadow: none; }
-.stk.off .stk-btn { background: var(--surface-2); border-style: dashed; box-shadow: none; }
-.stk-art { position: relative; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; padding: 3px; }
-.stk-art .gi { width: 48px; height: 48px; }
-.stk.t1 .stk-art { box-shadow: 0 0 0 3px var(--stk-bronze), 0 0 0 5px var(--edge); }
-.stk.t2 .stk-art { box-shadow: 0 0 0 3px var(--stk-silver), 0 0 0 5px var(--edge); }
-.stk.t3 .stk-art { box-shadow: 0 0 0 3px var(--stk-gold), 0 0 0 5px var(--edge); }
-.stk.off .stk-art { filter: grayscale(1); opacity: .5; }
-.stk-name { font: 800 13px/1.2 var(--round); overflow-wrap: anywhere; }
-.stk-hint { color: var(--ink-2); font-size: 11.5px; line-height: 1.3; }
+/* ---------- the card of a sticker (a dialog) ---------- */
+.bk-card { display: flex; flex-direction: column; gap: 14px; }
+.bk-card-paper { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: -6px -6px 0; padding: 22px 14px 16px; border-radius: var(--r); text-align: center;
+  color: #231F2A; --ink: #231F2A; --ink-2: #574E42; --paper: #FBF6EA; --paper-ink: #231F2A; --paper-ink-2: #574E42;
+  background: radial-gradient(rgba(35, 31, 42, .08) 1px, transparent 1.4px) 0 0 / 18px 18px, #FBF6EA; border: 2px solid var(--edge); }
+.bk-card-paper h2 { margin: 6px 0 0; font: 900 22px var(--round); }
+.bk-card-stk .stk-art { width: 112px; height: 112px; padding: 7px; border-radius: 30px; }
+.bk-card-stk .stk-art .gi { border-radius: 23px; }
+.bk-card-cat { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; margin: 0; }
+.bk-card-cat .cat-tag { color: #231F2A; border-color: #231F2A; background: color-mix(in srgb, var(--c) 22%, #FFFDF7); }
+.bk-steps { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bk-steps li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 2px solid var(--line); border-radius: var(--r-md); }
+.bk-steps li.done { border-color: var(--edge); background: color-mix(in srgb, var(--hi) 18%, var(--surface)); }
+.bk-step-ic { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--edge); font: 900 13px var(--round); color: var(--ink); background: var(--surface); }
+.bk-steps li.done .bk-step-ic { color: #231F2A; }
+.bk-steps li.done.t1 .bk-step-ic { background: var(--stk-bronze); }
+.bk-steps li.done.t2 .bk-step-ic { background: var(--stk-silver); }
+.bk-steps li.done.t3 .bk-step-ic { background: var(--stk-gold); }
+.bk-step-ic svg { width: 15px; height: 15px; stroke-width: 3; }
+.bk-step-txt { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bk-step-txt b { font: 800 14px var(--round); }
+.bk-step-txt > span { color: var(--ink-2); font-size: 13.5px; }
+.bk-step-bar { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.bk-step-bar .progress { flex: 1; height: 8px; }
+.bk-step-bar small { font: 800 12px var(--round); color: var(--ink-2); }
+.bk-card .actions { display: flex; }
 
-/* end screen */
+/* ---------- end screen ---------- */
 .stk-note { flex-wrap: wrap; background: color-mix(in srgb, var(--hi) 16%, var(--surface)); border-color: color-mix(in srgb, var(--hi) 55%, var(--line)); }
 .stk-note > div { flex: 1; }
 .stk-note-art { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; }
@@ -74,7 +204,9 @@
 .stk-note-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .stk-note.unlock { border: 2px solid var(--edge); box-shadow: var(--toy-sm); animation: stk-pop .5s var(--ease) 1s both; }
 @keyframes stk-pop { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .stk-note.unlock { animation: none; }
-  .stk-btn, .stk-opt { transition: none; }
+  .stk-note.unlock, .stk.fresh .stk-art, .bk-page, .stk.t3 .stk-art::after { animation: none; }
+  .stk-art, .stk-opt, .bk-tab { transition: none; }
 }
+.bk-cover .bk-folio { display: none; }
