@@ -8,8 +8,10 @@
   const D = App.display;
 
   /* ---------- full screen ----------
-     html[data-fs]: only the game, without the top bar (styles in js/shell/fit.js). Works everywhere, also on iPhone;
-     where the browser has the Fullscreen API (webkit names for older iPads) it also hides the browser's own bars. */
+     html[data-fs]: only the game, without the top bar and the score tiles (styles in js/shell/fit.js). A tap on the
+     empty room around the game, the small button in the corner, the mouse at the top edge or Tab brings both back
+     for a moment over the game (html[data-fs-ui]). Works everywhere, also on iPhone; where the browser has the
+     Fullscreen API (webkit names for older iPads) it also hides the browser's own bars. */
   const doc = document, html = document.documentElement;
   let viaApi = false; // we asked the browser for full screen: leaving it there (Esc) ends the mode too
   const api = {
@@ -28,7 +30,7 @@
       if (FS.active()) return Promise.resolve();
       html.setAttribute('data-fs', '');
       App.loadScript('js/shell/fit.js');
-      exitBtn();
+      cornerBtn();
       changed();
       if (!api.supported() || api.active()) return Promise.resolve();
       const f = html.requestFullscreen || html.webkitRequestFullscreen;
@@ -39,8 +41,9 @@
     exit() {
       if (!FS.active()) return Promise.resolve();
       html.removeAttribute('data-fs');
+      hideUi();
       changed();
-      doc.querySelector('.fs-exit')?.remove();
+      doc.querySelector('.fs-reveal')?.remove();
       const was = viaApi;
       viaApi = false;
       const f = doc.exitFullscreen || doc.webkitExitFullscreen;
@@ -65,13 +68,60 @@
     paintFs(b);
     return b;
   };
-  /** One small button in the corner brings the top bar back. */
-  function exitBtn() {
-    if (doc.querySelector('.fs-exit')) return;
-    const b = h('button', { type: 'button', class: 'icon-btn fs-btn fs-exit', onclick: () => FS.exit() });
-    paintFs(b);
+  /* ---------- the controls over the game, for a moment ---------- */
+  const UI_MS = 3500;
+  let uiTimer = 0;
+  const uiOn = () => html.hasAttribute('data-fs-ui');
+  const topBar = () => doc.querySelector('#app .game-top');
+  /** Hide again after a while, unless the pointer or the focus is on the controls, or a dialog is open. */
+  function armHide() {
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(() => {
+      const bar = topBar(), stats = doc.querySelector('.game-main .stage .g-bar');
+      const busy = [bar, stats].some((el) => el && (el.matches(':hover') || el.contains(doc.activeElement)));
+      if (busy || doc.querySelector('.modal-bg, .modal')) armHide();
+      else hideUi();
+    }, UI_MS);
+  }
+  function showUi() {
+    if (!FS.active()) return;
+    html.setAttribute('data-fs-ui', '');
+    armHide();
+  }
+  function hideUi() {
+    clearTimeout(uiTimer);
+    if (!uiOn()) return;
+    const bar = topBar(), had = bar && bar.contains(doc.activeElement);
+    html.removeAttribute('data-fs-ui');
+    if (had) doc.querySelector('.fs-reveal')?.focus(); // the focus may not vanish with the bar
+  }
+  /** One small button in the corner shows the controls (the top bar, with the button to leave full screen). */
+  function cornerBtn() {
+    if (doc.querySelector('.fs-reveal')) return;
+    const label = T('Show controls', 'Bediening tonen');
+    const b = h('button', { type: 'button', class: 'icon-btn fs-reveal', title: label, 'aria-label': label, onclick: () => {
+      showUi();
+      // from the keyboard: on to the first button of the bar
+      if (b.matches(':focus-visible')) requestAnimationFrame(() => topBar()?.querySelector('button')?.focus());
+    } }, App.svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'));
     doc.body.appendChild(b);
   }
+  // a tap on the empty room around the game (not on the game itself: that is playing) shows or hides the controls
+  doc.addEventListener('click', (e) => {
+    if (!FS.active() || e.defaultPrevented || doc.querySelector('.modal-bg, .modal')) return;
+    const t = e.target;
+    if (!(t instanceof Element) || !t.matches('html, body, #app, .game-main, .game-main > .stage, .game-main [data-split], .game-main [data-cols]')) return;
+    if (uiOn()) hideUi(); else showUi();
+  });
+  // the mouse at the top edge; using the bar keeps it there
+  doc.addEventListener('pointermove', (e) => {
+    if (!FS.active() || e.pointerType !== 'mouse') return;
+    if (e.clientY < 24) showUi();
+    else if (uiOn()) armHide();
+  }, { passive: true });
+  doc.addEventListener('focusin', (e) => {
+    if (FS.active() && e.target instanceof Element && e.target.closest('#app .game-top, .game-main .stage .g-bar')) showUi();
+  });
   const repaint = () => document.querySelectorAll('.fs-btn').forEach(paintFs);
   function apiChange() {
     if (api.active()) return repaint();
@@ -82,8 +132,11 @@
   doc.addEventListener('fullscreenchange', apiChange);
   doc.addEventListener('webkitfullscreenchange', apiChange);
   // Esc leaves it without the Fullscreen API too, unless a dialog is open
+  // (first Esc with the controls shown only hides them)
   doc.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !FS.active() || api.active() || doc.querySelector('.modal-bg, .modal')) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || !FS.active() || doc.querySelector('.modal-bg, .modal')) return;
+    if (uiOn()) { e.preventDefault(); hideUi(); return; }
+    if (api.active()) return;
     e.preventDefault(); // used: the game menu (js/shell/controls.js) stays closed
     FS.exit();
   });

@@ -193,15 +193,26 @@ test('without the Fullscreen API (Safari on iPhone) full screen still gives the 
   const btn = page.locator('.game-top .fs-btn');
   await expect(btn).toBeVisible();
   await btn.click();
-  // the top bar steps aside; one button in the corner brings it back
+  // the top bar and the score tiles step aside; the button in the corner brings them back over the game
   await expect(page.locator('html')).toHaveAttribute('data-fs', '');
   await expect(page.locator('.game-top')).toBeHidden();
-  const exit = page.locator('.fs-exit');
-  await expect(exit).toBeVisible();
-  await expect(exit).toHaveAttribute('aria-label', 'Exit full screen');
-  await exit.click();
+  await expect(page.locator('.game-main .g-bar')).toBeHidden();
+  const reveal = page.locator('.fs-reveal');
+  await expect(reveal).toBeVisible();
+  await expect(reveal).toHaveAttribute('aria-label', 'Show controls');
+  await reveal.click();
+  await expect(page.locator('.game-top')).toBeVisible();
+  await expect(page.locator('.game-main .g-bar')).toBeVisible();
+  // a tap on the room beside the game hides them again, a second tap shows them
+  await page.mouse.click(4, 700);
+  await expect(page.locator('.game-top')).toBeHidden();
+  await page.mouse.click(4, 700);
+  await expect(page.locator('.game-top')).toBeVisible();
+  // the full screen button in the bar leaves full screen
+  await page.locator('.game-top .fs-btn').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-fs', '');
   await expect(page.locator('.game-top')).toBeVisible();
+  await expect(page.locator('.game-main .g-bar')).toBeVisible();
   // Esc leaves it too, and so does leaving the game
   await btn.click();
   await page.keyboard.press('Escape');
@@ -209,7 +220,7 @@ test('without the Fullscreen API (Safari on iPhone) full screen still gives the 
   await btn.click();
   await page.goto('./#/');
   await expect(page.locator('html')).not.toHaveAttribute('data-fs', '');
-  await expect(page.locator('.fs-exit')).toBeHidden();
+  await expect(page.locator('.fs-reveal')).toBeHidden();
 });
 
 test('a phone on its side puts the board beside the rest, so the game fits without scrolling', async ({ page }) => {
