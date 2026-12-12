@@ -439,7 +439,7 @@
     id: 'draw-guess',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own sets in the editor and share them in the gallery.', 'Maak je eigen sets in de editor en deel ze in de galerij.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the words to choose from and the points, together on one device.', 'Zandbak: speel met de woorden om uit te kiezen en de punten, samen op één toestel.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the words to choose from and the points, together on one device.', 'Zandbak: speel met de woorden om uit te kiezen en de punten, samen op één toestel.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A tie at the top is a draw.', 'Gelijk bovenaan is gelijkspel.') }],
     tune: TUNE,
     name: T('Draw & Guess', 'Teken & Raad'),
     cat: 'words',

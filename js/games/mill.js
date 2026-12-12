@@ -351,8 +351,8 @@
         + '<h3>Score</h3><p>Tegen de computer (en in de dagelijkse uitdaging en duels) krijg je 10 punten voor elke steen die je wegneemt. Winnen geeft er 100 bij, plus 10 voor elke steen die je nog hebt en tot 60 voor snel winnen; gelijkspel geeft er 30 bij.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move over the points', 'Over de punten bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place or pick up a piece, move it, take a piece after a mill', 'Steen zetten of oppakken, verschuiven, na een molen een steen wegnemen') },
-      { keys: 'Esc', do: T('Put the piece back', 'Steen terugzetten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a point or piece', 'Tik op een punt of steen'), do: T('Place or pick up a piece, move it, take a piece after a mill', 'Steen zetten of oppakken, verschuiven, na een molen een steen wegnemen') },
+      { keys: 'Esc', touch: T('Tap the piece again', 'Tik nog eens op de steen'), do: T('Put the piece back', 'Steen terugzetten') },
     ],
     players: { min: 2, max: 2 },
     options: [

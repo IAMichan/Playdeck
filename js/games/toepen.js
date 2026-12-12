@@ -560,9 +560,9 @@
     ],
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card or button', 'Kies een kaart of knop') },
-      { keys: 'Enter', pad: 'A', do: T('Play the card or press the button', 'Speel de kaart of druk op de knop') },
-      { keys: 'K', pad: 'X', do: T('Knock, go along or challenge', 'Toepen, meegaan of controleren') },
-      { keys: 'F', pad: 'Y', do: T('Fold, trust or keep your cards', 'Passen, vertrouwen of je kaarten houden') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a card or button', 'Tik op een kaart of knop'), do: T('Play the card or press the button', 'Speel de kaart of druk op de knop') },
+      { keys: 'K', pad: 'X', touch: T('Tap Knock, Go along or Challenge', 'Tik op Toep, Meegaan of Controleren'), do: T('Knock, go along or challenge', 'Toepen, meegaan of controleren') },
+      { keys: 'F', pad: 'Y', touch: T('Tap Fold, Trust it or Keep my cards', 'Tik op Passen, Vertrouwen of Kaarten houden'), do: T('Fold, trust or keep your cards', 'Passen, vertrouwen of je kaarten houden') },
     ],
     levels,
     tune: TUNE,

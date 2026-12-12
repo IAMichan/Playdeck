@@ -205,8 +205,8 @@
       <p>Smelt een nieuw hemellichaam meteen weer samen, dan is dat een <b>ketting</b>: elke volgende schakel levert extra punten op. Laat niets boven de stippellijn hangen: na twee seconden loopt de pot over en is het spel voorbij.</p>
       <p><b>Makkelijk</b>: alleen de vier kleinste vallen. <b>Moeilijk</b>: een smallere pot en grotere brokken.</p>`),
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Move the saucer', 'Schoteltje verplaatsen') },
-      { keys: ['Space', 'Enter', 'Down'], pad: 'A', do: T('Drop', 'Laten vallen') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move the saucer', 'Schoteltje verplaatsen') },
+      { keys: ['Space', 'Enter', 'Down'], pad: 'A', touch: T('Let go', 'Loslaten'), do: T('Drop', 'Laten vallen') },
     ],
     score: { unit: 'points', better: 'max' },
     daily: true,

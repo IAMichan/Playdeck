@@ -962,12 +962,12 @@
       return v ? T(`${v} solved`, `${v} opgelost`) : null;
     },
     controls: [
-      { keys: ['Arrows', 'WASD'], pad: 'dpad', do: T('Walk', 'Lopen') },
-      { keys: ['Q', 'E'], pad: ['LT', 'RT'], do: T('Turn the view', 'Beeld draaien') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Move a slider', 'Schuif bewegen') },
+      { keys: ['Arrows', 'WASD'], pad: 'dpad', touch: T('Tap a tile', 'Tik op een tegel'), do: T('Walk', 'Lopen') },
+      { keys: ['Q', 'E'], pad: ['LT', 'RT'], touch: T('Swipe sideways or tap ↺ / ↻', 'Opzij vegen of tik op ↺ / ↻'), do: T('Turn the view', 'Beeld draaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Drag or tap an orange block', 'Sleep of tik op een oranje blok'), do: T('Move a slider', 'Schuif bewegen') },
       { keys: 'Tab', do: T('Next slider', 'Volgende schuif') },
-      { keys: ['Z', 'U'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
-      { keys: 'R', pad: 'X', do: T('Start over', 'Opnieuw beginnen') },
+      { keys: ['Z', 'U'], pad: 'LB', touch: T('Tap Undo', 'Tik op Ongedaan'), do: T('Undo', 'Ongedaan maken') },
+      { keys: 'R', pad: 'X', touch: T('Tap Reset', 'Tik op Opnieuw'), do: T('Start over', 'Opnieuw beginnen') },
     ],
     help: T(
       `<p>Guide Little Bot across miniature 3D islands to reach the waving <b>red goal flag</b> in as few moves as possible.</p>

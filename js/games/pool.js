@@ -265,14 +265,14 @@
   App.registerBoardGame({
     id: 'pool', name: T('Pool', 'Pool'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official eight-ball fouls: a ball must reach a cushion after contact; ball in hand anywhere on the table.', 'Officiële eight-ball-fouten: na het raken moet een bal een band raken; bal in hand overal op de tafel.') }],
     desc: T('Eight-ball on a felt table. Pocket your group, then the black.', 'Eight-ball op een groen laken. Pot je groep, daarna de zwarte.'),
     tags: 'pool billiards biljart eight ball 8-ball snooker keu cue',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M11 10.6h2l-1 3"/>',
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Aim', 'Richten') },
-      { keys: ['Up', 'Down'], do: T('Shot power', 'Stootkracht') },
-      { keys: 'Space', pad: 'A', do: T('Shoot', 'Stoten') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Tap or drag on the table', 'Tik of sleep op de tafel'), do: T('Aim', 'Richten') },
+      { keys: ['Up', 'Down'], touch: T('Drag the Power slider', 'Sleep de schuif Kracht'), do: T('Shot power', 'Stootkracht') },
+      { keys: 'Space', pad: 'A', touch: T('Tap the Shoot button', 'Tik op Stoot'), do: T('Shoot', 'Stoten') },
     ],
     help: T(
       '<p>Pocket all balls of your group (<b>solids</b> 1 to 7 or <b>stripes</b> 9 to 15), then the black 8.</p>'

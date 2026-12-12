@@ -105,7 +105,7 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') }, { by: 'IAMichan', date: '2026-12-12', what: T('The pads work with Enter, Space and a controller.', 'De knoppen werken met Enter, spatie en een controller.') }],
     tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
@@ -115,8 +115,8 @@
     bestLabel: (s) => { const v = s.get('best:score', null); return v ? T('sequence of ' + v, 'reeks van ' + v) : null; },
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a button', 'Kies een knop') },
-      { keys: 'Enter', pad: 'A', do: T('Press it', 'Indrukken') },
-      { keys: 'Space', do: T('Next round', 'Volgende ronde') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a pad', 'Tik op een vlak'), do: T('Press a button', 'Knop indrukken') },
+      { keys: 'Space', touch: T('Tap Start in the middle', 'Tik op Start in het midden'), do: T('Next round', 'Volgende ronde') },
     ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
       <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D. With eight: 1 to 8, or Q, W, E, R, A, S, D and F.</li><li>The daily challenge has the same sequence for everyone.</li></ul>

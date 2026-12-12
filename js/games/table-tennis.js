@@ -58,7 +58,7 @@
   App.register({
     id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official scoring: games to 11, win by 2, the serve changes every 2 points.', 'Officiële telling: games tot 11, winnen met 2 punten verschil, de service wisselt om de 2 punten.') }],
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
@@ -68,9 +68,10 @@
     icon: '<path d="M4 6v5M20 13v5"/><circle cx="12" cy="11" r="1.6"/><path d="M12 3v2M12 7.5v2M12 14v2M12 19v2"/>',
     bestLabel: (s) => { const v = s.get('stat:wins', 0); return v ? T(v + (v === 1 ? ' win' : ' wins'), v + '× gewonnen') : null; },
     controls: [
-      { keys: ['Up', 'Down'], pad: 'dpad', do: T('Move your bat', 'Batje bewegen') },
-      { keys: 'Space', pad: 'A', do: T('Start or pause', 'Starten of pauze') },
-      { keys: ['W', 'S'], do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
+      { keys: ['Up', 'Down'], pad: 'dpad', touch: T('Drag', 'Slepen'), do: T('Move your bat', 'Batje bewegen') },
+      { keys: 'Space', pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or pause', 'Starten of pauze') },
+      { touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
+      { keys: ['W', 'S'], touch: T('Drag on the left half', 'Sleep op de linkerhelft'), do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
     ],
     help: T(`<p>Hit the ball past your opponent. A game goes to ${GOAL} points, but you must win by 2: at ${GOAL - 1}-${GOAL - 1} play goes on until one player leads by 2. The serve switches every 2 points, and after every point from ${GOAL - 1}-${GOAL - 1}.</p>
       <ul><li>Where the ball hits your bat decides the angle. The ball gets a little faster every time.</li><li>Solo: drag across the field, or use W/S or the arrow keys.</li><li>Together: the left player uses the left half of the screen or W/S, the right player the right half or the arrow keys.</li></ul>
@@ -280,6 +281,7 @@
       serve();
 
       ctx.loop((dt) => {
+        if (document.querySelector('.modal-bg')) pause(); // the help or the settings are open (touch has no pause key)
         if (state === 'play') update(dt);
         flash[0] = Math.max(0, flash[0] - dt * 5); flash[1] = Math.max(0, flash[1] - dt * 5);
         draw();

@@ -187,8 +187,8 @@
       '<path d="M23 22l13-13" stroke="#231F2A" stroke-width="3.2" stroke-linecap="round"/><path d="M23 22l13-13" stroke="#F2C641" stroke-width="1.4" stroke-linecap="round"/>' +
       '<path d="M34 7l5-1-1 5-3 1z" fill="#3A78C9" stroke="#231F2A" stroke-width="1.5" stroke-linejoin="round"/>',
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Aim (Shift: bigger steps)', 'Richten (Shift: grotere stappen)') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Aim, then throw', 'Richten, dan gooien') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Hold and drag on the board', 'Vasthouden en slepen op het bord'), do: T('Aim (Shift: bigger steps)', 'Richten (Shift: grotere stappen)') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Let go', 'Loslaten'), do: T('Aim, then throw', 'Richten, dan gooien') },
     ],
     help: T(`<p>Press and hold on the board: a sight appears and starts to wobble. Steer it to where you want to hit and let go to throw. The longer you hold, the more it wobbles.</p>
       <ul><li><b>301 / 501</b>: count down to exactly 0. With <b>Double out</b> the last dart must be a double (the bullseye counts as a double). Going below 0, or with Double out reaching 1 or reaching 0 without a double, is a bust: your turn ends and the score goes back to what it was at the start of the turn.</li>

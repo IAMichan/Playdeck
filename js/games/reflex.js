@@ -90,7 +90,7 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('New variants Stop signs (don\'t tap when it says stop) and Multi targets (tap every green light), a reaction streak and ten new levels in the world Stop and Go.', 'Nieuwe varianten Stopborden (niet tikken bij stop) en Meerdere doelen (tik alle groene lampjes), een reactiereeks en tien nieuwe levels in de wereld Stop en ga.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('New variants Stop signs (don\'t tap when it says stop) and Multi targets (tap every green light), a reaction streak and ten new levels in the world Stop and Go.', 'Nieuwe varianten Stopborden (niet tikken bij stop) en Meerdere doelen (tik alle groene lampjes), een reactiereeks en tien nieuwe levels in de wereld Stop en ga.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A decoy from an earlier round no longer lights up in the next one.', 'Een afleider uit een vorige ronde licht niet meer op in de volgende.') }],
     tune: TUNE,
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
@@ -99,7 +99,7 @@
     icon: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     bestLabel: (s) => { const v = s.get('best:avg', null); return v ? v + ' ms' : null; },
     controls: [
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Tap', 'Tikken') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap the panel', 'Tik op het vlak'), do: T('Tap', 'Tikken') },
       { keys: '1-9', do: T('Targets: tap a light (laid out like a number pad)', 'Doelen: tik op een lampje (zoals een numeriek toetsenblok)') },
     ],
     help: T(`<p>After a random wait, the panel turns green. Tap it as fast as you can. After ${ROUNDS} rounds you'll see your average reaction time in milliseconds: the lower, the better.</p>

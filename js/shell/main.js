@@ -94,11 +94,33 @@
   S.render = function () {
     if (S.current() || !/^#?\/?$/.test(location.hash)) return;
     const y = scrollY;
+    const focus = keepFocus();
     root.classList.add('redraw');
     root.replaceChildren(S.topbar(null), S.renderHome());
     S.tabbar.update();
     window.scrollTo(0, y);
+    focus();
   };
+  /** A redraw replaces the focused button too (late parts of home redraw it): give the same button the focus back. */
+  function keepFocus() {
+    const old = document.activeElement;
+    if (!old || old === document.body || !root.contains(old)) return () => {};
+    const sig = (el) => [el.tagName, [...el.classList].filter((c) => c !== 'pad-focus').join(' '), el.dataset.warm || '', el.getAttribute('aria-label') || '', (el.textContent || '').trim().slice(0, 60)].join('|');
+    const want = sig(old), byPad = old.classList.contains('pad-focus');
+    const same = (scope) => [...scope.querySelectorAll(old.tagName)].filter((el) => sig(el) === want);
+    const nth = same(root).indexOf(old);
+    return () => {
+      if (document.activeElement && document.activeElement !== document.body) return; // the focus already moved on
+      const el = same(root)[nth];
+      if (!el) return;
+      if (byPad) {
+        el.classList.add('pad-focus');
+        el.addEventListener('blur', () => el.classList.remove('pad-focus'), { once: true });
+      }
+      el.focus({ preventScroll: true });
+      if (byPad && App.input) App.input.showRing(() => (document.activeElement === el ? el : null), 'nav');
+    };
+  }
   /** Data came in from another device: redraw the home or profile screen, unless a game or dialog is open. */
   S.refresh = function () {
     if (S.current() || document.querySelector('.modal-bg')) return;

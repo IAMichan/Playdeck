@@ -455,8 +455,8 @@
     ],
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card or a suit', 'Kies een kaart of een kleur') },
-      { keys: 'Enter', pad: 'A', do: T('Play the card, choose the suit', 'Kaart spelen, kleur kiezen') },
-      { keys: 'S', pad: 'Y', do: T('Score sheet', 'Scorebriefje') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a card or a suit', 'Tik op een kaart of een kleur'), do: T('Play the card, choose the suit', 'Kaart spelen, kleur kiezen') },
+      { keys: 'S', pad: 'Y', touch: T('Tap Score sheet', 'Tik op Scorebriefje'), do: T('Score sheet', 'Scorebriefje') },
     ],
     tutorial: {
       options: { rule: 'ams', trump: 'forced', match: '4', bots: '0' },

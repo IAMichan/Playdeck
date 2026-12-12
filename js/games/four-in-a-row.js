@@ -245,8 +245,8 @@
     icon: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8" cy="9" r="1.6"/><circle cx="12" cy="9" r="1.6"/><circle cx="16" cy="9" r="1.6"/><circle cx="8" cy="15" r="1.6" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/><circle cx="16" cy="15" r="1.6"/>',
     controls: [
       { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a column', 'Kies een kolom') },
-      { keys: ['Enter', 'Space', 'Down'], pad: 'A', do: T('Drop your disc', 'Schijf laten vallen') },
-      { keys: ['P', 'Up'], pad: 'X', do: T('Pop out: push your disc out of the bottom', 'Uitduwen: duw je schijf er onderaan uit') },
+      { keys: ['Enter', 'Space', 'Down'], pad: 'A', touch: T('Tap a column', 'Tik op een kolom'), do: T('Drop your disc', 'Schijf laten vallen') },
+      { keys: ['P', 'Up'], pad: 'X', touch: T('Tap the button under the column', 'Tik op de knop onder de kolom'), do: T('Pop out: push your disc out of the bottom', 'Uitduwen: duw je schijf er onderaan uit') },
     ],
     help: T(
       '<p>Take turns dropping a disc into a column; it falls to the lowest free space. The first to get four discs in a row (horizontally, vertically or diagonally) wins. A full rack without a row is a draw.</p><p>Tap a column to drop your disc.</p>'

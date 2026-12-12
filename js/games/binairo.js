@@ -390,7 +390,7 @@
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Two equal rows or columns are marked as a mistake.', 'Twee gelijke rijen of kolommen worden als fout gemarkeerd.') }],
     tune: TUNE,
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
@@ -401,7 +401,7 @@
     bestLabel: (s) => { const v = s.get('best:8', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Change the square', 'Vak wisselen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a square', 'Tik op een vak'), do: T('Change the square', 'Vak wisselen') },
     ],
     help: T(`<p>Fill every square with an open or a filled circle.</p><h3>Rules</h3><ul>
       <li>Never more than two identical circles next to or below each other.</li>

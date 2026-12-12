@@ -154,7 +154,7 @@
   App.register({
     id: 'dice-five',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official Yahtzee rules: a bonus of 100 for each extra five alike, and the joker rules.', 'Officiële Yahtzee-regels: 100 bonus voor elke extra vijf gelijke, en de jokerregels.') }],
     name: T('Dice Five', 'Vijf Dobbel'),
     cat: 'board',
     desc: T('Roll five dice up to three times a turn and fill all thirteen rows for the highest score.', 'Gooi vijf dobbelstenen tot drie keer per beurt en vul alle dertien rijen voor de hoogste score.'),
@@ -163,9 +163,9 @@
     art,
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between the dice and the score rows', 'Tussen de stenen en de scorerijen bewegen') },
-      { keys: 'Enter', pad: 'A', do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
-      { keys: '1-5', do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
-      { keys: ['R', 'Space'], pad: 'X', do: T('Roll', 'Gooien') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a die or a score row', 'Tik op een steen of een scorerij'), do: T('Hold a die or score a row', 'Steen vasthouden of rij invullen') },
+      { keys: '1-5', touch: T('Tap a die', 'Tik op een steen'), do: T('Hold or release a die', 'Steen vasthouden of loslaten') },
+      { keys: ['R', 'Space'], pad: 'X', touch: T('Tap Roll', 'Tik op Gooi'), do: T('Roll', 'Gooien') },
     ],
     help: T(
       `<p>Each turn you roll five dice up to <b>three times</b>. Tap a die (or press 1–5) to <b>hold</b> it; held dice stay put on the next roll. Then pick one open row on the score sheet. Every row is used exactly once, so after 13 turns the game is over.</p>
