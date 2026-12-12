@@ -411,11 +411,11 @@
       + '<p>In de levels ruim je elke vorm op bij Makkelijk, Normaal en Moeilijk. Zen heeft geen klok en zo vaak schudden als je wilt.</p>'),
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between the tiles you can reach', 'Ga naar de tegels die je kunt pakken') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a tile', 'Tegel kiezen') },
-      { keys: 'S', pad: 'X', do: T('Shuffle', 'Schudden') },
-      { keys: 'Z', pad: 'Y', do: T('Zoom', 'Zoomen') },
-      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a tile', 'Tik op een tegel'), do: T('Pick a tile', 'Tegel kiezen') },
+      { keys: 'S', pad: 'X', touch: T('Tap Shuffle', 'Tik op Schudden'), do: T('Shuffle', 'Schudden') },
+      { keys: 'Z', pad: 'Y', touch: T('Tap Zoom', 'Tik op Zoom'), do: T('Zoom', 'Zoomen') },
+      { keys: 'Ctrl+Z', pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
+      { keys: 'H', pad: 'RB', touch: T('Tap the Hint button', 'Tik op Hint'), do: T('Hint', 'Hint') },
     ],
     tutorial: {
       options: { layout: 'pyramid', level: 'easy' },

@@ -536,7 +536,7 @@
     bestLabel: (rec) => { const v = rec.get('rec:size=4x4', null); return v != null ? T('Best ' + v + (v === 1 ? ' move' : ' moves'), 'Record ' + v + ' zetten') : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between the cards', 'Tussen de kaarten bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Turn a card over', 'Kaart omdraaien') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a card', 'Tik op een kaart'), do: T('Turn a card over', 'Kaart omdraaien') },
     ],
     help: T(`<p>All the cards lie face down. Turn over two at a time. If they match, they stay face up; otherwise they turn back. Remember where everything is.</p>
       <h3>Solo</h3><p>Find all the pairs in as few moves as possible. Every two cards you turn over count as one move.</p>

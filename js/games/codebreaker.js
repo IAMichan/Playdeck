@@ -194,9 +194,9 @@
     bestLabel: (s) => { const v = s.get('best:4', null); return v != null ? T(v === 1 ? '1 guess' : v + ' guesses', v + ' pogingen') : null; },
     controls: [
       { keys: ['Left', 'Right'], pad: 'dpad', do: T('Choose a colour', 'Kies een kleur') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Add the colour; with a full row: check', 'Kleur toevoegen; met een volle rij: controleren') },
-      { keys: '1-8', do: T('Add colour 1 to 8', 'Kleur 1 tot 8 toevoegen') },
-      { keys: 'Backspace', pad: 'X', do: T('Remove the last peg', 'Laatste pin weghalen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a colour, then Check', 'Tik op een kleur, dan Controleer'), do: T('Add the colour; with a full row: check', 'Kleur toevoegen; met een volle rij: controleren') },
+      { keys: '1-8', touch: T('Tap a colour', 'Tik op een kleur'), do: T('Add colour 1 to 8', 'Kleur 1 tot 8 toevoegen') },
+      { keys: 'Backspace', pad: 'X', touch: T('Tap a peg in your row', 'Tik op een pin in je rij'), do: T('Remove the last peg', 'Laatste pin weghalen') },
     ],
     help: T(`<p>The computer picks a secret code of coloured pegs. Guess the code.</p><ul>
       <li>A <b>filled</b> dot: right colour in the right spot.</li><li>An <b>open</b> dot: right colour in the wrong spot.</li>

@@ -715,9 +715,9 @@
     },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move over the board', 'Over het bord bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
-      { keys: 'Esc', do: T('Drop the piece', 'Stuk loslaten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a piece, then a square', 'Tik op een stuk, dan op een vak'), do: T('Pick a piece, then a square', 'Kies een stuk, dan een vak') },
+      { keys: 'H', pad: 'RB', touch: T('Tap Hint', 'Tik op Hint'), do: T('Hint', 'Hint') },
+      { keys: 'Esc', touch: T('Tap the piece again', 'Tik nog eens op het stuk'), do: T('Drop the piece', 'Stuk loslaten') },
     ],
     help: T(
       '<p>Find the forced <b>checkmate</b> within the given number of moves (1, 2 or 3). The board automatically flips so your pieces are always at the bottom.</p>'

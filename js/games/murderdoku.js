@@ -961,9 +961,9 @@
     bestLabel: (s) => { const v = s.get('stat:solved', 0); return v ? T(v + ' solved', v + ' opgelost') : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vak') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Place the chosen person', 'Gekozen persoon neerzetten') },
-      { keys: 'X', pad: 'X', do: T('Cross out a square', 'Vak wegkruisen') },
-      { keys: '1-9', pad: ['LT', 'RT'], do: T('Choose a person', 'Kies een persoon') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a square', 'Tik op een vak'), do: T('Place the chosen person', 'Gekozen persoon neerzetten') },
+      { keys: 'X', pad: 'X', touch: T('Tap Cross, then a square', 'Tik op Kruisje, dan op een vak'), do: T('Cross out a square', 'Vak wegkruisen') },
+      { keys: '1-9', pad: ['LT', 'RT'], touch: T('Tap a person below the plan', 'Tik op een persoon onder de plattegrond'), do: T('Choose a person', 'Kies een persoon') },
     ],
     help: T(`<p>A murder has been committed in the manor. You see the floor plan from above: thick walls separate the rooms. Put every person on the right square using the clues.</p>
       <h3>Rules</h3><ul>

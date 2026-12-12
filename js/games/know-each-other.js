@@ -591,7 +591,7 @@
     ],
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between the answers', 'Tussen de antwoorden bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Choose, lock in, next', 'Kiezen, vastzetten, verder') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap an answer, then Lock in', 'Tik op een antwoord en Vastzetten'), do: T('Choose, lock in, next', 'Kiezen, vastzetten, verder') },
     ],
     help: T(`<p>A party game for 2 to 8 players. How well do you really know each other?</p>
       <ol><li><b>One player is in the spotlight</b> and answers a question about themselves, in secret.</li>

@@ -496,13 +496,13 @@
     icon: '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><path d="M9.2 3.5v17M14.8 3.5v17M3.5 9.2h17M3.5 14.8h17"/>',
     bestLabel: (s) => { const v = s.get('best:medium', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
-      { keys: 'Arrows', pad: 'dpad', do: T('Choose a cell', 'Kies een vakje') },
-      { keys: '1-9', do: T('Write a digit', 'Cijfer invullen') },
+      { keys: 'Arrows', pad: 'dpad', touch: T('Tap a square', 'Tik op een vakje'), do: T('Choose a cell', 'Kies een vakje') },
+      { keys: '1-9', touch: T('Tap a digit', 'Tik op een cijfer'), do: T('Write a digit', 'Cijfer invullen') },
       { pad: ['LT', 'RT'], do: T('Choose a digit on the pad', 'Kies een cijfer op het toetsenblok') },
       { pad: 'A', do: T('Write that digit', 'Dat cijfer invullen') },
-      { keys: ['Backspace', '0'], pad: 'X', do: T('Erase', 'Wissen') },
-      { keys: 'N', pad: 'Y', do: T('Notes on or off', 'Notities aan of uit') },
-      { keys: 'Ctrl+Z', pad: 'LB', do: T('Undo', 'Ongedaan maken') },
+      { keys: ['Backspace', '0'], pad: 'X', touch: T('Tap Erase', 'Tik op Wis'), do: T('Erase', 'Wissen') },
+      { keys: 'N', pad: 'Y', touch: T('Tap Notes', 'Tik op Notities'), do: T('Notes on or off', 'Notities aan of uit') },
+      { keys: 'Ctrl+Z', pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
     ],
     help: T(`<p>Fill the grid so every row, every column and every 3×3 box contains the digits 1 to 9 exactly once.</p>
       <h3>Variants</h3><ul>

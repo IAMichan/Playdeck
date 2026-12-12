@@ -363,8 +363,8 @@
     icon: '<path d="M13 19V4l7 3-7 3"/><ellipse cx="13" cy="19.5" rx="8" ry="2"/><circle cx="6" cy="15" r="2.2"/>',
     art: ART,
     controls: [
-      { keys: ['Left', 'Right'], pad: 'dpad', do: T('Aim (up/down: fine aim)', 'Richten (omhoog/omlaag: fijn richten)') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Hold to build power, let go to putt', 'Vasthouden voor kracht, loslaten om te putten') },
+      { keys: ['Left', 'Right'], pad: 'dpad', touch: T('Pull back, away from the target', 'Trek terug, weg van het doel'), do: T('Aim (up/down: fine aim)', 'Richten (omhoog/omlaag: fijn richten)') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Pull further, let go to putt', 'Verder trekken, loslaten om te putten'), do: T('Hold to build power, let go to putt', 'Vasthouden voor kracht, loslaten om te putten') },
     ],
     help: T(`<p>Get the ball into the cup in as few strokes as possible.</p>
       <ul><li><b>Putt</b>: put your finger or mouse down anywhere and pull back, away from where you want the ball to go, like a slingshot. The arrow shows the direction and the dots the power. Let go to putt.</li>

@@ -68,7 +68,7 @@
     daily: true,
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ' + v, 'Record ' + v) : null; },
     controls: [
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Throw a dart', 'Pijl gooien') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap', 'Tikken'), do: T('Throw a dart', 'Pijl gooien') },
     ],
     help: T(`<p>A target spins in the middle. Tap (or press space) to throw a dart straight up. It sticks in the target and spins along with it.</p>
       <p>Stick <b>every dart</b> from your stack to break the target and go on to the next one. But if your dart hits a dart that is already in the target, it bounces off and your run is over.</p>

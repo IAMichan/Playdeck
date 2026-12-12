@@ -364,6 +364,14 @@
     desc: T('Grow a lemonade stand into a snack empire: read the forecast, set your prices and expand in time.', 'Bouw een limonadekraampje uit tot snackimperium: lees het weerbericht, kies je prijzen en breid op tijd uit.'),
     tags: 'tycoon business manager money shop strategy idle economy career upgrades zaak geld winkel kraam strategie ondernemer carriere',
     icon: '<path d="M4 10h16l-1.5-5h-13z"/><path d="M5 10v9h14v-9"/><path d="M10 19v-5h4v5"/><path d="M8 10a2 2 0 0 1-4 0M12 10a2 2 0 0 1-4 0M16 10a2 2 0 0 1-4 0M20 10a2 2 0 0 1-4 0"/>',
+    art: '<rect x="1" y="1" width="46" height="46" rx="11" fill="#7B5CC8" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/><path d="M12 2h21L2 33V12A10 10 0 0 1 12 2z" fill="rgba(255,255,255,.12)"/>'
+      + '<ellipse cx="24" cy="41.5" rx="18" ry="2.6" fill="rgba(35,31,42,.24)"/>'
+      + '<path d="M10.5 15v25M37.5 15v25" stroke="#231F2A" stroke-width="2" stroke-linecap="round"/>'
+      + '<rect x="7" y="29" width="34" height="11" rx="1.6" fill="#E9A15B" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/><path d="M7 32.5h34" stroke="#231F2A" stroke-width="1.6"/><path d="M13 36h7M28 36h7" stroke="#B86F35" stroke-width="1.6" stroke-linecap="round"/>'
+      + '<path d="M9 5.5h30l3.5 7.5H5.5z" fill="#FBF6EA"/><path d="M15 5.5h6l-.8 7.5h-7.6zM27 5.5h6l3.3 7.5h-7.6z" fill="#D6453D"/><path d="M9 5.5h30l3.5 7.5H5.5z" fill="none" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/>'
+      + '<path d="M5.5 13a3.1 3.1 0 0 0 6.2 0 3.1 3.1 0 0 0 6.2 0 3.1 3.1 0 0 0 6.1 0 3.1 3.1 0 0 0 6.1 0 3.1 3.1 0 0 0 6.2 0 3.1 3.1 0 0 0 6.2 0z" fill="#D6453D" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/>'
+      + '<path d="M21.5 19.5l3-5" stroke="#231F2A" stroke-width="1.8" stroke-linecap="round"/><path d="M13.5 19l1.6 10h7.8l1.6-10z" fill="#F2C641" stroke="#231F2A" stroke-width="2" stroke-linejoin="round"/><path d="M14.3 22.5h9.4" stroke="#FBF6EA" stroke-width="1.4"/><circle cx="17.5" cy="25.5" r="1.2" fill="#FBF6EA"/>'
+      + '<circle cx="32" cy="23.5" r="5.2" fill="#F2C641" stroke="#231F2A" stroke-width="2"/><path d="M33.7 21.4a2.6 2.6 0 1 0 0 4.2M29.2 22.9h3.2M29.2 24.3h3.2" fill="none" stroke="#231F2A" stroke-width="1.3" stroke-linecap="round"/><path d="M29.3 20.6l1-.8" stroke="rgba(255,255,255,.7)" stroke-width="1.3" stroke-linecap="round"/>',
     score: { unit: 'points', better: 'max' },
     daily: true,
     tune: TUNE,
@@ -371,8 +379,8 @@
     bestLabel: (rec) => { const v = rec.get('best:cash', null); return v ? T('Best €', 'Record €') + App.fmtNum(v) : null; },
     controls: [
       { keys: ['Tab', 'Arrows'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Press the button', 'Op de knop drukken') },
-      { keys: 'O', pad: 'Y', do: T('Open for the day', 'Open de zaak voor vandaag') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a button', 'Tik op een knop'), do: T('Press the button', 'Op de knop drukken') },
+      { keys: 'O', pad: 'Y', touch: T('Tap the Open for day button', 'Tik op Open voor dag'), do: T('Open for the day', 'Open de zaak voor vandaag') },
     ],
     help: T(`<p>You start with one lemonade stand and a little cash. The season lasts <b>20 days</b>; the cash you have at the end is your score. Reach the goal to win.</p>
       <p>Every morning you see today's <b>weather and news</b>, plus the next two days. Lemonade and ice cream sell best in the sun, fries and pizza when it rains.</p>
@@ -421,6 +429,7 @@
     ],
     changes: [
       { by: 'IAMichan', date: '2026-12-11', what: T('Career mode with upgrades and new snacks, 30 levels, and days with a rival, an inspector or a supplier deal.', 'Carrière met verbeteringen en nieuwe snacks, 30 levels, en dagen met een concurrent, de keuringsdienst of een aanbieding.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('A drawn tile icon like the other games.', 'Een getekend icoon zoals de andere spellen.') },
     ],
 
     mount(root, ctx) {
