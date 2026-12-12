@@ -247,7 +247,12 @@
   :root[data-fs] .game-top { transition: none; }
   :root[data-fs][data-fs-ui] .game-main .stage .g-bar { animation: none; }
 }
-:root[data-fs] .game-main > .stage { max-width: none; padding: calc(52px + var(--safe-t)) 12px calc(10px + var(--safe-b)); gap: 10px; }
+/* the game in the middle of the screen: the stage fills the height and centres what it holds (safe: a game taller
+   than the screen starts at the top and scrolls, nothing is cut off). The same room above and below, so the middle
+   of the game is the middle of the screen. */
+:root[data-fs] #app { min-height: 100vh; min-height: 100dvh; }
+:root[data-fs] .game-main > .stage { flex: 1; max-width: none; justify-content: safe center; align-content: safe center;
+  padding: calc(52px + var(--safe-t)) 12px calc(52px + var(--safe-b)); gap: 10px; }
 :root[data-fs] .game-main > .stage > :is(.mode-banner.level, .mode-banner.surprise, .mode-banner.together) { display: none; }
 /* on its side, the button sits in the room beside the game instead of above it */
 @media (orientation: landscape) {
