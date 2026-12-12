@@ -228,20 +228,39 @@
   /* the score tiles: label and number on one line */
   .game-main .stage .g-bar .stat { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 6px 12px; }
 }
-/* Full screen: only the game. The top bar steps aside for one small button in the corner (.fs-exit). */
-.fs-exit { display: none; }
-:root[data-fs] .fs-exit { display: inline-grid; position: fixed; z-index: 40; top: calc(8px + var(--safe-t)); right: calc(8px + env(safe-area-inset-right, 0px));
+/* Full screen: only the game. The top bar and the score tiles step aside; a tap on the room around the game or the
+   small button in the corner (.fs-reveal) brings them back for a moment, over the game (data-fs-ui). */
+.fs-reveal { display: none; }
+:root[data-fs] .fs-reveal { display: inline-grid; position: fixed; z-index: 40; top: calc(8px + var(--safe-t)); right: calc(8px + env(safe-area-inset-right, 0px));
   width: 36px; height: 36px; opacity: .82; background: var(--surface); }
-:root[data-fs] .fs-exit:hover, :root[data-fs] .fs-exit:focus-visible { opacity: 1; }
-:root[data-fs] .game-top { display: none; }
-:root[data-fs] .game-main > .stage { max-width: none; padding: calc(52px + var(--safe-t)) 12px calc(10px + var(--safe-b)); gap: 10px; }
+:root[data-fs] .fs-reveal:hover, :root[data-fs] .fs-reveal:focus-visible { opacity: 1; }
+:root[data-fs][data-fs-ui] .fs-reveal { opacity: 0; pointer-events: none; }
+:root[data-fs] .game-top { position: fixed; inset: 0 0 auto; z-index: 45; padding-top: var(--safe-t); background: var(--bg);
+  border-bottom: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 0 0 / .14);
+  transform: translateY(-105%); visibility: hidden; transition: transform .2s ease, visibility 0s linear .2s; }
+:root[data-fs][data-fs-ui] .game-top { transform: none; visibility: visible; transition: transform .2s ease; }
+:root[data-fs] .game-main .stage .g-bar { display: none; }
+:root[data-fs][data-fs-ui] .game-main .stage .g-bar { display: flex; position: fixed; z-index: 44; left: 50%; top: calc(72px + var(--safe-t));
+  width: min(560px, calc(100vw - 24px)); transform: translateX(-50%); margin: 0; animation: fs-ui-in .2s ease; }
+@keyframes fs-ui-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-fs] .game-top { transition: none; }
+  :root[data-fs][data-fs-ui] .game-main .stage .g-bar { animation: none; }
+}
+/* the game in the middle of the screen: the stage fills the height and centres what it holds (safe: a game taller
+   than the screen starts at the top and scrolls, nothing is cut off). The same room above and below, so the middle
+   of the game is the middle of the screen. */
+:root[data-fs] #app { min-height: 100vh; min-height: 100dvh; }
+:root[data-fs] .game-main > .stage { flex: 1; max-width: none; justify-content: safe center; align-content: safe center;
+  padding: calc(52px + var(--safe-t)) 12px calc(52px + var(--safe-b)); gap: 10px; }
 :root[data-fs] .game-main > .stage > :is(.mode-banner.level, .mode-banner.surprise, .mode-banner.together) { display: none; }
 /* on its side, the button sits in the room beside the game instead of above it */
 @media (orientation: landscape) {
   :root[data-fs] .game-main > .stage { padding: calc(8px + var(--safe-t)) 56px calc(8px + var(--safe-b)); }
+  :root[data-fs][data-fs-ui] .game-main .stage .g-bar { top: calc(60px + var(--safe-t)); }
 }
 /* nothing to come back from outside a game (it leaves full screen on its own, this is only a safety net) */
-:root[data-fs] body:not(:has(.game-main)) .fs-exit { display: none; }
+:root[data-fs] body:not(:has(.game-main)) .fs-reveal { display: none; }
 /* Side by side (data-split on the stage, or on the one container a game puts everything in): the play area
    ([data-fit-main]) on the left at --main-w, every other part in a column beside it, from the top. The last row
    takes what the play area needs beyond the column, so the parts in the column stay together. Scaled ([data-scaled]):
