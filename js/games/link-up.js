@@ -401,6 +401,22 @@
     return out;
   })();
 
+  /* Endless levels (after the fixed 60): 8×8 boards, with every third one 7×7, and fewer and longer lines: the pairs drop
+     from the size of the board towards 5 on 8×8 and 4 on 7×7. */
+  function endlessLevel(k) {
+    const size = k % 3 === 2 ? 7 : 8;
+    return { size, pairs: Math.round(App.levels.grow(k, size, size - 3, 40)) };
+  }
+  function linkLevel(L) {
+    const p = L.pairs;
+    return {
+      options: { size: L.size, pairs: p },
+      goal: T('Join ' + p + ' pairs on ' + L.size + '×' + L.size, 'Verbind ' + p + ' paren op ' + L.size + '×' + L.size),
+      stars: (r) => (r.score <= p ? 3 : r.score <= p * 2 ? 2 : 1),
+      starsText: T('Stars: 3★ = ' + p + ' moves · 2★ ≤ ' + p * 2 + ' moves', 'Sterren: 3★ = ' + p + ' zetten · 2★ ≤ ' + p * 2 + ' zetten'),
+    };
+  }
+
   App.register({
     id: 'link-up',
     name: T('Link Up', 'Lijntjes'),
@@ -409,7 +425,8 @@
     added: '2026-12-08',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of pairs, the shortest line and how much the lines twist.', 'Zandbak: speel met het aantal paren, de kortste lijn en hoeveel de lijnen kronkelen.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of pairs, the shortest line and how much the lines twist.', 'Zandbak: speel met het aantal paren, de kortste lijn en hoeveel de lijnen kronkelen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { size: 5 },
       seed: 2026,
@@ -464,15 +481,8 @@
     css,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], p = L.pairs;
-        return {
-          options: { size: L.size, pairs: p },
-          goal: T('Join ' + p + ' pairs on ' + L.size + '×' + L.size, 'Verbind ' + p + ' paren op ' + L.size + '×' + L.size),
-          stars: (r) => (r.score <= p ? 3 : r.score <= p * 2 ? 2 : 1),
-          starsText: T('Stars: 3★ = ' + p + ' moves · 2★ ≤ ' + p * 2 + ' moves', 'Sterren: 3★ = ' + p + ' zetten · 2★ ≤ ' + p * 2 + ' zetten'),
-        };
-      },
+      get: (k) => linkLevel(LEVELS[k - 1]),
+      endless: (k) => linkLevel(endlessLevel(k)),
       worlds: [[T('Doodles', 'Krabbels'), 1], [T('Threads', 'Draadjes'), 16], [T('Wiring', 'Bedrading'), 31], [T('Tangle', 'Kluwen'), 46]],
     },
     achievements: [

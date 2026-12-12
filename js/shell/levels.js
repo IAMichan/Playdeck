@@ -11,14 +11,17 @@
   /* ---------- level map ---------- */
   S.screens.levels = function (root, game) {
     const t = L.totals(game), top = L.unlocked(game), d = L.data(game.id);
-    const worlds = game.levels.worlds && game.levels.worlds.length ? game.levels.worlds : defaultWorlds(game.levels.count);
-    const chapters = worlds.map(([name, from, scene], i) => {
-      const to = i + 1 < worlds.length ? worlds[i + 1][1] - 1 : game.levels.count;
+    const count = game.levels.count;
+    const worlds = (game.levels.worlds && game.levels.worlds.length ? game.levels.worlds : defaultWorlds(count)).map((w) => w.slice());
+    worlds.forEach((w, i) => { w[3] = i + 1 < worlds.length ? worlds[i + 1][1] - 1 : count; });
+    if (t.endless) worlds.push(...endlessWorlds(count, top));
+    const chapters = worlds.map(([name, from, scene, to]) => {
       const tiles = [];
       for (let n = from; n <= to; n++) {
         const st = d[n] || 0, locked = n > top, cur = n === top && !st;
         const c = locked ? null : L.cfg(game, n);
         tiles.push(h('button', {
+          dataset: { n },
           class: 'lv-tile' + (locked ? ' locked' : '') + (cur ? ' cur' : '') + (st ? ' done' : '') + (st === 3 ? ' perfect' : ''),
           disabled: locked,
           title: locked ? T('Still locked', 'Nog op slot') : c.goal || 'Level ' + n,
@@ -28,17 +31,18 @@
       }
       return { name, from, scene, tiles, done: tiles.filter((x) => x.classList.contains('done')).length };
     });
-    const next = Math.min(top, game.levels.count);
+    const next = Math.min(top, L.max(game));
+    const allDone = !t.endless && t.passed >= t.count;
     S.page(root, game.name, 'Levels', [
       h('div', { class: 'lv-head' },
         S.gameIcon(game, 'lg'),
         h('div', { class: 'lv-sum' },
           h('div', { class: 'lv-nums' },
-            h('div', null, h('b', null, t.passed + '/' + t.count), h('span', null, 'levels')),
-            h('div', null, h('b', null, t.stars + '/' + t.count * 3), h('span', null, T('stars', 'sterren'))),
-            h('div', null, h('b', null, t.three), h('span', null, 'perfect'))),
-          h('div', { class: 'progress' }, h('i', { style: { width: (t.stars / (t.count * 3)) * 100 + '%' } }))),
-        h('button', { class: 'btn primary', onclick: () => S.go('#/' + game.id + '/level/' + next) }, icon('play'), t.passed >= t.count ? T('Play again', 'Speel opnieuw') : 'Level ' + next)),
+            h('div', null, h('b', null, t.passed + (t.endless ? '' : '/' + t.count)), h('span', null, 'levels')),
+            h('div', null, h('b', null, t.stars + (t.endless ? '' : '/' + t.count * 3)), h('span', null, T('stars', 'sterren'))),
+            h('div', null, h('b', null, t.endless ? t.deep : t.three), h('span', null, t.endless ? T('endless', 'eindeloos') : 'perfect'))),
+          h('div', { class: 'progress' }, h('i', { style: { width: Math.min(100, (t.fixedStars / (t.count * 3)) * 100) + '%' } }))),
+        h('button', { class: 'btn primary', onclick: () => S.go('#/' + game.id + '/level/' + next) }, icon('play'), allDone ? T('Play again', 'Speel opnieuw') : 'Level ' + next)),
       trail(chapters, top),
     ], { back: () => S.go('#/' + game.id) });
     const cur = root.querySelector('.lv-tile.cur');
@@ -93,7 +97,8 @@
     const line = (cls, d, w) => '<path class="' + cls + '"' + (w == null ? '' : ' data-w="' + (w % TINTS.length) + '"') + ' d="' + d + '" vector-effect="non-scaling-stroke"/>';
     const all = run(0, pts.length - 1);
     let walked = '';
-    const doneEnd = top > stop.length ? pts.length - 1 : stop[top - 1];
+    const at = chapters.flatMap((c) => c.tiles).findIndex((x) => +x.dataset.n === top), topIdx = at < 0 ? 1e9 : at;
+    const doneEnd = topIdx >= stop.length ? pts.length - 1 : stop[topIdx];
     for (let a = 0; a < doneEnd;) { // the walked part, in the colour of each world
       let b = a + 1;
       while (b < doneEnd && pts[b + 1].w === pts[a + 1].w) b++;
@@ -103,7 +108,7 @@
     const path = App.svg(line('lv-road-edge', all) + line('lv-road', all) + line('lv-steps', all) + walked, 'lv-path', '0 0 100 ' + H);
     path.setAttribute('preserveAspectRatio', 'none');
     path.setAttribute('aria-hidden', 'true');
-    const cur = pts[stop[top - 1]], curTile = chapters.flatMap((c) => c.tiles).find((t) => t.classList.contains('cur'));
+    const cur = pts[stop[topIdx]], curTile = chapters.flatMap((c) => c.tiles).find((t) => t.classList.contains('cur'));
     const me = curTile && cur ? h('span', { class: 'lv-me', 'aria-hidden': 'true', style: { left: cur.x + '%', top: cur.y + 'px' } },
       App.svg('<path d="M12 2.5a4 4 0 0 1 2.4 7.2c1.3 1.6 2.1 4 2.4 7.3H7.2c.3-3.3 1.1-5.7 2.4-7.3A4 4 0 0 1 12 2.5z"/><path d="M5 21.5h14l-1.4-4.5H6.4z"/>', null)) : null;
     return h('div', { class: 'lv-trail', style: { height: H + 'px' } }, bands, h('div', { class: 'lv-inner' }, path), fronts, h('div', { class: 'lv-inner' }, me, kids));
@@ -214,6 +219,12 @@
     },
   };
 
+  /* Endless levels: chapters of 10 up to the one after yours; only the last 4 are drawn, so the map stays light. */
+  function endlessWorlds(count, top) {
+    const cur = Math.max(0, Math.floor((top - count - 1) / 10)), out = [];
+    for (let c = Math.max(0, cur - 2), f; c <= cur + 1; c++) out.push([T('Endless ', 'Eindeloos ') + (c + 1), f = count + 1 + c * 10, 'fields', f + 9]);
+    return out;
+  }
   function defaultWorlds(count) {
     const names = [T('Beginner', 'Begin'), T('Warming up', 'Op dreef'), T('Advanced', 'Gevorderd'), T('Tricky', 'Lastig'), 'Expert', T('Master', 'Meester'), T('Legend', 'Legende'), T('Impossible', 'Onmogelijk')];
     const size = count <= 30 ? 10 : 20, out = [];
@@ -225,17 +236,17 @@
   /** Solo: progress and a button to the level map. Level: the number, the task and the stars so far. */
   S.levelBar = function (game, session) {
     if (session.mode === 'level') {
-      const n = session.level, st = L.starsOf(game.id, n);
+      const n = session.level, st = L.starsOf(game.id, n), k = n - game.levels.count;
       return h('div', { class: 'mode-banner level' }, S.art('flag'),
-        h('span', null, h('b', null, 'Level ' + n), session.goal ? ' · ' + session.goal : ''),
+        h('span', null, h('b', null, 'Level ' + n), k > 0 ? ' · ' + T('endless ', 'eindeloos ') + k : '', session.goal ? ' · ' + session.goal : ''),
         st ? starRow(st, 'sm') : null,
         h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, T('All levels', 'Alle levels')));
     }
     const t = L.totals(game), top = L.unlocked(game);
     return h('div', { class: 'mode-banner level' }, S.art('flag'),
-      h('span', { class: 'mb-two' }, h('b', null, 'Levels'), h('small', null, t.passed + '/' + t.count + T(' passed · ', ' gehaald · ') + t.stars + ' ★')),
+      h('span', { class: 'mb-two' }, h('b', null, 'Levels'), h('small', null, (t.endless ? t.passed : t.passed + '/' + t.count) + T(' passed · ', ' gehaald · ') + t.stars + ' ★')),
       h('button', { class: 'btn sm', onclick: () => S.go('#/' + game.id + '/levels') }, T('Map', 'Kaart')),
-      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, t.passed >= t.count ? T('Play again', 'Opnieuw') : 'Level ' + top));
+      h('button', { class: 'btn sm primary', onclick: () => S.go('#/' + game.id + '/level/' + top) }, !t.endless && t.passed >= t.count ? T('Play again', 'Opnieuw') : 'Level ' + top));
   };
 
   /* ---------- end screen of a level ---------- */
@@ -259,6 +270,7 @@
         big,
         h('h2', { style: { textAlign: 'center' } }, g.pass ? T(`Level ${n} passed`, 'Level ' + n + ' gehaald') : T(`Level ${n} not passed`, 'Level ' + n + ' niet gehaald')),
         h('p', { class: 'sub', style: { textAlign: 'center' }, html: o.text || (g.goal ? T('Goal: ', 'Opdracht: ') + g.goal : '') }),
+        g.pass && n === game.levels.count && L.endless(game) ? h('p', { class: 'pg-note', style: { textAlign: 'center' } }, T('From here on the levels are endless, each a little harder.', 'Vanaf hier zijn de levels eindeloos, telkens iets moeilijker.')) : null,
         g.pass && g.prev && g.stars <= g.prev ? h('p', { class: 'sub', style: { textAlign: 'center' } }, T(`Your best stays at ${g.prev} ${g.prev === 1 ? 'star' : 'stars'}.`, 'Je beste resultaat blijft ' + g.prev + (g.prev === 1 ? ' ster.' : ' sterren.'))) : null,
         g.pass && g.stars < 3 ? h('p', { class: 'pg-note', style: { textAlign: 'center' } }, starHint(game, ctx.session.level)) : null,
         stats.length ? h('div', { class: 'stats' }, stats.map((s) => h('div', { class: s[2] ? 'new' : '' }, h('span', null, s[0]), h('b', null, s[1])))) : null,

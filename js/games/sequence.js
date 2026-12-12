@@ -82,11 +82,19 @@
   /* 60 levels: reach a target length. Later faster, with six buttons and in reverse, and in the last world with eight
      buttons, a new sequence every round (fresh) or mirrored. You get three tries per level. */
   const TWISTS = [[8, '', 6, 1], [4, 'fresh', 5, 1], [4, 'mirror', 5, 1], [8, '', 7, 1.05], [4, 'fresh', 6, 1.05], [6, 'mirror', 6, 1], [8, 'fresh', 5, 1], [4, 'mirror', 7, 1.2], [8, '', 9, 1.15], [4, 'both', 6, 1]];
-  function rkLevel(n) {
+  /* Endless level k (after level 60): the twists of the last world in turn, a longer sequence and a higher tempo every
+     time, rising towards 22 and 1.8× without end. */
+  const ENDLESS = [[4, 0, ''], [6, 0, 'fresh'], [8, 0, ''], [4, 1, ''], [6, 0, 'mirror'], [4, 0, 'both'], [8, 0, 'fresh'], [6, 1, '']];
+  function rkLevel(n, k) {
     const w = Math.floor((n - 1) / 10), i = (n - 1) % 10;
     const o = { pads: 4, rev: 0, speed: 1, target: 4, lives: 3 };
-    if (w >= 5) { const [p, tw, t, sp] = TWISTS[i]; o.pads = p; o.target = t; o.speed = sp; if (tw) o.tw = tw; }
-    if (w === 0) { o.target = 4 + i; o.speed = 1; }
+    if (k) {
+      const G = App.levels, [p, rev, tw] = G.cycle(k, ENDLESS), hard = p === 8 || rev || tw === 'both';
+      o.pads = p; o.rev = rev; if (tw) o.tw = tw;
+      o.target = Math.round(G.grow(k, hard ? 8 : 10, hard ? 18 : 22, 30));
+      o.speed = Math.round(G.grow(k, 1.2, 1.8, 40) * 100) / 100;
+    } else if (w >= 5) { const [p, tw, t, sp] = TWISTS[i]; o.pads = p; o.target = t; o.speed = sp; if (tw) o.tw = tw; }
+    if (k) { /* set above */ } else if (w === 0) { o.target = 4 + i; o.speed = 1; }
     else if (w === 1) { o.target = 7 + Math.floor(i * 0.8); o.speed = Math.round((1.15 + i * 0.05) * 100) / 100; }
     else if (w === 2) { o.pads = 6; o.target = 5 + Math.floor(i * 0.7); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
     else if (w === 3) { o.rev = 1; o.target = 4 + Math.floor(i * 0.6); o.speed = Math.round((1 + i * 0.04) * 100) / 100; }
@@ -105,7 +113,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
@@ -129,6 +138,7 @@
     levels: {
       count: 60,
       get: rkLevel,
+      endless: (k, n) => rkLevel(n, k),
       worlds: [[T('Warm-up', 'Opwarmen'), 1], ['Tempo', 11], [T('Six Buttons', 'Zes knoppen'), 21], [T('Backwards', 'Achterstevoren'), 31], [T('Memory Master', 'Geheugenmeester'), 41], [T('Twists', 'Kronkels'), 51]],
     },
     achievements: [

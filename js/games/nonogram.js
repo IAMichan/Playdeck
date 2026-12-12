@@ -211,6 +211,27 @@
     [[15], [15, 600], [15], [15, 540], [20], [20], [20, 1200], [20], [20, 1000], [20, 900]].forEach(([n, lim]) => out.push({ size: n, limit: lim || 0 }));
     return out;
   })();
+  function nonoLevel(L) {
+    const t3 = L.t3 || BASE[L.size], t2 = t3 * 2;
+    const options = { size: L.size };
+    if (L.pic != null) options.pic = L.pic;
+    if (L.limit) options.limit = L.limit;
+    return {
+      options,
+      goal: T((L.pic != null ? 'Discover the ' : 'Solve a ') + L.size + '×' + L.size + (L.pic != null ? ' picture' : ' puzzle') + (L.limit ? ' within ' + App.fmtTime(L.limit) : ''),
+        (L.pic != null ? 'Ontdek het plaatje van ' : 'Los een puzzel op van ') + L.size + '×' + L.size + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '')),
+      stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars without checking: ', 'Sterren zonder controleren: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
+  /* Endless levels (after the fixed ones): random 15×15 and 20×20 puzzles (the pictures are all used by then, the generator
+     always finds a new grid), most of them against the clock; the time limits shrink towards 6:00 (15×15) and 10:00 (20×20)
+     and the three-star time towards 60% of the fixed levels' one. */
+  function endlessLevel(k) {
+    const G = App.levels, size = G.cycle(k, [20, 15, 20, 15, 20]), race = k % 5 !== 1;
+    const limit = !race ? 0 : size === 15 ? Math.round(G.grow(k, 540, 360, 40) / 15) * 15 : Math.round(G.grow(k, 900, 600, 40) / 15) * 15;
+    return { size, limit, t3: Math.round(G.grow(k, BASE[size], BASE[size] * 0.6, 40) / 15) * 15 };
+  }
   /* ---------- Make: a picture of your own (js/core/creator.js) ----------
      data: { v: 1, n: 5 | 10 | 15 | 20, cells: [n×n of 0 or 1], name?: what it is (shown when solved) }
      The clues follow from the picture. The check: the solver (line logic, then trying) finds exactly one picture. */
@@ -421,7 +442,8 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how full the puzzle is, a head start, auto-crosses and a time limit.', 'Zandbak: speel met hoe vol de puzzel is, een voorsprong, automatische kruisjes en een tijdslimiet.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with how full the puzzle is, a head start, auto-crosses and a time limit.', 'Zandbak: speel met hoe vol de puzzel is, een voorsprong, automatische kruisjes en een tijdslimiet.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tutorial: {
       options: { size: 5, var: 'std' },
       seed: 515,
@@ -459,19 +481,8 @@
     create: CREATE,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], t3 = BASE[L.size], t2 = t3 * 2;
-        const options = { size: L.size };
-        if (L.pic != null) options.pic = L.pic;
-        if (L.limit) options.limit = L.limit;
-        return {
-          options,
-          goal: T((L.pic != null ? 'Discover the ' : 'Solve a ') + L.size + '×' + L.size + (L.pic != null ? ' picture' : ' puzzle') + (L.limit ? ' within ' + App.fmtTime(L.limit) : ''),
-            (L.pic != null ? 'Ontdek het plaatje van ' : 'Los een puzzel op van ') + L.size + '×' + L.size + (L.limit ? ' binnen ' + App.fmtTime(L.limit) : '')),
-          stars: (r) => (r.hints ? 1 : r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars without checking: ', 'Sterren zonder controleren: ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => nonoLevel(LEVELS[k - 1]),
+      endless: (k) => nonoLevel(endlessLevel(k)),
       worlds: [[T('Doodles', 'Krabbels'), 1], [T('Sketchbook', 'Schetsboek'), 16], [T('Gallery', 'Galerij'), 31], [T('Big canvas', 'Groot doek'), 46], [T('Quick sketch', 'Snelschets'), 61], [T('Masterpiece', 'Meesterwerk'), 71]],
     },
     achievements: [

@@ -12,7 +12,8 @@
        },
        worlds?: [['Start', 1], ['Advanced', 21, 'attic']], // optional chapters on the level map; the third item picks
                                                     // a scene for the path (see SCENES in js/shell/levels.js)
-     }
+       endless?(k, n) → same as get,                // optional: level count + k, harder as k grows, never ending
+     }                                              // (docs/game-contract.md: helpers grow, cycle, tier)
    In a level the game gets ctx.mode === 'level', ctx.session.level = n and a fixed ctx.rng (seed per level),
    and finishes with the usual ctx.finish({ win, score, hints }). The shell handles stars, unlocking and XP. */
 (function (App) {
@@ -20,8 +21,13 @@
   const P = App.profile;
   const key = (id) => 'lv:' + id;
 
+  const isEndless = (game) => !!(game && game.levels && game.levels.endless);
+  const max = (game) => (isEndless(game) ? Infinity : game.levels.count);
   function cfg(game, n) {
-    try { return Object.assign({ options: {} }, game.levels.get(n) || {}); } catch (e) { console.error('[Playdeck] levels.get failed', game.id, n, e); return { options: {} }; }
+    const L = game.levels, k = n - L.count;
+    try {
+      return Object.assign({ options: {} }, (k > 0 && typeof L.endless === 'function' ? L.endless(k, n) : L.get(n)) || {});
+    } catch (e) { console.error('[Playdeck] levels.get failed', game.id, n, e); return { options: {} }; }
   }
   function stars(game, c, res) {
     const pass = c.pass ? !!safe(() => c.pass(res)) : !!res.win;
@@ -39,6 +45,11 @@
     // a game that isn't loaded yet (js/core/loader.js) only has count and worlds; levels.get comes with the game file
     has: (game) => !!(game && game.levels && game.levels.count > 0 && (typeof game.levels.get === 'function' || (App.loaded && !App.loaded(game)))),
     cfg,
+    endless: isEndless,
+    max,
+    grow: (k, from, to, half) => to + (from - to) * Math.pow(0.5, Math.max(0, k) / (half || 20)),
+    cycle: (k, list) => list[(((k - 1) % list.length) + list.length) % list.length],
+    tier: (k, size) => Math.floor((Math.max(1, k) - 1) / (size || 10)),
     /** { n: stars } of the active profile. */
     data: (id) => P.get(key(id), {}),
     starsOf: (id, n) => App.levels.data(id)[n] || 0,
@@ -47,14 +58,16 @@
       const d = App.levels.data(game.id);
       let top = 0;
       Object.keys(d).forEach((n) => { if (d[n] > 0) top = Math.max(top, +n); });
-      return Math.min(game.levels.count, top + 1);
+      return Math.min(max(game), top + 1);
     },
     totals(game) {
       const d = App.levels.data(game.id);
       const passed = Object.values(d).filter((s) => s > 0).length;
       const st = Object.values(d).reduce((a, b) => a + b, 0);
       const three = Object.values(d).filter((s) => s >= 3).length;
-      return { passed, stars: st, three, count: game.levels.count };
+      let deep = 0, fixed = 0, fixedStars = 0;
+      Object.keys(d).forEach((n) => { if (d[n] > 0) { if (+n > game.levels.count) deep = Math.max(deep, +n - game.levels.count); else { fixed++; fixedStars += d[n]; } } });
+      return { passed, stars: st, three, count: game.levels.count, endless: isEndless(game), deep, fixed, fixedStars };
     },
     totalsAll() {
       return App.games.filter(App.levels.has).reduce((acc, g) => { const t = App.levels.totals(g); acc.passed += t.passed; acc.stars += t.stars; acc.three += t.three; return acc; }, { passed: 0, stars: 0, three: 0 });
@@ -69,7 +82,7 @@
       const c = cfg(game, n), s = stars(game, c, res);
       const d = App.levels.data(game.id), prev = d[n] || 0;
       if (s > prev) { d[n] = s; P.set(key(game.id), d); }
-      return { stars: s, prev, newStars: Math.max(0, s - prev), pass: s > 0, next: n < game.levels.count ? n + 1 : null, goal: c.goal };
+      return { stars: s, prev, newStars: Math.max(0, s - prev), pass: s > 0, next: n < max(game) ? n + 1 : null, goal: c.goal };
     },
   };
 })(window.App);

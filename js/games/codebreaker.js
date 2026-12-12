@@ -179,12 +179,28 @@
     return out;
   })();
 
+  /* Endless levels (after the fixed 60): 6, 5, 6 and 4 pegs in turn with 10 colours (8 without repeats, every fourth
+     level), and fewer guesses each time: from 11, 10 and 9 (for 6, 5 and 4 pegs) down to two fewer. */
+  function endlessLevel(k) {
+    const G = App.levels, len = G.cycle(k, [6, 5, 6, 4]), uniq = k % 4 === 0, base = len + 5;
+    return { len, nc: uniq ? 8 : 10, tries: Math.round(G.grow(k, base, base - 2.5, 40)), uniq };
+  }
+  function codeLevel(L) {
+    const t3 = three(L);
+    return {
+      options: { len: L.len, nc: L.nc, tries: L.tries, uniq: L.uniq ? 1 : 0 },
+      goal: T('Crack ' + L.len + ' pegs, ' + L.nc + ' colours' + (L.uniq ? ', no repeats' : '') + ' in ' + L.tries + ' guesses', 'Kraak ' + L.len + ' pinnen, ' + L.nc + ' kleuren' + (L.uniq ? ', geen dubbele' : '') + ' in ' + L.tries + ' pogingen'),
+      stars: [L.tries, Math.min(L.tries, t3 + 2), t3],
+    };
+  }
+
   App.register({
     id: 'codebreaker', name: T('Codebreaker', 'Codekraker'), cat: 'logic',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own puzzles in the editor and share them in the gallery.', 'Maak je eigen puzzels in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Colour-blind mode puts a symbol on every colour.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Kleurenblindmodus zet een symbool op elke kleur.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of guesses and colours, and peek at the code.', 'Zandbak: speel met het aantal pogingen en kleuren, en spiek in de code.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the number of guesses and colours, and peek at the code.', 'Zandbak: speel met het aantal pogingen en kleuren, en spiek in de code.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     tune: TUNE,
     desc: T('Crack the secret colour code in as few guesses as possible.', 'Kraak de geheime kleurencode in zo min mogelijk pogingen.'),
     tags: 'mastermind',
@@ -216,14 +232,8 @@
     css,
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], t3 = three(L);
-        return {
-          options: { len: L.len, nc: L.nc, tries: L.tries, uniq: L.uniq ? 1 : 0 },
-          goal: T('Crack ' + L.len + ' pegs, ' + L.nc + ' colours' + (L.uniq ? ', no repeats' : '') + ' in ' + L.tries + ' guesses', 'Kraak ' + L.len + ' pinnen, ' + L.nc + ' kleuren' + (L.uniq ? ', geen dubbele' : '') + ' in ' + L.tries + ' pogingen'),
-          stars: [L.tries, Math.min(L.tries, t3 + 2), t3],
-        };
-      },
+      get: (k) => codeLevel(LEVELS[k - 1]),
+      endless: (k) => codeLevel(endlessLevel(k)),
       worlds: [[T('Lockbox', 'Kluisje'), 1], [T('Safe', 'Brandkast'), 11], [T('Bank vault', 'Bankkluis'), 21], [T('Treasure room', 'Schatkamer'), 31], [T('Colour vault', 'Kleurenkluis'), 41], [T('Master cracker', 'Meesterkraker'), 51]],
     },
     achievements: [
