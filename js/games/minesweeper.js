@@ -493,7 +493,7 @@
       const wrap = h('div', { class: 'ms-wrap', style: { '--ms-max': (W > 12 ? 600 : W > 9 ? 520 : 440) + 'px', '--ms-pad': (W > 12 ? 7 : 10) + 'px' } },
         raceEl,
         h('div', { class: 'ms-frame' }, board),
-        h('div', { class: 'ms-tools' }, ctx.btn(made ? T('Again', 'Opnieuw') : T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
+        h('div', { class: 'ms-tools' }, ctx.btn(made || ctx.locked ? T('Again', 'Opnieuw') : T('New', 'Nieuw'), () => ctx.restart(), 'ghost', 'restart'), flagBtn),
         h('div', { class: 'ms-hint' }, T('Long press or right-click to place a flag', 'Lang drukken of rechtsklik zet een vlag')));
 
       function setFlagMode(v) { flagMode = v; flagBtn.classList.toggle('on', v); flagBtn.setAttribute('aria-pressed', String(v)); }

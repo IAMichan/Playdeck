@@ -339,7 +339,9 @@
       },
       btn(label, onClick, cls, iconName) {
         // data-icon lets the controller's LB/RB find Undo and Hint (js/shell/controls.js)
-        return h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick, dataset: iconName ? { icon: iconName } : null }, iconName ? App.icon(iconName) : null, label);
+        const b = h('button', { class: 'btn sm ' + (cls || ''), onclick: onClick, dataset: iconName ? { icon: iconName } : null }, iconName ? App.icon(iconName) : null, label);
+        if (iconName === 'restart') ctx.again = b; // a level: gets 'Level N+1' beside it once passed (js/shell/levels.js)
+        return b;
       },
       timer(onTick) {
         let start = 0, acc = 0, running = false, id = null;

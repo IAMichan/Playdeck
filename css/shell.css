@@ -400,7 +400,11 @@ button.gr-member:hover { background: var(--surface-2); }
 
 /* ---------- Levels ---------- */
 .mode-banner.level > span:not(.ui-art) { flex: 1; min-width: 0; }
+.in-level { flex-wrap: wrap; } /* too narrow: the buttons get their own row */
+.in-level > span:not(.ui-art):not(.lv-stars) { flex: 1 1 150px; }
+.in-level > .lv-stars { flex: none; }
 .mode-banner.level .btn.sm { flex: none; }
+.lv-acts { display: flex; gap: 8px; margin-left: auto; }
 .stage.opts-in-menu .opt-row { display: none; }
 .opt-list { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
 .opt-group { display: flex; flex-direction: column; gap: 8px; }

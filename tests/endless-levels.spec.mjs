@@ -78,3 +78,109 @@ test('snake: the map, the bar and the routes keep going after level 60', async (
   expect(await page.evaluate(() => App.levels.grade(App.byId.snake, 74, { win: true, data: { time: 1 } }).next)).toBe(75);
   expect(errors).toEqual([]);
 });
+
+test('a passed level leaves a button to the next level above the game, also after the end screen is closed', async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./');
+  await loadGames(page, ['sudoku']);
+  await page.goto('./#/sudoku/level/1');
+  const bar = page.locator('.mode-banner.level');
+  await expect(bar).toContainText('Level 1');
+  await expect(bar.locator('.lv-next')).toHaveCount(0); // not passed yet: no way on
+  // a lost round adds nothing
+  await page.evaluate(() => App.shell.current().ctx.finish({ win: false }));
+  await expect(page.locator('.modal h2')).toBeVisible();
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  await expect(bar.locator('.lv-next')).toHaveCount(0);
+  // a won round: the end screen and the bar both lead on to level 2
+  await page.evaluate(() => { const c = App.shell.current().ctx; c.finishedReset(); c.finish({ win: true, score: 60 }); });
+  await expect(page.locator('.modal .actions .btn.primary')).toContainText('Level 2');
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  await expect(bar.locator('.lv-next')).toHaveCount(1);
+  await bar.locator('.lv-next').click();
+  await expect(page).toHaveURL(/#\/sudoku\/level\/2$/);
+  await expect(page.locator('.mode-banner.level')).toContainText('Level 2');
+  // back to the passed level 1: the way on is there from the start
+  await page.goto('./#/sudoku/level/1');
+  await expect(page.locator('.mode-banner.level .lv-next')).toContainText('Level 2');
+  expect(errors).toEqual([]);
+});
+
+test("a game's own 'Play again' gets 'Level N+1' beside it once the level is passed, and both do what they say", async ({ page }) => {
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./');
+  await loadGames(page, ['sliding-puzzle', 'minesweeper']);
+  await page.goto('./#/sliding-puzzle/level/1');
+  const again = page.locator('.stage button[data-icon="restart"]');
+  await expect(again).toHaveText(/Play again|Opnieuw/);
+  await expect(page.locator('.stage .lv-next-in')).toHaveCount(0);
+  // 'Play again' replays this level: same route, same level
+  await again.click();
+  await expect(page).toHaveURL(/#\/sliding-puzzle\/level\/1$/);
+  await expect(page.locator('.mode-banner.level')).toContainText('Level 1');
+  // passed: the way on sits beside it and is the main button
+  await page.evaluate(() => App.shell.current().ctx.finish({ win: true, score: 10 }));
+  await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+  const next = page.locator('.stage .lv-next-in');
+  await expect(next).toHaveText(/Level 2/);
+  await expect(next).toHaveClass(/primary/);
+  await expect(again).not.toHaveClass(/primary/);
+  await next.click();
+  await expect(page).toHaveURL(/#\/sliding-puzzle\/level\/2$/);
+  await expect(page.locator('.mode-banner.level')).toContainText('Level 2');
+  // a level always restarts the same board, so its button never says 'New'
+  await page.goto('./#/minesweeper/level/1');
+  await expect(page.locator('.stage button[data-icon="restart"]')).toHaveText(/Again|Opnieuw/);
+  expect(errors).toEqual([]);
+});
+
+test("a board game level: 'Play again' replays the level, 'Level 2' goes on", async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = watchErrors(page);
+  await skipIntros(page);
+  await page.goto('./');
+  await loadGames(page, ['tic-tac-toe']);
+  await page.goto('./#/tic-tac-toe/level/1');
+  // perfect play on the 3×3 board until the level is passed (the easy computer slips up sooner or later)
+  const best = () => {
+    const cells = [...document.querySelectorAll('.ttt.board button')];
+    const b = cells.map((c) => (/cross|kruisje/.test(c.getAttribute('aria-label')) ? 0 : /circle|rondje/.test(c.getAttribute('aria-label')) ? 1 : null));
+    const L = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    const won = (p) => L.some((l) => l.every((i) => b[i] === p));
+    const me = b.filter((v) => v === 0).length > b.filter((v) => v === 1).length ? 1 : 0;
+    const mm = (p) => {
+      if (won(me)) return 1; if (won(1 - me)) return -1; if (b.every((v) => v != null)) return 0;
+      let r = p === me ? -2 : 2;
+      for (let i = 0; i < 9; i++) if (b[i] == null) { b[i] = p; const v = mm(1 - p); b[i] = null; r = p === me ? Math.max(r, v) : Math.min(r, v); }
+      return r;
+    };
+    let pick = -1, top = -2;
+    for (let i = 0; i < 9; i++) if (b[i] == null && !cells[i].disabled) { b[i] = me; const v = mm(1 - me); b[i] = null; if (v > top) { top = v; pick = i; } }
+    if (pick >= 0) cells[pick].click();
+    return pick;
+  };
+  const again = page.locator('.stage button[data-icon="restart"]');
+  for (let round = 0; round < 12; round++) {
+    while (!(await again.count())) { await page.evaluate(best); await page.waitForTimeout(150); }
+    await page.waitForSelector('.modal h2');
+    const passed = await page.locator('.modal h2').innerText();
+    await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
+    if (/passed|gehaald/.test(passed) && !/not|niet/.test(passed)) break;
+    await expect(page.locator('.stage .lv-next-in')).toHaveCount(0); // not passed: only the way back in
+    await again.click(); // replays level 1
+    await expect(page).toHaveURL(/#\/tic-tac-toe\/level\/1$/);
+    await expect(again).toHaveCount(0);
+  }
+  const next = page.locator('.stage .lv-next-in');
+  await expect(next).toHaveText(/Level 2/);
+  await expect(page.locator('.mode-banner.level .lv-next')).toHaveText(/Level 2/);
+  await again.click(); // 'Play again' really replays level 1
+  await expect(page.locator('.mode-banner.level')).toContainText('Level 1');
+  await expect(next).toHaveCount(0);
+  await page.locator('.mode-banner.level .lv-next').click(); // the bar still leads on
+  await expect(page).toHaveURL(/#\/tic-tac-toe\/level\/2$/);
+  await expect(page.locator('.mode-banner.level')).toContainText('Level 2');
+  expect(errors).toEqual([]);
+});

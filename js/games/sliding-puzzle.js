@@ -511,7 +511,7 @@
         if (e.key in map) { e.preventDefault(); if (map[e.key] >= 0) slideFrom(map[e.key]); }
       });
 
-      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel || made ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sp-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
+      root.append(bar, seg || vseg ? h('div', { class: 'g-row' }, seg, vseg) : '', goalEl || '', board, h('div', { class: 'g-row' }, ctx.btn(isLevel || made || ctx.locked ? T('Play again', 'Opnieuw') : T('Shuffle again', 'Opnieuw schudden'), () => ctx.restart(), 'ghost', 'restart')), h('div', { class: 'sp-hint' }, T('Tap a tile or use the arrow keys', 'Tik op een tegel of gebruik de pijltjestoetsen')));
       render();
     },
   });
