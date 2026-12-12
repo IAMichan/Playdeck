@@ -432,5 +432,55 @@
     rot(14, 30, 25, `<rect x="23" y="10" width="14" height="28" rx="3" fill="${C.cream}" ${O}/>` + line('M25.5 24h9', K, 1.6) +
       dpip([[26.6, 13.6], [30, 17], [33.4, 20.4], [26.6, 27.6], [33.4, 27.6], [30, 31], [26.6, 34.4], [33.4, 34.4]]));
 
+  /* Hearts: a fan of three cards, the queen of spades behind and a big heart in front. */
+  const big = (d, x, y, s, col) => `<path d="${d}" transform="translate(${x} ${y}) scale(${s})" fill="${col}" stroke="${K}" stroke-width="${fx(1.4 / s)}" stroke-linejoin="round"/>`;
+  A.hearts = tile('cards') + shadow(24, 41.5, 15) +
+    rot(-24, 24, 40, cardBack(16, 9, 16, 23, C.navy)) +
+    rot(-6, 24, 40, card(16, 8.5, 16, 23, C.cream) + `<path d="${spade(24, 19)}" fill="${C.navy}" ${T}/>` +
+      line('M19.4 13.8c-1.5 0-1.5 3.4 0 3.4s1.5-3.4 0-3.4zM19.9 16.4l.9 1.2', C.navy, 1.2)) +
+    rot(16, 24, 40, card(16, 9.5, 17, 24, C.cream) + big(heart(0, 0), 24.5, 20.8, 1.55, C.red) +
+      mini(heart(19.6, 13.4), 19.6, 13.4, C.red));
+
+  /* FreeCell: four cells along the top, one holding a card, and a cascade of cards below. */
+  const cell = (x) => `<rect x="${x}" y="5.5" width="7.4" height="10" rx="1.6" fill="rgba(35,31,42,.18)" stroke="${C.cream}" stroke-width="1.1" stroke-dasharray="1.8 1.4"/>`;
+  A.freecell = tile('cards') + shadow(24, 42, 13) +
+    cell(6.5) + cell(15.5) + cell(33.5) +
+    `<rect x="24.5" y="5.2" width="7.4" height="10.6" rx="1.6" fill="${C.cream}" ${T}/><path d="${diamond(28.2, 10.5)}" transform="translate(28.2 10.5) scale(.55) translate(-28.2 -10.5)" fill="${C.red}" ${N}/>` +
+    card(14.5, 18, 19, 16, C.cream) + mini(spade(18, 21.6), 18, 21.6, C.navy) +
+    card(14.5, 22, 19, 16, C.cream) + mini(heart(18, 25.4), 18, 25.4, C.red) +
+    card(14.5, 26, 19, 14.5, C.cream) + club(24, 32.6, C.navy);
+
+  /* Higher or Lower: an open card with a seven, the next card face down, and the two arrows. */
+  const badge = (x, y, col, d) => `<circle cx="${x}" cy="${y}" r="5.4" fill="${col}" ${O}/>` + line(d, C.cream, 2.2);
+  A['higher-lower'] = tile('trivia') + shadow(24, 41.5, 16) +
+    rot(-10, 17, 24, cardBack(8, 11, 17, 25, C.teal)) +
+    rot(8, 30, 24, card(21.5, 10.5, 17, 25, C.cream) + line('M26.2 17.2h7.4l-4.6 11.2', C.navy, 2.6) +
+      mini(diamond(25.2, 14), 25.2, 14, C.red)) +
+    badge(38.5, 10, C.green, 'M38.5 13v-6M35.8 9.6l2.7-2.7 2.7 2.7') +
+    badge(9.5, 38, C.red, 'M9.5 35v6M6.8 38.4l2.7 2.7 2.7-2.7');
+
+  /* Estimate: a jar full of sweets with a question mark on its label. */
+  const sweet = (x, y, col) => `<circle cx="${x}" cy="${y}" r="2.8" fill="${col}" stroke="${K}" stroke-width="1.1"/>`;
+  const sweets = [[15, 34.5, C.red], [20.5, 35, C.yellow], [26, 34.6, C.blue], [31.2, 35, C.green], [17.6, 30, C.purple], [23.2, 30.2, C.orange],
+    [28.8, 30, C.red], [14.6, 25.4, C.teal], [20.2, 25.4, C.green], [25.8, 25.2, C.yellow], [31.4, 25.6, C.blue], [17.4, 20.8, C.orange], [29, 21, C.purple]];
+  A.estimate = tile('trivia') + shadow(23, 41.5, 14) +
+    `<rect x="9.5" y="13" width="27" height="27" rx="6" fill="#DDEFF0" ${O}/>` +
+    sweets.map(([x, y, col]) => sweet(x, y, col)).join('') +
+    `<rect x="9.5" y="13" width="27" height="27" rx="6" fill="rgba(255,255,255,.12)" ${O}/>` +
+    glint('M13 20v8') +
+    `<rect x="12" y="7.5" width="22" height="6" rx="1.6" fill="${C.woodD}" ${O}/>` + line('M14.5 9.6h5', 'rgba(255,255,255,.35)', 1.2) +
+    rot(14, 36.5, 12, `<rect x="30" y="6" width="13" height="13" rx="3" fill="${C.yellow}" ${O}/>` +
+      `<path d="M34.6 10c0-1.4.9-2.2 2-2.2s2 .8 2 1.9c0 1.6-2 1.8-2 3.6" fill="none" stroke="${C.navy}" stroke-width="1.8" stroke-linecap="round"/><circle cx="36.6" cy="16" r="1.1" fill="${C.navy}" ${N}/>`);
+
+  /* Timeline: two event cards on the line and a third one dropping into the gap between them. */
+  const ev = (x, y, col) => card(x, y, 10, 13, C.cream) + `<rect x="${x + 1.8}" y="${y + 1.8}" width="6.4" height="5" rx="1" fill="${col}" ${N}/>` +
+    line(`M${x + 2.2} ${y + 9.6}h5.6`, 'rgba(35,31,42,.45)', 1.1);
+  A.timeline = tile('trivia') + shadow(24, 41.5, 17) +
+    dbl('M6.5 34h35', C.cream, 2.4) +
+    `<circle cx="12" cy="34" r="2.6" fill="${C.navy}" ${T}/><circle cx="24" cy="34" r="2.6" fill="${C.yellow}" ${T}/><circle cx="36" cy="34" r="2.6" fill="${C.navy}" ${T}/>` +
+    ev(7, 17.5, C.blue) + ev(31, 17.5, C.green) +
+    rot(-8, 24, 11, ev(19, 4.5, C.yellow)) +
+    line('M24 21.5v6M21.4 25.2l2.6 2.6 2.6-2.6', C.cream, 2);
+
   App.GAME_ART = Object.assign(App.GAME_ART || {}, A);
 })(window.App);
