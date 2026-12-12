@@ -60,7 +60,7 @@
     const v0 = (Math.max(1, Math.min(100, power)) / 100) * maxv;
     vx[0] = (dirX / len) * v0; vy[0] = (dirY / len) * v0;
     const potted = [];
-    let first = null, cushions = 0, steps = 0;
+    let first = null, cushions = 0, rail = false, steps = 0;
     const D2 = 4 * R * R;
     for (; steps < MAXSTEPS; steps++) {
       let moving = false;
@@ -76,10 +76,10 @@
             if (ex * ex + ey * ey < pr * pr) { gone = true; break; }
           }
           if (gone) { on[i] = false; vx[i] = 0; vy[i] = 0; potted.push(i); continue; }
-          if (x[i] < R) { x[i] = R + (R - x[i]); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; }
-          else if (x[i] > TW - R) { x[i] = TW - R - (x[i] - (TW - R)); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; }
-          if (y[i] < R) { y[i] = R + (R - y[i]); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; }
-          else if (y[i] > TH - R) { y[i] = TH - R - (y[i] - (TH - R)); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; }
+          if (x[i] < R) { x[i] = R + (R - x[i]); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; if (first != null) rail = true; }
+          else if (x[i] > TW - R) { x[i] = TW - R - (x[i] - (TW - R)); vx[i] = -vx[i] * cush; vy[i] *= 0.96; cushions++; if (first != null) rail = true; }
+          if (y[i] < R) { y[i] = R + (R - y[i]); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; if (first != null) rail = true; }
+          else if (y[i] > TH - R) { y[i] = TH - R - (y[i] - (TH - R)); vy[i] = -vy[i] * cush; vx[i] *= 0.96; cushions++; if (first != null) rail = true; }
         }
         for (let i = 0; i < n; i++) {
           if (!on[i]) continue;
@@ -112,11 +112,12 @@
     }
     const out = [];
     for (let i = 0; i < n; i++) out.push(on[i] ? [r2(x[i]), r2(y[i])] : null);
-    return { balls: out, potted, first, cushions, steps };
+    return { balls: out, potted, first, cushions, rail, steps };
   }
 
   const free = (b, px, py) => b.every((p, i) => i === 0 || !p || (p[0] - px) * (p[0] - px) + (p[1] - py) * (p[1] - py) >= 4 * R * R + 0.01);
-  const okHand = (b, px, py) => px >= R && px <= KITCHEN && py >= R && py <= TH - R && free(b, px, py);
+  /** May the cue ball be placed at px, py? kitchen: only behind the head string (after a scratch on the break). */
+  const okHand = (b, px, py, kitchen) => px >= R && px <= (kitchen ? KITCHEN : TW - R) && py >= R && py <= TH - R && free(b, px, py);
   function respot(b, at) {
     let px = at[0];
     while (!free(b, px, at[1]) && px > R) px -= 0.5;
@@ -136,7 +137,7 @@
       if (!isInt(m.x, -1000, 1000) || !isInt(m.y, -1000, 1000) || (m.x === 0 && m.y === 0) || !isInt(m.p, 1, 100)) return false;
       if (m.c != null) {
         if (!s.hand || !Array.isArray(m.c) || m.c.length !== 2 || !isInt(m.c[0], 0, 2000) || !isInt(m.c[1], 0, 1000)) return false;
-        if (!okHand(s.b, m.c[0] / 10, m.c[1] / 10)) return false;
+        if (!okHand(s.b, m.c[0] / 10, m.c[1] / 10, s.hand === 'k')) return false;
       }
       return true;
     },
@@ -158,10 +159,13 @@
       else if (mine && !clearedBefore && groupOf(sim.first) !== mine) foul = 'wrong';
       else if (mine && clearedBefore && sim.first !== 8) foul = 'wrong';
       else if (!mine && sim.first === 8 && !brk) foul = 'black';
+      // after the cue ball hits the first ball, a ball must be pocketed or some ball must touch a cushion
+      else if (!brk && !sim.rail && !sim.potted.length) foul = 'rail';
       const ns = { b: nb, turn: me, g: s.g ? s.g.slice() : null, hand: false, ply: s.ply + 1, win: null, ev: { by: me, pot: sim.potted.filter((i) => i !== 0), foul } };
       if (s.tn) ns.tn = s.tn;
       if (blackIn) {
-        if (brk && !cueIn) { nb[8] = respot(nb, FOOT); ns.ev.respot = true; }
+        // the black on the break is spotted again (also with a scratch, which is then a normal foul)
+        if (brk) { nb[8] = respot(nb, FOOT); ns.ev.respot = true; }
         else { ns.win = clearedBefore && !foul ? me : other; ns.ev.black = true; return ns; }
       }
       if (cueIn) nb[0] = null;
@@ -174,7 +178,8 @@
       }
       const own = ns.g ? pots.some((i) => groupOf(i) === ns.g[me]) : pots.length > 0;
       if (foul || !own) ns.turn = other;
-      if (foul) { ns.hand = true; if (!nb[0]) nb[0] = respot(nb, SPOT); }
+      // ball in hand anywhere on the table; after a scratch on the break only behind the head string
+      if (foul) { ns.hand = brk ? 'k' : true; if (!nb[0] || brk) nb[0] = respot(nb, SPOT); }
       return ns;
     },
     result(s) { return s.win == null ? null : { winner: s.win }; },
@@ -187,7 +192,14 @@
     const mine = s.g ? s.g[me] : null;
     const cleared = mine && group(mine).every((i) => !s.b[i]);
     const targets = s.ply === 0 ? [] : cleared ? [8] : (mine ? group(mine) : SOLIDS.concat(STRIPES)).filter((i) => s.b[i]);
-    const cuePos = s.hand ? [null].concat([[25, 50], [40, 30], [40, 70], [15, 20], [15, 80], [45, 50]].filter((p) => okHand(s.b, p[0], p[1]))) : [null];
+    const kit = s.hand === 'k';
+    const spots = [[25, 50], [40, 30], [40, 70], [15, 20], [15, 80], [45, 50]];
+    // ball in hand anywhere: also straight behind a target ball, lined up with a pocket
+    if (s.hand && !kit && s.ply > 0) for (const t of targets.slice(0, 4)) for (const P of POCKETS) {
+      const tb = s.b[t], ux = P[0] - tb[0], uy = P[1] - tb[1], ul = Math.sqrt(ux * ux + uy * uy) || 1;
+      spots.push([r2(tb[0] - (ux / ul) * 16), r2(tb[1] - (uy / ul) * 16)]);
+    }
+    const cuePos = s.hand ? [null].concat(spots.filter((p) => okHand(s.b, p[0], p[1], kit)).slice(0, 14)) : [null];
     const deadline = performance.now() + [250, 500, 800][level];
     const powers = level === 0 ? [45, 70] : [30, 50, 75];
     const cands = [];
@@ -246,13 +258,14 @@
     miss: T('Foul: no ball hit.', 'Fout: geen bal geraakt.'),
     wrong: T('Foul: wrong ball hit first.', 'Fout: eerst de verkeerde bal geraakt.'),
     black: T('Foul: the black first on an open table.', 'Fout: eerst de zwarte op een open tafel.'),
+    rail: T('Foul: nothing pocketed and no ball touched a cushion after the hit.', 'Fout: niets gepot en na het raken kwam geen bal tegen de band.'),
   };
   const GROUP_TXT = { s: T('solids', 'heel'), t: T('stripes', 'half') };
 
   App.registerBoardGame({
     id: 'pool', name: T('Pool', 'Pool'), cat: 'board',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the cloth, the cushions, the cue power, the pocket size and the computer\'s aim.', 'Zandbak: speel met het laken, de banden, de kracht van de keu, de grootte van de zakken en het richten van de computer.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official eight-ball fouls: a ball must reach a cushion after contact; ball in hand anywhere on the table.', 'Officiële eight-ball-fouten: na het raken moet een bal een band raken; bal in hand overal op de tafel.') }],
     desc: T('Eight-ball on a felt table. Pocket your group, then the black.', 'Eight-ball op een groen laken. Pot je groep, daarna de zwarte.'),
     tags: 'pool billiards biljart eight ball 8-ball snooker keu cue',
     icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6"/><path d="M11 10.6h2l-1 3"/>',
@@ -264,16 +277,18 @@
     help: T(
       '<p>Pocket all balls of your group (<b>solids</b> 1 to 7 or <b>stripes</b> 9 to 15), then the black 8.</p>'
       + '<ul><li>Tap or drag on the table to aim, set the power and press <b>Shoot</b>. Keyboard: arrows to aim, up and down for power, space to shoot.</li>'
-      + '<li>The table is open after the break. The first ball you pocket decides your group.</li>'
-      + '<li>Pocket one of your own balls and you shoot again.</li>'
-      + '<li>Foul (cue ball in, nothing hit or the wrong ball first): your opponent gets the cue ball in hand and may place it anywhere behind the line.</li>'
-      + '<li>The black too early, or together with the cue ball: you lose.</li></ul>',
+      + '<li>Pocket a ball on the break and you shoot again. If the black goes in on the break, it is put back on its spot.</li>'
+      + '<li>The table is open after the break: you may hit any ball except the black first. The first ball you pocket without a foul decides your group. You don\'t need to call your shots.</li>'
+      + '<li>Hit a ball of your own group first (the black once your group is cleared). Pocket one of your own balls and you shoot again.</li>'
+      + '<li>Foul: the cue ball goes in, no ball is hit, the wrong ball is hit first, or after the hit nothing is pocketed and no ball touches a cushion. Your opponent then gets the cue ball in hand and may place it anywhere on the table (after a foul on the break: behind the line).</li>'
+      + '<li>You win by pocketing the black after your group is cleared. Pocket the black before that, in the same shot as your last ball, or with a foul, and you lose.</li></ul>',
       '<p>Pot alle ballen van je groep (<b>heel</b> 1 tot 7 of <b>half</b> 9 tot 15), daarna de zwarte 8.</p>'
       + '<ul><li>Tik of sleep op de tafel om te richten, kies de kracht en druk op <b>Stoot</b>. Toetsenbord: pijltjes om te richten, omhoog en omlaag voor kracht, spatie om te stoten.</li>'
-      + '<li>Na de afstoot is de tafel open. De eerste bal die je pot, bepaalt je groep.</li>'
-      + '<li>Pot je een eigen bal, dan mag je nog een keer.</li>'
-      + '<li>Fout (witte erin, niets geraakt of eerst de verkeerde bal): je tegenstander krijgt de witte in de hand en mag hem overal achter de lijn neerleggen.</li>'
-      + '<li>De zwarte te vroeg, of samen met de witte: dan verlies je.</li></ul>'),
+      + '<li>Pot je een bal bij de afstoot, dan mag je nog een keer. Valt de zwarte bij de afstoot, dan gaat hij terug op zijn plek.</li>'
+      + '<li>Na de afstoot is de tafel open: je mag elke bal behalve de zwarte als eerste raken. De eerste bal die je zonder fout pot, bepaalt je groep. Je hoeft je stoten niet aan te kondigen.</li>'
+      + '<li>Raak eerst een bal van je eigen groep (de zwarte als je groep weg is). Pot je een eigen bal, dan mag je nog een keer.</li>'
+      + '<li>Fout: de witte gaat erin, je raakt geen bal, je raakt eerst de verkeerde bal, of na het raken gaat er niets in en komt geen bal tegen de band. Je tegenstander krijgt dan de witte in de hand en mag hem overal op de tafel leggen (na een fout bij de afstoot: achter de lijn).</li>'
+      + '<li>Je wint door de zwarte te potten als je groep weg is. Pot je de zwarte eerder, in dezelfde stoot als je laatste bal, of met een fout, dan verlies je.</li></ul>'),
     players: { min: 2, max: 2 },
     undo: true,
     rules,
@@ -354,7 +369,7 @@
           if (!canShoot()) return;
           const m = { x: Math.round(Math.cos(aim) * 1000), y: Math.round(Math.sin(aim) * 1000), p: +power.value };
           if (m.x === 0 && m.y === 0) m.x = 1;
-          if (state.hand && hand && okHand(state.b, hand[0], hand[1]) && (!state.b[0] || hand[0] !== state.b[0][0] || hand[1] !== state.b[0][1])) m.c = [Math.round(hand[0] * 10), Math.round(hand[1] * 10)];
+          if (state.hand && hand && okHand(state.b, hand[0], hand[1], state.hand === 'k') && (!state.b[0] || hand[0] !== state.b[0][0] || hand[1] !== state.b[0][1])) m.c = [Math.round(hand[0] * 10), Math.round(hand[1] * 10)];
           api.move(m);
         }
 
@@ -373,7 +388,7 @@
           if (!dragging || !canShoot()) return;
           const [tx, ty] = tablePt(e);
           if (dragging === 'cue') {
-            const px = Math.max(R, Math.min(KITCHEN, tx)), py = Math.max(R, Math.min(TH - R, ty));
+            const px = Math.max(R, Math.min(state.hand === 'k' ? KITCHEN : TW - R, tx)), py = Math.max(R, Math.min(TH - R, ty));
             if (free(state.b, px, py)) hand = [Math.round(px * 10) / 10, Math.round(py * 10) / 10];
           } else pointAim(tx, ty);
           draw();
@@ -507,7 +522,7 @@
           else if (ev && ev.respot) t = T('The black went in on the break and is back on its spot.', 'De zwarte viel bij de afstoot en ligt weer op zijn plek.');
           else if (ev && ev.pot.length && ev.by === s.turn) t = ps[s.turn].name + T(' shoots again.', ' mag nog een keer.');
           else if (s.ply === 0) t = info.myTurn ? T('Break! Aim at the rack and shoot hard.', 'Afstoot! Richt op de driehoek en stoot hard.') : '';
-          else if (info.myTurn && s.hand) t = T('Drag the cue ball to place it behind the line.', 'Sleep de witte om hem achter de lijn te leggen.');
+          else if (info.myTurn && s.hand) t = s.hand === 'k' ? T('Drag the cue ball to place it behind the line.', 'Sleep de witte om hem achter de lijn te leggen.') : T('Drag the cue ball to place it anywhere.', 'Sleep de witte om hem ergens neer te leggen.');
           msg.textContent = t;
           shootBtn.disabled = !canShoot();
           power.disabled = !canShoot();

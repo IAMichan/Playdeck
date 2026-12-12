@@ -239,14 +239,14 @@
     ],
     help: T(`<p>Each player has four tokens in their <b>yard</b>. Take turns rolling the die and race all your tokens once around the board, up your own coloured <b>home column</b> and into the middle. The first to bring all four home wins.</p>
       <ul><li>Roll a <b>6</b> to bring a token out of the yard onto your start square.</li>
-      <li>Move one token as many squares as you rolled. A <b>6</b> gives you another roll; three sixes in a row end your turn (you can switch this off).</li>
+      <li>Move one token as many squares as you rolled. A <b>6</b> gives you another roll; three sixes in a row end your turn without a move (you can switch this off). If no token can move, your turn passes, but after a 6 you still roll again.</li>
       <li>Land on a square with an opponent's token to <b>capture</b> it: it goes back to its yard.</li>
       <li>Tokens on a <b>safe square</b> (the start squares and the stars) can't be captured. You can switch safe squares off.</li>
       <li>You need the <b>exact roll</b> to reach home. Your home column is yours alone: nobody can capture you there.</li></ul>
       <p>Tap Roll (or press R or Space), then tap a glowing token. With only one token that can move, it moves by itself. Play against the computer, with 2 or 3 computers, or 2 to 4 players on one device, with computers in any empty seats.</p>`,
     `<p>Iedereen heeft vier pionnen in zijn <b>hok</b>. Gooi om de beurt met de dobbelsteen en race met al je pionnen één keer rond het bord, je eigen gekleurde <b>thuisrij</b> op en het midden in. Wie als eerste alle vier thuis heeft, wint.</p>
       <ul><li>Gooi een <b>6</b> om een pion uit het hok op je startvakje te zetten.</li>
-      <li>Verzet één pion zoveel vakjes als je gooide. Een <b>6</b> geeft je nog een worp; drie zessen op rij beëindigen je beurt (dat kun je uitzetten).</li>
+      <li>Verzet één pion zoveel vakjes als je gooide. Een <b>6</b> geeft je nog een worp; drie zessen op rij beëindigen je beurt zonder zet (dat kun je uitzetten). Kan geen pion bewegen, dan gaat de beurt over, maar na een 6 gooi je toch nog een keer.</li>
       <li>Land op een vakje met een pion van een ander om hem te <b>slaan</b>: die gaat terug naar zijn hok.</li>
       <li>Pionnen op een <b>veilig vakje</b> (de startvakjes en de sterren) kun je niet slaan. Veilige vakjes kun je uitzetten.</li>
       <li>Je moet <b>precies</b> uitgooien om thuis te komen. Je thuisrij is alleen van jou: daar slaat niemand je.</li></ul>

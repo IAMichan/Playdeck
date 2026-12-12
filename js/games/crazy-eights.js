@@ -9,7 +9,7 @@
   const SUIT_SYM = { h: '♥', r: '♦', s: '♠', k: '♣' };
   const SUIT_NAME = { h: T('hearts', 'harten'), r: T('diamonds', 'ruiten'), s: T('spades', 'schoppen'), k: T('clubs', 'klaveren') };
   const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'V', 'H', 'A'];
-  const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'king'), A: T('ace', 'aas') };
+  const RANK_NAME = { B: T('jack', 'boer'), V: T('queen', 'vrouw'), H: T('king', 'heer'), A: T('ace', 'aas') };
   /** Rank as shown on the card: in English J, Q, K (the internal codes stay B, V, H). */
   const RANK_SHOW = App.lang === 'nl' ? {} : { B: 'J', V: 'Q', H: 'K' };
   const showRank = (r) => RANK_SHOW[r] || r;
@@ -311,15 +311,16 @@
     tags: 'kaarten pestkaarten uno eenentwintigen cards crazy eights pesten',
     icon: '<rect x="3.5" y="5" width="10" height="14" rx="1.8" transform="rotate(-10 8.5 12)"/><rect x="10" y="4.5" width="10" height="14" rx="1.8" transform="rotate(8 15 11.5)"/><path d="M15.2 9.3c-.6-.8-2-.4-1.7.7.2.8 1.7 1.8 1.7 1.8s1.5-1 1.7-1.8c.3-1.1-1.1-1.5-1.7-.7z"/>',
     help: T(
-      '<p>Everyone gets 7 cards. Take turns playing a card onto the pile with the same <b>suit</b> or the same <b>value</b>. If you can\'t or don\'t want to, draw a card; if it fits, you can play it straight away. The first to run out of cards wins.</p>'
-      + '<p><b>Action cards</b><br>2: the next player draws 2 cards.<br>Joker: the next player draws 5 cards, and after that anything goes.<br>You can pass on a 2 or joker with a 2 or joker of your own; the penalty then adds up.<br>7: you go again.<br>8: the next player skips a turn.<br>Jack: can always be played, and you pick the suit.<br>Ace: the direction of play reverses (with two players you go again).</p>'
+      '<p>This is Pesten, the Dutch version of Crazy Eights: the jack is the wild card and the 8 makes the next player skip a turn.</p>'
+      + '<p>Everyone gets 7 cards. Take turns playing a card onto the pile with the same <b>suit</b> or the same <b>value</b>. If you can\'t or don\'t want to, draw a card; if it fits, you can play it straight away. When the draw pile runs out, the discard pile (except its top card) is shuffled into a new one. The first to run out of cards wins. If nobody can play and there is nothing left to draw, the player with the fewest cards wins.</p>'
+      + '<p><b>Action cards</b><br>2: the next player draws 2 cards.<br>Joker: the next player draws 5 cards, and after that anything goes.<br>You can pass on a 2 or joker with a 2 or joker of your own; the penalty then adds up.<br>7: you go again.<br>8: the next player skips a turn.<br>Jack: can always be played (except on a 2 or joker that still has to be drawn), and you pick the suit the next player must follow.<br>Ace: the direction of play reverses (with two players you go again).</p>'
       + '<h3>Variants</h3><ul><li><b>5 cards</b>: everyone starts with 5 cards instead of 7. Shorter and fiercer.</li>'
       + '<li><b>Strict</b>: you may not go out on an action card (2, 7, 8, jack, ace or joker). So keep a plain card for last.</li>'
       + '<li><b>King again</b>: a king also lets you go again.</li>'
       + '<li><b>More computers</b>: play with three or four at the table against 2 or 3 computers.</li></ul>'
       + '<p>Playing together on one device, hand the device over after your turn so nobody sees anyone else\'s cards.</p>',
-      '<p>Iedereen krijgt 7 kaarten. Om de beurt leg je een kaart op de stapel met dezelfde <b>kleur</b> of dezelfde <b>waarde</b>. Kun of wil je niet, dan pak je een kaart; past die, dan mag je hem meteen opleggen. Wie als eerste geen kaarten meer heeft, wint.</p>'
-        + '<p><b>Pestkaarten</b><br>2: de volgende pakt 2 kaarten.<br>Joker: de volgende pakt 5 kaarten, en daarna mag alles.<br>Een 2 of joker kun je doorgeven met een eigen 2 of joker; de straf telt dan op.<br>7: je bent nog een keer.<br>8: de volgende slaat een beurt over.<br>Boer: mag altijd, en je kiest de kleur.<br>Aas: de speelrichting draait om (met z\'n tweeën ben je nog een keer).</p>'
+      '<p>Iedereen krijgt 7 kaarten. Om de beurt leg je een kaart op de stapel met dezelfde <b>kleur</b> of dezelfde <b>waarde</b>. Kun of wil je niet, dan pak je een kaart; past die, dan mag je hem meteen opleggen. Is de trekstapel op, dan wordt de aflegstapel (behalve de bovenste kaart) geschud als nieuwe trekstapel. Wie als eerste geen kaarten meer heeft, wint. Kan niemand meer en is er niets meer te pakken, dan wint wie de minste kaarten heeft.</p>'
+        + '<p><b>Pestkaarten</b><br>2: de volgende pakt 2 kaarten.<br>Joker: de volgende pakt 5 kaarten, en daarna mag alles.<br>Een 2 of joker kun je doorgeven met een eigen 2 of joker; de straf telt dan op.<br>7: je bent nog een keer.<br>8: de volgende slaat een beurt over.<br>Boer: mag altijd (behalve op een 2 of joker die nog gepakt moet worden), en je kiest de kleur die de volgende moet volgen.<br>Aas: de speelrichting draait om (met z\'n tweeën ben je nog een keer).</p>'
         + '<h3>Varianten</h3><ul><li><b>5 kaarten</b>: iedereen begint met 5 in plaats van 7 kaarten. Korter en feller.</li>'
         + '<li><b>Streng</b>: je mag niet uitgaan met een pestkaart (2, 7, 8, boer, aas of joker). Houd dus een gewone kaart over.</li>'
         + '<li><b>Heer nog eens</b>: ook met een heer ben je nog een keer.</li>'

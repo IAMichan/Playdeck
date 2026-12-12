@@ -5,7 +5,7 @@
 (function (App) {
   'use strict';
   const T = App.T;
-  const ROLLS = 3, DICE = 5, BONUS_AT = 63, BONUS = 35, FIVE = 50;
+  const ROLLS = 3, DICE = 5, BONUS_AT = 63, BONUS = 35, FIVE = 50, EXTRA = 100;
   /* The values players may change in the Sandbox (App.tune, docs/game-contract.md). The rules below keep these constants
      as their defaults (App.diceFiveRules is shared), mount passes the tuned values in. */
   const TUNE = [
@@ -35,28 +35,40 @@
     { id: 'five', name: T('Five alike', 'Vijf gelijk'), hint: '50' },
     { id: 'chance', name: T('Chance', 'Kans'), hint: T('sum', 'som') },
   ];
-  /** Points for row `id` with dice d (values 1..6); five = what Five alike is worth. */
-  function points(id, d, five = FIVE) {
+  /** Points for row `id` with dice d (values 1..6); five = what Five alike is worth. joker: the dice are an extra
+      Five alike used as a joker (official joker rules), so Full house and both runs score their full value. */
+  function points(id, d, five = FIVE, joker = false) {
     const c = counts(d), max = Math.max(...c), s = sum(d);
     switch (id) {
       case 'three': return max >= 3 ? s : 0;
       case 'four': return max >= 4 ? s : 0;
-      case 'full': return c.includes(3) && c.includes(2) ? 25 : 0;
-      case 'small': return run(c, 1, 4) || run(c, 2, 4) || run(c, 3, 4) ? 30 : 0;
-      case 'large': return run(c, 1, 5) || run(c, 2, 5) ? 40 : 0;
+      case 'full': return joker || (c.includes(3) && c.includes(2)) ? 25 : 0;
+      case 'small': return joker || run(c, 1, 4) || run(c, 2, 4) || run(c, 3, 4) ? 30 : 0;
+      case 'large': return joker || run(c, 1, 5) || run(c, 2, 5) ? 40 : 0;
       case 'five': return max === 5 ? five : 0;
       case 'chance': return s;
       default: { const v = +id.slice(1); return c[v] * v; }
     }
   }
-  /** { upper, bonus, lower, total } of one score sheet (at, bonus: the bonus rule). */
+  /** { upper, bonus, lower, total } of one score sheet (at, bonus: the bonus rule). Like on the official sheet the
+      extra Five alike bonuses (sheet.xb of them, 100 each) count in the lower section. */
   function totals(sheet, at = BONUS_AT, bonusPts = BONUS) {
-    let upper = 0, lower = 0;
+    let upper = 0, lower = (sheet.xb || 0) * EXTRA;
     CATS.forEach((k) => { const v = sheet[k.id]; if (v == null) return; if (k.up) upper += v; else lower += v; });
     const bonus = upper >= at ? bonusPts : 0;
     return { upper, bonus, lower, total: upper + bonus + lower };
   }
-  App.diceFiveRules = { CATS, points, totals };
+  /** Official joker rules for dice d on a sheet. null when d is no extra Five alike (the Five alike row is still open,
+      or the dice differ). Otherwise { bonus: true when the Five alike row holds points (then +100), rows: the rows
+      that may be filled }: the matching number row if it is open, else any open combo row, else any open number row. */
+  function joker(sheet, d) {
+    if (!d[0] || d.some((v) => v !== d[0]) || sheet.five == null) return null;
+    const open = (k) => sheet[k.id] == null, up = 'n' + d[0];
+    let rows = sheet[up] == null ? [up] : CATS.filter((k) => !k.up && open(k)).map((k) => k.id);
+    if (!rows.length) rows = CATS.filter((k) => k.up && open(k)).map((k) => k.id);
+    return { bonus: sheet.five > 0, rows };
+  }
+  App.diceFiveRules = { CATS, points, totals, joker, EXTRA };
 
   /* Pip positions in a 3×3 grid (0..8) per value. */
   const PIPS = { 0: [], 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -152,7 +164,8 @@
     id: 'dice-five',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rolls per turn, the number of turns, the bonus and the points for five alike.', 'Zandbak: speel met de worpen per beurt, het aantal beurten, de bonus en de punten voor vijf gelijk.') },
-      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Official Yahtzee rules: a bonus of 100 for each extra five alike, and the joker rules.', 'Officiële Yahtzee-regels: 100 bonus voor elke extra vijf gelijke, en de jokerregels.') }
     ],
     name: T('Dice Five', 'Vijf Dobbel'),
     cat: 'board',
@@ -170,10 +183,12 @@
       `<p>Each turn you roll five dice up to <b>three times</b>. Tap a die (or press 1–5) to <b>hold</b> it; held dice stay put on the next roll. Then pick one open row on the score sheet. Every row is used exactly once, so after 13 turns the game is over.</p>
       <p><b>Numbers</b>: Ones to Sixes score the total of that number. Reach <b>63</b> or more in this column for a <b>bonus of 35</b>.</p>
       <p><b>Combos</b>: Three alike and Four alike score the sum of all dice; Full house (three and two alike) 25; Short run (four in a row) 30; Long run (five in a row) 40; Five alike 50; Chance is the sum of all dice. A row that doesn't fit scores 0, which is sometimes the smart choice.</p>
+      <p><b>Extra five alike</b>: roll five alike again after scoring 50 in Five alike and you get <b>100 bonus points</b> (none if you put a 0 there). The dice then act as a <b>joker</b>: fill the matching number row if it is still open; otherwise any open combo row, where Full house and the runs score their full 25, 30 or 40; if those are all used, put a 0 in an open number row.</p>
       <p>After a roll each open row shows what it would score. Press Space or R to roll. Play alone for a high score, or tap <b>Play together</b> for 2 to 6 players on one device.</p>`,
       `<p>Elke beurt gooi je vijf dobbelstenen tot <b>drie keer</b>. Tik op een steen (of druk 1–5) om hem <b>vast te houden</b>; vastgehouden stenen blijven liggen bij de volgende worp. Kies daarna één open rij op het scoreblad. Elke rij gebruik je precies één keer, dus na 13 beurten is het spel voorbij.</p>
       <p><b>Getallen</b>: Enen tot en met Zessen scoren het totaal van dat getal. Haal je in deze kolom <b>63</b> of meer, dan krijg je <b>35 bonuspunten</b>.</p>
       <p><b>Combinaties</b>: Drie gelijk en Vier gelijk scoren de som van alle stenen; Full house (drie en twee gelijk) 25; Kleine reeks (vier op een rij) 30; Grote reeks (vijf op een rij) 40; Vijf gelijk 50; Kans is de som van alle stenen. Past een rij niet, dan scoor je 0, en soms is dat juist slim.</p>
+      <p><b>Extra vijf gelijk</b>: gooi je opnieuw vijf gelijk nadat je 50 bij Vijf gelijk hebt gescoord, dan krijg je <b>100 bonuspunten</b> (niet als daar een 0 staat). De stenen werken dan als <b>joker</b>: vul de bijbehorende getallenrij als die nog open is; anders een open combinatierij, waarbij Full house en de reeksen hun volle 25, 30 of 40 scoren; zijn die allemaal gebruikt, zet dan een 0 in een open getallenrij.</p>
       <p>Na een worp toont elke open rij wat hij zou opleveren. Druk op Spatie of R om te gooien. Speel alleen voor een hoge score, of tik op <b>Samen spelen</b> voor 2 tot 6 spelers op één toestel.</p>`),
     score: { unit: 'points', better: 'max' },
     daily: true,
@@ -240,11 +255,12 @@
         rowEls[k.id].val = val;
       });
       const bonusVal = h('b'), meter = h('i'), bonusRow = h('div', { class: 'dice-five-sub' }, h('span', null, T('Bonus at 63', 'Bonus bij 63')), bonusVal);
-      const upSum = h('b'), loSum = h('b'), total = h('b');
+      const upSum = h('b'), loSum = h('b'), total = h('b'), extraVal = h('b');
+      const extraRow = h('div', { class: 'dice-five-sub got', hidden: true }, h('span', null, T('Extra five alike', 'Extra vijf gelijk')), extraVal);
       const sheetEl = h('div', { class: 'dice-five-sheet' },
         h('div', { class: 'dice-five-col' }, h('h3', null, T('Numbers', 'Getallen')), CATS.filter((k) => k.up).map((k) => rowEls[k.id]),
           h('div', { class: 'dice-five-meter' }, meter), bonusRow, h('div', { class: 'dice-five-sub' }, h('span', null, T('Subtotal', 'Subtotaal')), upSum)),
-        h('div', { class: 'dice-five-col' }, h('h3', null, T('Combos', 'Combinaties')), CATS.filter((k) => !k.up).map((k) => rowEls[k.id]),
+        h('div', { class: 'dice-five-col' }, h('h3', null, T('Combos', 'Combinaties')), CATS.filter((k) => !k.up).map((k) => rowEls[k.id]), extraRow,
           h('div', { class: 'dice-five-sub' }, h('span', null, T('Subtotal', 'Subtotaal')), loSum)));
       const totalEl = h('div', { class: 'dice-five-total' }, h('span', null, local ? '' : T('Total', 'Totaal')), total);
       const wrap = h('div', { class: 'dice-five' }, chips, tray, h('div', { class: 'dice-five-controls' }, rollBtn), msg, sheetEl, totalEl);
@@ -257,21 +273,23 @@
       }
       function render() {
         const sh = sheet(), tt = tot(sh), rolled = st.roll > 0, AT = ctx.tune('bonusAt'), FV = ctx.tune('five');
-        const pots = {};
-        CATS.forEach((k) => { if (sh[k.id] == null && rolled) pots[k.id] = points(k.id, st.dice, FV); });
+        const pots = {}, jk = rolled ? joker(sh, st.dice) : null;
+        CATS.forEach((k) => { if (sh[k.id] == null && rolled && (!jk || jk.rows.includes(k.id))) pots[k.id] = points(k.id, st.dice, FV, !!jk); });
         const best = Math.max(0, ...Object.values(pots));
         CATS.forEach((k) => {
-          const el = rowEls[k.id], v = sh[k.id], filled = v != null, pot = pots[k.id];
-          el.className = 'dice-five-row' + (filled ? ' filled' : rolled ? ' pot' + (pot ? '' : ' zero') + (pot && pot === best ? ' top' : '') : '') + (justFilled === k.id ? ' just' : '');
-          el.disabled = filled || !rolled || busy;
-          el.val.replaceChildren(filled ? String(v) : rolled ? String(pot) : k.hint ? h('small', null, k.id === 'five' ? String(FV) : k.hint) : '');
-          el.setAttribute('aria-label', k.name + ': ' + (filled ? v : rolled ? T(pot + ' if you pick this', pot + ' als je deze kiest') : T('open', 'open')));
+          const el = rowEls[k.id], v = sh[k.id], filled = v != null, pot = pots[k.id], can = pot != null;
+          el.className = 'dice-five-row' + (filled ? ' filled' : rolled && can ? ' pot' + (pot ? '' : ' zero') + (pot && pot === best ? ' top' : '') : '') + (justFilled === k.id ? ' just' : '');
+          el.disabled = filled || !rolled || !can || busy;
+          el.val.replaceChildren(filled ? String(v) : rolled && can ? String(pot) : k.hint ? h('small', null, k.id === 'five' ? String(FV) : k.hint) : '');
+          el.setAttribute('aria-label', k.name + ': ' + (filled ? v : rolled && can ? T(pot + ' if you pick this', pot + ' als je deze kiest') : T('open', 'open')));
         });
         meter.style.width = (AT ? Math.min(100, (tt.upper / AT) * 100) : 100) + '%';
         bonusRow.classList.toggle('got', tt.bonus > 0);
         bonusRow.firstChild.textContent = T('Bonus at ' + AT, 'Bonus bij ' + AT);
         bonusVal.textContent = tt.bonus ? '+' + tt.bonus : Math.min(tt.upper, AT) + '/' + AT;
         upSum.textContent = tt.upper + tt.bonus;
+        extraRow.hidden = !sh.xb;
+        extraVal.textContent = '+' + (sh.xb || 0) * EXTRA;
         loSum.textContent = tt.lower;
         total.textContent = tt.total;
         if (local) totalEl.firstChild.textContent = T(players[cur()].name + "'s total", 'Totaal van ' + players[cur()].name);
@@ -338,8 +356,11 @@
       function choose(id) {
         const sh = sheet();
         if (busy || ctx.finished || st.roll === 0 || sh[id] != null) return;
-        const pts = points(id, st.dice, ctx.tune('five'));
+        const jk = joker(sh, st.dice);
+        if (jk && !jk.rows.includes(id)) return;
+        const pts = points(id, st.dice, ctx.tune('five'), !!jk);
         const before = tot(sh).bonus;
+        if (jk && jk.bonus) { sh.xb = (sh.xb || 0) + 1; ctx.toast(T('Extra five alike! +' + EXTRA, 'Extra vijf gelijk! +' + EXTRA)); }
         sh[id] = pts;
         if (!before && tot(sh).bonus) ctx.toast(T('Bonus! +' + tot(sh).bonus, 'Bonus! +' + tot(sh).bonus));
         pts ? ctx.sfx.good() : ctx.sfx.tap();
@@ -363,7 +384,7 @@
             score: t.total,
             title: T(t.total + ' points', t.total + ' punten'),
             data: { fives: st.fives, bonus: t.bonus > 0, zeros, players: 1 },
-            stats: [[T('Numbers', 'Getallen'), t.upper], [T('Bonus', 'Bonus'), t.bonus], [T('Combos', 'Combinaties'), t.lower], [T('Five alike rolled', 'Vijf gelijk gegooid'), st.fives]],
+            stats: [[T('Numbers', 'Getallen'), t.upper], [T('Bonus', 'Bonus'), t.bonus], [T('Combos', 'Combinaties'), t.lower], [T('Extra five alike', 'Extra vijf gelijk'), (st.sheets[0].xb || 0) * EXTRA], [T('Five alike rolled', 'Vijf gelijk gegooid'), st.fives]],
           });
         }
         const pts = tots.map((t) => t.total);

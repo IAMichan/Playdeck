@@ -208,7 +208,8 @@
         if (k > 0 && suit(c) !== led) {
           voids[p][led] = true;
           const w = winnerOf(trick, s.trump);
-          if (suit(c) !== s.trump && (s.v === 'rot' || w.s !== partnerOf(p))) voids[p][s.trump] = true;
+          // no trump on a trick without trumps: out of trumps (with a trump in the trick it only means no higher one)
+          if (suit(c) !== s.trump && !trick.some((x) => suit(x.c) === s.trump) && (s.v === 'rot' || w.s !== partnerOf(p))) voids[p][s.trump] = true;
           // a high card thrown on the partner's trick: "I have more of this suit"
           if (p === partnerOf(seat) && w.s === seat && suit(c) !== s.trump && pts(c, s.trump) >= 10) signal = suit(c);
         }

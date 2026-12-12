@@ -722,12 +722,12 @@
     help: T(
       '<p>Find the forced <b>checkmate</b> within the given number of moves (1, 2 or 3). The board automatically flips so your pieces are always at the bottom.</p>'
       + '<ul><li>Tap a piece to see its legal moves, then tap a target square. You can also use the arrow keys, Enter or Space, and <b>H</b> for a hint.</li>'
-      + '<li>Any move that forces checkmate within the remaining moves counts — the defender automatically plays the toughest reply.</li>'
+      + '<li>Any move that forces checkmate within the remaining moves counts: the defender automatically plays the toughest reply.</li>'
       + '<li>Need help? The first <b>Hint</b> highlights the piece to move; a second hint reveals the target square too.</li></ul>'
       + '<p>In <b>Solo, Daily &amp; Duel</b> you solve a 5-puzzle set (up to 500 points: 100 per puzzle, −25 per wrong try, −35 per hint). In <b>Levels</b> you tackle 45 puzzles across Mate in 1, Mate in 2 and Mate in 3.</p>',
       '<p>Vind het geforceerde <b>schaakmat</b> binnen het opgegeven aantal zetten (1, 2 of 3). Het bord draait automatisch zodat jouw stukken altijd onderaan staan.</p>'
       + '<ul><li>Tik een stuk aan om de mogelijke zetten te zien en tik op het doelveld. Met de pijltjes, Enter of Spatie en <b>H</b> voor een hint gaat het ook.</li>'
-      + '<li>Elke zet die binnen de resterende zetten mat afdwingt telt — de verdediger speelt automatisch het sterkste antwoord.</li>'
+      + '<li>Elke zet die binnen de resterende zetten mat afdwingt telt: de verdediger speelt automatisch het sterkste antwoord.</li>'
       + '<li>Hulp nodig? De eerste <b>Hint</b> licht het juiste stuk op; een tweede hint toont ook het doelveld.</li></ul>'
       + '<p>In <b>Solo, Dagelijks &amp; Duel</b> los je een reeks van 5 puzzels op (tot 500 punten: 100 per puzzel, −25 per fout, −35 per hint). In <b>Levels</b> speel je 45 puzzels in Mat in 1, Mat in 2 en Mat in 3.</p>',
     ),
@@ -1005,7 +1005,7 @@
           msgEl.textContent = T('Good move!', 'Goede zet!');
         } else if (ply === 0) {
           msgEl.className = 'cp-msg';
-          msgEl.textContent = colName + T(' to move — ', ' aan zet — ') + TIER_LABEL[item.tier];
+          msgEl.textContent = colName + T(' to move: ', ' aan zet: ') + TIER_LABEL[item.tier];
         } else {
           msgEl.className = 'cp-msg';
           msgEl.textContent = rem === 1
@@ -1079,7 +1079,7 @@
           puzzleMistakes++;
           totalMistakes++;
           badSq = m.t;
-          flashMsg = { text: T('Not the mate — try again', 'Geen mat — probeer opnieuw'), cls: 'bad' };
+          flashMsg = { text: T('Not the mate, try again', 'Geen mat, probeer opnieuw'), cls: 'bad' };
           ctx.sfx.bad();
           ctx.vibrate(25);
           frame.classList.remove('shake');
@@ -1199,7 +1199,7 @@
             data: { count: set.length, solved: set.length - failed, mistakes: totalMistakes, hints: totalHints, m3Clean, promoMate },
             title: failed >= set.length ? T('Out of tries', 'Pogingen op') : isLevel || custom ? T('Checkmate!', 'Schaakmat!') : T('Set Complete!', 'Reeks voltooid!'),
             text: totalMistakes === 0 && totalHints === 0
-              ? T('Flawless tactics — not a single mistake!', 'Foutloze tactiek — geen enkele misser!')
+              ? T('Flawless tactics: not a single mistake!', 'Foutloze tactiek: geen enkele misser!')
               : T('Scored ' + score + ' of ' + maxScore + ' points.', score + ' van de ' + maxScore + ' punten behaald.'),
             stats: isLevel
               ? [

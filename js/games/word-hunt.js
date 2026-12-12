@@ -246,7 +246,7 @@
     `<p>Raad het Nederlandse woord van vijf letters in maximaal zes pogingen. Na elke poging kleuren de letters:</p>
       <ul><li><b style="color:var(--ok)">Groen</b>: goede letter op de goede plek.</li>
       <li><b style="color:var(--warn)">Oranje</b>: de letter zit in het woord, maar op een andere plek.</li>
-      <li><b>Grijs</b>: de letter komt (niet vaker) in het woord voor.</li></ul>
+      <li><b>Grijs</b>: de letter zit niet in het woord (of niet zo vaak).</li></ul>
       <p>Alleen bestaande woorden tellen als poging. Typ met je toetsenbord of tik op de letters; Enter controleert, Backspace wist.</p>
       <h3>Varianten</h3><p>Kies boven het bord voor woorden van <b>4</b>, <b>5</b>, <b>6</b> of <b>7 letters</b>. Langere woorden geven meer informatie per poging, maar zijn lastiger te vinden.</p>
       <h3>Levels</h3><p>Zestig levels: van vier naar zeven letters, met steeds minder pogingen. In de meesterklasse loopt ook de klok. Hoe minder pogingen, hoe meer sterren.</p>`),

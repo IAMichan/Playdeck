@@ -390,12 +390,12 @@
       <ul><li>The others give hints: describe it, act it out, hum it. Don't say the word itself!</li>
       <li><b>Got it?</b> Tilt the phone <b>down</b> (screen to the floor). <b>Want to skip?</b> Tilt it <b>up</b> (screen to the ceiling). Return to the starting position for the next word.</li>
       <li>No motion sensor, or on a computer? Tap the right half for correct and the left half to pass, or use the buttons. Keyboard: arrow down or space = correct, arrow up or backspace = pass.</li>
-      <li>Pick a category and 30, 60 or 90 seconds. Together with 2 to 8 players everyone takes turns, one point per word. Most points wins.</li></ul>`,
+      <li>Pick a category and 30, 60 or 90 seconds. Together with 2 to 8 players everyone takes turns (1, 2 or 3 turns each), one point per word guessed; passed words score nothing. Most points wins.</li></ul>`,
     `<p>Een feestspel voor één telefoon. Houd hem tegen je voorhoofd met het scherm naar de anderen, zodat jij het woord niet ziet en zij wel.</p>
       <ul><li>De anderen geven hints: omschrijven, uitbeelden, neuriën. Het woord zelf zeggen mag niet!</li>
       <li><b>Geraden?</b> Kantel de telefoon <b>omlaag</b> (scherm naar de vloer). <b>Overslaan?</b> Kantel hem <b>omhoog</b> (scherm naar het plafond). Kom terug naar de beginstand voor het volgende woord.</li>
       <li>Geen bewegingssensor of op een computer? Tik op de rechterhelft voor goed en op de linkerhelft om te passen, of gebruik de knoppen. Toetsenbord: pijl omlaag of spatie = goed, pijl omhoog of backspace = pas.</li>
-      <li>Kies een categorie en 30, 60 of 90 seconden. Samen met 2 tot 8 spelers is iedereen om de beurt, één punt per woord. Wie de meeste punten heeft, wint.</li></ul>`),
+      <li>Kies een categorie en 30, 60 of 90 seconden. Samen met 2 tot 8 spelers is iedereen om de beurt (1, 2 of 3 beurten per speler), één punt per geraden woord; gepaste woorden tellen niet. Wie de meeste punten heeft, wint.</li></ul>`),
     bestLabel: (rec) => { const v = rec.get('best:round', null); return v ? T('Best round ' + v, 'Beste ronde ' + v) : null; },
     achievements: [
       { id: 'ten', name: T('On a Roll', 'Lekker bezig'), desc: T('Guess 10 words in one round.', 'Raad 10 woorden in één ronde.'), icon: 'flame', test: (e) => e.data && e.data.best >= 10 },
