@@ -130,8 +130,8 @@
     bestLabel: (rec) => { const v = rec.get('stat:wins', 0); return v ? T(v + ' cleared', v + ' opgeruimd') : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Move between cards', 'Tussen kaarten bewegen') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick a card', 'Kaart kiezen') },
-      { keys: 'D', pad: 'X', do: T('Draw from the stock', 'Pak van de stapel') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a card', 'Tik op een kaart'), do: T('Pick a card', 'Kaart kiezen') },
+      { keys: 'D', pad: 'X', touch: T('Tap the stock', 'Tik op de stapel'), do: T('Draw from the stock', 'Pak van de stapel') },
     ],
     help: T(`<p>Remove all 28 cards of the pyramid. Tap two cards that add up to <b>13</b> to remove them: A = 1, J = 11, Q = 12. A <b>king</b> (13) goes on its own.</p>
       <p>Only cards that are not covered by another card can be used. Tap the <b>stock</b> to turn over a card: the top card of the pile beside it can be paired too.</p>

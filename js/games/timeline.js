@@ -99,7 +99,7 @@
       <h3>Samen</h3><p>Met 2 tot 6 spelers op één toestel leggen jullie om de beurt op één gedeelde tijdlijn. Elke goed gelegde kaart is een punt; de meeste punten winnen.</p>`),
     controls: [
       { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a place', 'Kies een plek') },
-      { keys: 'Enter', pad: 'A', do: T('Place the card here', 'Leg de kaart hier') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the place where it belongs', 'Tik op de plek waar hij hoort'), do: T('Place the card here', 'Leg de kaart hier') },
     ],
     css,
     levels,

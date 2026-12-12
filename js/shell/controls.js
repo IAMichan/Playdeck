@@ -35,7 +35,7 @@
   const KEY_LABEL = () => ({ arrows: '↑ ↓ ← →', space: T('Space', 'Spatie'), enter: 'Enter', esc: 'Esc', escape: 'Esc', backspace: '⌫', delete: 'Delete', tab: 'Tab', shift: 'Shift',
     up: '↑', down: '↓', left: '←', right: '→' });
   const PAD_LABEL = () => ({ dpad: T('D-pad', 'D-pad'), stick: T('Stick', 'Stick') });
-  const kbd = (k) => h('kbd', null, KEY_LABEL()[k.toLowerCase()] || (k.length === 1 ? k.toUpperCase() : k));
+  const kbd = (k) => h('kbd', null, KEY_LABEL()[k.toLowerCase().replace(/^arrow(?=up|down|left|right)/, '')] || (k.length === 1 ? k.toUpperCase() : k));
   const padChip = (p) => h('span', { class: 'ctl-pad' + (/^[ABXY]$/.test(p) ? ' round' : '') }, PAD_LABEL()[p] || p);
   const list = (items, make) => [].concat(items || []).flatMap((x, i) => (i ? [h('span', { class: 'ctl-or' }, '/'), make(x)] : [make(x)]));
   const DEVICES = () => [['k', 'keyboard', T('Keyboard', 'Toetsenbord')], ['p', 'gamepad', 'Controller'], ['t', 'phone', T('Touch', 'Aanraken')]];

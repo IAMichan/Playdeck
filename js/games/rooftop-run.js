@@ -64,7 +64,7 @@
     daily: true,
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     controls: [
-      { keys: ['Space', 'ArrowUp', 'W'], pad: 'A', do: T('Jump (hold for higher, again in the air)', 'Springen (vasthouden voor hoger, nog eens in de lucht)') },
+      { keys: ['Space', 'ArrowUp', 'W'], pad: 'A', touch: T('Tap or hold; tap again in the air', 'Tik of houd vast; tik nog eens in de lucht'), do: T('Jump (hold for higher, again in the air)', 'Springen (vasthouden voor hoger, nog eens in de lucht)') },
     ],
     help: T(`<p>You run by yourself. <b>Tap</b> (or press space) to jump from roof to roof. <b>Hold</b> for a higher jump, and tap again in the air for a <b>double jump</b>.</p>
       <p>Land on chimneys, but don't run into their side, and don't fall between the buildings. Every metre counts, every coin is worth ${COIN} points.</p>

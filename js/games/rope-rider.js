@@ -159,7 +159,7 @@
     icon: '<circle cx="15" cy="5" r="2"/><path d="M15 7l-6 9"/><circle cx="8" cy="18" r="3"/><path d="M3 21h18"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     controls: [
-      { keys: ['Space', 'Up', 'W'], pad: 'A', do: T('Hold to grab a hook, let go to fly', 'Vasthouden om een haak te pakken, loslaten om te vliegen') },
+      { keys: ['Space', 'Up', 'W'], pad: 'A', touch: T('Hold anywhere, let go to fly', 'Houd ergens vast, laat los om te vliegen'), do: T('Hold to grab a hook, let go to fly', 'Vasthouden om een haak te pakken, loslaten om te vliegen') },
     ],
     help: T(`<p>Press and <b>hold</b> anywhere (or hold space) to throw your rope at the hook with the dashed ring. You swing around it, and you pick up speed as you go. <b>Let go</b> to fly off, then grab the next hook.</p>
       <ul><li>Let go on the way up, just past the bottom of the swing, to fly far and high.</li><li>Don't fall in the water. Red and white floats bounce you back up.</li><li>Grab <b>stars</b> for 5 extra points and keep clear of the spiked balls.</li><li>Every metre you travel is a point.</li></ul>

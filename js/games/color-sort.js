@@ -194,7 +194,7 @@
     bestLabel: (rec) => { const v = rec.get('stat:wins', 0); return v ? T(v + ' sorted', v + ' gesorteerd') : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a tube', 'Kies een buis') },
-      { keys: ['Enter', 'Space'], pad: 'A', do: T('Pick up or pour', 'Oppakken of gieten') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap a tube', 'Tik op een buis'), do: T('Pick up or pour', 'Oppakken of gieten') },
       { keys: '1–9', do: T('Tap that tube', 'Tik die buis') },
     ],
     help: T(`<p>Tap a tube to pick up its top ball, then tap another tube to pour it there. You can only pour onto the <b>same colour</b> or into an <b>empty</b> tube, and only when there is room. All balls of the same colour on top go together.</p>

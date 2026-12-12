@@ -60,8 +60,8 @@
     icon: '<path d="M12 7v15"/><ellipse cx="12" cy="11" rx="8" ry="2.6"/><ellipse cx="12" cy="18" rx="8" ry="2.6"/><circle cx="12" cy="4" r="1.8"/>',
     bestLabel: (rec) => { const v = rec.get('best:score', null); return v ? T('Best ', 'Record ') + v : null; },
     controls: [
-      { keys: ['ArrowLeft', 'ArrowRight'], pad: 'dpad', do: T('Turn the tower', 'Toren draaien') },
-      { keys: ['Space', 'Enter'], pad: 'A', do: T('Start or continue', 'Starten of verder') },
+      { keys: ['ArrowLeft', 'ArrowRight'], pad: 'dpad', touch: T('Drag left or right', 'Sleep naar links of rechts'), do: T('Turn the tower', 'Toren draaien') },
+      { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap to start or continue', 'Tik om te starten of verder te gaan'), do: T('Start or continue', 'Starten of verder') },
     ],
     help: T(`<p>A ball keeps bouncing on the rings of a tower. Drag left or right (or use the arrow keys) to turn the tower, so the ball drops through the <b>gaps</b>.</p>
       <p>Every ring you pass gives points; more when you fall through several rings in a row. Landing on a <b>red</b> part (with stripes) ends the game.</p>

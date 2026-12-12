@@ -140,9 +140,9 @@
     bestLabel: (rec) => { const v = rec.get('rec:std', null); return v != null ? App.fmtTime(v) : null; },
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card', 'Kies een kaart') },
-      { keys: 'Enter', pad: 'A', do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
-      { keys: ['U', 'Ctrl+Z'], pad: 'LB', do: T('Undo', 'Ongedaan maken') },
-      { keys: 'H', pad: 'RB', do: T('Hint', 'Hint') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a card', 'Tik op een kaart'), do: T('Move the card where it fits', 'Kaart verplaatsen naar waar hij past') },
+      { keys: ['U', 'Ctrl+Z'], pad: 'LB', touch: T('Tap the Undo button', 'Tik op Ongedaan maken'), do: T('Undo', 'Ongedaan maken') },
+      { keys: 'H', pad: 'RB', touch: T('Tap Hint', 'Tik op Hint'), do: T('Hint', 'Hint') },
     ],
     help: T(
       `<p>Move all 52 cards onto the four foundations at the top right, one suit per pile, from ace to king.</p>

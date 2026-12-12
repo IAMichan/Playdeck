@@ -116,8 +116,8 @@
       <li>Fout: de reeks is voorbij. In de levels krijg je soms een paar levens.</li></ul>
       <p>Een paar vergelijkingen achter elkaar gaan over hetzelfde onderwerp, dan wisselt het. Twee dingen worden alleen vergeleken als ze duidelijk verschillen.</p>`),
     controls: [
-      { keys: 'Up', pad: 'dpad', do: T('Higher', 'Hoger') },
-      { keys: 'Down', pad: 'dpad', do: T('Lower', 'Lager') },
+      { keys: 'Up', pad: 'dpad', touch: T('Tap Higher', 'Tik op Hoger'), do: T('Higher', 'Hoger') },
+      { keys: 'Down', pad: 'dpad', touch: T('Tap Lower', 'Tik op Lager'), do: T('Lower', 'Lager') },
       { keys: 'Enter', pad: 'A', do: T('Next', 'Volgende') },
     ],
     css,
