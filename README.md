@@ -138,7 +138,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Hot Potato](js/games/hot-potato.js) | Say a word that fits the card and pass the phone before the potato blows! | 2–12 players |
 | [Explain It](js/games/explain-it.js) | Teams race the clock: explain five words without saying them, your team shouts the answers. | 4–16 players |
 
-### Arcade (24)
+### Arcade (25)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -166,6 +166,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Rooftop Run](js/games/rooftop-run.js) | Leap from roof to roof, grab the coins and run as far as you can, from sunrise into the night. | daily · 30 levels |
 | [Spiral Bounce](js/games/spiral-bounce.js) | Turn the tower and let the ball bounce down through the gaps. Stay off the red! | daily · 24 levels |
 | [Rope Rider](js/games/rope-rider.js) | Hold to throw a rope at a hook, let go to fly, and swing your way across the water. | daily · 30 levels |
+| [Berry Maze](js/games/berry-maze.js) | Guide a hedgehog through the hedges, eat every berry and outsmart the foxes. | daily · 30 levels + endless |
 
 ### Board (18)
 
