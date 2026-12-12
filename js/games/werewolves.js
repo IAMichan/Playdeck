@@ -319,6 +319,13 @@
       <li>De <b>weerwolven</b> winnen als ze net zo talrijk zijn als de rest.</li>
       <li>De <b>geliefden</b> winnen als zij als laatste twee over zijn, een weerwolf en een dorpeling.</li></ul>
       <p>Tik op elk moment op <b>Logboek</b> om te zien wat er gebeurd is. Met voorlezen aan leest de telefoon elke stap hardop voor.</p>`),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Show my role, then Hide my role', 'Tik op Toon mijn rol, dan Verberg mijn rol'), do: T('See your role and hide it', 'Je rol bekijken en verbergen') },
+      { touch: T('Tap a player, then confirm', 'Tik een speler aan en bevestig'), do: T('Choose a player', 'Kies een speler') },
+      { touch: T('Tap Continue or Next', 'Tik op Verder of Volgende'), do: T('Go to the next step', 'Naar de volgende stap') },
+      { touch: T('Tap Log', 'Tik op Logboek'), do: T('See what happened', 'Bekijk wat er gebeurd is') },
+    ],
     achievements: [
       { id: 'pack', name: T('Pack Leader', 'Roedelleider'), desc: T('The werewolves win a game.', 'De weerwolven winnen een spel.'), icon: 'moon', test: (e) => !!(e.data && e.data.winner === 'wolves') },
       { id: 'clean', name: T('Clean Hands', 'Schone handen'), desc: T('The village wins without voting out a single innocent.', 'Het dorp wint zonder één onschuldige weg te stemmen.'), icon: 'starFill', test: (e) => !!(e.data && e.data.winner === 'village' && e.data.innocent === 0) },

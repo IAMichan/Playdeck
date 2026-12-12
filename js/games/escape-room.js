@@ -823,6 +823,14 @@
       '<p>Elk slot heeft aanwijzingen uit andere kamers nodig: briefjes met hints voor een <b>kluis</b>, een schakelschema voor de <b>stroomkast</b>, een symbolenreeks voor een <b>codeconsole</b>, of hendels in verschillende kamers die tegelijk ingedrukt moeten worden. Elk geopend slot geeft een stukje van de code voor de <b>uitgang</b>.</p>' +
       '<p>Iedereen krijgt <b>uitrusting</b>: de UV-lamp leest onzichtbare inkt, de decoder vertaalt schema\'s, alleen met de gereedschapskist open je een stroomkast. Foute codes kosten tijd.</p>' +
       '<p>Met de <b>saboteur</b> aan werkt één speler stiekem tegen jullie: liegen over aanwijzingen, stroomstoringen, deuren blokkeren. Sabotage laat sporen na. Roep een <b>noodvergadering</b> uit om iemand weg te stemmen: goed is +60 s, fout is −60 s.</p>'),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a room next to yours', 'Tik op een kamer naast de jouwe'), do: T('Walk to another room', 'Naar een andere kamer lopen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a thing in your room', 'Tik op iets in je kamer'), do: T('Inspect a clue or lock', 'Aanwijzing of slot bekijken') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the digits, then OK', 'Tik op de cijfers, dan op OK'), do: T('Enter a code on a keypad', 'Code intoetsen') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Hold to pull', 'Houd vast om te trekken'), do: T('Hold a lever down', 'Een hendel vasthouden') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Meeting', 'Tik op Vergadering'), do: T('Call an emergency meeting', 'Noodvergadering uitroepen') },
+    ],
     achievements: [
       { id: 'escaped', name: T('Out!', 'Buiten!'), desc: T('Escape from a house', 'Ontsnap uit een huis'), icon: 'lock', test: (ev) => ev.win && ev.data && !ev.data.sab && !ev.data.custom },
       { id: 'mansion', name: T('Lord of the manor', 'Heer van het landhuis'), desc: T('Escape from the Mansion', 'Ontsnap uit het Landhuis'), icon: 'crown', test: (ev) => ev.win && ev.data && !ev.data.sab && ev.data.sc === 'mansion' },

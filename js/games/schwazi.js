@@ -91,6 +91,12 @@
       <li><b>Kiezen</b>: kiest 1, 2 of 3 mensen. <b>Teams</b>: verdeelt iedereen over 2, 3 of 4 eerlijke teams. <b>Volgorde</b>: geeft iedereen een nummer.</li>
       <li>Til alle vingers op en speel opnieuw.</li></ul>
       <p>Met een muis klik je om een stip te zetten of weg te halen; op een toetsenbord zet Spatie er een bij, haalt Backspace er een weg en start Enter meteen.</p>`),
+    controls: [
+      { keys: 'Space', pad: 'X', touch: T('Put a finger on the screen', 'Leg een vinger op het scherm'), do: T('Add a player', 'Speler toevoegen') },
+      { keys: 'Backspace', pad: 'Y', touch: T('Lift your finger', 'Til je vinger op'), do: T('Remove a player', 'Speler weghalen') },
+      { keys: 'Enter', pad: 'A', do: T('Choose right away', 'Meteen kiezen') },
+      { keys: 'Esc', touch: T('Lift all fingers', 'Til alle vingers op'), do: T('Clear and start again', 'Leegmaken en opnieuw beginnen') },
+    ],
     css,
 
     mount(root, ctx) {

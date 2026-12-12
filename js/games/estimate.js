@@ -155,8 +155,8 @@
       <li>Binnen 2% (of precies het jaar) is <b>raak</b>.</li></ul>
       <h3>Samen</h3><p>Met 2 tot 8 spelers op één toestel schat iedereen om de beurt, in het geheim. Daarna zie je alle schattingen en wie er het dichtst bij zat.</p>`),
     controls: [
-      { keys: 'Digits', do: T('Type your estimate', 'Typ je schatting') },
-      { keys: 'Enter', pad: 'A', do: T('Guess, next question', 'Schatten, volgende vraag') },
+      { keys: 'Digits', touch: T('Tap the box and type', 'Tik op het vak en typ'), do: T('Type your estimate', 'Typ je schatting') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Guess or Next question', 'Tik op Schatten of Volgende vraag'), do: T('Guess, next question', 'Schatten, volgende vraag') },
     ],
     css,
     levels,

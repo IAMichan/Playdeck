@@ -58,9 +58,9 @@ App.register({
   mount(root, ctx) {},          // required: build the game in root
 
   help: T('<p>Rules…</p>', '<p>Regels…</p>'),  // how to play (shown automatically the first time)
-  controls: [                   // keyboard and controller, shown as 'Controls' under the help; see Keyboard and controller
-    { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },
-    { keys: 'F', pad: 'X', do: T('Place a flag', 'Vlag zetten') },  // pad X now presses F
+  controls: [                   // keyboard, controller and touch, shown as 'Controls' under the help; see Keyboard and controller
+    { keys: 'Arrows', pad: 'dpad', do: T('Choose a square', 'Kies een vakje') },  // focus only: no touch
+    { keys: 'F', pad: 'X', touch: T('Tap and hold', 'Tik en houd vast'), do: T('Place a flag', 'Vlag zetten') },  // pad X now presses F
   ],
   css: '.mygame { … }',         // own CSS, only loaded when the game opens; prefix your classes
   tags: 'search words',
@@ -185,8 +185,10 @@ keyboard works with a controller.
 - `controls`: one row per control, `{ keys, pad, touch, do }`. `keys` and `pad` are a string or a list (`pad`: `dpad`, `stick`,
   `A`, `B`, `X`, `Y`, `LB`, `RB`, `LT`, `RT`, `Start`, `Select`), `do` says what it does. A pad button in a row presses
   that row's first key (or, with as many buttons as keys, each button its own key). `touch` is a short text for phones
-  and tablets (for example `T('Drag', 'Sleep')`, at most 48 characters); a row may have only `touch`. The help shows a Touch tab once a row
-  has one. Without `controls` the help shows general controls.
+  and tablets (for example `T('Drag', 'Sleep')`, at most 48 characters); a row may have only `touch`. A game with `controls` needs `touch` in at least one
+  row (`tools/check.mjs`): the help shows a tab per device and opens on Touch on a phone. Rows that only move the
+  keyboard focus get no `touch`. Write keys as `Left`, `Arrows`, `Space` and so on (`ArrowLeft` works too). Without
+  `controls` the help shows general controls.
 
 ## Tune: feel settings and the Sandbox
 

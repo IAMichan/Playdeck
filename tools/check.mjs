@@ -51,6 +51,8 @@ if (new Set(ids).size !== ids.length) errors.push('registry: duplicate id');
 for (const id of ids.filter((id) => gameFiles.includes(id))) {
   const src = readFileSync(join(root, 'js/games', id + '.js'), 'utf8');
   if (!new RegExp(`id:\\s*'${id}'`).test(src)) errors.push(`${id}.js: does not register a game with id '${id}'`);
+  // the help has a Touch tab per game: own controls say how they work on a touch screen (docs/game-contract.md)
+  if (/\bcontrols: \[/.test(src) && !/\btouch: /.test(src)) errors.push(`${id}.js: "controls" has no row with "touch" (how it works on a touch screen)`);
 }
 
 const html = readFileSync(join(root, 'index.html'), 'utf8');

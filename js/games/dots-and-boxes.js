@@ -175,6 +175,10 @@
         + '<h3>Varianten</h3><ul><li><b>Formaat</b>: van een snel 3×3 tot een groot 7×7.</li>'
         + '<li><b>Gouden vakjes</b>: een paar vakjes zijn 3 punten waard. Wie de meeste punten heeft, wint.</li>'
         + '<li><b>Geen extra beurt</b>: ook als je een vakje sluit, is daarna de volgende aan de beurt. Lange ketens pak je dan niet meer in één keer.</li></ul>'),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Choose a line', 'Kies een lijntje') },
+      { keys: ['Enter', 'Space'], pad: 'A', touch: T('Tap between two dots', 'Tik tussen twee stippen'), do: T('Draw the line', 'Lijntje trekken') },
+    ],
     players: { min: 2, max: 4 },
     options: [
       { key: 'size', label: T('Size', 'Formaat'), choices: [[3, '3×3'], [4, '4×4'], [5, '5×5'], [6, '6×6'], [7, '7×7']], def: 4 },

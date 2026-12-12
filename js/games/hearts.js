@@ -396,8 +396,8 @@
     ],
     controls: [
       { keys: 'Arrows', pad: 'dpad', do: T('Choose a card', 'Kies een kaart') },
-      { keys: 'Enter', pad: 'A', do: T('Play or select the card', 'Kaart spelen of kiezen') },
-      { keys: 'S', pad: 'Y', do: T('Score sheet', 'Scorebriefje') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap a card', 'Tik op een kaart'), do: T('Play or select the card', 'Kaart spelen of kiezen') },
+      { keys: 'S', pad: 'Y', touch: T('Tap Score sheet', 'Tik op Scorebriefje'), do: T('Score sheet', 'Scorebriefje') },
     ],
     tutorial: {
       options: { target: '50', pass: 'yes', bots: '0' },
