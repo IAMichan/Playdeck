@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-87-E5382B)](#games)
+[![Games](https://img.shields.io/badge/games-92-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 87 puzzle, word, party, arcade, board and card games in one
+**Free, open-source browser games that work offline: 92 puzzle, word, party, arcade, board and card games in one
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,13 +37,13 @@ friends.**
 
 ## Features
 
-- **87 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+- **92 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
-- **Daily challenge**: the same puzzle for everyone each day (55 games), with a streak and a shareable result.
+- **Daily challenge**: the same puzzle for everyone each day (59 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 3,000 fixed levels with stars and unlocking, in 69 games, then endless levels that keep getting harder in 36 of them.
+- **Levels**: over 3,100 fixed levels with stars and unlocking, in 74 games, then endless levels that keep getting harder in 36 of them.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -188,7 +188,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Cannon Clash](js/games/cannon-clash.js) | Artillery duel on hills you blow to bits. Mind the wind! | daily · 24 levels · vs computer · Nearby & Online · At your pace |
 | [Mill](js/games/mill.js) | Line up three to make a mill and take your opponent's pieces. | daily · 30 levels · vs computer · Nearby & Online · At your pace |
 
-### Cards (6)
+### Cards (8)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -197,15 +197,20 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Toepen](js/games/toepen.js) | The Dutch pub card game: only the last trick counts, so knock, bluff or fold. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Klaverjas](js/games/klaverjassen.js) | The Dutch partnership card game: win tricks and roem with your partner. | 30 levels · vs computer · Nearby & Online · At your pace |
 | [Twenty-One](js/games/blackjack.js) | Beat the dealer to 21 without going bust and grow your stack of chips. | daily |
+| [Hearts](js/games/hearts.js) | Four players, 52 cards: dodge every heart and the queen of spades, or take them all and shoot the moon. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [FreeCell](js/games/freecell.js) | Every card face up, four free cells: almost every deal can be solved, if you plan ahead. | daily · 30 levels |
 | [Pyramid](js/games/pyramid.js) | Clear the pyramid of cards by pairing two cards that add up to 13. Every deal can be won. | daily · 30 levels |
 
-### Trivia (3)
+### Trivia (6)
 
 | Game | What it is | Also |
 |---|---|---|
 | [Quiz](js/games/quiz.js) | Ten questions, fifteen seconds each. Fast and right = lots of points. | daily · 60 levels + endless · 1–8 players · Make |
 | [Who am I?](js/games/who-am-i.js) | Phone on your forehead, the others give hints: tilt down when you guess it. | 2–8 players · Make |
 | [How well do you know each other?](js/games/know-each-other.js) | One player answers a question about themselves in secret, the others guess. Who knows who best? | 2–8 players |
+| [Estimate](js/games/estimate.js) | How high is the Matterhorn? Nobody knows exactly: guess, and the closer you get, the more points you score. | daily · 30 levels · 1–8 players |
+| [Timeline](js/games/timeline.js) | Which came first? Put moon landings, inventions and kings in order without seeing the years. | daily · 30 levels · 1–6 players |
+| [Higher or Lower](js/games/higher-lower.js) | Is the Rhine longer than the Seine? Is a hippo heavier than a giraffe? Keep your streak going. | daily · 30 levels |
 
 <!-- games:end -->
 
