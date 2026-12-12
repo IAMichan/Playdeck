@@ -421,6 +421,12 @@
       <li>Is de tijd om, controleer dan samen de vinkjes. Elk geraden woord is <b>1 punt</b>.</li>
       <li>De uitlegger wisselt elke beurt. Het eerste team dat het doel haalt wint, als elk team even vaak aan de beurt is geweest. Gelijk bovenaan? Dan nog een ronde.</li></ul>
       <p>Toetsenbord: <kbd>1</kbd> tot <kbd>6</kbd> vinken een woord aan, <kbd>Esc</kbd> stopt de beurt.</p>`),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap Ready? Go!', 'Tik op Klaar? Start!'), do: T('Start your turn', 'Beurt starten') },
+      { keys: '1-6', touch: T('Tap a word when it is guessed', 'Tik een woord aan als het geraden is'), do: T('Tick off a guessed word', 'Geraden woord aanvinken') },
+      { keys: 'Esc', touch: T('Tap × twice', 'Tik twee keer op ×'), do: T('End the turn', 'Beurt stoppen') },
+    ],
     bestLabel: (rec) => { const v = rec.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game' : ' games'), v + (v === 1 ? ' potje' : ' potjes')) : null; },
     achievements: [
       { id: 'sweep', name: T('Clean Sweep', 'Kaart leeg'), desc: T('Guess every word on a card in one turn.', 'Raad alle woorden van een kaart in één beurt.'), icon: 'starFill', test: (e) => !!(e.data && e.data.full >= 1) },

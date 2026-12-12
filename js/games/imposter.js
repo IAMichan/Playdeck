@@ -363,6 +363,12 @@
       <ul><li><b>Hint</b>: de imposter ziet niets, de categorie, of speelt <i>undercover</i>: die krijgt een verwant woord (tijger in plaats van leeuw) en weet zelf niet dat hij de imposter is.</li>
       <li>Vanaf 6 spelers: 2 imposters, of willekeurig 1 of 2, zodat niemand weet hoeveel het er zijn.</li>
       <li>Een timer van 1 tot 3 minuten om te praten, of helemaal geen timer.</li></ul>`),
+    controls: [
+      { keys: ['Arrows', 'Tab'], pad: 'dpad', do: T('Move between buttons', 'Tussen knoppen bewegen') },
+      { keys: 'Enter', pad: 'A', touch: T('Tap the card, hold it to peek', 'Tik op de kaart, houd vast om te spieken'), do: T('Look at your card', 'Je kaart bekijken') },
+      { touch: T('Tap Hide and pass on', 'Tik op Verberg en geef door'), do: T('Pass the phone on', 'Telefoon doorgeven') },
+      { touch: T('Tap Vote, then the suspect', 'Tik op Stemmen en dan op de verdachte'), do: T('Vote out a suspect', 'Verdachte wegstemmen') },
+    ],
     bestLabel: (rec) => { const v = rec.get('stat:games', 0); return v ? T(v + (v === 1 ? ' game' : ' games'), v + (v === 1 ? ' potje' : ' potjes')) : null; },
     achievements: [
       { id: 'steal', name: T('Word Thief', 'Woordendief'), desc: T('Get caught as the imposter and still steal the win by guessing the word.', 'Word betrapt als imposter en pik toch de winst in door het woord te raden.'), icon: 'bolt', test: (e) => !!(e.data && e.data.steals >= 1) },
