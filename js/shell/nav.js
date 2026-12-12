@@ -70,7 +70,11 @@
         bar = h('nav', { class: 'tabbar' });
         bar.addEventListener('click', (e) => {
           const a = e.target.closest('a.on');
-          if (a) { e.preventDefault(); window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' }); }
+          if (!a) return;
+          // the tab you are on: back to its top; on Play also back from a category or search to every game
+          e.preventDefault();
+          if (a.getAttribute('href') === TABS[0].hash && S.homeReset && S.homeReset()) return;
+          window.scrollTo({ top: 0, behavior: App.reducedMotion() ? 'auto' : 'smooth' });
         });
         document.body.appendChild(bar);
       }
