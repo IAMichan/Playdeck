@@ -65,6 +65,21 @@
     sizes.forEach((row, w) => row.forEach((n, k) => out.push({ n, wrap: w === 5 ? 1 : 0, junc: 8 + k * 2 })));
     return out;
   })();
+  /* Endless levels (after the fixed 60): the board grows from 9×9 towards 12×12 and branches more, from 20% towards 45%
+     junctions; every other level has wrap-around edges. */
+  function endlessLevel(k) {
+    const G = App.levels;
+    return { n: Math.floor(G.grow(k, 9, 13, 30)), wrap: k % 2 ? 0 : 1, junc: Math.round(G.grow(k, 20, 45, 30)) };
+  }
+  function pipeLevel(L) {
+    const t3 = par(L.n, L.wrap), t2 = t3 * 2;
+    return {
+      options: { n: L.n, wrap: L.wrap, junc: L.junc },
+      goal: L.wrap ? T(`Water a ${L.n}×${L.n} board with wrap-around edges`, `Bewater een bord van ${L.n}×${L.n} met rondlopende randen`) : T(`Water a ${L.n}×${L.n} board`, `Bewater een bord van ${L.n}×${L.n}`),
+      stars: (r) => (r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
+      starsText: T('Stars (hints add time): ', 'Sterren (hints kosten tijd): ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
+    };
+  }
   const TUNE = [
     { key: 'size', name: T('Board size', 'Bordgrootte'), desc: T('Rows and columns more or fewer than the difficulty (3×3 to 13×13).', 'Rijen en kolommen meer of minder dan de moeilijkheid (3×3 tot 13×13).'), min: -2, max: 2, step: 1, def: 0, restart: true, fmt: (v) => (v > 0 ? '+' + v : String(v)) },
     { key: 'junc', name: T('Junctions', 'Splitsingen'), desc: T('How often the network branches: more T-pieces and more loose ends to place.', 'Hoe vaak het netwerk zich splitst: meer T-stukken en meer eindjes om te plaatsen.'), min: 0, max: 100, step: 5, def: 15, restart: true, fmt: (v) => v + '%' },
@@ -171,6 +186,7 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-10',
+    changes: [{ by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     badge: T('New', 'Nieuw'),
     desc: T('Turn the pipe tiles until water from the pump reaches every pipe.', 'Draai de buizen tot het water uit de pomp elke buis bereikt.'),
     tags: 'pipes plumbing network rotate water connect net puzzle buizen leidingen loodgieter draaien water verbinden netwerk',
@@ -235,15 +251,8 @@
     bestLabel: (rec) => { const v = rec.get('best:normal', null); if (v != null) return App.fmtTime(v) + ' · 7×7'; const w = rec.get('stat:wins', 0); return w ? T(w + ' solved', w + ' opgelost') : null; },
     levels: {
       count: LEVELS.length,
-      get(k) {
-        const L = LEVELS[k - 1], t3 = par(L.n, L.wrap), t2 = t3 * 2;
-        return {
-          options: { n: L.n, wrap: L.wrap, junc: L.junc },
-          goal: L.wrap ? T(`Water a ${L.n}×${L.n} board with wrap-around edges`, `Bewater een bord van ${L.n}×${L.n} met rondlopende randen`) : T(`Water a ${L.n}×${L.n} board`, `Bewater een bord van ${L.n}×${L.n}`),
-          stars: (r) => (r.score <= t3 ? 3 : r.score <= t2 ? 2 : 1),
-          starsText: T('Stars (hints add time): ', 'Sterren (hints kosten tijd): ') + '3★ ≤ ' + App.fmtTime(t3) + ' · 2★ ≤ ' + App.fmtTime(t2),
-        };
-      },
+      get: (k) => pipeLevel(LEVELS[k - 1]),
+      endless: (k) => pipeLevel(endlessLevel(k)),
       worlds: [[T('Garden hose', 'Tuinslang'), 1], [T('Backyard', 'Achtertuin'), 11], [T('Allotment', 'Volkstuin'), 21], [T('Greenhouse', 'Kas'), 31], [T('Waterworks', 'Waterleiding'), 41], [T('Round the bend', 'Rondom'), 51]],
     },
     achievements: [

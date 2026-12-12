@@ -71,6 +71,8 @@
     (r, c, R) => r === R - 1 && c % 3 === 0 && c !== 0 && c !== 9,
     (r, c, R) => r === 2 && (c === 2 || c === 7),
   ];
+  /** Extra ball speed (px/s) of level stage n: 2 per level up to 60, then rising towards +200 without end. */
+  const stageSpeed = (n) => (n <= 60 ? (n - 1) * 2 : App.levels.grow(n - 60, 118, 200, 40));
   function layout(n) {
     if (n % 5 === 0) return { pic: PICS[(n / 5 - 1) % PICS.length] };
     const k = n - Math.floor(n / 5);
@@ -83,6 +85,8 @@
   }
   function sbLevel(n) {
     const o = { stage: n, lives: n > 50 ? 1 : 3, fast: n > 40 ? 1 : 0, caps: n > 50 ? 0.18 : 0.12 };
+    // endless (after 60): one life and a fast ball, every level a new wall, a quicker ball (see stageSpeed) and fewer capsules
+    if (n > 60) o.caps = Math.round(App.levels.grow(n - 60, 0.18, 0.06, 30) * 100) / 100;
     return {
       options: o,
       goal: T('Clear all the bricks' + (o.lives === 1 ? ' with one life' : '') + (o.fast ? ', fast ball' : ''), 'Ruim alle stenen op' + (o.lives === 1 ? ' met één leven' : '') + (o.fast ? ', snelle bal' : '')),
@@ -320,11 +324,13 @@
     tune: TUNE,
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Build your own maps in the editor and share them in the gallery.', 'Bouw je eigen kaarten in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed, the paddle, your lives and the capsules.', 'Zandbak: speel met de snelheid van de bal, de peddel, je levens en de capsules.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the ball speed, the paddle, your lives and the capsules.', 'Zandbak: speel met de snelheid van de bal, de peddel, je levens en de capsules.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
     create: CREATE,
     levels: {
       count: 60,
       get: sbLevel,
+      endless: (k, n) => sbLevel(n),
       worlds: [[T('Bricks', 'Bakstenen'), 1], [T('Sturdy Walls', 'Stevige muren'), 11], [T('Buildings', 'Bouwwerken'), 21], [T('Steel', 'Staal'), 31], [T('Express Train', 'Sneltrein'), 41], [T('One Life', 'Eén leven'), 51]],
     },
     achievements: [
@@ -375,7 +381,7 @@
       let px = W / 2, pw = padW(), wideT = 0, slowT = 0, fireT = 0, fireCount = 0, target = null, keyL = false, keyR = false, flash = 0;
       let lost = 0, cleared = 0, fireBest = 0, maxBalls = 1, broken = 0;
 
-      const baseSpeed = () => (fixed ? 290 + (level - 1) * 2 : Math.min(300 + (level - 1) * 22, 420)) + (fast ? 110 : 0);
+      const baseSpeed = () => (fixed ? 290 + stageSpeed(level) : Math.min(300 + (level - 1) * 22, 420)) + (fast ? 110 : 0);
       const pts = () => (fixed ? Math.ceil(level / 6) : level);
       const left = () => bricks.filter((b) => !b.steel).length;
 

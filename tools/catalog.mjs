@@ -50,6 +50,7 @@ function toData(App, g, cats) {
     computer: g.board === true || g.computer === true, // every board game (App.registerBoardGame) has a computer opponent
     daily: g.daily === true, duel: !!g.score && g.duel !== false, score: plain(g.score) || null, setup: g.setup === true,
     levels: g.levels && g.levels.count > 0 ? g.levels.count : 0,
+    endless: !!(g.levels && g.levels.count > 0 && g.levels.endless), // endless levels after the fixed ones
     achievements: Array.isArray(g.achievements) ? g.achievements.map((a) => ({ name: a.name, desc: a.desc })) : [],
     by: plain(g.by), added: g.added, changes: plain(g.changes), credits: typeof g.credits === 'string' ? g.credits : '',
     tune: Array.isArray(g.tune) ? g.tune.map((t) => ({ key: t.key, feel: t.feel === true })) : null, // which values (tools/check.mjs)

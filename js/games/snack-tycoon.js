@@ -254,9 +254,29 @@
     { goal: T('Earn €14,000 with all six snacks on hard', 'Verdien €14.000 met alle zes de snacks op moeilijk'), days: 25, all: true, lv: 'hard', win: ['cash', 14000], s: [17000, 20000] },
     { goal: T('Snack empire: earn €20,000 on hard', 'Snackimperium: verdien €20.000 op moeilijk'), days: 30, all: true, events: 0.5, lv: 'hard', win: ['cash', 20000], s: [25000, 30000] },
   ];
-  /** Level n with every default filled in. */
+  /* Endless levels (n > 30): the Snack Empire scenarios in turn, their goal and star amounts rising from ×1 towards
+     ×1.25 (still below the three-star amounts of the fixed levels, so every goal stays within reach). */
+  const eu = (v) => { const g = (sep) => '€' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, sep); return T(g(','), g('.')); };
+  const ENDLESS = [
+    { days: 15, cash: 450, only: P('smo'), odds: 'summer', lv: 'normal', win: ['cash', 2500], s: [3200, 3800], g: (v) => T('Earn ' + eu(v) + ' with only smoothies', 'Verdien ' + eu(v) + ' met alleen smoothies') },
+    { days: 15, cash: 1800, only: P('don'), odds: 'autumn', lv: 'normal', win: ['cash', 5000], s: [6500, 7500], g: (v) => T('Earn ' + eu(v) + ' with only döner', 'Verdien ' + eu(v) + ' met alleen döner') },
+    { days: 20, all: true, lv: 'normal', win: ['cash', 7000], s: [8500, 10000], g: (v) => T('Earn ' + eu(v) + ' with all six snacks', 'Verdien ' + eu(v) + ' met alle zes de snacks') },
+    { days: 25, all: true, lv: 'normal', win: ['stands', 12], s: [15000, 22000], g: (v) => T('Own ' + v + ' stands by day 25', 'Heb ' + v + ' kramen op dag 25') },
+    { days: 20, cash: 600, only: P('fry', 'don'), odds: 'rainy', lv: 'normal', win: ['cash', 5000], s: [6500, 7500], g: (v) => T('Earn ' + eu(v) + ' with fries and döner in the rain', 'Verdien ' + eu(v) + ' met friet en döner in de regen') },
+    { days: 20, odds: 'rainy', lv: 'hard', win: ['cash', 2500], s: [3500, 4200], g: (v) => T('Survive a rainy summer on hard with ' + eu(v), 'Overleef een natte zomer op moeilijk met ' + eu(v)) },
+    { days: 25, all: true, lv: 'normal', win: ['day', 2500], s: [15000, 22000], g: (v) => T('Make ' + eu(v) + ' profit in one day', 'Maak ' + eu(v) + ' winst op één dag') },
+    { days: 30, all: true, lv: 'normal', win: ['cash', 30000], s: [40000, 50000], g: (v) => T('Earn ' + eu(v) + ' in a long season', 'Verdien ' + eu(v) + ' in een lang seizoen') },
+    { days: 25, all: true, lv: 'hard', win: ['cash', 14000], s: [17000, 20000], g: (v) => T('Earn ' + eu(v) + ' with all six snacks on hard', 'Verdien ' + eu(v) + ' met alle zes de snacks op moeilijk') },
+    { days: 30, all: true, events: 0.5, lv: 'hard', win: ['cash', 20000], s: [25000, 30000], g: (v) => T('Snack empire: earn ' + eu(v) + ' on hard', 'Snackimperium: verdien ' + eu(v) + ' op moeilijk') },
+  ];
+  function endlessLevel(k) {
+    const t = App.levels.cycle(k, ENDLESS), f = App.levels.grow(k, 1, 1.25, 30), r = (x) => Math.round((x * f) / 100) * 100;
+    const v = t.win[0] === 'stands' ? Math.round(t.win[1] * f) : r(t.win[1]);
+    return Object.assign({}, t, { win: [t.win[0], v], s: t.s.map(r), goal: t.g(v) });
+  }
+  /** Level n with every default filled in (after the fixed levels: endlessLevel). */
   function level(n) {
-    const L = LEVELS[Math.max(1, Math.min(LEVELS.length, n | 0)) - 1];
+    const L = (n | 0) > LEVELS.length ? endlessLevel((n | 0) - LEVELS.length) : LEVELS[Math.max(1, Math.min(LEVELS.length, n | 0)) - 1];
     const np = L.all ? PRODUCTS.length : L.only ? Math.max(CLASSIC, ...L.only.map((i) => i + 1)) : CLASSIC;
     return Object.assign({ days: 20, cash: 150, odds: 'normal', events: 0.3, only: null, lv: 'normal' }, L, { np, n });
   }
@@ -416,6 +436,10 @@
       count: 30,
       worlds: [[T('Lemonade Street', 'Limonadestraat'), 1, 'fields'], [T('Boulevard', 'Boulevard'), 11, 'hall'], [T('Snack Empire', 'Snackimperium'), 21, 'arena']],
       get: (n) => { const L = level(n); return { options: { level: L.lv }, goal: L.goal, stars: (res) => levelStars(L, res.score || 0) }; },
+      endless: (k, n) => {
+        const L = level(n);
+        return { options: { level: L.lv }, goal: L.goal, stars: (res) => levelStars(L, res.score || 0), starsText: T('Stars: 2★ from ' + eu(L.s[0]) + ' · 3★ from ' + eu(L.s[1]) + ' at the end', 'Sterren: 2★ vanaf ' + eu(L.s[0]) + ' · 3★ vanaf ' + eu(L.s[1]) + ' aan het eind') };
+      },
     },
     achievements: [
       { id: 'four', name: T('Full menu', 'Volle kaart'), desc: T('Sell all four snacks in one season.', 'Verkoop alle vier de snacks in één seizoen.'), icon: 'star', test: (e) => e.data && e.data.lines >= 4 },
@@ -430,6 +454,7 @@
     changes: [
       { by: 'IAMichan', date: '2026-12-11', what: T('Career mode with upgrades and new snacks, 30 levels, and days with a rival, an inspector or a supplier deal.', 'Carrière met verbeteringen en nieuwe snacks, 30 levels, en dagen met een concurrent, de keuringsdienst of een aanbieding.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('A drawn tile icon like the other games.', 'Een getekend icoon zoals de andere spellen.') },
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') },
       { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
     ],
 
