@@ -920,7 +920,9 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-08', what: T('Make your own cases in the editor and share them in the gallery.', 'Maak je eigen zaken in de editor en deel ze in de galerij.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('A guided first round.', 'Een begeleid eerste potje.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rooms, furniture, extra clues and a time limit.', 'Zandbak: speel met de kamers, meubels, extra aanwijzingen en een tijdslimiet.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+    ],
     tutorial: {
       options: { level: 'easy', var: 'std' },
       seed: 1313,

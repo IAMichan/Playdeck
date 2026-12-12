@@ -251,6 +251,7 @@
     cat: 'cards',
     by: 'IAMichan',
     added: '2026-12-10',
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }],
     badge: T('New', 'Nieuw'),
     desc: T('Beat the dealer to 21 without going bust and grow your stack of chips.', 'Versla de bank: kom zo dicht mogelijk bij 21 zonder dood te gaan en laat je stapel fiches groeien.'),
     tags: 'blackjack eenentwintigen 21 twenty-one kaarten kaartspel casino fiches inzet bank cards chips dealer bet',

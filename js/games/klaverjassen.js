@@ -409,6 +409,7 @@
     cat: 'cards',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }],
     desc: T('The Dutch partnership card game: win tricks and roem with your partner.', 'Het Hollandse kaartspel met z\'n vieren: haal slagen en roem samen met je maat.'),
     tags: 'klaverjassen klaverjas kaarten troef roem pit nat amsterdams rotterdams jassen cards trick taking',
     icon: '<rect x="3.5" y="5.5" width="10" height="14" rx="1.8" transform="rotate(-12 8.5 12.5)"/><rect x="10.5" y="4.5" width="10" height="14" rx="1.8" transform="rotate(10 15.5 11.5)"/><circle cx="15.6" cy="9.4" r="1.4"/><circle cx="14.2" cy="11.6" r="1.4"/><circle cx="17" cy="11.6" r="1.4"/><path d="M15.6 12v2.4"/>',

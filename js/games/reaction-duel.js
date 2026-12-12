@@ -125,7 +125,9 @@
     id: 'reaction-duel', name: T('Reaction Duel', 'Reactieduel'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+    ],
     tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',

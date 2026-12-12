@@ -430,6 +430,7 @@
     changes: [
       { by: 'IAMichan', date: '2026-12-11', what: T('Career mode with upgrades and new snacks, 30 levels, and days with a rival, an inspector or a supplier deal.', 'Carrière met verbeteringen en nieuwe snacks, 30 levels, en dagen met een concurrent, de keuringsdienst of een aanbieding.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('A drawn tile icon like the other games.', 'Een getekend icoon zoals de andere spellen.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
     ],
 
     mount(root, ctx) {

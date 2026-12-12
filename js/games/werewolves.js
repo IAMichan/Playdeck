@@ -270,7 +270,9 @@
     cat: 'logic',
     by: 'IAMichan',
     added: '2026-12-09',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('The screen stays on during a round.', 'Het scherm blijft aan tijdens een ronde.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Set up a game step by step: one question per screen, then an overview with Change and Start.', 'Stel een potje stap voor stap in: één vraag per scherm, daarna een overzicht met Wijzig en Start.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+    ],
     desc: T('The phone narrates, the werewolves hunt at night. Unmask them before the village is gone.', 'De telefoon vertelt, de weerwolven jagen ’s nachts. Ontmasker ze voordat het dorp leeg is.'),
     icon: ICON,
     art: ART,

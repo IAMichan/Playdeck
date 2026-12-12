@@ -571,6 +571,7 @@
     cat: 'trivia',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }],
     desc: T('One player answers a question about themselves in secret, the others guess. Who knows who best?', 'Eén speler beantwoordt in het geheim een vraag over zichzelf, de anderen raden. Wie kent wie het best?'),
     tags: 'know each other ken elkaar couples stellen family familie friends vrienden colleagues collega team building teambuilding kids kinderen questions vragen guess raden party feest group groep pass phone doorgeven newlywed',
     badge: T('New', 'Nieuw'),
