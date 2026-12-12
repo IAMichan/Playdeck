@@ -49,6 +49,13 @@
   .rd-zone.flip .rd-key { right: auto; bottom: auto; left: 10px; top: 10px; transform: rotate(180deg); }
   @media (pointer: coarse) { .rd-key { display: none; } }
   .rd-arena.n1 { grid-template: 1fr / 1fr; max-width: 560px; }
+  /* a phone on its side (the shell's own fitting steps aside, data-fit-self): the arena fills the screen, two players side by side */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .rd-arena { --gap: 10px; }
+    .rd-arena.n2 { grid-template: 1fr / 1fr 1fr; }
+    .rd-arena.n3 { grid-template: 1fr / 1fr 1fr 1fr; }
+    .rd-arena.n3 .rd-zone:first-child { grid-column: auto; }
+  }
   .rd-card .big.sm { font-size: clamp(20px, 6vw, 30px); }
   .rd-card .arrows { font-size: clamp(30px, 9vw, 46px); font-weight: 900; letter-spacing: .06em; color: var(--ill-ink); }
   .rd-opts { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
@@ -122,7 +129,10 @@
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('The result stays on screen when everyone is out.', 'De uitslag blijft staan als iedereen eruit is.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('The result stays on screen when everyone is out.', 'De uitslag blijft staan als iedereen eruit is.') }
+    ],
     tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
     tags: 'party feest samen reactie snel stroop',
@@ -194,7 +204,7 @@
         const GOALP = solo ? solo.rounds : goalN;
         const scores = players.map(() => 0), fouls = players.map(() => 0);
         let hits = 0, misses = 0, fastest = Infinity;
-        const arena = h('div', { class: 'rd-arena n' + N });
+        const arena = h('div', { dataset: { fitSelf: '' }, class: 'rd-arena n' + N });
         const flipFor = (i) => (N === 1 ? false : N === 2 ? i === 0 : N === 3 ? i === 0 : i < 2);
         const zones = players.map((p, i) => {
           const pips = h('div', { class: 'rd-pips' }, Array.from({ length: GOALP }, () => h('i')));
@@ -211,7 +221,7 @@
         });
         root.appendChild(arena);
         // fill the remaining screen height, regardless of bars above the game
-        const fit = () => { const top = arena.getBoundingClientRect().top + window.scrollY; arena.style.height = Math.max(420, Math.round(window.innerHeight - top - 20)) + 'px'; };
+        const fit = () => { const top = arena.getBoundingClientRect().top + window.scrollY; arena.style.height = Math.max(innerWidth > innerHeight && innerHeight <= 600 ? 220 : 420, Math.round(window.innerHeight - top - 20)) + 'px'; };
         fit(); requestAnimationFrame(fit);
         ctx.on(window, 'resize', fit);
         ctx.keys((e) => {

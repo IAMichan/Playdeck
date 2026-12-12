@@ -410,6 +410,7 @@
     cat: 'cards',
     by: 'IAMichan',
     added: '2026-12-09',
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }],
     desc: T('The Dutch partnership card game: win tricks and roem with your partner.', 'Het Hollandse kaartspel met z\'n vieren: haal slagen en roem samen met je maat.'),
     tags: 'klaverjassen klaverjas kaarten troef roem pit nat amsterdams rotterdams jassen cards trick taking',
     icon: '<rect x="3.5" y="5.5" width="10" height="14" rx="1.8" transform="rotate(-12 8.5 12.5)"/><rect x="10.5" y="4.5" width="10" height="14" rx="1.8" transform="rotate(10 15.5 11.5)"/><circle cx="15.6" cy="9.4" r="1.4"/><circle cx="14.2" cy="11.6" r="1.4"/><circle cx="17" cy="11.6" r="1.4"/><path d="M15.6 12v2.4"/>',
@@ -573,13 +574,27 @@
       .kj-seat .nm { max-width: 64px; }
       .kj-team small { max-width: 80px; }
     }
+    /* a phone on its side (the shell's own fitting steps aside, data-fit-self): the table on the left, scores,
+       bidding and your hand beside it */
+    @media (orientation: landscape) and (max-height: 600px) {
+      .game-main > .stage:has(.kj) { max-width: none; }
+      .kj { max-width: none; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 6px 16px; align-items: start; }
+      .kj > * { grid-column: 2; }
+      .kj > .kj-table { grid-column: 1; grid-row: 1 / -1; width: auto; padding: 4px 6px; gap: 2px; }
+      .kj-center { width: 150px; height: max(150px, min(220px, 100dvh - 230px)); }
+      .kj-hand { flex-wrap: wrap; row-gap: 6px; padding-top: 10px; min-height: 0; }
+      .kj-hand .slot { flex: 0 0 auto; }
+      .kj-hand .kj-card { width: 56px; height: 80px; }
+      .kj-hand .kj-card.ok { transform: translateY(-6px); }
+      .kj-hand .kj-card.ok:hover, .kj-hand .kj-card.ok:focus-visible { transform: translateY(-9px) rotate(-1.5deg); }
+    }
     @media (prefers-reduced-motion: reduce) { .kj-slot .kj-card.in, .kj-burst { animation: none; } }
     `,
     view: {
       mount(el, api) {
         const ctx = api.ctx, { h } = ctx;
         final = null;
-        const wrap = h('div', { class: 'kj' });
+        const wrap = h('div', { class: 'kj', dataset: { fitSelf: '' } });
         const topEl = h('div', { class: 'kj-top' });
         const seatEls = [0, 1, 2, 3].map((p) => h('div', { class: 'kj-seat p' + p }));
         const slots = [0, 1, 2, 3].map((p) => h('div', { class: 'kj-slot p' + p }));

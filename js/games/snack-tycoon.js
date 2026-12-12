@@ -294,6 +294,11 @@
   const css = `
   .sty { display: grid; gap: 10px; width: 100%; max-width: 640px; }
   .sty-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+  /* a phone on its side (the shell's own fitting steps aside, data-fit-self): the full width, so the stands sit three in a row */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .game-main > .stage:has(> .sty) { max-width: none; }
+    .sty { max-width: none; }
+  }
   .sty-fc { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 6px; }
   .sty-day { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px; background: var(--surface-2); min-width: 0; }
   .sty-day.now { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 var(--ill-shadow); }
@@ -450,6 +455,7 @@
       { by: 'IAMichan', date: '2026-12-11', what: T('Career mode with upgrades and new snacks, 30 levels, and days with a rival, an inspector or a supplier deal.', 'Carrière met verbeteringen en nieuwe snacks, 30 levels, en dagen met een concurrent, de keuringsdienst of een aanbieding.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('A drawn tile icon like the other games.', 'Een getekend icoon zoals de andere spellen.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
     ],
 
     mount(root, ctx) {
@@ -573,7 +579,7 @@
       ]);
       root.appendChild(bar);
       if (rowKids.length) root.appendChild(h('div', { class: 'g-row' }, rowKids));
-      const main = h('div', { class: 'sty' });
+      const main = h('div', { class: 'sty', dataset: { fitSelf: '' } });
       const live = h('p', { class: 'sty-sr', 'aria-live': 'polite' });
       root.append(main, live);
 
