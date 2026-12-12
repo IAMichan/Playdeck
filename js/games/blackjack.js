@@ -230,6 +230,15 @@
     .bj-chipbtns { gap: 6px; } .bj-chipbtns button .bj-chip { width: 46px; height: 46px; font-size: 13px; }
     .bj-rules { font-size: 9.5px; } .bj-rules b { font-size: 11px; }
   }
+  /* a phone on its side: smaller cards so table and chips stay on screen */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .bj, .bj .bj-hands.multi { --cw: 44px; }
+    .bj-table { padding: 8px 6px 6px; }
+    .bj-mid { min-height: 34px; margin: 0; }
+    .bj-hand { gap: 3px; padding-top: 4px; }
+    .bj-spot { width: 40px; height: 40px; }
+    .bj-acts { min-height: 0; }
+  }
   .bj-hands.multi { --cw: 50px; }
   .bj-hands.multi .bj-hand { min-width: 0; padding: 8px 3px 4px; }
   @media (max-width: 420px) { .bj-hands.multi { --cw: 44px; gap: 4px 4px; } .bj-hands.multi .bj-pill { font-size: 12px; padding: 0 6px; } .bj-hands.multi .bj-badge { font-size: 11px; padding: 0 6px; } }

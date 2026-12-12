@@ -125,6 +125,15 @@
   .dice-five-meter i { display: block; height: 100%; background: var(--c-board); border-radius: inherit; transition: width .3s var(--ease); }
   .dice-five-total { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13px; color: var(--muted); }
   .dice-five-total b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  /* a phone on its side: a tighter score sheet so it fits beside the dice */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .dice-five { gap: 8px; }
+    .dice-five-tray { padding: 12px 10px 20px; }
+    .dice-five-row { min-height: 26px; }
+    .dice-five-col { gap: 3px; padding: 6px; }
+    .dice-five-total { padding: 6px 12px; }
+    .dice-five-total b { font-size: 17px; }
+  }
   `;
 
   const icon = '<rect x="3" y="7" width="12" height="12" rx="2.5"/><path d="M11.5 4.6l4-1.5a2 2 0 0 1 2.6 1.2l2.3 6.4a2 2 0 0 1-1.2 2.6l-3.2 1.2"/><path d="M7 11h.01M11 15h.01M9 13h.01"/>';

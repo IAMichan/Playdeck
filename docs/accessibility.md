@@ -23,6 +23,11 @@ the Home Screen hides Safari's bars too. Leaving the games also leaves full scre
 game doesn't fit it puts the play area (the largest child of the stage, if it isn't a setup menu) on the left, as large
 as the height allows, with the bars, buttons and keyboards in a column beside it (`.stage[data-split]`). A game without
 one play area gets two balanced columns (`.stage[data-cols]`); upright in full screen, the widest stage that fits.
+When even the narrowest play area is too tall (a board with a smallest size, a card table), the play area is scaled
+down (`[data-scaled]`, `[data-shrunk]`, not below 0.55, or 0.7 with much text), and a stage with one wrapper is fitted
+inside that wrapper. A game with its own landscape layout (`@media (orientation: landscape) and (max-height: 600px)`)
+marks an element with `data-fit-self` and the shell leaves its stage alone: Murderdoku, Klaverjas, Reaction Duel and
+Snack Tycoon do so. The score tiles show label and number on one line on a phone on its side.
 Where none of this helps (a setup menu, a canvas that sets its own height) the page scrolls as before, and a layout
 that would push the game wider than the screen is dropped. Games need nothing for this: keep the play area a direct
 child of the stage and let it follow the stage's width.

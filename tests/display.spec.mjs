@@ -218,7 +218,7 @@ test('a phone on its side puts the board beside the rest, so the game fits witho
   await page.goto('./#/sudoku');
   const stage = page.locator('.game-main > .stage');
   await expect(stage).toHaveAttribute('data-split', '');
-  await expect(stage.locator(':scope > .sd[data-main]')).toBeVisible();
+  await expect(stage.locator(':scope > .sd[data-fit-main]')).toBeVisible();
   const box = await page.locator('.sd').boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(390);
   // upright again: one column, as before

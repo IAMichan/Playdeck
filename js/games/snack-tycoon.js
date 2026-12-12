@@ -274,6 +274,11 @@
   const css = `
   .sty { display: grid; gap: 10px; width: 100%; max-width: 640px; }
   .sty-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; }
+  /* a phone on its side (the shell's own fitting steps aside, data-fit-self): the full width, so the stands sit three in a row */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .game-main > .stage:has(> .sty) { max-width: none; }
+    .sty { max-width: none; }
+  }
   .sty-fc { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 6px; }
   .sty-day { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px; background: var(--surface-2); min-width: 0; }
   .sty-day.now { background: var(--p-paper); color: var(--ill-ink); border: 2px solid var(--ill-ink); box-shadow: 0 3px 0 var(--ill-shadow); }
@@ -539,7 +544,7 @@
       ]);
       root.appendChild(bar);
       if (rowKids.length) root.appendChild(h('div', { class: 'g-row' }, rowKids));
-      const main = h('div', { class: 'sty' });
+      const main = h('div', { class: 'sty', dataset: { fitSelf: '' } });
       const live = h('p', { class: 'sty-sr', 'aria-live': 'polite' });
       root.append(main, live);
 

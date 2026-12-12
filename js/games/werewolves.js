@@ -204,6 +204,17 @@
   .ww-art-m { width: 84px; height: 84px; flex: none; }
   .ww-art-s { width: 30px; height: 30px; flex: none; }
   .ww-spacer { flex: 1; }
+  /* a phone on its side: smaller pictures and gaps, so the button stays on screen */
+  @media (orientation: landscape) and (max-height: 600px) {
+    .ww-top { min-height: 36px; padding-bottom: 2px; }
+    .ww-scr { gap: 8px; padding-top: 2px; }
+    .ww-art-l { width: 76px; height: 76px; }
+    .ww-art-m { width: 56px; height: 56px; }
+    .ww-scr h2 { font-size: 21px; }
+    .ww-foot { padding-top: 6px; }
+    .ww-foot .btn { min-height: 46px; }
+    .ww-timer { font-size: 56px; }
+  }
   .ww-foot { position: sticky; bottom: 0; z-index: 1; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px 0 6px; background: var(--ww-bg); }
   .ww-foot .btn { width: 100%; min-height: 54px; font-size: 17px; font-weight: 700; justify-content: center; }
   .ww-foot .btn:disabled { opacity: .5; }
