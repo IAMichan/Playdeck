@@ -185,8 +185,9 @@
     { xp: 14, food: 15, w: 0.08 },
     { xp: 60, food: 40, w: 0 },
     { xp: 12, food: 14, w: 0 },
+    { xp: 0, food: 8, w: 0 }, // meat, left behind where a creature was eaten (its xp is on the piece itself)
   ];
-  const GOLD = 3, GRUB = 4, GOLD_EVERY = 40;
+  const GOLD = 3, GRUB = 4, MEAT = 5, GOLD_EVERY = 40;
   const WEIGHTS = [10, 10, 9, 9, 8, 8, 7, 6, 5, 5, 4, 3, 3, 2, 2, 1]; // the computer creatures at the start, per tier
   const RESPAWN = [10, 9, 9, 8, 7, 6, 5, 4, 3, 2.5, 2, 1.5, 1, 0.8, 0.5, 0.3]; // new creatures are mostly small
   const DIFF = {
@@ -223,6 +224,7 @@
       ev: [], over: false, eatenBy: null, energy: 100, starve: 0, grace: 2.5, golden: null, nextGold: GOLD_EVERY * 0.5,
       kills: 0, peak: 0, start: 0, powers: 0, tongue: 0, swoop: 0, roar: 0, pounce: 0, saves: 0, shrinks: 0,
       clouds: [], shots: [], comfort: 100, pick: null, pickT: 0, been: 0, homes: 0,
+      lives: Math.max(1, o.lives | 0), deaths: 0, down: 0, nips: 0, kos: 0, topXp: 0,
     };
     const emit = (k, d) => { W.ev.push(Object.assign({ k }, d)); if (W.ev.length > 400) W.ev.splice(0, 200); };
     const R = (c) => SP[c.k].r;
@@ -302,12 +304,19 @@
       const a = cells[p.c], k = a.indexOf(p);
       if (k >= 0) a.splice(k, 1);
       if (p === W.golden) W.golden = null;
-      if (p.temp) { const i = W.plants.indexOf(p); if (i >= 0) W.plants.splice(i, 1); } // a grub doesn't grow back
+      if (p.temp) { const i = W.plants.indexOf(p); if (i >= 0) W.plants.splice(i, 1); } // a grub or meat doesn't grow back
     }
-    /** A grub dug up at (x, y): it is gone once eaten, or after a while. */
-    function addGrub(x, y) {
-      const p = { x: clamp(x, 20, WS - 20), y: clamp(y, 20, WS - 20), k: GRUB, alive: true, re: 0, born: W.time, temp: true, life: 20 };
+    /** Food of kind k at (x, y) that doesn't grow back: it is gone once eaten, or after `life` seconds. */
+    function addTemp(x, y, k, xp, life) {
+      const p = { x: clamp(x, 20, WS - 20), y: clamp(y, 20, WS - 20), k, xp, alive: true, re: 0, born: W.time, temp: true, life };
       p.c = cellOf(p.x, p.y); cells[p.c].push(p); W.plants.push(p);
+    }
+    /** A grub dug up at (x, y). */
+    const addGrub = (x, y) => addTemp(x, y, GRUB, null, 20);
+    /** Pieces of meat around creature c, which was just eaten or knocked out (by `by`, who stands right there). */
+    function dropMeat(c, by) {
+      const n = 2 + Math.floor(c.t / 3), xp = Math.max(2, Math.round((PREY_XP[c.t] * 0.4) / n)), d0 = by ? R(by) + 16 : R(c) * 0.6;
+      for (let i = 0; i < n; i++) { const a = ar.next() * TAU, d = d0 + ar.next() * 50; addTemp(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d, MEAT, xp, 25); }
     }
     for (let i = 0, n = Math.round(420 * area * tune('plants', 1)); i < n; i++) { const p = {}; placePlant(p); p.born = -9; W.plants.push(p); }
     /** Calls fn for every plant in the grid cells around (x, y). */
@@ -327,7 +336,7 @@
       const t = SP[k].t;
       Object.assign(c, {
         k, t, xp: TIER_XP[t], vx: 0, vy: 0, a: ar.next() * TAU, alive: true, dash: 0, cd: 0, pcd: 0, walk: ar.next() * 10,
-        scent: 0, yuck: 0, shell: 0, camo: 0, spikes: 0, air: 0, stun: 0, bump: 0, tail: 0, tongue: null, born: W.time,
+        scent: 0, yuck: 0, shell: 0, camo: 0, spikes: 0, air: 0, stun: 0, bump: 0, tail: 0, tongue: null, born: W.time, hp: 100, hurt: 0, nip: 0,
         burrow: 0, sting: 0, strike: 0, charge: 0, pounce: null, frenzy: 0, slide: 0, dance: 0, sniff: 0, dig: 0, tun: null,
         think: ar.next() * 0.4, goal: null, mode: 'wander', wa: ar.next() * TAU, chase: 0, bored: 0, run: 0, tired: 0,
       });
@@ -337,7 +346,7 @@
     const BYTIER = TIER_XP.map((_, t) => SP.map((s, k) => k).filter((k) => SP[k].t === t));
     const me = fresh({ me: true, name: T('You', 'Jij') }, clamp(o.start | 0, 0, SP.length - 1));
     [me.x, me.y] = spotIn('land', wr, (x, y) => x > SEA + 300 && y > SNOW + 300 && y < SAND - 300);
-    W.me = me; W.start = W.peak = me.t; W.peakK = me.k;
+    W.me = me; W.start = W.peak = me.t; W.peakK = me.k; W.topXp = me.xp;
     W.all.push(me);
     const note = (c) => { if (c.me) { W.been |= 2 ** c.k; for (const b of SP[c.k].home) W.homes |= { land: 1, sea: 2, snow: 4, sand: 8 }[b]; } };
     note(me);
@@ -375,17 +384,21 @@
       const list = pool.length ? pool : opts;
       return list[ar.int(list.length)];
     }
-    function become(c, k) {
+    /** c turns into species k: whatever power of the old animal was still going stops. */
+    function turnInto(c, k) {
       c.k = k; c.t = SP[k].t;
       for (const f of ['scent', 'yuck', 'shell', 'camo', 'spikes', 'air', 'burrow', 'sting', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff', 'dig', 'tail']) c[f] = 0;
-      c.tun = null; c.pcd = Math.min(c.pcd, 1);
+      c.tun = null; c.tongue = null; c.pounce = null; c.pcd = Math.min(c.pcd, 1); c.hp = 100; c.hurt = 0;
+    }
+    function become(c, k) {
+      turnInto(c, k);
       if (c.me) { if (c.t >= W.peak) { W.peak = c.t; W.peakK = k; } W.energy = 100; W.comfort = 100; W.grace = Math.max(W.grace, 1); W.starve = 0; note(c); }
       emit('evolve', { c });
     }
     const auto = o.autoPick !== false;
     function gain(c, xp, food) {
       c.xp += c.me ? xp : xp * 0.6;
-      if (c.me) W.energy = Math.min(100, W.energy + food);
+      if (c.me) { W.energy = Math.min(100, W.energy + food); W.topXp = Math.max(W.topXp, c.xp); }
       while (c.t < TOP && c.xp >= TIER_XP[c.t + 1]) {
         // the computer creatures keep the garden a pyramid: a step up only while that step isn't crowded
         if (!c.me && W.all.filter((x) => x.alive && !x.me && x.t === c.t + 1).length >= CAP[c.t + 1]) { c.xp = TIER_XP[c.t + 1] - 1; break; }
@@ -417,8 +430,8 @@
     function eatPlant(c, p) {
       if (!p.alive) return;
       removePlant(p);
-      let xp = PLANT[p.k].xp;
-      if (PLANT_LOVERS.includes(c.k) && p.k !== GOLD) xp = Math.round(xp * 1.5);
+      let xp = p.xp != null ? p.xp : PLANT[p.k].xp;
+      if (PLANT_LOVERS.includes(c.k) && p.k !== GOLD && p.k !== MEAT) xp = Math.round(xp * 1.5);
       gain(c, xp, PLANT[p.k].food);
       emit('plant', { c, x: p.x, y: p.y, xp, kind: p.k });
     }
@@ -457,13 +470,24 @@
         emit('tail', { big, small });
         return false;
       }
+      if (how === 'bite' && big.t - small.t === 1 && small.hp > 50) { // only one step bigger: the first bite wounds
+        small.hp -= 55; small.hurt = 3; big.bump = 0.45; knock(small, big, 260);
+        if (small.charge <= 0) small.dash = Math.max(small.dash, 0.3);
+        emit('wound', { big, small });
+        return false;
+      }
       small.alive = false;
       small.re = 2.5 + ar.next() * 3;
+      dropMeat(small, big);
       gain(big, PREY_XP[small.t], 25 + 5 * small.t);
       if (big.me) { W.kills++; if (how === 'tongue') W.tongue++; if (how === 'pounce') W.pounce++; }
       else if (big.goal === small) { big.goal = null; big.mode = 'wander'; }
       emit('eat', { big, small, how });
-      if (small.me) { W.over = true; W.eatenBy = big; W.pick = null; emit('end', { by: big }); }
+      if (small.me) {
+        W.deaths++; W.eatenBy = big; W.pick = null;
+        if (W.deaths >= W.lives) { W.over = true; emit('end', { by: big }); }
+        else { W.down = 2; emit('down', { by: big, left: W.lives - W.deaths }); }
+      }
       // a vulture nearby gets a share
       for (const v of W.all) {
         if (v.k !== VULTURE || !v.alive || v === big || v === small || Math.hypot(v.x - small.x, v.y - small.y) > 320) continue;
@@ -473,6 +497,37 @@
       return true;
     }
     W.bite = bite;
+    /** Is s behind b, at its tail? */
+    const behind = (b, s) => Math.cos(Math.atan2(s.y - b.y, s.x - b.x) - b.a) < -0.3;
+    /** s (you) bites the tail of b, one or two steps bigger: it hurts, and at no health left b is knocked out. */
+    function nip(s, b) {
+      const dmg = b.t - s.t === 1 ? 25 : 15;
+      b.hp -= dmg; b.hurt = 3; s.nip = 0.6; daze(b, 0.3); knock(s, b, 280);
+      if (!b.me) { b.goal = s; b.mode = 'chase'; b.chase = 0; b.bored = 0; b.think = 0.4; } // and now it is angry
+      W.nips++;
+      emit('nip', { c: s, x: b, dmg });
+      if (b.hp > 0) return;
+      b.alive = false; b.re = 2.5 + ar.next() * 3;
+      const xp = Math.round(PREY_XP[b.t] * 0.5);
+      gain(s, xp, 30); dropMeat(b, null);
+      if (s.me) { W.kills++; W.kos++; }
+      emit('ko', { c: s, x: b, xp });
+    }
+    W.nip = nip;
+    /** Eaten with lives left: back as a smaller animal (half your step), at a quiet spot of its habitat. */
+    function respawn() {
+      const t = Math.floor(me.t / 2), k = pickFor(me, BYTIER[t]);
+      turnInto(me, k);
+      const foes = W.all.filter((x) => x.alive && !x.me && x.t > t);
+      const home = SP[k].home[0];
+      [me.x, me.y] = spotIn(home, ar, (x, y) => foes.every((f) => Math.hypot(f.x - x, f.y - y) > 500));
+      if (biome(me.x, me.y) !== home) [me.x, me.y] = spotIn(home, ar, (x, y) => foes.every((f) => Math.hypot(f.x - x, f.y - y) > 250));
+      if (biome(me.x, me.y) !== home) [me.x, me.y] = spotIn(home, ar); // a crowded garden: at least at home
+      Object.assign(me, { alive: true, xp: TIER_XP[t], stun: 0, vx: 0, vy: 0, dash: 0, cd: 0, bump: 0, nip: 0 });
+      W.energy = 100; W.comfort = 100; W.starve = 0; W.grace = 3; W.down = 0; note(me);
+      emit('respawn', { c: me });
+    }
+    W.respawn = respawn;
 
     /* ---------- powers ---------- */
     function power(c) {
@@ -502,7 +557,7 @@
           if (t) { if (t.t < c.t) bite(c, t, 'pinch'); else { daze(t, 2); emit('pinch', { c, x: t }); } }
           break;
         }
-        case 'ink': W.clouds.push({ x: c.x, y: c.y, r: 120, life: P.dur, max: P.dur }); if (W.clouds.length > 10) W.clouds.shift(); drop(c); break;
+        case 'ink': W.clouds.push({ x: c.x, y: c.y, r: 120, life: P.dur, max: P.dur, by: c }); if (W.clouds.length > 10) W.clouds.shift(); drop(c); break;
         case 'dive': c.burrow = P.dur; c.dash = 0; drop(c); break;
         case 'frenzy': c.frenzy = P.dur; break;
         case 'breach': c.air = P.dur; c.dash = 0; break;
@@ -688,8 +743,8 @@
       // the nearest plant around (the small ones graze; everyone goes for a golden berry)
       let best = null, bd = 260 * 260;
       if (W.golden && (W.golden.x - c.x) ** 2 + (W.golden.y - c.y) ** 2 < 420 * 420) best = W.golden;
-      else if (c.t <= LIZARD) {
-        W.plantsNear(c.x, c.y, 260, (p) => { const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2; if (d < bd && homes.includes(biome(p.x, p.y))) { bd = d; best = p; } });
+      else {
+        W.plantsNear(c.x, c.y, 260, (p) => { if (c.t > LIZARD && p.k !== MEAT) return; const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2; if (d < bd && homes.includes(biome(p.x, p.y))) { bd = d; best = p; } });
       }
       if (best) { c.mode = 'graze'; c.goal = best; return; }
       if (key === 'dig' && c.pcd <= 0 && ar.next() < 0.3) { power(c); return; } // dig for food when there is none around
@@ -755,7 +810,7 @@
       return sp;
     }
     W.speedOf = speedOf;
-    const TIMERS = ['dash', 'cd', 'pcd', 'scent', 'yuck', 'shell', 'camo', 'spikes', 'stun', 'bump', 'tail', 'burrow', 'sting', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff'];
+    const TIMERS = ['dash', 'cd', 'pcd', 'scent', 'yuck', 'shell', 'camo', 'spikes', 'stun', 'bump', 'tail', 'burrow', 'sting', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff', 'hurt', 'nip'];
     function move(c, dir, dt) {
       // a dart, a lunge, a charge or a jump always goes somewhere: straight ahead when you don't steer
       if ((c.sting > 0 || c.strike > 0 || c.charge > 0 || c.slide > 0 || (c.air > 0 && (c.k === RABBIT || c.k === VULTURE))) && Math.hypot(dir[0], dir[1]) < 0.3) dir = [Math.cos(c.a), Math.sin(c.a)];
@@ -771,6 +826,7 @@
       }
       c.walk += (v * dt) / Math.max(6, r);
       for (const f of TIMERS) if (c[f] > 0) c[f] = Math.max(0, c[f] - dt);
+      if (c.hurt <= 0 && c.hp < 100) c.hp = Math.min(100, c.hp + 14 * dt); // wounds heal when you are left alone
       if (c.tongue) { c.tongue.t -= dt; if (c.tongue.t <= 0) c.tongue = null; }
       if (c.pounce) { c.pounce.t -= dt; if (c.pounce.t <= 0) c.pounce = null; }
       if (c.tun && c.burrow <= 0) { c.x = c.tun.x; c.y = c.tun.y; c.tun = null; emit('popup', { c }); } // out of the snow tunnel
@@ -822,12 +878,13 @@
           me.xp = Math.max(TIER_XP[me.t], me.xp - 6 * dt);
           if (W.starve > 12 && me.t > 0) { // too long without food: you shrink back one step
             const t = me.t - 1;
-            me.k = pickFor(me, BYTIER[t]); me.t = t; me.xp = TIER_XP[t] + Math.round((TIER_XP[t + 1] - TIER_XP[t]) * 0.6);
+            turnInto(me, pickFor(me, BYTIER[t])); me.xp = TIER_XP[t] + Math.round((TIER_XP[t + 1] - TIER_XP[t]) * 0.6);
             W.energy = 50; W.comfort = Math.max(W.comfort, 50); W.starve = 0; W.shrinks++; W.pick = null;
             emit('shrink', { c: me });
           }
         } else W.starve = 0;
       }
+      else if (!me.alive && !W.over && W.down > 0) { W.down -= dt; if (W.down <= 0) respawn(); }
       if (W.pick) { W.pickT -= dt; if (W.pickT <= 0) W.choose(pickFor(me, W.pick)); } // took too long: the one that fits here
       // the others
       for (const c of W.all) {
@@ -857,9 +914,13 @@
           const b = all[j];
           if (!b.alive || b.air > 0 || a.t === b.t) continue;
           const big = a.t > b.t ? a : b, small = big === a ? b : a;
-          if (big.bump > 0 || big.stun > 0) continue;
           const reach = R(big) + R(small) * 0.3 + (big.strike > 0 ? R(big) * 0.7 : 0) + (big.frenzy > 0 ? R(big) * 0.5 : 0) + (BIGPAWS.includes(big.k) ? R(big) * 0.25 : 0);
-          if ((big.x - small.x) ** 2 + (big.y - small.y) ** 2 < reach * reach) { bite(big, small, 'bite'); if (!a.alive) break; }
+          if ((big.x - small.x) ** 2 + (big.y - small.y) ** 2 >= reach * reach) continue;
+          // you at the tail of something one or two steps bigger: you bite it, it can't bite back from there
+          if (small.me && small.nip <= 0 && small.stun <= 0 && small.burrow <= 0 && big.t - small.t <= 2 && behind(big, small)) { nip(small, big); continue; }
+          if (big.bump > 0 || big.stun > 0) continue;
+          bite(big, small, 'bite');
+          if (!a.alive) break;
         }
       }
       // webs land and wear out; plants grow back; now and then a golden berry
@@ -932,6 +993,7 @@
     { key: 'climate', name: T('Climate', 'Klimaat'), desc: T('How fast you dry out, get cold or too hot away from home.', 'Hoe snel je uitdroogt, het koud of te heet krijgt buiten je eigen gebied.'), min: 0, max: 2, step: 0.05, def: 1, fmt: pct(1) },
     { key: 'speed', name: T('Your speed', 'Jouw snelheid'), min: 0.6, max: 1.6, step: 0.05, def: 1, fmt: pct(1) },
     { key: 'dash', name: T('Dash cooldown', 'Wachttijd sprint'), min: 0.8, max: 6, step: 0.1, def: 2.5, fmt: (v) => `${String(v).replace('.', App.lang === 'nl' ? ',' : '.')} s` },
+    { key: 'lives', name: T('Lives', 'Levens'), desc: T('How often you can be eaten before the round ends. In the levels you always have one.', 'Hoe vaak je opgegeten kunt worden voordat de ronde voorbij is. In de levels heb je er altijd één.'), min: 1, max: 5, step: 1, def: 3, restart: true },
     { key: 'pcd', name: T('Power cooldown', 'Wachttijd kracht'), desc: T('How long your power takes to recharge.', 'Hoe lang je kracht nodig heeft om op te laden.'), min: 0.2, max: 2, step: 0.05, def: 1, fmt: pct(1) },
   ];
 
@@ -997,7 +1059,7 @@
     cat: 'arcade',
     by: 'IAMichan',
     added: '2026-12-11',
-    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Rounder, lit animals with shiny eyes, names above every animal, a growth bar at the bottom and a mown lawn.', 'Rondere, belichte dieren met glanzende oogjes, namen boven elk dier, een groeibalk onderin en een gemaaid gazon.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-12', what: T('Rounder, lit animals with shiny eyes, names above every animal, a growth bar at the bottom and a mown lawn.', 'Rondere, belichte dieren met glanzende oogjes, namen boven elk dier, een groeibalk onderin en een gemaaid gazon.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Health bars: one step bigger needs two bites. Bite bigger animals in the tail, meat where something was eaten, and three lives per round. Also a warning when something starts hunting you, a gold arrow to the golden berry and a sound for every power.', 'Gezondheidsbalken: één stap groter heeft twee happen nodig. Bijt grotere dieren in hun staart, vlees waar iets is opgegeten en drie levens per ronde. Ook een waarschuwing als er iets op je gaat jagen, een gouden pijl naar de gouden bes en een geluid bij elke kracht.') }],
     badge: T('New', 'Nieuw'),
     desc: T('Start as a tiny ant and eat your way up through 31 animals in a garden, a sea, a snowfield and a desert. Every animal has its own power: fly, dig, dive or tunnel.', 'Begin als piepkleine mier en eet je een weg omhoog door 31 dieren in een tuin, een zee, een sneeuwveld en een woestijn. Elk dier heeft een eigen kracht: vliegen, graven, duiken of tunnelen.'),
     tags: 'animals dieren evolve evolueren eat eten grow groeien io arena insects insecten ant mier owl uil frog kikker spider spin hedgehog egel lizard hagedis bee bij mouse muis bat vleermuis snake slang rabbit konijn fox vos badger das bear beer survival overleven powers krachten sea zee snow sneeuw desert woestijn shark haai orca penguin pinguin camel kameel scorpion schorpioen',
@@ -1047,25 +1109,31 @@
     },
     help: T(`<p>You start as a tiny <b>ant</b> in a big garden. Eat, grow and climb a food chain of 31 animals. At the top are the <b>bear</b>, the <b>orca</b> and the <b>polar bear</b>.</p>
       <ul><li><b>Steer</b> with the mouse, by dragging a finger anywhere, or with the arrow keys.</li>
-      <li>Seeds, berries and mushrooms make you grow. Every creature at least one step <b>below</b> you is food too, and worth a lot more. Now and then a <b>golden berry</b> appears: look for it on the map.</li>
-      <li>Everything <b>above</b> you eats you: a red ring with an <b>!</b>. What you can eat has a dashed ring. Arrows at the edge show who is hunting you.</li>
+      <li>Seeds, berries and mushrooms make you grow. Every creature at least one step <b>below</b> you is food too, and worth a lot more. Now and then a <b>golden berry</b> appears: follow the gold arrow or look for it on the map.</li>
+      <li>Everything <b>above</b> you eats you: a red ring with an <b>!</b>. What you can eat has a dashed ring. Red arrows at the edge show who is hunting you.</li>
       <li><b>Dash</b> (Space) for a quick burst of speed. Creatures that run away for long get tired: that is your chance.</li>
       <li>Your <b>energy</b> runs down, faster the bigger you are. A sip from a pond helps a little. Starve too long and you shrink back a step.</li>
       <li>Small creatures (up to the mouse) <b>hide</b> in tall grass; the fox and the owl see them anyway. Ponds slow down everyone who can't swim or fly.</li>
       <li>Around the garden lie a <b>sea</b>, a <b>snowfield</b> and a <b>desert</b>, each with its own animals. Away from home you dry out, get cold or too hot: watch the climate meter and go back in time.</li>
       <li>When you grow, you often <b>choose</b> your next animal (1, 2, 3 or tap it). Each choice brings a different power and habitat.</li>
-      <li>The round ends when you are eaten or when the time is up. Your score is how much you have grown. In the <b>levels</b> you play for a goal.</li>
+      <li>Something only <b>one step</b> bigger needs two bites: after the first you are wounded and get away for a moment. Wounds heal when you are left alone. Bigger steps eat you in one bite.</li>
+      <li>Sneak up <b>behind</b> an animal one or two steps bigger and bite its <b>tail</b>: it can't bite back from there. Bite until its health bar is empty and it falls.</li>
+      <li>Wherever a creature is eaten, <b>meat</b> stays behind for a while: easy food for whoever comes by.</li>
+      <li>Eaten? You come back as a smaller animal as long as you have <b>lives</b> left (three; one in the levels). The round ends when your lives are gone or the time is up. Your score is the most you have grown. In the <b>levels</b> you play for a goal.</li>
       <li>Every animal has its own <b>power</b> (E, right-click or the yellow button) and a talent. Powers last a few seconds at most, then need to recharge:</li></ul>`,
     `<p>Je begint als piepkleine <b>mier</b> in een grote tuin. Eet, groei en klim omhoog in een voedselketen van 31 dieren. Bovenaan staan de <b>beer</b>, de <b>orca</b> en de <b>ijsbeer</b>.</p>
       <ul><li><b>Sturen</b> doe je met de muis, door ergens met een vinger te slepen, of met de pijltjes.</li>
-      <li>Zaadjes, bessen en paddenstoelen laten je groeien. Elk beestje dat minstens één stap <b>onder</b> je staat is ook eten, en veel meer waard. Af en toe verschijnt er een <b>gouden bes</b>: zoek hem op de kaart.</li>
-      <li>Alles <b>boven</b> je eet jou op: een rode ring met een <b>!</b>. Wat jij kunt eten heeft een gestippelde ring. Pijlen aan de rand tonen wie op je jaagt.</li>
+      <li>Zaadjes, bessen en paddenstoelen laten je groeien. Elk beestje dat minstens één stap <b>onder</b> je staat is ook eten, en veel meer waard. Af en toe verschijnt er een <b>gouden bes</b>: volg de gouden pijl of zoek hem op de kaart.</li>
+      <li>Alles <b>boven</b> je eet jou op: een rode ring met een <b>!</b>. Wat jij kunt eten heeft een gestippelde ring. Rode pijlen aan de rand tonen wie op je jaagt.</li>
       <li><b>Sprint</b> (spatie) voor een korte uitbarsting van snelheid. Beestjes die lang vluchten raken moe: dat is je kans.</li>
       <li>Je <b>energie</b> raakt op, sneller naarmate je groter bent. Een slokje uit een vijver helpt een beetje. Te lang honger en je krimpt een stap terug.</li>
       <li>Kleine beestjes (tot en met de muis) <b>verstoppen</b> zich in hoog gras; de vos en de uil zien ze toch. Vijvers vertragen iedereen die niet kan zwemmen of vliegen.</li>
       <li>Rond de tuin liggen een <b>zee</b>, een <b>sneeuwveld</b> en een <b>woestijn</b>, elk met eigen dieren. Buiten je eigen gebied droog je uit, krijg je het koud of te heet: let op de klimaatmeter en ga op tijd terug.</li>
       <li>Als je groeit, <b>kies</b> je vaak zelf je volgende dier (1, 2, 3 of tik erop). Elke keuze geeft een andere kracht en een ander gebied.</li>
-      <li>De ronde is voorbij als je wordt opgegeten of als de tijd om is. Je score is hoeveel je bent gegroeid. In de <b>levels</b> speel je voor een doel.</li>
+      <li>Iets dat maar <b>één stap</b> groter is, heeft twee happen nodig: na de eerste ben je gewond en kom je even weg. Wonden genezen als je met rust gelaten wordt. Grotere stappen eten je in één hap op.</li>
+      <li>Sluip <b>achter</b> een dier dat één of twee stappen groter is en bijt in zijn <b>staart</b>: van daar kan het niet terugbijten. Bijt tot zijn gezondheidsbalk leeg is en hij valt.</li>
+      <li>Waar een beestje is opgegeten, blijft een tijdje <b>vlees</b> liggen: makkelijk eten voor wie langskomt.</li>
+      <li>Opgegeten? Dan kom je terug als kleiner dier, zolang je nog <b>levens</b> hebt (drie; één in de levels). De ronde is voorbij als je levens op zijn of als de tijd om is. Je score is hoeveel je het meest bent gegroeid. In de <b>levels</b> speel je voor een doel.</li>
       <li>Elk dier heeft een eigen <b>kracht</b> (E, rechtermuisknop of de gele knop) en een talent. Een kracht duurt hooguit een paar seconden en moet daarna weer opladen:</li></ul>`) +
       '<ol>' + SP.map((a, k) => `<li><b>${a.name}</b> · ${POW[k].name}: ${POW[k].desc} <i>${POW[k].talent}</i></li>`).join('') + '</ol>',
     achievements: [
@@ -1082,6 +1150,7 @@
       { id: 'swoop', name: T('Triple Swoop', 'Drie in één duik'), desc: T('Grab 3 creatures in one swoop.', 'Grijp 3 beestjes in één duikvlucht.'), icon: 'bolt', test: (e) => e.data && e.data.swoop >= 3 },
       { id: 'escape', name: T('Not on the Menu', 'Niet op het menu'), desc: T('Escape a bite with bad taste, a sting, venom, spikes or your tail.', 'Ontsnap aan een beet met een vieze smaak, een angel, gif, stekels of je staart.'), icon: 'shield', test: (e) => e.data && e.data.saves >= 1 },
       { id: 'roar', name: T('Thunder Roar', 'Donderbrul'), desc: T('Freeze 5 creatures with one roar.', 'Laat 5 beestjes bevriezen met één brul.'), icon: 'flame', test: (e) => e.data && e.data.roar >= 5 },
+      { id: 'tail', name: T('Giant Slayer', 'Reuzendoder'), desc: T('Take down a bigger animal by biting its tail.', 'Vel een groter dier door in zijn staart te bijten.'), icon: 'target', test: (e) => e.data && e.data.kos >= 1 },
       { id: 'pounce', name: T('Pounce Master', 'Springkampioen'), desc: T('Catch 5 creatures with a pounce in one round.', 'Vang 5 beestjes met een besprong in één ronde.'), icon: 'target', test: (e) => e.data && e.data.pounce >= 5 },
     ],
 
@@ -1097,7 +1166,7 @@
       const rm = () => App.reducedMotion();
 
       const W = World({
-        seed: ctx.rng.int(2 ** 30), size: ctx.tune('world'), diff, start, autoPick: false,
+        seed: ctx.rng.int(2 ** 30), size: ctx.tune('world'), diff, start, autoPick: false, lives: isLevel ? 1 : ctx.tune('lives'),
         tune: (k) => (k === 'crowd' && isLevel ? +ctx.option('crowd', 90) : ctx.tune(k)),
       });
       const me = W.me;
@@ -1239,7 +1308,7 @@
       function end(why) {
         if (ended) return;
         ended = true;
-        const score = Math.round(me.xp), survived = why !== 'eaten', met = isLevel && survived && goalMet();
+        const score = Math.round(W.topXp), alive = why !== 'eaten', survived = alive && W.deaths === 0, met = isLevel && alive && goalMet();
         if (why === 'eaten') { banner(T(`Eaten by ${aName(W.eatenBy.k)}`, `Opgegeten door een ${low(W.eatenBy.k)}`), W.eatenBy.name || ''); ctx.sfx.bad(); ctx.vibrate([30, 40, 30]); }
         else if (why === 'goal') { banner(T('Goal reached!', 'Doel gehaald!'), ''); ctx.sfx.good(); }
         else { banner(T('Time is up!', 'De tijd is om!'), T(`You made it as ${aName(me.k)}`, `Je hebt het gehaald als ${low(me.k)}`)); ctx.sfx.good(); }
@@ -1251,12 +1320,13 @@
           else if (best && score > best) title = T('New best', 'Nieuw record');
           else title = why === 'eaten' ? T('Eaten!', 'Opgegeten!') : me.t === TOP ? T('Top of the chain!', 'Top van de keten!') : T('You survived!', 'Je hebt het overleefd!');
           ctx.finish({
-            win: isLevel ? met : survived, score, title,
+            win: isLevel ? met : alive, score, title,
             text: T(`You grew into ${aName(W.peakK)} and ate ${W.kills} ${W.kills === 1 ? 'creature' : 'creatures'}.`,
               `Je groeide uit tot ${low(W.peakK)} en at ${W.kills} ${W.kills === 1 ? 'beestje' : 'beestjes'}.`),
             stats: [['Score', fmt(score)], [T('Biggest animal', 'Grootste dier'), SP[W.peakK].name], [T('Creatures eaten', 'Beestjes gegeten'), String(W.kills)],
-              [T('Place', 'Plek'), survived ? `${rank.place} / ${rank.n}` : '–'], [T('Time', 'Tijd'), mmss(W.time)]],
-            data: { peak: W.peak, tier: me.t, kills: W.kills, survived, time: Math.round(W.time), powers: bits(W.powers), tongue: W.tongue, swoop: W.swoop, roar: W.roar, pounce: W.pounce, been: W.been, homes: W.homes, saves: W.saves, goalMet: met, left: Math.max(0, (LEN - W.time) / LEN) },
+              [T('Place', 'Plek'), alive ? `${rank.place} / ${rank.n}` : '–'], [T('Time', 'Tijd'), mmss(W.time)]]
+              .concat(W.lives > 1 ? [[T('Lives lost', 'Levens kwijt'), `${W.deaths} / ${W.lives}`]] : []),
+            data: { peak: W.peak, tier: me.t, kills: W.kills, survived, time: Math.round(W.time), powers: bits(W.powers), tongue: W.tongue, swoop: W.swoop, roar: W.roar, pounce: W.pounce, been: W.been, homes: W.homes, saves: W.saves, kos: W.kos, deaths: W.deaths, goalMet: met, left: Math.max(0, (LEN - W.time) / LEN) },
           });
         }, 1600);
       }
@@ -1273,7 +1343,8 @@
         }
       }
       const near = (x, y) => Math.abs(x - me.x) < VW / camS && Math.abs(y - me.y) < VH / camS;
-      const POW_TONE = { scent: 520, yuck: 300, sting: 940, shell: 200, web: 640, burrow: 170, tongue: 880, camo: 420, screech: 1250, spikes: 260, strike: 600, leap: 560, pounce: 680, swoop: 740, charge: 230, roar: 110 };
+      const POW_TONE = { scent: 520, yuck: 300, sting: 940, shell: 200, web: 640, burrow: 170, tongue: 880, camo: 420, screech: 1250, spikes: 260, strike: 600, leap: 560, pounce: 680, swoop: 740, charge: 230, roar: 110,
+        flick: 820, pinch: 700, ink: 240, dive: 190, frenzy: 330, breach: 150, tunnel: 280, slide: 460, dance: 600, tusk: 140, sniff: 760, dart: 1040, dig: 210, soar: 660, spit: 360 };
       function events() {
         for (const e of W.ev) {
           const c = e.c || e.big;
@@ -1366,11 +1437,41 @@
               pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: '+' + e.xp, life: 1, big: true });
               break;
             case 'golden':
-              banner(T('A golden berry!', 'Een gouden bes!'), T('Look for the gold dot on the map', 'Zoek de gouden stip op de kaart'));
+              banner(T('A golden berry!', 'Een gouden bes!'), T('Follow the gold arrow', 'Volg de gouden pijl'));
               ctx.tone(988, 0.1, 'sine', 0.04); ctx.timeout(() => ctx.tone(1319, 0.14, 'sine', 0.04), 100);
               break;
             case 'dash':
               ctx.tone(380, 0.08, 'triangle', 0.035);
+              break;
+            case 'wound':
+              if (near(e.small.x, e.small.y)) burst(e.small.x, e.small.y, 7, ['#D6453D', '#FBF6EA'], 130);
+              if (e.small.me) { pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: T('Bitten! Run!', 'Gebeten! Wegwezen!'), life: 1.2, big: true }); shake = 7; ctx.tone(170, 0.14, 'sawtooth', 0.04); ctx.vibrate(20); }
+              else if (e.big.me) { pops.push({ x: e.small.x, y: e.small.y - 20, text: T('Bite again!', 'Nog een hap!'), life: 1, big: true }); ctx.tone(260, 0.08, 'square', 0.035); }
+              break;
+            case 'nip':
+              if (near(e.x.x, e.x.y)) burst(e.x.x, e.x.y, 6, ['#D6453D', '#FBF6EA'], 120);
+              if (c.me) { pops.push({ x: e.x.x, y: e.x.y - W.R(e.x) - 12, text: '−' + e.dmg, life: 0.9, big: true }); ctx.tone(540, 0.07, 'square', 0.035); }
+              break;
+            case 'ko':
+              if (near(e.x.x, e.x.y)) { burst(e.x.x, e.x.y, 22, [SP[e.x.k].col, '#FBF6EA', '#D6453D'], 220); rings.push({ x: e.x.x, y: e.x.y, r: W.R(e.x), max: W.R(e.x) * 3, life: 0.5, col: '#D6453D', w: 4 }); }
+              if (c.me) {
+                pops.push({ x: e.x.x, y: e.x.y, text: '+' + e.xp, life: 1, big: true });
+                banner(T(`You took down ${aName(e.x.k)}!`, `Je hebt een ${low(e.x.k)} geveld!`), T('Bitten in the tail until it fell', 'In de staart gebeten tot hij viel'));
+                [392, 523, 659].forEach((fq, i) => ctx.timeout(() => ctx.tone(fq, 0.1, 'square', 0.04), i * 70));
+                shake = 8;
+              }
+              break;
+            case 'down':
+              banner(T(`Eaten by ${aName(e.by.k)}`, `Opgegeten door een ${low(e.by.k)}`),
+                e.left === 1 ? T('Last life · back in 2 s', 'Laatste leven · over 2 s terug') : T(`${e.left} lives left · back in 2 s`, `Nog ${e.left} levens · over 2 s terug`));
+              burst(me.x, me.y, 20, [SP[me.k].col, '#FBF6EA'], 200);
+              ctx.sfx.bad(); ctx.vibrate([30, 40, 30]);
+              break;
+            case 'respawn':
+              camX = me.x; camY = me.y;
+              rings.push({ x: me.x, y: me.y, r: W.R(me), max: W.R(me) * 4, life: 0.6 });
+              banner(T(`Back as ${aName(me.k)}`, `Terug als ${low(me.k)}`), T('Grow back up!', 'Groei weer op!'));
+              [392, 523, 659].forEach((fq, i) => ctx.timeout(() => ctx.tone(fq, 0.1, 'triangle', 0.045), i * 80));
               break;
             case 'end':
               burst(me.x, me.y, 20, [SP[me.k].col, '#FBF6EA'], 200);
@@ -1381,13 +1482,24 @@
       }
 
       /* ---------- the loop ---------- */
-      let shownLeft = -1, shownXp = -1, shownGoal = '', lastCd = -1, lastDcd = -1, lastAct = '', pickLeft = -1;
+      let shownLeft = -1, shownXp = -1, shownGoal = '', lastCd = -1, lastDcd = -1, lastAct = '', pickLeft = -1, hunters = 0, warned = -9;
+      /** A low warning (at most every 4 s) when one more creature starts hunting you. */
+      function watchHunters() {
+        let n = 0;
+        for (const c of W.all) if (c.alive && !c.me && c.goal === me && c.mode === 'chase') n++;
+        if (n > hunters && me.alive && !W.over && W.time - warned > 4) {
+          warned = W.time;
+          ctx.tone(196, 0.12, 'sawtooth', 0.03); ctx.timeout(() => ctx.tone(156, 0.16, 'sawtooth', 0.03), 110);
+          pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: T('Hunted!', 'Opgejaagd!'), life: 1.1, big: true });
+        }
+        hunters = n;
+      }
       /** How long the power that is on right now lasts. */
       const FIELD = { scent: 'scent', yuck: 'yuck', sting: 'sting', shell: 'shell', burrow: 'burrow', camo: 'camo', spikes: 'spikes', strike: 'strike', leap: 'air', swoop: 'air', charge: 'charge',
         flick: 'air', ink: null, dive: 'burrow', frenzy: 'frenzy', breach: 'air', tunnel: 'burrow', slide: 'slide', dance: 'dance', sniff: 'sniff', dig: 'dig', soar: 'air' };
       function activeLeft(c) {
         const key = POW[c.k].key;
-        if (key === 'ink') { const q = W.clouds[W.clouds.length - 1]; return q && q.max ? Math.max(0, q.life) : 0; }
+        if (key === 'ink') { const q = W.clouds.findLast((x) => x.by === c); return q ? Math.max(0, q.life) : 0; }
         const f = FIELD[key];
         return f ? Math.max(0, c[f] || 0) : 0;
       }
@@ -1433,6 +1545,7 @@
             if (i === 0) { wantDash = false; wantPower = false; }
           }
           events();
+          watchHunters();
           if (!ended) {
             if (W.over) end('eaten');
             else if (isLevel && goal !== 'survive' && goalMet()) end('goal');
@@ -1440,7 +1553,7 @@
           }
           const left = Math.ceil(LEN - W.time);
           if (left !== shownLeft) { shownLeft = left; bar.set('t', mmss(left)); }
-          const xp = Math.round(me.xp);
+          const xp = Math.round(W.topXp);
           if (xp !== shownXp) { shownXp = xp; bar.set('s', fmt(xp)); if (!isLevel && best && xp > best) bar.set('b', fmt(xp)); }
           if (isLevel) { const gv = goalValue(); if (gv !== shownGoal) { shownGoal = gv; bar.set('g', gv); } }
           showAnimal();
@@ -1945,7 +2058,10 @@
         g.save(); g.translate(p.x, p.y); g.scale(s, s);
         g.lineJoin = 'round';
         const b = p.k < 3 ? W.biome(p.x, p.y) : 'land';
-        if (p.k === GRUB) { // a dug-up grub
+        if (p.k === MEAT) { // a piece of meat with a bone
+          g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 4.6; line(2, -1, 8, -5); g.strokeStyle = '#FBF6EA'; g.lineWidth = 2.6; line(2, -1, 8, -5);
+          ell(-1, 1, 6, 4.6); fillStroke('#C8553D', 1.4); g.fillStyle = 'rgba(255,255,255,.45)'; circle(-3, -0.5, 1.4); g.fill();
+        } else if (p.k === GRUB) { // a dug-up grub
           g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 7.5; g.beginPath(); g.arc(0, 0, 4, 0.3, Math.PI * 1.6); g.stroke();
           g.strokeStyle = '#F2E3C6'; g.lineWidth = 5; g.stroke();
           g.fillStyle = '#B5702A'; circle(Math.cos(0.3) * 4, Math.sin(0.3) * 4, 2.4); g.fill();
@@ -2140,6 +2256,12 @@
         g.lineWidth = size / 3.6; g.strokeStyle = INK; g.strokeText(c.name, c.x, y);
         g.fillStyle = col; g.fillText(c.name, c.x, y);
         g.globalAlpha = 1;
+        if (c.hp < 100) { // a health bar while wounded
+          const w = Math.max(24 / s, W.R(c) * 1.6), hh = 5 / s, bx = c.x - w / 2, by = y + 3 / s;
+          g.fillStyle = 'rgba(35,31,42,.75)'; g.fillRect(bx, by, w, hh);
+          g.fillStyle = c.hp > 50 ? '#6CCB7A' : c.hp > 25 ? '#F2C641' : '#D6453D'; g.fillRect(bx, by, (w * Math.max(0, c.hp)) / 100, hh);
+          g.strokeStyle = INK; g.lineWidth = 1 / s; g.strokeRect(bx, by, w, hh);
+        }
       }
       function text(s, x, y, size, fill) {
         g.font = `800 ${size}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
@@ -2180,13 +2302,14 @@
           if (climate) meter(bx + ew + 8, by - 22, ew, climate[0], climate[1], climate[2], 16);
           g.font = '800 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
           g.lineWidth = 3; g.strokeStyle = INK; g.fillStyle = '#FBF6EA';
-          const sc = `${fmt(me.xp)} xp`;
+          const sc = `${fmt(me.xp)} xp` + (W.lives > 1 ? '   ' + '♥'.repeat(Math.max(0, W.lives - W.deaths)) + '♡'.repeat(Math.min(W.lives, W.deaths)) : '');
           g.strokeText(sc, VW / 2, by - 30); g.fillText(sc, VW / 2, by - 30);
         } else {
           const w = Math.min(230, VW * 0.48);
           meter(10, 10, w, next ? `${SP[me.k].name} → ${nextText}` : SP[me.k].name, fr, '#F2C641');
           meter(10, 31, w, T('Energy', 'Energie') + (hungry ? ' !' : ''), W.energy / 100, hungry ? '#D6453D' : '#6CCB7A');
           if (climate) meter(10, 52, w, climate[0], climate[1], climate[2]);
+          if (W.lives > 1) text('♥'.repeat(Math.max(0, W.lives - W.deaths)) + '♡'.repeat(Math.min(W.lives, W.deaths)), 10 + w / 2, climate ? 86 : 65, 13, '#F2C641');
         }
         // the ranking
         if (VW >= 330) {
@@ -2233,6 +2356,20 @@
           g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, -9); g.lineTo(-4, 0); g.lineTo(-8, 9); g.closePath();
           g.fillStyle = '#D6453D'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke();
           g.restore();
+        }
+        // the golden berry, from beyond the edge of the screen
+        if (W.golden && me.alive) {
+          const p = W.golden, sx = (p.x - camX) * camS, sy = (p.y - camY) * camS;
+          if (Math.abs(sx) > VW / 2 - 10 || Math.abs(sy) > VH / 2 - 10) {
+            const ex = VW / 2 + clamp(sx, -VW / 2 + 30, VW / 2 - 30), ey = VH / 2 + clamp(sy, -VH / 2 + 30, VH / 2 - 30);
+            const b = rm() ? 1 : 0.9 + Math.abs(Math.sin(W.time * 4)) * 0.2;
+            g.save(); g.translate(ex, ey); g.scale(b, b);
+            circle(0, 0, 8); g.fillStyle = '#F2C641'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke();
+            g.rotate(Math.atan2(sy, sx));
+            g.beginPath(); g.moveTo(22, 0); g.lineTo(12, -6); g.lineTo(12, 6); g.closePath();
+            g.fill(); g.stroke();
+            g.restore();
+          }
         }
         if (ban.t > 0) {
           g.globalAlpha = Math.min(1, ban.t * 2);

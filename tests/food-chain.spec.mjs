@@ -407,6 +407,65 @@ test('growing: enough XP makes you the next animal, with full energy', async ({ 
   expect(r).toEqual({ t: 1, peak: 1, energy: 100, ev: true }); // with no choice asked, the one at home is picked
 });
 
+test('starving: you shrink back a step, and the old power stops', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me } = __home(13, 0); // an owl, swooping
+    W.power(me);
+    const up = me.air > 0;
+    W.energy = 0; W.starve = 12.5;
+    W.step(1 / 60, {});
+    return { up, t: me.t, air: me.air, shrinks: W.shrinks, ev: W.ev.some((e) => e.k === 'shrink') };
+  });
+  expect(r).toEqual({ up: true, t: 12, air: 0, shrinks: 1, ev: true });
+});
+
+test('health: one step bigger needs two bites, and wounds heal', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me, others } = __mk(3, 1); // a beetle and a spider
+    const spider = __put(others[0], 4, me.x + 20, me.y);
+    const first = W.bite(spider, me, 'bite');
+    const hp = me.hp;
+    spider.stun = 99;
+    for (let i = 0; i < 160; i++) { W.energy = 100; W.step(0.05, {}); } // 8 s left alone
+    const healed = me.hp;
+    me.hp = 40;
+    const second = W.bite(spider, me, 'bite');
+    return { first, hp, healed, second, over: W.over, meat: W.plants.some((p) => p.k === 5) };
+  });
+  expect(r).toEqual({ first: false, hp: 45, healed: 100, second: true, over: true, meat: true });
+});
+
+test('tail bite: you bite something bigger from behind until it falls', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me, others } = __mk(5, 1); // a mouse and a frog
+    const frog = __put(others[0], 6, me.x + 22, me.y);
+    frog.a = 0; // facing away from you
+    W.step(1 / 60, {});
+    const hp = frog.hp, alive = me.alive;
+    frog.hp = 10; me.nip = 0; me.x = frog.x - 22; me.y = frog.y; me.vx = me.vy = 0;
+    const xp = me.xp;
+    W.step(1 / 60, {});
+    return { hp, alive, down: !frog.alive, kos: W.kos, kills: W.kills, grew: me.xp > xp, meat: W.plants.some((p) => p.k === 5) };
+  });
+  expect(r).toEqual({ hp: 75, alive: true, down: true, kos: 1, kills: 1, grew: true, meat: true });
+});
+
+test('lives: eaten with a life left, you come back smaller', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const W = new App.foodChain.World({ seed: 7, diff: 'normal', start: 6, lives: 2, golden: false, tune: (k) => ({ crowd: 1, plants: 0 })[k] ?? null });
+    W.grace = 0;
+    const me = W.me, bear = __put(W.all.find((c) => !c.me), 15, me.x + 20, me.y);
+    const eaten = W.bite(bear, me, 'bite');
+    const down = !me.alive && !W.over;
+    for (let i = 0; i < 44; i++) W.step(0.05, {});
+    const back = { alive: me.alive, t: me.t, deaths: W.deaths, far: Math.hypot(me.x - bear.x, me.y - bear.y) > 500 };
+    W.grace = 0; me.x = bear.x - 20; me.y = bear.y;
+    W.bite(bear, me, 'bite');
+    return { eaten, down, back, over: W.over };
+  });
+  expect(r).toEqual({ eaten: true, down: true, back: { alive: true, t: 3, deaths: 1, far: true }, over: true });
+});
+
 test('a round in the page: E uses the power, and the round ends when time is up', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(`./#/${ID}`);
