@@ -47,11 +47,37 @@
     { id: 'badger', name: T('Badger', 'Das'), r: 45, xp: 1855, col: '#6B6670' },
     { id: 'bear', name: T('Bear', 'Beer'), r: 52, xp: 2175, col: '#7A5236' },
   ];
-  SP.forEach((s, k) => { s.v = 172 - k * 1.6; }); // the bigger, the slower
-  const TOP = SP.length - 1;
+  /* The land animals above are the main chain: their place in the list is their size step (tier). The sea, the snow and
+     the sand have animals of their own, at some of the same steps: when you grow you choose which one you become. */
+  const TIER_XP = SP.map((s) => s.xp); // what you need to reach each step
+  SP.forEach((s, k) => { s.t = k; s.home = ['land']; });
+  SP.push(
+    { id: 'shrimp', name: T('Shrimp', 'Garnaal'), t: 1, r: 11, col: '#F29A8A', home: ['sea'] },
+    { id: 'crab', name: T('Crab', 'Krab'), t: 4, r: 17, col: '#D9573B', home: ['sea', 'sand'] },
+    { id: 'squid', name: T('Squid', 'Inktvis'), t: 7, r: 25, col: '#C96FA0', home: ['sea'] },
+    { id: 'turtle', name: T('Turtle', 'Schildpad'), t: 9, r: 30, col: '#5E8A4A', home: ['sea', 'sand'] },
+    { id: 'shark', name: T('Shark', 'Haai'), t: 12, r: 39, col: '#7C8C99', home: ['sea'] },
+    { id: 'orca', name: T('Orca', 'Orka'), t: 15, r: 54, col: '#2A2730', home: ['sea'] },
+    { id: 'lemming', name: T('Lemming', 'Lemming'), t: 3, r: 14, col: '#A0714A', home: ['snow'] },
+    { id: 'penguin', name: T('Penguin', 'Pinguïn'), t: 6, r: 22, col: '#2F2C36', home: ['snow', 'sea'] },
+    { id: 'stoat', name: T('Stoat', 'Hermelijn'), t: 9, r: 29, col: '#F2EFE8', home: ['snow', 'land'] },
+    { id: 'walrus', name: T('Walrus', 'Walrus'), t: 13, r: 45, col: '#9C6B4E', home: ['snow', 'sea'] },
+    { id: 'polarbear', name: T('Polar bear', 'IJsbeer'), t: 15, r: 52, col: '#F4F1EA', home: ['snow', 'sea'] },
+    { id: 'scorpion', name: T('Scorpion', 'Schorpioen'), t: 4, r: 17, col: '#B5762E', home: ['sand'] },
+    { id: 'meerkat', name: T('Meerkat', 'Stokstaartje'), t: 7, r: 24, col: '#C9A06A', home: ['sand'] },
+    { id: 'vulture', name: T('Vulture', 'Gier'), t: 10, r: 32, col: '#4A3A34', home: ['sand', 'land'] },
+    { id: 'camel', name: T('Camel', 'Kameel'), t: 12, r: 40, col: '#D2A35E', home: ['sand', 'land'] },
+  );
+  SP.forEach((s) => { s.v = 172 - s.t * 1.6; }); // the bigger, the slower
+  const TOP = TIER_XP.length - 1;
   const ANT = 0, LADYBIRD = 1, BEE = 2, BEETLE = 3, SPIDER = 4, MOUSE = 5, FROG = 6, LIZARD = 7, BAT = 8, HEDGEHOG = 9,
     SNAKE = 10, RABBIT = 11, FOX = 12, OWL = 13, BADGER = 14, BEAR = 15;
-  const FLIERS = [LADYBIRD, BEE, BAT, OWL], SWIMMERS = [FROG, SNAKE], SEERS = [FOX, OWL];
+  const SHRIMP = 16, /* crab 17 */ SQUID = 18, TURTLE = 19, SHARK = 20, ORCA = 21, LEMMING = 22, PENGUIN = 23, STOAT = 24,
+    WALRUS = 25, POLAR = 26, SCORPION = 27, MEERKAT = 28, VULTURE = 29, CAMEL = 30;
+  const FLIERS = [LADYBIRD, BEE, BAT, OWL, VULTURE], SWIMMERS = [FROG, SNAKE, PENGUIN, WALRUS, POLAR, TURTLE];
+  const SEERS = [FOX, OWL, SHARK], THICK = [BADGER, SCORPION], BIGPAWS = [BEAR, ORCA, POLAR];
+  const HUNGRY_LESS = [HEDGEHOG, TURTLE, CAMEL], QUICK_DASH = [BEETLE, LEMMING], PLANT_LOVERS = [ANT, SHRIMP];
+  const BIOMES = { land: T('the garden', 'de tuin'), sea: T('the sea', 'de zee'), snow: T('the snow', 'de sneeuw'), sand: T('the desert', 'de woestijn') };
   /* Every animal's power (cd: cooldown in s, dur: how long it lasts) and its talent. */
   const POW = [
     { key: 'scent', cd: 10, dur: 6, name: T('Scent trail', 'Geurspoor'), icon: 'M5 18c3-1 3-5 6-6s4-5 8-6',
@@ -66,8 +92,8 @@
     { key: 'shell', cd: 11, dur: 3, name: T('Shell', 'Schild'), icon: 'M4 15a8 8 0 0 1 16 0z M12 7v8 M3 15h18',
       desc: T('Pull in under your shell: for 3 s nothing can eat you, and whatever bumps into you bounces off.', 'Trek je terug onder je schild: 3 s kan niets je opeten, en wat tegen je aan botst kaatst terug.'),
       talent: T('Your dash recharges faster.', 'Je sprint laadt sneller op.') },
-    { key: 'web', cd: 7, dur: 7, name: T('Web', 'Web'), icon: 'M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4 M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10',
-      desc: T('Throw a sticky web ahead of you. Everything in it crawls, except spiders.', 'Gooi een plakkerig web voor je uit. Alles erin kruipt, behalve spinnen.'),
+    { key: 'web', cd: 7, dur: 6, name: T('Web', 'Web'), icon: 'M12 3v18 M3 12h18 M5.6 5.6l12.8 12.8 M18.4 5.6L5.6 18.4 M12 7a5 5 0 1 1 0 10a5 5 0 1 1 0-10',
+      desc: T('Throw a sticky web ahead of you. For 6 s everything in it crawls, except spiders.', 'Gooi een plakkerig web voor je uit. 6 s lang kruipt alles erin, behalve spinnen.'),
       talent: T('Walks over webs at full speed.', 'Loopt op volle snelheid over webben.') },
     { key: 'burrow', cd: 10, dur: 3, name: T('Burrow', 'Ingraven'), icon: 'M3 17h18 M6 17c0-4 3-6 6-6s6 2 6 6 M10 8l2-3 2 3',
       desc: T('Dig in for 3 s: nothing can see or eat you, and you can still crawl on. You can\'t eat while you are underground.', 'Graaf je 3 s in: niets kan je zien of opeten, en je kruipt gewoon verder. Onder de grond kun je niet eten.'),
@@ -102,16 +128,65 @@
     { key: 'roar', cd: 10, dur: 0, name: T('Roar', 'Brul'), icon: 'M4 9v6h4l5 4V5L8 9z M16 9a4 4 0 0 1 0 6 M19 6a8 8 0 0 1 0 12',
       desc: T('A thundering roar: everything smaller around you freezes for 1.6 s.', 'Een donderende brul: alles wat kleiner is om je heen bevriest 1,6 s.'),
       talent: T('Big paws: bites from further away.', 'Grote klauwen: bijt van verder weg.') },
+    // the sea
+    { key: 'flick', cd: 5, dur: 0.3, name: T('Tail flick', 'Staartslag'), icon: 'M20 12H8 M12 7l-5 5 5 5 M4 6v12',
+      desc: T('One flick of your tail and you shoot backwards, out of reach.', 'Eén slag met je staart en je schiet achteruit, buiten bereik.'),
+      talent: T('Plankton and seaweed give you 50% more.', 'Plankton en zeewier leveren je 50% meer op.') },
+    { key: 'pinch', cd: 5, dur: 0, name: T('Pinch', 'Knijp'), icon: 'M5 8a4 4 0 0 1 6 0l-3 3z M19 8a4 4 0 0 0-6 0l3 3z M8 11l4 8 4-8',
+      desc: T('Snap your claws: what is in front of you and not more than one step bigger is held for 2 s. Smaller things you eat.', 'Knijp met je scharen: wat voor je zit en hooguit één stap groter is, zit 2 s vast. Kleinere dingen eet je op.'),
+      talent: T('At home in the sea and on the sand.', 'Thuis in de zee en op het zand.') },
+    { key: 'ink', cd: 10, dur: 4, name: T('Ink cloud', 'Inktwolk'), icon: 'M7 15a4 4 0 1 1 3-7a5 5 0 0 1 9 3a3 3 0 0 1-1 6H8a3 3 0 0 1-1-2z',
+      desc: T('Squirt a cloud of ink: for 4 s everything inside it is hidden, and hunters lose you.', 'Spuit een inktwolk: 4 s lang is alles erin onzichtbaar, en jagers raken je kwijt.'),
+      talent: T('The fastest swimmer of its size.', 'De snelste zwemmer van zijn formaat.') },
+    { key: 'dive', cd: 10, dur: 3.5, name: T('Deep dive', 'Diepe duik'), icon: 'M3 7h18 M12 7v12 M8 15l4 4 4-4',
+      desc: T('Dive deep for 3.5 s: nothing can see or bite you. You can\'t eat down there.', 'Duik 3,5 s diep weg: niets kan je zien of bijten. Daar beneden kun je niet eten.'),
+      talent: T('At home in the sea and on the sand, and gets hungry more slowly.', 'Thuis in de zee en op het zand, en krijgt minder snel honger.') },
+    { key: 'frenzy', cd: 10, dur: 3, name: T('Frenzy', 'Vreetlust'), icon: 'M3 14l3-4 3 4 3-4 3 4 3-4 3 4',
+      desc: T('A 3 s feeding frenzy: faster, and you bite from further away.', '3 s vreetlust: sneller, en je bijt van verder weg.'),
+      talent: T('Smells blood: sees creatures hiding in ink and grass.', 'Ruikt bloed: ziet beestjes die zich in inkt en gras verstoppen.') },
+    { key: 'breach', cd: 8, dur: 1.2, name: T('Breach', 'Uit het water'), icon: 'M3 18c3 0 3-2 6-2s3 2 6 2 3-2 6-2 M8 13c1-5 7-8 10-6',
+      desc: T('Leap out of the water and crash down: you grab everything you can eat around you, and the rest is dazed.', 'Spring uit het water en plons neer: je grijpt alles om je heen dat je kunt eten, en de rest raakt versuft.'),
+      talent: T('The biggest of the sea: bites from further away.', 'De grootste van de zee: bijt van verder weg.') },
+    // the snow
+    { key: 'tunnel', cd: 7, dur: 0.7, name: T('Snow tunnel', 'Sneeuwtunnel'), icon: 'M3 17h18 M5 17c0-3 2-5 4-5 M15 12c2 0 4 2 4 5 M9 12h6',
+      desc: T('Dig under the snow and pop up a good way ahead. Under the snow nothing can catch you.', 'Graaf onder de sneeuw door en kom een flink stuk verderop boven. Onder de sneeuw kan niets je pakken.'),
+      talent: T('Small and quick: your dash recharges faster.', 'Klein en vlug: je sprint laadt sneller op.') },
+    { key: 'slide', cd: 8, dur: 2, name: T('Belly slide', 'Buikglijden'), icon: 'M3 16c5 2 13 2 18-2 M6 12h8a3 3 0 0 0 0-6',
+      desc: T('Slide on your belly for 2 s: very fast on snow and in water, but hard to steer.', 'Glij 2 s op je buik: heel snel op sneeuw en in water, maar lastig te sturen.'),
+      talent: T('Swims fast in the sea.', 'Zwemt snel in de zee.') },
+    { key: 'dance', cd: 10, dur: 3, name: T('Hypnotic dance', 'Hypnotiserende dans'), icon: 'M12 3a9 9 0 1 0 9 9 M12 7a5 5 0 1 0 5 5 M12 11a1 1 0 1 0 1 1',
+      desc: T('Dance for 3 s: smaller creatures around you stare and walk right up to you.', 'Dans 3 s: kleinere beestjes om je heen staren je aan en lopen recht op je af.'),
+      talent: T('White coat: invisible on the snow when you stand still.', 'Witte vacht: onzichtbaar op de sneeuw als je stilstaat.') },
+    { key: 'tusk', cd: 8, dur: 0, name: T('Tusk sweep', 'Slagtanden'), icon: 'M8 4c0 8 2 12 4 12s4-4 4-12 M5 20h14',
+      desc: T('Sweep your tusks: everything close around you is thrown back and dazed for 1 s, even bigger animals.', 'Zwaai met je slagtanden: alles vlak om je heen wordt weggeslingerd en is 1 s versuft, ook grotere dieren.'),
+      talent: T('Thick blubber: at home in the snow and in the sea.', 'Dik vet: thuis in de sneeuw en in de zee.') },
+    { key: 'sniff', cd: 12, dur: 6, name: T('Keen nose', 'Fijne neus'), icon: 'M12 3c-4 6-4 10 0 14 M8 19a2 2 0 1 0 0.1 0 M16 19a2 2 0 1 0 0.1 0 M6 9h3 M15 9h3',
+      desc: T('For 6 s you smell everything: hidden, burrowed and diving creatures show up, and nothing can hide from you.', '6 s ruik je alles: verstopte, ingegraven en duikende beestjes worden zichtbaar, en niets kan zich voor je verbergen.'),
+      talent: T('Big paws: bites from further away.', 'Grote klauwen: bijt van verder weg.') },
+    // the sand
+    { key: 'dart', cd: 4, dur: 0, name: T('Tail dart', 'Gifpijl'), icon: 'M4 20L18 6 M14 5h5v5 M6 14l4 4',
+      desc: T('Flick a venom dart ahead of you: the first creature it hits is dazed for 2 s, up to three steps bigger.', 'Schiet een gifpijl voor je uit: het eerste beestje dat hij raakt is 2 s versuft, tot drie stappen groter.'),
+      talent: T('Hard shell: spikes, bad taste, stings and venom don\'t bother it.', 'Hard pantser: stekels, vieze smaak, angels en gif deren hem niet.') },
+    { key: 'dig', cd: 9, dur: 1.2, name: T('Dig for food', 'Graven naar eten'), icon: 'M4 20h16 M7 20l3-8h4l3 8 M12 4v6 M9 7l3 3 3-3',
+      desc: T('Stop and dig for 1.2 s: juicy grubs pop up around you.', 'Sta stil en graaf 1,2 s: er komen sappige larven om je heen boven.'),
+      talent: T('Lookout: spots hunters from much further away.', 'Uitkijkpost: ziet jagers al van veel verder aankomen.') },
+    { key: 'soar', cd: 10, dur: 5, name: T('Soar', 'Zweven'), icon: 'M2 12c3-3 6-3 10 0 4-3 7-3 10 0 M12 12v5',
+      desc: T('Take off and soar for 5 s: fast, high and untouchable. You can\'t eat in the air.', 'Stijg op en zweef 5 s: snel, hoog en onaantastbaar. In de lucht kun je niet eten.'),
+      talent: T('Scavenger: gets a share when something is eaten near it.', 'Aaseter: krijgt een deel als er vlakbij iets wordt opgegeten.') },
+    { key: 'spit', cd: 5, dur: 0, name: T('Spit', 'Spugen'), icon: 'M4 12h6 M14 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0 M10 9l2 3-2 3',
+      desc: T('Spit far ahead: whatever it hits is knocked back and dazed for 1.5 s, however big.', 'Spuug ver vooruit: wat je raakt wordt teruggeduwd en is 1,5 s versuft, hoe groot ook.'),
+      talent: T('Never thirsty: gets hungry more slowly.', 'Nooit dorst: krijgt minder snel honger.') },
   ];
   const HIDE_MAX = MOUSE; // the insects, the spider and the mouse can hide in tall grass
-  const PREY_XP = SP.map((_, k) => Math.round(7 * (k + 1) ** 1.35)); // what a creature of tier k is worth
-  const PLANT = [ // seed, berry, mushroom, golden berry
+  const PREY_XP = TIER_XP.map((_, k) => Math.round(7 * (k + 1) ** 1.35)); // what a creature of tier k is worth
+  const PLANT = [ // seed, berry, mushroom, golden berry, a grub that was dug up
     { xp: 3, food: 5, w: 0.6 },
     { xp: 6, food: 8, w: 0.32 },
     { xp: 14, food: 15, w: 0.08 },
     { xp: 60, food: 40, w: 0 },
+    { xp: 12, food: 14, w: 0 },
   ];
-  const GOLD = 3, GOLD_EVERY = 40;
+  const GOLD = 3, GRUB = 4, GOLD_EVERY = 40;
   const WEIGHTS = [10, 10, 9, 9, 8, 8, 7, 6, 5, 5, 4, 3, 3, 2, 2, 1]; // the computer creatures at the start, per tier
   const RESPAWN = [10, 9, 9, 8, 7, 6, 5, 4, 3, 2.5, 2, 1.5, 1, 0.8, 0.5, 0.3]; // new creatures are mostly small
   const DIFF = {
@@ -128,8 +203,8 @@
   const mmss = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const fmt = (n) => Math.round(n).toLocaleString(App.locale);
   /** 'a frog', 'an owl' (the English texts only: the Dutch ones say 'een'). */
-  const aName = (t) => (/^[aeiou]/i.test(SP[t].name) ? 'an ' : 'a ') + SP[t].name.toLowerCase();
-  const low = (t) => SP[t].name.toLowerCase();
+  const aName = (k) => (/^[aeiou]/i.test(SP[k].name) ? 'an ' : 'a ') + SP[k].name.toLowerCase();
+  const low = (k) => SP[k].name.toLowerCase();
   const bits = (n) => { let c = 0; while (n) { c += n & 1; n >>= 1; } return c; };
 
   /* ======================================================================================================
@@ -138,7 +213,7 @@
      W.step(dt, input) with input { dx, dy (−1..1), dash, power (true once when pressed) }; W.ev collects events.
      ====================================================================================================== */
   function World(o) {
-    const WS = o.size || 3200, D = DIFF[o.diff] || DIFF.normal;
+    const WS = o.size || 4200, D = DIFF[o.diff] || DIFF.normal;
     const tune = (k, d) => { const v = o.tune ? o.tune(k) : null; return typeof v === 'number' && Number.isFinite(v) ? v : d; };
     const rs = App.makeRng((o.seed >>> 0) || 1);
     const wr = App.makeRng(rs.int(2 ** 30)); // the garden and the plants
@@ -147,9 +222,33 @@
       size: WS, diff: o.diff || 'normal', time: 0, ponds: [], grass: [], tufts: [], plants: [], webs: [], all: [], me: null,
       ev: [], over: false, eatenBy: null, energy: 100, starve: 0, grace: 2.5, golden: null, nextGold: GOLD_EVERY * 0.5,
       kills: 0, peak: 0, start: 0, powers: 0, tongue: 0, swoop: 0, roar: 0, pounce: 0, saves: 0, shrinks: 0,
+      clouds: [], shots: [], comfort: 100, pick: null, pickT: 0, been: 0, homes: 0,
     };
     const emit = (k, d) => { W.ev.push(Object.assign({ k }, d)); if (W.ev.length > 400) W.ev.splice(0, 200); };
-    const R = (c) => SP[c.t].r;
+    const R = (c) => SP[c.k].r;
+    /* The four habitats: the sea along the left, the snow along the top, the desert along the bottom, the garden in
+       the middle. The borders wave a little. */
+    const SEA = WS * 0.22, SNOW = WS * 0.22, SAND = WS * 0.78;
+    const wob = (v, k) => Math.sin(v * 0.004 + k) * 60 + Math.sin(v * 0.011 + k * 2) * 25;
+    const seaEdge = (y) => SEA + wob(y, 1), snowEdge = (x) => SNOW + wob(x, 2), sandEdge = (x) => SAND + wob(x, 3);
+    function biome(x, y) {
+      if (x < seaEdge(y)) return 'sea';
+      if (y < snowEdge(x)) return 'snow';
+      if (y > sandEdge(x)) return 'sand';
+      return 'land';
+    }
+    Object.assign(W, { biome, seaEdge, snowEdge, sandEdge });
+    /** A spot in habitat b, found by trying random spots. */
+    function spotIn(b, rng, avoid) {
+      let x = 0, y = 0;
+      for (let k = 0; k < 40; k++) {
+        x = 60 + rng.next() * (WS - 120); y = 60 + rng.next() * (WS - 120);
+        if (biome(x, y) === b && !inPond(x, y) && (!avoid || avoid(x, y))) break;
+      }
+      return [x, y];
+    }
+    /** Is c at home where it is? (In the air nobody minds.) */
+    const atHome = (c) => { const b = biome(c.x, c.y); return c.air > 0 || SP[c.k].home.includes(b) || (b === 'sea' && FLIERS.includes(c.k)); }; // fliers cross the water
     const inPond = (x, y) => W.ponds.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < (p.r * 0.95) ** 2);
     const inGrass = (x, y) => W.grass.some((p) => (x - p.x) ** 2 + (y - p.y) ** 2 < p.r * p.r);
     const inWeb = (c) => W.webs.some((w) => w.fly <= 0 && (c.x - w.x) ** 2 + (c.y - w.y) ** 2 < w.r * w.r);
@@ -157,17 +256,19 @@
 
     /* ---------- the garden ---------- */
     const area = (WS / 2600) ** 2;
-    const nPonds = Math.max(1, Math.round(3 * area));
+    const nPonds = Math.max(1, Math.round(1.8 * area));
     for (let i = 0; i < nPonds * 8 && W.ponds.length < nPonds; i++) {
       const r = 130 + wr.next() * 150, x = r + 60 + wr.next() * (WS - 2 * r - 120), y = r + 60 + wr.next() * (WS - 2 * r - 120);
       if (W.ponds.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 120)) continue;
+      if (biome(x - r - 60, y) !== 'land' || biome(x, y - r - 60) !== 'land' || biome(x, y + r + 60) !== 'land') continue;
       W.ponds.push({ x, y, r, blob: Array.from({ length: 12 }, () => 0.9 + wr.next() * 0.16), lily: Array.from({ length: 3 }, () => [wr.next() * TAU, 0.3 + wr.next() * 0.5, wr.next() * TAU]) });
     }
-    const nGrass = Math.max(2, Math.round(9 * area));
+    const nGrass = Math.max(2, Math.round(5.5 * area));
     for (let i = 0; i < nGrass * 8 && W.grass.length < nGrass; i++) {
       const r = 90 + wr.next() * 90, x = r + wr.next() * (WS - 2 * r), y = r + wr.next() * (WS - 2 * r);
       if (W.ponds.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r)) continue;
       if (W.grass.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + r + 40)) continue;
+      if (biome(x - r, y) !== 'land' || biome(x, y - r) !== 'land' || biome(x, y + r) !== 'land') continue;
       const blades = [];
       for (let k = 0, n = Math.round((r * r) / 260); k < n; k++) {
         const a = wr.next() * TAU, d = Math.sqrt(wr.next()) * r * 0.95;
@@ -175,7 +276,7 @@
       }
       W.grass.push({ x, y, r, blades });
     }
-    for (let i = 0, n = Math.round(500 * area); i < n; i++) W.tufts.push([wr.next() * WS, wr.next() * WS, wr.next()]);
+    for (let i = 0, n = Math.round(500 * area); i < n; i++) { const x = wr.next() * WS, y = wr.next() * WS; W.tufts.push([x, y, wr.next(), biome(x, y)]); }
 
     /* ---------- plants, in a grid so finding and eating them is cheap ---------- */
     const cols = Math.ceil(WS / GRID);
@@ -201,6 +302,12 @@
       const a = cells[p.c], k = a.indexOf(p);
       if (k >= 0) a.splice(k, 1);
       if (p === W.golden) W.golden = null;
+      if (p.temp) { const i = W.plants.indexOf(p); if (i >= 0) W.plants.splice(i, 1); } // a grub doesn't grow back
+    }
+    /** A grub dug up at (x, y): it is gone once eaten, or after a while. */
+    function addGrub(x, y) {
+      const p = { x: clamp(x, 20, WS - 20), y: clamp(y, 20, WS - 20), k: GRUB, alive: true, re: 0, born: W.time, temp: true, life: 20 };
+      p.c = cellOf(p.x, p.y); cells[p.c].push(p); W.plants.push(p);
     }
     for (let i = 0, n = Math.round(420 * area * tune('plants', 1)); i < n; i++) { const p = {}; placePlant(p); p.born = -9; W.plants.push(p); }
     /** Calls fn for every plant in the grid cells around (x, y). */
@@ -215,59 +322,87 @@
     const names = NAMES.slice();
     for (let i = names.length - 1; i > 0; i--) { const j = ar.int(i + 1); [names[i], names[j]] = [names[j], names[i]]; }
     let nameN = 0;
-    function fresh(c, t) {
+    /** A fresh creature of species k. */
+    function fresh(c, k) {
+      const t = SP[k].t;
       Object.assign(c, {
-        t, xp: SP[t].xp, vx: 0, vy: 0, a: ar.next() * TAU, alive: true, dash: 0, cd: 0, pcd: 0, walk: ar.next() * 10,
+        k, t, xp: TIER_XP[t], vx: 0, vy: 0, a: ar.next() * TAU, alive: true, dash: 0, cd: 0, pcd: 0, walk: ar.next() * 10,
         scent: 0, yuck: 0, shell: 0, camo: 0, spikes: 0, air: 0, stun: 0, bump: 0, tail: 0, tongue: null, born: W.time,
-        burrow: 0, sting: 0, strike: 0, charge: 0, pounce: null,
+        burrow: 0, sting: 0, strike: 0, charge: 0, pounce: null, frenzy: 0, slide: 0, dance: 0, sniff: 0, dig: 0, tun: null,
         think: ar.next() * 0.4, goal: null, mode: 'wander', wa: ar.next() * TAU, chase: 0, bored: 0, run: 0, tired: 0,
       });
-      if (!c.me && t < TOP) c.xp += Math.floor(ar.next() * (SP[t + 1].xp - SP[t].xp) * 0.4);
+      if (!c.me && t < TOP) c.xp += Math.floor(ar.next() * (TIER_XP[t + 1] - TIER_XP[t]) * 0.4);
       return c;
     }
-    const me = fresh({ me: true, name: T('You', 'Jij') }, clamp(o.start | 0, 0, TOP));
-    for (let k = 0; k < 30; k++) {
-      me.x = 300 + wr.next() * (WS - 600); me.y = 300 + wr.next() * (WS - 600);
-      if (!inPond(me.x, me.y)) break;
-    }
-    W.me = me; W.start = W.peak = me.t;
+    const BYTIER = TIER_XP.map((_, t) => SP.map((s, k) => k).filter((k) => SP[k].t === t));
+    const me = fresh({ me: true, name: T('You', 'Jij') }, clamp(o.start | 0, 0, SP.length - 1));
+    [me.x, me.y] = spotIn('land', wr, (x, y) => x > SEA + 300 && y > SNOW + 300 && y < SAND - 300);
+    W.me = me; W.start = W.peak = me.t; W.peakK = me.k;
     W.all.push(me);
+    const note = (c) => { if (c.me) { W.been |= 2 ** c.k; for (const b of SP[c.k].home) W.homes |= { land: 1, sea: 2, snow: 4, sand: 8 }[b]; } };
+    note(me);
     function spawn(c, far, weights) {
       let t = pickFrom(weights);
       while (t > 0 && W.all.filter((x) => x.alive && !x.me && x.t === t).length >= CAP[t]) t--; // keep the pyramid
-      fresh(c, t);
-      for (let k = 0; k < 14; k++) {
-        c.x = 40 + ar.next() * (WS - 80); c.y = 40 + ar.next() * (WS - 80);
-        if (Math.hypot(c.x - me.x, c.y - me.y) > far + R(c) * 4 && !inPond(c.x, c.y)) break;
-      }
+      fresh(c, BYTIER[t][ar.int(BYTIER[t].length)]);
+      const home = SP[c.k].home[0];
+      [c.x, c.y] = spotIn(home, ar, (x, y) => Math.hypot(x - me.x, y - me.y) > far + R(c) * 4);
       c.name = names[nameN++ % names.length];
       return c;
     }
-    const crowd = clamp(tune('crowd', 60) | 0, 0, 200), wsum = WEIGHTS.reduce((a, b) => a + b, 0);
+    const crowd = clamp(tune('crowd', 90) | 0, 0, 200), wsum = WEIGHTS.reduce((a, b) => a + b, 0);
     const CAP = WEIGHTS.map((w) => Math.ceil((crowd * w * 1.4) / wsum) + 1);
     for (let i = 0, n = crowd; i < n; i++) { const c = spawn({ me: false }, 450, WEIGHTS); c.born = -9; W.all.push(c); }
 
     /** Can v not see c? Small creatures in tall grass and a lizard in camouflage are hidden; owls see into the grass. */
+    const inCloud = (c) => W.clouds.some((q) => (c.x - q.x) ** 2 + (c.y - q.y) ** 2 < q.r * q.r);
     function hiddenFrom(c, v) {
+      if (c.air > 0) return false;
+      if (v && v.sniff > 0) return false; // a keen nose finds everything
       if (c.camo > 0 || c.burrow > 0) return true;
-      return c.t <= HIDE_MAX && !SEERS.includes(v.t) && inGrass(c.x, c.y);
+      const sees = v && SEERS.includes(v.k);
+      if (!sees && inCloud(c)) return true;
+      if (c.k === STOAT && biome(c.x, c.y) === 'snow' && Math.hypot(c.vx, c.vy) < 25) return true;
+      return c.t <= HIDE_MAX && !sees && inGrass(c.x, c.y);
     }
     W.hiddenFrom = hiddenFrom;
-    W.hidden = (c) => c.camo > 0 || c.burrow > 0 || (c.t <= HIDE_MAX && inGrass(c.x, c.y));
+    W.hidden = (c) => hiddenFrom(c, null);
 
     /* ---------- growing ---------- */
+    /** Which species of tier t creature c becomes: one at home where it is, else a garden animal. */
+    function pickFor(c, opts) {
+      const b = biome(c.x, c.y), fit = opts.filter((k) => SP[k].home.includes(b)), pool = fit.length ? fit : opts.filter((k) => SP[k].home[0] === 'land');
+      const list = pool.length ? pool : opts;
+      return list[ar.int(list.length)];
+    }
+    function become(c, k) {
+      c.k = k; c.t = SP[k].t;
+      for (const f of ['scent', 'yuck', 'shell', 'camo', 'spikes', 'air', 'burrow', 'sting', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff', 'dig', 'tail']) c[f] = 0;
+      c.tun = null; c.pcd = Math.min(c.pcd, 1);
+      if (c.me) { if (c.t >= W.peak) { W.peak = c.t; W.peakK = k; } W.energy = 100; W.comfort = 100; W.grace = Math.max(W.grace, 1); W.starve = 0; note(c); }
+      emit('evolve', { c });
+    }
+    const auto = o.autoPick !== false;
     function gain(c, xp, food) {
       c.xp += c.me ? xp : xp * 0.6;
       if (c.me) W.energy = Math.min(100, W.energy + food);
-      while (c.t < TOP && c.xp >= SP[c.t + 1].xp) {
+      while (c.t < TOP && c.xp >= TIER_XP[c.t + 1]) {
         // the computer creatures keep the garden a pyramid: a step up only while that step isn't crowded
-        if (!c.me && W.all.filter((x) => x.alive && !x.me && x.t === c.t + 1).length >= CAP[c.t + 1]) { c.xp = SP[c.t + 1].xp - 1; break; }
-        c.t++;
-        c.scent = c.yuck = c.shell = c.camo = c.spikes = c.air = c.burrow = c.sting = c.strike = c.charge = 0; c.tail = 0; c.pcd = Math.min(c.pcd, 1);
-        if (c.me) { W.peak = Math.max(W.peak, c.t); W.energy = 100; W.grace = Math.max(W.grace, 1); W.starve = 0; }
-        emit('evolve', { c });
+        if (!c.me && W.all.filter((x) => x.alive && !x.me && x.t === c.t + 1).length >= CAP[c.t + 1]) { c.xp = TIER_XP[c.t + 1] - 1; break; }
+        const opts = BYTIER[c.t + 1];
+        if (c.me && !auto && opts.length > 1) { // you choose what you become
+          if (!W.pick) { W.pick = opts.slice(); W.pickT = 12; emit('choose', { opts: W.pick }); }
+          break;
+        }
+        become(c, opts.length > 1 ? pickFor(c, opts) : opts[0]);
       }
     }
+    /** Become species k (one of W.pick). */
+    W.choose = (k) => {
+      if (!W.pick || !W.pick.includes(k) || W.over) return false;
+      W.pick = null; become(me, k); gain(me, 0, 0);
+      return true;
+    };
     W.gain = (xp) => gain(me, xp, 0);
 
     /* ---------- eating ---------- */
@@ -283,7 +418,7 @@
       if (!p.alive) return;
       removePlant(p);
       let xp = PLANT[p.k].xp;
-      if (c.t === ANT && p.k !== GOLD) xp = Math.round(xp * 1.5);
+      if (PLANT_LOVERS.includes(c.k) && p.k !== GOLD) xp = Math.round(xp * 1.5);
       gain(c, xp, PLANT[p.k].food);
       emit('plant', { c, x: p.x, y: p.y, xp, kind: p.k });
     }
@@ -293,7 +428,7 @@
       if (small.air > 0 || small.burrow > 0 || big.burrow > 0) return false; // in the air or under the ground
       if (small.me && (W.grace > 0 || W.over)) return false;
       if (big.me && W.over) return false;
-      const thick = big.t === BADGER; // spikes, bad taste, stings and venom don't work on a badger
+      const thick = THICK.includes(big.k); // spikes, bad taste, stings and venom don't work on a badger or a scorpion
       if (small.shell > 0) { big.bump = 0.6; daze(big, 0.35); knock(big, small, 260); emit('bounce', { big, small }); return false; }
       if (!thick && (small.sting > 0 || small.strike > 0)) {
         const k = small.sting > 0 ? 'sting' : 'venom';
@@ -304,7 +439,7 @@
       }
       if (small.spikes > 0 && !thick) {
         big.bump = 1; daze(big, 2); knock(big, small, 380);
-        if (big.me) big.xp = Math.max(SP[big.t].xp, big.xp - Math.round((SP[big.t].xp - SP[big.t - 1].xp) * 0.08));
+        if (big.me) big.xp = Math.max(TIER_XP[big.t], big.xp - Math.round((TIER_XP[big.t] - TIER_XP[big.t - 1]) * 0.08));
         if (small.me) W.saves++;
         emit('prick', { big, small });
         return false;
@@ -315,7 +450,7 @@
         emit('spit', { big, small });
         return false;
       }
-      if (small.t === LIZARD && small.tail <= 0) {
+      if (small.k === LIZARD && small.tail <= 0) {
         small.tail = 25; small.dash = 0.9; big.bump = 0.8; daze(big, 0.7); knock(small, big, 300);
         gain(big, Math.round(PREY_XP[LIZARD] * 0.15), 8);
         if (small.me) W.saves++;
@@ -328,15 +463,21 @@
       if (big.me) { W.kills++; if (how === 'tongue') W.tongue++; if (how === 'pounce') W.pounce++; }
       else if (big.goal === small) { big.goal = null; big.mode = 'wander'; }
       emit('eat', { big, small, how });
-      if (small.me) { W.over = true; W.eatenBy = big; emit('end', { by: big }); }
+      if (small.me) { W.over = true; W.eatenBy = big; W.pick = null; emit('end', { by: big }); }
+      // a vulture nearby gets a share
+      for (const v of W.all) {
+        if (v.k !== VULTURE || !v.alive || v === big || v === small || Math.hypot(v.x - small.x, v.y - small.y) > 320) continue;
+        gain(v, Math.round(PREY_XP[small.t] * 0.25), 10);
+        if (v.me) emit('carrion', { c: v, xp: Math.round(PREY_XP[small.t] * 0.25) });
+      }
       return true;
     }
     W.bite = bite;
 
     /* ---------- powers ---------- */
     function power(c) {
-      if (!c.alive || c.pcd > 0 || c.stun > 0 || c.air > 0 || c.burrow > 0 || W.over) return false;
-      const P = POW[c.t];
+      if (!c.alive || c.pcd > 0 || c.stun > 0 || c.air > 0 || c.burrow > 0 || c.dig > 0 || W.over) return false;
+      const P = POW[c.k];
       c.pcd = P.cd * (c.me ? tune('pcd', 1) : 1.25);
       switch (P.key) {
         case 'scent': c.scent = P.dur; break;
@@ -350,6 +491,48 @@
         case 'strike': c.strike = P.dur; break;
         case 'charge': c.charge = P.dur; c.stun = 0; break;
         case 'pounce': pounce(c); break;
+        case 'flick': { // shoot backwards
+          const d = R(c) * 4.5;
+          c.x = clamp(c.x - Math.cos(c.a) * d, R(c), WS - R(c)); c.y = clamp(c.y - Math.sin(c.a) * d, R(c), WS - R(c));
+          c.air = P.dur; c.vx = c.vy = 0;
+          break;
+        }
+        case 'pinch': {
+          const t = nearestAhead(c, R(c) * 2.6, 0.3, (x) => x.t <= c.t + 1);
+          if (t) { if (t.t < c.t) bite(c, t, 'pinch'); else { daze(t, 2); emit('pinch', { c, x: t }); } }
+          break;
+        }
+        case 'ink': W.clouds.push({ x: c.x, y: c.y, r: 120, life: P.dur, max: P.dur }); if (W.clouds.length > 10) W.clouds.shift(); drop(c); break;
+        case 'dive': c.burrow = P.dur; c.dash = 0; drop(c); break;
+        case 'frenzy': c.frenzy = P.dur; break;
+        case 'breach': c.air = P.dur; c.dash = 0; break;
+        case 'tunnel': {
+          const d = R(c) * 6;
+          c.tun = { x: clamp(c.x + Math.cos(c.a) * d, R(c), WS - R(c)), y: clamp(c.y + Math.sin(c.a) * d, R(c), WS - R(c)) };
+          c.burrow = P.dur; drop(c);
+          break;
+        }
+        case 'slide': c.slide = P.dur; break;
+        case 'dance': c.dance = P.dur; break;
+        case 'sniff': c.sniff = P.dur; break;
+        case 'dig': c.dig = P.dur; c.vx = c.vy = 0; break;
+        case 'soar': c.air = P.dur; c.dash = 0; break;
+        case 'tusk': {
+          const reach = R(c) * 3.2;
+          let n = 0;
+          for (const x of W.all) {
+            if (x === c || !x.alive || x.air > 0 || x.burrow > 0 || (x.me && W.grace > 0)) continue;
+            if (Math.hypot(x.x - c.x, x.y - c.y) > reach + R(x)) continue;
+            knock(x, c, 460); daze(x, 1); n++;
+          }
+          emit('tusk', { c, n, reach });
+          break;
+        }
+        case 'dart': case 'spit': {
+          const dart = P.key === 'dart', v = dart ? 560 : 620;
+          W.shots.push({ k: P.key, by: c, x: c.x + Math.cos(c.a) * R(c), y: c.y + Math.sin(c.a) * R(c), vx: Math.cos(c.a) * v, vy: Math.sin(c.a) * v, life: dart ? 0.5 : 0.6 });
+          break;
+        }
         case 'screech': case 'roar': {
           // the bat dazes what is close, up to two steps bigger; the bear everything smaller in a wide circle
           const bat = P.key === 'screech', reach = bat ? R(c) * 5 : 320, len = bat ? 1.8 : 1.6;
@@ -375,7 +558,7 @@
         }
         case 'tongue': lash(c); break;
       }
-      if (c.me) W.powers |= 1 << c.t;
+      if (c.me) W.powers |= 2 ** c.k;
       emit('power', { c, key: P.key });
       return true;
     }
@@ -400,6 +583,19 @@
       if (hit.t != null) bite(c, hit, 'tongue');
       else eatPlant(c, hit);
     }
+    /** Hunters after c lose it. */
+    function drop(c) { for (const x of W.all) if (x.goal === c && !x.me) { x.goal = null; x.mode = 'wander'; } }
+    /** The nearest creature in front of c within reach (cos: how wide the cone is) that passes ok. */
+    function nearestAhead(c, reach, cos, ok) {
+      let best = null, bd = Infinity;
+      for (const x of W.all) {
+        if (x === c || !x.alive || x.air > 0 || x.burrow > 0 || (x.me && W.grace > 0) || !ok(x)) continue;
+        const dx = x.x - c.x, dy = x.y - c.y, d = Math.hypot(dx, dy);
+        if (d < 1 || d > reach + R(x) || Math.cos(Math.atan2(dy, dx) - c.a) < cos) continue;
+        if (d < bd) { bd = d; best = x; }
+      }
+      return best;
+    }
     /** The fox: jump onto the nearest prey ahead within reach and bite it, or leap forward. */
     function pounce(c) {
       const r = R(c), reach = r * 7;
@@ -420,29 +616,34 @@
       if (best) bite(c, best, 'pounce');
     }
     function land(c) {
-      if (c.t !== OWL) { emit('land', { c, n: 0 }); return; } // the rabbit just lands
-      const reach = R(c) * 1.8;
+      if (c.k !== OWL && c.k !== ORCA) { emit('land', { c, n: 0 }); return; } // the others just land
+      const orca = c.k === ORCA, reach = R(c) * (orca ? 2 : 1.8);
       let n = 0;
       for (const x of W.all) {
-        if (x === c || !x.alive || x.t >= c.t) continue;
-        if (Math.hypot(x.x - c.x, x.y - c.y) < reach + R(x) && bite(c, x, 'swoop')) n++;
+        if (x === c || !x.alive) continue;
+        const d = Math.hypot(x.x - c.x, x.y - c.y);
+        if (x.t < c.t && d < reach + R(x) && bite(c, x, 'swoop')) n++;
+        else if (orca && x.alive && d < reach * 1.6 + R(x)) daze(x, 1.2); // the splash
       }
       W.plantsNear(c.x, c.y, reach, (p) => { if (Math.hypot(p.x - c.x, p.y - c.y) < reach) eatPlant(c, p); });
       if (c.me) W.swoop = Math.max(W.swoop, n);
-      emit('land', { c, n });
+      emit('land', { c, n, splash: orca });
     }
 
     /* ---------- the creatures' minds ---------- */
     function think(c) {
-      const r = R(c), sight = (240 + r * 6) * D.sight;
-      let threat = null, td = Infinity, prey = null, pd = Infinity, pdist = Infinity;
+      const r = R(c), sight = (240 + r * 6) * D.sight * (c.k === MEERKAT ? 1.4 : 1);
+      const homes = SP[c.k].home;
+      let threat = null, td = Infinity, prey = null, pd = Infinity, pdist = Infinity, lure = null;
       for (const x of W.all) {
         if (x === c || !x.alive) continue;
         const d = Math.hypot(x.x - c.x, x.y - c.y);
         if (d > sight) continue;
-        if (x.t > c.t) { if (x.stun <= 0 && x.burrow <= 0 && d < td) { td = d; threat = x; } }
+        if (x.dance > 0 && x.t > c.t && d < 300) { lure = x; break; } // the stoat's dance: you can't look away
+        if (x.t > c.t) { if (x.stun <= 0 && x.burrow <= 0 && x.dig <= 0 && !hiddenFrom(x, c) && d < td) { td = d; threat = x; } }
         else if (x.t < c.t) {
           if (hiddenFrom(x, c) && d > r + 26) continue;
+          if (!homes.includes(biome(x.x, x.y)) && d > r + 60) continue; // nobody hunts far from home
           if (x.me && W.grace > 0) continue;
           if (x.shell > 0 || x.spikes > 0 || x.air > 0 || x.burrow > 0 || x.sting > 0) continue; // nobody bites armour
           if (x.t < c.t - 4 && d > r + 40) continue; // big hunters don't bother with crumbs, unless right under their nose
@@ -451,11 +652,12 @@
         }
       }
       c.goal = null;
-      const key = POW[c.t].key, usePow = c.pcd <= 0 && ar.next() < D.pow;
+      if (lure) { c.mode = 'lured'; c.goal = lure; return; }
+      const key = POW[c.k].key, usePow = c.pcd <= 0 && ar.next() < D.pow;
       if (threat && td < (150 + R(threat) * 4) * D.sight) {
         c.mode = 'flee'; c.goal = threat;
         const close = td < R(threat) + r + 70;
-        if (usePow && close && (['yuck', 'shell', 'camo', 'spikes', 'web', 'burrow', 'leap', 'sting'].includes(key) || (key === 'screech' && threat.t <= c.t + 2))) power(c);
+        if (usePow && close && (['yuck', 'shell', 'camo', 'spikes', 'web', 'burrow', 'leap', 'sting', 'flick', 'ink', 'dive', 'tunnel', 'slide', 'soar', 'tusk'].includes(key) || (key === 'screech' && threat.t <= c.t + 2))) power(c);
         else if (close && c.cd <= 0 && ar.next() < D.dash) { c.dash = 0.35; c.cd = 3; }
         return;
       }
@@ -472,6 +674,13 @@
           else if (key === 'roar' && pdist < 260) power(c);
           else if (key === 'screech' && pdist < r * 4) power(c);
           else if (key === 'sting' && ahead && pdist < r + 80) power(c);
+          else if (key === 'pinch' && cos > 0.4 && pdist < r * 2.4) power(c);
+          else if ((key === 'frenzy' || key === 'slide') && ahead && pdist < 300) power(c);
+          else if (key === 'breach' && pdist < 160) power(c);
+          else if (key === 'dance' && pdist < 260) power(c);
+          else if (key === 'tusk' && pdist < r * 3) power(c);
+          else if ((key === 'dart' || key === 'spit') && ahead && pdist < 260) power(c);
+          else if (key === 'sniff' && pdist > 150) power(c);
         }
         if (pdist < r + 70 && c.cd <= 0 && ar.next() < D.dash * 0.6) { c.dash = 0.3; c.cd = 3.5; }
         return;
@@ -480,18 +689,38 @@
       let best = null, bd = 260 * 260;
       if (W.golden && (W.golden.x - c.x) ** 2 + (W.golden.y - c.y) ** 2 < 420 * 420) best = W.golden;
       else if (c.t <= LIZARD) {
-        W.plantsNear(c.x, c.y, 260, (p) => { const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2; if (d < bd) { bd = d; best = p; } });
+        W.plantsNear(c.x, c.y, 260, (p) => { const d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2; if (d < bd && homes.includes(biome(p.x, p.y))) { bd = d; best = p; } });
       }
       if (best) { c.mode = 'graze'; c.goal = best; return; }
+      if (key === 'dig' && c.pcd <= 0 && ar.next() < 0.3) { power(c); return; } // dig for food when there is none around
       c.mode = 'wander';
       c.wa += (ar.next() - 0.5) * 1.4;
     }
+    /** Away from home: the way back, towards the nearest spot of a habitat c belongs in (a unit vector), else null. */
+    function homeDir(c) {
+      if (atHome(c)) return null;
+      let hx = 0, hy = 0, hd = Infinity;
+      for (const b of SP[c.k].home) {
+        const tx = b === 'sea' ? SEA * 0.45 : clamp(c.x, SEA + 260, WS - 200);
+        const ty = b === 'snow' ? SNOW * 0.45 : b === 'sand' ? (SAND + WS) / 2 : b === 'land' ? clamp(c.y, SNOW + 260, SAND - 260) : c.y;
+        const d = Math.hypot(tx - c.x, ty - c.y);
+        if (d < hd) { hd = d; hx = tx - c.x; hy = ty - c.y; }
+      }
+      const l = Math.hypot(hx, hy) || 1;
+      return [hx / l, hy / l];
+    }
+    W.homeDir = homeDir;
     function steer(c) {
       let dx, dy;
       const g = c.goal;
       if (c.mode === 'flee' && g) { dx = c.x - g.x; dy = c.y - g.y; }
-      else if ((c.mode === 'chase' || c.mode === 'graze') && g && g.alive) { dx = g.x - c.x; dy = g.y - c.y; }
+      else if ((c.mode === 'chase' || c.mode === 'graze' || c.mode === 'lured') && g && g.alive) { dx = g.x - c.x; dy = g.y - c.y; }
       else { dx = Math.cos(c.wa); dy = Math.sin(c.wa); }
+      const home = homeDir(c);
+      if (home) { // back home
+        const l = Math.hypot(dx, dy) || 1, w = c.mode === 'flee' ? 0.8 : 2.5;
+        dx = dx / l + home[0] * w; dy = dy / l + home[1] * w;
+      }
       const m = 120; // away from the edges
       if (c.x < m) dx += ((m - c.x) / m) * 2;
       if (c.x > WS - m) dx -= ((c.x - (WS - m)) / m) * 2;
@@ -503,10 +732,15 @@
 
     /* ---------- moving ---------- */
     function speedOf(c) {
-      let sp = SP[c.t].v * (c.t === RABBIT ? 1.08 : 1) * (c.me ? tune('speed', 1) * (W.energy <= 0 ? 0.6 : 1) : D.spd * (c.tired > 0 ? 0.72 : 1));
-      if (c.air > 0) return sp * (c.t === RABBIT ? 2.3 : 1.9);
-      if (inPond(c.x, c.y)) sp *= SWIMMERS.includes(c.t) ? 1.25 : FLIERS.includes(c.t) ? 1 : 0.55;
-      if (c.t !== SPIDER && c.charge <= 0 && inWeb(c)) sp *= 0.25;
+      let sp = SP[c.k].v * (c.k === RABBIT ? 1.08 : 1) * (c.me ? tune('speed', 1) * (W.energy <= 0 ? 0.6 : 1) : D.spd * (c.tired > 0 ? 0.72 : 1));
+      if (c.air > 0) return sp * (c.k === RABBIT ? 2.3 : c.k === VULTURE ? 1.35 : 1.9);
+      if (c.dig > 0) return 0;
+      const b = biome(c.x, c.y), home = SP[c.k].home, seaOnly = home.length === 1 && home[0] === 'sea';
+      if (b === 'sea') sp *= c.k === SQUID ? 1.3 : seaOnly ? 1.15 : home.includes('sea') || SWIMMERS.includes(c.k) ? 1.05 : FLIERS.includes(c.k) ? 1 : 0.55;
+      else if (seaOnly) sp *= 0.45; // a fish out of water flops along
+      else if (b === 'snow' && !home.includes('snow')) sp *= 0.85;
+      if (inPond(c.x, c.y)) sp *= SWIMMERS.includes(c.k) ? 1.25 : FLIERS.includes(c.k) || seaOnly ? 1 : 0.55;
+      if (c.k !== SPIDER && c.charge <= 0 && inWeb(c)) sp *= 0.25;
       if (c.shell > 0) sp *= 0.45;
       if (c.spikes > 0) sp *= 0.5;
       if (c.camo > 0) sp *= 0.85;
@@ -515,15 +749,17 @@
       if (c.sting > 0) sp *= 2.6;
       if (c.strike > 0) sp *= 3;
       if (c.charge > 0) sp *= 1.6;
+      if (c.frenzy > 0) sp *= 1.45;
+      if (c.slide > 0) sp *= b === 'snow' || b === 'sea' ? 2.4 : 1.7;
       if (c.stun > 0 && c.charge <= 0) sp = 0;
       return sp;
     }
     W.speedOf = speedOf;
-    const TIMERS = ['dash', 'cd', 'pcd', 'scent', 'yuck', 'shell', 'camo', 'spikes', 'stun', 'bump', 'tail', 'burrow', 'sting', 'strike', 'charge'];
+    const TIMERS = ['dash', 'cd', 'pcd', 'scent', 'yuck', 'shell', 'camo', 'spikes', 'stun', 'bump', 'tail', 'burrow', 'sting', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff'];
     function move(c, dir, dt) {
       // a dart, a lunge, a charge or a jump always goes somewhere: straight ahead when you don't steer
-      if ((c.sting > 0 || c.strike > 0 || c.charge > 0 || (c.air > 0 && c.t === RABBIT)) && Math.hypot(dir[0], dir[1]) < 0.3) dir = [Math.cos(c.a), Math.sin(c.a)];
-      const sp = speedOf(c), k = Math.min(1, dt * (c.stun > 0 ? 3 : 9));
+      if ((c.sting > 0 || c.strike > 0 || c.charge > 0 || c.slide > 0 || (c.air > 0 && (c.k === RABBIT || c.k === VULTURE))) && Math.hypot(dir[0], dir[1]) < 0.3) dir = [Math.cos(c.a), Math.sin(c.a)];
+      const sp = speedOf(c), k = Math.min(1, dt * (c.stun > 0 ? 3 : c.slide > 0 ? 1.6 : 9)); // a slide hardly steers
       c.vx += (dir[0] * sp - c.vx) * k; c.vy += (dir[1] * sp - c.vy) * k;
       const r = R(c);
       c.x = clamp(c.x + c.vx * dt, r, WS - r); c.y = clamp(c.y + c.vy * dt, r, WS - r);
@@ -537,6 +773,15 @@
       for (const f of TIMERS) if (c[f] > 0) c[f] = Math.max(0, c[f] - dt);
       if (c.tongue) { c.tongue.t -= dt; if (c.tongue.t <= 0) c.tongue = null; }
       if (c.pounce) { c.pounce.t -= dt; if (c.pounce.t <= 0) c.pounce = null; }
+      if (c.tun && c.burrow <= 0) { c.x = c.tun.x; c.y = c.tun.y; c.tun = null; emit('popup', { c }); } // out of the snow tunnel
+      if (c.dig > 0) {
+        c.dig -= dt;
+        if (c.dig <= 0) { // grubs pop up all around
+          c.dig = 0;
+          for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + ar.next(), d = R(c) + 20 + ar.next() * 40; addGrub(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d); }
+          emit('dug', { c });
+        }
+      }
       if (c.air > 0) { c.air -= dt; if (c.air <= 0) { c.air = 0; land(c); } }
     }
     function graze(c) {
@@ -558,25 +803,32 @@
       if (W.grace > 0) W.grace -= dt;
       // you
       if (me.alive && !W.over) {
-        if (inp.dash && me.cd <= 0 && me.stun <= 0 && me.air <= 0) {
-          me.dash = 0.32; me.cd = tune('dash', 2.5) * (me.t === BEETLE ? 0.6 : 1); W.energy = Math.max(0, W.energy - 2);
+        if (inp.dash && me.cd <= 0 && me.stun <= 0 && me.air <= 0 && me.dig <= 0) {
+          me.dash = 0.32; me.cd = tune('dash', 2.5) * (QUICK_DASH.includes(me.k) ? 0.6 : 1); W.energy = Math.max(0, W.energy - 2);
           emit('dash', { c: me });
         }
         if (inp.power) power(me);
         const ix = inp.dx || 0, iy = inp.dy || 0, l = Math.hypot(ix, iy), m = Math.min(1, l);
         move(me, l > 0.01 ? [(ix / l) * m, (iy / l) * m] : [0, 0], dt);
-        const drain = (1.3 + me.t * 0.22) * tune('hunger', 1) * (me.t === HEDGEHOG ? 0.75 : 1);
+        const drain = (1.3 + me.t * 0.22) * tune('hunger', 1) * (HUNGRY_LESS.includes(me.k) ? 0.75 : 1);
         W.energy = clamp(W.energy - drain * dt + (inPond(me.x, me.y) && me.air <= 0 ? 3 * dt : 0), 0, 100);
+        // the climate: away from home you dry out, get cold or too hot; then your energy runs out fast
+        const b = biome(me.x, me.y), home = SP[me.k].home;
+        W.away = atHome(me) ? null : home[0] === 'sea' && home.length === 1 ? 'dry' : b === 'snow' ? 'cold' : b === 'sand' ? 'hot' : b === 'sea' ? 'wet' : 'warm';
+        W.comfort = clamp(W.comfort + (W.away ? -(W.away === 'dry' ? 9 : 6) * tune('climate', 1) : 25) * dt, 0, 100);
+        if (W.comfort <= 0) W.energy = Math.max(0, W.energy - 6 * dt);
         if (W.energy <= 0) {
           W.starve += dt;
-          me.xp = Math.max(SP[me.t].xp, me.xp - 6 * dt);
+          me.xp = Math.max(TIER_XP[me.t], me.xp - 6 * dt);
           if (W.starve > 12 && me.t > 0) { // too long without food: you shrink back one step
-            me.t--; me.xp = SP[me.t].xp + Math.round((SP[me.t + 1].xp - SP[me.t].xp) * 0.6);
-            W.energy = 50; W.starve = 0; W.shrinks++;
+            const t = me.t - 1;
+            me.k = pickFor(me, BYTIER[t]); me.t = t; me.xp = TIER_XP[t] + Math.round((TIER_XP[t + 1] - TIER_XP[t]) * 0.6);
+            W.energy = 50; W.comfort = Math.max(W.comfort, 50); W.starve = 0; W.shrinks++; W.pick = null;
             emit('shrink', { c: me });
           }
         } else W.starve = 0;
       }
+      if (W.pick) { W.pickT -= dt; if (W.pickT <= 0) W.choose(pickFor(me, W.pick)); } // took too long: the one that fits here
       // the others
       for (const c of W.all) {
         if (c.me) continue;
@@ -591,11 +843,12 @@
         if (c.tired > 0) c.tired -= dt;
         if (c.goal && c.goal.alive === false) { c.goal = null; c.think = 0; }
         if (c.goal && c.mode === 'chase' && (c.goal.camo > 0 || c.goal.burrow > 0 || c.goal.shell > 0 || c.goal.spikes > 0 || c.goal.air > 0)) { c.goal = null; c.think = 0; }
+        if (c.mode === 'lured' && (!c.goal || c.goal.dance <= 0)) { c.mode = 'wander'; c.goal = null; c.think = 0; }
         if (c.think <= 0 && c.stun <= 0) { c.think = D.react * (0.7 + ar.next() * 0.6); think(c); }
         move(c, steer(c), dt);
       }
       // eating
-      for (const c of W.all) if (c.alive && c.air <= 0 && c.burrow <= 0) graze(c);
+      for (const c of W.all) if (c.alive && c.air <= 0 && c.burrow <= 0 && c.dig <= 0) graze(c);
       const all = W.all;
       for (let i = 0; i < all.length; i++) {
         const a = all[i];
@@ -605,7 +858,7 @@
           if (!b.alive || b.air > 0 || a.t === b.t) continue;
           const big = a.t > b.t ? a : b, small = big === a ? b : a;
           if (big.bump > 0 || big.stun > 0) continue;
-          const reach = R(big) + R(small) * 0.3 + (big.strike > 0 ? R(big) * 0.7 : 0) + (big.t === BEAR ? R(big) * 0.25 : 0);
+          const reach = R(big) + R(small) * 0.3 + (big.strike > 0 ? R(big) * 0.7 : 0) + (big.frenzy > 0 ? R(big) * 0.5 : 0) + (BIGPAWS.includes(big.k) ? R(big) * 0.25 : 0);
           if ((big.x - small.x) ** 2 + (big.y - small.y) ** 2 < reach * reach) { bite(big, small, 'bite'); if (!a.alive) break; }
         }
       }
@@ -615,6 +868,23 @@
         else w.life -= dt;
       }
       for (let i = W.webs.length - 1; i >= 0; i--) if (W.webs[i].life <= 0) W.webs.splice(i, 1);
+      // ink clouds fade; darts and spit fly until they hit something
+      for (const q of W.clouds) q.life -= dt;
+      W.clouds = W.clouds.filter((q) => q.life > 0);
+      for (const q of W.shots) {
+        q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt;
+        for (const x of W.all) {
+          if (x === q.by || !x.alive || x.air > 0 || x.burrow > 0 || (x.me && W.grace > 0)) continue;
+          if ((x.x - q.x) ** 2 + (x.y - q.y) ** 2 > (R(x) + 5) ** 2) continue;
+          if (q.k === 'dart' && (x.t > q.by.t + 3 || THICK.includes(x.k))) { q.life = 0; break; }
+          daze(x, q.k === 'dart' ? 2 : 1.5);
+          if (q.k === 'spit') knock(x, q.by, 320);
+          emit('hit', { c: q.by, x, kind: q.k });
+          q.life = 0; break;
+        }
+      }
+      W.shots = W.shots.filter((q) => q.life > 0);
+      for (const p of W.plants) if (p.temp && p.alive && (p.life -= dt) <= 0) removePlant(p);
       for (const p of W.plants) if (!p.alive) { p.re -= dt; if (p.re <= 0) placePlant(p); }
       if (o.golden !== false) {
         W.nextGold -= dt;
@@ -635,18 +905,18 @@
   /* ---------- levels: 30 in four worlds ----------
      [goal, need, seconds, start tier, difficulty, creatures]. Goals: tier (become it), eat (creatures), score, survive. */
   const LV = [
-    ['tier', 1, 90, 0, 'easy', 60], ['tier', 3, 180, 0, 'easy', 60], ['eat', 3, 180, 0, 'easy', 60], ['score', 150, 150, 0, 'easy', 60],
-    ['tier', 4, 210, 0, 'normal', 60], ['survive', 0, 90, 0, 'normal', 80], ['eat', 5, 240, 0, 'normal', 60], ['tier', 6, 300, 0, 'normal', 60],
-    ['eat', 3, 180, 4, 'normal', 60], ['tier', 6, 150, 4, 'normal', 60], ['survive', 0, 120, 3, 'hard', 70], ['eat', 4, 180, 6, 'normal', 60],
-    ['tier', 8, 210, 6, 'normal', 60], ['score', 600, 300, 0, 'normal', 60], ['survive', 0, 150, 7, 'hard', 70], ['tier', 9, 300, 5, 'normal', 60],
-    ['eat', 4, 210, 9, 'normal', 60], ['tier', 11, 240, 9, 'hard', 60], ['eat', 6, 180, 10, 'hard', 65], ['survive', 0, 180, 0, 'hard', 80],
-    ['tier', 12, 300, 10, 'normal', 60], ['eat', 5, 180, 12, 'hard', 60], ['tier', 7, 330, 0, 'hard', 60],
-    ['tier', 14, 210, 12, 'normal', 60], ['eat', 8, 240, 13, 'hard', 65], ['survive', 0, 180, 11, 'hard', 80], ['score', 1000, 420, 0, 'normal', 60],
-    ['tier', 15, 360, 13, 'normal', 60], ['tier', 12, 600, 0, 'normal', 60], ['eat', 10, 480, 0, 'normal', 70],
+    ['tier', 1, 90, 0, 'easy', 90], ['tier', 3, 180, 0, 'easy', 90], ['eat', 3, 180, 0, 'easy', 90], ['score', 150, 150, 0, 'easy', 90],
+    ['tier', 4, 210, 0, 'normal', 90], ['survive', 0, 90, 0, 'normal', 120], ['eat', 4, 240, 0, 'normal', 90], ['tier', 6, 300, 0, 'normal', 90],
+    ['eat', 3, 180, 4, 'normal', 90], ['tier', 6, 150, 4, 'normal', 90], ['survive', 0, 120, 3, 'hard', 105], ['eat', 4, 180, 6, 'normal', 90],
+    ['tier', 8, 210, 6, 'normal', 90], ['score', 500, 300, 0, 'normal', 90], ['survive', 0, 150, 7, 'hard', 105], ['tier', 9, 300, 5, 'normal', 90],
+    ['eat', 4, 210, 9, 'normal', 90], ['tier', 11, 240, 9, 'hard', 90], ['eat', 6, 180, 10, 'hard', 95], ['survive', 0, 180, 0, 'hard', 120],
+    ['tier', 12, 300, 10, 'normal', 90], ['eat', 5, 180, 12, 'hard', 90], ['tier', 6, 330, 0, 'hard', 90],
+    ['tier', 14, 210, 12, 'normal', 90], ['eat', 8, 240, 13, 'hard', 95], ['survive', 0, 180, 11, 'hard', 120], ['score', 900, 420, 0, 'normal', 90],
+    ['tier', 15, 360, 13, 'normal', 90], ['tier', 11, 600, 0, 'normal', 90], ['eat', 10, 480, 0, 'normal', 105],
   ];
   function goalText(goal, n, len, start) {
     const m = mmss(len), as = start ? T(` as ${aName(start)}`, ` als ${low(start)}`) : '';
-    if (goal === 'tier') return T(`Become ${aName(n)} within ${m}${as}`, `Word een ${low(n)} binnen ${m}${as}`);
+    if (goal === 'tier') return T(`Grow as big as ${aName(n)} within ${m}${as}`, `Word zo groot als een ${low(n)} binnen ${m}${as}`);
     if (goal === 'eat') return T(`Eat ${n} creatures within ${m}${as}`, `Eet ${n} beestjes binnen ${m}${as}`);
     if (goal === 'score') return T(`Score ${fmt(n)} within ${m}${as}`, `Haal ${fmt(n)} punten binnen ${m}${as}`);
     return T(`Survive ${m}${as}`, `Overleef ${m}${as}`);
@@ -655,10 +925,11 @@
   const pct = (d) => (v) => `${Math.round((v / d) * 100)}%`;
   const TUNE = [
     { key: 'time', name: T('Round length', 'Duur van een ronde'), min: 1, max: 10, step: 1, def: 5, restart: true, fmt: (v) => `${v} min` },
-    { key: 'crowd', name: T('Creatures', 'Beestjes'), desc: T('How many computer creatures live in the garden.', 'Hoeveel computerbeestjes er in de tuin wonen.'), min: 20, max: 100, step: 1, def: 60, restart: true },
-    { key: 'world', name: T('Garden size', 'Grootte van de tuin'), min: 2000, max: 4800, step: 100, def: 3200, restart: true, fmt: pct(3200) },
+    { key: 'crowd', name: T('Creatures', 'Beestjes'), desc: T('How many computer creatures live in the garden.', 'Hoeveel computerbeestjes er in de tuin wonen.'), min: 30, max: 150, step: 1, def: 90, restart: true },
+    { key: 'world', name: T('Garden size', 'Grootte van de tuin'), min: 2800, max: 6000, step: 100, def: 4200, restart: true, fmt: pct(4200) },
     { key: 'plants', name: T('Plants', 'Planten'), desc: T('How many seeds, berries and mushrooms grow.', 'Hoeveel zaadjes, bessen en paddenstoelen er groeien.'), min: 0.3, max: 2, step: 0.05, def: 1, restart: true, fmt: pct(1) },
     { key: 'hunger', name: T('Hunger', 'Honger'), desc: T('How fast your energy runs out.', 'Hoe snel je energie opraakt.'), min: 0, max: 2, step: 0.05, def: 1, fmt: pct(1) },
+    { key: 'climate', name: T('Climate', 'Klimaat'), desc: T('How fast you dry out, get cold or too hot away from home.', 'Hoe snel je uitdroogt, het koud of te heet krijgt buiten je eigen gebied.'), min: 0, max: 2, step: 0.05, def: 1, fmt: pct(1) },
     { key: 'speed', name: T('Your speed', 'Jouw snelheid'), min: 0.6, max: 1.6, step: 0.05, def: 1, fmt: pct(1) },
     { key: 'dash', name: T('Dash cooldown', 'Wachttijd sprint'), min: 0.8, max: 6, step: 0.1, def: 2.5, fmt: (v) => `${String(v).replace('.', App.lang === 'nl' ? ',' : '.')} s` },
     { key: 'pcd', name: T('Power cooldown', 'Wachttijd kracht'), desc: T('How long your power takes to recharge.', 'Hoe lang je kracht nodig heeft om op te laden.'), min: 0.2, max: 2, step: 0.05, def: 1, fmt: pct(1) },
@@ -680,6 +951,18 @@
   .fch-dash { width: 58px; height: 58px; background: #FBF6EA; }
   .fch-pow { width: 78px; height: 78px; background: var(--p-yellow); }
   .fch-pow span { max-width: 68px; }
+  .fch-left { position: absolute; right: 39px; bottom: calc(100% + 8px); transform: translateX(50%); background: var(--ill-ink); color: #FBF6EA; border-radius: 8px; padding: 2px 7px; font: 700 12px/1.3 var(--font); white-space: nowrap; pointer-events: none; }
+  .fch-left:empty { display: none; }
+  .fch-pow.on { outline: 4px solid #FBF6EA; outline-offset: 2px; }
+  .fch-pick { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); background: rgba(35, 31, 42, .94); border: 2px solid var(--ill-ink); border-radius: 14px; padding: 8px 10px 10px; color: #FBF6EA; text-align: center; max-width: calc(100% - 24px); box-sizing: border-box; animation: pop .25s; z-index: 2; }
+  .fch-pick[hidden] { display: none; }
+  .fch-pick-t { font: 800 13px/1.2 var(--font); margin-bottom: 6px; }
+  .fch-pick-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .fch-pick-b { position: relative; display: grid; justify-items: center; gap: 1px; width: 112px; padding: 6px 6px 7px; border: 2px solid var(--ill-ink); border-radius: 12px; background: var(--p-paper); color: var(--ill-ink); cursor: pointer; font: 600 11px/1.2 var(--font); box-shadow: 0 3px 0 rgba(0, 0, 0, .45); }
+  .fch-pick-b:hover, .fch-pick-b:focus-visible { background: var(--p-yellow); }
+  .fch-pick-b b { font-size: 13px; }
+  .fch-pick-b kbd { position: absolute; top: 4px; left: 6px; font: 700 10px var(--font); opacity: .6; }
+  .fch-thumb { width: 56px; height: 56px; }
   .fch-hint { font-size: 13px; color: var(--muted); text-align: center; max-width: 620px; margin: 0; }
   .fch-card { display: flex; gap: 10px; align-items: flex-start; max-width: 620px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 2px solid var(--ill-ink); border-radius: 12px; background: var(--surface); box-shadow: 0 3px 0 var(--ill-shadow); font-size: 13px; line-height: 1.35; }
   .fch-card b { font-size: 14px; }
@@ -715,8 +998,8 @@
     by: 'IAMichan',
     added: '2026-12-11',
     badge: T('New', 'Nieuw'),
-    desc: T('Start as a tiny ant and eat your way up a food chain of 16 animals to the bear, with a power for every animal.', 'Begin als piepkleine mier en eet je een weg omhoog door een voedselketen van 16 dieren tot de beer, met een eigen kracht voor elk dier.'),
-    tags: 'animals dieren evolve evolueren eat eten grow groeien io arena insects insecten ant mier owl uil frog kikker spider spin hedgehog egel lizard hagedis bee bij mouse muis bat vleermuis snake slang rabbit konijn fox vos badger das bear beer survival overleven powers krachten',
+    desc: T('Start as a tiny ant and eat your way up through 31 animals in a garden, a sea, a snowfield and a desert. Every animal has its own power: fly, dig, dive or tunnel.', 'Begin als piepkleine mier en eet je een weg omhoog door 31 dieren in een tuin, een zee, een sneeuwveld en een woestijn. Elk dier heeft een eigen kracht: vliegen, graven, duiken of tunnelen.'),
+    tags: 'animals dieren evolve evolueren eat eten grow groeien io arena insects insecten ant mier owl uil frog kikker spider spin hedgehog egel lizard hagedis bee bij mouse muis bat vleermuis snake slang rabbit konijn fox vos badger das bear beer survival overleven powers krachten sea zee snow sneeuw desert woestijn shark haai orca penguin pinguin camel kameel scorpion schorpioen',
     icon: '<circle cx="5" cy="18" r="2"/><circle cx="11" cy="13.5" r="3"/><circle cx="18" cy="7.5" r="4"/><path d="M7 16.4l1.6-1.2M13.6 11.6l1.4-1.2"/>',
     art: ART,
     score: { unit: 'points', better: 'max' },
@@ -761,29 +1044,35 @@
         { target: '.fch-dash', text: T('Dash for a quick burst of speed (Space). Grow, evolve and get a new power with every step. Good luck!', 'Sprint voor een korte uitbarsting van snelheid (spatie). Groei, evolueer en krijg bij elke stap een nieuwe kracht. Succes!') },
       ],
     },
-    help: T(`<p>You start as a tiny <b>ant</b> in a big garden. Eat, grow and climb a food chain of sixteen animals, from ant to <b>bear</b>.</p>
+    help: T(`<p>You start as a tiny <b>ant</b> in a big garden. Eat, grow and climb a food chain of 31 animals. At the top are the <b>bear</b>, the <b>orca</b> and the <b>polar bear</b>.</p>
       <ul><li><b>Steer</b> with the mouse, by dragging a finger anywhere, or with the arrow keys.</li>
       <li>Seeds, berries and mushrooms make you grow. Every creature at least one step <b>below</b> you is food too, and worth a lot more. Now and then a <b>golden berry</b> appears: look for it on the map.</li>
       <li>Everything <b>above</b> you eats you: a red ring with an <b>!</b>. What you can eat has a dashed ring. Arrows at the edge show who is hunting you.</li>
       <li><b>Dash</b> (Space) for a quick burst of speed. Creatures that run away for long get tired: that is your chance.</li>
       <li>Your <b>energy</b> runs down, faster the bigger you are. A sip from a pond helps a little. Starve too long and you shrink back a step.</li>
       <li>Small creatures (up to the mouse) <b>hide</b> in tall grass; the fox and the owl see them anyway. Ponds slow down everyone who can't swim or fly.</li>
+      <li>Around the garden lie a <b>sea</b>, a <b>snowfield</b> and a <b>desert</b>, each with its own animals. Away from home you dry out, get cold or too hot: watch the climate meter and go back in time.</li>
+      <li>When you grow, you often <b>choose</b> your next animal (1, 2, 3 or tap it). Each choice brings a different power and habitat.</li>
       <li>The round ends when you are eaten or when the time is up. Your score is how much you have grown. In the <b>levels</b> you play for a goal.</li>
-      <li>Every animal has its own <b>power</b> (E, right-click or the yellow button) and a talent:</li></ul>`,
-    `<p>Je begint als piepkleine <b>mier</b> in een grote tuin. Eet, groei en klim omhoog in een voedselketen van zestien dieren, van mier tot <b>beer</b>.</p>
+      <li>Every animal has its own <b>power</b> (E, right-click or the yellow button) and a talent. Powers last a few seconds at most, then need to recharge:</li></ul>`,
+    `<p>Je begint als piepkleine <b>mier</b> in een grote tuin. Eet, groei en klim omhoog in een voedselketen van 31 dieren. Bovenaan staan de <b>beer</b>, de <b>orca</b> en de <b>ijsbeer</b>.</p>
       <ul><li><b>Sturen</b> doe je met de muis, door ergens met een vinger te slepen, of met de pijltjes.</li>
       <li>Zaadjes, bessen en paddenstoelen laten je groeien. Elk beestje dat minstens één stap <b>onder</b> je staat is ook eten, en veel meer waard. Af en toe verschijnt er een <b>gouden bes</b>: zoek hem op de kaart.</li>
       <li>Alles <b>boven</b> je eet jou op: een rode ring met een <b>!</b>. Wat jij kunt eten heeft een gestippelde ring. Pijlen aan de rand tonen wie op je jaagt.</li>
       <li><b>Sprint</b> (spatie) voor een korte uitbarsting van snelheid. Beestjes die lang vluchten raken moe: dat is je kans.</li>
       <li>Je <b>energie</b> raakt op, sneller naarmate je groter bent. Een slokje uit een vijver helpt een beetje. Te lang honger en je krimpt een stap terug.</li>
       <li>Kleine beestjes (tot en met de muis) <b>verstoppen</b> zich in hoog gras; de vos en de uil zien ze toch. Vijvers vertragen iedereen die niet kan zwemmen of vliegen.</li>
+      <li>Rond de tuin liggen een <b>zee</b>, een <b>sneeuwveld</b> en een <b>woestijn</b>, elk met eigen dieren. Buiten je eigen gebied droog je uit, krijg je het koud of te heet: let op de klimaatmeter en ga op tijd terug.</li>
+      <li>Als je groeit, <b>kies</b> je vaak zelf je volgende dier (1, 2, 3 of tik erop). Elke keuze geeft een andere kracht en een ander gebied.</li>
       <li>De ronde is voorbij als je wordt opgegeten of als de tijd om is. Je score is hoeveel je bent gegroeid. In de <b>levels</b> speel je voor een doel.</li>
-      <li>Elk dier heeft een eigen <b>kracht</b> (E, rechtermuisknop of de gele knop) en een talent:</li></ul>`) +
+      <li>Elk dier heeft een eigen <b>kracht</b> (E, rechtermuisknop of de gele knop) en een talent. Een kracht duurt hooguit een paar seconden en moet daarna weer opladen:</li></ul>`) +
       '<ol>' + SP.map((a, k) => `<li><b>${a.name}</b> · ${POW[k].name}: ${POW[k].desc} <i>${POW[k].talent}</i></li>`).join('') + '</ol>',
     achievements: [
       { id: 'frog', name: T('Leap Year', 'Sprongjaar'), desc: T('Grow into a frog.', 'Groei uit tot kikker.'), icon: 'star', test: (e) => e.data && e.data.peak >= FROG },
-      { id: 'fox', name: T('Sly Fox', 'Sluwe vos'), desc: T('Grow into a fox.', 'Groei uit tot vos.'), icon: 'star', test: (e) => e.data && e.data.peak >= FOX },
-      { id: 'bear', name: T('Top of the Chain', 'Top van de keten'), desc: T('Grow into a bear.', 'Groei uit tot beer.'), icon: 'crown', test: (e) => e.data && e.data.peak >= BEAR },
+      { id: 'fox', name: T('Sly Fox', 'Sluwe vos'), desc: T('Grow into a fox.', 'Groei uit tot vos.'), icon: 'star', test: (e) => e.data && (e.data.been || 0) & 2 ** FOX },
+      { id: 'explorer', name: T('Globetrotter', 'Wereldreiziger'), desc: T('Live in all four habitats in one round.', 'Woon in één ronde in alle vier de gebieden.'), icon: 'star', test: (e) => e.data && e.data.homes === 15 },
+      { id: 'orca', name: T('King of the Sea', 'Koning van de zee'), desc: T('Grow into an orca.', 'Groei uit tot orca.'), icon: 'crown', test: (e) => e.data && (e.data.been || 0) & 2 ** ORCA },
+      { id: 'bear', name: T('Top of the Chain', 'Top van de keten'), desc: T('Reach the top: a bear, orca or polar bear.', 'Haal de top: beer, orca of ijsbeer.'), icon: 'crown', test: (e) => e.data && e.data.peak >= TOP },
       { id: 'hunter', name: T('Hungry Hunter', 'Hongerige jager'), desc: T('Eat 25 creatures in one round.', 'Eet 25 beestjes in één ronde.'), icon: 'flame', test: (e) => e.data && e.data.kills >= 25 },
       { id: 'survivor', name: T('Survivor', 'Overlever'), desc: T('Make it to the end of a round without being eaten.', 'Haal het eind van een ronde zonder opgegeten te worden.'), icon: 'medal', test: (e) => e.data && e.data.survived },
       { id: 'p2000', name: T('Big Appetite', 'Flinke trek'), desc: T('Score 2,000 points in one round.', 'Haal 2.000 punten in één ronde.'), icon: 'trophy', test: (e) => e.score >= 2000 },
@@ -807,8 +1096,8 @@
       const rm = () => App.reducedMotion();
 
       const W = World({
-        seed: ctx.rng.int(2 ** 30), size: ctx.tune('world'), diff, start,
-        tune: (k) => (k === 'crowd' && isLevel ? +ctx.option('crowd', 60) : ctx.tune(k)),
+        seed: ctx.rng.int(2 ** 30), size: ctx.tune('world'), diff, start, autoPick: false,
+        tune: (k) => (k === 'crowd' && isLevel ? +ctx.option('crowd', 90) : ctx.tune(k)),
       });
       const me = W.me;
       const fxr = App.makeRng(ctx.rng.int(2 ** 30)); // only looks
@@ -818,7 +1107,7 @@
       root.appendChild(box);
       const bar = ctx.bar([
         { key: 's', label: 'Score', value: fmt(me.xp), hl: true },
-        { key: 'a', label: T('Animal', 'Dier'), value: SP[me.t].name },
+        { key: 'a', label: T('Animal', 'Dier'), value: SP[me.k].name },
         { key: 't', label: T('Time', 'Tijd'), value: mmss(LEN) },
         isLevel ? { key: 'g', label: T('Goal', 'Doel'), value: '–' } : { key: 'b', label: T('Best', 'Record'), value: best ? fmt(best) : '–' },
       ]);
@@ -828,8 +1117,10 @@
       }
       const cv = h('canvas', { role: 'img', 'aria-label': T('The garden, seen from above', 'De tuin, van bovenaf gezien') });
       const powBtn = h('button', { type: 'button', class: 'fch-pow' });
+      const powLeft = h('span', { class: 'fch-left', 'aria-hidden': 'true' });
+      const pickBox = h('div', { class: 'fch-pick', hidden: true, role: 'group', 'aria-label': T('Choose your next animal', 'Kies je volgende dier') });
       const dashBtn = h('button', { type: 'button', class: 'fch-dash', 'aria-label': T('Dash', 'Sprinten') }, h('span', { html: svgIcon('M13 2L4 14h7l-1 8 9-12h-7z') }), h('span', null, T('Dash', 'Sprint')));
-      const wrap = h('div', { class: 'fch-wrap' }, cv, h('div', { class: 'fch-btns' }, dashBtn, powBtn));
+      const wrap = h('div', { class: 'fch-wrap' }, cv, pickBox, h('div', { class: 'fch-btns' }, dashBtn, powBtn, powLeft));
       wrap.fc = W; // for tests
       box.appendChild(wrap);
       const card = h('div', { class: 'fch-card', 'aria-live': 'polite' });
@@ -840,18 +1131,18 @@
         : T('Mouse or arrows to steer · E or right-click: power · Space: dash · P: pause', 'Muis of pijltjes om te sturen · E of rechtermuisknop: kracht · spatie: sprint · P: pauze')));
       let shownTier = -1;
       function showAnimal() {
-        if (shownTier === me.t) return;
-        shownTier = me.t;
-        const P = POW[me.t];
+        if (shownTier === me.k) return;
+        shownTier = me.k;
+        const P = POW[me.k];
         powBtn.replaceChildren(h('span', { html: svgIcon(P.icon) }), h('span', null, P.name));
         powBtn.setAttribute('aria-label', T(`Power: ${P.name}`, `Kracht: ${P.name}`));
         card.replaceChildren(h('span', { class: 'fch-ico', html: svgIcon(P.icon) }),
-          h('div', null, h('b', null, `${SP[me.t].name} · ${P.name}`), h('p', null, P.desc), h('p', null, T(`Talent: ${P.talent}`, `Talent: ${P.talent}`))));
-        bar.set('a', SP[me.t].name);
+          h('div', null, h('b', null, `${SP[me.k].name} · ${P.name}`), h('p', null, P.desc), h('p', null, T(`Talent: ${P.talent}`, `Talent: ${P.talent}`))));
+        bar.set('a', SP[me.k].name);
       }
       showAnimal();
 
-      const g = cv.getContext('2d');
+      let g = cv.getContext('2d');
       let VW = 600, VH = 400, dpr = 1;
       function fit() {
         const r = wrap.getBoundingClientRect();
@@ -868,7 +1159,7 @@
 
       /* ---------- input ---------- */
       let state = 'ready', ended = false;
-      const keys = ctx.input ? ctx.input.buttons({ left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], dash: [' ', 'Shift'], power: ['e', 'q'], pause: ['p'] }) : null;
+      const keys = ctx.input ? ctx.input.buttons({ left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'], dash: [' ', 'Shift'], power: ['e', 'q'], pause: ['p'], c1: ['1'], c2: ['2'], c3: ['3'] }) : null;
       const held = (k) => !!(keys && keys.held(k));
       const aim = { on: false, x: 0, y: 0, down: null };
       let wantPower = false, wantDash = false;
@@ -918,7 +1209,7 @@
       function begin() {
         if (state === 'ready') {
           state = 'play'; ov.remove(); ctx.sfx.tap();
-          banner(T(`You are ${aName(me.t)}`, `Je bent een ${low(me.t)}`), isLevel ? goalText(goal, need, LEN, start) : T('Eat seeds and berries to grow', 'Eet zaadjes en bessen om te groeien'));
+          banner(T(`You are ${aName(me.k)}`, `Je bent een ${low(me.k)}`), isLevel ? goalText(goal, need, LEN, start) : T('Eat seeds and berries to grow', 'Eet zaadjes en bessen om te groeien'));
         } else if (state === 'paused') { state = 'play'; ov.remove(); }
       }
       function pause() {
@@ -948,9 +1239,9 @@
         if (ended) return;
         ended = true;
         const score = Math.round(me.xp), survived = why !== 'eaten', met = isLevel && survived && goalMet();
-        if (why === 'eaten') { banner(T(`Eaten by ${aName(W.eatenBy.t)}`, `Opgegeten door een ${low(W.eatenBy.t)}`), W.eatenBy.name || ''); ctx.sfx.bad(); ctx.vibrate([30, 40, 30]); }
+        if (why === 'eaten') { banner(T(`Eaten by ${aName(W.eatenBy.k)}`, `Opgegeten door een ${low(W.eatenBy.k)}`), W.eatenBy.name || ''); ctx.sfx.bad(); ctx.vibrate([30, 40, 30]); }
         else if (why === 'goal') { banner(T('Goal reached!', 'Doel gehaald!'), ''); ctx.sfx.good(); }
-        else { banner(T('Time is up!', 'De tijd is om!'), T(`You made it as ${aName(me.t)}`, `Je hebt het gehaald als ${low(me.t)}`)); ctx.sfx.good(); }
+        else { banner(T('Time is up!', 'De tijd is om!'), T(`You made it as ${aName(me.k)}`, `Je hebt het gehaald als ${low(me.k)}`)); ctx.sfx.good(); }
         const rank = W.ranking();
         ctx.timeout(() => {
           state = 'over';
@@ -960,11 +1251,11 @@
           else title = why === 'eaten' ? T('Eaten!', 'Opgegeten!') : me.t === TOP ? T('Top of the chain!', 'Top van de keten!') : T('You survived!', 'Je hebt het overleefd!');
           ctx.finish({
             win: isLevel ? met : survived, score, title,
-            text: T(`You grew into ${aName(W.peak)} and ate ${W.kills} ${W.kills === 1 ? 'creature' : 'creatures'}.`,
-              `Je groeide uit tot ${low(W.peak)} en at ${W.kills} ${W.kills === 1 ? 'beestje' : 'beestjes'}.`),
-            stats: [['Score', fmt(score)], [T('Biggest animal', 'Grootste dier'), SP[W.peak].name], [T('Creatures eaten', 'Beestjes gegeten'), String(W.kills)],
+            text: T(`You grew into ${aName(W.peakK)} and ate ${W.kills} ${W.kills === 1 ? 'creature' : 'creatures'}.`,
+              `Je groeide uit tot ${low(W.peakK)} en at ${W.kills} ${W.kills === 1 ? 'beestje' : 'beestjes'}.`),
+            stats: [['Score', fmt(score)], [T('Biggest animal', 'Grootste dier'), SP[W.peakK].name], [T('Creatures eaten', 'Beestjes gegeten'), String(W.kills)],
               [T('Place', 'Plek'), survived ? `${rank.place} / ${rank.n}` : '–'], [T('Time', 'Tijd'), mmss(W.time)]],
-            data: { peak: W.peak, tier: me.t, kills: W.kills, survived, time: Math.round(W.time), powers: bits(W.powers), tongue: W.tongue, swoop: W.swoop, roar: W.roar, pounce: W.pounce, saves: W.saves, goalMet: met, left: Math.max(0, (LEN - W.time) / LEN) },
+            data: { peak: W.peak, tier: me.t, kills: W.kills, survived, time: Math.round(W.time), powers: bits(W.powers), tongue: W.tongue, swoop: W.swoop, roar: W.roar, pounce: W.pounce, been: W.been, homes: W.homes, saves: W.saves, goalMet: met, left: Math.max(0, (LEN - W.time) / LEN) },
           });
         }, 1600);
       }
@@ -1004,13 +1295,13 @@
               if (c.me) {
                 burst(me.x, me.y, 26, ['#F2C641', '#FBF6EA', '#6CCB7A'], 240);
                 rings.push({ x: me.x, y: me.y, r: W.R(me), max: W.R(me) * 4, life: 0.6 });
-                banner(T(`You are ${aName(me.t)}!`, `Je bent een ${low(me.t)}!`), T(`New power: ${POW[me.t].name}`, `Nieuwe kracht: ${POW[me.t].name}`));
+                banner(T(`You are ${aName(me.k)}!`, `Je bent een ${low(me.k)}!`), T(`New power: ${POW[me.k].name}`, `Nieuwe kracht: ${POW[me.k].name}`));
                 [523, 659, 784, 1047].forEach((fq, i) => ctx.timeout(() => ctx.tone(fq, 0.12, 'triangle', 0.05), i * 80));
                 ctx.vibrate(25);
               }
               break;
             case 'shrink':
-              banner(T('Too hungry: you shrank!', 'Te veel honger: je bent gekrompen!'), T(`Back to ${aName(me.t)}`, `Terug naar ${low(me.t)}`));
+              banner(T('Too hungry: you shrank!', 'Te veel honger: je bent gekrompen!'), T(`Back to ${aName(me.k)}`, `Terug naar ${low(me.k)}`));
               ctx.sfx.bad();
               break;
             case 'power':
@@ -1029,7 +1320,11 @@
               }
               break;
             case 'land':
-              if (near(c.x, c.y)) { rings.push({ x: c.x, y: c.y, r: W.R(c), max: W.R(c) * 2.2, life: 0.4 }); if (c.me) { shake = 6; ctx.tone(160, 0.18, 'sine', 0.06); } }
+              if (near(c.x, c.y)) {
+                rings.push({ x: c.x, y: c.y, r: W.R(c), max: W.R(c) * (e.splash ? 3.4 : 2.2), life: 0.45, col: e.splash ? '#BFE3F2' : undefined, w: e.splash ? 5 : 3 });
+                if (e.splash) burst(c.x, c.y, 20, ['#BFE3F2', '#FBF6EA', '#4FA3C7'], 240);
+                if (c.me) { shake = e.splash ? 10 : 6; ctx.tone(160, 0.18, 'sine', 0.06); }
+              }
               break;
             case 'screech': case 'roar':
               if (near(c.x, c.y)) {
@@ -1044,6 +1339,31 @@
             case 'pounce':
               if (near(c.x, c.y)) burst(c.x, c.y, 10, ['#E07A2E', '#FBF6EA'], 160);
               break;
+            case 'choose':
+              [523, 659, 784].forEach((fq, i) => ctx.timeout(() => ctx.tone(fq, 0.1, 'triangle', 0.045), i * 70));
+              break;
+            case 'tusk':
+              if (near(c.x, c.y)) { rings.push({ x: c.x, y: c.y, r: W.R(c), max: e.reach, life: 0.45, col: '#FBF6EA', w: 5 }); if (c.me) shake = 7; }
+              break;
+            case 'hit':
+              if (near(e.x.x, e.x.y)) burst(e.x.x, e.x.y, 8, e.kind === 'dart' ? ['#7A3E8A', '#FBF6EA'] : ['#F2EFE8', '#D2A35E'], 130);
+              if (e.x.me) pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: T('Hit! Dazed', 'Geraakt! Versuft'), life: 1.2, big: true });
+              else if (c.me) { pops.push({ x: e.x.x, y: e.x.y - 20, text: T('Hit!', 'Raak!'), life: 1, big: true }); ctx.tone(620, 0.08, 'square', 0.035); }
+              break;
+            case 'pinch':
+              if (near(e.x.x, e.x.y)) burst(e.x.x, e.x.y, 6, ['#D9573B', '#FBF6EA'], 120);
+              if (c.me) pops.push({ x: e.x.x, y: e.x.y - 20, text: T('Got you!', 'Vast!'), life: 1, big: true });
+              break;
+            case 'popup':
+              if (near(c.x, c.y)) { burst(c.x, c.y, 12, ['#FBF6EA', '#B9CCD8'], 150); rings.push({ x: c.x, y: c.y, r: W.R(c), max: W.R(c) * 2.4, life: 0.35 }); }
+              break;
+            case 'dug':
+              if (near(c.x, c.y)) burst(c.x, c.y, 14, ['#B58B55', '#8E6A3E', '#F2E3C6'], 170);
+              if (c.me) { pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: T('Grubs!', 'Larven!'), life: 1.1, big: true }); ctx.tone(500, 0.08, 'triangle', 0.04); }
+              break;
+            case 'carrion':
+              pops.push({ x: me.x, y: me.y - W.R(me) - 10, text: '+' + e.xp, life: 1, big: true });
+              break;
             case 'golden':
               banner(T('A golden berry!', 'Een gouden bes!'), T('Look for the gold dot on the map', 'Zoek de gouden stip op de kaart'));
               ctx.tone(988, 0.1, 'sine', 0.04); ctx.timeout(() => ctx.tone(1319, 0.14, 'sine', 0.04), 100);
@@ -1052,7 +1372,7 @@
               ctx.tone(380, 0.08, 'triangle', 0.035);
               break;
             case 'end':
-              burst(me.x, me.y, 20, [SP[me.t].col, '#FBF6EA'], 200);
+              burst(me.x, me.y, 20, [SP[me.k].col, '#FBF6EA'], 200);
               break;
           }
         }
@@ -1060,7 +1380,38 @@
       }
 
       /* ---------- the loop ---------- */
-      let shownLeft = -1, shownXp = -1, shownGoal = '', lastCd = -1, lastDcd = -1;
+      let shownLeft = -1, shownXp = -1, shownGoal = '', lastCd = -1, lastDcd = -1, lastAct = '', pickLeft = -1;
+      /** How long the power that is on right now lasts. */
+      const FIELD = { scent: 'scent', yuck: 'yuck', sting: 'sting', shell: 'shell', burrow: 'burrow', camo: 'camo', spikes: 'spikes', strike: 'strike', leap: 'air', swoop: 'air', charge: 'charge',
+        flick: 'air', ink: null, dive: 'burrow', frenzy: 'frenzy', breach: 'air', tunnel: 'burrow', slide: 'slide', dance: 'dance', sniff: 'sniff', dig: 'dig', soar: 'air' };
+      function activeLeft(c) {
+        const key = POW[c.k].key;
+        if (key === 'ink') { const q = W.clouds[W.clouds.length - 1]; return q && q.max ? Math.max(0, q.life) : 0; }
+        const f = FIELD[key];
+        return f ? Math.max(0, c[f] || 0) : 0;
+      }
+      /** The animals you can become now, each drawn on a little card. */
+      function showPick() {
+        pickLeft = -1;
+        const opts = W.pick;
+        pickBox.replaceChildren(h('div', { class: 'fch-pick-t' }, T('Choose your next animal', 'Kies je volgende dier')),
+          h('div', { class: 'fch-pick-row' }, ...opts.map((k, i) => {
+            const b = h('button', { type: 'button', class: 'fch-pick-b', 'aria-label': `${SP[k].name}: ${POW[k].name}. ${POW[k].desc}` },
+              thumb(k), h('b', null, SP[k].name), h('span', null, `${POW[k].name} · ${BIOMES[SP[k].home[0]]}`), h('kbd', null, String(i + 1)));
+            ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+            ctx.on(b, 'click', (e) => { e.preventDefault(); e.stopPropagation(); W.choose(k); });
+            return b;
+          })));
+        pickBox.hidden = false;
+      }
+      function thumb(k) {
+        const c = h('canvas', { width: 112, height: 112, class: 'fch-thumb', 'aria-hidden': 'true' }), tg = c.getContext('2d');
+        const save = g; g = tg;
+        g.setTransform(2, 0, 0, 2, 0, 0); g.translate(28, 28); g.rotate(-Math.PI / 2);
+        animal({ k, t: SP[k].t, air: 0, yuck: 0, shell: 0, camo: 0, spikes: 0, tail: 0, burrow: 0, sting: 0, strike: 0, charge: 0, slide: 0, dig: 0 }, 17, 0);
+        g = save;
+        return c;
+      }
       ctx.loop((dt) => {
         if (state === 'play' && document.querySelector('.modal-bg')) pause(); // the game menu or the gear is open
         if (keys) {
@@ -1069,6 +1420,7 @@
             const pw = keys.pressed('power'), da = keys.pressed('dash'); // read both every frame, so neither is lost
             if (state === 'play') { if (pw) wantPower = true; if (da) wantDash = true; }
             else if ((pw || da) && (state === 'ready' || state === 'paused')) begin();
+            ['c1', 'c2', 'c3'].forEach((n, i) => { if (keys.pressed(n) && state === 'play' && W.pick && W.pick[i] != null) W.choose(W.pick[i]); });
           }
         }
         dt = Math.min(dt, 0.1);
@@ -1093,9 +1445,15 @@
           showAnimal();
         }
         // cooldown rings on the buttons
-        const cd = me.pcd > 0 ? Math.round((me.pcd / (POW[me.t].cd * ctx.tune('pcd'))) * 50) / 50 : 0;
+        const cd = me.pcd > 0 ? Math.round((me.pcd / (POW[me.k].cd * ctx.tune('pcd'))) * 50) / 50 : 0;
         if (cd !== lastCd) { lastCd = cd; powBtn.style.setProperty('--cd', String(cd)); powBtn.setAttribute('aria-disabled', cd > 0 ? 'true' : 'false'); }
-        const dcd = me.cd > 0 ? Math.round((me.cd / (ctx.tune('dash') * (me.t === BEETLE ? 0.6 : 1))) * 50) / 50 : 0;
+        // while a power lasts, the button counts down its seconds
+        const act = activeLeft(me), actTxt = act > 0 ? (act < 10 ? act.toFixed(1) : String(Math.ceil(act))).replace('.', App.lang === 'nl' ? ',' : '.') + ' s' : '';
+        if (actTxt !== lastAct) { lastAct = actTxt; powLeft.textContent = actTxt; powBtn.classList.toggle('on', !!actTxt); }
+        if (W.pick && pickBox.hidden) showPick();
+        else if (!W.pick && !pickBox.hidden) pickBox.hidden = true;
+        if (W.pick) { const left = Math.ceil(W.pickT); if (left !== pickLeft) { pickLeft = left; const t = pickBox.querySelector('.fch-pick-t'); if (t) t.textContent = T(`Choose your next animal · ${left} s`, `Kies je volgende dier · ${left} s`); } }
+        const dcd = me.cd > 0 ? Math.round((me.cd / (ctx.tune('dash') * (QUICK_DASH.includes(me.k) ? 0.6 : 1))) * 50) / 50 : 0;
         if (dcd !== lastDcd) { lastDcd = dcd; dashBtn.style.setProperty('--cd', String(dcd)); dashBtn.setAttribute('aria-disabled', dcd > 0 ? 'true' : 'false'); }
         for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; p.life -= dt; }
         for (let i = parts.length - 1; i >= 0; i--) if (parts[i].life <= 0) parts.splice(i, 1);
@@ -1129,7 +1487,7 @@
       function animal(c, r, wig) {
         const lw = Math.max(1.2, r * 0.09);
         g.lineJoin = 'round'; g.lineCap = 'round';
-        switch (SP[c.t].id) {
+        switch (SP[c.k].id) {
           case 'ant':
             legs(r, 3, 1.05, wig, lw * 0.8);
             ell(-r * 0.55, 0, r * 0.5, r * 0.38); fillStroke('#4A2E22', lw);
@@ -1349,6 +1707,182 @@
             g.fillStyle = INK; circle(r * 0.99, 0, r * 0.06); g.fill(); circle(r * 0.64, -r * 0.16, r * 0.05); g.fill(); circle(r * 0.64, r * 0.16, r * 0.05); g.fill();
             break;
           }
+          /* ---------- the sea ---------- */
+          case 'shrimp': {
+            g.strokeStyle = INK; g.lineWidth = lw * 0.6;
+            for (const s of [-1, 1]) { line(r * 0.6, s * r * 0.1, r * 1.5, s * r * (0.6 + Math.sin(wig + s) * 0.1)); for (let i = 0; i < 3; i++) line(-r * 0.2 + i * r * 0.25, 0, -r * 0.25 + i * r * 0.25, s * r * 0.55); }
+            g.beginPath(); g.moveTo(-r * 0.9, 0); g.lineTo(-r * 1.35, -r * 0.4); g.lineTo(-r * 1.25, 0); g.lineTo(-r * 1.35, r * 0.4); g.closePath(); fillStroke('#E8806E', lw);
+            for (let i = 3; i >= 0; i--) { ell(-r * 0.75 + i * r * 0.38, 0, r * (0.26 + i * 0.05), r * (0.24 + i * 0.04)); fillStroke(i % 2 ? '#F29A8A' : '#F5AE9F', lw); }
+            g.fillStyle = INK; circle(r * 0.62, -r * 0.18, r * 0.07); g.fill(); circle(r * 0.62, r * 0.18, r * 0.07); g.fill();
+            break;
+          }
+          case 'crab': {
+            g.strokeStyle = INK; g.lineWidth = lw * 1.2;
+            for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -r * 0.35 + i * r * 0.3, f = Math.sin(wig + i * 2 + s) * r * 0.12; line(x, s * r * 0.4, x - r * 0.15 + f, s * r * 1.05); }
+            for (const s of [-1, 1]) {
+              g.strokeStyle = INK; g.lineWidth = lw * 1.4; line(r * 0.4, s * r * 0.45, r * 0.85, s * r * 0.75);
+              circle(r * 0.95, s * r * 0.78, r * 0.26); fillStroke('#E06A4A', lw);
+              g.fillStyle = '#8CC0D8'; g.beginPath(); g.moveTo(r * 1.2, s * r * 0.78); g.lineTo(r * 0.98, s * r * 0.7); g.lineTo(r * 0.98, s * r * 0.86); g.closePath(); g.fill();
+            }
+            ell(0, 0, r * 0.62, r * 0.75); fillStroke('#D9573B', lw);
+            g.fillStyle = 'rgba(255,255,255,.35)'; ell(-r * 0.1, -r * 0.25, r * 0.25, r * 0.15); g.fill();
+            for (const s of [-1, 1]) { g.lineWidth = lw * 0.8; line(r * 0.5, s * r * 0.15, r * 0.75, s * r * 0.22); circle(r * 0.78, s * r * 0.24, r * 0.09); fillStroke('#FBF6EA', lw * 0.5); }
+            break;
+          }
+          case 'squid': {
+            g.strokeStyle = INK; g.lineCap = 'round';
+            for (let i = 0; i < 6; i++) {
+              const y = (i - 2.5) * r * 0.14, w = Math.sin(wig * 2 + i) * r * 0.18;
+              g.lineWidth = lw * 1.8; g.beginPath(); g.moveTo(-r * 0.3, y); g.quadraticCurveTo(-r * 0.9, y + w, -r * (1.3 + (i % 2) * 0.2), y * 1.4 - w); g.stroke();
+              g.lineWidth = lw * 0.9; g.strokeStyle = '#B85A8E'; g.stroke(); g.strokeStyle = INK;
+            }
+            for (const s of [-1, 1]) { g.beginPath(); g.moveTo(r * 0.7, 0); g.lineTo(r * 0.35, s * r * 0.6); g.lineTo(r * 0.15, s * r * 0.25); g.closePath(); fillStroke('#B85A8E', lw); }
+            g.beginPath(); g.moveTo(r * 1.05, 0); g.quadraticCurveTo(r * 0.5, -r * 0.48, -r * 0.4, -r * 0.3); g.lineTo(-r * 0.4, r * 0.3); g.quadraticCurveTo(r * 0.5, r * 0.48, r * 1.05, 0); fillStroke('#C96FA0', lw);
+            g.fillStyle = 'rgba(255,255,255,.3)'; for (const [x, y] of [[0.3, -0.1], [0.55, 0.12], [0.05, 0.12]]) { circle(x * r, y * r, r * 0.06); g.fill(); }
+            for (const s of [-1, 1]) { circle(-r * 0.25, s * r * 0.22, r * 0.12); fillStroke('#FBF6EA', lw * 0.6); g.fillStyle = INK; circle(-r * 0.23, s * r * 0.22, r * 0.06); g.fill(); }
+            break;
+          }
+          case 'turtle': {
+            const f = Math.sin(wig * 1.4) * 0.35;
+            for (const [x, s, k] of [[0.45, -1, 1], [0.45, 1, -1], [-0.5, -1, -1], [-0.5, 1, 1]]) {
+              g.save(); g.translate(x * r, s * r * 0.55); g.rotate(s * (0.5 + k * f)); ell(x > 0 ? r * 0.2 : 0, 0, r * (x > 0 ? 0.38 : 0.22), r * 0.14); fillStroke('#7FAE5C', lw); g.restore();
+            }
+            ell(r * 0.85, 0, r * 0.24, r * 0.2); fillStroke('#7FAE5C', lw);
+            g.fillStyle = INK; circle(r * 0.95, -r * 0.09, r * 0.04); g.fill(); circle(r * 0.95, r * 0.09, r * 0.04); g.fill();
+            ell(0, 0, r * 0.72, r * 0.62); fillStroke('#5E8A4A', lw * 1.2);
+            g.strokeStyle = 'rgba(35,31,42,.45)'; g.lineWidth = lw * 0.8;
+            g.beginPath(); for (let i = 0; i <= 6; i++) { const a = (i / 6) * TAU; const x = Math.cos(a) * r * 0.3, y = Math.sin(a) * r * 0.26; if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke();
+            for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; line(Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.26, Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.57); }
+            break;
+          }
+          case 'shark': {
+            const sw = Math.sin(wig * 1.2) * r * 0.2;
+            g.beginPath(); g.moveTo(-r * 0.95, 0); g.lineTo(-r * 1.45, -r * 0.45 + sw); g.lineTo(-r * 1.3, sw * 0.6); g.lineTo(-r * 1.45, r * 0.45 + sw); g.closePath(); fillStroke('#6B7B88', lw);
+            for (const s of [-1, 1]) { g.beginPath(); g.moveTo(r * 0.25, s * r * 0.25); g.lineTo(-r * 0.25, s * r * 0.85); g.lineTo(-r * 0.1, s * r * 0.25); g.closePath(); fillStroke('#6B7B88', lw); }
+            g.beginPath(); g.moveTo(r * 1.1, 0); g.quadraticCurveTo(r * 0.6, -r * 0.42, -r * 0.2, -r * 0.36); g.quadraticCurveTo(-r * 0.8, -r * 0.25, -r * 1, sw * 0.4); g.quadraticCurveTo(-r * 0.8, r * 0.25, -r * 0.2, r * 0.36); g.quadraticCurveTo(r * 0.6, r * 0.42, r * 1.1, 0);
+            fillStroke(c.frenzy > 0 ? '#8E9AA6' : '#7C8C99', lw);
+            g.beginPath(); g.moveTo(r * 0.15, 0); g.lineTo(-r * 0.4, -r * 0.1); g.lineTo(-r * 0.4, r * 0.1); g.closePath(); fillStroke('#5E6D79', lw * 0.8);
+            g.fillStyle = INK; circle(r * 0.7, -r * 0.2, r * 0.06); g.fill(); circle(r * 0.7, r * 0.2, r * 0.06); g.fill();
+            g.strokeStyle = 'rgba(35,31,42,.4)'; g.lineWidth = lw * 0.6; for (const s of [-1, 1]) for (const x of [0.35, 0.45]) line(x * r, s * r * 0.28, (x - 0.05) * r, s * r * 0.38);
+            break;
+          }
+          case 'orca': {
+            const sw = Math.sin(wig * 1.1) * r * 0.15;
+            g.beginPath(); g.moveTo(-r * 0.9, 0); g.lineTo(-r * 1.3, -r * 0.45 + sw); g.quadraticCurveTo(-r * 1.15, sw, -r * 1.3, r * 0.45 + sw); g.closePath(); fillStroke('#2A2730', lw);
+            for (const s of [-1, 1]) { ell(r * 0.1, s * r * 0.6, r * 0.32, r * 0.14); fillStroke('#2A2730', lw); }
+            ell(0, 0, r * 1.02, r * 0.5); fillStroke('#2A2730', lw);
+            g.fillStyle = '#FBF6EA'; for (const s of [-1, 1]) { ell(r * 0.55, s * r * 0.22, r * 0.18, r * 0.09); g.fill(); }
+            g.fillStyle = '#9AA0AB'; ell(-r * 0.3, 0, r * 0.28, r * 0.12); g.fill();
+            g.fillStyle = INK; g.beginPath(); g.moveTo(r * 0.1, 0); g.lineTo(-r * 0.45, -r * 0.08); g.lineTo(-r * 0.45, r * 0.08); g.closePath(); g.fill();
+            break;
+          }
+          /* ---------- the snow ---------- */
+          case 'lemming': {
+            for (const s of [-1, 1]) { ell(r * 0.3 + Math.sin(wig + s) * r * 0.1, s * r * 0.55, r * 0.14, r * 0.1); fillStroke('#E8A3AE', lw * 0.6); }
+            ell(-r * 0.05, 0, r * 0.82, r * 0.7); fillStroke('#A0714A', lw);
+            g.fillStyle = '#3A2A26'; ell(-r * 0.2, 0, r * 0.5, r * 0.22); g.fill();
+            g.fillStyle = '#E8C9A0'; ell(r * 0.5, 0, r * 0.3, r * 0.36); g.fill();
+            for (const s of [-1, 1]) { circle(r * 0.35, s * r * 0.45, r * 0.12); fillStroke('#A0714A', lw * 0.8); }
+            g.fillStyle = INK; circle(r * 0.62, -r * 0.18, r * 0.07); g.fill(); circle(r * 0.62, r * 0.18, r * 0.07); g.fill(); circle(r * 0.82, 0, r * 0.07); g.fill();
+            break;
+          }
+          case 'penguin': {
+            const sl = c.slide > 0, f = sl ? 0.2 : Math.sin(wig * 2) * 0.25;
+            for (const s of [-1, 1]) { g.save(); g.rotate(s * (sl ? 0.35 : 0.9 + f)); ell(-r * 0.15, s * r * 0.55, r * 0.5, r * 0.13); fillStroke('#2F2C36', lw); g.restore(); }
+            if (!sl) for (const s of [-1, 1]) { ell(-r * 0.75, s * r * 0.2, r * 0.18, r * 0.1); fillStroke('#EE8E33', lw * 0.7); }
+            ell(0, 0, r * (sl ? 0.95 : 0.72), r * 0.56); fillStroke('#2F2C36', lw);
+            g.fillStyle = '#FBF6EA'; ell(r * 0.05, 0, r * (sl ? 0.6 : 0.38), r * 0.32); g.fill();
+            circle(r * 0.55, 0, r * 0.32); fillStroke('#2F2C36', lw);
+            g.beginPath(); g.moveTo(r * 0.82, -r * 0.08); g.lineTo(r * 1.08, 0); g.lineTo(r * 0.82, r * 0.08); g.closePath(); fillStroke('#EE8E33', lw * 0.7);
+            g.fillStyle = '#FBF6EA'; for (const s of [-1, 1]) { circle(r * 0.62, s * r * 0.15, r * 0.08); g.fill(); }
+            break;
+          }
+          case 'stoat': {
+            const sw = Math.sin(wig) * r * 0.3;
+            g.beginPath(); g.moveTo(-r * 0.6, 0); g.quadraticCurveTo(-r * 1.05, sw, -r * 1.4, sw * 0.5); g.lineWidth = r * 0.26 + lw * 2; g.strokeStyle = INK; g.stroke();
+            g.lineWidth = r * 0.26; g.strokeStyle = '#F2EFE8'; g.stroke();
+            g.fillStyle = INK; circle(-r * 1.4, sw * 0.5, r * 0.15); g.fill();
+            for (const [x, s] of [[0.35, -1], [0.35, 1], [-0.4, -1], [-0.4, 1]]) { ell(x * r + Math.sin(wig + x * 5 + s) * r * 0.1, s * r * 0.36, r * 0.12, r * 0.08); fillStroke('#D9D4CA', lw * 0.6); }
+            ell(-r * 0.05, 0, r * 0.72, r * 0.32); fillStroke('#F2EFE8', lw);
+            ell(r * 0.72, 0, r * 0.28, r * 0.24); fillStroke('#F2EFE8', lw);
+            for (const s of [-1, 1]) { circle(r * 0.6, s * r * 0.24, r * 0.09); fillStroke('#F2EFE8', lw * 0.7); }
+            g.fillStyle = INK; circle(r * 0.8, -r * 0.1, r * 0.05); g.fill(); circle(r * 0.8, r * 0.1, r * 0.05); g.fill(); circle(r * 1.0, 0, r * 0.06); g.fill();
+            if (c.dance > 0) { g.strokeStyle = 'rgba(205,184,240,.9)'; g.lineWidth = 2; for (let i = 0; i < 2; i++) { g.beginPath(); g.arc(0, 0, r * (1.4 + i * 0.4), wig * 3 + i * 2, wig * 3 + i * 2 + 2); g.stroke(); } }
+            break;
+          }
+          case 'walrus': {
+            for (const s of [-1, 1]) { ell(r * 0.3, s * r * 0.62, r * 0.3, r * 0.14); fillStroke('#8A5C42', lw); ell(-r * 0.8, s * r * 0.25, r * 0.28, r * 0.12); fillStroke('#8A5C42', lw); }
+            ell(-r * 0.1, 0, r * 0.82, r * 0.64); fillStroke('#9C6B4E', lw);
+            g.fillStyle = 'rgba(255,255,255,.15)'; ell(-r * 0.3, -r * 0.2, r * 0.4, r * 0.18); g.fill();
+            circle(r * 0.55, 0, r * 0.38); fillStroke('#A9785A', lw);
+            for (const s of [-1, 1]) { g.beginPath(); g.moveTo(r * 0.85, s * r * 0.12); g.lineTo(r * 1.4, s * r * 0.2); g.lineTo(r * 0.85, s * r * 0.24); g.closePath(); fillStroke('#FBF6EA', lw * 0.8); }
+            ell(r * 0.8, 0, r * 0.16, r * 0.24); fillStroke('#C49A7A', lw * 0.8);
+            g.fillStyle = INK; circle(r * 0.55, -r * 0.2, r * 0.05); g.fill(); circle(r * 0.55, r * 0.2, r * 0.05); g.fill();
+            break;
+          }
+          case 'polarbear': {
+            for (const [x, s] of [[0.45, -1], [0.45, 1], [-0.45, -1], [-0.45, 1]]) { circle(x * r + Math.sin(wig + x * 5 + s) * r * 0.09, s * r * 0.55, r * 0.2); fillStroke('#E4DED2', lw); }
+            ell(-r * 0.1, 0, r * 0.78, r * 0.6); fillStroke('#F4F1EA', lw);
+            g.fillStyle = '#E8E3D8'; ell(-r * 0.25, 0, r * 0.42, r * 0.28); g.fill();
+            for (const s of [-1, 1]) { circle(r * 0.4, s * r * 0.3, r * 0.11); fillStroke('#F4F1EA', lw); }
+            ell(r * 0.62, 0, r * 0.4, r * 0.32); fillStroke('#F7F4EE', lw);
+            g.fillStyle = INK; circle(r * 1.0, 0, r * 0.07); g.fill(); circle(r * 0.68, -r * 0.14, r * 0.05); g.fill(); circle(r * 0.68, r * 0.14, r * 0.05); g.fill();
+            break;
+          }
+          /* ---------- the sand ---------- */
+          case 'scorpion': {
+            g.strokeStyle = INK; g.lineWidth = lw;
+            for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const x = -r * 0.35 + i * r * 0.22, f = Math.sin(wig + i * 2 + s) * r * 0.1; line(x, s * r * 0.25, x - r * 0.1 + f, s * r * 0.8); }
+            for (const s of [-1, 1]) { g.lineWidth = lw * 1.2; line(r * 0.4, s * r * 0.2, r * 0.75, s * r * 0.5); ell(r * 0.95, s * r * 0.55, r * 0.22, r * 0.13); fillStroke('#B5762E', lw); }
+            const sw = Math.sin(wig * 0.8) * 0.2;
+            g.lineCap = 'round';
+            g.beginPath(); g.moveTo(-r * 0.4, 0); g.quadraticCurveTo(-r * 1.2, sw * r, -r * 0.8, -r * 0.45); g.quadraticCurveTo(-r * 0.4, -r * 0.7, -r * 0.1, -r * 0.35);
+            g.lineWidth = r * 0.22 + lw * 2; g.strokeStyle = INK; g.stroke(); g.lineWidth = r * 0.22; g.strokeStyle = '#C98A3E'; g.stroke();
+            g.beginPath(); g.moveTo(-r * 0.12, -r * 0.42); g.lineTo(r * 0.12, -r * 0.3); g.lineTo(-r * 0.05, -r * 0.2); g.closePath(); fillStroke(INK, lw * 0.5);
+            ell(0, 0, r * 0.5, r * 0.32); fillStroke('#B5762E', lw);
+            g.fillStyle = INK; circle(r * 0.4, -r * 0.08, r * 0.05); g.fill(); circle(r * 0.4, r * 0.08, r * 0.05); g.fill();
+            break;
+          }
+          case 'meerkat': {
+            const sw = Math.sin(wig) * r * 0.25;
+            g.beginPath(); g.moveTo(-r * 0.55, 0); g.quadraticCurveTo(-r * 1.0, sw, -r * 1.35, sw * 0.4); g.lineWidth = r * 0.14 + lw * 2; g.strokeStyle = INK; g.stroke(); g.lineWidth = r * 0.14; g.strokeStyle = '#B58B55'; g.stroke();
+            g.fillStyle = INK; circle(-r * 1.35, sw * 0.4, r * 0.08); g.fill();
+            for (const [x, s] of [[0.3, -1], [0.3, 1], [-0.35, -1], [-0.35, 1]]) { ell(x * r + (c.dig > 0 ? Math.sin(wig * 9 + s) * r * 0.15 : Math.sin(wig + x * 5 + s) * r * 0.1), s * r * 0.4, r * 0.13, r * 0.09); fillStroke('#8E6A3E', lw * 0.6); }
+            ell(-r * 0.05, 0, r * 0.66, r * 0.36); fillStroke('#C9A06A', lw);
+            g.strokeStyle = 'rgba(90,60,30,.45)'; g.lineWidth = lw * 0.8; for (const x of [-0.4, -0.2, 0]) line(x * r, -r * 0.25, x * r, r * 0.25);
+            ell(r * 0.65, 0, r * 0.3, r * 0.25); fillStroke('#D6B07A', lw);
+            for (const s of [-1, 1]) { g.fillStyle = '#3A2A26'; ell(r * 0.72, s * r * 0.11, r * 0.09, r * 0.06); g.fill(); g.fillStyle = '#FBF6EA'; circle(r * 0.74, s * r * 0.11, r * 0.025); g.fill(); }
+            g.fillStyle = INK; circle(r * 0.95, 0, r * 0.05); g.fill();
+            break;
+          }
+          case 'vulture': {
+            const fly = c.air > 0, f = fly ? Math.sin(wig * 1.5) * 0.08 : Math.sin(wig) * 0.05;
+            for (const s of [-1, 1]) {
+              g.save(); g.rotate(s * (fly ? 0.15 + f : 0.5));
+              g.beginPath(); g.moveTo(r * 0.2, s * r * 0.2); g.lineTo(r * 0.05, s * r * (fly ? 1.6 : 0.95)); g.lineTo(-r * 0.25, s * r * (fly ? 1.7 : 1)); g.lineTo(-r * 0.4, s * r * (fly ? 1.45 : 0.8)); g.lineTo(-r * 0.5, s * r * 0.25); g.closePath();
+              fillStroke('#4A3A34', lw);
+              g.strokeStyle = 'rgba(251,246,234,.35)'; g.lineWidth = lw * 0.7; for (const k of [0.2, 0.0, -0.2]) line(k * r, s * r * (fly ? 1.5 : 0.9), (k - 0.08) * r, s * r * 0.35);
+              g.restore();
+            }
+            g.beginPath(); g.moveTo(-r * 0.4, -r * 0.2); g.lineTo(-r * 0.85, -r * 0.25); g.lineTo(-r * 0.85, r * 0.25); g.lineTo(-r * 0.4, r * 0.2); g.closePath(); fillStroke('#3A2C28', lw);
+            ell(-r * 0.05, 0, r * 0.5, r * 0.32); fillStroke('#4A3A34', lw);
+            g.fillStyle = '#F2EFE8'; ell(r * 0.38, 0, r * 0.16, r * 0.24); g.fill();
+            circle(r * 0.6, 0, r * 0.19); fillStroke('#E7A9A0', lw);
+            g.beginPath(); g.moveTo(r * 0.75, -r * 0.08); g.quadraticCurveTo(r * 1.0, -r * 0.05, r * 0.95, r * 0.08); g.lineTo(r * 0.75, r * 0.08); g.closePath(); fillStroke('#E8C45A', lw * 0.7);
+            g.fillStyle = INK; circle(r * 0.62, -r * 0.08, r * 0.04); g.fill(); circle(r * 0.62, r * 0.08, r * 0.04); g.fill();
+            break;
+          }
+          case 'camel': {
+            for (const [x, s] of [[0.4, -1], [0.4, 1], [-0.4, -1], [-0.4, 1]]) { ell(x * r + Math.sin(wig + x * 5 + s) * r * 0.12, s * r * 0.5, r * 0.15, r * 0.11); fillStroke('#B8894A', lw); }
+            g.beginPath(); g.moveTo(-r * 0.75, 0); g.lineTo(-r * 1.0, Math.sin(wig) * r * 0.1); g.lineWidth = lw * 1.4; g.strokeStyle = INK; g.stroke();
+            ell(-r * 0.05, 0, r * 0.78, r * 0.48); fillStroke('#D2A35E', lw);
+            for (const x of [-0.35, 0.15]) { circle(x * r, 0, r * 0.28); fillStroke('#C4914C', lw); g.fillStyle = 'rgba(255,255,255,.25)'; circle(x * r - r * 0.07, -r * 0.08, r * 0.09); g.fill(); }
+            g.lineCap = 'round'; g.beginPath(); g.moveTo(r * 0.55, 0); g.lineTo(r * 0.95, 0); g.lineWidth = r * 0.22 + lw * 2; g.strokeStyle = INK; g.stroke(); g.lineWidth = r * 0.22; g.strokeStyle = '#D2A35E'; g.stroke();
+            ell(r * 1.1, 0, r * 0.24, r * 0.17); fillStroke('#DDB06C', lw);
+            for (const s of [-1, 1]) { circle(r * 1.0, s * r * 0.17, r * 0.06); fillStroke('#C4914C', lw * 0.6); }
+            g.fillStyle = INK; circle(r * 1.12, -r * 0.08, r * 0.035); g.fill(); circle(r * 1.12, r * 0.08, r * 0.035); g.fill();
+            break;
+          }
           default: { // owl
             const fly = c.air > 0, f = fly ? Math.sin(wig * 4) * 0.35 : Math.sin(wig) * 0.08;
             for (const s of [-1, 1]) {
@@ -1374,7 +1908,19 @@
         if (s <= 0.02) return;
         g.save(); g.translate(p.x, p.y); g.scale(s, s);
         g.lineJoin = 'round';
-        if (p.k === 0) { ell(0, 0, 4, 2.8); fillStroke('#E8C45A', 1.2); }
+        const b = p.k < 3 ? W.biome(p.x, p.y) : 'land';
+        if (p.k === GRUB) { // a dug-up grub
+          g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 7.5; g.beginPath(); g.arc(0, 0, 4, 0.3, Math.PI * 1.6); g.stroke();
+          g.strokeStyle = '#F2E3C6'; g.lineWidth = 5; g.stroke();
+          g.fillStyle = '#B5702A'; circle(Math.cos(0.3) * 4, Math.sin(0.3) * 4, 2.4); g.fill();
+        } else if (b === 'sea') { // plankton, seaweed and a mussel
+          if (p.k === 0) { g.fillStyle = 'rgba(160,240,220,.95)'; circle(0, 0, 2.6); g.fill(); circle(4, 2, 1.8); g.fill(); circle(-3, 3, 1.5); g.fill(); }
+          else if (p.k === 1) { g.lineCap = 'round'; g.strokeStyle = INK; g.lineWidth = 4.4; g.beginPath(); g.moveTo(0, 6); g.quadraticCurveTo(5, 0, -1, -7); g.stroke(); g.strokeStyle = '#3FA56A'; g.lineWidth = 2.6; g.stroke(); }
+          else { ell(0, 0, 6.5, 4); fillStroke('#3B4A7A', 1.4); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; line(-4, 0, 4, 0); }
+        } else if (b === 'snow' && p.k === 0) { ell(0, 0, 4, 2.8); fillStroke('#A0714A', 1.2); } // a pine seed
+        else if (b === 'sand' && p.k === 1) { // a cactus fruit
+          ell(0, 0, 4.5, 5.5); fillStroke('#E05A8A', 1.3); g.fillStyle = '#FBF6EA'; circle(-1.5, -1.5, 0.9); g.fill(); circle(1.5, 1, 0.8); g.fill();
+        } else if (p.k === 0) { ell(0, 0, 4, 2.8); fillStroke('#E8C45A', 1.2); }
         else if (p.k === 1) {
           g.strokeStyle = '#3E7A38'; g.lineWidth = 1.6; line(0, -2, 3, -7);
           circle(-2.6, 0, 3.6); fillStroke('#C2357A', 1.3); circle(2.6, 0.6, 3.6); fillStroke('#C2357A', 1.3);
@@ -1405,13 +1951,36 @@
         }
         g.restore();
       }
+      /** The outline of a habitat as a path, sampled over what is on screen. */
+      function habitat(b, x0, y0, x1, y1) {
+        const S = W.size, st = 24;
+        g.beginPath();
+        if (b === 'sea') {
+          const ya = Math.max(0, y0 - st), yb = Math.min(S, y1 + st);
+          g.moveTo(-20, ya); for (let y = ya; y <= yb + st; y += st) g.lineTo(W.seaEdge(Math.min(y, yb)), Math.min(y, yb)); g.lineTo(-20, yb);
+        } else {
+          const xa = Math.max(0, x0 - st), xb = Math.min(S, x1 + st), edge = b === 'snow' ? W.snowEdge : W.sandEdge, far = b === 'snow' ? -20 : S + 20;
+          g.moveTo(xa, far); for (let x = xa; x <= xb + st; x += st) g.lineTo(Math.min(x, xb), edge(Math.min(x, xb))); g.lineTo(xb, far);
+        }
+        g.closePath();
+      }
+      const HAB = { snow: ['#EEF3F6', '#B9CCD8'], sand: ['#EBD28F', '#C9A65A'], sea: ['#4FA3C7', '#2F7FA6'] };
       function drawGround(x0, y0, x1, y1) {
         g.fillStyle = '#8CC063'; g.fillRect(0, 0, W.size, W.size);
+        for (const b of ['snow', 'sand', 'sea']) { // the sea last: it lies over the ends of the other two
+          habitat(b, x0, y0, x1, y1);
+          g.fillStyle = HAB[b][0]; g.fill(); g.lineJoin = 'round'; g.strokeStyle = HAB[b][1]; g.lineWidth = 8; g.stroke();
+        }
         g.strokeStyle = '#4E7F3A'; g.lineWidth = 10; g.strokeRect(0, 0, W.size, W.size);
-        g.strokeStyle = 'rgba(78,127,58,.5)'; g.lineWidth = 2; g.lineCap = 'round';
-        for (const [x, y, k] of W.tufts) {
+        g.lineCap = 'round';
+        const t = rm() ? 0 : W.time;
+        for (const [x, y, k, b] of W.tufts) {
           if (x < x0 - 10 || x > x1 + 10 || y < y0 - 10 || y > y1 + 10) continue;
-          line(x, y, x - 3 - k * 2, y - 7); line(x, y, x + 2, y - 8 - k * 3); line(x, y, x + 5, y - 5);
+          if (W.biome(x, y) !== b) continue; // a tuft right on a border
+          if (b === 'land') { g.strokeStyle = 'rgba(78,127,58,.5)'; g.lineWidth = 2; line(x, y, x - 3 - k * 2, y - 7); line(x, y, x + 2, y - 8 - k * 3); line(x, y, x + 5, y - 5); }
+          else if (b === 'sea') { g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 2; const w = Math.sin(t * 1.4 + k * 9) * 4; g.beginPath(); g.arc(x + w, y, 9 + k * 6, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+          else if (b === 'snow') { g.fillStyle = k > 0.5 ? 'rgba(185,204,216,.8)' : 'rgba(255,255,255,.9)'; circle(x, y, 2 + k * 2.5); g.fill(); }
+          else { g.strokeStyle = 'rgba(201,166,90,.7)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 10 + k * 8, Math.PI * 1.2, Math.PI * 1.8); g.stroke(); }
         }
         for (const p of W.ponds) {
           if (p.x + p.r < x0 || p.x - p.r > x1 || p.y + p.r < y0 || p.y - p.r > y1) continue;
@@ -1451,12 +2020,16 @@
         g.closePath(); g.fill(); g.stroke();
       }
       function drawCreature(c) {
-        const cr = W.R(c), lift = c.air > 0 ? Math.sin((1 - c.air / POW[c.t].dur) * Math.PI) : 0;
+        const cr = W.R(c), dur = POW[c.k].dur || 1;
+        // up and down in a jump; a soaring vulture stays up
+        const lift = c.air > 0 ? (c.k === VULTURE ? Math.min(1, (dur - c.air) / 0.5, c.air / 0.5) : Math.sin((1 - c.air / dur) * Math.PI)) : 0;
         g.save();
         let alpha = 1;
-        if (c.camo > 0) alpha = c.me ? 0.5 : 0.22;
-        else if (!c.me && c.burrow > 0) alpha = 0;
-        else if (!c.me && W.hidden(c) && !SEERS.includes(me.t)) alpha = 0.5;
+        const nose = me.sniff > 0 || SEERS.includes(me.k);
+        if (c.camo > 0) alpha = c.me ? 0.5 : me.sniff > 0 ? 0.5 : 0.22;
+        else if (c.burrow > 0 && c.k !== MOUSE) alpha = c.me || me.sniff > 0 ? 0.4 : 0; // diving, tunnelling
+        else if (!c.me && c.burrow > 0) alpha = me.sniff > 0 ? 0.6 : 0;
+        else if (!c.me && W.hidden(c) && !nose) alpha = 0.5;
         if (c.me && W.grace > 0 && !rm() && Math.floor(W.time * 8) % 2) alpha = 0.55;
         g.globalAlpha = alpha;
         g.fillStyle = 'rgba(35,31,42,.18)'; ell(c.x + 2 + lift * 18, c.y + 3 + lift * 22, cr * (0.95 - lift * 0.3), cr * (0.8 - lift * 0.25)); g.fill();
@@ -1469,7 +2042,7 @@
           g.strokeStyle = '#E0679A'; g.lineWidth = 3.6; line(cr * 0.7, 0, cr * 0.7 + c.tongue.len, 0);
           circle(cr * 0.7 + c.tongue.len, 0, 4.5); fillStroke('#E0679A', 1.4);
         }
-        if ((c.sting > 0 || c.strike > 0 || c.charge > 0 || (c.air > 0 && c.t === RABBIT)) && !rm()) { // speed lines
+        if ((c.sting > 0 || c.strike > 0 || c.charge > 0 || c.slide > 0 || c.frenzy > 0 || (c.air > 0 && c.k === RABBIT)) && !rm()) { // speed lines
           g.strokeStyle = 'rgba(251,246,234,.65)'; g.lineWidth = 2.5;
           for (const y of [-0.5, 0, 0.5]) line(-cr * 1.3, y * cr, -cr * (2 + Math.abs(y)), y * cr);
         }
@@ -1488,8 +2061,14 @@
           g.fillStyle = '#F2C641'; g.strokeStyle = INK; g.lineWidth = 1;
           for (let i = 0; i < 3; i++) { const a = W.time * 5 + (i / 3) * TAU; star(c.x + Math.cos(a) * cr * 0.8, c.y - cr * 0.9 + Math.sin(a) * cr * 0.3, 4); }
         }
+        if (c.dance > 0 && alpha > 0) { // the stoat's dance: rings that draw you in
+          g.save(); g.strokeStyle = 'rgba(205,184,240,.75)'; g.lineWidth = 3; g.setLineDash([10, 8]); g.lineDashOffset = rm() ? 0 : W.time * 40;
+          circle(c.x, c.y, 300); g.stroke(); g.restore();
+        }
+        if (c.dig > 0 && !rm() && fxr.next() < 0.5) parts.push({ x: c.x + (fxr.next() - 0.5) * cr * 2, y: c.y + (fxr.next() - 0.5) * cr * 2, vx: (fxr.next() - 0.5) * 120, vy: (fxr.next() - 0.5) * 120, life: 0.4, max: 0.4, col: '#B58B55', s: 2 + fxr.next() * 2 });
         if (c.me) {
           g.strokeStyle = '#F2C641'; g.lineWidth = 2.5; circle(c.x, c.y - lift * 26, cr * (1 + lift * 0.25) + 6); g.stroke();
+          if (c.sniff > 0) { g.save(); g.setLineDash([3, 9]); g.strokeStyle = 'rgba(242,198,65,.6)'; g.lineWidth = 2; g.lineDashOffset = rm() ? 0 : -W.time * 30; circle(c.x, c.y, cr * 3 + Math.sin(W.time * 4) * 6); g.stroke(); g.restore(); }
           if (c.scent > 0) { g.save(); g.setLineDash([4, 8]); g.strokeStyle = 'rgba(251,246,234,.7)'; g.lineWidth = 2; g.lineDashOffset = rm() ? 0 : W.time * 30; circle(c.x, c.y, 130); g.stroke(); g.restore(); }
         }
       }
@@ -1520,11 +2099,15 @@
       }
       function drawHud() {
         const w = Math.min(230, VW * 0.48);
-        const next = me.t < TOP ? SP[me.t + 1] : null;
-        const fr = next ? (me.xp - SP[me.t].xp) / (next.xp - SP[me.t].xp) : 1;
-        meter(10, 10, w, next ? `${SP[me.t].name} → ${next.name}` : SP[me.t].name, fr, '#F2C641');
+        const next = me.t < TOP ? SP.filter((a) => a.t === me.t + 1) : null;
+        const fr = next ? (me.xp - TIER_XP[me.t]) / (TIER_XP[me.t + 1] - TIER_XP[me.t]) : 1;
+        meter(10, 10, w, next ? `${SP[me.k].name} → ${next.length > 2 ? T(`${next.length} choices`, `${next.length} keuzes`) : next.map((a) => a.name).join(' / ')}` : SP[me.k].name, fr, '#F2C641');
         const hungry = W.energy < 25;
         meter(10, 31, w, T('Energy', 'Energie') + (hungry ? ' !' : ''), W.energy / 100, hungry ? '#D6453D' : '#6CCB7A');
+        if (W.away || W.comfort < 100) { // the climate
+          const lab = { dry: T('Drying out', 'Uitdrogen'), cold: T('Too cold', 'Te koud'), hot: T('Too hot', 'Te heet'), wet: T('Too wet', 'Te nat'), warm: T('Too warm', 'Te warm') }[W.away] || T('Home again', 'Weer thuis');
+          meter(10, 52, w, lab + (W.away ? ' !' : ''), W.comfort / 100, W.away === 'hot' || W.away === 'warm' ? '#EE8E33' : W.away ? '#5BC0EB' : '#8CC063');
+        }
         // the ranking
         if (VW >= 330) {
           const rk = W.ranking(), lw = Math.min(170, VW * 0.36), x = VW - lw - 10;
@@ -1532,19 +2115,27 @@
           const hh = 22 + (rows.length + (showMe ? 1 : 0)) * 16;
           rrect(x, 10, lw, hh, 10); g.fillStyle = 'rgba(20,34,20,.62)'; g.fill();
           g.font = '700 10px system-ui, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(251,246,234,.8)';
-          g.fillText(T('BIGGEST IN THE GARDEN', 'GROOTSTE VAN DE TUIN'), x + 9, 21);
+          g.fillText(T('BIGGEST ANIMALS', 'GROOTSTE DIEREN'), x + 9, 21);
           const row = (c, i, y) => {
             g.font = `${c.me ? '800' : '600'} 11.5px system-ui, sans-serif`;
             g.fillStyle = c.me ? '#F2C641' : '#FBF6EA'; g.textAlign = 'left';
             g.fillText(`${i}. ${c.name}`, x + 9, y);
-            g.textAlign = 'right'; g.fillText(SP[c.t].name, x + lw - 9, y);
+            g.textAlign = 'right'; g.fillText(SP[c.k].name, x + lw - 9, y);
           };
           rows.forEach((c, i) => row(c, i + 1, 38 + i * 16));
           if (showMe) row(me, rk.place, 38 + rows.length * 16);
         }
         // the map
         const m = Math.min(90, VW * 0.22), mx = 10, my = VH - m - 10, k = m / W.size;
-        rrect(mx, my, m, m, 8); g.fillStyle = 'rgba(62,110,50,.78)'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
+        rrect(mx, my, m, m, 8); g.fillStyle = 'rgba(62,110,50,.85)'; g.fill();
+        g.save(); rrect(mx, my, m, m, 8); g.clip();
+        const S = W.size, st = S / 24;
+        g.fillStyle = 'rgba(238,243,246,.9)'; g.beginPath(); g.moveTo(mx, my); for (let x = 0; x <= S; x += st) g.lineTo(mx + x * k, my + W.snowEdge(x) * k); g.lineTo(mx + m, my); g.fill();
+        g.fillStyle = 'rgba(235,210,143,.9)'; g.beginPath(); g.moveTo(mx, my + m); for (let x = 0; x <= S; x += st) g.lineTo(mx + x * k, my + W.sandEdge(x) * k); g.lineTo(mx + m, my + m); g.fill();
+        g.fillStyle = 'rgba(79,163,199,.95)'; g.beginPath(); g.moveTo(mx, my); for (let y = 0; y <= S; y += st) g.lineTo(mx + W.seaEdge(y) * k, my + y * k); g.lineTo(mx, my + m); g.fill();
+        if (me.sniff > 0) for (const c of W.all) { if (!c.alive || c.me) continue; g.fillStyle = c.t > me.t ? '#D6453D' : c.t < me.t ? '#FBF6EA' : '#9AA0AB'; circle(mx + c.x * k, my + c.y * k, 1.6); g.fill(); }
+        g.restore();
+        rrect(mx, my, m, m, 8); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
         g.fillStyle = 'rgba(91,192,235,.9)'; for (const p of W.ponds) { circle(mx + p.x * k, my + p.y * k, Math.max(2, p.r * k)); g.fill(); }
         g.fillStyle = 'rgba(40,90,36,.8)'; for (const p of W.grass) { circle(mx + p.x * k, my + p.y * k, Math.max(1.5, p.r * k)); g.fill(); }
         if (W.golden) { const p = W.golden, b = rm() ? 1 : 0.6 + Math.abs(Math.sin(W.time * 4)) * 0.4; circle(mx + p.x * k, my + p.y * k, 4 * b + 1); g.fillStyle = '#F2C641'; g.fill(); g.strokeStyle = INK; g.lineWidth = 1; g.stroke(); }
@@ -1585,6 +2176,17 @@
           .sort((a, b) => (a.air > 0) - (b.air > 0) || a.t - b.t || (a.me ? 1 : 0) - (b.me ? 1 : 0));
         for (const c of vis) if (c.air <= 0) drawCreature(c);
         drawGrassTop(x0, y0, x1, y1);
+        for (const q of W.clouds) { // ink
+          g.globalAlpha = Math.min(1, q.life) * 0.85; g.fillStyle = '#2B2238';
+          for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + q.x, d = q.r * 0.45; circle(q.x + Math.cos(a) * d, q.y + Math.sin(a) * d, q.r * 0.55); g.fill(); }
+          g.globalAlpha = 1;
+        }
+        for (const q of W.shots) {
+          g.save(); g.translate(q.x, q.y); g.rotate(Math.atan2(q.vy, q.vx));
+          if (q.k === 'dart') { g.beginPath(); g.moveTo(9, 0); g.lineTo(-7, -4); g.lineTo(-4, 0); g.lineTo(-7, 4); g.closePath(); fillStroke('#7A3E8A', 1.4); }
+          else { ell(0, 0, 8, 6); fillStroke('#F2EFE8', 1.4); g.fillStyle = 'rgba(242,239,232,.6)'; circle(-10, 0, 3); g.fill(); circle(-16, 1, 2); g.fill(); }
+          g.restore();
+        }
         for (const c of vis) if (c.air > 0) drawCreature(c); // owls in the air fly over the grass
         for (const c of vis) drawRing(c);
         for (const r of rings) { g.globalAlpha = Math.min(1, Math.max(0, r.life) * 1.4); g.strokeStyle = r.col || '#FBF6EA'; g.lineWidth = r.w || 3; circle(r.x, r.y, r.r); g.stroke(); }
@@ -1600,5 +2202,5 @@
     },
   });
 
-  App.foodChain = { World, SP, POW, LV, PREY_XP, PLANT };
+  App.foodChain = { World, SP, POW, LV, PREY_XP, PLANT, TIER_XP };
 })(window.App);

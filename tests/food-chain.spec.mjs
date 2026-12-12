@@ -18,7 +18,24 @@ async function boot(page) {
       const others = W.all.filter((c) => !c.me);
       return { W, me: W.me, others };
     };
-    window.__put = (c, t, x, y) => { c.t = t; c.xp = App.foodChain.SP[t].xp; c.x = x; c.y = y; c.vx = c.vy = 0; c.stun = 5; return c; };
+    // Makes c species k (the first 16 are the garden chain, where species and step are the same) at x, y, dazed so it stays put.
+    window.__put = (c, k, x, y) => {
+      const { SP, TIER_XP } = App.foodChain;
+      c.k = k; c.t = SP[k].t; c.xp = TIER_XP[c.t]; c.x = x; c.y = y; c.vx = c.vy = 0; c.stun = 5; return c;
+    };
+    // A spot in habitat b, at least `pad` from its edge.
+    window.__spot = (W, b, pad = 200) => {
+      for (let y = 300; y < W.size - 300; y += 50) for (let x = 300; x < W.size - 300; x += 50) {
+        if ([[0, 0], [pad, 0], [-pad, 0], [0, pad], [0, -pad]].every(([dx, dy]) => W.biome(x + dx, y + dy) === b)) return [x, y];
+      }
+      return null;
+    };
+    // You as species k, in your own habitat.
+    window.__home = (k, n = 0) => {
+      const r = __mk(k, n);
+      [r.me.x, r.me.y] = __spot(r.W, App.foodChain.SP[k].home[0]);
+      return r;
+    };
   });
 }
 
@@ -186,7 +203,7 @@ test('snake: a strike reaches further, and whatever bites you then is venomed', 
     W.power(me);
     const venom = W.bite(rabbit, me, 'bite') === false && rabbit.stun >= 1.5;
     // a badger has thick skin: the venom does nothing
-    rabbit.t = 14; rabbit.stun = 0; rabbit.bump = 0;
+    rabbit.k = rabbit.t = 14; rabbit.stun = 0; rabbit.bump = 0;
     const badger = W.bite(rabbit, me, 'bite');
     return { venom, badger, over: W.over };
   });
@@ -246,12 +263,138 @@ test('bear: a roar freezes everything smaller around it', async ({ page }) => {
   expect(r).toEqual({ a: 1.6, b: 1.6, far: 0, roar: 2 });
 });
 
-test('the chain: 16 animals, each with its own power, ever bigger', async ({ page }) => {
+test('the chain: 31 animals in four habitats, each with its own power', async ({ page }) => {
   const r = await page.evaluate(() => {
-    const { SP, POW } = App.foodChain;
-    return { n: SP.length, powers: new Set(POW.map((p) => p.key)).size, bigger: SP.every((s, k) => !k || (s.r > SP[k - 1].r && s.xp > SP[k - 1].xp)) };
+    const { SP, POW, TIER_XP } = App.foodChain;
+    const land = SP.slice(0, 16);
+    return {
+      n: SP.length, aligned: POW.length === SP.length, powers: new Set(POW.map((p) => p.key)).size,
+      bigger: land.every((s, k) => !k || (s.r > land[k - 1].r && s.t === k)),
+      everyStep: TIER_XP.every((_, t) => SP.some((s) => s.t === t)),
+      homes: [...new Set(SP.flatMap((s) => s.home))].sort(),
+      limited: POW.every((p) => p.cd > 0 && (p.dur === undefined || p.dur <= 6)),
+    };
   });
-  expect(r).toEqual({ n: 16, powers: 16, bigger: true });
+  expect(r).toEqual({ n: 31, aligned: true, powers: 31, bigger: true, everyStep: true, homes: ['land', 'sand', 'sea', 'snow'], limited: true });
+});
+
+test('every power lasts a few seconds at most, then has to recharge', async ({ page }) => {
+  const bad = await page.evaluate(() => {
+    const { SP, POW } = App.foodChain;
+    const out = [];
+    for (let k = 0; k < SP.length; k++) {
+      const { W, me } = __home(k);
+      if (!W.power(me)) { out.push(`${POW[k].key}: not used`); continue; }
+      if (W.power(me)) out.push(`${POW[k].key}: used twice`);
+      for (let i = 0; i < 160; i++) { W.energy = 100; W.comfort = 100; W.step(0.05, {}); } // 8 s
+      const on = ['scent', 'yuck', 'sting', 'shell', 'camo', 'spikes', 'air', 'burrow', 'strike', 'charge', 'frenzy', 'slide', 'dance', 'sniff', 'dig'].filter((f) => me[f] > 0);
+      if (on.length || me.tun) out.push(`${POW[k].key}: still ${on.join(',')}`);
+      if (W.clouds.length || W.shots.length) out.push(`${POW[k].key}: cloud or shot left`);
+    }
+    return out;
+  });
+  expect(bad).toEqual([]);
+});
+
+test('vulture: soars for 5 s, untouchable, then lands again', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me } = __home(29);
+    W.power(me);
+    const up = me.air, safe = W.bite({ alive: true, t: 15, k: 15 }, me, 'bite') === false;
+    for (let i = 0; i < 60; i++) W.step(0.05, {});
+    const still = me.air > 0;
+    for (let i = 0; i < 50; i++) W.step(0.05, {});
+    return { up, safe, still, down: me.air === 0 };
+  });
+  expect(r).toEqual({ up: 5, safe: true, still: true, down: true });
+});
+
+test('meerkat: digs up grubs from the ground, and grubs are food', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me } = __home(28);
+    const before = W.plants.length;
+    W.power(me);
+    const busy = me.dig > 0;
+    for (let i = 0; i < 30; i++) W.step(0.05, {});
+    const grubs = W.plants.filter((p) => p.k === 4);
+    return { busy, grubs: grubs.length, more: W.plants.length > before, dug: W.ev.some((e) => e.k === 'dug') };
+  });
+  expect(r.busy).toBe(true);
+  expect(r.grubs).toBeGreaterThanOrEqual(3);
+  expect(r.more).toBe(true);
+});
+
+test('scorpion: the dart dazes something three steps bigger, a badger shrugs it off', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me, others } = __home(27, 2);
+    me.a = 0;
+    const meerkat = __put(others[0], 28, me.x + 90, me.y); meerkat.stun = 0;
+    W.power(me);
+    for (let i = 0; i < 6; i++) W.step(0.05, {});
+    const dazed = meerkat.stun > 0;
+    W.shots = []; me.pcd = 0;
+    meerkat.x = -999;
+    const badger = __put(others[1], 14, me.x + 90, me.y); badger.stun = 0;
+    W.power(me);
+    for (let i = 0; i < 6; i++) W.step(0.05, {});
+    return { dazed, badger: badger.stun > 0 };
+  });
+  expect(r).toEqual({ dazed: true, badger: false });
+});
+
+test('squid: the ink cloud hides you from hunters, but not from a shark', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me, others } = __home(18, 2);
+    const seal = __put(others[0], 25, me.x + 150, me.y);
+    const shark = __put(others[1], 20, me.x - 150, me.y);
+    const seen = !W.hiddenFrom(me, seal);
+    W.power(me);
+    return { seen, hidden: W.hiddenFrom(me, seal), shark: W.hiddenFrom(me, shark) };
+  });
+  expect(r).toEqual({ seen: true, hidden: true, shark: false });
+});
+
+test('lemming: tunnels under the snow and pops up ahead', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me } = __home(22);
+    me.a = 0;
+    const x0 = me.x;
+    W.power(me);
+    const under = me.burrow > 0, safe = W.bite({ alive: true, t: 15, k: 26 }, me, 'bite') === false;
+    for (let i = 0; i < 20; i++) W.step(0.05, {});
+    return { under, safe, moved: me.x - x0 > 60, up: me.burrow === 0 };
+  });
+  expect(r).toEqual({ under: true, safe: true, moved: true, up: true });
+});
+
+test('climate: a shark on land dries out, back in the sea it recovers', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { W, me } = __home(20);
+    for (let i = 0; i < 10; i++) W.step(0.05, {});
+    const home = W.away;
+    [me.x, me.y] = __spot(W, 'land', 300);
+    for (let i = 0; i < 40; i++) { W.energy = 100; W.step(0.05, {}); }
+    const away = W.away, low = W.comfort < 100, slow = W.speedOf(me) < App.foodChain.SP[20].v;
+    [me.x, me.y] = __spot(W, 'sea');
+    for (let i = 0; i < 60; i++) W.step(0.05, {});
+    return { home, away, low, slow, back: W.comfort === 100 && W.away === null };
+  });
+  expect(r).toEqual({ home: null, away: 'dry', low: true, slow: true, back: true });
+});
+
+test('choosing: growing a step offers the animals of that step, and you pick one', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const { SP, TIER_XP, World } = App.foodChain;
+    const W = new World({ seed: 7, diff: 'normal', start: 0, golden: false, autoPick: false, tune: (k) => ({ crowd: 0, plants: 0 })[k] ?? null });
+    W.grace = 0;
+    W.gain(TIER_XP[1]);
+    const opts = (W.pick || []).map((k) => SP[k].id);
+    const still = W.me.k;
+    const wrong = W.choose(2);
+    const ok = W.choose(16);
+    return { opts, still, wrong, ok, now: SP[W.me.k].id, pick: W.pick };
+  });
+  expect(r).toEqual({ opts: ['ladybird', 'shrimp'], still: 0, wrong: false, ok: true, now: 'shrimp', pick: null });
 });
 
 test('growing: enough XP makes you the next animal, with full energy', async ({ page }) => {
@@ -261,12 +404,12 @@ test('growing: enough XP makes you the next animal, with full energy', async ({ 
     W.gain(App.foodChain.SP[1].xp);
     return { t: me.t, peak: W.peak, energy: W.energy, ev: W.ev.some((e) => e.k === 'evolve') };
   });
-  expect(r).toEqual({ t: 1, peak: 1, energy: 100, ev: true });
+  expect(r).toEqual({ t: 1, peak: 1, energy: 100, ev: true }); // with no choice asked, the one at home is picked
 });
 
 test('a round in the page: E uses the power, and the round ends when time is up', async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto('./#/' + ID);
+  await page.goto(`./#/${ID}`);
   await page.evaluate(() => document.querySelectorAll('.modal-bg').forEach((m) => m.remove()));
   const wrap = page.locator('.fch-wrap');
   await expect(wrap).toBeVisible();
