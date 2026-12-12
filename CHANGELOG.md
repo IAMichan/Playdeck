@@ -16,6 +16,9 @@ places to see what changed:
 
 ### Added
 
+- A German dictionary for word games (`js/data/dict-de.js`, about 1,800 common words of 3 to 7 letters, no ß), shared
+  data like the English and Dutch ones. Word Swipe uses it, so its puzzles are in English, Dutch or German, following
+  the app language.
 - Full screen in every game on every device, also Safari on iPhone: the fullscreen button now always shows and puts
   the page into a game-only mode (`html[data-fs]`, a small button in the corner to come back), plus the Fullscreen API
   where the browser has it. A phone on its side fits the game to the screen (`js/shell/fit.js`, loaded with the first

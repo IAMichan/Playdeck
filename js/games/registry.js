@@ -4,7 +4,7 @@
    New game? Run: npm run new-game */
 /* Shared data (js/data/<name>.js), such as dictionaries several games use: a game lists what it needs in its `data`
    field and the loader loads that first. Cached for offline use like the games. Keep this on one line. */
-self.PLAYDECK_DATA = ['dict-nl', 'dict-en', 'dict-en-x', 'know-each-other', 'facts'];
+self.PLAYDECK_DATA = ['dict-nl', 'dict-en', 'dict-en-x', 'dict-de', 'know-each-other', 'facts'];
 self.PLAYDECK_GAMES = [
   'murderdoku',
   'escape-room',
@@ -31,6 +31,7 @@ self.PLAYDECK_GAMES = [
   'word-search',
   'word-duel',
   'word-board',
+  'word-swipe',
   'draw-guess',
   'word-spies',
   'quiz',
