@@ -25,15 +25,29 @@ test('solo: a loop out of your land claims it, and the end of the round shows th
   const start = await page.evaluate(`(() => { const s = ${sim(page)}; return { cells: s.P[0].cells, n: s.P.length, N: s.N }; })()`);
   expect(start.cells).toBe(25); // a 5×5 square
   expect(start.n).toBe(8); // you and seven computer players
-  await page.keyboard.press('Space');
-  await expect(wrap.locator('.overlay')).toHaveCount(0);
-  // steer a small loop (never a U-turn, which is ignored): out, sideways, back
+  // the computer players stand still: one of them cutting your trail ends a solo round before the loop closes
+  await page.evaluate(`(() => { for (const q of ${sim(page)}.P) if (q.bot) { q.alive = false; q.wait = -1; } })()`);
+  // steer a small loop (never a U-turn, which is ignored): out, sideways, back. Each leg is counted in ticks of the
+  // simulation, not in milliseconds: on a slow machine the clock skips time (it takes at most 0.25 s a frame), so legs
+  // timed in milliseconds come out uneven and the way back can miss your land or run into your own trail.
   const KEY = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
   const p = await page.evaluate(`(() => { const s = ${sim(page)}; return { x: s.P[0].x, y: s.P[0].y, dir: s.P[0].dir }; })()`);
   const mid = start.N / 2;
   const toMid = (axis) => (axis === 0 ? (p.x > mid ? 2 : 0) : (p.y > mid ? 3 : 1)); // axis 0: horizontal
   const a = toMid(p.dir % 2 === 0 ? 1 : 0), b = toMid(p.dir % 2); // a: across the current direction, b: along it
-  for (const [d, ms] of [[a, 700], [b, 700], [(a + 2) % 4, 700], [(b + 2) % 4, 1400]]) { await page.keyboard.press(KEY[d]); await page.waitForTimeout(ms); }
+  const across = a % 2 === 0 ? 'x' : 'y', home = p[across];
+  const tick = () => document.querySelector('.ik-wrap').sim.tick; // functions, not strings: the page's CSP blocks eval
+  const ticks = async (n) => { const t0 = await page.evaluate(tick); await page.waitForFunction(([t]) => document.querySelector('.ik-wrap').sim.tick >= t, [t0 + n], { polling: 'raf' }); };
+  await page.keyboard.press('Space');
+  await page.keyboard.press(KEY[a]); // at once, so you leave your square across, not along your first direction
+  await expect(wrap.locator('.overlay')).toHaveCount(0);
+  await ticks(6); // out of the 5×5 square (2 squares to its edge) and 3 or more beyond it
+  await page.keyboard.press(KEY[b]);
+  await ticks(3);
+  await page.keyboard.press(KEY[(a + 2) % 4]);
+  // back across until you are in line with your square again (it is 5 wide, so one square either way still hits it)
+  await page.waitForFunction(([k, h]) => Math.abs(document.querySelector('.ik-wrap').sim.P[0][k] - h) <= 1, [across, home], { polling: 'raf', timeout: 5000 });
+  await page.keyboard.press(KEY[(b + 2) % 4]);
   await expect.poll(() => page.evaluate(`${sim(page)}.P[0].peak`), { timeout: 4000 }).toBeGreaterThan(25);
   // end the round now: the time is up
   await page.evaluate(`(() => { const s = ${sim(page)}; s.ticks = s.tick + 1; })()`);
