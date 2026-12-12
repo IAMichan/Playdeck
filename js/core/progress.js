@@ -93,9 +93,10 @@
       const t = () => App.levels.totals(g), c = g.levels.count;
       const steps = [10, 25, 50, 100].filter((x) => x < c);
       steps.forEach((x) => list.push({ id: 'auto:lv' + x, name: g.name + ': level ' + x, desc: T('Clear ' + x + ' levels of ' + g.name + '.', 'Haal ' + x + ' levels van ' + g.name + '.'), icon: 'flag', test: () => t().passed >= x }));
-      list.push({ id: 'auto:lvall', name: g.name + T(': completed', ': uitgespeeld'), desc: T('Clear all ' + c + ' levels of ' + g.name + '.', 'Haal alle ' + c + ' levels van ' + g.name + '.'), icon: 'crown', test: () => t().passed >= c });
+      list.push({ id: 'auto:lvall', name: g.name + T(': completed', ': uitgespeeld'), desc: T('Clear all ' + c + ' levels of ' + g.name + '.', 'Haal alle ' + c + ' levels van ' + g.name + '.'), icon: 'crown', test: () => t().fixed >= c });
       list.push({ id: 'auto:three10', name: g.name + ': perfectionist', desc: T('Clear 10 levels of ' + g.name + ' with three stars.', 'Haal 10 levels van ' + g.name + ' met drie sterren.'), icon: 'starFill', test: () => t().three >= Math.min(10, c) });
-      list.push({ id: 'auto:allstars', name: g.name + T(': star shower', ': sterrenregen'), desc: T('Every star in ' + g.name + '.', 'Alle sterren in ' + g.name + '.'), icon: 'starFill', test: () => t().stars >= c * 3 });
+      if (g.levels.endless) list.push({ id: 'auto:deep25', name: g.name + T(': no end in sight', ': geen eind te zien'), desc: T('Clear endless level 25 of ' + g.name + '.', 'Haal eindeloos level 25 van ' + g.name + '.'), icon: 'flame', test: () => t().deep >= 25 });
+      list.push({ id: 'auto:allstars', name: g.name + T(': star shower', ': sterrenregen'), desc: T('Every star in ' + g.name + '.', 'Alle sterren in ' + g.name + '.'), icon: 'starFill', test: () => t().fixedStars >= c * 3 });
     }
     return list;
   }

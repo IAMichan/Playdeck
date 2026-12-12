@@ -89,6 +89,9 @@ self.PLAYDECK_GAMES = [
   'inkland',
   'blob-arena',
   'food-chain',
+  'color-sort',
+  'rooftop-run',
+  'pyramid',
   'spiral-bounce',
   'rope-rider',
 ];
