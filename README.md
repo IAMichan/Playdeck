@@ -9,14 +9,14 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fplaydeck.infaris.app&label=playdeck.infaris.app)](https://playdeck.infaris.app)
 [![License: MIT](https://img.shields.io/github/license/IAMichan/playdeck)](LICENSE)
 <br>
-[![Games](https://img.shields.io/badge/games-94-E5382B)](#games)
+[![Games](https://img.shields.io/badge/games-95-E5382B)](#games)
 [![PWA](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa)](https://playdeck.infaris.app)
 [![No dependencies](https://img.shields.io/badge/runtime_dependencies-0-brightgreen)](package.json)
 [![Tested with Playwright](https://img.shields.io/badge/tested_with-Playwright-2EAD33?logo=playwright)](tests)
 [![Biome](https://img.shields.io/badge/lint-Biome-60A5FA?logo=biome)](biome.json)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
 
-**Free, open-source browser games that work offline: 94 puzzle, word, party, arcade, board and card games in one
+**Free, open-source browser games that work offline: 95 puzzle, word, party, arcade, board and card games in one
 installable web app, to play alone, together on one device, with someone next to you without internet, or online with
 friends.**
 
@@ -37,13 +37,13 @@ friends.**
 
 ## Features
 
-- **94 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
+- **95 games in seven categories**: logic, puzzle, words, trivia, arcade, board and cards. Sudoku, Murderdoku,
   Nonogram, Solitaire, Chess, Four in a Row, Word Hunt, Snake, Pool and many more.
 - **Works offline.** Install it from the browser (Add to Home Screen / Install app); after the first visit every game
   runs without a connection.
-- **Daily challenge**: the same puzzle for everyone each day (61 games), with a streak and a shareable result.
+- **Daily challenge**: the same puzzle for everyone each day (62 games), with a streak and a shareable result.
 - **Duels**: play a round and challenge someone with a link or QR code. They get exactly the same puzzle.
-- **Levels**: over 3,200 fixed levels with stars and unlocking, in 76 games, then endless levels that keep getting harder in 37 of them.
+- **Levels**: over 3,300 fixed levels with stars and unlocking, in 77 games, then endless levels that keep getting harder in 38 of them.
 - **Play together**: taking turns or split screen on one device, game night for 2 to 8 players, **Nearby** for 2 to 6
   devices over WebRTC without internet (pair by QR code, works on a phone's hotspot), **Online** rooms with friends,
   and **At your pace**: turn-based games where each player moves whenever it suits them, with a push notification.
@@ -121,7 +121,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Planet Drop](js/games/planet-drop.js) | Drop space pebbles into a jar and melt them together into moons, planets and finally a sun. | daily · 18 levels + endless |
 | [Color Sort](js/games/color-sort.js) | Pour the balls from tube to tube until every tube holds one colour. | daily · 60 levels |
 
-### Words (11)
+### Words (12)
 
 | Game | What it is | Also |
 |---|---|---|
@@ -131,6 +131,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Word Search](js/games/word-search.js) | Find all the hidden words around a theme. | daily · 60 levels + endless · Make |
 | [Word Duel](js/games/word-duel.js) | Seven letters, ninety seconds: make as many words as you can. | daily · 60 levels + endless · 1–6 players · Make |
 | [Word Board](js/games/word-board.js) | Place letters on the board and cross words with your opponent. | 30 levels · vs computer · Nearby & Online · At your pace |
+| [Word Swipe](js/games/word-swipe.js) | Swipe across the letters in the wheel and fill the crossword with every word they make. | daily · 60 levels + endless |
 | [Draw & Guess](js/games/draw-guess.js) | One draws, the others guess. Around one device or on two. | 2–8 players · Make |
 | [Word Spies](js/games/word-spies.js) | Two teams, one hint word at a time. Find your agents, avoid the traitor. | 2–8 players · Make |
 | [Imposter](js/games/imposter.js) | Everyone knows the secret word, except the imposter. Say one word each, then point at the faker. | 3–12 players |
