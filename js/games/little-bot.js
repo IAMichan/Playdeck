@@ -977,7 +977,7 @@
       <li><b>Sliders &amp; lifts</b>: drag the striped orange blocks along their metal rails, or tap a side (or tap while standing on one) to step it. Little Bot rides right along!</li>
       <li><b>Switches</b>: step onto a teal or purple button to toggle matching bridges on or off.</li></ul>
       <p>Every step or rail shift counts as <b>1 move</b>. On a keyboard, use the <b>arrow keys</b> (or WASD) to walk, <b>Q / E</b> to rotate, <b>Tab</b> to select a slider, <b>Space</b> to move it, <b>Z</b> to undo and <b>R</b> to reset.</p>
-      <p>In <b>levels</b> you explore 30 handcrafted dioramas across 3 worlds — finish close to par to earn 3 stars!</p>`,
+      <p>In <b>levels</b> you explore 30 handcrafted dioramas across 3 worlds. Finish close to par to earn 3 stars!</p>`,
       `<p>Leid Robotje over miniatuur-3D-eilanden naar de wapperende <b>rode doelvlag</b> in zo min mogelijk zetten.</p>
       <h3>Bediening</h3><ul>
       <li><b>Lopen</b>: tik of klik op een bereikbare tegel en Robotje loopt de kortste route erheen, inclusief trappen. Onderweg drukt hij nooit een knop in: tik op de knop zelf om hem in te drukken.</li>
@@ -985,7 +985,7 @@
       <li><b>Schuiven &amp; liften</b>: sleep de oranje blokken langs hun metalen rails, of tik op de zijkant (of terwijl je erop staat) om ze te verplaatsen. Robotje rijdt gewoon mee!</li>
       <li><b>Knoppen</b>: stap op een groene of paarse knop om bijbehorende bruggen in of uit te schakelen.</li></ul>
       <p>Elke stap of schuif telt als <b>1 zet</b>. Op een toetsenbord loop je met de <b>pijltjes</b> (of WASD), draai je met <b>Q / E</b>, kies je een schuif met <b>Tab</b>, verplaats je die met <b>Spatie</b>, maak je ongedaan met <b>Z</b> en herstart je met <b>R</b>.</p>
-      <p>In de <b>levels</b> verken je 30 handgemaakte diorama's in 3 werelden — blijf dicht bij par voor 3 sterren!</p>`
+      <p>In de <b>levels</b> verken je 30 handgemaakte diorama's in 3 werelden. Blijf dicht bij par voor 3 sterren!</p>`
     ),
     css,
     tune: TUNE,

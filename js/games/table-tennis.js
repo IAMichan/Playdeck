@@ -12,7 +12,7 @@
   .tt-names span { display: inline-flex; align-items: center; gap: 6px; }
   .tt-names i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
   `;
-  const W = 600, H = 360, PW = 9, PH = 66, R = 6.5, GOAL = 7, MARGIN = 20;
+  const W = 600, H = 360, PW = 9, PH = 66, R = 6.5, GOAL = 11, MARGIN = 20;
   /* Sandbox values (docs/game-contract.md). The ball moves in steps of at most 3 px (see update), so even the fastest ball
      can't slip past a bat; the tallest bat still fits the table with room to move. */
   const pct = (d) => (v) => Math.round((v / d) * 100) + '%';
@@ -24,6 +24,17 @@
     { key: 'aiSpeed', name: T("Computer's speed", 'Snelheid van de computer'), min: 0.3, max: 2.5, step: 0.05, def: 1, fmt: pct(1) },
     { key: 'aiErr', name: T("Computer's mistakes", 'Fouten van de computer'), desc: T('How far the computer misjudges the ball.', 'Hoe ver de computer naast de bal mikt.'), min: 0, max: 3, step: 0.1, def: 1, fmt: pct(1) },
   ];
+  /* ---------- match rules (also used by the tests: App.tableTennisRules) ---------- */
+  /** Who serves (0 or 1) at score a-b when `first` served first: the serve switches every 2 points, and after every
+      point once both have goal - 1 (deuce, 10-10 in a game to 11). */
+  function server(first, a, b, goal) {
+    const n = a + b, deuce = goal - 1;
+    if (deuce > 0 && a >= deuce && b >= deuce) return (first + deuce + (n - 2 * deuce)) % 2;
+    return (first + Math.floor(n / 2)) % 2;
+  }
+  /** Has the player with `a` points won against `b`? At least goal points and a lead of 2. */
+  const won = (a, b, goal) => a >= goal && a - b >= 2;
+  App.tableTennisRules = { server, won, GOAL };
   const AI = { easy: { speed: 210, err: 46, react: 0.5 }, normal: { speed: 320, err: 24, react: 0.75 }, hard: { speed: 470, err: 8, react: 1 } };
 
   /* 50 levels: an ever better computer, longer matches and later two balls, a fast ball or shrinking paddles.
@@ -44,7 +55,7 @@
     const names = { classic: '', fast: T(', fast ball', ', snelle bal'), two: T(', two balls', ', twee ballen'), shrink: T(', shrinking bats', ', krimpende batjes') };
     return {
       options: o,
-      goal: T('First to ' + o.goal + ' points', 'Win tot ' + o.goal) + names[o.var],
+      goal: T('Win a game to ' + o.goal + ' (by 2)', 'Win een game tot ' + o.goal + ' (met 2 verschil)') + names[o.var],
       stars: [1, o.goal - 2 * third, o.goal - third],
     };
   }
@@ -53,7 +64,7 @@
     id: 'table-tennis', name: T('Table Tennis', 'Tafeltennis'), cat: 'arcade',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') }, { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the points to win, the ball, the bats and how good the computer is.', 'Zandbak: speel met de punten om te winnen, de bal, de batjes en hoe goed de computer is.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Official scoring: games to 11, win by 2, the serve changes every 2 points.', 'Officiële telling: games tot 11, winnen met 2 punten verschil, de service wisselt om de 2 punten.') }],
     desc: T('Fast back and forth. Against the computer or together on one screen.', 'Snel heen en weer. Tegen de computer of samen op één scherm.'),
     tags: 'pong tennis',
     score: { unit: 'points', better: 'max' },
@@ -68,13 +79,13 @@
       { touch: T('Tap How to play or Settings', 'Tik op Uitleg of Instellingen'), do: T('Pause', 'Pauze') },
       { keys: ['W', 'S'], touch: T('Drag on the left half', 'Sleep op de linkerhelft'), do: T('Left player, together on this device', 'Linker speler, samen op dit toestel') },
     ],
-    help: T(`<p>Hit the ball past your opponent. First to ${GOAL} points wins.</p>
+    help: T(`<p>Hit the ball past your opponent. A game goes to ${GOAL} points, but you must win by 2: at ${GOAL - 1}-${GOAL - 1} play goes on until one player leads by 2. The serve switches every 2 points, and after every point from ${GOAL - 1}-${GOAL - 1}.</p>
       <ul><li>Where the ball hits your bat decides the angle. The ball gets a little faster every time.</li><li>Solo: drag across the field, or use W/S or the arrow keys.</li><li>Together: the left player uses the left half of the screen or W/S, the right player the right half or the arrow keys.</li></ul>
       <p><b>Variants</b>: <b>Two balls</b> (two balls in play at once), <b>Shrinking</b> (each bat gets a little smaller with every hit, until the next point) and <b>Fast</b> (the ball starts hard and speeds up faster).</p>
-      <p>In the <b>levels</b> you play against a computer that keeps getting better. The fewer points it scores, the more stars.</p>`, `<p>Sla de bal langs je tegenstander. Wie het eerst ${GOAL} punten heeft, wint.</p>
+      <p>In the <b>levels</b> you play shorter games (also won by 2) against a computer that keeps getting better. The fewer points it scores, the more stars.</p>`, `<p>Sla de bal langs je tegenstander. Een game gaat tot ${GOAL} punten, maar je moet met 2 punten verschil winnen: bij ${GOAL - 1}-${GOAL - 1} speel je door tot iemand 2 punten voorstaat. De opslag wisselt na elke 2 punten, en vanaf ${GOAL - 1}-${GOAL - 1} na elk punt.</p>
       <ul><li>Waar de bal je batje raakt, bepaalt de hoek. De bal gaat steeds iets sneller.</li><li>Alleen: sleep over het veld, of gebruik W/S of de pijltjes.</li><li>Samen: de linkerspeler gebruikt de linkerhelft van het scherm of W/S, de rechterspeler de rechterhelft of de pijltjes.</li></ul>
       <p><b>Varianten</b>: <b>Twee ballen</b> (twee ballen tegelijk in het spel), <b>Krimpend</b> (elk batje wordt bij iedere slag iets kleiner, tot het volgende punt) en <b>Snel</b> (de bal start hard en versnelt sneller).</p>
-      <p>In de <b>levels</b> speel je tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`),
+      <p>In de <b>levels</b> speel je kortere games (ook met 2 punten verschil) tegen een computer die steeds beter wordt. Hoe minder punten hij maakt, hoe meer sterren.</p>`),
     css,
     tune: TUNE,
     levels: {
@@ -131,13 +142,18 @@
 
       const pads = [{ y: H / 2, ph: PH, target: null, up: false, down: false }, { y: H / 2, ph: PH, target: null, up: false, down: false }];
       const score = [0, 0];
-      let balls = [], serveT = 0.9, serveTo = ctx.rand(2), state = 'ready', hits = 0, longest = 0, aiOff = 0, flash = [0, 0], maxBehind = 0;
+      // who served first; the serve switches every 2 points, and every point once both have GOAL_N - 1 (deuce)
+      const firstServer = ctx.rand(2);
+      let balls = [], serveT = 0.9, serveTo = 1 - firstServer, state = 'ready', hits = 0, longest = 0, aiOff = 0, flash = [0, 0], maxBehind = 0;
       // read where they are used, so the Sandbox sliders apply at once (the fast ball keeps its 3% extra speed-up)
       const START = () => (fastBall ? 400 : 290) * ctx.tune('speed'), ACC = () => (fastBall ? 1.08 : 1.05) + (ctx.tune('acc') - 5) / 100, MAXV = () => (fastBall ? 860 : 760) * ctx.tune('speed');
       const batH = () => ctx.tune('bat');
 
       function serve() {
-        balls = (two ? [H / 2 - 50, H / 2 + 50] : [H / 2]).map((y) => ({ x: W / 2, y, vx: 0, vy: 0 }));
+        serveTo = 1 - server(firstServer, score[0], score[1], GOAL_N);
+        // one ball: it starts on the server's side; two balls: from the middle, one to each side
+        const x0 = two ? W / 2 : serveTo === 1 ? W * 0.2 : W * 0.8;
+        balls = (two ? [H / 2 - 50, H / 2 + 50] : [H / 2]).map((y) => ({ x: x0, y, vx: 0, vy: 0 }));
         serveT = 0.9; hits = 0;
         pads[0].ph = pads[1].ph = batH();
       }
@@ -153,7 +169,7 @@
       /* ---------- overlay ---------- */
       const ov = h('div', { class: 'overlay' });
       const showOverlay = (title, text) => { ov.replaceChildren(h('div', null, h('h3', null, title), h('p', null, text))); if (!ov.parentNode) wrap.appendChild(ov); };
-      showOverlay(T('Tap to start', 'Tik om te starten'), local ? T(names[0].name + ' left, ' + names[1].name + ' right', names[0].name + ' links, ' + names[1].name + ' rechts') : T('First to ' + GOAL_N + ' points', 'Eerst tot ' + GOAL_N + ' punten'));
+      showOverlay(T('Tap to start', 'Tik om te starten'), local ? T(names[0].name + ' left, ' + names[1].name + ' right', names[0].name + ' links, ' + names[1].name + ' rechts') : T('Game to ' + GOAL_N + ' points, win by 2', 'Game tot ' + GOAL_N + ' punten, winnen met 2 verschil'));
       ctx.on(ov, 'pointerup', (e) => { e.stopPropagation(); start(); });
       function start() { if (state === 'ready' || state === 'paused') { state = 'play'; ov.remove(); ctx.sfx.tap(); } }
       function pause() { if (state === 'play') { state = 'paused'; showOverlay(T('Paused', 'Pauze'), T('Tap to continue', 'Tik om verder te gaan')); } }
@@ -232,10 +248,9 @@
         score[winner]++;
         maxBehind = Math.max(maxBehind, score[1] - score[0]);
         bar.set(winner === 0 ? 'a' : 'b', score[winner]);
-        serveTo = winner === 0 ? 1 : 0;
         if (!local) (winner === 0 ? ctx.sfx.good : ctx.sfx.bad)(); else ctx.sfx.good();
         ctx.vibrate(12);
-        if (score[winner] >= GOAL_N) return end(winner);
+        if (won(score[winner], score[1 - winner], GOAL_N)) return end(winner);
         serve();
       }
       function end(winner) {
@@ -307,6 +322,8 @@
         // score on the table
         g.fillStyle = 'rgba(255, 255, 255, .16)'; g.font = '800 104px ' + P.font; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(score[0], W / 4, H / 2 + 6); g.fillText(score[1], (W * 3) / 4, H / 2 + 6);
+        // who serves: a small ball under that player's score
+        if (state !== 'over') { g.fillStyle = 'rgba(255, 255, 255, .5)'; g.beginPath(); g.arc(serveTo === 1 ? W / 4 : (W * 3) / 4, H / 2 + 72, 6, 0, Math.PI * 2); g.fill(); }
         // net with posts
         const nx = W / 2;
         g.fillStyle = 'rgba(0, 0, 0, .25)'; g.fillRect(nx - 1, 0, 8, H);

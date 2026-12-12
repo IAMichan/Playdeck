@@ -126,7 +126,7 @@
       <ul><li><b>Slingshot</b>: put your finger down anywhere (best: high up on the court) and pull down and away from the basket, like a slingshot. Let go to throw. The further you pull, the harder the throw.</li>
       <li><b>Keyboard</b>: left/right arrows to aim, hold <b>space</b> to charge and let go to throw.</li>
       <li>A basket is worth 2 points, 3 from behind the line. A clean <b>swish</b> (no rim, no board) is worth 1 extra.</li>
-      <li>Score in a row for a <b>streak</b>: from the 2nd basket in a row you get +1, up to +3.</li>
+      <li>Score in a row for a <b>streak</b>: the 2nd basket in a row earns +1, the 3rd +2 and every one after that +3. A miss ends the streak.</li>
       <li>After every basket you shoot from a new spot. A shot in the air when time runs out still counts.</li></ul>
       <p><b>Hard</b>: the basket moves up and down.</p>
       <p>In the <b>levels</b> you score a set number of points, or make a number of baskets, swishes or threes with a fixed number of balls. Later on the hoop moves, the rim gets smaller and the wind blows (the arrow shows which way).</p>
@@ -134,7 +134,7 @@
       <ul><li><b>Katapult</b>: zet je vinger ergens neer (het liefst hoog in het veld) en trek naar beneden, weg van de basket, alsof je een katapult aanspant. Laat los om te gooien. Hoe verder je trekt, hoe harder de worp.</li>
       <li><b>Toetsenbord</b>: pijltjes links/rechts om te richten, houd <b>spatie</b> ingedrukt om kracht op te bouwen en laat los om te gooien.</li>
       <li>Een basket is 2 punten waard, 3 van achter de lijn. Een zuivere <b>swish</b> (geen ring, geen bord) levert 1 extra op.</li>
-      <li>Scoor achter elkaar voor een <b>reeks</b>: vanaf de 2e basket op rij krijg je +1, tot +3.</li>
+      <li>Scoor achter elkaar voor een <b>reeks</b>: de 2e basket op rij levert +1 op, de 3e +2 en elke volgende +3. Een misser beëindigt de reeks.</li>
       <li>Na elke basket gooi je vanaf een nieuwe plek. Een worp die in de lucht is als de tijd op is, telt nog mee.</li></ul>
       <p><b>Moeilijk</b>: de basket beweegt op en neer.</p>
       <p>In de <b>levels</b> scoor je een vast aantal punten, of maak je een aantal baskets, swishes of driepunters met een vast aantal ballen. Later beweegt de basket, wordt de ring kleiner en waait het (de pijl wijst de richting aan).</p>

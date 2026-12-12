@@ -469,11 +469,11 @@
       { keys: 'X', pad: 'X', touch: T('Tap Cross, then a square', 'Tik op Kruisje, dan op een vak'), do: T('Put a cross', 'Kruisje zetten') },
     ],
     help: T(`<p>The numbers tell you how many consecutive squares in that row or column are filled, in that order. There is at least one empty square between two groups.</p>
-      <h3>Controls</h3><ul><li>Tap or drag to fill squares.</li><li>Choose <b>Cross</b> to mark squares as empty.</li><li>Every puzzle has one solution that can be found without guessing.</li></ul>
+      <h3>Controls</h3><ul><li>Tap or drag to fill squares.</li><li>Choose <b>Cross</b> to mark squares as empty.</li><li>Every puzzle has exactly one solution. Random puzzles and pictures can be solved without guessing.</li></ul>
       <h3>Variants</h3><ul><li><b>Pictures</b>: there’s a drawing hidden behind the puzzle (5×5, 10×10 or 15×15). What will it be?</li>
       <li><b>Time race</b>: solve it before time runs out (1 minute on 5×5 up to 20 minutes on 20×20).</li></ul>
       <p>In the <b>levels</b> you colour in all ${PIC_TOTAL} pictures, then ever bigger puzzles. Checking costs a star.</p>`, `<p>De getallen geven aan hoeveel aaneengesloten vakjes in die rij of kolom gekleurd zijn, in die volgorde. Tussen twee groepen zit minstens één leeg vakje.</p>
-      <h3>Bediening</h3><ul><li>Tik of sleep om vakjes te kleuren.</li><li>Kies <b>Kruisje</b> om vakjes als leeg te markeren.</li><li>Elke puzzel heeft één oplossing die zonder gokken te vinden is.</li></ul>
+      <h3>Bediening</h3><ul><li>Tik of sleep om vakjes te kleuren.</li><li>Kies <b>Kruisje</b> om vakjes als leeg te markeren.</li><li>Elke puzzel heeft precies één oplossing. Willekeurige puzzels en plaatjes zijn zonder gokken op te lossen.</li></ul>
       <h3>Varianten</h3><ul><li><b>Plaatjes</b>: achter de puzzel zit een tekening (5×5, 10×10 of 15×15). Wat wordt het?</li>
       <li><b>Tijdrace</b>: los op voor de tijd om is (1 minuut bij 5×5 tot 20 minuten bij 20×20).</li></ul>
       <p>In de <b>levels</b> kleur je alle ${PIC_TOTAL} plaatjes in en daarna steeds grotere puzzels. Controleren kost een ster.</p>`),

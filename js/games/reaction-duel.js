@@ -130,7 +130,8 @@
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the time per picture, the time to react, the pauses and the penalty.', 'Zandbak: speel met de tijd per plaatje, de tijd om te reageren, de pauzes en de straf.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') },
-      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') }
+      { by: 'IAMichan', date: '2026-12-12', what: T('Fits a phone on its side.', 'Past op een liggende telefoon.') },
+      { by: 'IAMichan', date: '2026-12-12', what: T('The result stays on screen when everyone is out.', 'De uitslag blijft staan als iedereen eruit is.') }
     ],
     tune: TUNE,
     desc: T('2 to 4 players around one screen: who taps right first?', 'Met 2 tot 4 spelers rond één scherm: wie tikt het eerst goed?'),
@@ -306,7 +307,7 @@
           setTask(TASKS[t].title);
           if (t === 'green') {
             setCard(stimGreen(false));
-            ctx.timeout(() => { if (my !== token) return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500 * ctx.tune('late')); }, 1300 + ctx.rng.next() * ctx.tune('wait'));
+            ctx.timeout(() => { if (my !== token || phase !== 'live') return; target = true; stimT = performance.now(); setCard(stimGreen(true)); ctx.tone(880, 0.08, 'sine', 0.05); timeoutRound(my, solo ? solo.limit : 2500 * ctx.tune('late')); }, 1300 + ctx.rng.next() * ctx.tune('wait'));
             return;
           }
           const make = STIM[t] || stimStroop;
@@ -315,7 +316,7 @@
           const gap = ctx.tune('gap') + (t === 'stars' || t === 'arrows' || t === 'sum' ? 200 : 0);
           let k = 0;
           const show = () => {
-            if (my !== token) return;
+            if (my !== token || phase !== 'live') return; // everyone was out already: keep the message up
             const isT = k === hit;
             target = isT;
             setCard(make(isT));

@@ -114,7 +114,7 @@
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the tempo, the flashes, the starting length and extra chances.', 'Zandbak: speel met het tempo, de flitsen, de beginlengte en extra kansen.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('New variants: 8 buttons, Fresh (a new sequence every round), Mirror and Second chance, plus ten new levels in the world Twists.', 'Nieuwe varianten: 8 knoppen, Steeds nieuw (elke ronde een nieuwe reeks), Spiegel en Tweede kans, plus tien nieuwe levels in de wereld Kronkels.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('The pads work with Enter, Space and a controller.', 'De knoppen werken met Enter, spatie en een controller.') }],
     tune: TUNE,
     desc: T('Remember the sequence of lights and tones. One longer every round.', 'Onthoud de reeks van licht en toon. Elke ronde één langer.'),
     tags: 'simon geheugen memory',
@@ -128,10 +128,10 @@
       { keys: 'Space', touch: T('Tap Start in the middle', 'Tik op Start in het midden'), do: T('Next round', 'Volgende ronde') },
     ],
     help: T(`<p>Watch and listen: the pads light up one by one. Then tap the same sequence back. Each round adds one more and goes a little faster.</p>
-      <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D.</li><li>The daily challenge has the same sequence for everyone.</li></ul>
+      <ul><li>One mistake and it's over. Your score is the longest sequence you repeated without a mistake.</li><li>On a keyboard: 1 to 4, or Q, W, A and S. With six buttons: 1 to 6, or Q, W, E, A, S and D. With eight: 1 to 8, or Q, W, E, R, A, S, D and F.</li><li>The daily challenge has the same sequence for everyone.</li></ul>
       <p><b>Variants</b>: <b>6 buttons</b> and <b>8 buttons</b> (more colours and tones), <b>Backwards</b> (tap the sequence back from last to first), <b>Fast</b> (everything goes at a higher tempo), <b>Fresh</b> (every round a whole new sequence, one longer), <b>Mirror</b> (tap the pad on the other side of the same row) and <b>Second chance</b> (one mistake is allowed).</p>
       <p>In the <b>levels</b> you need to reach a set length. You get three chances: after a mistake you see the same sequence again.</p>`, `<p>Kijk en luister: de vlakken lichten één voor één op. Tik daarna dezelfde reeks na. Elke ronde komt er één bij en gaat het iets sneller.</p>
-      <ul><li>Eén fout en het is voorbij. Je score is de langste reeks die je foutloos nadeed.</li><li>Op een toetsenbord: 1 tot 4, of Q, W, A en S. Met zes knoppen: 1 tot 6, of Q, W, E, A, S en D.</li><li>De dagelijkse uitdaging heeft voor iedereen dezelfde reeks.</li></ul>
+      <ul><li>Eén fout en het is voorbij. Je score is de langste reeks die je foutloos nadeed.</li><li>Op een toetsenbord: 1 tot 4, of Q, W, A en S. Met zes knoppen: 1 tot 6, of Q, W, E, A, S en D. Met acht: 1 tot 8, of Q, W, E, R, A, S, D en F.</li><li>De dagelijkse uitdaging heeft voor iedereen dezelfde reeks.</li></ul>
       <p><b>Varianten</b>: <b>6 knoppen</b> en <b>8 knoppen</b> (meer kleuren en tonen), <b>Achterstevoren</b> (tik de reeks van achter naar voren na), <b>Snel</b> (alles gaat in een hoger tempo), <b>Steeds nieuw</b> (elke ronde een hele nieuwe reeks, één langer), <b>Spiegel</b> (tik het vlak aan de andere kant van dezelfde rij) en <b>Tweede kans</b> (één fout mag).</p>
       <p>In de <b>levels</b> haal je een vaste lengte. Je hebt drie kansen: na een fout zie je dezelfde reeks nog een keer.</p>`),
     css,
@@ -180,6 +180,8 @@
         const b = h('button', { class: 'sq-pad', 'aria-label': T('Pad ', 'Vlak ') + (i + 1) });
         b.style.setProperty('--c', 'var(' + c + ')');
         ctx.on(b, 'pointerdown', (e) => { e.preventDefault(); press(i); });
+        // Enter / Space / controller A on a focused pad: a click without a pointer (detail 0)
+        ctx.on(b, 'click', (e) => { if (e.detail === 0) press(i); });
         return b;
       });
       const board = h('div', { class: 'sq' + (NP === 6 ? ' six' : NP === 8 ? ' eight' : '') }, pads, hub);

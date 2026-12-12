@@ -1322,7 +1322,7 @@
       if (!L) return;
       const bar = V.room.querySelector('.er-bar i'), holds = V.room.querySelector('.er-holds');
       if (bar) bar.style.width = (D.hs[L.i] ? Math.min(1, (clock() - D.hs[L.i]) / 4) : 0) * 100 + '%';
-      if (holds) put(holds, D.hold[L.i].map((s, k) => h('span', { class: s >= 0 ? 'on' : '' }, (k + 1) + ': ', s >= 0 ? tag(s) : '—')));
+      if (holds) put(holds, D.hold[L.i].map((s, k) => h('span', { class: s >= 0 ? 'on' : '' }, (k + 1) + ': ', s >= 0 ? tag(s) : '–')));
       if (D.sol[L.i] || D.mv[G.seat] !== -1) { V.holding = null; renderRoom(); }
     }
     // what the other players are looking at; your own focus is never drawn, so it must not trigger a re-render:
@@ -1465,7 +1465,7 @@
           return h('div', { class: 'er-sync' },
             h('p', { class: 'er-note' }, T(`Hold ${need} levers at the same time for 4 seconds. They are in: `, `Houd ${need} hendels tegelijk 4 seconden vast. Ze zitten in: `) + L.levers.map((r) => W.rooms[r].name).join(', ') + '.'),
             btn,
-            h('div', { class: 'er-holds' }, holds.map((s, k) => h('span', { class: s >= 0 ? 'on' : '' }, (k + 1) + ': ', s >= 0 ? tag(s) : '—'))),
+            h('div', { class: 'er-holds' }, holds.map((s, k) => h('span', { class: s >= 0 ? 'on' : '' }, (k + 1) + ': ', s >= 0 ? tag(s) : '–'))),
             h('div', { class: 'er-bar' }, h('i', { style: { width: since * 100 + '%' } })));
         }
       }

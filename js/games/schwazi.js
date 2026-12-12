@@ -59,7 +59,7 @@
   App.register({
     id: 'schwazi',
     by: 'IAMichan', added: '2026-12-07',
-    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Set how long it waits and counts down under the gear, and play with the roulette in the Sandbox.', 'Stel onder het tandwiel in hoe lang het wacht en aftelt, en speel met de roulette in de zandbak.') }],
+    changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Set how long it waits and counts down under the gear, and play with the roulette in the Sandbox.', 'Stel onder het tandwiel in hoe lang het wacht en aftelt, en speel met de roulette in de zandbak.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Enter decides right away during the countdown.', 'Enter beslist meteen tijdens het aftellen.') }],
     tune: TUNE,
     name: 'Schwazi',
     cat: 'arcade',
@@ -305,9 +305,10 @@
           if (phase === 'done') return reset();
           const sticky = [...fingers.values()].filter((f) => f.sticky).pop();
           if (sticky) remove(sticky.id);
-        } else if (e.key === 'Enter' && phase === 'wait' && fingers.size >= need) {
+        } else if (e.key === 'Enter' && (phase === 'wait' || phase === 'arming') && fingers.size >= need) {
           e.preventDefault();
           token++;
+          count.textContent = '';
           decide(token);
         } else if (e.key === 'Escape' && fingers.size) {
           e.preventDefault();

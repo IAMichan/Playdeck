@@ -415,7 +415,7 @@
       { by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls. Zen mode: play without a clock or a way to fail.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing. Zen-modus: spelen zonder klok en zonder te kunnen verliezen.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with free squares, a time limit and the number of hints.', 'Zandbak: speel met gratis vakjes, een tijdslimiet en het aantal hints.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Hints explain themselves: first where to look, then which rule decides it, then the circle.', 'Hints leggen zichzelf uit: eerst waar je moet kijken, dan welke regel het beslist, dan het rondje.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Two equal rows or columns are marked as a mistake.', 'Twee gelijke rijen of kolommen worden als fout gemarkeerd.') }],
     tune: TUNE,
     desc: T('Fill the grid with zeros and ones following three rules.', 'Vul het raster met nullen en enen volgens drie regels.'),
     tags: 'takuzu binary',
@@ -434,13 +434,13 @@
       <li>No two rows or two columns are the same.</li></ul><p>Tap to cycle: empty, open, filled. <b>Hint</b> first shows where to look, then which rule decides it, then fills it in.</p>
       <h3>Variants</h3><ul><li><b>Time race</b>: solve it before time runs out (30 seconds on 4×4 up to 8 minutes on 10×10).</li>
       <li><b>No safety net</b>: mistakes aren’t marked and there are no hints.</li></ul>
-      <p>In the <b>levels</b> you get extra squares filled in for free at first; later you have to make do with the minimum.</p>`, `<p>Vul elk vakje met een open of dichte rondje.</p><h3>Regels</h3><ul>
+      <p>In the <b>levels</b> you get extra squares filled in for free at first; later you have to make do with the minimum.</p>`, `<p>Vul elk vakje met een open of een dicht rondje.</p><h3>Regels</h3><ul>
       <li>Nooit meer dan twee gelijke rondjes naast of onder elkaar.</li>
       <li>Elke rij en kolom bevat evenveel open als dichte rondjes.</li>
       <li>Geen twee rijen of twee kolommen zijn gelijk.</li></ul><p>Tik om te wisselen: leeg, open, dicht. <b>Hint</b> wijst eerst aan waar je moet kijken, dan welke regel het beslist, en vult het daarna in.</p>
       <h3>Varianten</h3><ul><li><b>Tijdrace</b>: los op voor de tijd om is (30 seconden bij 4×4 tot 8 minuten bij 10×10).</li>
       <li><b>Zonder vangnet</b>: fouten worden niet gemarkeerd en er zijn geen hints.</li></ul>
-      <p>In de <b>levels</b> krijg je eerst extra cijfers cadeau; later moet je het met het minimum doen.</p>`),
+      <p>In de <b>levels</b> krijg je eerst extra vakjes cadeau; later moet je het met het minimum doen.</p>`),
     css,
     create: CREATE,
     levels: {
@@ -492,13 +492,8 @@
       const data = () => ({ n, limit, blind, extra, var: v });
 
       function render() {
-        const bad = new Set();
-        if (showErr) {
-          for (let k = 0; k < n; k++) {
-            const r = range(n).map((j) => k * n + j), c = range(n).map((j) => j * n + k);
-            [r, c].forEach((line) => { if (!lineOk(line.map((i) => g[i]), n)) line.forEach((i) => g[i] >= 0 && bad.add(i)); });
-          }
-        }
+        // three alike in a row, too many of one kind in a line, or two equal full rows or columns
+        const bad = showErr ? ruleBreaks(n, g).all : new Set();
         cells.forEach((b, i) => {
           b.className = (puzzle[i] >= 0 ? 'given ' : '') + (g[i] >= 0 ? 'v' + g[i] : '') + (bad.has(i) ? ' bad' : '');
           if (b._v !== g[i]) { b.replaceChildren(g[i] >= 0 ? h('i') : ''); b._v = g[i]; }

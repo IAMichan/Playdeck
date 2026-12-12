@@ -56,7 +56,7 @@
     id: 'blaster-duel',
     by: 'IAMichan', added: '2026-12-07',
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
-      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the lives, the charges, the recharge time, the shot speed and how fast your cannon moves.', 'Zandbak: speel met de levens, de ladingen, de oplaadtijd, de snelheid van schoten en van je kanon.') }],
+      { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the lives, the charges, the recharge time, the shot speed and how fast your cannon moves.', 'Zandbak: speel met de levens, de ladingen, de oplaadtijd, de snelheid van schoten en van je kanon.') }, { by: 'IAMichan', date: '2026-12-12', what: T('Escape opens the menu; P pauses.', 'Escape opent het menu; P pauzeert.') }],
     tune: TUNE,
     name: T('Blaster Duel', 'Schietduel'),
     cat: 'arcade',
@@ -364,7 +364,9 @@
           fire(local && (e.key === 'w' || e.key === 'W') ? 1 : 0);
           return;
         }
-        if (e.key === 'Escape' || e.key === 'p') { e.preventDefault(); pause(); return; }
+        if (e.key === 'p' || e.key === 'P') { e.preventDefault(); pause(); return; }
+        // Escape pauses a running round; otherwise (or on two devices, which never pause) it opens the game menu
+        if (e.key === 'Escape' && !net && state === 'play') { e.preventDefault(); pause(); return; }
         const m = keymap(e.key);
         if (m) { e.preventDefault(); if (solo && m[0] === 1) return; fields[m[0]][m[1]] = true; fields[m[0]].target = null; }
       });

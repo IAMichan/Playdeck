@@ -99,7 +99,7 @@
     changes: [{ by: 'IAMichan', date: '2026-12-09', what: T('Play with the keyboard or a game controller; the help lists the controls.', 'Speel met toetsenbord of gamecontroller; de uitleg noemt de besturing.') },
       { by: 'IAMichan', date: '2026-12-09', what: T('Sandbox: play with the rounds, the penalty, the wait and extra decoys.', 'Zandbak: speel met de rondes, de straftijd, de wachttijd en extra afleiders.') },
       { by: 'IAMichan', date: '2026-12-11', what: T('New variants Stop signs (don\'t tap when it says stop) and Multi targets (tap every green light), a reaction streak and ten new levels in the world Stop and Go.', 'Nieuwe varianten Stopborden (niet tikken bij stop) en Meerdere doelen (tik alle groene lampjes), een reactiereeks en tien nieuwe levels in de wereld Stop en ga.') },
-      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }],
+      { by: 'IAMichan', date: '2026-12-11', what: T('Endless levels after the last level, each a little harder.', 'Eindeloze levels na het laatste level, telkens iets moeilijker.') }, { by: 'IAMichan', date: '2026-12-12', what: T('A decoy from an earlier round no longer lights up in the next one.', 'Een afleider uit een vorige ronde licht niet meer op in de volgende.') }],
     tune: TUNE,
     desc: T('Wait for green and tap as fast as you can.', 'Wacht op groen en tik zo snel als je kunt.'),
     tags: 'reactie reactietijd snelheid',
@@ -109,6 +109,7 @@
     bestLabel: (s) => { const v = s.get('best:avg', null); return v ? v + ' ms' : null; },
     controls: [
       { keys: ['Space', 'Enter'], pad: 'A', touch: T('Tap the panel', 'Tik op het vlak'), do: T('Tap', 'Tikken') },
+      { keys: '1-9', do: T('Targets: tap a light (laid out like a number pad)', 'Doelen: tik op een lampje (zoals een numeriek toetsenblok)') },
     ],
     help: T(`<p>After a random wait, the panel turns green. Tap it as fast as you can. After ${ROUNDS} rounds you'll see your average reaction time in milliseconds: the lower, the better.</p>
       <ul><li>Tapped too early? Then you redo that round and ${PENALTY} ms is added to your total.</li><li>Space or Enter works too.</li></ul>
@@ -185,7 +186,9 @@
       set('', T('Tap to start', 'Tik om te starten'), intro, 'bolt');
       renderDots();
 
+      let round = 0; // the decoy flashes of a round that was cut short (too early, paused) must not fire in the next one
       function arm() {
+        const my = ++round;
         state = 'wait';
         want = isColor ? ctx.pick(HUES) : null;
         const waitText = isColor ? null : T('Don\'t tap yet', 'Nog niet tikken');
@@ -203,11 +206,11 @@
         const delay = t + ctx.tune('wait') + ctx.rng.next() * (nDec ? (spread === 2900 ? 1800 : spread * 18 / 29) : spread);
         plan.forEach((at, k) => {
           ctx.timeout(() => {
-            if (state !== 'wait') return;
+            if (state !== 'wait' || round !== my) return;
             if (isGrid) { const c = cells[ctx.rand(9)]; c.classList.add('fake'); ctx.timeout(() => c.classList.remove('fake'), 420); return; }
             const col = isColor ? ctx.pick(HUES.filter((x) => x !== want))[1] : DECOY[k % DECOY.length];
             panel.className = 'rf decoy'; panel.style.setProperty('--dc', col);
-            ctx.timeout(() => { if (state === 'wait') { panel.className = 'rf wait' + (want ? ' tint' : ''); } }, isColor ? 520 : 380);
+            ctx.timeout(() => { if (state === 'wait' && round === my) { panel.className = 'rf wait' + (want ? ' tint' : ''); } }, isColor ? 520 : 380);
           }, at);
         });
         // stop signs: about one round in three shows a stop sign instead of green (never three in a row)
