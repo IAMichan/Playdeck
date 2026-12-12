@@ -160,7 +160,7 @@ supports besides solo play; games with a score also get duels, leaderboards and 
 | [Spin Throw](js/games/spin-throw.js) | Throw darts into a spinning target, but never hit a dart that is already there. | daily |
 | [Inkland](js/games/inkland.js) | Leave your land, draw a loop and claim everything inside. Cut the others off before they cut you. | daily · 2 players · vs computer |
 | [Blob Arena](js/games/blob-arena.js) | Eat, grow and outsmart: a big blob arena, alone against computer blobs or with friends on their own phones. | daily · 15 levels · vs computer |
-| [Food Chain](js/games/food-chain.js) | Start as a tiny ant and eat your way up the food chain to the owl, with a power for every animal. | daily · 24 levels |
+| [Food Chain](js/games/food-chain.js) | Start as a tiny ant and eat your way up a food chain of 16 animals to the bear, with a power for every animal. | daily · 30 levels |
 | [Spiral Bounce](js/games/spiral-bounce.js) | Turn the tower and let the ball bounce down through the gaps. Stay off the red! | daily · 24 levels |
 | [Rope Rider](js/games/rope-rider.js) | Hold to throw a rope at a hook, let go to fly, and swing your way across the water. | daily · 30 levels |
 
